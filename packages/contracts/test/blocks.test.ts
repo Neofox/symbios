@@ -62,6 +62,7 @@ function messageOf(fn: () => void): string {
 }
 
 type RejectedWorld = (typeof vectors.rejectedWorlds)[number] & { schemaInvalid?: boolean; extraMaterials?: unknown[] };
+type FingerprintCase = { name: string; chunkFingerprints: string[]; water: unknown[]; snow?: unknown[]; worldFingerprint: string };
 type WorldCase = (typeof vectors.worldCases)[number] & { extraMaterials?: unknown[] };
 
 /** A rejected world: parsed with schema validation, unless it breaks the schema on purpose. */
@@ -95,7 +96,7 @@ describe("vectors", () => {
       for (const ch of w.chunks) chunks[ch.i] = ch.fingerprint;
       for (const i of c.omitted) expect(chunks[i]).toBe("");
       expect(chunks).toEqual(c.chunkFingerprints);
-      expect(worldFingerprint(chunks, w.water, w.props, w.plants)).toBe(c.worldFingerprint);
+      expect(worldFingerprint(chunks, w.water, w.props, w.plants, w.snow ?? [])).toBe(c.worldFingerprint);
     });
   }
 
@@ -105,11 +106,33 @@ describe("vectors", () => {
   });
 
   // Hashed without validation: these bodies need not fit a world (a volume >= 2^32 L).
-  for (const c of vectors.fingerprintCases) {
+  for (const c of vectors.fingerprintCases as FingerprintCase[]) {
     it(`fingerprint: ${c.name}`, () => {
-      expect(worldFingerprint(c.chunkFingerprints, parse("BlockWorld", { ...vectors.worldCases[0]!.world, water: c.water }).water, [], [])).toBe(c.worldFingerprint);
+      const w = parse("BlockWorld", { ...vectors.worldCases[0]!.world, water: c.water, ...(c.snow ? { snow: c.snow } : {}) });
+      expect(worldFingerprint(c.chunkFingerprints, w.water, [], [], w.snow ?? [])).toBe(c.worldFingerprint);
     });
   }
+
+  // The same snowy world with a frozen body hashes to the generator's value, and the snow list,
+  // each patch's level and the frozen flag each move it. Go's TestFingerprintSnowParity reads the
+  // same vectors.
+  it("fingerprint snow parity", () => {
+    const named = (prefix: string) => (vectors.fingerprintCases as FingerprintCase[]).find((c) => c.name.startsWith(prefix))!;
+    const snowy = named("snow patches and a frozen body");
+    const bare = named("the same chunks and bodies without snow");
+    const thawed = named("the same chunks, snow and bodies with the pool thawed");
+    const base = vectors.worldCases[0]!.world;
+    const water = parse("BlockWorld", { ...base, water: snowy.water }).water;
+    const snow = parse("BlockWorld", { ...base, snow: snowy.snow }).snow!;
+    expect(water.filter((b) => b.frozen === true)).toHaveLength(1);
+    expect(snow).toHaveLength(4);
+    const got = worldFingerprint(snowy.chunkFingerprints, water, [], [], snow);
+    expect(got).toBe(snowy.worldFingerprint);
+    expect(worldFingerprint(bare.chunkFingerprints, water, [], [], [])).toBe(bare.worldFingerprint);
+    expect(worldFingerprint(thawed.chunkFingerprints, parse("BlockWorld", { ...base, water: thawed.water }).water, [], [], snow)).toBe(thawed.worldFingerprint);
+    expect(new Set([got, bare.worldFingerprint, thawed.worldFingerprint]).size).toBe(3);
+    expect(worldFingerprint(snowy.chunkFingerprints, water, [], [], [{ ...snow[0]!, level: 2 }, ...snow.slice(1)])).not.toBe(got);
+  });
 
   for (const c of vectors.levelCases) {
     it(`level: ${c.name}`, () => {
@@ -167,6 +190,7 @@ describe("rejects non-canonical input", () => {
       expect(message, c.name).not.toBe("");
       if (/chunk \d+/.test(c.want)) expect(message, c.name).toMatch(/chunk \d+/);
       else if (c.want.includes('water body "')) expect(message, c.name).toContain('water body "wb_');
+      else if (c.want.startsWith("snow[")) expect(message, c.name).toMatch(/^snow\[/);
       else expect(c.want, c.name).toContain("the rules");
     }
   });
@@ -369,8 +393,8 @@ it("worldFingerprint covers pending seeds", () => {
 
 it("worldFingerprint treats unassigned slots as omitted chunks", () => {
   // new Array(1) has a hole; forEach would skip it and hash nothing.
-  expect(worldFingerprint(new Array<string>(1), [], [], [])).toBe("df68548083519fb6");
-  expect(worldFingerprint([""], [], [], [])).toBe("df68548083519fb6");
+  expect(worldFingerprint(new Array<string>(1), [], [], [])).toBe("01ade049a80376cb");
+  expect(worldFingerprint([""], [], [], [])).toBe("01ade049a80376cb");
 });
 
 it("W4 public digest covers mutable projections and rejects noncanonical order", () => {

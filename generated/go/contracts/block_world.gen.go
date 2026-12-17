@@ -10,7 +10,8 @@ package contracts
 // volume, materials, water, props, plants, scatterSeed and fingerprint are
 // always the whole world's, so a client merges the chunks and then verifies.
 type BlockWorld struct {
-	// Format: Download format under ADR 0015.
+	// Format: Download format under ADR 0015, with the snow cover and frozen
+	// bodies of W2.1.
 	Format  int64   `json:"format"`
 	WorldID WorldID `json:"worldId"`
 	// Epoch: Runtime epoch of the live download. Absent in the starting-world

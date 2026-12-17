@@ -271,7 +271,7 @@ func RestoreVolume(start *Volume, diff []c.BlockChunk, water []c.WaterBody) (*Vo
 			return nil, fmt.Errorf("blocks: water body %q: %w", body.ID, err)
 		}
 	}
-	full := c.BlockWorld{Format: 2, Volume: start.Spec(), Materials: start.materials, Water: water}
+	full := c.BlockWorld{Format: 3, Volume: start.Spec(), Materials: start.materials, Water: water}
 	fps := make([]string, start.ChunkCount())
 	next := 0
 	for i := range fps {
@@ -292,7 +292,7 @@ func RestoreVolume(start *Volume, diff []c.BlockChunk, water []c.WaterBody) (*Vo
 	if err := ValidateWorld(full, start.rules); err != nil {
 		return nil, err
 	}
-	full.Fingerprint = WorldFingerprint(fps, water, nil, nil)
+	full.Fingerprint = WorldFingerprint(fps, water, nil, nil, nil)
 	if err := VerifyFingerprints(full); err != nil {
 		return nil, err
 	}

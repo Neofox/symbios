@@ -37,7 +37,7 @@ func small(t *testing.T) *blocks.Volume {
 func TestIslandVolumeRoundTrip(t *testing.T) {
 	v, w := island(t)
 	got, err := v.Chunks(nil)
-	if fp := v.Fingerprint(); fp != "b849e361421431f5" {
+	if fp := v.Fingerprint(); fp != "c81ece09b1ddaab5" {
 		t.Fatalf("island terrain fingerprint = %s", fp)
 	}
 	if err != nil || !reflect.DeepEqual(got, w.Chunks) || !reflect.DeepEqual(v.Water(), w.Water) {
@@ -217,7 +217,7 @@ func TestSetWaterReplacesTheSlice(t *testing.T) {
 	for i := range fps {
 		fps[i] = clone.ChunkFingerprint(i)
 	}
-	if got := clone.Fingerprint(); clone.PublicFingerprint(nil, nil) != blocks.WorldFingerprint(fps, want, nil, nil) || got == fp {
+	if got := clone.Fingerprint(); clone.PublicFingerprint(nil, nil, nil) != blocks.WorldFingerprint(fps, want, nil, nil, nil) || got == fp {
 		t.Fatalf("the clone's fingerprint %s was not recomputed (the original's is %s)", got, fp)
 	}
 }

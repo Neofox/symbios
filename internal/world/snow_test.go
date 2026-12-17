@@ -697,3 +697,368 @@ func TestSubmergedSnowJoinsWater(t *testing.T) {
 		t.Fatalf("pool %d L (opening %d L), film %d: %+v", litersOf(t, s, "wb_pool"), start, filmOn(s, bed), b)
 	}
 }
+
+// coverState is a flat winter world of 320 × 16 × 256 columns, aligned to the
+// patch grid, so 80 × 64 patches: 5,120 in all. Its floor is dirt at y = 1.
+func coverState(t *testing.T) *State {
+	t.Helper()
+	small, _ := fieldTestInputs(t)
+	m, cat := liquidTestInputs(t, 320, 16, 256, bt.Rules(16, 16, 16).Materials)
+	m.Blocks.Volume.Origin = contracts.Vec3{X: -8, Z: -8} // −16 blocks, a multiple of 4
+	m.Climate, m.Soil = small.Climate, small.Soil
+	m.Climate.Winter.Enabled = true
+	w := bt.World(m.Blocks, coverFill, bt.ContactWet(m.Blocks, coverFill), nil)
+	w.WorldID = m.WorldID
+	b, err := NewBundle(m, cat, w, testBundleID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewState(b, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func coverFill(x, y, z int) uint16 {
+	switch y {
+	case 0:
+		return bt.Bedrock
+	case 1:
+		return bt.Dirt
+	}
+	return bt.Air
+}
+
+// patchCorner is the local block column of a patch's smallest corner.
+func patchCorner(s *State, p *fieldPatch) (x, z int) {
+	r := s.bundle.fields
+	return p.Key.ChunkX*16 + p.Key.Offset%4*4 - r.originX, p.Key.ChunkZ*16 + p.Key.Offset/4*4 - r.originZ
+}
+
+// patchesWhere returns the indices of the patches whose corner satisfies in,
+// in the (z, x) order of the published list.
+func patchesWhere(s *State, in func(x, z int) bool) []int {
+	type at struct{ i, x, z int }
+	var found []at
+	for i, p := range s.fields.Patches {
+		if x, z := patchCorner(s, p); in(x, z) {
+			found = append(found, at{i, x, z})
+		}
+	}
+	slices.SortFunc(found, func(a, b at) int {
+		if a.z != b.z {
+			return a.z - b.z
+		}
+		return a.x - b.x
+	})
+	out := make([]int, len(found))
+	for k, f := range found {
+		out[k] = f.i
+	}
+	return out
+}
+
+// restSnow lays mm of snow on every top bed of the listed patches, as if it
+// had fallen and been applied.
+func restSnow(s *State, patches []int, ml int64) {
+	for _, i := range patches {
+		p := s.fields.editPatch(i)
+		p.Snow = p.Snow[:0]
+		for j := range p.terrain {
+			if !p.sheltered(j) {
+				p.Snow = creditSnow(p.Snow, p.terrain[j].bed, ml)
+			}
+		}
+		s.fields.AdmittedSnowML += ml * int64(len(p.Snow))
+		s.fields.setActive(p.Key, true)
+	}
+}
+
+// coverStep runs one soil step on the next soil tick and returns its events.
+func coverStep(t *testing.T, s *State) []contracts.SnowCoverChangedEvent {
+	t.Helper()
+	step := contracts.Tick((SoilSystem{}).Cadence(s))
+	s.Tick = (s.Tick/step + 1) * step
+	var out StepOutput
+	(SoilSystem{}).Step(s, &out)
+	if out.Err != nil {
+		t.Fatal(out.Err)
+	}
+	var events []contracts.SnowCoverChangedEvent
+	for _, e := range out.Events {
+		ev := e.Payload.SnowCoverChangedEvent
+		if ev == nil {
+			t.Fatalf("soil emitted %s", e.Payload.Type())
+		}
+		events = append(events, *ev)
+	}
+	return events
+}
+
+func requireOrdered(t *testing.T, patches []contracts.SnowPatch) {
+	t.Helper()
+	for i := 1; i < len(patches); i++ {
+		a, b := patches[i-1], patches[i]
+		if a.Z > b.Z || a.Z == b.Z && a.X >= b.X {
+			t.Fatalf("patch %d (%d, %d) does not follow (%d, %d) in z then x order", i, b.X, b.Z, a.X, a.Z)
+		}
+	}
+}
+
+func TestSnowCoverSpec(t *testing.T) {
+	if e := (SoilSystem{}).Spec().Emits; !slices.Equal(e, []string{"snow_cover_changed"}) {
+		t.Fatalf("soil emits %v", e)
+	}
+}
+
+// TestSnowCoverEvents lays deep snow over a 256 × 256 column quadrant, which
+// flips 4,096 patches into one event. The next identical step emits nothing.
+// Melting to bare emits level 0 for the same patches.
+func TestSnowCoverEvents(t *testing.T) {
+	s := coverState(t)
+	holdAir(s, -100)
+	quadrant := patchesWhere(s, func(x, z int) bool { return x < 256 && z < 256 })
+	if len(quadrant) != 4096 {
+		t.Fatalf("%d patches in the quadrant", len(quadrant))
+	}
+	restSnow(s, quadrant, 5000) // 20 mm on each column: deep
+	events := coverStep(t, s)
+	if len(events) != 1 || len(events[0].Patches) != 4096 {
+		t.Fatalf("%d events, first with %d patches", len(events), len(events[0].Patches))
+	}
+	requireOrdered(t, events[0].Patches)
+	if first, last := events[0].Patches[0], events[0].Patches[4095]; first != (contracts.SnowPatch{X: 0, Z: 0, Level: 2}) || last != (contracts.SnowPatch{X: 252, Z: 252, Level: 2}) {
+		t.Fatalf("first %+v, last %+v", first, last)
+	}
+	if got := s.snowCover(); len(got) != 4096 || got[0].Level != 2 {
+		t.Fatalf("published cover has %d patches", len(got))
+	}
+	if events := coverStep(t, s); len(events) != 0 {
+		t.Fatalf("an identical step emitted %d events", len(events))
+	}
+	requireRestores(t, s, "deep snow")
+
+	// A warm day melts 100 mL a bed away completely, leaving the ground bare.
+	restSnow(s, quadrant, 100)
+	holdAir(s, 500)
+	events = coverStep(t, s)
+	if len(events) != 1 || len(events[0].Patches) != 4096 {
+		t.Fatalf("melt: %d events", len(events))
+	}
+	for _, p := range events[0].Patches {
+		if p.Level != 0 {
+			t.Fatalf("melt left %+v", p)
+		}
+	}
+	if len(s.snowCover()) != 0 {
+		t.Fatal("bare ground is still published")
+	}
+	if events := coverStep(t, s); len(events) != 0 {
+		t.Fatalf("a bare step emitted %d events", len(events))
+	}
+}
+
+// TestSnowCoverChunking changes 4,097 patches at once: two events, the first
+// full, in z then x order across both.
+func TestSnowCoverChunking(t *testing.T) {
+	s := coverState(t)
+	holdAir(s, -100)
+	all := patchesWhere(s, func(x, z int) bool { return true })
+	restSnow(s, all[:4097], 500) // 2 mm: a dusting
+	events := coverStep(t, s)
+	if len(events) != 2 || len(events[0].Patches) != 4096 || len(events[1].Patches) != 1 {
+		t.Fatalf("%d events", len(events))
+	}
+	last := events[1].Patches[0]
+	x, z := patchCorner(s, s.fields.Patches[all[4096]])
+	if last != (contracts.SnowPatch{X: int64(x), Z: int64(z), Level: 1}) {
+		t.Fatalf("last patch %+v, want (%d, %d)", last, x, z)
+	}
+	both := slices.Concat(events[0].Patches, events[1].Patches)
+	requireOrdered(t, both)
+	for _, p := range both {
+		if p.Level != 1 {
+			t.Fatalf("patch %+v", p)
+		}
+	}
+}
+
+// TestSnowCoverLevels reads the mean over a patch's exposed top beds, with
+// snow not yet applied counting as the lazy catch will rest it.
+func TestSnowCoverLevels(t *testing.T) {
+	s := coverState(t)
+	holdAir(s, -100)
+	all := patchesWhere(s, func(x, z int) bool { return x == 0 && z == 0 })
+	p := s.fields.editPatch(all[0])
+	// Half the columns hold 4 mm, half none: a 2 mm mean, a dusting.
+	for j := range p.terrain {
+		if x, _ := patchColumn(p, j); x%2 == 0 {
+			p.Snow = creditSnow(p.Snow, p.terrain[j].bed, 1000)
+		}
+	}
+	if got := s.patchCover(s.fields.Patches[all[0]]); got != 1 {
+		t.Fatalf("half-covered patch has level %d", got)
+	}
+	for j := range p.terrain {
+		p.Snow = creditSnow(p.Snow, p.terrain[j].bed, 5000)
+	}
+	if got := s.patchCover(s.fields.Patches[all[0]]); got != 2 {
+		t.Fatalf("deep patch has level %d", got)
+	}
+	clear(p.Snow)
+	p.Snow = nil
+	// Snow that fell but is not yet applied counts.
+	s.admitSnow(contracts.WeatherRegionNorthwest, 3)
+	if got := s.patchCover(s.fields.Patches[all[0]]); got != 1 {
+		t.Fatalf("unapplied 3 mm gives level %d", got)
+	}
+	s.admitSnow(contracts.WeatherRegionNorthwest, 17)
+	if got := s.patchCover(s.fields.Patches[all[0]]); got != 2 {
+		t.Fatalf("unapplied 20 mm gives level %d", got)
+	}
+}
+
+func patchColumn(p *fieldPatch, j int) (x, z int) { return p.terrain[j].bed.X, p.terrain[j].bed.Z }
+
+// TestSnowCoverCheckpoint restores the published level so that the next
+// identical step fires nothing, and rejects a level above 2.
+func TestSnowCoverCheckpoint(t *testing.T) {
+	s := coverState(t)
+	holdAir(s, -100)
+	some := patchesWhere(s, func(x, z int) bool { return x < 64 && z < 8 })
+	restSnow(s, some[:8], 500)
+	restSnow(s, some[8:16], 5000)
+	if events := coverStep(t, s); len(events) != 1 || len(events[0].Patches) != 16 {
+		t.Fatalf("events %+v", events)
+	}
+	r := requireRestores(t, s, "cover")
+	if want := s.snowCover(); !slices.Equal(r.snowCover(), want) || len(want) != 16 {
+		t.Fatal("the restored cover differs")
+	}
+	holdAir(r, -100)
+	r.Tick = s.Tick
+	if events := coverStep(t, r); len(events) != 0 {
+		t.Fatalf("a restored world fired %d events", len(events))
+	}
+	bad := s.Clone()
+	bad.fields.editPatch(some[0]).CoverLevel = 3
+	raw, err := bad.MarshalCheckpoint()
+	if err == nil {
+		_, err = RestoreCheckpoint(raw, bad.bundle)
+	}
+	if err == nil || !strings.Contains(err.Error(), "cover") {
+		t.Fatalf("a level 3 checkpoint gave %v", err)
+	}
+}
+
+// TestSnowCoverDisabled keeps the island's stream free of snow events.
+func TestSnowCoverDisabled(t *testing.T) {
+	s := islandState(t)
+	holdAir(s, -100)
+	if events := coverStep(t, s); len(events) != 0 || len(s.snowCover()) != 0 {
+		t.Fatalf("a winterless world published snow: %d events", len(events))
+	}
+}
+
+// TestBlocksSnowDownload lists snowy patches in the download, absent when
+// there are none, and moves the world fingerprint with them.
+func TestBlocksSnowDownload(t *testing.T) {
+	s := coverState(t)
+	holdAir(s, -100)
+	bare, err := s.BlockWorld([]int{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bare.Format != 3 || bare.Snow != nil {
+		t.Fatalf("bare download: format %d, snow %v", bare.Format, bare.Snow)
+	}
+	bareFP := s.BlocksFingerprint()
+	patches := patchesWhere(s, func(x, z int) bool { return z < 8 && x < 12 })
+	restSnow(s, patches[:3], 500)   // z 0: x 0, 4, 8
+	restSnow(s, patches[3:4], 5000) // z 4, x 0
+	coverStep(t, s)
+	w, err := s.BlockWorld([]int{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []contracts.SnowColumn{{X: 0, Z: 0, Level: 1}, {X: 4, Z: 0, Level: 1}, {X: 8, Z: 0, Level: 1}, {X: 0, Z: 4, Level: 2}}
+	if !slices.Equal(w.Snow, want) {
+		t.Fatalf("snow %v, want %v", w.Snow, want)
+	}
+	if w.Fingerprint == bareFP || w.Fingerprint != s.BlocksFingerprint() {
+		t.Fatal("snow did not move the world fingerprint")
+	}
+	if _, err := contracts.Encode(w); err != nil {
+		t.Fatal(err)
+	}
+	// Melt it: the member goes away and the fingerprint returns.
+	restSnow(s, patches[:4], 10)
+	holdAir(s, 500)
+	coverStep(t, s)
+	melted, err := s.BlockWorld([]int{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if melted.Snow != nil || melted.Fingerprint != bareFP {
+		t.Fatalf("melted download: snow %v, fingerprint %s want %s", melted.Snow, melted.Fingerprint, bareFP)
+	}
+}
+
+// TestObserveSnowCover marks the exposed top blocks of snowy patches, with the
+// patch's level, and nothing else.
+func TestObserveSnowCover(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	m.Climate.Winter.Enabled = true
+	m.Blocks.Volume.Origin = contracts.Vec3{} // where creatureAt stands
+	s := liquidTestState(t, m, cat, fieldTestFill, nil, creatureAt("ent_000001", Cell{5, 2, 5}))
+	// The patch under the creature is deep, the patch to its east a dusting.
+	deep, dusting := Cell{5, 1, 5}, Cell{9, 1, 5}
+	terrainPatch(t, s, deep).CoverLevel = 2
+	terrainPatch(t, s, dusting).CoverLevel = 1
+	obs := mustObserve(t, s, "ent_000001")
+	var nDeep, nDusting, nBare int
+	for _, b := range obs.Blocks.Nearby {
+		c := cellOf(b.B)
+		p := s.fieldPatchAt(c.X, c.Z)
+		var want *contracts.SnowCover
+		top := false
+		if p != nil {
+			if k, ok := slices.BinarySearchFunc(p.terrain, c, compareSurface); ok {
+				top = !p.sheltered(k)
+			}
+			switch p.CoverLevel {
+			case 1:
+				want = new(contracts.SnowCover)
+				*want = contracts.SnowCoverDusting
+			case 2:
+				want = new(contracts.SnowCover)
+				*want = contracts.SnowCoverDeep
+			}
+		}
+		if !top {
+			want = nil
+		}
+		switch {
+		case (b.SnowCover == nil) != (want == nil) || b.SnowCover != nil && *b.SnowCover != *want:
+			t.Fatalf("block %v: snow cover %v, want %v", b.B, b.SnowCover, want)
+		case b.SnowCover == nil:
+			nBare++
+		case *b.SnowCover == contracts.SnowCoverDeep:
+			nDeep++
+		default:
+			nDusting++
+		}
+	}
+	if nDeep == 0 || nDusting == 0 || nBare == 0 {
+		t.Fatalf("%d deep, %d dusting, %d bare blocks seen", nDeep, nDusting, nBare)
+	}
+	// With the patch levels cleared, no block carries the cue.
+	terrainPatch(t, s, deep).CoverLevel = 0
+	terrainPatch(t, s, dusting).CoverLevel = 0
+	for _, b := range mustObserve(t, s, "ent_000001").Blocks.Nearby {
+		if b.SnowCover != nil {
+			t.Fatalf("bare block %v has cover", b.B)
+		}
+	}
+}

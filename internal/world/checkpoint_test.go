@@ -497,7 +497,9 @@ func TestRestoreGatherDuration(t *testing.T) {
 	}
 }
 
-// The reference hashes include the format 18 water ledgers and snow
+// The reference hashes include the format 3 world fingerprint (the island's
+// state is otherwise unchanged by it: with the fingerprint left out they match
+// the previous pins) and the format 18 water ledgers and snow
 // members, even when all carried counters and snow are zero. With those
 // members left out, rain law 3 gave the format 17 hashes exactly. Check
 // the persisted values separately, ignoring ownership tokens, derived
@@ -513,11 +515,11 @@ func TestCheckpoint18Island(t *testing.T) {
 		tick contracts.Tick
 		hash string
 	}{
-		{0, "2bf62e294e8599152bf06a42ffa51df43e863c7e6a8f21652f018d524f15fc50"},
-		{3001, "7b48ceee9548b3e181837445b43df4f274869dd65a6aa348118bb322efbb1274"},
-		{12000, "4be112fa1f4460c49ccc47a76b68f7308e00d8c9a05499b776d903d66963a349"},
+		{0, "7155992318f1e2eb82ec74ae44f532c3f042a7a2dfd62688fa7dae996b13f0bc"},
+		{3001, "3984f86e58ba8908453fea2b4c803e13561c32e4e03a5fadfe3cfe62324e25b0"},
+		{12000, "05232b3b66af82532e43b896f1f03fc2621725f1f956bc778de04dc9ffefa116"},
 		// The largest checkpoint of the first simulated day under format 16.
-		{51000, "65466332bc0612af5b3709c834e50ed1dc994b34918b9fbb3f00e2db5fcd766d"},
+		{51000, "c9c416a0acab516f6aabbffdd7933b4bf649dce005ab3d121df4a7109838b4c6"},
 	} {
 		for s.Tick < tc.tick {
 			out, err := k.Step(s)

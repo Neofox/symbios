@@ -2,7 +2,7 @@
   "description": "unknown members are rejected",
   "expectPath": "",
   "data": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_tiny",
     "eventCursor": 0,
     "volume": {
@@ -188,7 +188,7 @@
     ],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "93b38f6dce0a23a7",
+    "fingerprint": "c28c708d4ca52985",
     "extra": 1
   }
 }

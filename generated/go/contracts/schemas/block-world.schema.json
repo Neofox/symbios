@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["format", "worldId", "eventCursor", "volume", "materials", "chunks", "water", "props", "plants", "scatterSeed", "fingerprint"],
   "properties": {
-    "format": { "type": "integer", "minimum": 2, "maximum": 2, "description": "Download format under ADR 0015." },
+    "format": { "type": "integer", "minimum": 3, "maximum": 3, "description": "Download format under ADR 0015, with the snow cover and frozen bodies of W2.1." },
     "worldId": { "$ref": "common.schema.json#/$defs/WorldId" },
     "epoch": { "$ref": "common.schema.json#/$defs/Epoch", "description": "Runtime epoch of the live download. Absent in the starting-world export." },
     "eventCursor": { "$ref": "common.schema.json#/$defs/EventCursor", "description": "Last committed event reflected in this download." },

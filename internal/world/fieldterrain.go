@@ -254,6 +254,7 @@ func (s *State) rebuildPatch(origin Cell) {
 	f.updateCatchment(key, oldMask, next.rainRegions())
 	if exists {
 		old := f.Patches[i]
+		next.CoverLevel = old.CoverLevel // the published level stays until the next soil step
 		s.repartition(old, next)
 		for j, mark := range old.DryFlats {
 			if mark == flatNone {

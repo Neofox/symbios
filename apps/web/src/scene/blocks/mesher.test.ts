@@ -149,7 +149,7 @@ class Dense {
           chunks.push({ i: cx + n.x * (cz + n.z * cy), revision: 0, fingerprint, data: encodeRuns(values), ...(wet ? { wet: encodeWet(bits) } : {}) });
         }
     const world: BlockWorld = {
-      format: 2, plants: [],
+      format: 3, plants: [],
       worldId: "wld_test",
       eventCursor: 0,
       volume: structuredClone(rules.volume),

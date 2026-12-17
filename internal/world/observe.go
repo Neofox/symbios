@@ -199,9 +199,32 @@ func (s *State) nearbyBlocks(from contracts.Vec3) ([]contracts.ObservedBlock, in
 	out := make([]contracts.ObservedBlock, 0, min(len(found), maxNearbyBlocks))
 	for _, r := range found[:min(len(found), maxNearbyBlocks)] {
 		r.block.GroundCondition = s.groundCondition(eye, cellOf(r.block.B))
+		r.block.SnowCover = s.snowCoverAt(cellOf(r.block.B))
 		out = append(out, r.block)
 	}
 	return out, reads
+}
+
+// snowCoverAt is the cue of a block that is the exposed top bed of a patch at
+// level 1 or 2: the patch's level, not the single bed's. Buried beds, beds
+// under a liquid and bare patches have none.
+func (s *State) snowCoverAt(bed Cell) *contracts.SnowCover {
+	p := s.fieldPatchAt(bed.X, bed.Z)
+	if p == nil || p.CoverLevel == 0 {
+		return nil
+	}
+	i, ok := slices.BinarySearchFunc(p.terrain, bed, compareSurface)
+	if !ok || p.sheltered(i) {
+		return nil
+	}
+	if y, _ := s.liquids.index.top(bed.X, bed.Z); y >= bed.Y {
+		return nil
+	}
+	cover := contracts.SnowCoverDusting
+	if p.CoverLevel == 2 {
+		cover = contracts.SnowCoverDeep
+	}
+	return &cover
 }
 
 // A visible side alone reveals no moisture on the surface above. Missing

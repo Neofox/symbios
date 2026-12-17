@@ -1,9 +1,11 @@
 package world
 
 import (
+	"cmp"
 	"slices"
 
 	"symbios/generated/go/contracts"
+	"symbios/internal/blocks"
 )
 
 // Rain law 3 admits a water step's whole millimetres as snow in a region
@@ -198,4 +200,111 @@ func (s *State) LabSnowAt(x, z int) int64 {
 // LabPrecipitationMM returns each region's cumulative rain and snow depths.
 func (s *State) LabPrecipitationMM() (rain, snow [4]int64) {
 	return s.fields.RainMM, s.fields.SnowMM
+}
+
+// maxCoverPatches is the most patches one snow_cover_changed event lists.
+const maxCoverPatches = 4096
+
+// coverPublishable reports a volume whose patches align with the patch grid, so
+// that each published corner is a multiple of 4. Other volumes publish no cover.
+func (s *State) coverPublishable() bool {
+	r := s.bundle.fields
+	return s.bundle.manifest.Climate.Winter.Enabled && r.originX&(patchSide-1) == 0 && r.originZ&(patchSide-1) == 0
+}
+
+// patchCorner is the smallest local block column of a patch. The volume is
+// aligned to the patch grid (see coverPublishable).
+func (s *State) patchCorner(key patchKey) (x, z int64) {
+	r := s.bundle.fields
+	return int64(key.ChunkX*16 + key.Offset%(blocks.ChunkSize/patchSide)*patchSide - r.originX),
+		int64(key.ChunkZ*16 + key.Offset/(blocks.ChunkSize/patchSide)*patchSide - r.originZ)
+}
+
+// patchCover is the snow cover level of a patch from its exposed top beds:
+// the highest support of each column that has neither a liquid nor a roof
+// above it, the beds snow can land on. The level is 2 when their mean snow is
+// at least coverDeepMm, 1 at coverDustingMm, otherwise 0, counting snow that
+// fell but is not yet applied to the patch.
+func (s *State) patchCover(p *fieldPatch) uint8 {
+	w := s.bundle.manifest.Climate.Winter
+	f := s.fields
+	pending := p.AppliedSnowMM != f.SnowMM
+	var beds, ml int64
+	for i, surface := range p.terrain {
+		if p.sheltered(i) {
+			continue
+		}
+		c := surface.bed
+		if y, _ := s.liquids.index.top(c.X, c.Z); y >= c.Y {
+			continue
+		}
+		beds++
+		if k, ok := slices.BinarySearchFunc(p.Snow, c, compareSnow); ok {
+			ml += p.Snow[k].ML
+		}
+		if pending {
+			ml += f.snowML(p, surface.region)
+		}
+	}
+	switch {
+	case beds == 0:
+		return 0
+	case ml >= w.CoverDeepMm*columnMLPerMM*beds:
+		return 2
+	case ml >= w.CoverDustingMm*columnMLPerMM*beds:
+		return 1
+	}
+	return 0
+}
+
+// snowCover lists the patches with a published snow level of 1 or 2, sorted by
+// z then x.
+func (s *State) snowCover() []contracts.SnowColumn {
+	var out []contracts.SnowColumn
+	if !s.coverPublishable() {
+		return out
+	}
+	for _, p := range s.fields.Patches {
+		if p.CoverLevel > 0 {
+			x, z := s.patchCorner(p.Key)
+			out = append(out, contracts.SnowColumn{X: x, Z: z, Level: int64(p.CoverLevel)})
+		}
+	}
+	slices.SortFunc(out, func(a, b contracts.SnowColumn) int { return cmp.Or(cmp.Compare(a.Z, b.Z), cmp.Compare(a.X, b.X)) })
+	return out
+}
+
+// publishSnowCover ends a soil step. Every patch whose level differs from the
+// one last published takes the new level, and the changes go out in z then x
+// order, at most maxCoverPatches to an event. Patches with no snow, none
+// falling on them and a published level of 0 are skipped.
+func (s *State) publishSnowCover(out *StepOutput) {
+	if !s.coverPublishable() {
+		return
+	}
+	f := s.fields
+	f.detach()
+	var changed []contracts.SnowPatch
+	for i := range f.Patches {
+		p := f.Patches[i]
+		if p.CoverLevel == 0 && len(p.Snow) == 0 && p.AppliedSnowMM == f.SnowMM {
+			continue
+		}
+		if level := s.patchCover(p); level != p.CoverLevel {
+			x, z := s.patchCorner(p.Key)
+			changed = append(changed, contracts.SnowPatch{X: x, Z: z, Level: int64(level)})
+			f.editPatch(i).CoverLevel = level
+		}
+	}
+	if len(changed) == 0 {
+		return
+	}
+	s.publicFingerprint = ""
+	slices.SortFunc(changed, func(a, b contracts.SnowPatch) int { return cmp.Or(cmp.Compare(a.Z, b.Z), cmp.Compare(a.X, b.X)) })
+	for len(changed) > 0 {
+		n := min(len(changed), maxCoverPatches)
+		out.Emit(EventDraft{Payload: contracts.WorldEventPayload{
+			SnowCoverChangedEvent: &contracts.SnowCoverChangedEvent{Patches: slices.Clone(changed[:n])}}})
+		changed = changed[n:]
+	}
 }

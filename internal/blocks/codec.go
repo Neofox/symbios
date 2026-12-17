@@ -337,6 +337,12 @@ func terrainDigest(chunks []string, bodies []contracts.WaterBody) string {
 		for _, p := range b.Pending {
 			int16s(p.X, p.Y, p.Z)
 		}
+		// Format 3: a frozen body ends with a 1 byte, any other with a 0 byte.
+		if b.Frozen != nil && *b.Frozen {
+			buf.WriteByte(1)
+		} else {
+			buf.WriteByte(0)
+		}
 	}
 	return hash8(buf.Bytes())
 }
@@ -486,10 +492,13 @@ func sameVolume(w, r contracts.BlockVolumeSpec) error {
 //
 // Fingerprints are checked by VerifyFingerprints.
 func ValidateWorld(w contracts.BlockWorld, r contracts.BlockRules) error {
-	if w.Format != 2 {
+	if w.Format != 3 {
 		return fmt.Errorf("blocks: unsupported format %d", w.Format)
 	}
 	if err := validateProjection(w.Props, w.Plants); err != nil {
+		return err
+	}
+	if err := validateSnow(w.Snow, w.Volume.Size.X, w.Volume.Size.Z); err != nil {
 		return err
 	}
 	if err := sameVolume(w.Volume, r.Volume); err != nil {
@@ -922,7 +931,10 @@ func VerifyFingerprints(w contracts.BlockWorld) error {
 	if err := validateProjection(w.Props, w.Plants); err != nil {
 		return err
 	}
-	if got := publicDigest(terrainDigest(chunks, w.Water), w.Props, w.Plants); got != w.Fingerprint {
+	if err := validateSnow(w.Snow, w.Volume.Size.X, w.Volume.Size.Z); err != nil {
+		return err
+	}
+	if got := publicDigest(terrainDigest(chunks, w.Water), w.Props, w.Plants, w.Snow); got != w.Fingerprint {
 		return fmt.Errorf(`blocks: world fingerprint is "%s", recomputed "%s"`, w.Fingerprint, got)
 	}
 	return nil

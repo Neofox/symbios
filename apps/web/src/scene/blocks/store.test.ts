@@ -26,7 +26,7 @@ import { BlockMismatchError, BlockStore } from "./store.ts";
 import { Authority, breachThePond, buildAWall, digAHole, digBesideTheSpring, springSpreads, tinyRules as authorityRules } from "./test-authority.ts";
 import { body, fixture, floor } from "./test-fixture.ts";
 
-const TINY_FINGERPRINT = "93b38f6dce0a23a7";
+const TINY_FINGERPRINT = "c28c708d4ca52985";
 const islandRules = (): BlockRules => structuredClone(parse("WorldManifest", islandManifest).blocks);
 const tiny = (): BlockWorld => parse("BlockWorld", structuredClone(tinyJson));
 /** The island's material table with tiny's own volume, as the contract tests do. */
@@ -234,7 +234,7 @@ describe("island export", () => {
     const raw = gunzipSync(readFileSync(new URL("../../../../../assets/runtime/world/island.blocks.json.gz", import.meta.url))).toString("utf8");
     const w = parse("BlockWorld", JSON.parse(raw));
     const s = BlockStore.fromFull(w, islandRules());
-    expect(s.fingerprint).toBe("c69d8b939535e816");
+    expect(s.fingerprint).toBe("3550b2904bb06518");
     expect(s.chunkCount).toBe(5120);
     expect(s.chunkGrid).toEqual({ x: 32, y: 5, z: 32 });
     expect(w.chunks).toHaveLength(2258);

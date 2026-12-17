@@ -75,13 +75,13 @@ func plotFromSeed(m contracts.WorldManifest, seed []contracts.Entity, name strin
 	}
 	l.gardenFounder = m.Vegetation.Founders[0]
 	l.manifest.Vegetation.Founders = []contracts.PlantFounder{}
-	l.start = contracts.BlockWorld{Format: 2, Plants: []contracts.PublicPlant{}, WorldID: m.WorldID, Volume: *v, ScatterSeed: 17}
+	l.start = contracts.BlockWorld{Format: 3, Plants: []contracts.PublicPlant{}, WorldID: m.WorldID, Volume: *v, ScatterSeed: 17}
 	for i, mat := range m.Blocks.Materials {
 		l.indices[mat.Slug] = uint16(i)
 		l.start.Materials = append(l.start.Materials, mat.Slug)
 	}
 	chunks := v.Size.X * v.Size.Y * v.Size.Z / blocks.ChunkCells
-	l.start.Fingerprint = blocks.WorldFingerprint(make([]string, chunks), nil, nil, nil)
+	l.start.Fingerprint = blocks.WorldFingerprint(make([]string, chunks), nil, nil, nil, nil)
 	l.volume, err = blocks.NewVolume(l.start, m.Blocks)
 	if err != nil {
 		return nil, err
@@ -213,7 +213,7 @@ func (l *terrain) build() (runtime.WorldData, error) {
 	}
 	start := l.start
 	start.Plants = append(named, start.Plants...)
-	start.Chunks, start.Fingerprint = chunks, v.PublicFingerprint(start.Props, start.Plants)
+	start.Chunks, start.Fingerprint = chunks, v.PublicFingerprint(start.Props, start.Plants, nil)
 	if l.manifest.Geology != nil {
 		raw, err := os.ReadFile(labPath(layoutAssets + "/manifest.json"))
 		if err != nil {

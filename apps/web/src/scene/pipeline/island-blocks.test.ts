@@ -128,7 +128,7 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     validateRules(rules);
     validateWorld(wire, rules);
     verifyFingerprints(wire);
-    expect(wire.format).toBe(2);
+    expect(wire.format).toBe(3);
     expect(wire.worldId).toBe(manifest.worldId);
     expect(wire.eventCursor).toBe(0);
     expect(wire.epoch).toBeUndefined();

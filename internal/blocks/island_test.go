@@ -87,7 +87,7 @@ func TestIslandExportAgrees(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	got := WorldFingerprint(fps, world.Water, world.Props, world.Plants)
+	got := WorldFingerprint(fps, world.Water, world.Props, world.Plants, nil)
 	t.Logf("world fingerprint (go recomputed): %s", got)
 	if got != world.Fingerprint {
 		t.Fatalf("go world fingerprint %s != export %s", got, world.Fingerprint)

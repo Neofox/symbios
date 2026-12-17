@@ -2,7 +2,7 @@
   "description": "pending is absent when empty, never []",
   "expectPath": "/water/0/pending",
   "data": {
-    "format": 2,
+    "format": 3,
     "plants": [],
     "worldId": "wld_tiny",
     "eventCursor": 0,
@@ -169,6 +169,6 @@
       }
     ],
     "scatterSeed": 12345,
-    "fingerprint": "93b38f6dce0a23a7"
+    "fingerprint": "c28c708d4ca52985"
   }
 }

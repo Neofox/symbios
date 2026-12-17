@@ -117,12 +117,14 @@ function terrainDigest(chunkFps, bodies) {
     k.writeUInt16LE(pending.length);
     parts.push(k);
     for (const s of pending) parts.push(int16(s.x, s.y, s.z));
+    // Format 3: a frozen body ends with a 1 byte, any other with a 0 byte.
+    parts.push(Buffer.from([b.frozen ? 1 : 0]));
   }
   return sha8(Buffer.concat(parts));
 }
 
-function worldFp(chunks, water, props = [], plants = []) {
-  const hash = createHash("sha256").update("symbios.w4\0").update(terrainDigest(chunks, water));
+function worldFp(chunks, water, props = [], plants = [], snow = []) {
+  const hash = createHash("sha256").update("symbios.w5\0").update(terrainDigest(chunks, water));
   const count = n => {
     const b = Buffer.alloc(4);
     b.writeUInt32LE(n);
@@ -151,6 +153,13 @@ function worldFp(chunks, water, props = [], plants = []) {
     [p.width, p.depth, p.height, p.rotation].forEach(number);
     count(p.products.length);
     for (const { itemType, fill } of p.products) [itemType, fill].forEach(text);
+  }
+  // Format 3: the snow list, ascending by z then x, as a count and then x, z and level of each.
+  count(snow.length);
+  for (const p of snow) {
+    count(p.x);
+    count(p.z);
+    hash.update(Buffer.from([p.level]));
   }
   return hash.digest("hex").slice(0, 16);
 }
@@ -383,11 +392,11 @@ function checkWorld(p, water, materials, volume, name) {
   }
 }
 
-function worldOf(name, p, { volume, worldId = "wld_vectors", eventCursor = 0, revisions = {}, water, extraMaterials = [], props = [], plants = [], scatterSeed = 12345 }) {
+function worldOf(name, p, { volume, worldId = "wld_vectors", eventCursor = 0, revisions = {}, water, extraMaterials = [], props = [], plants = [], snow = [], scatterSeed = 12345 }) {
   const materials = [...SLUGS, ...extraMaterials.map((m) => m.slug)];
   checkWorld(p, water, materials, volume, name);
   const { chunks, fps } = chunksOf(p, revisions);
-  const world = { format: 2, worldId, eventCursor, volume, materials, chunks, water, props, plants, scatterSeed, fingerprint: worldFp(fps, water, props, plants) };
+  const world = { format: 3, worldId, eventCursor, volume, materials, chunks, water, props, plants, ...(snow.length ? { snow } : {}), scatterSeed, fingerprint: worldFp(fps, water, props, plants, snow) };
   return { world, fps };
 }
 
@@ -599,6 +608,14 @@ worldCase("W4 public digest with mixed owners and mutable scenery", w0Painter(),
     { ...berry, ownerId: "scn_1000000", support: { x: 6, y: 2, z: 3 } }],
 }, worldCases[0].omitted);
 
+// Format 3: four snow patches on the W0 terrain, with its pool frozen. The patch list is ascending
+// by z then x. A world with no snow omits the member, and no frozen body writes a 0 byte.
+const wSnow = worldCase("format 3 snow cover and a frozen body", w0Painter(), {
+  volume: w0.volume,
+  water: w0.water.map((b) => (b.id === "wb_pool" ? { ...b, frozen: true } : b)),
+  snow: [{ x: 0, z: 0, level: 1 }, { x: 4, z: 0, level: 2 }, { x: 0, z: 4, level: 1 }, { x: 28, z: 28, level: 2 }],
+}, worldCases[0].omitted);
+
 // Fingerprints only: the world fingerprint hashes volumeLiters as an int64, so a volume that needs
 // its high word is pinned here, on W3's chunks. No validator reads these.
 const fingerprintCases = [];
@@ -606,6 +623,14 @@ const fingerprintCases = [];
   const c = worldCases.find((k) => k.world === w3);
   const water = w3Water(4294967301, { x: 288, y: 4, z: 0 });
   fingerprintCases.push({ name: "volumeLiters >= 2^32, on W3's chunks", chunkFingerprints: c.chunkFingerprints, water, worldFingerprint: worldFp(c.chunkFingerprints, water) });
+}
+
+{
+  // The snow list and the frozen flag alone change the fingerprint of the same chunks.
+  const c = worldCases.find((k) => k.world === wSnow);
+  fingerprintCases.push({ name: "snow patches and a frozen body, on W0's chunks", chunkFingerprints: c.chunkFingerprints, water: wSnow.water, snow: wSnow.snow, worldFingerprint: wSnow.fingerprint });
+  fingerprintCases.push({ name: "the same chunks and bodies without snow", chunkFingerprints: c.chunkFingerprints, water: wSnow.water, worldFingerprint: worldFp(c.chunkFingerprints, wSnow.water) });
+  fingerprintCases.push({ name: "the same chunks, snow and bodies with the pool thawed", chunkFingerprints: c.chunkFingerprints, water: w0.water, snow: wSnow.snow, worldFingerprint: worldFp(c.chunkFingerprints, w0.water, [], [], wSnow.snow) });
 }
 
 // ---- level and volume (plan 5, W1) ----
@@ -736,6 +761,14 @@ const body = (w, id) => w.water.find((b) => b.id === id);
 // Rules agreement.
 // The volume is compared field by field in schema order; numbers print as JavaScript's String(n)
 // does, which Go reproduces (see numberTexts).
+// Snow patches (format 3): corners multiples of 4, inside the volume, strictly ascending by z then x.
+rejectWorld("snow x not a multiple of 4", "snow[0]: x 2 is not a multiple of 4", (w) => { w.snow = [{ x: 2, z: 0, level: 1 }]; });
+rejectWorld("snow z not a multiple of 4", "snow[1]: z 6 is not a multiple of 4", (w) => { w.snow = [{ x: 0, z: 0, level: 1 }, { x: 0, z: 6, level: 1 }]; });
+rejectWorld("snow patch outside the volume in x", "snow[0]: patch (32, 0) is outside the 32x32 columns of the volume", (w) => { w.snow = [{ x: 32, z: 0, level: 1 }]; });
+rejectWorld("snow patch outside the volume in z", "snow[1]: patch (4, 32) is outside the 32x32 columns of the volume", (w) => { w.snow = [{ x: 0, z: 0, level: 2 }, { x: 4, z: 32, level: 1 }]; });
+rejectWorld("snow patches out of x order", "snow[1]: patch (0, 0) is not after patch (4, 0) in z then x order", (w) => { w.snow = [{ x: 4, z: 0, level: 1 }, { x: 0, z: 0, level: 1 }]; });
+rejectWorld("snow patches out of z order", "snow[1]: patch (4, 0) is not after patch (0, 4) in z then x order", (w) => { w.snow = [{ x: 0, z: 4, level: 1 }, { x: 4, z: 0, level: 1 }]; });
+rejectWorld("snow patch listed twice", "snow[1]: patch (0, 0) is not after patch (0, 0) in z then x order", (w) => { w.snow = [{ x: 0, z: 0, level: 1 }, { x: 0, z: 0, level: 2 }]; });
 rejectWorld("volume origin differs from the rules", "volume origin (0,-8,-8) does not match the rules' origin (-8,-8,-8)", (w) => { w.volume.origin.x = 0; });
 rejectWorld("volume origin differs by 1e-7 m", "volume origin (1e-7,-8,-8) does not match the rules' origin (-8,-8,-8)", (w) => { w.volume.origin.x = 1e-7; });
 rejectWorld("volume blockMeters differs from the rules", "volume blockMeters 0.30000000000000004 does not match the rules' blockMeters 0.5", (w) => { w.volume.blockMeters = 0.1 + 0.2; });

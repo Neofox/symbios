@@ -481,7 +481,7 @@ export function convertIsland(t: TerrainData, manifest: WorldManifest, entities:
 
   const plants = openingPlants(manifest, props, entities);
   return {
-    format: 2, plants,
+    format: 3, plants,
     worldId,
     eventCursor: 0,
     volume: {

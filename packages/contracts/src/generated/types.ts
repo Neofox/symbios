@@ -363,7 +363,7 @@ export interface AssetDefinition {
  * always the whole world's, so a client merges the chunks and then verifies.
  */
 export interface BlockWorld {
-  /** Download format under ADR 0015. */
+  /** Download format under ADR 0015, with the snow cover and frozen bodies of W2.1. */
   format: number;
   worldId: WorldId;
   /** Runtime epoch of the live download. Absent in the starting-world export. */

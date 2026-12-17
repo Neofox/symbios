@@ -16,7 +16,7 @@ func TestW4PublicDigest(t *testing.T) {
 		Products: []c.PlantProduct{{ItemType: "food.berry", Fill: "partial"}},
 	}
 	digest := func(props []c.StaticProp, plants []c.PublicPlant) string {
-		return WorldFingerprint([]string{""}, nil, props, plants)
+		return WorldFingerprint([]string{""}, nil, props, plants, nil)
 	}
 	props := []c.StaticProp{prop}
 	plants := []c.PublicPlant{plant}
@@ -82,10 +82,10 @@ func TestW4PublicDigestPartial(t *testing.T) {
 		if err != nil || len(partial.Chunks) != 1 || len(w.Chunks) <= 1 {
 			t.Fatal("partial download", err)
 		}
-		if v.PublicFingerprint(partial.Props, partial.Plants) != vector.WorldFingerprint {
+		if v.PublicFingerprint(partial.Props, partial.Plants, nil) != vector.WorldFingerprint {
 			t.Fatal("partial projection differs")
 		}
-		if v.PublicFingerprint(nil, partial.Plants) == vector.WorldFingerprint || v.PublicFingerprint(partial.Props, nil) == vector.WorldFingerprint {
+		if v.PublicFingerprint(nil, partial.Plants, nil) == vector.WorldFingerprint || v.PublicFingerprint(partial.Props, nil, nil) == vector.WorldFingerprint {
 			t.Fatal("missing projection undetected")
 		}
 		return

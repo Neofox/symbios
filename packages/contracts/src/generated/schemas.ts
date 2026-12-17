@@ -1127,9 +1127,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "format": {
         "type": "integer",
-        "minimum": 2,
-        "maximum": 2,
-        "description": "Download format under ADR 0015."
+        "minimum": 3,
+        "maximum": 3,
+        "description": "Download format under ADR 0015, with the snow cover and frozen bodies of W2.1."
       },
       "worldId": {
         "$ref": "common.schema.json#/$defs/WorldId"

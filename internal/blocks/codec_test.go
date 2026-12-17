@@ -37,10 +37,11 @@ type worldCase struct {
 // fingerprintCase is hashed without validation: its bodies need not fit a
 // world (a volume >= 2^32 L).
 type fingerprintCase struct {
-	Name              string                `json:"name"`
-	ChunkFingerprints []string              `json:"chunkFingerprints"`
-	Water             []contracts.WaterBody `json:"water"`
-	WorldFingerprint  string                `json:"worldFingerprint"`
+	Name              string                 `json:"name"`
+	ChunkFingerprints []string               `json:"chunkFingerprints"`
+	Water             []contracts.WaterBody  `json:"water"`
+	Snow              []contracts.SnowColumn `json:"snow"`
+	WorldFingerprint  string                 `json:"worldFingerprint"`
 }
 
 type levelCase struct {
@@ -234,7 +235,7 @@ func TestVectors(t *testing.T) {
 					t.Fatalf("chunk %d fingerprint = %q, want %q", i, chunks[i], want)
 				}
 			}
-			if got := WorldFingerprint(chunks, w.Water, w.Props, w.Plants); got != c.WorldFingerprint {
+			if got := WorldFingerprint(chunks, w.Water, w.Props, w.Plants, w.Snow); got != c.WorldFingerprint {
 				t.Fatalf("WorldFingerprint = %s, want %s", got, c.WorldFingerprint)
 			}
 		})
@@ -244,7 +245,7 @@ func TestVectors(t *testing.T) {
 	}
 	for _, c := range v.FingerprintCases {
 		t.Run("fingerprint/"+c.Name, func(t *testing.T) {
-			if got := WorldFingerprint(c.ChunkFingerprints, c.Water, nil, nil); got != c.WorldFingerprint {
+			if got := WorldFingerprint(c.ChunkFingerprints, c.Water, nil, nil, c.Snow); got != c.WorldFingerprint {
 				t.Fatalf("WorldFingerprint = %s, want %s", got, c.WorldFingerprint)
 			}
 		})
@@ -374,8 +375,12 @@ func TestWorldErrorsNameTheirSubject(t *testing.T) {
 			if !strings.Contains(msg, `water body "wb_`) {
 				t.Errorf("%s: error %q does not name a body", c.Name, msg)
 			}
+		case strings.HasPrefix(c.Want, "snow["):
+			if !strings.Contains(msg, "snow[") {
+				t.Errorf("%s: error %q does not name a snow patch", c.Name, msg)
+			}
 		case !strings.Contains(c.Want, "the rules"):
-			t.Errorf("%s: want %q names no chunk, body or rules", c.Name, c.Want)
+			t.Errorf("%s: want %q names no chunk, body, snow patch or rules", c.Name, c.Want)
 		}
 	}
 }
@@ -457,14 +462,14 @@ func TestWorldFingerprintIgnoresBodyOrder(t *testing.T) {
 	c := v.WorldCases[1]
 	w := decodeWorld(t, c.World)
 	chunks := slices.Clone(c.ChunkFingerprint)
-	want := WorldFingerprint(chunks, w.Water, w.Props, w.Plants)
+	want := WorldFingerprint(chunks, w.Water, w.Props, w.Plants, nil)
 	if want != c.WorldFingerprint {
 		t.Fatalf("sorted bodies: %s, want %s", want, c.WorldFingerprint)
 	}
 	shuffled := slices.Clone(w.Water)
 	slices.Reverse(shuffled)
 	shuffled[0], shuffled[1] = shuffled[1], shuffled[0]
-	if got := WorldFingerprint(chunks, shuffled, w.Props, w.Plants); got != want {
+	if got := WorldFingerprint(chunks, shuffled, w.Props, w.Plants, nil); got != want {
 		t.Fatalf("shuffled bodies: %s, want %s", got, want)
 	}
 	if shuffled[0].ID == w.Water[0].ID && shuffled[1].ID == w.Water[1].ID && shuffled[2].ID == w.Water[2].ID {
@@ -480,15 +485,15 @@ func TestWorldFingerprintCoversPending(t *testing.T) {
 	c := v.WorldCases[0]
 	w := decodeWorld(t, c.World)
 	chunks := slices.Clone(c.ChunkFingerprint)
-	none := WorldFingerprint(chunks, w.Water, w.Props, w.Plants)
+	none := WorldFingerprint(chunks, w.Water, w.Props, w.Plants, nil)
 	seeded := slices.Clone(w.Water)
 	seeded[0].Pending = []contracts.BlockPos{{X: 6, Y: 8, Z: 17}}
-	one := WorldFingerprint(chunks, seeded, w.Props, w.Plants)
+	one := WorldFingerprint(chunks, seeded, w.Props, w.Plants, nil)
 	if one == none {
 		t.Fatal("a pending seed does not change the fingerprint")
 	}
 	seeded[0].Pending = []contracts.BlockPos{{X: 6, Y: 8, Z: 18}}
-	if WorldFingerprint(chunks, seeded, w.Props, w.Plants) == one {
+	if WorldFingerprint(chunks, seeded, w.Props, w.Plants, nil) == one {
 		t.Fatal("another seed hashes the same")
 	}
 	if plan4 := plan4Fingerprint(chunks, w.Water); terrainDigest(chunks, w.Water) == plan4 {
@@ -579,5 +584,59 @@ func TestNumbersPrintAsJavaScriptDoes(t *testing.T) {
 		if got := jsNumber(c.Value); got != c.Text {
 			t.Errorf("jsNumber(%v) = %q, JavaScript prints %q", c.Value, got, c.Text)
 		}
+	}
+}
+
+// TestFingerprintSnowParity pins the format 3 fingerprint of a snowy world with
+// a frozen body against the independent generator, and shows that the snow list
+// and the frozen flag each change it. The TypeScript codec reads the same
+// vectors.
+func TestFingerprintSnowParity(t *testing.T) {
+	v := loadVectors(t)
+	var snowy, bare, thawed *fingerprintCase
+	for i, c := range v.FingerprintCases {
+		switch {
+		case strings.HasPrefix(c.Name, "snow patches and a frozen body"):
+			snowy = &v.FingerprintCases[i]
+		case strings.HasPrefix(c.Name, "the same chunks and bodies without snow"):
+			bare = &v.FingerprintCases[i]
+		case strings.HasPrefix(c.Name, "the same chunks, snow and bodies with the pool thawed"):
+			thawed = &v.FingerprintCases[i]
+		}
+	}
+	if snowy == nil || bare == nil || thawed == nil || len(snowy.Snow) != 4 {
+		t.Fatal("the vectors lack the snow fingerprint cases")
+	}
+	frozen := 0
+	for _, b := range snowy.Water {
+		if b.Frozen != nil && *b.Frozen {
+			frozen++
+		}
+	}
+	if frozen != 1 {
+		t.Fatalf("%d frozen bodies in the snowy case, want 1", frozen)
+	}
+	got := WorldFingerprint(snowy.ChunkFingerprints, snowy.Water, nil, nil, snowy.Snow)
+	if got != snowy.WorldFingerprint {
+		t.Fatalf("snowy world fingerprint %s, want %s", got, snowy.WorldFingerprint)
+	}
+	if WorldFingerprint(bare.ChunkFingerprints, bare.Water, nil, nil, nil) != bare.WorldFingerprint ||
+		WorldFingerprint(thawed.ChunkFingerprints, thawed.Water, nil, nil, thawed.Snow) != thawed.WorldFingerprint {
+		t.Fatal("a derived fingerprint differs from the vector")
+	}
+	if got == bare.WorldFingerprint || got == thawed.WorldFingerprint || bare.WorldFingerprint == thawed.WorldFingerprint {
+		t.Fatal("snow and the frozen flag must each change the fingerprint")
+	}
+	snowy.Snow[0].Level = 2
+	if WorldFingerprint(snowy.ChunkFingerprints, snowy.Water, nil, nil, snowy.Snow) == got {
+		t.Fatal("a patch level does not change the fingerprint")
+	}
+}
+
+// A world with no snow and no frozen body hashes to the value the TypeScript
+// codec pins for it, whether the chunk is omitted or empty.
+func TestFingerprintEmptyWorldParity(t *testing.T) {
+	if got := WorldFingerprint([]string{""}, nil, nil, nil, nil); got != "01ade049a80376cb" {
+		t.Fatalf("empty world fingerprint %s", got)
 	}
 }

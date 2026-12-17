@@ -193,7 +193,7 @@
       "assets": []
     },
     "blocks": {
-      "format": 2,
+      "format": 3,
       "plants": [],
       "worldId": "wld_test",
       "eventCursor": 0,
@@ -228,7 +228,7 @@
       "water": [],
       "props": [],
       "scatterSeed": 42,
-      "fingerprint": "0f0c0aac40d06974"
+      "fingerprint": "22230ac73419e9c5"
     }
   }
 }

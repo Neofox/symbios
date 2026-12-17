@@ -213,7 +213,7 @@ func TestW4PrivateSeeds(t *testing.T) {
 			for _, ch := range start.Blocks.Chunks {
 				chunks[ch.I] = ch.Fingerprint
 			}
-			start.Blocks.Fingerprint = blocks.WorldFingerprint(chunks, start.Blocks.Water, start.Blocks.Props, start.Blocks.Plants)
+			start.Blocks.Fingerprint = blocks.WorldFingerprint(chunks, start.Blocks.Water, start.Blocks.Props, start.Blocks.Plants, nil)
 			d, err := runtime.NewLabWorld(data.Manifest, data.Entities, start.Blocks, labPath(layoutAssets))
 			if err != nil {
 				t.Fatal(err)

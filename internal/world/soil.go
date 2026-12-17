@@ -17,7 +17,7 @@ func (SoilSystem) Name() string { return "soil" }
 func (SoilSystem) Spec() SystemSpec {
 	return SystemSpec{Version: 5, After: []string{"rain"},
 		Reads:  []Facet{FacetWeather, FacetBlocks, FacetLiquids, FacetEntities, FacetFields, FacetVegetation},
-		Writes: []Facet{FacetFields, FacetVegetation}}
+		Writes: []Facet{FacetFields, FacetVegetation}, Emits: []string{"snow_cover_changed"}}
 }
 func (SoilSystem) Cadence(s *State) int {
 	return (WeatherSystem{}).Cadence(s)
@@ -69,7 +69,9 @@ func (sys SoilSystem) Step(s *State, out *StepOutput) {
 		return
 	}
 	out.openingPlants = s.publicPlants()
-	out.Err = s.exchangeSoil(int64(step) * s.StepMillis)
+	if out.Err = s.exchangeSoil(int64(step) * s.StepMillis); out.Err == nil {
+		s.publishSnowCover(out)
+	}
 }
 
 type soilForcing struct {

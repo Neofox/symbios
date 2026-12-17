@@ -110,7 +110,7 @@ func groundPlans(seed uint64, end c.Tick) ([]*vegetationRun, error) {
 			if err != nil {
 				return nil, err
 			}
-			opening.Fingerprint = v.PublicFingerprint(opening.Props, opening.Plants)
+			opening.Fingerprint = v.PublicFingerprint(opening.Props, opening.Plants, nil)
 			if strings.HasSuffix(arm, "-dig") {
 				commandAt(&in, l.manifest.WorldID, 1, c.ActionParams{DigParams: &c.DigParams{Cell: bed(15, 5, 9)}})
 			}
@@ -151,7 +151,7 @@ func checkGround(plans []*vegetationRun, seed uint64) error {
 	if err != nil {
 		return err
 	}
-	if sum := digest(raw); sum != "3e21de87761e49c4bef571203e259350687afbe353ff54aaf1ee2cdc744c9602" {
+	if sum := digest(raw); sum != "762ea12b2bfa5370c3ca4cc74e29b7a0889c948c4b18c82ef639b244d6eeaec2" {
 		return fmt.Errorf("changed ground design: %s", sum)
 	}
 	return nil

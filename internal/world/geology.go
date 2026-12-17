@@ -138,7 +138,7 @@ func GenerateGeology(m c.WorldManifest, catalog c.AssetManifest, template c.Bloc
 	if err != nil {
 		return c.BlockWorld{}, err
 	}
-	out.Fingerprint = v.PublicFingerprint(out.Props, out.Plants)
+	out.Fingerprint = v.PublicFingerprint(out.Props, out.Plants, nil)
 	if _, err := c.Encode(out); err != nil {
 		return c.BlockWorld{}, err
 	}

@@ -5,7 +5,7 @@
 // Decoders accept exactly what the encoders produce. They reject; they never
 // repair.
 
-import type { BlockMaterial, BlockRules, BlockVolumeSpec, BlockWorld, PlantEdits, PlantKey, PublicPlant, StaticProp, WaterBody } from "./generated/types.ts";
+import type { BlockMaterial, BlockRules, BlockVolumeSpec, BlockWorld, PlantEdits, PlantKey, PublicPlant, SnowColumn, StaticProp, WaterBody } from "./generated/types.ts";
 import { sha256 } from "./sha256.ts";
 
 export const CHUNK_SIZE = 16;
@@ -255,6 +255,8 @@ function terrainDigest(chunks: readonly string[], bodies: readonly WaterBody[]):
       sv.setInt16(6 + 6 * k, p.z, true);
     });
     parts.push(seeds);
+    // Format 3: a frozen body ends with a 1 byte, any other with a 0 byte.
+    parts.push(Uint8Array.of(b.frozen ? 1 : 0));
   }
   const total = parts.reduce((n, p) => n + p.length, 0);
   const buf = new Uint8Array(total);
@@ -269,8 +271,10 @@ function terrainDigest(chunks: readonly string[], bodies: readonly WaterBody[]):
 /** ADR 0015. Inputs are schema-decoded. Reject unordered projections before hashing. */
 export function worldFingerprint(
   chunks: readonly string[], bodies: readonly WaterBody[], props: readonly StaticProp[], plants: readonly PublicPlant[],
+  snow: readonly SnowColumn[] = [],
 ): string {
   validateProjection(props, plants);
+  validateSnow(snow);
   // Grow one buffer instead of retaining a typed array for each field of up to 32,768 plants.
   let bytes = new Uint8Array(1024);
   let view = new DataView(bytes.buffer);
@@ -299,7 +303,7 @@ export function worldFingerprint(
     offset += written;
   }
 
-  const domain = utf8.encode("symbios.w4\0");
+  const domain = utf8.encode("symbios.w5\0");
   bytes.set(domain);
   bytes.set(terrainDigest(chunks, bodies), domain.length);
   offset = domain.length + 8;
@@ -329,6 +333,14 @@ export function worldFingerprint(
       string(product.itemType);
       string(product.fill);
     }
+  }
+  // Format 3: the snow list, as a count and then x, z and level of each.
+  count(snow.length);
+  for (const p of snow) {
+    count(p.x);
+    count(p.z);
+    reserve(1);
+    bytes[offset++] = p.level;
   }
   return toHex(sha256(bytes.subarray(0, offset)).subarray(0, 8));
 }
@@ -498,8 +510,9 @@ export function validateWorld(w: BlockWorld, r: BlockRules): void {
  * water region labels, by chunk index, and pushes every decoded chunk onto `keep` when given.
  */
 function* validating(w: BlockWorld, r: BlockRules, keep: DecodedChunk[] | undefined): Generator<void, (Uint16Array | undefined)[], void> {
-  if (w.format !== 2) throw new Error("blocks: unsupported format " + w.format);
+  if (w.format !== 3) throw new Error("blocks: unsupported format " + w.format);
   validateProjection(w.props, w.plants);
+  validateSnow(w.snow ?? [], w.volume.size.x, w.volume.size.z);
   const a = w.volume;
   const b = r.volume;
   // Field by field, in schema order; the error names the first that differs.
@@ -805,7 +818,7 @@ export function verifyFingerprints(w: BlockWorld): void {
  * Verify the result before publishing it. The caller checks the requested indices.
  */
 export function mergePartial(base: BlockWorld, partial: BlockWorld): BlockWorld {
-  if (partial.format !== 2 || partial.format !== base.format || partial.worldId !== base.worldId ||
+  if (partial.format !== 3 || partial.format !== base.format || partial.worldId !== base.worldId ||
       partial.epoch !== base.epoch || partial.eventCursor < base.eventCursor) throw new Error("incompatible partial download");
   const a = base.volume, b = partial.volume;
   if (a.chunkSize !== b.chunkSize || a.blockMeters !== b.blockMeters || base.scatterSeed !== partial.scatterSeed ||
@@ -833,7 +846,8 @@ function checkChunk(c: WireChunk, values: Uint16Array, wet: Uint8Array | null): 
 }
 
 function checkWorld(w: BlockWorld, chunks: readonly string[]): void {
-  const got = worldFingerprint(chunks, w.water, w.props, w.plants);
+  validateSnow(w.snow ?? [], w.volume.size.x, w.volume.size.z);
+  const got = worldFingerprint(chunks, w.water, w.props, w.plants, w.snow ?? []);
   if (got !== w.fingerprint) throw new Error(`world fingerprint is "${w.fingerprint}", recomputed "${got}"`);
 }
 
@@ -1034,6 +1048,24 @@ export function validatePlantEdits(e: PlantEdits): void {
     while (j < e.upserts.length && comparePlantKeys(e.upserts[j]!.ownerId, key) < 0) j++;
     if (e.upserts[j]?.ownerId === key) throw new Error("blocks: plant both removed and replaced");
   }
+}
+
+/**
+ * Checks the snow patches of a format 3 download: each corner is a multiple of 4, inside a volume
+ * of width by depth columns (when given), and the list is strictly ascending by z then x.
+ */
+function validateSnow(snow: readonly SnowColumn[], width?: number, depth?: number): void {
+  snow.forEach((p, i) => {
+    if (p.x % 4 !== 0) throw new Error(`snow[${i}]: x ${p.x} is not a multiple of 4`);
+    if (p.z % 4 !== 0) throw new Error(`snow[${i}]: z ${p.z} is not a multiple of 4`);
+    if (width !== undefined && depth !== undefined && (p.x >= width || p.z >= depth)) {
+      throw new Error(`snow[${i}]: patch (${p.x}, ${p.z}) is outside the ${width}x${depth} columns of the volume`);
+    }
+    const q = snow[i - 1];
+    if (q !== undefined && (p.z < q.z || (p.z === q.z && p.x <= q.x))) {
+      throw new Error(`snow[${i}]: patch (${p.x}, ${p.z}) is not after patch (${q.x}, ${q.z}) in z then x order`);
+    }
+  });
 }
 
 function validateProjection(props: readonly StaticProp[], plants: readonly PublicPlant[]): void {

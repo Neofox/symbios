@@ -403,7 +403,7 @@ func (s *State) invalidateProjection() {
 func (s *State) BlocksFingerprint() string {
 	terrain := s.volume.Fingerprint()
 	if s.publicFingerprint == "" || s.fingerprintTerrain != terrain {
-		s.publicFingerprint = s.volume.PublicFingerprint(s.props(), s.publicPlants())
+		s.publicFingerprint = s.volume.PublicFingerprint(s.props(), s.publicPlants(), s.snowCover())
 		s.fingerprintTerrain = terrain
 	}
 	return s.publicFingerprint
@@ -421,8 +421,8 @@ func (s *State) BlockWorld(indices []int) (contracts.BlockWorld, error) {
 		return contracts.BlockWorld{}, err
 	}
 	return contracts.BlockWorld{
-		Format: 2, Plants: s.publicPlants(), WorldID: s.WorldID, Volume: s.volume.Spec(), Materials: s.volume.Materials(),
-		Chunks: chunks, Water: s.volume.Water(), Props: s.props(),
+		Format: 3, Plants: s.publicPlants(), WorldID: s.WorldID, Volume: s.volume.Spec(), Materials: s.volume.Materials(),
+		Chunks: chunks, Water: s.volume.Water(), Props: s.props(), Snow: s.snowCover(),
 		ScatterSeed: s.bundle.scatterSeed, Fingerprint: s.BlocksFingerprint(),
 	}, nil
 }

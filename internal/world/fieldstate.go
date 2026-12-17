@@ -112,10 +112,11 @@ type fieldPatch struct {
 	GroundRemainderUL int64        `json:"groundRemainderUl"`
 	GroundRates       groundRates  `json:"groundRates"`
 	Zones             []fieldZone  `json:"zones"`
-	Beds              []bedBalance `json:"beds"`        // sparse surface balances in bed order
-	DryFlats          []dryFlat    `json:"dryFlats"`    // in terrain order, allocated on first retained dry path
-	Evaporation       []int64      `json:"evaporation"` // per supporting bed in terrain order, allocated on first use
-	Snow              []bedSnow    `json:"snow"`        // sparse snowpack on exposed supports in bed order
+	Beds              []bedBalance `json:"beds"`                // sparse surface balances in bed order
+	DryFlats          []dryFlat    `json:"dryFlats"`            // in terrain order, allocated on first retained dry path
+	Evaporation       []int64      `json:"evaporation"`         // per supporting bed in terrain order, allocated on first use
+	Snow              []bedSnow    `json:"snow"`                // sparse snowpack on exposed supports in bed order
+	CoverLevel        uint8        `json:"coverLevel,omitzero"` // the snow cover level last published for the patch, 0 to 2
 
 	groundCapacityML int64
 	ground           groundGeometry

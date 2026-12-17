@@ -21737,7 +21737,7 @@
   {
    "name": "4 chunks, one omitted, a sea and a pool with a fall and negative levels",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -21861,7 +21861,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -21883,7 +21883,7 @@
     "8033a9ad4f533ccd",
     "09386faeaabe7507"
    ],
-   "worldFingerprint": "c18712c3e2da97d0",
+   "worldFingerprint": "e601fbe3e0b99e1c",
    "omitted": [
     1
    ]
@@ -21891,7 +21891,7 @@
   {
    "name": "three chunks omitted, all three kinds, level 0, volume 0, inflow, fall ties",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 3,
     "volume": {
@@ -22030,7 +22030,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "9bde6fbe3d2e325c"
+    "fingerprint": "3976635710525708"
    },
    "rulesVolume": {
     "origin": {
@@ -22052,7 +22052,7 @@
     "",
     ""
    ],
-   "worldFingerprint": "9bde6fbe3d2e325c",
+   "worldFingerprint": "3976635710525708",
    "omitted": [
     1,
     2,
@@ -22062,7 +22062,7 @@
   {
    "name": "2 x 2 x 2 chunks, water in the upper chunk layer",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 9,
     "volume": {
@@ -22208,7 +22208,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "1ea513dff0bfe4ee"
+    "fingerprint": "b748c737c51961e0"
    },
    "rulesVolume": {
     "origin": {
@@ -22234,13 +22234,13 @@
     "71e3ca08b1f522e5",
     "7ffaa061278b4b2d"
    ],
-   "worldFingerprint": "1ea513dff0bfe4ee",
+   "worldFingerprint": "b748c737c51961e0",
    "omitted": []
   },
   {
    "name": "32 chunks in a row, 30 omitted, a fall and anchors at x >= 256",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 0,
     "volume": {
@@ -22358,7 +22358,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "611a2833638a24ad"
+    "fingerprint": "fcc6a94e5182f3c3"
    },
    "rulesVolume": {
     "origin": {
@@ -22408,7 +22408,7 @@
     "",
     ""
    ],
-   "worldFingerprint": "611a2833638a24ad",
+   "worldFingerprint": "fcc6a94e5182f3c3",
    "omitted": [
     0,
     1,
@@ -22445,7 +22445,7 @@
   {
    "name": "2 x 2 x 2 chunks, a hooked region that crosses chunk faces toward -x, -z and -y",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 0,
     "volume": {
@@ -22559,7 +22559,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "539d86a8255618bc"
+    "fingerprint": "18e52fdb3891c72f"
    },
    "rulesVolume": {
     "origin": {
@@ -22585,7 +22585,7 @@
     "3fb592a78edc82c5",
     "57e5737249f14186"
    ],
-   "worldFingerprint": "539d86a8255618bc",
+   "worldFingerprint": "18e52fdb3891c72f",
    "omitted": [
     1,
     2,
@@ -22595,7 +22595,7 @@
   {
    "name": "an anchor that is not its region's smallest cell",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -22719,7 +22719,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "bfc5c8a21bb35d96"
+    "fingerprint": "39d0e17ce5ed4e44"
    },
    "rulesVolume": {
     "origin": {
@@ -22741,7 +22741,7 @@
     "8033a9ad4f533ccd",
     "09386faeaabe7507"
    ],
-   "worldFingerprint": "bfc5c8a21bb35d96",
+   "worldFingerprint": "39d0e17ce5ed4e44",
    "omitted": [
     1
    ]
@@ -22749,7 +22749,7 @@
   {
    "name": "an anchor above its region's smallest cell",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 0,
     "volume": {
@@ -22867,7 +22867,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "d6ccb97762d38503"
+    "fingerprint": "0afc6fcb7d288954"
    },
    "rulesVolume": {
     "origin": {
@@ -22917,7 +22917,7 @@
     "",
     ""
    ],
-   "worldFingerprint": "d6ccb97762d38503",
+   "worldFingerprint": "0afc6fcb7d288954",
    "omitted": [
     0,
     1,
@@ -22954,7 +22954,7 @@
   {
    "name": "two components joined by a pending seed",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 0,
     "volume": {
@@ -23071,7 +23071,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "cb55d8b690b6b6f6"
+    "fingerprint": "9902ab9fd3b7324f"
    },
    "rulesVolume": {
     "origin": {
@@ -23093,13 +23093,13 @@
     "09386faeaabe7507",
     "09386faeaabe7507"
    ],
-   "worldFingerprint": "cb55d8b690b6b6f6",
+   "worldFingerprint": "9902ab9fd3b7324f",
    "omitted": []
   },
   {
    "name": "a water body and a slurry body face to face",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 0,
     "volume": {
@@ -23221,7 +23221,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "2f3f1fa56e1d213d"
+    "fingerprint": "5b4586207245d1cb"
    },
    "rulesVolume": {
     "origin": {
@@ -23243,7 +23243,7 @@
     "09386faeaabe7507",
     "09386faeaabe7507"
    ],
-   "worldFingerprint": "2f3f1fa56e1d213d",
+   "worldFingerprint": "5b4586207245d1cb",
    "omitted": [],
    "extraMaterials": [
     {
@@ -23265,7 +23265,7 @@
   {
    "name": "contact wetness across x and z chunk faces",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 0,
     "volume": {
@@ -23376,7 +23376,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "ab043d20bb4d5f88"
+    "fingerprint": "f60918615ecfc6b8"
    },
    "rulesVolume": {
     "origin": {
@@ -23398,13 +23398,13 @@
     "2aecdc83af9aab1e",
     "09386faeaabe7507"
    ],
-   "worldFingerprint": "ab043d20bb4d5f88",
+   "worldFingerprint": "f60918615ecfc6b8",
    "omitted": []
   },
   {
    "name": "W4 public digest with mixed owners and mutable scenery",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 0,
     "volume": {
@@ -23626,7 +23626,7 @@
      }
     ],
     "scatterSeed": 12345,
-    "fingerprint": "7465bf8666833953"
+    "fingerprint": "e21b325195625502"
    },
    "rulesVolume": {
     "origin": {
@@ -23648,7 +23648,184 @@
     "8033a9ad4f533ccd",
     "09386faeaabe7507"
    ],
-   "worldFingerprint": "7465bf8666833953",
+   "worldFingerprint": "e21b325195625502",
+   "omitted": [
+    1
+   ]
+  },
+  {
+   "name": "format 3 snow cover and a frozen body",
+   "world": {
+    "format": 3,
+    "worldId": "wld_vectors",
+    "eventCursor": 0,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 0,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 0,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ],
+      "frozen": true
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "plants": [],
+    "snow": [
+     {
+      "x": 0,
+      "z": 0,
+      "level": 1
+     },
+     {
+      "x": 4,
+      "z": 0,
+      "level": 2
+     },
+     {
+      "x": 0,
+      "z": 4,
+      "level": 1
+     },
+     {
+      "x": 28,
+      "z": 28,
+      "level": 2
+     }
+    ],
+    "scatterSeed": 12345,
+    "fingerprint": "4f3cd85789a624b7"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   },
+   "chunkFingerprints": [
+    "4965633b12cca60e",
+    "",
+    "8033a9ad4f533ccd",
+    "09386faeaabe7507"
+   ],
+   "worldFingerprint": "4f3cd85789a624b7",
    "omitted": [
     1
    ]
@@ -23725,7 +23902,185 @@
      "falls": []
     }
    ],
-   "worldFingerprint": "2001f8e4f5f5bbd5"
+   "worldFingerprint": "cddc2b546eddd2f9"
+  },
+  {
+   "name": "snow patches and a frozen body, on W0's chunks",
+   "chunkFingerprints": [
+    "4965633b12cca60e",
+    "",
+    "8033a9ad4f533ccd",
+    "09386faeaabe7507"
+   ],
+   "water": [
+    {
+     "id": "wb_pool",
+     "kind": "pool",
+     "anchor": {
+      "x": 5,
+      "y": 8,
+      "z": 16
+     },
+     "levelMm": -3625,
+     "volumeLiters": 1594,
+     "falls": [
+      {
+       "at": {
+        "x": 5,
+        "y": 8,
+        "z": 16
+       },
+       "to": "wb_sea"
+      }
+     ],
+     "frozen": true
+    },
+    {
+     "id": "wb_sea",
+     "kind": "sea",
+     "anchor": {
+      "x": 0,
+      "y": 4,
+      "z": 0
+     },
+     "levelMm": -5125,
+     "falls": []
+    }
+   ],
+   "snow": [
+    {
+     "x": 0,
+     "z": 0,
+     "level": 1
+    },
+    {
+     "x": 4,
+     "z": 0,
+     "level": 2
+    },
+    {
+     "x": 0,
+     "z": 4,
+     "level": 1
+    },
+    {
+     "x": 28,
+     "z": 28,
+     "level": 2
+    }
+   ],
+   "worldFingerprint": "4f3cd85789a624b7"
+  },
+  {
+   "name": "the same chunks and bodies without snow",
+   "chunkFingerprints": [
+    "4965633b12cca60e",
+    "",
+    "8033a9ad4f533ccd",
+    "09386faeaabe7507"
+   ],
+   "water": [
+    {
+     "id": "wb_pool",
+     "kind": "pool",
+     "anchor": {
+      "x": 5,
+      "y": 8,
+      "z": 16
+     },
+     "levelMm": -3625,
+     "volumeLiters": 1594,
+     "falls": [
+      {
+       "at": {
+        "x": 5,
+        "y": 8,
+        "z": 16
+       },
+       "to": "wb_sea"
+      }
+     ],
+     "frozen": true
+    },
+    {
+     "id": "wb_sea",
+     "kind": "sea",
+     "anchor": {
+      "x": 0,
+      "y": 4,
+      "z": 0
+     },
+     "levelMm": -5125,
+     "falls": []
+    }
+   ],
+   "worldFingerprint": "342eb63f1b7ad418"
+  },
+  {
+   "name": "the same chunks, snow and bodies with the pool thawed",
+   "chunkFingerprints": [
+    "4965633b12cca60e",
+    "",
+    "8033a9ad4f533ccd",
+    "09386faeaabe7507"
+   ],
+   "water": [
+    {
+     "id": "wb_pool",
+     "kind": "pool",
+     "anchor": {
+      "x": 5,
+      "y": 8,
+      "z": 16
+     },
+     "levelMm": -3625,
+     "volumeLiters": 1594,
+     "falls": [
+      {
+       "at": {
+        "x": 5,
+        "y": 8,
+        "z": 16
+       },
+       "to": "wb_sea"
+      }
+     ]
+    },
+    {
+     "id": "wb_sea",
+     "kind": "sea",
+     "anchor": {
+      "x": 0,
+      "y": 4,
+      "z": 0
+     },
+     "levelMm": -5125,
+     "falls": []
+    }
+   ],
+   "snow": [
+    {
+     "x": 0,
+     "z": 0,
+     "level": 1
+    },
+    {
+     "x": 4,
+     "z": 0,
+     "level": 2
+    },
+    {
+     "x": 0,
+     "z": 4,
+     "level": 1
+    },
+    {
+     "x": 28,
+     "z": 28,
+     "level": 2
+    }
+   ],
+   "worldFingerprint": "9addb307f760295d"
   }
  ],
  "levelCases": [
@@ -24199,7 +24554,7 @@
    "bac73af4ad59e90d",
    "5be8712c96a88025"
   ],
-  "worldFingerprint": "93b38f6dce0a23a7"
+  "worldFingerprint": "c28c708d4ca52985"
  },
  "rejectedRuns": [
   {
@@ -24415,10 +24770,1099 @@
  ],
  "rejectedWorlds": [
   {
+   "name": "snow x not a multiple of 4",
+   "want": "snow[0]: x 2 is not a multiple of 4",
+   "world": {
+    "format": 3,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "plants": [],
+    "scatterSeed": 12345,
+    "fingerprint": "e601fbe3e0b99e1c",
+    "snow": [
+     {
+      "x": 2,
+      "z": 0,
+      "level": 1
+     }
+    ]
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "snow z not a multiple of 4",
+   "want": "snow[1]: z 6 is not a multiple of 4",
+   "world": {
+    "format": 3,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "plants": [],
+    "scatterSeed": 12345,
+    "fingerprint": "e601fbe3e0b99e1c",
+    "snow": [
+     {
+      "x": 0,
+      "z": 0,
+      "level": 1
+     },
+     {
+      "x": 0,
+      "z": 6,
+      "level": 1
+     }
+    ]
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "snow patch outside the volume in x",
+   "want": "snow[0]: patch (32, 0) is outside the 32x32 columns of the volume",
+   "world": {
+    "format": 3,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "plants": [],
+    "scatterSeed": 12345,
+    "fingerprint": "e601fbe3e0b99e1c",
+    "snow": [
+     {
+      "x": 32,
+      "z": 0,
+      "level": 1
+     }
+    ]
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "snow patch outside the volume in z",
+   "want": "snow[1]: patch (4, 32) is outside the 32x32 columns of the volume",
+   "world": {
+    "format": 3,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "plants": [],
+    "scatterSeed": 12345,
+    "fingerprint": "e601fbe3e0b99e1c",
+    "snow": [
+     {
+      "x": 0,
+      "z": 0,
+      "level": 2
+     },
+     {
+      "x": 4,
+      "z": 32,
+      "level": 1
+     }
+    ]
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "snow patches out of x order",
+   "want": "snow[1]: patch (0, 0) is not after patch (4, 0) in z then x order",
+   "world": {
+    "format": 3,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "plants": [],
+    "scatterSeed": 12345,
+    "fingerprint": "e601fbe3e0b99e1c",
+    "snow": [
+     {
+      "x": 4,
+      "z": 0,
+      "level": 1
+     },
+     {
+      "x": 0,
+      "z": 0,
+      "level": 1
+     }
+    ]
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "snow patches out of z order",
+   "want": "snow[1]: patch (4, 0) is not after patch (0, 4) in z then x order",
+   "world": {
+    "format": 3,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "plants": [],
+    "scatterSeed": 12345,
+    "fingerprint": "e601fbe3e0b99e1c",
+    "snow": [
+     {
+      "x": 0,
+      "z": 4,
+      "level": 1
+     },
+     {
+      "x": 4,
+      "z": 0,
+      "level": 1
+     }
+    ]
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "snow patch listed twice",
+   "want": "snow[1]: patch (0, 0) is not after patch (0, 0) in z then x order",
+   "world": {
+    "format": 3,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "plants": [],
+    "scatterSeed": 12345,
+    "fingerprint": "e601fbe3e0b99e1c",
+    "snow": [
+     {
+      "x": 0,
+      "z": 0,
+      "level": 1
+     },
+     {
+      "x": 0,
+      "z": 0,
+      "level": 2
+     }
+    ]
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
    "name": "volume origin differs from the rules",
    "want": "volume origin (0,-8,-8) does not match the rules' origin (-8,-8,-8)",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -24542,7 +25986,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -24563,7 +26007,7 @@
    "name": "volume origin differs by 1e-7 m",
    "want": "volume origin (1e-7,-8,-8) does not match the rules' origin (-8,-8,-8)",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -24687,7 +26131,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -24708,7 +26152,7 @@
    "name": "volume blockMeters differs from the rules",
    "want": "volume blockMeters 0.30000000000000004 does not match the rules' blockMeters 0.5",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -24832,7 +26276,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -24853,7 +26297,7 @@
    "name": "volume size differs from the rules",
    "want": "volume size 32x32x32 does not match the rules' size 32x16x32",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -24977,7 +26421,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -24998,7 +26442,7 @@
    "name": "volume chunkSize differs from the rules (schema-invalid)",
    "want": "volume chunkSize 32 does not match the rules' chunkSize 16",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -25122,7 +26566,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -25144,7 +26588,7 @@
    "name": "materials differ in a slug",
    "want": "materials[13] is \"granite\", the rules say \"stone\"",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -25268,7 +26712,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -25289,7 +26733,7 @@
    "name": "materials differ in length",
    "want": "materials has 45 entries, the rules have 46",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -25412,7 +26856,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -25433,7 +26877,7 @@
    "name": "materials differ in order",
    "want": "materials[1] is \"water\", the rules say \"bedrock\"",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -25557,7 +27001,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -25578,7 +27022,7 @@
    "name": "chunks out of order",
    "want": "chunk 2: index is not ascending (follows chunk 3)",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -25702,7 +27146,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -25723,7 +27167,7 @@
    "name": "duplicate chunk index",
    "want": "chunk 0: duplicate index",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -25847,7 +27291,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -25868,7 +27312,7 @@
    "name": "chunk index outside the volume",
    "want": "chunk 4: index is outside the chunk range [0, 4)",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -25992,7 +27436,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -26013,7 +27457,7 @@
    "name": "chunk index far outside the volume",
    "want": "chunk 5119: index is outside the chunk range [0, 4)",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -26137,7 +27581,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -26158,7 +27602,7 @@
    "name": "chunk with non-canonical data",
    "want": "chunk 2: data: run 1 repeats material 1 of the previous run",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -26282,7 +27726,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -26303,7 +27747,7 @@
    "name": "chunk with bad base64",
    "want": "chunk 0: data: base64 character at offset 4 is outside the standard alphabet",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -26427,7 +27871,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -26448,7 +27892,7 @@
    "name": "chunk with a material outside the table",
    "want": "chunk 3: data: run 0: material 46 is outside the table of 46",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -26572,7 +28016,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -26593,7 +28037,7 @@
    "name": "chunk with wet value 2",
    "want": "chunk 0: wet: run 1: wet value 2 is not 0 or 1",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -26717,7 +28161,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -26738,7 +28182,7 @@
    "name": "chunk with wet as an empty string",
    "want": "chunk 0: wet: wet is empty; a dry chunk omits wet",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -26862,7 +28306,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -26883,7 +28327,7 @@
    "name": "chunk with wet that encodes all dry",
    "want": "chunk 0: wet: wet is all dry; a dry chunk omits wet",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -27007,7 +28451,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -27028,7 +28472,7 @@
    "name": "chunk with a wet air cell",
    "want": "chunk 0: wet cell (0,10,0) is \"air\", which is not wettable",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -27152,7 +28596,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -27173,7 +28617,7 @@
    "name": "chunk with a wet water cell",
    "want": "chunk 0: wet cell (0,4,0) is \"water\", which is not wettable",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -27297,7 +28741,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -27318,7 +28762,7 @@
    "name": "chunk with a wet stone cell",
    "want": "chunk 3: wet cell (24,2,24) is \"stone\", which is not wettable",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -27443,7 +28887,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -27464,7 +28908,7 @@
    "name": "duplicate body id",
    "want": "water body \"wb_sea\": duplicate id",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -27588,7 +29032,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -27609,7 +29053,7 @@
    "name": "bodies unsorted",
    "want": "water body \"wb_pool\" is out of order after \"wb_sea\": bodies are ascending by id bytes",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -27733,7 +29177,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -27754,7 +29198,7 @@
    "name": "bodies unsorted by bytes, not length",
    "want": "water body \"wb_sea\" is out of order after \"wb_zz\": bodies are ascending by id bytes",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -27878,7 +29322,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -27899,7 +29343,7 @@
    "name": "a second sea",
    "want": "water body \"wb_spring\": a second sea after \"wb_sea\"; at most one body is a sea",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 3,
     "volume": {
@@ -28038,7 +29482,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "9bde6fbe3d2e325c"
+    "fingerprint": "3976635710525708"
    },
    "rulesVolume": {
     "origin": {
@@ -28059,7 +29503,7 @@
    "name": "a sea with volumeLiters",
    "want": "water body \"wb_sea\": kind sea forbids volumeLiters",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -28184,7 +29628,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -28205,7 +29649,7 @@
    "name": "a sea with inflow",
    "want": "water body \"wb_sea\": kind sea forbids inflowLitersPerTick",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -28330,7 +29774,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -28351,7 +29795,7 @@
    "name": "a spring with volumeLiters",
    "want": "water body \"wb_spring\": kind spring forbids volumeLiters",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 3,
     "volume": {
@@ -28491,7 +29935,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "9bde6fbe3d2e325c"
+    "fingerprint": "3976635710525708"
    },
    "rulesVolume": {
     "origin": {
@@ -28512,7 +29956,7 @@
    "name": "a spring without inflow",
    "want": "water body \"wb_spring\": kind spring requires inflowLitersPerTick",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 3,
     "volume": {
@@ -28650,7 +30094,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "9bde6fbe3d2e325c"
+    "fingerprint": "3976635710525708"
    },
    "rulesVolume": {
     "origin": {
@@ -28671,7 +30115,7 @@
    "name": "a pool without volumeLiters",
    "want": "water body \"wb_pool\": kind pool requires volumeLiters",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -28794,7 +30238,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -28815,7 +30259,7 @@
    "name": "a pool with inflow",
    "want": "water body \"wb_pool\": kind pool forbids inflowLitersPerTick",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -28940,7 +30384,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -28961,7 +30405,7 @@
    "name": "anchor outside the volume",
    "want": "water body \"wb_pool\": anchor (32,8,16) is outside the volume",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -29085,7 +30529,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -29106,7 +30550,7 @@
    "name": "anchor on ground",
    "want": "water body \"wb_pool\": anchor (5,7,16) is not a water cell",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -29230,7 +30674,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -29251,7 +30695,7 @@
    "name": "anchor in an omitted chunk",
    "want": "water body \"wb_sea\": anchor (20,4,0) is not a water cell",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -29375,7 +30819,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -29396,7 +30840,7 @@
    "name": "pending outside the volume",
    "want": "water body \"wb_pool\": pending (32,8,16) is outside the volume",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -29527,7 +30971,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -29548,7 +30992,7 @@
    "name": "pending on ground",
    "want": "water body \"wb_pool\": pending (5,7,16) is not a water cell",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -29679,7 +31123,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -29700,7 +31144,7 @@
    "name": "pending on another liquid",
    "want": "water body \"wb_water\": pending (8,8,4) is \"test_slurry\", not its anchor's \"water\"",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 0,
     "volume": {
@@ -29829,7 +31273,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "2f3f1fa56e1d213d"
+    "fingerprint": "5b4586207245d1cb"
    },
    "rulesVolume": {
     "origin": {
@@ -29866,7 +31310,7 @@
    "name": "pending not ascending",
    "want": "water body \"wb_pool\": pending 1 is not ascending by cell index",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 0,
     "volume": {
@@ -29988,7 +31432,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "cb55d8b690b6b6f6"
+    "fingerprint": "9902ab9fd3b7324f"
    },
    "rulesVolume": {
     "origin": {
@@ -30009,7 +31453,7 @@
    "name": "duplicate pending",
    "want": "water body \"wb_pool\": pending 1 duplicates pending 0",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 0,
     "volume": {
@@ -30131,7 +31575,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "cb55d8b690b6b6f6"
+    "fingerprint": "9902ab9fd3b7324f"
    },
    "rulesVolume": {
     "origin": {
@@ -30152,7 +31596,7 @@
    "name": "anchor in another body's region",
    "want": "water body \"wb_pool\": its region holds the anchor of water body \"wb_sea\"; bodies that touch are one body",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -30276,7 +31720,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -30297,7 +31741,7 @@
    "name": "two bodies whose water touches",
    "want": "water body \"wb_pool\": its region holds the anchor of water body \"wb_sea\"; bodies that touch are one body",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 3,
     "volume": {
@@ -30436,7 +31880,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "9bde6fbe3d2e325c"
+    "fingerprint": "3976635710525708"
    },
    "rulesVolume": {
     "origin": {
@@ -30457,7 +31901,7 @@
    "name": "pending in another body's region",
    "want": "water body \"wb_pool\": its region holds pending (6,8,17) of water body \"wb_sea\"; bodies that touch are one body",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -30588,7 +32032,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -30609,7 +32053,7 @@
    "name": "a component without a pending seed",
    "want": "chunk 1: water cell (20,8,4) lies in no water body's region",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 0,
     "volume": {
@@ -30719,7 +32163,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "cb55d8b690b6b6f6"
+    "fingerprint": "9902ab9fd3b7324f"
    },
    "rulesVolume": {
     "origin": {
@@ -30740,7 +32184,7 @@
    "name": "water outside every region",
    "want": "chunk 3: water cell (24,2,24) lies in no water body's region",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -30864,7 +32308,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -30885,7 +32329,7 @@
    "name": "water of a removed body",
    "want": "chunk 2: water cell (5,8,16) lies in no water body's region",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -30988,7 +32432,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -31009,7 +32453,7 @@
    "name": "slurry outside every region",
    "want": "chunk 3: water cell (24,9,24) lies in no water body's region",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 0,
     "volume": {
@@ -31131,7 +32575,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "2f3f1fa56e1d213d"
+    "fingerprint": "5b4586207245d1cb"
    },
    "rulesVolume": {
     "origin": {
@@ -31168,7 +32612,7 @@
    "name": "pool level off its volume",
    "want": "water body \"wb_pool\": levelMm -3600 does not match volumeLiters 1594 over its region, which give -3625",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -31292,7 +32736,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -31313,7 +32757,7 @@
    "name": "pool volume off its level",
    "want": "water body \"wb_pool\": levelMm -3625 does not match volumeLiters 1700 over its region, which give -3600",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -31437,7 +32881,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -31458,7 +32902,7 @@
    "name": "fall to its own body",
    "want": "water body \"wb_pool\": fall 0 targets its own body",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -31582,7 +33026,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -31603,7 +33047,7 @@
    "name": "fall to an unknown body",
    "want": "water body \"wb_pool\": fall 0 targets unknown body \"wb_nowhere\"",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -31727,7 +33171,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -31748,7 +33192,7 @@
    "name": "fall to a body of another liquid",
    "want": "water body \"wb_water\": fall 0 targets \"wb_slurry\", a body of another liquid",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 0,
     "volume": {
@@ -31879,7 +33323,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "2f3f1fa56e1d213d"
+    "fingerprint": "5b4586207245d1cb"
    },
    "rulesVolume": {
     "origin": {
@@ -31916,7 +33360,7 @@
    "name": "fall to a body at the same level",
    "want": "water body \"wb_pool\": fall 0 targets \"wb_sea\" at -3625 mm, not below this body's -3625 mm",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -32040,7 +33484,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -32061,7 +33505,7 @@
    "name": "fall to a higher body",
    "want": "water body \"wb_pool\": fall 0 targets \"wb_sea\" at -3000 mm, not below this body's -3625 mm",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -32185,7 +33629,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -32206,7 +33650,7 @@
    "name": "fall at x beyond the volume",
    "want": "water body \"wb_pool\": fall 0 at (32,8,16) is outside the volume",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -32330,7 +33774,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -32351,7 +33795,7 @@
    "name": "fall at y beyond the volume",
    "want": "water body \"wb_pool\": fall 0 at (5,16,16) is outside the volume",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -32475,7 +33919,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -32496,7 +33940,7 @@
    "name": "fall at z beyond the volume",
    "want": "water body \"wb_pool\": fall 0 at (5,8,32) is outside the volume",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -32620,7 +34064,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -32641,7 +34085,7 @@
    "name": "fall at an air cell",
    "want": "water body \"wb_pool\": fall 0 at (5,9,16) is not a cell of this body's region",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -32765,7 +34209,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -32786,7 +34230,7 @@
    "name": "fall at a cell of the target's region",
    "want": "water body \"wb_pool\": fall 0 at (5,5,15) is not a cell of this body's region",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -32910,7 +34354,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -32931,7 +34375,7 @@
    "name": "falls reversed",
    "want": "water body \"wb_spring\": fall 1 is not in canonical order (by cell of at, then by to)",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 3,
     "volume": {
@@ -33070,7 +34514,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "9bde6fbe3d2e325c"
+    "fingerprint": "3976635710525708"
    },
    "rulesVolume": {
     "origin": {
@@ -33091,7 +34535,7 @@
    "name": "falls descending by cell with equal target",
    "want": "water body \"wb_spring\": fall 1 is not in canonical order (by cell of at, then by to)",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 3,
     "volume": {
@@ -33230,7 +34674,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "9bde6fbe3d2e325c"
+    "fingerprint": "3976635710525708"
    },
    "rulesVolume": {
     "origin": {
@@ -33251,7 +34695,7 @@
    "name": "falls equal cell, descending target",
    "want": "water body \"wb_spring\": fall 2 is not in canonical order (by cell of at, then by to)",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 3,
     "volume": {
@@ -33390,7 +34834,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "9bde6fbe3d2e325c"
+    "fingerprint": "3976635710525708"
    },
    "rulesVolume": {
     "origin": {
@@ -33411,7 +34855,7 @@
    "name": "duplicate fall",
    "want": "water body \"wb_spring\": fall 1 duplicates fall 0",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 3,
     "volume": {
@@ -33550,7 +34994,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "9bde6fbe3d2e325c"
+    "fingerprint": "3976635710525708"
    },
    "rulesVolume": {
     "origin": {
@@ -33571,7 +35015,7 @@
    "name": "a wet cell with no water face-neighbour",
    "want": "chunk 0: wet cell (0,2,0) has no water face-neighbour",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -33695,7 +35139,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -33716,7 +35160,7 @@
    "name": "a dry wettable cell beside water",
    "want": "chunk 0: wettable cell (0,3,0) touches a wetting liquid and is not wet",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -33840,7 +35284,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -33861,7 +35305,7 @@
    "name": "the first offending cell wins",
    "want": "chunk 0: wet cell (0,2,0) has no water face-neighbour",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -33985,7 +35429,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -34006,7 +35450,7 @@
    "name": "the first offending chunk wins",
    "want": "chunk 0: wettable cell (0,3,0) touches a wetting liquid and is not wet",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -34131,7 +35575,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    },
    "rulesVolume": {
     "origin": {
@@ -34152,7 +35596,7 @@
    "name": "dry sand under the sea, across a chunk face",
    "want": "chunk 0: wettable cell (0,15,0) touches a wetting liquid and is not wet",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 9,
     "volume": {
@@ -34298,7 +35742,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "1ea513dff0bfe4ee"
+    "fingerprint": "b748c737c51961e0"
    },
    "rulesVolume": {
     "origin": {
@@ -34319,7 +35763,7 @@
    "name": "dry grass beside water, across an x chunk face",
    "want": "chunk 1: wettable cell (16,8,12) touches a wetting liquid and is not wet",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 0,
     "volume": {
@@ -34430,7 +35874,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "ab043d20bb4d5f88"
+    "fingerprint": "f60918615ecfc6b8"
    },
    "rulesVolume": {
     "origin": {
@@ -34451,7 +35895,7 @@
    "name": "dry grass beside water, across a z chunk face",
    "want": "chunk 2: wettable cell (12,8,16) touches a wetting liquid and is not wet",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 0,
     "volume": {
@@ -34562,7 +36006,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "ab043d20bb4d5f88"
+    "fingerprint": "f60918615ecfc6b8"
    },
    "rulesVolume": {
     "origin": {
@@ -34583,7 +36027,7 @@
    "name": "a wet cell beside slurry only",
    "want": "chunk 0: wet cell (8,7,4) has no water face-neighbour",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 0,
     "volume": {
@@ -34705,7 +36149,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "2f3f1fa56e1d213d"
+    "fingerprint": "5b4586207245d1cb"
    },
    "rulesVolume": {
     "origin": {
@@ -34744,7 +36188,7 @@
    "name": "size not a multiple of chunkSize",
    "want": "volume size 40x16x32 is not a positive multiple of chunkSize 16",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -34868,14 +36312,14 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    }
   },
   {
    "name": "size zero (schema-invalid)",
    "want": "volume size 32x0x32 is not a positive multiple of chunkSize 16",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -34999,14 +36443,14 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    }
   },
   {
    "name": "chunkSize 48 (schema-invalid)",
    "want": "volume chunkSize is 48, the codec fixes it at 16",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -35130,14 +36574,14 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    }
   },
   {
    "name": "chunkSize 0 (schema-invalid)",
    "want": "volume chunkSize is 0, the codec fixes it at 16",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -35261,14 +36705,14 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    }
   },
   {
    "name": "chunk fingerprint tampered",
    "want": "chunk 2: fingerprint is \"0000000000000000\", recomputed \"8033a9ad4f533ccd\"",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
@@ -35392,14 +36836,14 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "c18712c3e2da97d0"
+    "fingerprint": "e601fbe3e0b99e1c"
    }
   },
   {
    "name": "world fingerprint tampered",
-   "want": "world fingerprint is \"0000000000000000\", recomputed \"c18712c3e2da97d0\"",
+   "want": "world fingerprint is \"0000000000000000\", recomputed \"e601fbe3e0b99e1c\"",
    "world": {
-    "format": 2,
+    "format": 3,
     "worldId": "wld_vectors",
     "eventCursor": 42,
     "volume": {
