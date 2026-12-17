@@ -64,11 +64,17 @@ func run(args []string, progress io.Writer) error {
 	if len(args) > 0 && args[0] == "traps" {
 		return runTraps(args[1:], progress)
 	}
+	if len(args) > 0 && args[0] == "climate" {
+		return runClimate(args[1:], progress)
+	}
+	if len(args) > 0 && args[0] == "season-probe" {
+		return runSeasonProbe(args[1:], progress)
+	}
 	if len(args) > 0 && args[0] == "view" {
 		return view(args[1:], progress)
 	}
 	if len(args) < 1 || args[0] != "weather" {
-		return errors.New("usage: worldlab workshop -seed 20261207 -commands FILE -out DIR | worldlab verify-workshop -out DIR [-window N] | worldlab geology -case prospect|gather|crops|scarcity|ecology -seed N | worldlab verify-vegetation -out DIR | worldlab vegetation -case NAME -seed N -out DIR | worldlab hydrology -case NAME -out DIR | worldlab traps -world DIR|-case NAME | worldlab view | worldlab weather -ticks N -sample-every N -csv FILE -summary FILE")
+		return errors.New("usage: worldlab workshop -seed 20261207 -commands FILE -out DIR | worldlab verify-workshop -out DIR [-window N] | worldlab geology -case prospect|gather|crops|scarcity|ecology -seed N | worldlab verify-vegetation -out DIR | worldlab vegetation -case NAME -seed N -out DIR | worldlab hydrology -case NAME -out DIR | worldlab traps -world DIR|-case NAME | worldlab climate -world DIR -seed N -years N -out FILE | worldlab season-probe -case seasons -seed N -days N -out FILE | worldlab view | worldlab weather -ticks N -sample-every N -csv FILE -summary FILE")
 	}
 	f := flag.NewFlagSet("weather", flag.ContinueOnError)
 	f.SetOutput(progress)

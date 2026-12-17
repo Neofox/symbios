@@ -359,6 +359,9 @@ func TestW3FieldStateFractionalFill(t *testing.T) {
 }
 
 func TestWinterRulesRejected(t *testing.T) {
+	// fieldTestInputs starts at −17, −1 blocks, off the patch grid. The rule
+	// cases move it to −16, 0 blocks, on the grid, so each fails for its rule.
+	aligned := contracts.Vec3{X: -8}
 	for _, tc := range []struct {
 		name   string
 		change func(*contracts.ClimateRules)
@@ -379,6 +382,7 @@ func TestWinterRulesRejected(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, cat := fieldTestInputs(t)
+			m.Blocks.Volume.Origin = aligned
 			tc.change(&m.Climate)
 			w := bt.World(m.Blocks, fieldTestFill, nil, nil)
 			w.WorldID = m.WorldID
@@ -387,6 +391,15 @@ func TestWinterRulesRejected(t *testing.T) {
 			}
 		})
 	}
+	for _, origin := range []contracts.Vec3{{X: -7.5}, {X: -8, Z: 1}, {X: -8.5, Z: -0.5}} {
+		m, cat := fieldTestInputs(t)
+		m.Blocks.Volume.Origin, m.Climate.Winter.Enabled = origin, true
+		w := bt.World(m.Blocks, fieldTestFill, nil, nil)
+		w.WorldID = m.WorldID
+		if _, err := NewBundle(m, cat, w, testBundleID); err == nil {
+			t.Fatalf("accepted winter with origin %v off the patch grid", origin)
+		}
+	}
 	// With winter off the winter cross checks stay inert.
 	m, cat := fieldTestInputs(t)
 	m.Climate.Winter.CoverDeepMm = m.Climate.Winter.CoverDustingMm - 1
@@ -394,5 +407,13 @@ func TestWinterRulesRejected(t *testing.T) {
 	w.WorldID = m.WorldID
 	if _, err := NewBundle(m, cat, w, testBundleID); err != nil {
 		t.Fatalf("rejected disabled winter: %v", err)
+	}
+	// Winter on the patch grid is accepted.
+	m, cat = fieldTestInputs(t)
+	m.Blocks.Volume.Origin, m.Climate.Winter.Enabled = aligned, true
+	w = bt.World(m.Blocks, fieldTestFill, nil, nil)
+	w.WorldID = m.WorldID
+	if _, err := NewBundle(m, cat, w, testBundleID); err != nil {
+		t.Fatalf("rejected aligned winter: %v", err)
 	}
 }

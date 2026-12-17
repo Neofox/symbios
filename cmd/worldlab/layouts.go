@@ -21,6 +21,13 @@ func loadLayout(name string) (runtime.WorldData, error) {
 	if name == "island" {
 		return runtime.LoadWorld(labPath("worlds/island"), labPath(layoutAssets))
 	}
+	if name == "seasonlab" {
+		l, err := seasonsLayout()
+		if err != nil {
+			return runtime.WorldData{}, err
+		}
+		return l.build()
+	}
 	l, err := fieldLayout(name)
 	if err != nil {
 		return runtime.WorldData{}, err
@@ -46,11 +53,34 @@ func newTerrain(name string, width, depth int, origin contracts.Vec3) (*terrain,
 }
 
 func newPlot(name string, width, height, depth int, origin contracts.Vec3) (*terrain, error) {
-	m, seed, err := runtime.LoadLabSeed(labPath("worlds/fieldlab"))
+	return newPlotFrom(labPath("worlds/fieldlab"), name, width, height, depth, origin)
+}
+
+// newPlotFrom starts a plot from the seed files of the world in dir, for
+// example worlds/seasonlab or the installed island's rules.
+func newPlotFrom(dir, name string, width, height, depth int, origin contracts.Vec3) (*terrain, error) {
+	m, seed, err := runtime.LoadLabSeed(dir)
 	if err != nil {
 		return nil, err
 	}
 	return plotFromSeed(m, seed, name, width, height, depth, origin)
+}
+
+// loadWorldDir loads an installed world, or builds a lab world whose terrain
+// is generated in code rather than exported (worlds/seasonlab).
+func loadWorldDir(dir string) (runtime.WorldData, error) {
+	m, _, err := runtime.LoadLabSeed(dir)
+	if err != nil {
+		return runtime.WorldData{}, err
+	}
+	if m.WorldID == seasonsWorld {
+		l, err := seasonsLayoutAt(dir)
+		if err != nil {
+			return runtime.WorldData{}, err
+		}
+		return l.build()
+	}
+	return runtime.LoadWorld(dir, labPath(layoutAssets))
 }
 
 func plotFromSeed(m contracts.WorldManifest, seed []contracts.Entity, name string, width, height, depth int, origin contracts.Vec3) (*terrain, error) {
@@ -70,10 +100,11 @@ func plotFromSeed(m contracts.WorldManifest, seed []contracts.Entity, name strin
 		return nil, err
 	}
 	l := &terrain{manifest: m, seed: seed, indices: make(map[contracts.BlockMaterialSlug]uint16)}
-	if len(m.Vegetation.Founders) != 1 {
-		return nil, fmt.Errorf("expected one garden founder")
+	// The field lab's single founder is the garden template for plant().
+	// Other seeds start without founders; their layout adds its own.
+	if len(m.Vegetation.Founders) == 1 {
+		l.gardenFounder = m.Vegetation.Founders[0]
 	}
-	l.gardenFounder = m.Vegetation.Founders[0]
 	l.manifest.Vegetation.Founders = []contracts.PlantFounder{}
 	l.start = contracts.BlockWorld{Format: 3, Plants: []contracts.PublicPlant{}, WorldID: m.WorldID, Volume: *v, ScatterSeed: 17}
 	for i, mat := range m.Blocks.Materials {

@@ -26,6 +26,7 @@ func TestLabGroundSnowAndFrost(t *testing.T) {
 	build := func(winter bool) *State {
 		m, cat := fieldTestInputs(t)
 		m.Climate.Winter.Enabled = winter
+		m.Blocks.Volume.Origin = winterOrigin
 		return liquidTestState(t, m, cat, fill, nil)
 	}
 	s := build(true)

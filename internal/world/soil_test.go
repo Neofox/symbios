@@ -595,6 +595,7 @@ func frostWorld(t *testing.T, winter bool, fill, reserve, infiltration, drainage
 	t.Helper()
 	m, cat := fieldTestInputs(t)
 	m.Climate.Winter.Enabled = winter
+	m.Blocks.Volume.Origin = winterOrigin
 	m.Soil.GroundwaterInitialFillPermille = reserve
 	m.Soil.Profiles[0].InitialFillPermille = fill
 	m.Soil.Profiles[0].InfiltrationMmPerHour = infiltration
@@ -766,6 +767,7 @@ func TestFrozenGroundPoolWithdrawal(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			m, cat := fieldTestInputs(t)
 			m.Climate.Winter.Enabled = tc.winter
+			m.Blocks.Volume.Origin = winterOrigin
 			m.Soil.Profiles[0].InitialFillPermille = 0
 			m.Soil.Profiles[0].InfiltrationMmPerHour = 24
 			s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
@@ -845,6 +847,7 @@ func TestSoilLaw5Determinism(t *testing.T) {
 	run := func(restoreAt int64) (*State, bool) {
 		m, cat := fieldTestInputs(t)
 		m.Climate.Winter.Enabled = true
+		m.Blocks.Volume.Origin = winterOrigin
 		m.Soil.Profiles[0].InfiltrationMmPerHour = 12
 		m.Soil.Profiles[0].DrainageMmPerHour = 4
 		s := liquidTestState(t, m, cat, fieldTestFill, nil)

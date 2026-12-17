@@ -33,7 +33,7 @@ func vegetationDesign(name string) ([]string, c.Tick) {
 			}
 		}
 		return names, 3000
-	case "forest-island", "forest-basins":
+	case "forest-island", "forest-basins", "seasons", "island-seasons":
 		return []string{"single"}, 180 * gardenDay
 	case "scale":
 		return []string{"sparse", "dense", "expanded"}, 100000
@@ -52,7 +52,7 @@ func vegetationCase(name, arm string, seed uint64) (runtime.WorldData, runtime.L
 		item, trial, _ := strings.Cut(arm, "-")
 		return harvestWithSeed(c.Slug(item), trial, int64(seed))
 	}
-	if name == "forest-island" {
+	if name == "forest-island" || name == "island-seasons" {
 		data, err := weatherWorld(labPath("worlds/island"), labPath(layoutAssets))
 		if err != nil {
 			return d, in, err
@@ -62,7 +62,21 @@ func vegetationCase(name, arm string, seed uint64) (runtime.WorldData, runtime.L
 			return d, in, err
 		}
 		data.Manifest.Seed = int64(seed)
+		if name == "island-seasons" {
+			if err = withSeasons(&data.Manifest); err != nil {
+				return d, in, err
+			}
+		}
 		d, err = runtime.NewLabWorld(data.Manifest, data.Entities, start.Blocks, labPath(layoutAssets))
+		return d, in, err
+	}
+	if name == "seasons" {
+		l, err := seasonsLayout()
+		if err != nil {
+			return d, in, err
+		}
+		l.manifest.Seed = int64(seed)
+		d, err = l.build()
 		return d, in, err
 	}
 	if name == "forest-basins" {
@@ -356,8 +370,10 @@ func vegetationRegions(name, arm string, d runtime.WorldData, s *world.State) ([
 		regions = append(regions, r)
 	}
 	switch name {
-	case "forest-island", "forest-basins":
+	case "forest-island", "forest-basins", "island-seasons":
 		return forestRegions(d, s)
+	case "seasons":
+		return seasonsRegions(), nil
 	case "grove":
 		square("gap", 10, 10)
 		square("reference", 18, 10)

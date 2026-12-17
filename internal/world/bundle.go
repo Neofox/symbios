@@ -4,6 +4,7 @@ import (
 	"encoding/hex"
 	"encoding/json/v2"
 	"fmt"
+	"math"
 	"reflect"
 	"slices"
 
@@ -78,7 +79,7 @@ func openingBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, s
 	if err := validateGeology(m); err != nil {
 		return nil, err
 	}
-	if err := validateClimate(m.Climate); err != nil {
+	if err := validateClimate(m.Climate, m.Blocks.Volume); err != nil {
 		return nil, err
 	}
 	if catalog.ManifestVersion != m.AssetManifestVersion || catalog.VoxelSizeMeters != m.Blocks.VoxelMeters {
@@ -186,8 +187,10 @@ func rotated(size contracts.GridFootprint, turns contracts.QuarterTurns) contrac
 
 // validateClimate rejects what the schema subset cannot: repeated harmonic
 // cycles and the narrower per-variable mean ranges, plus the winter
-// cross checks when winter is enabled.
-func validateClimate(cl contracts.ClimateRules) error {
+// cross checks when winter is enabled. Snow cover is published per patch on
+// the world's patch grid, so a winter volume must start on a patch corner:
+// its origin, in blocks, a multiple of the patch side on x and z.
+func validateClimate(cl contracts.ClimateRules, v contracts.BlockVolumeSpec) error {
 	for _, c := range []struct {
 		name   string
 		curve  contracts.ClimateCurve
@@ -213,6 +216,10 @@ func validateClimate(cl contracts.ClimateRules) error {
 		}
 		if w.IceThawAboveDeciC < w.IceFreezeAtOrBelowDeciC {
 			return fmt.Errorf("world: winter iceThawAboveDeciC %d below iceFreezeAtOrBelowDeciC %d", w.IceThawAboveDeciC, w.IceFreezeAtOrBelowDeciC)
+		}
+		x, z := int(math.Floor(v.Origin.X/v.BlockMeters)), int(math.Floor(v.Origin.Z/v.BlockMeters))
+		if x&(patchSide-1) != 0 || z&(patchSide-1) != 0 {
+			return fmt.Errorf("world: winter volume origin %d,%d blocks is not on the %d-block patch grid", x, z, patchSide)
 		}
 	}
 	return nil

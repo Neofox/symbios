@@ -10,12 +10,17 @@ import (
 	bt "symbios/internal/blocks/blockstest"
 )
 
+// winterOrigin puts a field test volume on the patch grid, at −16, 0 blocks,
+// as a winter world requires.
+var winterOrigin = contracts.Vec3{X: -8}
+
 // winterState is a field test world with winter enabled. Its default
 // threshold turns precipitation into snow at or below 0 °C.
 func winterState(t *testing.T, fill func(x, y, z int) uint16, bodies []contracts.WaterBody) *State {
 	t.Helper()
 	m, cat := fieldTestInputs(t)
 	m.Climate.Winter.Enabled = true
+	m.Blocks.Volume.Origin = winterOrigin
 	return liquidTestState(t, m, cat, fill, bodies)
 }
 
@@ -628,6 +633,7 @@ func TestMeltRunsOffFrozenGround(t *testing.T) {
 	bed := Cell{2, 2, 2}
 	m, cat := fieldTestInputs(t)
 	m.Climate.Winter.Enabled = true
+	m.Blocks.Volume.Origin = winterOrigin
 	m.Soil.Profiles[0].InfiltrationMmPerHour = 24
 	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
 		switch {

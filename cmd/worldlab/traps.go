@@ -285,7 +285,7 @@ func runTraps(args []string, progress io.Writer) error {
 	var data runtime.WorldData
 	var err error
 	if *dir != "" {
-		data, err = runtime.LoadWorld(*dir, labPath(layoutAssets))
+		data, err = loadWorldDir(*dir)
 	} else {
 		data, err = loadLayout(*name)
 	}
