@@ -11,8 +11,8 @@ type VegetationSystem struct{}
 
 func (VegetationSystem) Name() string { return "vegetation" }
 func (VegetationSystem) Spec() SystemSpec {
-	return SystemSpec{Version: 3, After: []string{"soil", "liquids"},
-		Reads:  []Facet{FacetBlocks, FacetLiquids, FacetFields, FacetEntities, FacetScenery, FacetVegetation},
+	return SystemSpec{Version: 4, After: []string{"soil", "liquids"},
+		Reads:  []Facet{FacetBlocks, FacetLiquids, FacetFields, FacetEntities, FacetScenery, FacetVegetation, FacetWeather},
 		Writes: []Facet{FacetFields, FacetEntities, FacetScenery, FacetVegetation, FacetBlocks},
 		Emits:  []string{"blocks_changed"}}
 }
@@ -60,13 +60,20 @@ func (s *State) vegetationStep(out *StepOutput) error {
 		return err
 	}
 
-	// Freeze all occupied volumes before ageing or retirement.
+	// Freeze all occupied volumes before ageing or retirement. Crowns are
+	// indexed at full leaf, and shade reads each crown's bare state live.
 	s.plantSpace()
 	var intents []growthIntent
 	var retired []c.PlantKey
+	sky := s.CelestialAt(s.Tick)
 	for i := range pop.Records {
 		pop.visits++
 		p := &pop.Records[i]
+		// A crown turning bare or leafing out needs no index refresh: shade
+		// reads it live, the next soil pass sees it, and the projection is
+		// invalidated below, so the plant edit goes out this step.
+		sp := s.bundle.species[p.Species]
+		s.stepDormancy(p, sp, sky, dt)
 		if err := s.growPlant(p, dt); err != nil {
 			return err
 		}

@@ -8039,7 +8039,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "type": "integer",
             "minimum": 0,
             "maximum": 1000,
-            "description": "Share of its full shade a leafless crown still casts."
+            "description": "The shade in permille a leafless crown casts, capped at its stage's full shade."
           },
           "lightIndependent": {
             "type": "boolean",

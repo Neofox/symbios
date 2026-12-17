@@ -361,7 +361,7 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		{"empty schedule", cp.Format, alter("schedule", "[]"), "schedule"},
 		{"wrong name", cp.Format, alterSchedule("vegetation", "name", `"vegetation"`, `"regrowth"`), "vegetation"},
 		{"prior soil law", cp.Format, alterSchedule("soil", "version", "5", "4"), "soil"},
-		{"prior vegetation law", cp.Format, alterSchedule("vegetation", "version", "3", "2"), "vegetation"},
+		{"prior vegetation law", cp.Format, alterSchedule("vegetation", "version", "4", "3"), "vegetation"},
 		{"wrong cadence", cp.Format, alterSchedule("vegetation", "cadence", "3000", "3001"), "vegetation"},
 		{"wrong phase", cp.Format, alterSchedule("vegetation", "phase", "0", "1"), "vegetation"},
 		{"wrong bundle", cp.Format, alter("bundle", `"`+strings.Repeat("a", 64)+`"`), "original bundle"},

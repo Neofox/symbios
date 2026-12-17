@@ -12,6 +12,8 @@ import (
 
 // LabPlantEvidence returns the canonical private population and RNG JSON
 // used for independent experiment digests, regardless of storage format.
+// A dormant plant's record adds dormant, its warm run and, in a deciduous
+// species, bare. An awake plant's record omits all three.
 func (s *State) LabPlantEvidence() (population, rng []byte, err error) {
 	population, err = json.Marshal(s.plants, json.Deterministic(true))
 	if err != nil {

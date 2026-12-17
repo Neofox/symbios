@@ -66,6 +66,13 @@ func rootWorld(t *testing.T, fill, nutrients int64, ids ...contracts.EntityID) *
 
 func rootWorldWithReserve(t *testing.T, fill, nutrients, reserve int64, ids ...contracts.EntityID) *State {
 	t.Helper()
+	return rootWorldWith(t, fill, nutrients, reserve, nil, ids...)
+}
+
+// rootWorldWith lets edit change the manifest after the test species and
+// founders are bound, before the state is built.
+func rootWorldWith(t *testing.T, fill, nutrients, reserve int64, edit func(*contracts.WorldManifest), ids ...contracts.EntityID) *State {
+	t.Helper()
 	m, cat := fieldTestInputs(t)
 	m.Soil.GroundwaterCapacityMm, m.Soil.GroundwaterInitialFillPermille = 0, 0
 	m.Soil.Profiles[0].InitialFillPermille = fill
@@ -89,6 +96,9 @@ func rootWorldWithReserve(t *testing.T, fill, nutrients, reserve int64, ids ...c
 	seedAdjacentTestPlants(t, &m, entities)
 	for i := range m.Vegetation.Founders {
 		m.Vegetation.Founders[i].NutrientReserve = reserve
+	}
+	if edit != nil {
+		edit(&m)
 	}
 	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
 		if x == 1 && y == 1 && z >= 1 && z <= len(ids) {

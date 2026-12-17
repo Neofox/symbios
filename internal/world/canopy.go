@@ -119,7 +119,8 @@ func (s *State) shadedLight(bed Cell, height int, self c.PlantKey, light int64) 
 	for _, i := range s.plantSpace().crowns[s.bundle.fields.patchKey(bed.X, bed.Z)] {
 		p := &s.plants.Records[i]
 		b := cellOf(p.Support)
-		st := s.bundle.species[p.Species].stages[p.Stage]
+		sp := s.bundle.species[p.Species]
+		st := sp.stages[p.Stage]
 		dx, dz, r := b.X-bed.X, b.Z-bed.Z, int(st.CanopyRadius)
 		if p.ID == self || b.Y+int(st.Height) <= bed.Y+height || dx*dx+dz*dz > r*r {
 			continue
@@ -130,7 +131,7 @@ func (s *State) shadedLight(bed Cell, height int, self c.PlantKey, light int64) 
 		if len(col) == 0 || col[len(col)-1].bed != b {
 			continue
 		}
-		shade += st.ShadePermille
+		shade += p.crownShade(sp, st)
 		if shade >= 1000 {
 			return 0
 		}

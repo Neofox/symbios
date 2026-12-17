@@ -9,17 +9,23 @@ import (
 	c "symbios/generated/go/contracts"
 )
 
-func rootActivity(temp, light int64) int64 {
-	return max(0, min(1000, (temp-20)*10, (420-temp)*10, light*1000/300))
+// A light-independent species, such as a fungus, takes light out of its
+// activity, its bed and its limits entirely.
+func rootActivity(temp, light int64, lightIndependent bool) int64 {
+	lit := light * 1000 / 300
+	if lightIndependent {
+		lit = 1000
+	}
+	return max(0, min(1000, (temp-20)*10, (420-temp)*10, lit))
 }
 
-func suitableBed(st *c.StageProfile, soil FieldSample, light int64) bool {
+func suitableBed(st *c.StageProfile, soil FieldSample, light int64, lightIndependent bool) bool {
 	if !soil.HasSoil || soil.CapacityML == 0 {
 		return false
 	}
 	fill := (soil.WaterML*1000 + soil.WaterRemainderUL) / soil.CapacityML
 	return fill >= st.MinMoisturePermille && fill <= st.MaxMoisturePermille &&
-		light >= st.MinLightPermille && light <= st.MaxLightPermille &&
+		(lightIndependent || light >= st.MinLightPermille && light <= st.MaxLightPermille) &&
 		soil.TempDeciC >= st.MinTemperatureDeciC && soil.TempDeciC <= st.MaxTemperatureDeciC
 }
 
@@ -30,11 +36,13 @@ func grantFraction(got, want int64) int64 {
 	return got * 1000 / want
 }
 
+// A dormant plant is never productive. One that slept through the soil
+// pass and has just woken has no nutrition for this interval either.
 func (p *plantRecord) productivity(sp *speciesProfile, st *c.StageProfile) int64 {
-	if !suitableBed(st, p.opening, p.EffectiveLightPermille) || p.SubmergedMS > sp.FloodGraceMs {
+	if p.Dormant || !suitableBed(st, p.opening, p.EffectiveLightPermille, sp.LightIndependent) || p.SubmergedMS > sp.FloodGraceMs {
 		return 0
 	}
-	return min(rootActivity(p.opening.TempDeciC, p.EffectiveLightPermille),
+	return min(rootActivity(p.opening.TempDeciC, p.EffectiveLightPermille, sp.LightIndependent),
 		grantFraction(p.WaterUptakeML, p.WaterRequestedML), p.nutrition)
 }
 
@@ -63,10 +71,13 @@ func (s *State) growPlant(p *plantRecord, dtMS int64) error {
 		return nil
 	}
 	p.AgeMS = min(sp.MaxAgeMs, p.AgeMS+dtMS)
-	if p.zeroMS < dtMS {
-		p.StressMS = 0
+	// Stress follows the soil pass: a held condition neither builds nor clears it.
+	if !p.resting {
+		if p.zeroMS < dtMS {
+			p.StressMS = 0
+		}
+		p.StressMS = min(sp.StressToleranceMs, p.StressMS+p.zeroMS)
 	}
-	p.StressMS = min(sp.StressToleranceMs, p.StressMS+p.zeroMS)
 	if p.AgeMS == sp.MaxAgeMs {
 		return s.wither(p, "age")
 	}
@@ -74,6 +85,8 @@ func (s *State) growPlant(p *plantRecord, dtMS int64) error {
 		return s.wither(p, p.LimitingFactor)
 	}
 
+	// Dormant now, or through the soil pass of a plant that has just woken.
+	dormant := p.Dormant || p.resting
 	activity := p.productivity(sp, st)
 	day := s.Clock.DayLengthMillis
 	produced := rootDemand(sp.ProductionPerDay, activity, dtMS, day, &p.ProductionRemainder)
@@ -83,7 +96,12 @@ func (s *State) growPlant(p *plantRecord, dtMS int64) error {
 		}
 		p.Biomass += produced
 	}
-	cost := sp.MaintenancePerDay*dtMS + p.MaintenanceRemainder
+	// compileProfile bounds the daily rate × 1,000 × one hour.
+	rate := sp.MaintenancePerDay * dtMS
+	if dormant {
+		rate = rate * sp.Dormancy.MaintenancePermille / 1000
+	}
+	cost := rate + p.MaintenanceRemainder
 	p.MaintenanceRemainder = cost % day
 	if due := cost / day; due > 0 {
 		paid := min(due, p.Biomass)
@@ -99,6 +117,10 @@ func (s *State) growPlant(p *plantRecord, dtMS int64) error {
 		}
 	}
 	if p.Stage == "fruiting" {
+		// The fruiting timer and the seed release wait out dormancy.
+		if dormant {
+			return nil
+		}
 		p.advanceProgress(st, 1000, dtMS)
 		if p.ProgressPermille == 1000 {
 			return s.finishCrop(p, sp)
@@ -236,6 +258,7 @@ func (s *State) wither(p *plantRecord, cause c.Slug) error {
 	}
 	p.enter(sp, "withered")
 	p.ConditionPermille, p.ConditionRemainder = 0, 0
+	p.Dormant, p.WarmMS, p.Bare = false, 0, false
 	s.plants.changes = append(s.plants.changes, plantChange{p.ID, p.Support, p.Species, cause, stock})
 	return nil
 }

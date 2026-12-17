@@ -2473,7 +2473,7 @@ export interface SpeciesProfile {
   dormancy: Dormancy;
   /** The species drops its foliage in dormancy and shows bare. */
   deciduous: boolean;
-  /** Share of its full shade a leafless crown still casts. */
+  /** The shade in permille a leafless crown casts, capped at its stage's full shade. */
   bareShadePermille: number;
   /** The species grows without light, as fungi do. */
   lightIndependent: boolean;

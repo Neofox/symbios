@@ -205,7 +205,8 @@ type SpeciesProfile struct {
 	Dormancy          Dormancy            `json:"dormancy"`
 	// Deciduous: The species drops its foliage in dormancy and shows bare.
 	Deciduous bool `json:"deciduous"`
-	// BareShadePermille: Share of its full shade a leafless crown still casts.
+	// BareShadePermille: The shade in permille a leafless crown casts, capped at
+	// its stage's full shade.
 	BareShadePermille int64 `json:"bareShadePermille"`
 	// LightIndependent: The species grows without light, as fungi do.
 	LightIndependent bool         `json:"lightIndependent"`

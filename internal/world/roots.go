@@ -27,6 +27,7 @@ type rootRecord struct {
 	opening   FieldSample
 	nutrition int64 // permille available for stress and growth in this interval
 	zeroMS    int64 // terminal time at zero condition in this interval
+	resting   bool  // a dormant plant held its condition over this interval
 	RootSample
 	WaterRemainder     int64 `json:"waterRemainder"`
 	NutrientRemainder  int64 `json:"nutrientRemainder"`
@@ -67,19 +68,37 @@ func rootDemand(daily, activity, dtMS, dayMS int64, rest *int64) int64 {
 // Charge only the part of this interval after the species grace
 // period. Recovery can start while shallow water still covers the bed.
 func (r *rootRecord) updateCondition(soil FieldSample, dtMS, stepMS int64, sp *speciesProfile, st *contracts.StageProfile) {
-	grace := dtMS
-	if soil.ExposureDepthMM() >= sp.FloodDepthMm {
-		grace = min(dtMS, max(0, sp.FloodGraceMs-r.SubmergedMS))
-		r.SubmergedMS = min(fieldLimit*stepMS, r.SubmergedMS+dtMS)
-	} else {
-		r.SubmergedMS = 0
-	}
+	grace := r.submerge(soil, dtMS, stepMS, sp)
 	if grace > 0 {
-		r.respond(r.limit(soil, st), grace)
+		r.respond(r.limit(soil, st, sp.LightIndependent), grace)
 	}
 	if dtMS > grace {
 		r.respond("flood", dtMS-grace)
 	}
+}
+
+// submerge advances the flood clock and returns the part of this interval
+// still inside the species grace period.
+func (r *rootRecord) submerge(soil FieldSample, dtMS, stepMS int64, sp *speciesProfile) int64 {
+	if soil.ExposureDepthMM() < sp.FloodDepthMm {
+		r.SubmergedMS = 0
+		return dtMS
+	}
+	grace := min(dtMS, max(0, sp.FloodGraceMs-r.SubmergedMS))
+	r.SubmergedMS = min(fieldLimit*stepMS, r.SubmergedMS+dtMS)
+	return grace
+}
+
+// rest holds a dormant plant's condition, and so its stress, over the
+// interval. The flood clock still runs. Only soil below the species frost
+// limit applies the ordinary cold response.
+func (r *rootRecord) rest(soil FieldSample, dtMS, stepMS int64, sp *speciesProfile) {
+	r.submerge(soil, dtMS, stepMS, sp)
+	if soil.TempDeciC < sp.Dormancy.FrostLimitDeciC {
+		r.respond("cold", dtMS)
+		return
+	}
+	r.LimitingFactor, r.resting = "none", true
 }
 
 // A missed withdrawal can be buffered by free reserves. A zero request
@@ -97,7 +116,8 @@ func (r *rootRecord) nutrientSupply(st *contracts.StageProfile, reserve, left in
 	return grantFraction(min(available, r.NutrientsRequested), r.NutrientsRequested)
 }
 
-func (r *rootRecord) limit(soil FieldSample, st *contracts.StageProfile) contracts.Slug {
+// A light-independent species has no light limit at either end.
+func (r *rootRecord) limit(soil FieldSample, st *contracts.StageProfile, lightIndependent bool) contracts.Slug {
 	fill := (soil.WaterML*1000 + soil.WaterRemainderUL) / soil.CapacityML
 	switch {
 	case fill > st.MaxMoisturePermille:
@@ -110,9 +130,9 @@ func (r *rootRecord) limit(soil FieldSample, st *contracts.StageProfile) contrac
 		return "cold"
 	case soil.TempDeciC > st.MaxTemperatureDeciC:
 		return "heat"
-	case r.EffectiveLightPermille > st.MaxLightPermille:
+	case !lightIndependent && r.EffectiveLightPermille > st.MaxLightPermille:
 		return "excess_light"
-	case r.EffectiveLightPermille < st.MinLightPermille:
+	case !lightIndependent && r.EffectiveLightPermille < st.MinLightPermille:
 		return "shade"
 	default:
 		return "none"

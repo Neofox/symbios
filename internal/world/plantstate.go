@@ -197,6 +197,9 @@ func (s *State) validatePlants() error {
 			r.TurnoverRemainder < 0 || r.TurnoverRemainder >= max(1, sp.ProductionPerDay) || r.StressMS < 0 || r.StressMS > sp.StressToleranceMs {
 			return fmt.Errorf("world: invalid plant continuation %s", r.ID)
 		}
+		if !sp.validDormancy(r) {
+			return fmt.Errorf("world: invalid plant dormancy %s", r.ID)
+		}
 		if err := stock.addRecord(sp, *r); err != nil {
 			return err
 		}

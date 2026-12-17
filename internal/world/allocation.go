@@ -91,7 +91,7 @@ func (s *State) allocateRoots(dtMS int64) error {
 		r := &next[i]
 		*r = p.rootRecord
 		r.opening = FieldSample{}
-		r.zeroMS = 0
+		r.zeroMS, r.resting = 0, false
 		r.RootSample = RootSample{ConditionPermille: p.ConditionPermille}
 		if p.Stage == "withered" {
 			r.LimitingFactor = "none"
@@ -109,12 +109,15 @@ func (s *State) allocateRoots(dtMS int64) error {
 		st := sp.stages[p.Stage]
 		r.LightPermille = soil.LightPermille
 		r.EffectiveLightPermille = s.shadedLight(bed, int(st.Height), p.ID, soil.LightPermille)
-		activity := rootActivity(soil.TempDeciC, r.EffectiveLightPermille)
-		r.WaterRequestedML = rootDemand(st.WaterMlPerDay, activity, dtMS, s.Clock.DayLengthMillis, &r.WaterRemainder)
-		// Saturation forfeits whole uptake opportunities. Only the fractional
-		// part carries over, and founders keep any opening surplus.
-		demand := rootDemand(st.NutrientsPerDay, activity, dtMS, s.Clock.DayLengthMillis, &r.NutrientRemainder)
-		r.NutrientsRequested = min(demand, max(0, sp.nutrientCapacity-p.NutrientReserve))
+		// A dormant plant asks for nothing. Its fractional demand waits.
+		if !p.Dormant {
+			activity := rootActivity(soil.TempDeciC, r.EffectiveLightPermille, sp.LightIndependent)
+			r.WaterRequestedML = rootDemand(st.WaterMlPerDay, activity, dtMS, s.Clock.DayLengthMillis, &r.WaterRemainder)
+			// Saturation forfeits whole uptake opportunities. Only the fractional
+			// part carries over, and founders keep any opening surplus.
+			demand := rootDemand(st.NutrientsPerDay, activity, dtMS, s.Clock.DayLengthMillis, &r.NutrientRemainder)
+			r.NutrientsRequested = min(demand, max(0, sp.nutrientCapacity-p.NutrientReserve))
+		}
 		patch, _ := f.patchIndex(s.bundle.fields.patchKey(bed.X, bed.Z))
 		z := f.Patches[patch].zoneAt(bed)
 		j, found := indices[z]
@@ -166,6 +169,11 @@ func (s *State) allocateRoots(dtMS int64) error {
 			r.CompetingNutrients = nutrientTotal - r.NutrientsRequested
 			sp := s.bundle.species[p.Species]
 			st := sp.stages[p.Stage]
+			if p.Dormant {
+				r.nutrition = 0
+				r.rest(r.opening, dtMS, s.StepMillis, sp)
+				continue
+			}
 			r.nutrition = r.nutrientSupply(st, p.NutrientReserve, left)
 			r.updateCondition(r.opening, dtMS, s.StepMillis, sp, st)
 		}

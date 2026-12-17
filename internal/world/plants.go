@@ -29,6 +29,13 @@ type plantRecord struct {
 	MaintenanceRemainder int64          `json:"maintenanceRemainder"`
 	ProgressRemainder    int64          `json:"progressRemainder"`
 	StressMS             int64          `json:"stressMs"`
+	// Vegetation law 4 winter state, absent from the JSON while awake.
+	// WarmMS is the unbroken run of warm soil on lengthening days, zero
+	// while awake. Bare is Dormant for a deciduous species: derived, so
+	// never checkpointed, and kept here for the canopy and publication.
+	Dormant bool  `json:"dormant,omitzero"`
+	WarmMS  int64 `json:"warmMs,omitzero"`
+	Bare    bool  `json:"bare,omitzero"`
 	rootRecord
 }
 
@@ -279,6 +286,9 @@ func plantCondition(n int64) c.PlantCondition {
 
 func (p *plantRecord) public(st *c.StageProfile, yields []c.PlantYield) c.PublicPlant {
 	out := c.PublicPlant{OwnerID: p.ID, Species: p.Species, Support: p.Support, AssetID: p.AssetID, Stage: p.Stage, Condition: plantCondition(p.ConditionPermille), Width: st.Width, Depth: st.Depth, Height: st.Height, Rotation: p.Rotation, Products: []c.PlantProduct{}}
+	if p.Bare {
+		out.Bare = new(true)
+	}
 	for _, y := range yields {
 		if y.Mode == c.PlantYieldModeDisperse || !slices.Contains(y.Stages, p.Stage) {
 			continue

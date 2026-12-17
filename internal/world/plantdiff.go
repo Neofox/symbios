@@ -12,7 +12,8 @@ func samePublicPlant(a, b c.PublicPlant) bool {
 	return a.OwnerID == b.OwnerID && a.Species == b.Species && a.Support == b.Support &&
 		a.AssetID == b.AssetID && a.Stage == b.Stage && a.Condition == b.Condition &&
 		a.Width == b.Width && a.Depth == b.Depth && a.Height == b.Height &&
-		a.Rotation == b.Rotation && slices.Equal(a.Products, b.Products)
+		a.Rotation == b.Rotation && slices.Equal(a.Products, b.Products) &&
+		(a.Bare != nil && *a.Bare) == (b.Bare != nil && *b.Bare)
 }
 
 func (s *State) projectPlant(p *plantRecord) c.PublicPlant {

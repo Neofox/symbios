@@ -1,6 +1,10 @@
 package world
 
-import "symbios/generated/go/contracts"
+import (
+	"slices"
+
+	"symbios/generated/go/contracts"
+)
 
 func encodePlants(p *plantState, s *State) ([]byte, error) {
 	c := &recordCodec{room: maxEnvelopeBytes, data: make([]byte, 0, min(len(p.Records), 32768)*128)}
@@ -70,12 +74,28 @@ func (c *recordCodec) plants(p *plantState, s *State) {
 		func(r *plantRecord) *int64 { return &r.ConditionRemainder },
 		func(r *plantRecord) *int64 { return &r.SubmergedMS },
 	)
+	// Only a bundle with a dormant species stores each plant's dormancy
+	// flag and warm run. The section of the installed island, which has
+	// none, keeps its bytes. Bare is derived from the flag and the species.
+	if s.bundle.dormancy() {
+		for _, r := range rows {
+			if on := c.flag(r.Dormant); c.reading {
+				r.Dormant = on
+			}
+			c.values(&r.WarmMS)
+		}
+	} else if !c.reading && slices.ContainsFunc(p.Records, func(r plantRecord) bool { return r.Dormant || r.WarmMS != 0 }) {
+		c.fail("dormant plant without a dormant species")
+	}
 	if c.reading {
 		for i := range p.Records {
-			pos := p.Records[i].Support
-			if !c.inside(pos) {
+			r := &p.Records[i]
+			if !c.inside(r.Support) {
 				c.fail("plant support outside volume at record %d", i)
 				return
+			}
+			if sp := s.bundle.species[r.Species]; sp != nil {
+				r.Bare = r.Dormant && sp.Deciduous
 			}
 		}
 	}

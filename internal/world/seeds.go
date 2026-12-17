@@ -292,7 +292,7 @@ func (s *State) settleGrowth(dtMS int64, intents []growthIntent) error {
 		elapsed := min(dtMS, int64(s.Tick-l.Released)*s.StepMillis)
 		remaining := sp.ViabilityMs - l.AgeMs
 		l.AgeMs += elapsed
-		if l.opening.ExposureDepthMM() >= sp.FloodDepthMm || !suitableBed(st, l.opening, l.opening.LightPermille) {
+		if l.opening.ExposureDepthMM() >= sp.FloodDepthMm || !suitableBed(st, l.opening, l.opening.LightPermille, sp.LightIndependent) {
 			continue
 		}
 		l.SuitableMS = min(st.DurationMs, l.SuitableMS+min(elapsed, remaining))
