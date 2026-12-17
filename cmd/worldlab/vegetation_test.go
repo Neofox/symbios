@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/csv"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -311,5 +312,47 @@ func TestW4CasesInvalid(t *testing.T) {
 		if _, err := os.Stat(dir); !os.IsNotExist(err) {
 			t.Fatal(dir, err)
 		}
+	}
+}
+
+// An ice edit (liquids law 9) is a world change, like flow: off the soil
+// cadence it takes no sample, so the recording gets no budgets row there
+// and verify-vegetation expects no comparison.
+func TestVegetationIceEditTakesNoSample(t *testing.T) {
+	a, err := prepareVegetation("seasons", "single", 20261207, gardenDay, 3000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.dir = t.TempDir()
+	if err = a.tables.open(a.dir); err != nil {
+		t.Fatal(err)
+	}
+	a.events = sha256.New()
+	_, err = runtime.RunLabWithInputs(a.data, 2, vegetationNow, a.in, func(s *world.State, events []c.WorldEvent) error {
+		if s.Tick == 1 {
+			pond := slices.IndexFunc(s.LabWaterBodies(), func(b c.WaterBody) bool { return b.ID == "wb_pond" })
+			if pond < 0 {
+				return fmt.Errorf("no pond")
+			}
+			events = append(events, c.WorldEvent{Seq: c.EventSeq(s.DurableCursor() + 1), WorldID: seasonsWorld, Tick: s.Tick, SimMillis: c.SimMillis(int64(s.Tick) * s.StepMillis),
+				SubjectIDs: []c.EntityID{}, Payload: c.WorldEventPayload{BlocksChangedEvent: &c.BlocksChangedEvent{Cause: c.BlockChangeCauseIce,
+					Changes: []c.BlockCellChange{}, Chunks: []c.BlockChunkStamp{}, Scenery: []c.SceneryChange{},
+					Water: c.WaterChange{Bodies: s.LabWaterBodies()[pond : pond+1], Removed: []c.WaterBodyID{}}}}})
+		}
+		return a.visit(s, events)
+	})
+	if err = errors.Join(err, a.tables.close()); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := csv.NewReader(bytes.NewReader(evidence(t, a.dir, "budgets.csv"))).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ticks []string
+	for _, r := range rows[1:] {
+		ticks = append(ticks, r[0])
+	}
+	if !slices.Equal(ticks, []string{"0"}) || a.report.FirstViolation != nil {
+		t.Fatalf("sampled ticks %v, violation %+v", ticks, a.report.FirstViolation)
 	}
 }

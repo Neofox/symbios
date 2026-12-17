@@ -377,7 +377,9 @@ func (a *vegetationRun) visit(s *world.State, events []c.WorldEvent) error {
 			if b.Plants != nil || b.Cause == "dig" || b.Cause == "build" {
 				a.crowns = nil
 			}
-			if b.Cause != "flow" && b.Cause != "vegetation" {
+			// Flow, plant growth and ice (liquids law 9) are the world's
+			// own changes; every other cause is an action's.
+			if b.Cause != "flow" && b.Cause != "vegetation" && b.Cause != "ice" {
 				action = true
 			}
 		}
