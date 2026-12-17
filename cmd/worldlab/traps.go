@@ -156,8 +156,12 @@ func (g *trapGrid) trapped(i int) bool { return g.flood[i] > g.top[i] }
 // sea, spring or pool water) is trapped when its flood level is above its top.
 // Pool and spring water columns are judged only by the pool rule, never as
 // column traps: every non-sea finite body must have an outlet, its lowest rim
-// column, at least one layer below each other rim column, and that outlet
-// column must itself be untrapped. A spring is judged like a pool: its inflow
+// column set, at least one layer below every rim column outside it, with at
+// least one notch column itself untrapped. The outlet is a contiguous notch:
+// the rim columns sharing the lowest top that are four-connected to the first
+// such column (lowest, then z, then x), possibly several columns wide. A
+// second, unconnected rim column at the same lowest level is a bank at that
+// level, so the pool fails. A spring is judged like a pool: its inflow
 // does not change where its water can leave.
 func findTraps(v *blocks.Volume, bodies []c.WaterBody) trapReport {
 	g := buildTrapGrid(v, bodies)
@@ -197,12 +201,35 @@ func findTraps(v *blocks.Volume, bodies []c.WaterBody) trapReport {
 		p := poolTrap{Body: body.ID, OutletY: noTop, BankY: noTop}
 		ok := len(rim) > 0
 		if ok {
+			// The outlet is the notch: the rim columns at the lowest top that are
+			// four-connected to the first of them. It may be several columns wide.
 			p.OutletY = g.top[rim[0]]
-			if len(rim) > 1 {
-				p.BankY = g.top[rim[1]]
-				ok = p.OutletY <= p.BankY-1
+			notch := map[int]bool{rim[0]: true}
+			queue := []int{rim[0]}
+			for len(queue) > 0 {
+				i := queue[0]
+				queue = queue[1:]
+				for _, o := range [][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+					nx, nz := i%g.w+o[0], i/g.w+o[1]
+					if nx < 0 || nz < 0 || nx >= g.w || nz >= g.d {
+						continue
+					}
+					n := nz*g.w + nx
+					if !notch[n] && g.top[n] == p.OutletY && slices.Contains(rim, n) {
+						notch[n] = true
+						queue = append(queue, n)
+					}
+				}
 			}
-			ok = ok && !g.trapped(rim[0])
+			open := false
+			for _, i := range rim {
+				if notch[i] {
+					open = open || !g.trapped(i)
+				} else if p.BankY == noTop || g.top[i] < p.BankY {
+					p.BankY = g.top[i]
+				}
+			}
+			ok = open && (p.BankY == noTop || p.OutletY <= p.BankY-1)
 		}
 		if !ok {
 			r.Pools = append(r.Pools, p)

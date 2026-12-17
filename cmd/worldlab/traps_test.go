@@ -140,3 +140,30 @@ func TestTrapsNoSea(t *testing.T) {
 		t.Fatalf("report = %+v", r)
 	}
 }
+
+// A notch two columns wide, one layer below the bank, drains the pool.
+func TestTrapsWideNotch(t *testing.T) {
+	l, bodies := trapLand(t, func(x, z int) int {
+		if (z == 8 || z == 9) && x <= 7 {
+			return 5
+		}
+		return 6
+	}, true)
+	if r := findTraps(l.volume, bodies); len(r.Columns) != 0 || len(r.Pools) != 0 {
+		t.Fatalf("wide notch: %+v", r)
+	}
+}
+
+// Two unconnected rim columns at the lowest level leave no notch below a bank.
+func TestTrapsTwoSeparateLows(t *testing.T) {
+	l, bodies := trapLand(t, func(x, z int) int {
+		if (z == 8 && x <= 7) || (x == 10 && z == 9) {
+			return 5
+		}
+		return 6
+	}, true)
+	r := findTraps(l.volume, bodies)
+	if len(r.Pools) != 1 || r.Pools[0] != (poolTrap{Body: "wb_pool", OutletY: 5, BankY: 5}) {
+		t.Fatalf("separate lows: %+v", r)
+	}
+}
