@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="192" viewBox="0 0 960 192" role="img" aria-labelledby="title desc">
+  <title id="title">Where 36 litres of pond water went</title>
+  <desc id="desc">Each cube represents one litre from the recorded workshop trip. Making mud used 25 litres, recipes used 8 and crops used 3.</desc>
+  <defs>
+    <g id="litre">
+      <path d="M0 6 11 0 22 6V19L11 25 0 19Z"/>
+      <path d="M0 6 11 0 22 6 11 12Z" fill="white" opacity=".32"/>
+      <path d="M11 12 22 6V19L11 25Z" fill="#001b23" opacity=".32"/>
+    </g>
+    <g id="three">
+      <use xlink:href="#litre"/>
+      <use xlink:href="#litre" x="27"/>
+      <use xlink:href="#litre" x="54"/>
+    </g>
+    <g id="five">
+      <use xlink:href="#three"/>
+      <use xlink:href="#litre" x="81"/>
+      <use xlink:href="#litre" x="108"/>
+    </g>
+  </defs>
+  <rect width="960" height="192" rx="12" fill="#022e39"/>
+  <path d="M28 68H932M28 124H932" stroke="#23505a"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="24" fill="#fff4da">
+    <text x="30" y="48">Making mud</text>
+    <text x="30" y="104">Recipes</text>
+    <text x="30" y="160">Crops</text>
+    <g text-anchor="end" font-weight="bold">
+      <text x="224" y="48" fill="#ffb766">25 L</text>
+      <text x="224" y="104" fill="#69d6ed">8 L</text>
+      <text x="224" y="160" fill="#b2e981">3 L</text>
+    </g>
+  </g>
+  <g transform="translate(256 27)" fill="#f7a24d">
+    <use xlink:href="#five"/>
+    <use xlink:href="#five" x="135"/>
+    <use xlink:href="#five" x="270"/>
+    <use xlink:href="#five" x="405"/>
+    <use xlink:href="#five" x="540"/>
+  </g>
+  <g transform="translate(256 83)" fill="#46c7de">
+    <use xlink:href="#five"/>
+    <use xlink:href="#three" x="135"/>
+  </g>
+  <use xlink:href="#three" x="256" y="139" fill="#9ad46b"/>
+</svg>
