@@ -69,10 +69,13 @@ func seasonsTop(x, z int) int {
 }
 
 // seasonsGround is the top material of column (x, z): stone under the sea,
-// the stream and the pond, grass elsewhere.
+// the stream and the pond, peat on the annual step, grass elsewhere.
 func seasonsGround(x, z int) c.BlockMaterialSlug {
 	if x >= seasonsSeaX || z == seasonsStreamZ && x >= 2 || x >= 40 && x <= 43 && z >= 27 && z <= 30 {
 		return "stone"
+	}
+	if x <= seasonsAnnuals.x1 && z >= seasonsAnnuals.z0 {
+		return "peat"
 	}
 	return "grass"
 }
@@ -123,9 +126,11 @@ func seasonsLayoutAt(dir string) (*terrain, error) {
 	// neighbours and drains it only toward lower ones, at a capped rate, so
 	// after the thaw the slope's lower steps and the terrace flats hold their
 	// root zones above 900‰ until about spring day 14. The top step has no
-	// upslope neighbour: it drains by spring day 6 and capillary rise holds
-	// it near 500‰. Lots stand two blocks apart, so the 2 x 2 sprouts, whose
-	// boxes extend east and south, never crowd each other.
+	// upslope neighbour: it drains by spring day 6, but its groundwater runs
+	// out in summer, and as grass it was the southwest's driest ground. Its
+	// peat holds 160 mm where grass holds 100, so the plots' uptake leaves
+	// it above 200‰ longer. Lots stand two blocks apart, so the 2 x 2
+	// sprouts, whose boxes extend east and south, never crowd each other.
 	for i, slug := range []c.Slug{"flora.carrot", "flora.wheat", "flora.flax", "flora.herb"} {
 		z0 := seasonsAnnuals.z0 + 5*i
 		for _, p := range [][2]int{{0, 0}, {2, 0}, {0, 2}, {2, 2}} {
@@ -322,10 +327,10 @@ type seasonLoss struct {
 // runSeasonProbe is `worldlab season-probe -case seasons|island-seasons
 // -seed N -days N -out FILE [-gates FILE]`, the tuning view of a seasons
 // run. It samples the open land, pools and plants at 06:00 and 12:00 each
-// day into a CSV, and prints each perennial loss with its limiting factor,
-// each deciduous plant's bare/leafed flips per year and the coldest soil
-// under a dormant perennial. -gates adds the daily germination gates of the
-// annual seed lots (lotGateDays).
+// day into a CSV, and prints each plant loss with its limiting factor (an
+// annual's line starts "annual loss"), each deciduous plant's bare/leafed
+// flips per year and the coldest soil under a dormant perennial. -gates adds
+// the daily germination gates of the annual seed lots (lotGateDays).
 func runSeasonProbe(args []string, progress io.Writer) error {
 	f := flag.NewFlagSet("season-probe", flag.ContinueOnError)
 	f.SetOutput(progress)
@@ -385,7 +390,7 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 	for _, a := range annuals {
 		header = append(header, strings.TrimPrefix(string(a), "flora.")+"Plants", strings.TrimPrefix(string(a), "flora.")+"Seeds")
 	}
-	header = append(header, "mushroomFruiting", "annualLots", "lotsWet", "lotsCold", "lotsReady", "meadowOnSlope")
+	header = append(header, "mushroomFruiting", "annualLots", "lotsWet", "lotsCold", "lotsReady", "perennialsOnStep")
 	if err := w.Write(header); err != nil {
 		return err
 	}
@@ -497,8 +502,8 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 		var perennials, dormant, deciduous, bareNow, pineBare, fruiting, intruders int
 		alive, seeds := map[c.Slug]int{}, map[c.Slug]int64{}
 		for _, p := range sample.Plants {
-			// Meadow plants that reached the annual step (seasons lab only).
-			if (p.Species == "flora.berry" || p.Species == "flora.shrub") && inSeasonsAnnuals(p.Support) {
+			// Perennials that reached the annual step (seasons lab only).
+			if species[p.Species].ReproductiveMode == "perennial" && inSeasonsAnnuals(p.Support) {
 				intruders++
 			}
 			if p.Stage == "withered" {
@@ -579,9 +584,11 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 		return err
 	}
 	for _, l := range losses {
-		if species[l.Species].ReproductiveMode == "perennial" {
-			fmt.Fprintf(progress, "loss day=%.2f owner=%s species=%s cause=%s stage=%s dormant=%t ageDays=%.1f support=%d,%d,%d limit=%s light=%d\n", dayOf(l.Tick), l.Owner, l.Species, l.Cause, l.Last.Stage, l.Last.Dormant, float64(l.Last.AgeMS)/float64(clock.DayLengthMillis), l.Last.Support.X, l.Last.Support.Y, l.Last.Support.Z, l.Last.Limit, l.Last.Light)
+		kind := "loss"
+		if species[l.Species].ReproductiveMode != "perennial" {
+			kind = "annual loss"
 		}
+		fmt.Fprintf(progress, "%s day=%.2f owner=%s species=%s cause=%s stage=%s dormant=%t ageDays=%.1f support=%d,%d,%d limit=%s light=%d\n", kind, dayOf(l.Tick), l.Owner, l.Species, l.Cause, l.Last.Stage, l.Last.Dormant, float64(l.Last.AgeMS)/float64(clock.DayLengthMillis), l.Last.Support.X, l.Last.Support.Y, l.Last.Support.Z, l.Last.Limit, l.Last.Light)
 	}
 	causes := map[string]int{}
 	for _, l := range losses {
