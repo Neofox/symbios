@@ -31,6 +31,7 @@
 // it evaporates. A final priority flood raises any land a later edit left in a hollow.
 import world from "../../../worlds/island/manifest.json" with { type: "json" };
 import SITES from "./island-sites.json" with { type: "json" };
+import catalog from "../../runtime/manifest.json" with { type: "json" };
 import { SURFACES, type PropPlacement, type RampDir, type Surface, type TerrainData, type TerrainSource } from "../../../apps/web/src/scene/pipeline/island-authoring.ts";
 
 const { origin, size, blockMeters } = world.blocks.volume;
@@ -1297,6 +1298,66 @@ function build(): TerrainData {
   for (const p of props) {
     p.x = Math.round(p.x * 16) / 16;
     p.z = Math.round(p.z * 16) / 16;
+  }
+
+  // ---- Founders and stands settle on flat ground ----
+  // A plant's opening box must stand on full support with its base layer
+  // clear: every block under its footprint on one cell height, dry, off the
+  // ramps. A 2-block footprint on a whole metre, or any footprint over a
+  // terrace step, straddles two heights and buries part of its base. Such a
+  // plant moves to the nearest spot (half-metre steps, up to 3 m) that is flat
+  // and clear of every other prop's footprint; otherwise it is dropped.
+  {
+    const plantAssets = new Set(world.scenery.filter((k) => k.species).flatMap((k) => k.assetIds));
+    const sizes = new Map(catalog.assets.map((a) => [a.assetId, a.footprint]));
+    const blocksOf = (p: PropPlacement) => {
+      const f = sizes.get(p.assetId);
+      if (!f) throw new Error(`no catalogue footprint for ${p.assetId}`);
+      const [w, d] = p.rotation % 2 ? [f.depth, f.width] : [f.width, f.depth];
+      const bx = Math.floor((p.x - ORIGIN.x) / blockMeters - w / 2 + 0.5);
+      const bz = Math.floor((p.z - ORIGIN.z) / blockMeters - d / 2 + 0.5);
+      const out: [number, number][] = [];
+      for (let z = bz; z < bz + d; z++) for (let x = bx; x < bx + w; x++) out.push([x, z]);
+      return out;
+    };
+    const cellOfBlock = (b: number) => Math.floor((b * blockMeters) / 1);
+    const flat = (p: PropPlacement) => {
+      const [px, pz] = [Math.floor(p.x - ORIGIN.x), Math.floor(p.z - ORIGIN.z)];
+      if (!inside(px, pz)) return false;
+      const h = get(px, pz);
+      if (h < 1) return false;
+      return blocksOf(p).every(([bx, bz]) => {
+        const [x, z] = [cellOfBlock(bx), cellOfBlock(bz)];
+        return inside(x, z) && get(x, z) === h && poolOf[idx(x, z)]! < 0 && !rampAt.has(idx(x, z));
+      });
+    };
+    const taken = new Map<string, number>();
+    const claim = (p: PropPlacement, by: number) => blocksOf(p).forEach(([x, z]) => taken.set(`${x},${z}`, by));
+    props.forEach((p, i) => claim(p, i));
+    const offsets: [number, number][] = [];
+    for (let dz = -6; dz <= 6; dz++) for (let dx = -6; dx <= 6; dx++) if (dx || dz) offsets.push([dx * 0.5, dz * 0.5]);
+    offsets.sort((a, b) => Math.hypot(...a) - Math.hypot(...b) || a[1] - b[1] || a[0] - b[0]);
+    const drop = new Set<number>();
+    let moved = 0;
+    props.forEach((p, i) => {
+      if (!plantAssets.has(p.assetId) || flat(p)) return;
+      blocksOf(p).forEach(([x, z]) => taken.get(`${x},${z}`) === i && taken.delete(`${x},${z}`));
+      const to = offsets
+        .map(([dx, dz]) => ({ ...p, x: p.x + dx, z: p.z + dz }))
+        .find((q) => flat(q) && blocksOf(q).every(([x, z]) => !taken.has(`${x},${z}`)));
+      if (!to) {
+        drop.add(i);
+        log.push(`founder dropped: ${p.assetId} at ${p.x},${p.z}`);
+        return;
+      }
+      log.push(`founder moved: ${p.assetId} ${p.x},${p.z} → ${to.x},${to.z}`);
+      p.x = to.x;
+      p.z = to.z;
+      claim(p, i);
+      moved++;
+    });
+    for (const i of [...drop].sort((a, b) => b - a)) props.splice(i, 1);
+    log.push(`founders settled: ${moved} moved, ${drop.size} dropped`);
   }
 
   lastPlan = {

@@ -1,7 +1,9 @@
 // Syncs the installed island's data with its terrain source: the home
 // entities' positions (worlds/island/entities.json), their founders' supports,
 // the seed lots and the geology's protected boxes (worlds/island/manifest.json,
-// copied to the WorldManifest contract fixture).
+// copied to the WorldManifest contract fixture). It refuses, before writing
+// anything, a plant stage whose box differs from its asset's and a founder or
+// stand that does not stand clear on full support.
 //
 //   node tools/island-sync.ts
 //
@@ -9,7 +11,7 @@
 // export afterwards.
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { islandPlan } from "../assets/source/terrain/island.terrain.ts";
+import terrain, { islandPlan } from "../assets/source/terrain/island.terrain.ts";
 
 const repo = fileURLToPath(new URL("..", import.meta.url));
 const manifestPath = `${repo}worlds/island/manifest.json`;
@@ -23,6 +25,67 @@ const W = 256;
 const cellH = (x: number, z: number) => plan.heights[Math.floor(z - origin.z) * W + Math.floor(x - origin.x)]!;
 const block = (x: number, y: number, z: number) => ({ x: Math.floor((x - origin.x) / blockMeters), y: (y - origin.y) / blockMeters - 1, z: Math.floor((z - origin.z) / blockMeters) });
 const num = (v: number) => (Number.isInteger(v) ? v.toFixed(1) : String(v));
+
+// ---- Self-check: plant boxes and founders' ground ----
+const catalog = JSON.parse(readFileSync(`${repo}assets/runtime/manifest.json`, "utf8")) as {
+  assets: { assetId: string; footprint: { width: number; depth: number }; boundsMeters: { max: { y: number } } }[];
+};
+const assets = new Map(catalog.assets.map((a) => [a.assetId, a]));
+const problems: string[] = [];
+// A stage's box is its asset's: the same footprint and as many layers as the
+// model is tall. Herb and mushroom stands keep one more layer for growth.
+for (const sp of manifest.vegetation.species as { slug: string; stages: { stage: string; assets: string[]; width: number; depth: number; height: number }[] }[]) {
+  for (const st of sp.stages) {
+    for (const id of st.assets) {
+      const a = assets.get(id);
+      if (!a) {
+        problems.push(`${sp.slug} ${st.stage}: no asset ${id}`);
+        continue;
+      }
+      const layers = Math.max(1, Math.ceil(a.boundsMeters.max.y / blockMeters)) + (sp.slug === "flora.herb" || sp.slug === "flora.mushroom" ? 1 : 0);
+      if (st.width !== a.footprint.width || st.depth !== a.footprint.depth || st.height !== layers) {
+        problems.push(`${sp.slug} ${st.stage}: box ${st.width}×${st.depth}×${st.height}, ${id} is ${a.footprint.width}×${a.footprint.depth}×${layers}`);
+      }
+    }
+  }
+}
+// Every founder and stand stands on full support with its base layer clear:
+// all blocks under its footprint on one cell height, dry, off the ramps, and
+// no two plants share a block.
+{
+  const t = terrain.build();
+  const wet = new Set(t.ponds.flatMap((p) => p.cells));
+  const ramps = new Set(t.ramps.map((r) => r.z * W + r.x));
+  const plantAssets = new Set((manifest.scenery as { species?: string; assetIds: string[] }[]).filter((k) => k.species).flatMap((k) => k.assetIds));
+  const ent = JSON.parse(readFileSync(entitiesPath, "utf8")) as { id: string; kind: string; assetId: string }[] | { entities: { id: string; kind: string; assetId: string }[] };
+  const flora = (Array.isArray(ent) ? ent : ent.entities).filter((e) => e.kind === "flora");
+  const homes: Record<string, [number, number]> = { ent_000010: plan.berry, ent_000011: plan.oak, ent_000031: plan.carrot };
+  const founders = [
+    ...t.props.map((p, i) => ({ id: `prop ${i + 1} ${p.assetId}`, assetId: p.assetId, x: p.x, z: p.z, rotation: p.rotation })),
+    ...flora.map((e) => ({ id: e.id, assetId: e.assetId, x: homes[e.id]![0], z: homes[e.id]![1], rotation: 0 })),
+  ].filter((f) => plantAssets.has(f.assetId));
+  const owner = new Map<string, string>();
+  for (const f of founders) {
+    const a = assets.get(f.assetId)!;
+    const [w, d] = f.rotation % 2 ? [a.footprint.depth, a.footprint.width] : [a.footprint.width, a.footprint.depth];
+    const bx = Math.floor((f.x - origin.x) / blockMeters - w / 2 + 0.5);
+    const bz = Math.floor((f.z - origin.z) / blockMeters - d / 2 + 0.5);
+    const h = cellH(f.x, f.z);
+    const bad: string[] = [];
+    for (let z = bz; z < bz + d; z++)
+      for (let x = bx; x < bx + w; x++) {
+        const cell = Math.floor(z * blockMeters) * W + Math.floor(x * blockMeters);
+        if (plan.heights[cell] !== h) bad.push(`block ${x},${z} at height ${plan.heights[cell]}, support ${h}`);
+        else if (h < 1 || wet.has(cell)) bad.push(`block ${x},${z} under water`);
+        else if (ramps.has(cell)) bad.push(`block ${x},${z} on a ramp`);
+        const key = `${x},${z}`;
+        if (owner.has(key)) bad.push(`block ${x},${z} shared with ${owner.get(key)}`);
+        owner.set(key, f.id);
+      }
+    if (bad.length) problems.push(`${f.id} at ${f.x},${f.z}: ${bad.join("; ")}`);
+  }
+}
+if (problems.length) throw new Error(`island sync: ${problems.length} problems\n${problems.join("\n")}`);
 
 // Entities: positions of the home places, standing on their cell.
 let entities = readFileSync(entitiesPath, "utf8");
