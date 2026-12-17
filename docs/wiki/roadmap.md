@@ -16,12 +16,16 @@ import { withBase } from 'vitepress'
   <div class="done"><strong>W0</strong><span>Water</span></div>
   <div class="done"><strong>W1</strong><span>Durable world</span></div>
   <div class="done"><strong>W2</strong><span>Weather</span></div>
+  <div><strong>W2.1</strong><span>Four seasons · design</span></div>
   <div class="done"><strong>W3</strong><span>Soil and hydrology</span></div>
   <div class="open"><strong>W4</strong><span>Vegetation · gate open</span></div>
   <div class="done"><strong>W5</strong><span>Geology · effects measured</span></div>
   <div class="done"><strong>W6</strong><span>Workshop · 14 chains verified</span></div>
+  <div><strong>Island</strong><span>Redesign · after W2.1</span></div>
   <div class="ongoing"><strong>W7</strong><span>World Lab · ongoing</span></div>
 </div>
+
+**Next: four real seasons.** The year keeps its 60 days, with four 15-day seasons: spring, a dry and hot summer, a wet autumn, and a cold, snowy winter. Snow piles up and melts into the streams in spring. Ponds freeze, the ground freezes, and deciduous trees go bare while pines stay green. Perennials sleep through the frost. The new climate is proven in World Lab first. The island is then reshaped so that water drains instead of pooling, and it moves to the new climate. [W2.1 design](/source/docs/superpowers/specs/2026-12-17-world-2-1-four-seasons-design.md.txt)
 
 **While the kiln fired, the creature built a loom and a mill.** It came back for the charcoal, used it to smelt iron and made a pick. Later it dug coal and ore for an axe. [Watch the kiln cycle](/recipes) or [replay the trip](/lab#replay-the-workshop).
 
@@ -81,7 +85,8 @@ Draining the valleys and widening the map, in separate experiment plots, kept th
 
 | Area | Today | Next proof |
 | --- | --- | --- |
-| Ecology | Plants live on their own. The basin gate is open. | Show clearing recovery and established offspring under the original W4 criteria. |
+| Climate | Two seasons that barely differ. The summer stays wet, and nothing freezes. | Four seasons with snow, ice, frozen ground, dormancy and bare trees, checked over three years on five climates (W2.1). |
+| Ecology | Plants live on their own. The basin gate is open. | On a redesigned island under four seasons, every species survives each year, and flooding stays minimal. |
 | Crafting | All fourteen chains passed on one fresh island. [W6 review and checks](/source/docs/reviews/2026-12-15-workshop.md.txt) | In the creature phase, see whether it returns to a project of its own choosing. |
 | Persistence | PostgreSQL and the file store use [checkpoint 17](/architecture#what-survives-a-restart) to preserve pending actions and station jobs. The island's checkpoint stays near 130 KB through its first day and peaks near 230 KB by day three. | A recoverable seven-day run on the host machine. |
 | World Lab | Probes, population charts and [workshop replay](/lab#replay-the-workshop) from saved intervals. | Charts for every field and forks of any run. |

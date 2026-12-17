@@ -6,6 +6,7 @@ const worldFile = 'worlds/island/manifest.json'
 const assetFile = 'assets/runtime/manifest.json'
 const replayFile = 'contracts/v1/fixtures/streams/breach-the-lake.jsonl'
 const resilience = [
+  ['docs/superpowers/specs/2026-12-17-world-2-1-four-seasons-design.md', 'W2.1 design: four seasons, snow, ice, frozen ground and winter dormancy'],
   ['docs/reviews/2026-12-15-workshop.md', 'Workshop release decision and checks for all fourteen chains'],
   ['docs/superpowers/evidence/2026-12-15-w6/trip.md', 'All fourteen workshop chains from spawn and how to replay them'],
   ['docs/superpowers/evidence/2026-12-15-w6/chains.csv', 'Workshop payments and results for each command'],
