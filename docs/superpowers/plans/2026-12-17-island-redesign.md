@@ -24,10 +24,11 @@
   - Read `AGENTS.md`, ADR 0012, ADR 0022 and `contracts/README.md`.
   - Leave `apps/mind` alone. No Fable agents; reviews run on opus.
   - **Nothing merges to `main` without Jérôme's approval** of the look and the gate.
-- **No law, protocol, format or checkpoint changes.**
-  - Protocol 9.1.0, block format 3, checkpoint 18.
-  - Schedule: weather 2, rain 3, soil 5, liquids 9, vegetation 4, resources 1, workshop 1, actions 8.
-  - If a law change turns out to be needed, stop and report it.
+- **Laws: only the two water laws (amended 18 Dec).**
+  - At the start: protocol 9.1.0, block format 3, checkpoint 18. Schedule: weather 2, rain 3, soil 5, liquids 9, vegetation 4, resources 1, workshop 1, actions 8.
+  - Jérôme decided two law changes after the first gate (spec, "Water balance"): baseflow (soil 5 → 6, Task 3a) and transpiration (vegetation 4 → 5, Task 3b).
+  - Bump the protocol and the checkpoint format only as `contracts/README.md` requires for the state and budget fields these add.
+  - Any other law change: stop and report it.
   - New island data needs a fresh store.
 - **Island data, as frozen by the spike.**
   - The `seasonlab` climate, exactly, with winter on.
@@ -145,6 +146,61 @@
 - [ ] Re-record the stream fixtures with the generator that made them. `contracts/README.md` and the fixture headers say which one.
 - [ ] Run `rtk proxy make test`. Expected: exit 0, except the W6-trip tests left for T4, which are listed by name.
 - [ ] Commit: "Re-pin the island: fixtures, fingerprints, home checks and example scripts".
+
+### Task 3a · Baseflow: groundwater drains into streams ★
+
+**Files:**
+- `internal/world/groundwater.go` (the release step), and its tests.
+- The soil law version, the schedule, and the budget fields: generated contracts via `make gen`, `contracts/README.md` and the fixtures that pin the schedule.
+- The water budget's lab columns (`water_groundwaterToBodyMl`).
+
+**Steps:**
+- [ ] Write failing tests in `internal/world/groundwater_test.go`:
+  - `TestBaseflowDrainsIntoAnIncisedChannel`: a patch whose permeable bed touches a pool through a side face, the pool's level below the bed's top and below the head. Groundwater falls, the pool gains exactly that water, and the budget balances.
+  - `TestBaseflowNeverFeedsASheet`: a pool lying on top of the patch's beds, level above their tops, gets nothing even with a full head.
+  - `TestBaseflowStopsAtTheBodyLevel`: the head never drops below the receiving level, and a full head drains faster than a low one.
+  - `TestBaseflowToTheSea`: the old coastal release is the sea's case of the same rule.
+  - `TestBaseflowIgnoresSprings`: a fixed spring receives nothing.
+  - `TestBaseflowDeterminism`: two identical runs agree; checkpoint round trip mid-allowance.
+- [ ] Run them and watch them fail.
+- [ ] Implement baseflow as the spec's Water balance item 1 describes. Bump the soil law 5 → 6 and the schedule.
+- [ ] `rtk proxy go test ./internal/world ./internal/runtime ./cmd/worldlab`, `make check-gen`. Re-pin the hashes the law moves, with the T3 re-pin recipe.
+- [ ] Commit: "Baseflow: groundwater drains into streams, lakes and the sea".
+
+### Task 3b · Transpiration: plants drink ★
+
+**Files:**
+- `internal/world/allocation.go`, `roots.go` (demand and uptake) and their tests.
+- The vegetation law version, the schedule, budget and plant-record fields, contracts as for 3a.
+
+**Steps:**
+- [ ] Write failing tests:
+  - `TestTranspirationGrowsWithCanopyLightAndWarmth`: of two otherwise equal plants, the larger canopy, the brighter or the warmer draws more.
+  - `TestTranspirationStopsInDormancyAndWhenBare`.
+  - `TestTranspirationStopsAtTheDryThreshold`: a zone at or below the threshold loses nothing to transpiration.
+  - `TestTranspirationNeverCausesDrought`: a plant whose growth demand is met is not drought-limited, whatever transpiration it missed.
+  - `TestTranspirationLeavesTheWorld`: the budget's transpiration flow equals the water removed, and the balance holds.
+  - Determinism and a checkpoint round trip.
+- [ ] Run them and watch them fail.
+- [ ] Implement it as the spec's Water balance item 2 describes. Bump the vegetation law 4 → 5.
+- [ ] Run the 3a test set again and `make check-gen`. Re-pin the moved hashes.
+- [ ] Commit: "Transpiration: plants draw water with canopy, light and warmth".
+
+### Task 3c · Calibrate the water laws
+
+**Files:**
+- `cmd/worldlab/seasons.go`: import the spike's season probe from `ef138c5` (film-inclusive flood measure, `-flood-dump`, `-long-dump`, every species).
+- The law constants from 3a and 3b. If needed, the island climate's precipitation factor.
+
+**Steps:**
+- [ ] Probe the island on three gate climates for 180 days with the island probe. Measure:
+  - the yearly budget (transpiration share, baseflow, seepage, stocks by region);
+  - flooding by the gate's measure;
+  - drought deaths.
+- [ ] Tune the two laws' constants toward the spec's calibration targets. Probe `seasonlab` on the same climates and keep its ten W2.1 criteria passing.
+- [ ] If flooding still fails item 7 with both laws on target, apply one uniform rain factor to the island climate. Record the factor and why.
+- [ ] Re-record the W2.1 seasons gate: five seeds with `verify-seasons`, and the held-out seed once. Expected: exit 0 on all.
+- [ ] Commit: "Calibrate baseflow and transpiration on the island and the lab", with an evidence note in `docs/superpowers/evidence/2026-12-18-island/calibration.md`.
 
 ### Task 4 · Re-scout the W6 trip and the walks ★
 

@@ -56,7 +56,7 @@ These come from the W2.1 design, "After W2.1: the island redesign":
 
 ## Non-goals
 
-- **No kernel law changes.** This is data: terrain, manifest values and founders. A law change found necessary is a stop-and-report finding. The only exception is pipeline authoring support, such as new surface names in the TS terrain pipeline.
+- **No kernel law changes**, except the two water laws in [Water balance](#water-balance-added-18-dec), which Jérôme decided on 18 Dec after the first gate. Otherwise this is data: terrain, manifest values and founders. Any other law change found necessary is a stop-and-report finding. The only exception is pipeline authoring support, such as new surface names in the TS terrain pipeline.
 - No change to the volume (512 × 80 × 512 blocks of 0.5 m), the camera or the formats.
 - No creature cold effects, mind work, or new recipes or species beyond the plum that `seasonlab` already has.
 
@@ -268,9 +268,50 @@ This happens once, after the terrain and founders are frozen. Freeze first: any 
   - `AGENTS.md` and `README` commands;
   - the world-first plan.
 
+## Water balance (added 18 Dec)
+
+**What the first gate showed.** Candidate 1 passed the climate table, spring regrowth, fruiting, perennial winter survival and the build check on all five climates, but flooding failed and grew year on year. Its water budget on climate 20261208 in year 2, over about 39,500 m² of land:
+
+| | m³ per year | share of rain and snow |
+| - | - | - |
+| Rain and snow in | about 35,000 (about 880 mm) | 100% |
+| To the sea through streams | about 27,000 | 77% |
+| Soil evaporation | 5,400 | 15% |
+| Open water and film evaporation | 450 | 1.3% |
+| Plant uptake | 130 | 0.4% |
+| Groundwater to the sea | 60 | 0.2% |
+| Groundwater stock | +380 (+4.6% a year, still rising in year 3) | |
+
+Groundwater's only real outlet is seepage back onto each patch's lowest bed (about 3,800 m³ a year). The 60-day year packs a year's rain into 60 days, about 15 mm a day, while evaporation and plant uptake run at real daily rates, about 2.5 mm a day together. Most rain therefore runs off, flats that cannot shed it fast enough flood, and the water table keeps rising. Terrain shaping cannot fix that.
+
+**Decided by Jérôme (18 Dec):** groundwater drains into streams (baseflow), and plants drink (transpiration). Rain is trimmed only if those two leave flooding failing.
+
+1. **Baseflow** (the groundwater part of the soil law, 5 → 6).
+   - A patch's groundwater discharges into a water body (a pool or the sea, of water; never a fixed spring) through a **seepage face**: a permeable bed of the patch that touches the body through a side face, where the body's level is below that bed's top. Incised channels, lake shores and the coast qualify. A sheet lying on top of the ground does not, because its level is above its beds' tops. Baseflow must never feed a flood.
+   - The rate grows with the contact faces and with the head above the body's level. It is capped by the water above that level and kept as a per-patch fractional allowance, as the coastal release is now. The coastal release becomes the sea's case of this rule.
+   - The water joins the body at the contact. The budget gains a groundwater-to-body flow beside groundwater-to-sea.
+   - Calibration target, left to the builder: on the island, each region's groundwater stock in year 3 within ±5% of year 2, and seepage onto land well below today's.
+2. **Transpiration** (the vegetation law, 4 → 5).
+   - Each active plant draws water beyond its growth demand. A dormant plant or a bare deciduous one draws none. The draw grows with the plant's canopy, its light and warmth, and comes from its root zone.
+   - The draw stops while that zone's fill is at or below a threshold, as stomata close in dry soil. Transpiration alone can never push a zone toward the W2.1 drying limit (200‰).
+   - It never causes stress. The drought limit still compares uptake with the growth demand only. Transpiration also relieves waterlogging.
+   - The water leaves the world. The budget gains a transpiration flow.
+   - Calibration target, left to the builder: island-wide transpiration about 20–35% of rain and snow over years 2 and 3, largest in summer, none in winter dormancy.
+3. **Rain trim** (island climate data, only if needed): one uniform factor on the island's precipitation, keeping each season's share. Snow and the other climate tables are reported.
+
+**Consequences.**
+- New law versions, a fresh store, and a checkpoint format bump if new state is added.
+- ADR 0023 records the laws, their constants and their calibration.
+- Both laws are shared with `seasonlab`, so the W2.1 seasons gate (`verify-seasons`, five gate seeds, held-out 20261231 once) must still pass all ten criteria under them. So must the island gate.
+- Calibration uses the island season probe with the gate's film-inclusive flood measure, imported from the spike.
+
+**Gate wording questions for Jérôme** (unchanged until he rules):
+- Item 3's "living plants at the end of days 59, 119 and 179" fails every annual and the mushroom, which overwinter as seed. Proposed: apply it to perennials only.
+- Item 8's per-body level fails when stream segment bodies merge or dry. Proposed: judge named bodies (pond, lake, sea) only.
+
 ## Versions
 
-No law or protocol change is expected. New island data needs a fresh store: a new bundle, schedule data and export.
+New island data needs a fresh store: a new bundle, schedule data and export. The two water laws bump the soil law (5 → 6) and the vegetation law (4 → 5).
 
 ## Acceptance
 
