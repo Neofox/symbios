@@ -75,13 +75,23 @@ export const ICE_LOOK: LiquidLook = Object.freeze({
 });
 
 /**
- * The look of the liquid `slug`, or its ice look when `frozen`. Throws, naming the slug, when the
- * table has none, frozen or not.
+ * Ice under snow (W2.1): the ice look moved half way to white under a dusting (level 1) and all
+ * the way under deep snow (level 2), as the block mesher whitens a snowy top.
  */
-export function liquidLook(slug: string, frozen = false): LiquidLook {
+const whitened = (t: number): LiquidLook => Object.freeze({
+  ...ICE_LOOK,
+  color: Object.freeze(ICE_LOOK.color.map((c) => Math.round(c + (255 - c) * t)) as unknown as readonly [number, number, number]),
+});
+const SNOWY_ICE_LOOKS: readonly LiquidLook[] = [ICE_LOOK, whitened(0.5), whitened(1)];
+
+/**
+ * The look of the liquid `slug`, or its ice look when `frozen`, whitened by the snow `level` (0, 1
+ * or 2) that lies on it. Throws, naming the slug, when the table has none, frozen or not.
+ */
+export function liquidLook(slug: string, frozen = false, snow: 0 | 1 | 2 = 0): LiquidLook {
   const look = Object.hasOwn(LIQUID_LOOKS, slug) ? LIQUID_LOOKS[slug] : undefined;
   if (look === undefined) throw new Error(`no look for liquid "${slug}"`);
-  return frozen ? ICE_LOOK : look;
+  return frozen ? SNOWY_ICE_LOOKS[snow]! : look;
 }
 
 /** The falls look of the liquid `slug`. Throws, naming the slug, when it has no look. */

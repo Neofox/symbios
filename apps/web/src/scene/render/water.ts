@@ -76,6 +76,8 @@ interface Layout {
   readonly liquid: ReadonlyMap<string, string>;
   /** Ids of the frozen bodies, drawn in the ice look (W2.1). */
   readonly frozen: ReadonlySet<string>;
+  /** Snow level (0, 1 or 2) on each frozen body's ice: that of the patch holding its anchor. */
+  readonly snow: ReadonlyMap<string, 0 | 1 | 2>;
 }
 
 function layoutOf(ground: Ground): Layout {
@@ -83,10 +85,14 @@ function layoutOf(ground: Ground): Layout {
   const bodyIndex = new Map<string, number>();
   const liquid = new Map<string, string>();
   const frozen = new Set<string>();
+  const snow = new Map<string, 0 | 1 | 2>();
   store.water.forEach((b, i) => {
     bodyIndex.set(b.id, i + 1);
     liquid.set(b.id, store.materials[store.materialAt(b.anchor)]!);
-    if (b.frozen === true) frozen.add(b.id);
+    if (b.frozen === true) {
+      frozen.add(b.id);
+      snow.set(b.id, store.snowLevel(b.anchor.x, b.anchor.z));
+    }
   });
   return {
     ground,
@@ -95,6 +101,7 @@ function layoutOf(ground: Ground): Layout {
     bodyIndex,
     liquid,
     frozen,
+    snow,
   };
 }
 
@@ -396,11 +403,11 @@ interface Surface {
 export function createWater(): WaterRig {
   // One material per liquid, made on first use from its look; an unknown liquid throws (I33).
   const materials = new Map<string, ShaderMaterial>();
-  const materialFor = (slug: string, frozen = false): ShaderMaterial => {
-    const key = frozen ? `${slug}\u0000ice` : slug;
+  const materialFor = (slug: string, frozen = false, snow: 0 | 1 | 2 = 0): ShaderMaterial => {
+    const key = frozen ? `${slug}\u0000ice${snow}` : slug;
     let m = materials.get(key);
     if (m === undefined) {
-      m = liquidMaterial(liquidLook(slug, frozen));
+      m = liquidMaterial(liquidLook(slug, frozen, snow));
       materials.set(key, m);
     }
     return m;
@@ -450,7 +457,7 @@ export function createWater(): WaterRig {
     const store = layout.ground.store;
     for (const [name, { id, data }] of fresh) {
       const builtMm = store.water[layout.bodyIndex.get(id)! - 1]!.levelMm;
-      const m = materialFor(layout.liquid.get(id)!, layout.frozen.has(id));
+      const m = materialFor(layout.liquid.get(id)!, layout.frozen.has(id), layout.snow.get(id) ?? 0);
       const old = current.get(name);
       if (old && old.mesh.material === m && sameData(old.data, data)) {
         old.mesh.position.y = 0;
@@ -521,6 +528,17 @@ export function createWater(): WaterRig {
         // part relabelled between two bodies whose surfaces did not change still changes which mesh
         // draws it (T10 M8, the final residual).
         for (const c of ground.relabelledChunks) touched.add(regionOfChunk(layout, c));
+        // A frozen pool whose anchor's patch gained, lost or changed its snow is redrawn in the ice
+        // look that level gives it, wherever the pool lies.
+        const dusted = layout.frozen.size === 0 ? [] : [...layout.frozen].filter((id) => {
+          const a = prev.waterBody(id), b = next.waterBody(id);
+          return a !== undefined && b !== undefined && prev.snowLevel(a.anchor.x, a.anchor.z) !== next.snowLevel(b.anchor.x, b.anchor.z);
+        });
+        for (const id of dusted) {
+          for (const c of before.bodyChunks(id)) touched.add(regionOfChunk(layout, c));
+          for (const c of ground.bodyChunks(id)) touched.add(regionOfChunk(layout, c));
+          for (const [key, surfaces] of regions) for (const s of surfaces.values()) if (s.id === id) touched.add(key);
+        }
         for (const id of publication.changedBodies) {
           const a = prev.waterBody(id), b = next.waterBody(id);
           if (a !== undefined && b !== undefined && sameSurface(a, b)) continue;

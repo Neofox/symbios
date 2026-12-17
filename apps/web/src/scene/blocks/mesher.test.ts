@@ -1199,9 +1199,16 @@ it("keeps dyed plank and yellow tile distinct from plain building blocks at both
 describe("snow tint", () => {
   const snowCase = (vectors.worldCases as unknown as { name: string; world: unknown; rulesVolume: BlockWorld["volume"] }[]).find((c) => c.name.startsWith("format 3 snow cover"))!;
   const rules = (): BlockRules => ({ ...islandRules(), volume: structuredClone(snowCase.rulesVolume) });
-  const snowy = BlockStore.fromFull(parse("BlockWorld", snowCase.world), rules());
-  const bare = snowy.applyChange({ cells: [], wet: [], bodies: [], removedBodies: [], chunks: [], scenery: [],
-    snow: [{ x: 0, z: 0, level: 0 }, { x: 4, z: 0, level: 0 }, { x: 0, z: 4, level: 0 }, { x: 28, z: 28, level: 0 }] }, 1).store;
+  // The vector's own patches lie over the sea, which the kernel never covers (patchCover), so the
+  // fixture moves its snow onto the grass of z 16..31: dusting at (0,20) and (16,20), deep at (8,28) and (28,28).
+  const edit = (store: BlockStore, snow: { x: number; z: number; level: 0 | 1 | 2 }[], seq: number) =>
+    store.applyChange({ cells: [], wet: [], bodies: [], removedBodies: [], chunks: [], scenery: [], snow }, seq).store;
+  const OWN = [{ x: 0, z: 0 }, { x: 4, z: 0 }, { x: 0, z: 4 }];
+  const GRASS = [{ x: 0, z: 20, level: 1 as const }, { x: 16, z: 20, level: 1 as const }, { x: 8, z: 28, level: 2 as const }, { x: 28, z: 28, level: 2 as const }];
+  const byZX = (a: { x: number; z: number }, b: { x: number; z: number }) => a.z - b.z || a.x - b.x;
+  const snowy = edit(BlockStore.fromFull(parse("BlockWorld", snowCase.world), rules()),
+    [...OWN.map((p) => ({ ...p, level: 0 as const })), ...GRASS].sort(byZX), 1);
+  const bare = edit(snowy, GRASS.map((p) => ({ ...p, level: 0 as const })).sort(byZX), 2);
   const TOP_FACE = 2;
 
   /** Top quads of the whole volume with their patch's snow level and colour residual per level of tint. */
@@ -1257,6 +1264,65 @@ describe("snow tint", () => {
     for (const level of [1, 2]) expect(quads.filter((q) => q.level === level).length).toBeGreaterThan(0);
     // No quad straddles two levels: each was classified by its centre, and a straddler would fail the tint check above.
     expect(topQuads(bare, false).every((q) => q.level === 0)).toBe(true);
+  });
+
+  // The kernel covers only a column's highest support with no liquid or roof above it (patchCover).
+  describe("tints only what the kernel covers", () => {
+    const SIZE = { x: 32, y: 32, z: 32 };
+    const patch = (x: number, z: number) => ({ x, z, level: 2 as const });
+    const build = () => {
+      const d = new Dense(SIZE).box(0, 0, 0, 31, 7, 31, "stone");
+      // Patch (0,0): an open top, a roofed bed (a slab at y 12 over x 0..1) and a hollow (floor at y 3, ceiling y 6..7).
+      d.box(0, 12, 0, 1, 12, 3, "stone");
+      d.box(8, 4, 0, 11, 5, 3, "air");
+      // Patch (16,0): a pond, water at y 4..5 over a bed at y 3.
+      d.box(16, 4, 0, 19, 5, 3, "water");
+      const dry = d.store((d.origin.y + 6 * BM) * 1000);
+      const snow = [patch(0, 0), patch(8, 0), patch(16, 0)];
+      const snowy = dry.applyChange({ cells: [], wet: [], bodies: [], removedBodies: [], chunks: [], scenery: [], snow }, 1).store;
+      const bare = snowy.applyChange({ cells: [], wet: [], bodies: [], removedBodies: [], chunks: [], scenery: [],
+        snow: snow.map((p) => ({ ...p, level: 0 as const })) }, 2).store;
+      return { snowy, bare };
+    };
+    const { snowy, bare } = build();
+    const meshes = (store: BlockStore) => Array.from({ length: store.chunkCount }, (_, i) => meshChunk(store, i, LOOKS).fine);
+    const fine = meshes(snowy), plain = meshes(bare);
+    /** The brightness of the up-facing quad over block (x, y, z), or undefined when none is drawn. */
+    const topBrightness = (all: BlockMesh[], x: number, y: number, z: number): number | undefined => {
+      const v = snowy.volume;
+      const cx = v.origin.x + (x + 0.5) * BM, cz = v.origin.z + (z + 0.5) * BM, plane = v.origin.y + (y + 1) * BM;
+      for (const m of all)
+        for (let q = 0; q < m.quadCount; q++) {
+          if (m.faces[q] !== TOP_FACE) continue;
+          const p = m.positions.subarray(q * 12, q * 12 + 12);
+          const xs = [p[0]!, p[3]!, p[6]!, p[9]!], zs = [p[2]!, p[5]!, p[8]!, p[11]!];
+          if (Math.abs(p[1]! - plane) > 1e-6) continue;
+          if (cx < Math.min(...xs) || cx > Math.max(...xs) || cz < Math.min(...zs) || cz > Math.max(...zs)) continue;
+          return m.colors[q * 12]! + m.colors[q * 12 + 1]! + m.colors[q * 12 + 2]!;
+        }
+      return undefined;
+    };
+    const tinted = (x: number, y: number, z: number): boolean => {
+      const a = topBrightness(fine, x, y, z), b = topBrightness(plain, x, y, z);
+      expect(a, `top at ${x},${y},${z}`).toBeDefined();
+      return a! > b! + 1e-4;
+    };
+    it("tints an exposed top", () => {
+      expect(tinted(3, 7, 3)).toBe(true);
+      expect(tinted(0, 12, 0)).toBe(true); // a slab's own top is the highest in its column
+    });
+    it("leaves a roofed bed untinted", () => {
+      expect(tinted(0, 7, 0)).toBe(false);
+      expect(tinted(3, 7, 3)).toBe(true); // beside the slab, open to the sky
+    });
+    it("leaves a cave floor untinted, and the ground over it tinted", () => {
+      expect(tinted(9, 3, 1)).toBe(false);
+      expect(tinted(9, 7, 1)).toBe(true);
+    });
+    it("leaves a bed under water untinted", () => {
+      expect(tinted(17, 3, 1)).toBe(false);
+      expect(tinted(21, 7, 1)).toBe(false); // outside every snowy patch
+    });
   });
 
   it("remeshes the chunk columns whose snow changed, and only those", () => {

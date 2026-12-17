@@ -4,7 +4,7 @@ import { sameBody, sameSurface } from "../blocks/store.ts";
 import { body, changeBetween, editBetween, fixture, floor, type Fixture, type Setter } from "../blocks/test-fixture.ts";
 import type { BlockPublication } from "../blocks/sync.ts";
 import { lightingFor } from "./daylight.ts";
-import { ICE_LOOK, LIQUID_LOOKS } from "./liquid-looks.ts";
+import { ICE_LOOK, LIQUID_LOOKS, liquidLook } from "./liquid-looks.ts";
 import { createWater, waterHorizon, waterRegions, type WaterMeshData } from "./water.ts";
 
 // Volume origin (-4, -2, -4) m, 0.5 m blocks: block (x, y, z) spans world x -4 + x/2, y -2 + y/2.
@@ -402,6 +402,51 @@ describe("frozen bodies (W2.1)", () => {
     expect(p1(rig)).toHaveLength(1);
     expect((p1(rig)[0]!.material as ShaderMaterial).uniforms.uOpacity!.value).toBe(192 / 255);
     rig.dispose();
+  });
+
+  describe("snow on ice", () => {
+    const frozenPool = () => {
+      const start = pool();
+      const f = edit(start, true);
+      return { start, f, ground: start.ground.update(f) };
+    };
+    const snowAt = (store: Fixture["store"], level: 0 | 1 | 2, seq: number): BlockPublication => {
+      const applied = store.applyChange({ cells: [], wet: [], bodies: [], removedBodies: [], chunks: [], scenery: [], snow: [{ x: 16, z: 16, level }] }, seq);
+      return { kind: "edit", previous: store, ...applied };
+    };
+    const colourOf = (rig: Rig): number => ((p1(rig)[0]!.material as ShaderMaterial).uniforms.uColor!.value as Color).getHex();
+    const look = (level: 0 | 1 | 2) => hex(liquidLook("water", true, level).color.map(Math.round) as unknown as [number, number, number]);
+
+    it("whitens the ice of a pool whose patch carries snow, more at level 2 than at level 1", () => {
+      const { f, ground } = frozenPool();
+      const rig = createWater();
+      rig.apply(ground);
+      expect(colourOf(rig)).toBe(look(0));
+      const dust = snowAt(f.store, 1, 3);
+      const g1 = ground.update(dust);
+      rig.apply(g1, dust);
+      expect(colourOf(rig)).toBe(look(1));
+      const deep = snowAt(dust.store, 2, 4);
+      const g2 = g1.update(deep);
+      rig.apply(g2, deep);
+      expect(colourOf(rig)).toBe(look(2));
+      expect(look(1)).not.toBe(look(0));
+      expect(look(2)).not.toBe(look(1));
+      const thaw = snowAt(deep.store, 0, 5);
+      rig.apply(g2.update(thaw), thaw);
+      expect(colourOf(rig)).toBe(look(0));
+      rig.dispose();
+    });
+
+    it("leaves open water and an unfrozen pool under snow in their own look", () => {
+      const start = pool();
+      const snow = snowAt(start.store, 2, 1);
+      const rig = createWater();
+      rig.apply(start.ground.update(snow), snow);
+      expect(((p1(rig)[0]!.material as ShaderMaterial).uniforms.uOpacity!.value)).toBe(192 / 255);
+      expect(colourOf(rig)).toBe(hex(LIQUID_LOOKS.water!.color.map(Math.round) as unknown as [number, number, number]));
+      rig.dispose();
+    });
   });
 });
 

@@ -1056,6 +1056,20 @@ describe("W4 resync", () => {
     expect(previous.plants).toEqual([]);
   });
 
+  it("a level 0 snow event for a deleted patch clears the patch's snow and names its chunks", async () => {
+    const h = harness();
+    await h.live();
+    h.send(h.authority.snowEvent(9, [{ x: 4, z: 8, level: 2 }]));
+    expect(h.published.at(-1)!.store.snowLevel(5, 9)).toBe(2);
+    h.send(h.authority.snowEvent(10, [{ x: 4, z: 8, level: 0 }]));
+    const cleared = h.published.at(-1)!;
+    expect(cleared).toMatchObject({ kind: "edit", changedChunks: [], changedBodies: [], changedCells: [] });
+    expect(cleared.changedSnow).toEqual([0]);
+    expect(h.sync.store!.snowLevel(5, 9)).toBe(0);
+    expect(h.sync.store!.fingerprint).toBe(h.authority.download().fingerprint);
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 10, blockRevision: 10 });
+  });
+
   it("a snow event after a staged batch moves the block revision the summary names", async () => {
     const h = harness(499);
     await h.live();

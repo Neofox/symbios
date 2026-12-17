@@ -74,6 +74,8 @@ export interface BlockLooks {
   readonly materials: readonly string[];
   /** 1 for a drawn solid (ground, building, bedrock), by material index; one extra entry, 1, for below the floor. */
   readonly solid: Uint8Array;
+  /** 1 for a fluid material, by material index (a column under liquid takes no snow). */
+  readonly fluid: Uint8Array;
   /** Tone names (palette names or "#rrggbb") by tone id. */
   readonly tones: readonly string[];
   /** Linear RGB, three per tone id. */
@@ -120,6 +122,7 @@ export function compileLooks(
     return id;
   };
   const solid = new Uint8Array(n + 1);
+  const fluid = new Uint8Array(n + 1);
   const top = new Uint16Array(n * 2);
   const side = new Uint16Array(n * 2);
   const lip = new Uint16Array(n);
@@ -131,6 +134,7 @@ export function compileLooks(
   materials.forEach((m, i) => {
     const look = Object.hasOwn(source, m.slug) ? source[m.slug] : undefined;
     if (m.category === "air" || m.category === "fluid") {
+      if (m.category === "fluid") fluid[i] = 1;
       if (look !== undefined) throw new Error(`block looks: "${m.slug}" is ${m.category} and is never drawn as a block, but has a look`);
       return;
     }
@@ -149,7 +153,7 @@ export function compileLooks(
     pattern[i] = look.top.length === 1 ? 0 : look.pattern === "rows" ? 2 : 1;
     seed[i] = look.patchSeed ?? 0;
   });
-  return { materials: materials.map((m) => m.slug), solid, tones, toneLinear: new Float32Array(linear), top, side, lip, diamond, farTop, pattern, seed };
+  return { materials: materials.map((m) => m.slug), solid, fluid, tones, toneLinear: new Float32Array(linear), top, side, lip, diamond, farTop, pattern, seed };
 }
 
 /** Top tone id of material `m` at block column (bx, bz); `far` for the far level. */
@@ -315,6 +319,47 @@ const AO = Float64Array.from(AO_CURVE);
 
 const NOTHING: ChunkMeshes = Object.freeze({ index: -1, fine: EMPTY_MESH, coarse: EMPTY_MESH });
 
+const COLUMN_UNKNOWN = -2;
+/** Per block column of the chunk being meshed: the highest block that is not air (-1: none), or COLUMN_UNKNOWN. */
+const columnTops = new Int16Array(N * N);
+
+/** The highest solid or fluid block of column (bx, bz), -1 when the column is air. */
+function columnTop(store: BlockStore, looks: BlockLooks, bx: number, bz: number): number {
+  const slot = (bx & (N - 1)) + N * (bz & (N - 1));
+  const known = columnTops[slot]!;
+  if (known !== COLUMN_UNKNOWN) return known;
+  const g = store.chunkGrid;
+  const solid = looks.solid, fluid = looks.fluid;
+  let top = -1;
+  for (let cy = g.y - 1; cy >= 0 && top < 0; cy--) {
+    const view = store.chunk(store.chunkIndex(bx >> 4, cy, bz >> 4));
+    if (view.uniform !== undefined) {
+      if (solid[view.uniform] !== 0 || fluid[view.uniform] !== 0) top = cy * N + N - 1;
+      continue;
+    }
+    const cells = view.cells!;
+    for (let y = N - 1; y >= 0; y--) {
+      const m = cells[(bx & (N - 1)) + N * ((bz & (N - 1)) + N * y)]!;
+      if (solid[m] !== 0 || fluid[m] !== 0) {
+        top = cy * N + y;
+        break;
+      }
+    }
+  }
+  return (columnTops[slot] = top);
+}
+
+/**
+ * The snow level the kernel gives the top face of block (bx, by, bz) (patchCover): the patch's own
+ * when the block is its column's highest, so that nothing solid or liquid lies above it, else 0. A
+ * cave floor, a roofed bed and a bed under water stay bare. The ice of a frozen pool is drawn by
+ * the water rig, not here.
+ */
+function coveredLevel(store: BlockStore, looks: BlockLooks, bx: number, by: number, bz: number): number {
+  const level = store.snowLevel(bx, bz);
+  return level !== 0 && columnTop(store, looks, bx, bz) === by ? level : 0;
+}
+
 /** Whether the store's material table is the one the looks were compiled for. */
 function sameTable(store: BlockStore, looks: BlockLooks): boolean {
   const a = store.materials;
@@ -347,6 +392,7 @@ export function meshChunk(store: BlockStore, index: number, looks: BlockLooks): 
   const bx0 = cx * N, by0 = cy * N, bz0 = cz * N;
   fineQuads.reset();
   coarseQuads.reset();
+  columnTops.fill(COLUMN_UNKNOWN);
   const lin = looks.toneLinear;
 
   for (let f = 0; f < 6; f++) {
@@ -392,7 +438,7 @@ export function meshChunk(store: BlockStore, index: number, looks: BlockLooks): 
           const wetKey = wet !== null && ((wet[cell >> 3]! >> (cell & 7)) & 1) === 1 ? WET_KEY : 0;
           const inlay = f === BOTTOM ? 0 : looks.diamond[mat]!;
           // +y: u is z, v is x, so the face's block column is (bx0 + k, bz0 + j).
-          const snowKey = f === TOP ? store.snowLevel(bx0 + k, bz0 + j) << SNOW_SHIFT : 0;
+          const snowKey = f === TOP ? coveredLevel(store, looks, bx0 + k, by0 + i, bz0 + j) << SNOW_SHIFT : 0;
           fineMask[m] = (inlay || (fineTone | (lip << 10))) | (ao << 20) | wetKey | snowKey;
           coarseMask[m] = coarseTone | (lip << 10) | (NO_AO << 20) | wetKey | snowKey;
         }
