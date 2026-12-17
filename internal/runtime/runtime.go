@@ -287,6 +287,10 @@ func stampEvents(s *world.State, cursor contracts.EventCursor, drafts []world.Ev
 			if err := s.StampBlocks(e.Seq, p.BlocksChangedEvent); err != nil {
 				return nil, nil, fmt.Errorf("runtime: tick %d: stamp event %d: %w", s.Tick, e.Seq, err)
 			}
+		case p.SnowCoverChangedEvent != nil:
+			if err := s.StampSnow(e.Seq); err != nil {
+				return nil, nil, fmt.Errorf("runtime: tick %d: stamp event %d: %w", s.Tick, e.Seq, err)
+			}
 		}
 	}
 	if s.PlantBatchPending() {

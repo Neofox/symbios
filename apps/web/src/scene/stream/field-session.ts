@@ -136,7 +136,9 @@ export class FieldSession {
         if (this.#tick < 0 || this.#sample || this.#messages.length >= MAX_BATCH_EVENTS || e.worldId !== world.worldId ||
           e.tick < earliest || e.tick > this.#target! || e.seq !== this.#cursor + 1 ||
           e.simMillis !== e.tick * world.clock.stepMillis) throw Error("Lab event sequence diverged");
-        if (this.#batch.push(e) && e.payload.type === "blocks_changed") this.#blockRevision = e.seq;
+        // Snow cover is in the world fingerprint, so a snow_cover_changed moves the revision too.
+        if (this.#batch.push(e) && (e.payload.type === "blocks_changed" || e.payload.type === "snow_cover_changed"))
+          this.#blockRevision = e.seq;
         this.#cursor = e.seq;
         break;
       }

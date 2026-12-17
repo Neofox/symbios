@@ -470,6 +470,23 @@ func (s *State) StampBlocks(seq contracts.EventSeq, e *contracts.BlocksChangedEv
 	return nil
 }
 
+// StampSnow records that the event log committed a snow_cover_changed event as
+// seq. The world fingerprint hashes the snow cover, so the seq becomes the
+// summary's revision. The event changes no cell, so chunk revisions stay. A seq
+// that does not move the summary forward, or one inside a plant batch, is an
+// error that changes nothing.
+func (s *State) StampSnow(seq contracts.EventSeq) error {
+	rev := contracts.EventCursor(seq)
+	if rev <= s.blocksRevision {
+		return fmt.Errorf("world: snow_cover_changed seq %d is not above the block revision %d", seq, s.blocksRevision)
+	}
+	if s.PlantBatchPending() {
+		return fmt.Errorf("world: snow_cover_changed seq %d inside a plant batch", seq)
+	}
+	s.setBlocksRevision(rev)
+	return nil
+}
+
 func (s *State) BlockSummary() contracts.BlockSummary {
 	return contracts.BlockSummary{Revision: s.BlocksRevision(), Fingerprint: s.BlocksFingerprint()}
 }

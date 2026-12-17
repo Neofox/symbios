@@ -63,12 +63,11 @@ describe("blocksChangedOf", () => {
   it("decodes snow_cover_changed into a change that only moves snow, and ice into body records", () => {
     const patches = [{ x: 8, z: 12, level: 1 }, { x: 8, z: 16, level: 0 }];
     expect(blocksChangedOf(rules)(event(14, { type: "snow_cover_changed", patches }))).toEqual({
-      cells: [], wet: [], chunks: [], bodies: [], removedBodies: [], scenery: [], snow: patches, snowOnly: true,
+      cells: [], wet: [], chunks: [], bodies: [], removedBodies: [], scenery: [], snow: patches,
     });
     const pool = { id: "wb_pool", kind: "pool" as const, anchor: b, levelMm: 4000, volumeLiters: 10, falls: [], frozen: true as const };
     const ice = blocksChangedOf(rules)(event(15, blocksChanged({ cause: "ice", water: { bodies: [pool], removed: [] } })))!;
     expect(ice.bodies).toEqual([pool]);
-    expect(ice.snowOnly).toBeUndefined();
     expect(ice.snow).toBeUndefined();
   });
 

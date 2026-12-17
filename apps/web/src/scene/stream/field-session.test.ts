@@ -47,6 +47,24 @@ describe("private field session", () => {
     }
   });
 
+  it("accepts a snapshot whose block revision is a snow_cover_changed in the batch", () => {
+    const session = new FieldSession(start);
+    session.receive(hello);
+    session.receive({ ...base, tick: 0 });
+    session.receive({ type: "snapshot", snapshot });
+    session.drain();
+    session.request({ targetTick: 1 });
+    const step = start.manifest.clock.stepMillis;
+    session.receive({ type: "event", event: { seq: 2, worldId, tick: 1, simMillis: step, wallUnixMillis: 0, subjectIds: [],
+      payload: { type: "snow_cover_changed", patches: [{ x: 0, z: 0, level: 1 }] } } });
+    session.receive({ ...base, tick: 1, eventCursor: 2 });
+    // The world fingerprint hashes snow cover, so the authority stamps the snow event's seq.
+    session.receive({ type: "snapshot", snapshot: { ...snapshot, tick: 1, simMillis: step, revision: 2, eventCursor: 2,
+      blocks: { revision: 2, fingerprint: "0".repeat(16) } } });
+    expect(session.drain().map(m => m.type)).toEqual(["event", "snapshot"]);
+    expect(session.frame?.tick).toBe(1);
+  });
+
   it("clears a stale bundle", () => {
     const saved = { ...start.experiment, bundleId: start.bundleId, tick: 81_000, support: start.defaultSupport, speed: 600, playing: false };
     expect(resumeLab(start, saved)).toEqual(saved);

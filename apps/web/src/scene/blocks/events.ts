@@ -19,7 +19,8 @@ import type { BlockChange, CellWrite } from "./store.ts";
  *   That includes a body's `frozen` flag, so an `ice` event (body records only, no cells or chunks)
  *   freezes or thaws it.
  * - A `snow_cover_changed` event decodes to a change that writes no cell and names its patches
- *   (W2.1). It is `snowOnly`: only blocks_changed events move the block summary's revision.
+ *   (W2.1). The world fingerprint hashes snow cover, so its seq becomes the block summary's
+ *   revision like any other change's.
  */
 export function blocksChangedOf(rules: BlockRules): (event: WorldEvent) => BlockChange | undefined {
   const index = new Map(rules.materials.map((m, i) => [m.slug, i]));
@@ -27,7 +28,7 @@ export function blocksChangedOf(rules: BlockRules): (event: WorldEvent) => Block
   return (event) => {
     const p = event.payload;
     if (p.type === "snow_cover_changed") {
-      return { cells: [], wet: [], bodies: [], removedBodies: [], chunks: [], scenery: [], snow: p.patches.map((q) => ({ x: q.x, z: q.z, level: q.level })), snowOnly: true };
+      return { cells: [], wet: [], bodies: [], removedBodies: [], chunks: [], scenery: [], snow: p.patches.map((q) => ({ x: q.x, z: q.z, level: q.level })) };
     }
     if (p.type !== "blocks_changed") return undefined;
     checkPlantChange(p);

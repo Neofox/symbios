@@ -425,7 +425,7 @@ describe("BlockSync: scenery", () => {
     expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 9, blockRevision: 9 });
   });
 
-  it("follows snow cover and ice against the authority's world fingerprint without moving the block revision", async () => {
+  it("follows snow cover and ice against the authority's world fingerprint, and a snow event moves the block revision", async () => {
     const h = harness();
     await h.live();
     h.send(h.authority.snowEvent(9, [{ x: 28, z: 0, level: 1 }, { x: 4, z: 8, level: 2 }]));
@@ -433,9 +433,10 @@ describe("BlockSync: scenery", () => {
     expect(snow).toMatchObject({ kind: "edit", changedChunks: [], changedBodies: [], changedCells: [], changedScenery: [] });
     expect(snow.changedSnow).toEqual([0, 1]);
     expect([snow.store.snowLevel(5, 9), snow.store.snowLevel(29, 3), snow.store.snowLevel(8, 8)]).toEqual([2, 1, 0]);
-    h.heartbeat(); // block revision 0 (only blocks_changed stamps it), fingerprint with snow
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 9, blockRevision: 9 });
+    h.heartbeat(); // block revision 9 (the snow event stamps it), fingerprint with snow
     expect(h.downloads).toHaveLength(1);
-    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 9, blockRevision: 0 });
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 9, blockRevision: 9 });
     const pool = h.authority.water.find((b) => b.id === "wb_pool")!;
     h.send(h.commit(10, { cause: "ice", bodies: [{ ...pool, frozen: true }] }));
     const ice = h.published.at(-1)!;
@@ -445,7 +446,7 @@ describe("BlockSync: scenery", () => {
     h.send(h.authority.snowEvent(11, [{ x: 4, z: 8, level: 0 }]));
     h.heartbeat();
     expect(h.downloads).toHaveLength(1);
-    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 11, blockRevision: 10 });
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 11, blockRevision: 11 });
     // A reload that finds different snow recolours the chunks it changed.
     h.authority.snow = [...h.authority.snow, { x: 0, z: 28, level: 1 }];
     h.heartbeat();
@@ -457,6 +458,21 @@ describe("BlockSync: scenery", () => {
     expect(reload.kind).toBe("reload");
     expect(reload.changedSnow).toEqual([2]);
     expect(reload.store.snowLevel(1, 29)).toBe(1);
+  });
+
+  it("a download taken before a snow event and served after it goes live: the event stamps the summary", async () => {
+    const h = harness();
+    h.hello();
+    h.snapshot();
+    const at8 = h.authority.download(); // the download is held at cursor 8
+    h.send(h.authority.snowEvent(9, [{ x: 4, z: 8, level: 2 }]));
+    h.heartbeat(); // (event 9, revision 9, the fingerprint with snow): it cannot describe cursor 8
+    h.serve(0, at8);
+    await flush();
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 9, blockRevision: 9 });
+    expect(h.published.map((p) => p.kind)).toEqual(["baseline"]);
+    expect(h.published[0]!.store.snowLevel(5, 9)).toBe(2);
+    expect(h.downloads).toHaveLength(1);
   });
 
   it("publishes a gather that changes only the count, and the next edit follows its store", async () => {
@@ -1038,6 +1054,23 @@ describe("W4 resync", () => {
     expect(h.sync.store!.plants).toEqual(h.authority.plants);
     expect(h.sync.status.blockRevision).toBe(502);
     expect(previous.plants).toEqual([]);
+  });
+
+  it("a snow event after a staged batch moves the block revision the summary names", async () => {
+    const h = harness(499);
+    await h.live();
+    h.published.length = 0;
+    const [first, last] = grove(h);
+    h.send(first!);
+    h.send(last!);
+    h.send(h.authority.snowEvent(502, [{ x: 4, z: 8, level: 1 }]));
+    expect(h.published).toHaveLength(0);
+    h.heartbeat(); // (event 502, revision 502): the staged batch and the snow are both in it
+    expect(h.downloads).toHaveLength(1);
+    expect(h.published.map((p) => p.kind)).toEqual(["edit"]);
+    expect(h.sync.store!.plants).toEqual(h.authority.plants);
+    expect(h.sync.store!.snowLevel(5, 9)).toBe(1);
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 502, blockRevision: 502 });
   });
 
   it("joins a 65-owner diff across the observer page ending at 500", async () => {

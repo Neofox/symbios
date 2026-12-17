@@ -138,6 +138,11 @@ it is at least `coverDustingMm`.
   and omits the list when it is empty.
 - **Events.** The soil step ends with `snow_cover_changed` for the patches
   that changed level (0 to 2), in z then x order, at most 4,096 per event.
+  The world fingerprint hashes the cover, so the runtime stamps each such
+  seq as the block summary's revision, as it does a `blocks_changed` seq.
+  No chunk revision moves. This extends ADR 0012's revision rule. A summary
+  (E, R, F) must hold F at every cursor in [R, E], and a snow event between
+  R and E would break that.
 - **Observation.** A creature sees `snowCover` (`dusting` or `deep`) on the
   exposed top bed of a patch, and `frozen` on visible water. It never sees
   the climate curve.

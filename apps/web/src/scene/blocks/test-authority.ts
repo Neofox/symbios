@@ -85,7 +85,7 @@ export class Authority {
   epoch: Epoch | undefined;
   /** Last committed event, of any kind. */
   eventCursor: number;
-  /** Seq of the last block or water change (BlockSummary.revision). */
+  /** Seq of the last block, water or snow cover change (BlockSummary.revision). */
   blockRevision = 0;
   water: WaterBody[];
   /** The snowy 4 x 4 column patches, ascending by z then x (BlockWorld.snow). */
@@ -147,11 +147,13 @@ export class Authority {
   }
 
   /**
-   * Commits a snow_cover_changed event at `seq`: each patch sets its level (0 clears it). The block
-   * summary's revision does not move: only blocks_changed events stamp it.
+   * Commits a snow_cover_changed event at `seq`: each patch sets its level (0 clears it). The world
+   * fingerprint hashes snow cover, so the seq becomes the block summary's revision, as the runtime
+   * stamps it. No chunk revision moves.
    */
   snowEvent(seq: number, patches: readonly SnowPatch[]): WorldEvent {
     this.#commit(seq);
+    this.blockRevision = seq;
     const map = new Map(this.snow.map((p) => [p.z * 65536 + p.x, p.level]));
     for (const p of patches) {
       if (p.level === 0) map.delete(p.z * 65536 + p.x);

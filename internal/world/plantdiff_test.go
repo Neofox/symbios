@@ -132,7 +132,7 @@ func TestW4PlantDiff(t *testing.T) {
 	edit = *last.Plants
 	edit.Removed = []c.PlantKey{"scn_1000000"}
 	bad.Plants = &edit
-	if s.StampBlocks(7, &flow) == nil || s.StampBlocks(8, last) == nil || s.StampBlocks(7, &bad) == nil || s.BlocksRevision() != 5 {
+	if s.StampBlocks(7, &flow) == nil || s.StampSnow(7) == nil || s.StampBlocks(8, last) == nil || s.StampBlocks(7, &bad) == nil || s.BlocksRevision() != 5 {
 		t.Fatal("published broken sequence")
 	}
 	requireSoilStep(t, s.StampBlocks(7, last))

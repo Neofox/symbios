@@ -116,11 +116,6 @@ export interface BlockChange {
    * `snow_cover_changed` event carries it.
    */
   readonly snow?: readonly SnowPatch[];
-  /**
-   * The change is a `snow_cover_changed` event and nothing else. The authority stamps the block
-   * summary's revision only on `blocks_changed`, so the viewer's block revision must not move.
-   */
-  readonly snowOnly?: true;
 }
 
 /** A verified change: the new store and what a renderer must rebuild. */

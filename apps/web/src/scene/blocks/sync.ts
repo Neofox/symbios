@@ -432,8 +432,9 @@ export class BlockSync {
     const previous = this.#mirror;
     this.#mirror = applied.store;
     this.#cursor = seq;
-    // Only blocks_changed events stamp the summary's revision, so a snow event leaves it alone.
-    if (change.snowOnly !== true) this.#blockRevision = seq;
+    // Every block change moves the summary's revision, a snow_cover_changed included: the world
+    // fingerprint hashes snow cover.
+    this.#blockRevision = seq;
     if (this.#verified && !this.#staged) {
       this.#published = applied.store;
       this.#publish({
