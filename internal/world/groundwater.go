@@ -299,7 +299,7 @@ func (s *State) releaseGroundwater(p *fieldPatch, dtMS int64, sea bodySlot, held
 	for i := range p.Zones {
 		z := &p.Zones[i]
 		need := min(spareWholeML(z.capacityML/2, z.WaterML, z.WaterRemainderUL), z.spareML()-held[z.Bed])
-		if p.GroundML == 0 || need <= 0 || p.headMM()+capillaryReachMM < x.bottom(z.Bed.Y+1) ||
+		if p.GroundML == 0 || need <= 0 || s.zoneFrozen(z) || p.headMM()+capillaryReachMM < x.bottom(z.Bed.Y+1) ||
 			s.bundle.fields.profiles[z.material].DrainageMmPerHour == 0 {
 			continue
 		}

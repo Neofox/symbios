@@ -669,16 +669,20 @@ func (s *State) routeSurface(limit int) int {
 
 // Carried water already belongs to the combined stock. Admit whole
 // millilitres to soil first. Any surplus lands on this exact bed and
-// wakes routing, including a search already crossing its column.
+// wakes routing, including a search already crossing its column. Frozen
+// ground takes in none of it.
 func (s *State) irrigate(bed Cell, ml int64) error {
 	i, room := s.irrigationRoom(bed)
 	if ml != 1000 || room <= 0 {
 		return fmt.Errorf("world: irrigation unavailable")
 	}
-	absorbed := min(ml, room)
-	runoff := ml - absorbed
 	f := s.fields
 	p := f.editPatch(i.patch)
+	absorbed := min(ml, room)
+	if s.zoneFrozen(&p.Zones[i.zone]) {
+		absorbed = 0
+	}
+	runoff := ml - absorbed
 	p.Zones[i.zone].WaterML += absorbed
 	f.IrrigatedML += ml
 	s.wakeFieldNeighbours(bed)

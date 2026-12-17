@@ -588,13 +588,14 @@ func requireSoilStep(t testing.TB, err error) {
 	}
 }
 
-// frostWorld is one dirt bed at (1, 1, 1) with the given fill and rates,
-// held at night so the sun adds neither heat nor melt.
-func frostWorld(t *testing.T, winter bool, fill, infiltration, drainage int64) *State {
+// frostWorld is one dirt bed at (1, 1, 1) with the given soil fill,
+// groundwater reserve and rates, held at night so the sun adds neither heat
+// nor melt.
+func frostWorld(t *testing.T, winter bool, fill, reserve, infiltration, drainage int64) *State {
 	t.Helper()
 	m, cat := fieldTestInputs(t)
 	m.Climate.Winter.Enabled = winter
-	m.Soil.GroundwaterInitialFillPermille = 0
+	m.Soil.GroundwaterInitialFillPermille = reserve
 	m.Soil.Profiles[0].InitialFillPermille = fill
 	m.Soil.Profiles[0].InfiltrationMmPerHour = infiltration
 	m.Soil.Profiles[0].DrainageMmPerHour = drainage
@@ -615,7 +616,7 @@ func TestInsulationHoldsZero(t *testing.T) {
 		snow int64
 	}{{"bare", 0}, {"30 mm of snow", 7500}} {
 		t.Run(tc.name, func(t *testing.T) {
-			s := frostWorld(t, true, 500, 0, 0)
+			s := frostWorld(t, true, 500, 0, 0, 0)
 			holdAir(s, -100)
 			if tc.snow > 0 {
 				pileSnow(t, s, bed, tc.snow)
@@ -648,7 +649,7 @@ func TestFrozenGroundNoRecharge(t *testing.T) {
 		{"winter disabled", false, -10, -100, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s := frostWorld(t, tc.winter, 1000, 0, 8)
+			s := frostWorld(t, tc.winter, 1000, 0, 0, 8)
 			holdAir(s, int(tc.air))
 			terrainPatch(t, s, bed).Zones[0].TempDeciC = tc.temp
 			before := s.WaterBudget()
@@ -662,6 +663,147 @@ func TestFrozenGroundNoRecharge(t *testing.T) {
 			}
 			if err := s.CheckFieldBalances(); err != nil {
 				t.Fatal(err)
+			}
+		})
+	}
+	// A dry zone over a 75 % reserve: groundwater is in reach of the bed.
+	for _, tc := range []struct {
+		name      string
+		winter    bool
+		temp, air int64
+		rises     bool
+	}{
+		{"frozen over groundwater", true, -10, -100, false},
+		{"thawed over groundwater", true, 10, 100, true},
+		{"winter disabled over groundwater", false, -10, -100, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := frostWorld(t, tc.winter, 0, 750, 0, 8)
+			holdAir(s, int(tc.air))
+			terrainPatch(t, s, bed).Zones[0].TempDeciC = tc.temp
+			before := s.WaterBudget()
+			requireSoilStep(t, s.exchangeSoil(millisPerHour))
+			b := s.WaterBudget()
+			if risen := b.CapillaryRiseML - before.CapillaryRiseML; tc.rises != (risen > 0) || !tc.rises && b.SoilML != before.SoilML {
+				t.Fatalf("capillary rise %d mL, soil %d mL (was %d)", risen, b.SoilML, before.SoilML)
+			}
+			if err := s.CheckFieldBalances(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+// TestFrozenGroundIrrigation pours a litre on one dirt bed. Frozen soil
+// takes in none of it: the litre lands as film on the bed.
+func TestFrozenGroundIrrigation(t *testing.T) {
+	bed := Cell{1, 1, 1}
+	for _, tc := range []struct {
+		name    string
+		winter  bool
+		temp    int64
+		absorbs bool
+	}{
+		{"frozen", true, -10, false},
+		{"thawed", true, 10, true},
+		{"winter disabled", false, -10, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, cat := fieldTestInputs(t)
+			m.Climate.Winter.Enabled = tc.winter
+			m.Blocks.Volume.Origin = contracts.Vec3{} // creatureAt places in local cells
+			m.Workshop.Items = append(m.Workshop.Items, contracts.ItemRule{ItemType: waterItem})
+			s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+				switch {
+				case y == 0:
+					return bt.Bedrock
+				case (Cell{x, y, z}) == bed:
+					return bt.Dirt
+				case y == 1:
+					return bt.Stone
+				}
+				return air
+			}, nil, creatureAt("ent_000001", Cell{4, 2, 4}, stack(waterItem, 1)))
+			terrainPatch(t, s, bed).Zones[0].TempDeciC = tc.temp
+			before, _ := s.FieldAt(bed)
+			e := s.Entity("ent_000001")
+			items, _, why := s.planTransfer(e, []contracts.ItemStack{stack(waterItem, 1)}, nil)
+			if why != "" {
+				t.Fatal(why)
+			}
+			if err := s.irrigate(bed, 1000); err != nil {
+				t.Fatal(err)
+			}
+			s.commitInventory(e, items)
+			after, _ := s.FieldAt(bed)
+			if tc.absorbs && (after.WaterML != before.WaterML+1000 || after.FilmML != 0) ||
+				!tc.absorbs && (after.WaterML != before.WaterML || after.FilmML != 1000) {
+				t.Fatalf("irrigated: soil %d mL (was %d), film %d mL", after.WaterML, before.WaterML, after.FilmML)
+			}
+			if err := s.CheckFieldBalances(); err != nil {
+				t.Fatal(err)
+			}
+			requireRestores(t, s, "irrigated frozen ground")
+		})
+	}
+}
+
+// TestFrozenGroundPoolWithdrawal reserves a pool's water for the thawed
+// soil below it, then freezes the soil before the liquid step settles the
+// request. The frozen zone takes nothing and the water stays in the pool.
+// The reservation itself survives a checkpoint unchanged.
+func TestFrozenGroundPoolWithdrawal(t *testing.T) {
+	bed := Cell{1, 1, 1}
+	for _, tc := range []struct {
+		name           string
+		winter, freeze bool
+		settles        bool
+	}{
+		{"frozen after its request", true, true, false},
+		{"thawed", true, false, true},
+		{"winter disabled", false, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, cat := fieldTestInputs(t)
+			m.Climate.Winter.Enabled = tc.winter
+			m.Soil.Profiles[0].InitialFillPermille = 0
+			m.Soil.Profiles[0].InfiltrationMmPerHour = 24
+			s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+				if x == 1 && z == 1 {
+					switch y {
+					case 1:
+						return bt.Dirt
+					case 2:
+						return bt.Water
+					}
+				}
+				return air
+			}, []contracts.WaterBody{pool("wb_hold", Cell{1, 2, 1}, nil, []int32{0, 0, 1}, 1100)})
+			s.Tick = darkTick(t, s)
+			holdAir(s, 100)
+			for i := range s.weather.Regions {
+				s.weather.Regions[i].HumidityPermille = 1000 // no open-water evaporation
+			}
+			terrainPatch(t, s, bed).Zones[0].TempDeciC = 100
+			requireSoilStep(t, s.exchangeSoil(300_000))
+			// 24 mm/h for five minutes is 500 mL.
+			if q := s.fields.Withdrawals; len(q) != 1 || q[0].AbsorbML != 500 || q[0].EvaporateML != 0 {
+				t.Fatalf("reservation: %+v", q)
+			}
+			if tc.freeze {
+				terrainPatch(t, s, bed).Zones[0].TempDeciC = -10
+			}
+			requireRestores(t, s, "absorption reserved before a freeze")
+			liters, before := litersOf(t, s, "wb_hold"), s.WaterBudget()
+			fieldWaterStep(t, s, LiquidSystem{})
+			b := s.WaterBudget()
+			settled := b.InfiltrationML - before.InfiltrationML
+			if tc.settles && settled != 500 ||
+				!tc.settles && (settled != 0 || litersOf(t, s, "wb_hold") != liters || b.SoilML != before.SoilML || b.FieldOutML != before.FieldOutML) {
+				t.Fatalf("settled %d mL, pool %d L (was %d): %+v", settled, litersOf(t, s, "wb_hold"), liters, b)
+			}
+			if len(s.fields.Withdrawals) != 0 || b.StoredML != before.StoredML {
+				t.Fatalf("withdrawals %+v, %+v", s.fields.Withdrawals, b)
 			}
 		})
 	}
@@ -680,7 +822,7 @@ func TestThawResumes(t *testing.T) {
 		}
 		return s.WaterBudget().InfiltrationML - before
 	}
-	s := frostWorld(t, true, 0, 24, 0)
+	s := frostWorld(t, true, 0, 0, 24, 0)
 	s.admitRain(contracts.WeatherRegionNorthwest, 8)
 	// 24 mm/h for five minutes is 500 mL.
 	if got := step(s, 0); got != 0 {
@@ -689,7 +831,7 @@ func TestThawResumes(t *testing.T) {
 	if got := step(s, 1); got != 500 {
 		t.Fatalf("thawed soil took %d mL, want 500", got)
 	}
-	open := frostWorld(t, false, 0, 24, 0)
+	open := frostWorld(t, false, 0, 0, 24, 0)
 	open.admitRain(contracts.WeatherRegionNorthwest, 8)
 	if got := step(open, 0); got != 500 {
 		t.Fatalf("winter disabled: soil at 0 deciC took %d mL, want 500", got)

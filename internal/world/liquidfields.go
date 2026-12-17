@@ -105,7 +105,10 @@ func (f *fieldState) absorbFixedRunoff(kind contracts.WaterBodyKind, ml int64) b
 
 // Replaying the queue validates each source and reserves each zone's
 // spare capacity once, before any credits. A column can request both
-// infiltration and evaporation. The two share one body-wide stock.
+// infiltration and evaporation. The two share one body-wide stock. A zone
+// that froze after its request takes in nothing: the water stays in the
+// body. The replay itself keeps the request, so a checkpoint taken between
+// the freeze and the settlement still restores exactly.
 func (t *liquidTick) settleBodies(run *liquidRun) {
 	s := t.s
 	f, x := s.fields, s.liquids.index
@@ -113,14 +116,22 @@ func (t *liquidTick) settleBodies(run *liquidRun) {
 	pass := s.beginSoilPass()
 	var source [maxLiquidBodies + 1]Cell
 	for _, w := range f.Withdrawals {
-		source[x.slotAt(w.Source)] = w.Source
-		if w.AbsorbML > 0 {
+		absorb := w.AbsorbML
+		if absorb > 0 {
 			bed := Cell{w.Source.X, w.Source.Y - 1, w.Source.Z}
 			i, _ := f.patchIndex(s.bundle.fields.patchKey(bed.X, bed.Z))
-			p := f.editPatch(i)
-			p.zoneAt(bed).WaterML += w.AbsorbML
-			f.InfiltrationML += w.AbsorbML
-			f.setActive(p.Key, true)
+			if s.zoneFrozen(f.Patches[i].zoneAt(bed)) {
+				pass.held[x.slotAt(w.Source)] -= absorb
+				absorb = 0
+			} else {
+				p := f.editPatch(i)
+				p.zoneAt(bed).WaterML += absorb
+				f.InfiltrationML += absorb
+				f.setActive(p.Key, true)
+			}
+		}
+		if absorb > 0 || w.EvaporateML > 0 {
+			source[x.slotAt(w.Source)] = w.Source
 		}
 		f.OpenEvaporationML += w.EvaporateML
 	}

@@ -88,9 +88,10 @@ func (s *State) meltScale() int64 { return 1000 * s.Clock.DayLengthMillis }
 
 // meltSnow is the melt of soil law 5, for a detached patch. Snow on a bed
 // under a liquid becomes film on that bed at once, so the laws of film
-// carry it into the body or the soil. Elsewhere each bed melts
-// meltMmPerDegreeDay per °C of air above zero and meltMmPerSunDay at full
-// light, per day, exactly to the remainder and at most its stock.
+// carry it into the body or the soil. Elsewhere snow melts only while the
+// air is above 0 °C: each bed then melts meltMmPerDegreeDay per °C and
+// meltMmPerSunDay at full light, per day, exactly to the remainder and at
+// most its stock. At or below 0 °C its remainder waits unchanged.
 func (s *State) meltSnow(p *fieldPatch, now [4]soilForcing, dtMS int64) {
 	if len(p.Snow) == 0 {
 		return
@@ -100,21 +101,21 @@ func (s *State) meltSnow(p *fieldPatch, now [4]soilForcing, dtMS int64) {
 	scale := s.meltScale()
 	kept := p.Snow[:0]
 	for _, b := range p.Snow {
-		ml := b.ML
+		ml := b.ML // a bed under a liquid gives up its whole stock
 		if x.slotAt(Cell{b.Bed.X, b.Bed.Y + 1, b.Bed.Z}) == 0 {
 			k, _ := slices.BinarySearchFunc(p.terrain, b.Bed, compareSurface)
 			r := now[p.terrain[k].region]
-			// At most (100 × 50 × 500 + 100 × 1,000) µm/day × 250 mL/mm
-			// × 3,600,000 ms, plus a remainder below 1,000 × 604,800,000.
-			n := (100*w.MeltMmPerDegreeDay*max(0, r.Air)+w.MeltMmPerSunDay*r.Light)*columnMLPerMM*dtMS + b.MeltRemainder
-			b.MeltRemainder = n % scale
-			ml = min(ml, n/scale)
+			ml = 0
+			if r.Air > 0 {
+				// At most (100 × 50 × 500 + 100 × 1,000) µm/day × 250 mL/mm
+				// × 3,600,000 ms, plus a remainder below 1,000 × 604,800,000.
+				n := (100*w.MeltMmPerDegreeDay*r.Air+w.MeltMmPerSunDay*r.Light)*columnMLPerMM*dtMS + b.MeltRemainder
+				b.MeltRemainder = n % scale
+				ml = min(b.ML, n/scale)
+			}
 		}
 		if ml > 0 {
-			if ml > fieldLimit-f.MeltML {
-				panic("world: melt volume overflow")
-			}
-			f.MeltML += ml
+			f.countMelt(ml)
 			b.ML -= ml
 			p.Beds = creditFilm(p.Beds, bedBalance{Bed: b.Bed, FilmML: ml})
 		}
@@ -124,6 +125,14 @@ func (s *State) meltSnow(p *fieldPatch, now [4]soilForcing, dtMS int64) {
 	}
 	clear(p.Snow[len(kept):])
 	p.Snow = kept
+}
+
+// countMelt adds snow turned into film to the melt diagnostic.
+func (f *fieldState) countMelt(ml int64) {
+	if ml > fieldLimit-f.MeltML {
+		panic("world: melt volume overflow")
+	}
+	f.MeltML += ml
 }
 
 // insulated reports a snowpack whose mean depth over the zone's beds is at
@@ -163,10 +172,7 @@ func (s *State) carrySnow(old, next *fieldPatch) {
 			next.Snow = append(next.Snow, b)
 			continue
 		}
-		if b.ML > fieldLimit-f.MeltML {
-			panic("world: melt volume overflow")
-		}
-		f.MeltML += b.ML
+		f.countMelt(b.ML)
 		s.relocateFilm(next, bedBalance{Bed: b.Bed, FilmML: b.ML})
 	}
 }

@@ -569,6 +569,59 @@ func TestMeltDegreeDay(t *testing.T) {
 	requireRestores(t, s, "melting snow")
 }
 
+// TestMeltDaylight holds a clear noon over 10 mm of snow. At −5 °C the sun
+// melts nothing. At +1 °C it adds its term to the degree-day melt. Back
+// below zero the melt and its remainder wait unchanged.
+func TestMeltDaylight(t *testing.T) {
+	s := winterState(t, fieldTestFill, nil)
+	step := contracts.Tick((SoilSystem{}).Cadence(s))
+	for tick := step; tick <= contracts.Tick(s.Clock.DayLengthMillis/s.StepMillis); tick += step {
+		if s.CelestialAt(tick).ClearDaylightPermille > s.CelestialAt(s.Tick).ClearDaylightPermille {
+			s.Tick = tick
+		}
+	}
+	w := *s.weather
+	for i := range w.Regions {
+		w.Regions[i].CloudPermille = 0
+	}
+	s.weather = &w
+	bed := Cell{10, 1, 1} // stone in the northeast
+	s.admitSnow(contracts.WeatherRegionNortheast, 10)
+	s.flushRain()
+	light := s.soilForcing()[1].Light
+	if light < 500 {
+		t.Fatalf("noon light %d permille", light)
+	}
+	hour := func(air int) {
+		t.Helper()
+		holdAir(s, air)
+		for range 12 {
+			requireSoilStep(t, s.exchangeSoil(300_000))
+			if err := s.CheckFieldBalances(); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	hour(-50)
+	if r := snowRecord(t, s, bed); r.ML != 2500 || r.MeltRemainder != 0 || s.WaterBudget().MeltML != 0 {
+		t.Fatalf("sun melted snow at −5 °C: %+v, melt %d mL", r, s.WaterBudget().MeltML)
+	}
+	hour(10)
+	// One hour of (4 mm/°C-day × 1 °C + 6 mm/sun-day × light) over 250 mL/mm.
+	n := (100*4*10 + 6*light) * columnMLPerMM * millisPerHour
+	want, rest := n/(1000*86_400_000), n%(1000*86_400_000)
+	r := snowRecord(t, s, bed)
+	if r.ML != 2500-want || r.MeltRemainder != rest || want <= 41 { // 41 mL is the degree-day term alone
+		t.Fatalf("daylit melt: %+v, want %d mL melted and remainder %d", r, want, rest)
+	}
+	melted := s.WaterBudget().MeltML
+	hour(-50)
+	if after := snowRecord(t, s, bed); after != r || s.WaterBudget().MeltML != melted {
+		t.Fatalf("frozen melt moved: %+v, was %+v", after, r)
+	}
+	requireRestores(t, s, "daylit melt")
+}
+
 // TestMeltRunsOffFrozenGround melts deep snow on a frozen dirt step. The
 // soil takes none of it. The water runs down onto the stone below.
 func TestMeltRunsOffFrozenGround(t *testing.T) {
