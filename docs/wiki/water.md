@@ -85,8 +85,22 @@ Under the current laws, three things keep the flats flooded:
 
 Digging a channel moves flooding downhill rather than removing it. The [water balance, shallow pool and routing studies](/roadmap#plans-and-evidence) give the measurements.
 
+## Snow and ice
+
+In the [seasons lab](/weather#four-seasons-in-world-lab), winter brings snow, frozen ground and ice. The installed island has these rules switched off.
+
+- **Snow lies where it falls.** Each bed keeps its own snowpack, counted in millilitres of water. Snow never soaks in, runs off or evaporates. Snow on a pond joins the pond. Snow on the sea or a spring is not stored, as with rain.
+- **Snow melts above 0 °C.** It melts faster on warmer and sunnier days. Meltwater becomes surface water on that bed and follows the usual soil and runoff rules.
+- **Frozen ground takes in no water.** Soil at or below 0 °C is frozen, so spring meltwater runs off instead of soaking in. A deep enough snowpack keeps the soil beneath it at 0 °C.
+- **Ponds freeze whole.** After half a day at −1 °C or colder, a pond freezes, and after half a day above 1 °C it thaws. It stops evaporating, and the rain and snow that land on it wait until it thaws. Water keeps flowing in and out beneath the ice, and the creature can walk across it.
+- **Digging keeps every litre.** Digging or building over a snowy bed turns its snow into surface water on the spot, so none is lost.
+
+The viewer gets snow cover for each 2 m patch as none, dusting or deep. A creature sees snow on the ground it can see, and ice on the water.
+
+Over three years on each of five climates, snow covered at least 90% of open land on every winter day, and was gone by spring day 7. Ponds stayed frozen for 13–14 of the 15 winter days and were open by spring day 5. The water balance closed at all 25,921 checks of each run. The [release review](/source/docs/reviews/2026-12-17-four-seasons.md.txt) has every figure.
+
 ## How runoff finds its way
 
 Runoff searches downhill, bed by bed, for the lowest surface it can reach. On a wide flat the search can be long, so Go caps the work per liquid step and resumes where it stopped. The search state is part of the save, so a restart continues the same search. [Architecture](/architecture#keeping-water-fast) explains how the work is capped.
 
-<!-- sources:internal/world/rain.go internal/world/soil.go internal/world/waterbudget.go contracts/v1/fixtures/streams/breach-the-lake.jsonl docs/reviews/2026-12-13-shallow.md docs/reviews/2026-12-13-water.md -->
+<!-- sources:internal/world/rain.go internal/world/soil.go internal/world/waterbudget.go internal/world/snow.go internal/world/ice.go contracts/v1/fixtures/streams/breach-the-lake.jsonl docs/reviews/2026-12-13-shallow.md docs/reviews/2026-12-13-water.md docs/adr/0022-four-seasons.md -->

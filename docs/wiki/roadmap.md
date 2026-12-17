@@ -8,7 +8,7 @@ import { withBase } from 'vitepress'
 
 # Roadmap
 
-<p class="lede">The creature can now build a workshop and grow its own supplies. The basin trials still need to show that forests can replace lost trees. The creature’s own plans and memories come later.</p>
+<p class="lede">The creature can now build a workshop and grow its own supplies. Four real seasons pass their check in World Lab and wait for a look in the viewer. The basin trials still need to show that forests can replace lost trees. The creature’s own plans and memories come later.</p>
 
 ## Where things stand
 
@@ -16,7 +16,7 @@ import { withBase } from 'vitepress'
   <div class="done"><strong>W0</strong><span>Water</span></div>
   <div class="done"><strong>W1</strong><span>Durable world</span></div>
   <div class="done"><strong>W2</strong><span>Weather</span></div>
-  <div><strong>W2.1</strong><span>Four seasons · design</span></div>
+  <div class="open"><strong>W2.1</strong><span>Four seasons · lab gate passed</span></div>
   <div class="done"><strong>W3</strong><span>Soil and hydrology</span></div>
   <div class="open"><strong>W4</strong><span>Vegetation · gate open</span></div>
   <div class="done"><strong>W5</strong><span>Geology · effects measured</span></div>
@@ -25,7 +25,7 @@ import { withBase } from 'vitepress'
   <div class="ongoing"><strong>W7</strong><span>World Lab · ongoing</span></div>
 </div>
 
-**Next: four real seasons.** The year keeps its 60 days, with four 15-day seasons: spring, a dry and hot summer, a wet autumn, and a cold, snowy winter. Snow piles up and melts into the streams in spring. Ponds freeze, the ground freezes, and deciduous trees go bare while pines stay green. Perennials sleep through the frost. The new climate is proven in World Lab first. The island is then reshaped so that water drains instead of pooling, and it moves to the new climate. [W2.1 design](/source/docs/superpowers/specs/2026-12-17-world-2-1-four-seasons-design.md.txt)
+**Four real seasons, in World Lab.** The year keeps its 60 days, with four 15-day seasons: spring, a dry and hot summer, a wet autumn, and a cold, snowy winter. Snow piles up and melts in spring. Ponds and the ground freeze, broadleaf trees go bare while pines stay green, and perennials sleep through the frost. A small lab world passed its independent check over three years on five climates, and on a sixth held back until the end. Jérôme’s look in the viewer and a final review come next. The installed island keeps its old climate until it is reshaped so that water drains instead of pooling. [Watch a year](/lab#a-year-of-seasons) · [W2.1 review](/source/docs/reviews/2026-12-17-four-seasons.md.txt) · [ADR 0022](/source/docs/adr/0022-four-seasons.md.txt)
 
 **While the kiln fired, the creature built a loom and a mill.** It came back for the charcoal, used it to smelt iron and made a pick. Later it dug coal and ore for an axe. [Watch the kiln cycle](/recipes) or [replay the trip](/lab#replay-the-workshop).
 
@@ -85,10 +85,10 @@ Draining the valleys and widening the map, in separate experiment plots, kept th
 
 | Area | Today | Next proof |
 | --- | --- | --- |
-| Climate | Two seasons that barely differ. The summer stays wet, and nothing freezes. | Four seasons with snow, ice, frozen ground, dormancy and bare trees, checked over three years on five climates (W2.1). |
+| Climate | The island has two seasons that barely differ. Four seasons with snow, ice, frozen ground, dormancy and bare trees pass their [three-year check](/lab#a-year-of-seasons) in World Lab (W2.1). | Jérôme approves a year in the viewer, then the redesigned island moves to four seasons. |
 | Ecology | Plants live on their own. The basin gate is open. | On a redesigned island under four seasons, every species survives each year, and flooding stays minimal. |
 | Crafting | All fourteen chains passed on one fresh island. [W6 review and checks](/source/docs/reviews/2026-12-15-workshop.md.txt) | In the creature phase, see whether it returns to a project of its own choosing. |
-| Persistence | PostgreSQL and the file store use [checkpoint 17](/architecture#what-survives-a-restart) to preserve pending actions and station jobs. The island's checkpoint stays near 130 KB through its first day and peaks near 230 KB by day three. | A recoverable seven-day run on the host machine. |
+| Persistence | PostgreSQL and the file store use [checkpoint 18](/architecture#what-survives-a-restart) to preserve pending actions and station jobs. The island's checkpoint stays near 130 KB through its first day and peaks near 230 KB by day three. | A recoverable seven-day run on the host machine. |
 | World Lab | Probes, population charts and [workshop replay](/lab#replay-the-workshop) from saved intervals. | Charts for every field and forks of any run. |
 | Creature | Sees local cues and runs scripted actions. A standalone Mind can propose plans. | A self-chosen goal that survives a restart and guides another action. |
 | Observer | The island and creature render live from the stream. | Show what happened since a visit, and the creature’s intentions and journal. |

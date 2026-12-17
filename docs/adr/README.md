@@ -16,12 +16,13 @@
 | [0012](0012-block-world.md) | Block world: 0.5 m block volume, run encoding, fingerprints, integer water units, in-place contract changes | Accepted 2026-12-08 |
 | [0013](0013-regional-weather-contract.md) | Regional climate, weather quantities and validation-only scalar conditions | Accepted for W2, optional climate superseded by 0014 |
 | [0014](0014-complete-worlds.md) | Required climate and soil, field accounting for rain and recovery under protocol 5.0.0 | Accepted for W3.1 |
-| [0015](0015-vegetation.md) | Vegetation density, ownership, publication, schedule and block format 2 | Accepted for W4, schedule amended 2026-12-14 |
+| [0015](0015-vegetation.md) | Vegetation density, ownership, publication, schedule and block format 2 | Accepted for W4, schedule amended 2026-12-14, format 2 superseded by 0022 |
 | [0016](0016-w4-review-corrections.md) | Post-W4 review corrections: soil law 4, liquid law 8, checkpoint format 13 | Accepted 2026-12-14 |
 | [0017](0017-geology.md) | W5 geology, resource renewal, action order and checkpoint 14 | W5 decision 2026-12-14 |
 | [0018](0018-pre-w6.md) | Build sight, gather recovery and the pre-W6 island under protocol 8.0.0 and actions law 5 | Accepted 2026-12-15 |
 | [0019](0019-checkpoint-15.md) | Compact binary checkpoints, file naming and recovery under format 15 | Accepted 2026-12-15 |
 | [0020](0020-workshop.md) | W6 workshop schedule, station batches and checkpoint 16 | W6 decision 2026-12-16 |
 | [0021](0021-post-w6-corrections.md) | Post-W6 corrections: actions law 7, vegetation law 3 and checkpoint 17 | Accepted 2026-12-16 |
+| [0022](0022-four-seasons.md) | Four seasons: climate law 2, snow, frozen ground, ice, dormancy, block format 3 and checkpoint 18 | Proposed 2026-12-17, awaiting Jérôme's viewer approval |
 
 New ADRs: copy the structure of an existing one (Context, Decision, Consequences, Alternatives, Open). Number sequentially. Never rewrite an accepted decision; supersede it with a new ADR. Resolving one of an ADR's open items is the exception: append a dated `Decided` section to that ADR.

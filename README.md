@@ -12,6 +12,8 @@ After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh 
 
 ## Status
 
+**17 December 2026 · [Four seasons in World Lab](docs/reviews/2026-12-17-four-seasons.md).** The year now has a dry, hot summer, a wet autumn, a snowy winter and a spring thaw in the private seasons lab. Snow lies and melts, ponds and ground freeze, broadleaf trees go bare and perennials sleep through the frost. The independent check passed three years on five climates and on the held-out one. The installed island behaves exactly as before. Jérôme's viewer approval is pending. [ADR 0022](docs/adr/0022-four-seasons.md)
+
 **16 December 2026 · [One workshop from spawn](docs/superpowers/evidence/2026-12-15-w6/trip.md).** A scripted creature gathered its own materials, grew flax and wheat and built five stations. All fourteen crafting chains passed on one island. The [illustrated guide](docs/wiki/recipes.md) follows one charcoal batch from loading through pickup. [Replay the trip](#building-a-workshop) or inspect the [day and night views](docs/wiki/lab.md#the-workshop-by-day-and-night). The W4 succession gate remains open.
 
 **15 December 2026 · [Six ingredients in one walk](docs/superpowers/evidence/2026-12-15-pre-w6/walk.md).** From spawn the creature followed the [south trail](docs/superpowers/evidence/2026-12-15-pre-w6/viewer.md) to mushrooms, herbs, flax and wheat. It gathered both kinds of seed and cleared those same plants for fibre and grain. All six items were in inventory by tick 2,031. This proves one opening harvest.
@@ -41,7 +43,7 @@ In World Lab, [follow a carrot and its fertile offspring](docs/wiki/lab.md#follo
 The historical [W3.1 checks](docs/superpowers/plans/2026-12-12-world-3-1-foundation.md#final-review-and-verification) matched W3 across 96 CSVs and 24 event digests. Water and nutrients balanced at every one of 28,517 samples. The repeat covered ten controlled cases, two years in the alternate basins and 60,000 ticks on Genesis Island.
 
 - [W3.1](docs/superpowers/plans/2026-12-12-world-3-1-foundation.md) requires regional weather and ground fields in every world. The Go kernel runs the same laws for live ticks, recovery and private experiments.
-- **Start a fresh store for [checkpoint 16](docs/adr/0020-workshop.md).** The workshop uses protocol 9.0.0, workshop law 1 and actions law 6. Deploy the runtime, mind and viewer together with block format 2. Reload open viewers. Earlier checkpoints and intermediate builds are incompatible. Keep old saves with their original runtime and bundle. [Recovery rules](contracts/README.md#compatibility-policy)
+- **Start a fresh store for [checkpoint 18](docs/adr/0022-four-seasons.md#versions).** W2.1 uses protocol 9.1.0, weather law 2, rain law 3, soil law 5, liquids law 9, vegetation law 4 and actions law 8. Deploy the runtime, mind and viewer together with block format 3. Reload open viewers. Earlier checkpoints and intermediate builds are incompatible. Keep old saves with their original runtime and bundle. [Recovery rules](contracts/README.md#compatibility-policy)
 - The [world-first roadmap](docs/superpowers/plans/2026-12-10-world-first.md) covers the block world, durable history, weather and hydrology. The [W4 record](docs/superpowers/plans/2026-12-12-world-4-calibration.md) separates calibration from release evidence.
 - The creature mind is **not wired up yet**. The mind service exists and works standalone, but the runtime does not call it in production, so the creature currently acts from scripted command files only.
 
@@ -204,9 +206,9 @@ Smoke runs dig-and-build and breach on the installed opening, kills and restarts
 | `internal/budget` | LLM spend ledger, grants, settlement |
 | `apps/mind` | TypeScript cognition worker: OpenAI provider and rule-based fallback |
 | `apps/web` | Observer client: protocol client and Three.js voxel renderer |
-| `contracts/v1` | Versioned JSON Schemas, the single source of truth (protocol 9.0.0) |
+| `contracts/v1` | Versioned JSON Schemas, the single source of truth (protocol 9.1.0) |
 | `generated`, `packages/contracts` | Generated Go and TypeScript bindings, never hand-written |
-| `worlds/island`, `worlds/fieldlab` | Island and field experiment inputs |
+| `worlds/island`, `worlds/fieldlab`, `worlds/seasonlab` | Island, field experiment and four-season lab inputs |
 | `cmd/worldlab` | Private viewer, weather diagnostics, hydrology, vegetation and workshop trials |
 | `docs` | Architecture, ADRs, plans, repository reviews and the illustrated wiki |
 | `tools/contractgen` | Contract code generator (`make gen`, `make check-gen`) |
@@ -220,6 +222,7 @@ The [world-first roadmap](docs/superpowers/plans/2026-12-10-world-first.md) sepa
 | W0 · Water | Complete | Flow, spills, falls, merging and splitting |
 | W1 · Persistence | Complete | One scheduled kernel, durable events and replay on restart |
 | W2 · Weather | Complete | A celestial clock, seasons and regional rain |
+| W2.1 · Four seasons | Lab gate passed; Jérôme's viewer approval and the final review pending | Snow, frozen ground, ice, winter dormancy and bare trees in World Lab. The installed island is unchanged until its redesign. |
 | W3 · Hydrology | Complete | Soil, groundwater, runoff and plant response |
 | W3.1 · Foundation | Complete | Required climate and soil, one rain budget and strict recovery |
 | W4.1 · Vegetation | Nutrient model revised, basin gate open | Seed supply, growth, competition, harvests and forest succession |

@@ -40,4 +40,19 @@ Rain is not spread evenly. Over the first year most rain falls in the second hal
 
 What that rain does to the ground is on the [water page](/water#one-wet-season).
 
-<!-- sources:worlds/island/manifest.json internal/world/weather.go internal/world/rain.go -->
+## Four seasons in World Lab
+
+The island's temperature and humidity follow curves set in its manifest. Its curves still give today's two mild seasons, and nothing on the island ever freezes. A private lab world, `worlds/seasonlab`, uses other curves to make four seasons of 15 days each:
+
+| Season | Days | Mean air | Share of the year’s rain and snow |
+| --- | --- | --- | --- |
+| Spring | 0–14 | about 11 °C, rising from about 2 to 20 °C | about a fifth |
+| Summer | 15–29 | about 25 °C, afternoons near 29 °C | under 12% |
+| Autumn | 30–44 | about 10 °C, falling from about 19 to 1 °C | over 40%, the wettest |
+| Winter | 45–59 | about −3 °C, below freezing on 14–15 days | a fifth to a quarter, more than 90% of it snow |
+
+The means and shares are the lab’s years 2 and 3 on five weather seeds. The first and last days come from `worldlab climate` on one of them. Where the air is at or below 0 °C, precipitation falls as snow. When a region’s rolling temperature, which remembers about half a day, drops below 0 °C, its weather condition reads `freezing`. Plants never see a season’s name: they respond to the temperature, the light, the moisture and the length of the day. The [water](/water#snow-and-ice) and [plant](/plants#winter) pages show what the cold does. The lab’s [independent check](/lab#a-year-of-seasons) tests all of this over three years.
+
+The island moves to four seasons in its redesign, after this phase.
+
+<!-- sources:worlds/island/manifest.json internal/world/weather.go internal/world/rain.go worlds/seasonlab/manifest.json docs/adr/0022-four-seasons.md -->

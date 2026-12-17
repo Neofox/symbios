@@ -53,6 +53,40 @@ To **watch** the recording, start this server in the same shell. Run the pnpm co
 
 Open the [local workshop](http://127.0.0.1:5174/?stream=lab&quality=high&dpr=1&inspection=0), enter `72627` under **Go to tick**, choose **Go** and play at 1×. Try `73248` for readiness or `5919285` for torchlight. The [trip record](/source/docs/superpowers/evidence/2026-12-15-w6/trip.md.txt) also explains how to recreate the route from fresh observations.
 
+## A year of seasons
+
+The `seasons` case runs three years of a small purpose-built world under four seasons. Its land falls east in terraces to a sea strip. It holds a grove of broadleaf trees and pines with mushrooms beneath, a meadow of berries and shrubs, a spring-fed stream, a pond with an outlet notch and a bare slope. Each annual has a small plot on the slope’s top step, on peat. Every column has a path to the sea that never climbs, and `worldlab traps` checks it.
+
+Record a run, then check it. The check replays every day from its saved midnight and recomputes the climate, snow, ice, frozen ground, summer drying, water and plants. Look for a zero exit. A run takes about four minutes and 1.6 GB, and its check about 25 seconds.
+
+```sh
+out=$(mktemp -d)
+mise exec -- go build -o "$out/worldlab" ./cmd/worldlab
+"$out/worldlab" vegetation -case seasons -seed 20261208 -out "$out/seasons"
+"$out/worldlab" verify-seasons -out "$out/seasons"
+```
+
+To **watch** it, start this server in the same shell. It takes about a minute and a half to check the recording before it answers. Then run the pnpm command under [Try it in 3D](#try-it-in-3d) in another terminal.
+
+```sh
+"$out/worldlab" view -case seasons -arm single -seed 20261208 -results "$out/seasons/single"
+```
+
+Open the [local lab viewer](http://127.0.0.1:5174/?stream=lab&quality=balanced), enter a tick under **Go to tick** and play at **600×** or faster. A day is 432,000 ticks, so day 98 starts at tick 42,336,000. On seed 20261208, from the autumn of year 2 to the spring of year 3:
+
+| Go to tick | Day | What to watch |
+| --- | --- | --- |
+| 42,336,000 | 98, autumn day 8 | The broadleaf trees drop their leaves. |
+| 44,496,000 | 103, autumn day 13 | The first snow. |
+| 45,792,000 | 106, winter day 1 | The pond freezes. |
+| 52,272,000 | 121, spring day 1 | The ponds thaw. |
+| 54,000,000 | 125, spring day 5 | The snow melts away. |
+| 54,864,000 | 127, spring day 7 | The trees leaf out. |
+
+Seeds 20261207, 20261208, 20261211, 20261219 and 20261220 are the gate climates. Seed 20261231 was held out and run once at the end. All six pass. The [release review](/source/docs/reviews/2026-12-17-four-seasons.md.txt) has the figures, and [ADR 0022](/source/docs/adr/0022-four-seasons.md.txt) the rules.
+
+The `island-seasons` case puts the installed island’s terrain under the same climate, as a preview for the island redesign. It is not checked.
+
 ## One dig, two outcomes
 
 Can one dig irrigate a garden? Both runs start with the same seed, terrain and plants. In one, the gardener removes a single block from the bank. The left panel is the viewer’s probe on the carrot’s bed.
@@ -68,7 +102,7 @@ mise exec -- go run ./cmd/worldlab view -case irrigation -arm treatment
 mise exec -- pnpm --filter @symbios/web dev --config src/scene/dev/lab.vite.ts --port 5174
 ```
 
-Open the [local lab viewer](http://127.0.0.1:5174/?stream=lab&quality=balanced), enter a tick, select **Go**, then click a bed to probe it. Restart Go with `-arm control` and choose **Tools → Reconnect** to compare. Other cases include `pulse`, `wetland`, `island` and the vegetation trials `lineage`, `grove` and `forest-basins`.
+Open the [local lab viewer](http://127.0.0.1:5174/?stream=lab&quality=balanced), enter a tick, select **Go**, then click a bed to probe it. Restart Go with `-arm control` and choose **Tools → Reconnect** to compare. Other cases include `pulse`, `wetland`, `island` and the vegetation trials `lineage`, `grove`, `forest-basins` and `seasons`.
 
 ## What grows back?
 
@@ -130,4 +164,4 @@ Trees hold on in every basin. Shrubs do not last. The [roadmap](/roadmap#why-the
 
 Because a pool keeps water below its spill height, full ground cannot drain, and plants drink little. The [water page](/water#why-low-ground-stays-wet) shows it over a full wet season.
 
-<!-- sources:worlds/fieldlab/manifest.json cmd/worldlab/view.go cmd/worldlab/hydrology.go cmd/worldlab/vegetation.go cmd/worldlab/workshop.go -->
+<!-- sources:worlds/fieldlab/manifest.json worlds/seasonlab/manifest.json cmd/worldlab/view.go cmd/worldlab/hydrology.go cmd/worldlab/vegetation.go cmd/worldlab/workshop.go cmd/worldlab/seasons.go cmd/worldlab/seasons_criteria.go -->

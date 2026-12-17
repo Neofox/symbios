@@ -30,7 +30,7 @@ Live actions come from command files today. The standalone TypeScript Mind can p
 
 ## What survives a restart
 
-The island uses [checkpoint 17](/source/docs/adr/0021-post-w6-corrections.md.txt), protocol 9.0.0 and block format 2. Vegetation runs law 3. Each tick ends with resources law 1, workshop law 1 and actions law 7. Start a fresh store after a change to the format, protocol, bundle or system schedule. Earlier saves and intermediate builds need their original runtime and data.
+The island uses [checkpoint 18](/source/docs/adr/0022-four-seasons.md.txt), protocol 9.1.0 and block format 3. Weather runs law 2, rain law 3, soil law 5, liquids law 9 and vegetation law 4. Each tick ends with resources law 1, workshop law 1 and actions law 8. Checkpoint 18 also keeps snow, ice and each plant’s dormancy. Start a fresh store after a change to the format, protocol, bundle or system schedule. Earlier saves and intermediate builds need their original runtime and data.
 
 The 17 checkpoint sections include the station’s batch, its load ID and its due tick. Go rebuilds the list of deadlines after a restart. A ready batch stays put. No processing time passes while the runtime is stopped.
 

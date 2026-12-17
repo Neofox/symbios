@@ -76,6 +76,11 @@ tick. Publish only at a matching summary. On failure reload verified state.
 
 ## Format 2 fingerprint
 
+> **Superseded 17 December 2026.** Block format 3 replaces this layout. It
+> uses the domain `symbios.w5`, ends each water body in the terrain digest
+> with a frozen byte, and appends the snow cover list. See
+> [ADR 0022](0022-four-seasons.md#versions).
+
 Keep the ADR 0012 chunk and water computation as the terrain digest.
 Hash the following byte sequence with SHA-256 and use the first eight
 bytes as lowercase hex. A count is little-endian u32. An array begins

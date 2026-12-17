@@ -6,6 +6,12 @@ const worldFile = 'worlds/island/manifest.json'
 const assetFile = 'assets/runtime/manifest.json'
 const replayFile = 'contracts/v1/fixtures/streams/breach-the-lake.jsonl'
 const resilience = [
+  ['docs/reviews/2026-12-17-four-seasons.md', 'W2.1 release review: four seasons on five climates and a held-out one'],
+  ['docs/adr/0022-four-seasons.md', 'Climate law 2, winter physics, the seasons lab and its gate'],
+  ['docs/superpowers/evidence/2026-12-17-w2-1/release.md', 'Seasons release runs, identities and where to seek in the viewer'],
+  ['docs/superpowers/evidence/2026-12-17-w2-1/gate.csv', 'Every gate figure for the five climates and the held-out one'],
+  ['docs/superpowers/evidence/2026-12-17-w2-1/island.md', 'The installed island under W2.1: the same weather and workshop trip'],
+  ['docs/superpowers/plans/2026-12-17-world-2-1-four-seasons.md', 'W2.1 implementation plan and ledger'],
   ['docs/superpowers/specs/2026-12-17-world-2-1-four-seasons-design.md', 'W2.1 design: four seasons, snow, ice, frozen ground and winter dormancy'],
   ['docs/reviews/2026-12-15-workshop.md', 'Workshop release decision and checks for all fourteen chains'],
   ['docs/superpowers/evidence/2026-12-15-w6/trip.md', 'All fourteen workshop chains from spawn and how to replay them'],
@@ -97,6 +103,8 @@ const sources = [
   'cmd/worldlab/vegetation_verify.go', 'internal/world/vegetation.go', 'internal/world/allocation.go',
   'worlds/fieldlab/manifest.json', 'cmd/worldlab/view.go', 'cmd/worldlab/hydrology.go',
   'internal/runtime/runtime.go', 'internal/world/rain.go', 'internal/world/weather.go', 'internal/world/soil.go', 'internal/world/waterbudget.go',
+  'internal/world/snow.go', 'internal/world/ice.go', 'internal/world/dormancy.go', 'worlds/seasonlab/manifest.json',
+  'cmd/worldlab/seasons.go', 'cmd/worldlab/seasons_criteria.go',
   'docs/adr/0014-complete-worlds.md', 'contracts/README.md',
   'docs/superpowers/plans/2026-12-11-world-3-soil-and-hydrology.md',
   'docs/superpowers/plans/2026-12-11-world-3-calibration.md',

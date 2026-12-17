@@ -48,6 +48,18 @@ Plants in the same root zone share its water and nutrients. Each soil step, ever
 
 The cycle is local: a nutrient unit stays on its bed unless a seed carries it away. On sloping ground, more seeds fall downhill than uphill, and some leave the map. Over many years high ground loses nutrients. The [roadmap](/roadmap#why-the-gate-is-still-open) shows how much.
 
+## Winter
+
+In the [seasons lab](/weather#four-seasons-in-world-lab), each species carries winter traits. On the installed island they are all switched off.
+
+- **Perennials sleep.** Trees, berries and shrubs go dormant when the days are short and the air has turned cool. A dormant plant does not grow, fruit or drop seed, and it asks for no water or nutrients. Frost does not harm it unless the soil gets colder than its species’ frost limit: −30 °C for trees, −25 °C for berries and shrubs. Its age keeps counting.
+- **They wake in spring,** once the days are getting longer and the soil has stayed at 5 °C or warmer for a whole day.
+- **Broadleaf trees go bare.** Oak, maple, birch, apple, the round tree and plum are bare exactly while they are dormant, and a bare crown lets most of the light through. Pine stays green.
+- **The mushroom needs no light.** It grows wherever the moisture and temperature suit it, even in deep shade under two crowns.
+- **Annuals and the mushroom die in the cold** and return from seed and spores. In the lab their seed lasts 90 days, long enough to wait from summer to the next spring. Seed on frozen ground does not sprout.
+
+Over three years on each of five climates, no perennial died of cold or frost and none starved while dormant. Every broadleaf tree was bare by the last day of autumn and in leaf by summer day 7. Each annual sprouted again in the first two weeks of every spring, and the mushrooms fruited every year. The [release review](/source/docs/reviews/2026-12-17-four-seasons.md.txt) has the figures.
+
 ## Soils
 
 What a surface can hold for roots, as installed. Rates are per simulated hour.
@@ -56,4 +68,4 @@ What a surface can hold for roots, as installed. Rates are per simulated hour.
 
 Stone and other surfaces without capacity can carry surface water but feed no roots. Every species and the products it yields are listed under [world settings](/world#scenery-yields).
 
-<!-- sources:internal/world/vegetation.go internal/world/allocation.go internal/world/soil.go docs/adr/0015-vegetation.md docs/superpowers/specs/2026-12-12-world-4-vegetation-design.md docs/superpowers/specs/2026-12-13-world-4-1-nutrients.md -->
+<!-- sources:internal/world/vegetation.go internal/world/allocation.go internal/world/soil.go internal/world/dormancy.go docs/adr/0015-vegetation.md docs/adr/0022-four-seasons.md docs/superpowers/specs/2026-12-12-world-4-vegetation-design.md docs/superpowers/specs/2026-12-13-world-4-1-nutrients.md -->

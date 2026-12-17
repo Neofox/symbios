@@ -76,19 +76,19 @@ Run `rtk proxy pnpm install --frozen-lockfile` once. Record the starting SHA and
 - Enum additions: `BlocksChangedEvent.cause` gains `ice`, and `SeasonalCondition` gains `freezing`.
 - `LabWaterBudget` gains required `admittedSnowMl`, `excludedSnowMl`, `meltMl` and `snowMl`. The LabFrame probe's soil sample gains required `snowMm` and `frozen`.
 
-- [ ] Add `TestW21Contracts` and a mirrored `seasons.test.ts`.
+- [x] Add `TestW21Contracts` and a mirrored `seasons.test.ts`.
   - Assert `parse("WorldManifest", island).protocolVersion` is `"9.1.0"` and a copy with `"9.0.0"` fails.
   - Reject: a harmonic with `cycles: 3`, duplicate cycles, three harmonics, `SnowPatch` level 3, `BlockWorld.snow` with level 0, `frozen: false`, and 4,097 event patches.
   - Accept: a 4,096-patch event, the `freezing` condition, and `cause: "ice"` with empty `changes` and `chunks`.
-- [ ] Run `rtk proxy pnpm --filter @symbios/contracts test -- seasons`. Expect the island manifest to report 9.0.0.
-- [ ] Set 9.1.0 everywhere the protocol appears, including both OpenAPI versions and the six stream recordings.
+- [x] Run `rtk proxy pnpm --filter @symbios/contracts test -- seasons`. Expect the island manifest to report 9.0.0.
+- [x] Set 9.1.0 everywhere the protocol appears, including both OpenAPI versions and the six stream recordings.
   - Give island and fieldlab the law-1 curves: temperature `{mean:130, seasonal:360, daylight:75, harmonics:[]}`, humidity `{mean:690, seasonal:-180, daylight:-100, harmonics:[]}`.
   - Give both `winter` with `enabled:false` and the seasonlab defaults below for the remaining values.
   - Turn every species trait off: `enterDayLengthPermille:0`, `deciduous:false`, `bareShadePermille:0`, `lightIndependent:false`, other dormancy values 0.
   - Keep valid `WorldManifest/island.json` byte-identical to the island manifest. Update Go-literal manifests to the same law-1 curves so their weather is unchanged.
   - Default winter values: snow at or below 0, melt 4 mm per °C-day and 6 mm per sunny day, insulation 20 mm, cover 2 / 20 mm, freeze at or below −20 after 43,200,000 ms, thaw above 10 after 21,600,000 ms.
-- [ ] Repeat the check. Require `rtk proxy go test ./tests/contracts/... ./tools/contractgen/...`, `rtk proxy pnpm -r run typecheck` and `rtk proxy make check-gen` green.
-- [ ] Commit `Define W2.1 climate, winter, species and snow contracts`.
+- [x] Repeat the check. Require `rtk proxy go test ./tests/contracts/... ./tools/contractgen/...`, `rtk proxy pnpm -r run typecheck` and `rtk proxy make check-gen` green.
+- [x] Commit `Define W2.1 climate, winter, species and snow contracts`.
 
 ### Task 2 · Weather law 2 from climate curves
 
@@ -100,16 +100,16 @@ Run `rtk proxy pnpm install --frozen-lockfile` once. Record the starting SHA and
 - `func (CelestialSample) DaysShortening() bool`: YearFraction in [0.25, 0.75).
 - `func climateTarget(curve c.ClimateCurve, sky CelestialSample) int` and `weatherTargets(cl c.ClimateRules, sky CelestialSample) (temperature, humidity int)`.
 
-- [ ] Write the tests:
+- [x] Write the tests:
   - `TestClimateLaw1Targets`: on the island, at every weather tick of one year (k × 3,000), assert `weatherTargets(cl, sky) == (130+360*S/1000+75*L/1000, 690-180*S/1000-100*L/1000)` with S, L from `CelestialAt`.
   - `TestClimateHarmonicLag`: curve `{mean:100, harmonics:[{1,106,-106}]}`. The daily mean target is highest on day 22 or 23 and lowest on day 52 or 53.
   - `TestDayLength`: at 40° N and 25° tilt, day 0 gives 500±2, day 15 628±3 and day 45 372±3. `DaysShortening()` is true on day 20 and false on day 50.
   - `TestFreezingCondition`: `TemperatureMemory = -10*weatherMemory` yields `freezing`.
   - `TestWinterRulesRejected`: with winter enabled, the bundle rejects `coverDeepMm < coverDustingMm` and `iceThawAboveDeciC < iceFreezeAtOrBelowDeciC`.
-- [ ] Run `rtk proxy go test -count=1 -run '^Test(ClimateLaw1Targets|ClimateHarmonicLag|DayLength|FreezingCondition|WinterRulesRejected)$' ./internal/world`. Expect a compile failure.
-- [ ] Implement. Evaluate `climateTarget` exactly as `mean + seasonal*S/1000 + daylight*L/1000` then, per harmonic in order, `+ sin*Ys/1000 + cos*Yc/1000`, with truncating integer division per term. `WeatherSystem` becomes version 2. `condition()` checks `TemperatureMemory < 0` first and returns `freezing`. Keep `weather.v1/` RNG seeds and the 10-field record unchanged.
-- [ ] Repeat the check, plus `rtk proxy go test -count=1 -run 'Weather' ./internal/world`. `TestWeatherSeedVectors` must pass unchanged.
-- [ ] Commit `Weather law 2: climate curves from manifest data`.
+- [x] Run `rtk proxy go test -count=1 -run '^Test(ClimateLaw1Targets|ClimateHarmonicLag|DayLength|FreezingCondition|WinterRulesRejected)$' ./internal/world`. Expect a compile failure.
+- [x] Implement. Evaluate `climateTarget` exactly as `mean + seasonal*S/1000 + daylight*L/1000` then, per harmonic in order, `+ sin*Ys/1000 + cos*Yc/1000`, with truncating integer division per term. `WeatherSystem` becomes version 2. `condition()` checks `TemperatureMemory < 0` first and returns `freezing`. Keep `weather.v1/` RNG seeds and the 10-field record unchanged.
+- [x] Repeat the check, plus `rtk proxy go test -count=1 -run 'Weather' ./internal/world`. `TestWeatherSeedVectors` must pass unchanged.
+- [x] Commit `Weather law 2: climate curves from manifest data`.
 
 ### Task 3 · Snowfall and the snowpack ★
 
@@ -123,23 +123,23 @@ Run `rtk proxy pnpm install --frozen-lockfile` once. Record the starting SHA and
 - `(*State).LabSnowAt(x, z int) int64` and `(*State).LabPrecipitationMM() (rain, snow [4]int64)`.
 - Checkpoint 18.
 
-- [ ] Write the tests:
+- [x] Write the tests:
   - `TestSnowAdmission`: winter enabled, region air −50, rain rate 10 mm/h. After one rain step, `b.SnowML > 0`, `b.FilmML` is unchanged, land snow equals `AdmittedSnowML`, and `CheckFieldBalances()` is nil.
   - `TestSnowWarmRegionStaysRain`: air 10 gives no snow.
   - `TestSnowDisabledIsland`: winter disabled with air forced to −50 still gives rain.
   - `TestSnowOnPoolAndSea`: a pool's `VolumeLiters` rises, and sea snow adds to `ExcludedSnowML`.
   - `TestSnowSurvivesEdit`: put snow on three beds, dig the first, place a block on the second, and flood the third with a rising pool. `StoredML` is unchanged after each edit and the balances close.
   - `TestSnowCheckpoint`: save and restore mid-snow. The state hash and budget match, and the envelope version is 18.
-- [ ] Run `rtk proxy go test -count=1 -run '^TestSnow' ./internal/world`. Expect a compile failure.
-- [ ] Implement `RainSystem` version 3. If `winter.enabled` and the region's air ≤ `snowAtOrBelowDeciC`, admit the step's whole millimetres with `admitSnow`; otherwise use `admitRain`.
+- [x] Run `rtk proxy go test -count=1 -run '^TestSnow' ./internal/world`. Expect a compile failure.
+- [x] Implement `RainSystem` version 3. If `winter.enabled` and the region's air ≤ `snowAtOrBelowDeciC`, admit the step's whole millimetres with `admitSnow`; otherwise use `admitRain`.
   - Snow on a finite pool is credited to the pool as today's rain is, counted in `AdmittedSnowML`.
   - On sea or springs it is counted in `ExcludedSnowML`.
   - On land it rests on the same highest exposed bed `patchRain` would choose, applied lazily through `AppliedSnowMM`.
   - Snow never infiltrates, runs off or evaporates.
   - Before any edit rebuilds a patch, turn each affected bed's snow into film on that bed (adding to `MeltML`), so the existing film relocation conserves it.
   - Add `SnowML` to `StoredML` and `AdmittedSnowML` to the identity in `closeIdentities`. Encode `SnowMM`, `AppliedSnowMM` and `Snow` in the binary fields section. Add the four new `LabWaterBudget` lines.
-- [ ] Repeat the check, plus `rtk proxy go test ./internal/world ./internal/runtime ./cmd/worldlab`.
-- [ ] Commit `Rain law 3: snowfall and a snowpack in the water budget`.
+- [x] Repeat the check, plus `rtk proxy go test ./internal/world ./internal/runtime ./cmd/worldlab`.
+- [x] Commit `Rain law 3: snowfall and a snowpack in the water budget`.
 
 ### Task 4 · Melt, insulation and frozen ground ★
 
@@ -147,21 +147,21 @@ Run `rtk proxy pnpm install --frozen-lockfile` once. Record the starting SHA and
 
 **Interfaces** — Consume T3. Produce `(*State).meltSnow(p *fieldPatch, now [4]soilForcing, dtMS int64)`, called in `exchangeSoil` after the rain and snow flushes and before `absorb`. Produce `func (s *State) zoneFrozen(z *fieldZone) bool`, which is true when winter is enabled and `z.TempDeciC <= 0`.
 
-- [ ] Write the tests:
+- [x] Write the tests:
   - `TestMeltDegreeDay`: a bed with 10 mm of snow (2,500 mL), air 10 deciC, light 0 and 4 mm per °C-day. After one day of soil steps exactly 1,000 mL have melted into film, with remainders exact.
   - `TestMeltRunsOffFrozenGround`: on a zone at −10 deciC, melt leaves `WaterML` unchanged and raises `RunoffML` or `SurfaceToSeaML`.
   - `TestInsulationHoldsZero`: snow ≥ `insulationMm` and air −100 give zone temperature exactly 0 after 48 h. Without snow it falls below −50.
   - `TestFrozenGroundNoRecharge`: a frozen zone at capacity adds no `DrainageML` and no groundwater.
   - `TestThawResumes`: at 1 deciC infiltration resumes.
   - `TestSoilLaw5Determinism`: two identical three-day runs give equal state hashes.
-- [ ] Run `rtk proxy go test -count=1 -run '^Test(Melt|Insulation|FrozenGround|ThawResumes|SoilLaw5)' ./internal/world`. Expect failures.
-- [ ] Implement `SoilSystem` version 5.
+- [x] Run `rtk proxy go test -count=1 -run '^Test(Melt|Insulation|FrozenGround|ThawResumes|SoilLaw5)' ./internal/world`. Expect failures.
+- [x] Implement `SoilSystem` version 5.
   - Melt per bed is `(meltMmPerDegreeDay*max(0,air)/10 + meltMmPerSunDay*light/1000) * columnMLPerMM * dtMS / dayMillis`, carried in `MeltRemainder` and capped at the stock. It goes to film through `creditFilm` and adds to `MeltML`.
   - `target` returns 0 while the zone's mean snow over its beds ≥ `insulationMm`.
   - A frozen zone skips `absorb`, recharge in `exchangeGroundwater` and soil evaporation. A bed with snow ≥ `coverDustingMm` has no film or soil evaporation.
   - Lateral groundwater flow and seeps continue. Every rule is inert with winter disabled.
-- [ ] Repeat the check, plus `rtk proxy go test ./internal/world`.
-- [ ] Commit `Soil law 5: snowmelt, insulation and frozen ground`.
+- [x] Repeat the check, plus `rtk proxy go test ./internal/world`.
+- [x] Commit `Soil law 5: snowmelt, insulation and frozen ground`.
 
 ### Task 5 · Publish snow cover
 
@@ -174,16 +174,16 @@ Run `rtk proxy pnpm install --frozen-lockfile` once. Record the starting SHA and
 - `SoilSystem` declares `snow_cover_changed` and emits it at the end of a step for changed patches, in (z, x) order, at most 4,096 per event.
 - The world fingerprint in format 3 covers `snow` and each body's `frozen`.
 
-- [ ] Write the tests:
+- [x] Write the tests:
   - `TestSnowCoverEvents`: snowfall over one island-sized quadrant flips 4,096 patches, giving one event. The next identical step emits nothing. Melting to bare emits level 0.
   - `TestSnowCoverChunking`: 4,097 changes give two events.
   - `TestBlocksSnowDownload`: `BlockWorld.snow` lists levels 1–2 and is absent when empty.
   - `TestFingerprintSnowParity` in Go and TS: the same snowy world with a frozen body gives identical fingerprints.
   - `TestObserveSnowCover`.
 - [ ] Run `rtk proxy go test -count=1 -run 'SnowCover|BlocksSnow|FingerprintSnow|ObserveSnow' ./internal/world ./internal/blocks`. Expect failures.
-- [ ] Implement. Bump `BlockWorld.format` to 3 in both codecs and regenerate island fingerprints and stream fixtures.
-- [ ] Repeat the check, plus `rtk proxy pnpm --filter @symbios/contracts test` and `rtk proxy make check-gen`.
-- [ ] Commit `Publish snow cover in the block download and stream`.
+- [x] Implement. Bump `BlockWorld.format` to 3 in both codecs and regenerate island fingerprints and stream fixtures.
+- [x] Repeat the check, plus `rtk proxy pnpm --filter @symbios/contracts test` and `rtk proxy make check-gen`.
+- [x] Commit `Publish snow cover in the block download and stream`.
 
 ### Task 6 · Ice on still water ★
 
@@ -195,7 +195,7 @@ Run `rtk proxy pnpm install --frozen-lockfile` once. Record the starting SHA and
 - Derived `State.ice []*cellBits` per chunk, and `(*Bundle).buildPage(v *blocks.Volume, static, ice []*cellBits, i int) *standPage`.
 - `LiquidSystem` version 9 and `ActionSystem` version 8.
 
-- [ ] Write the tests:
+- [x] Write the tests:
   - `TestPoolFreezesAfterColdSpell`: after air −50 for `iceFreezeAfterMs`, the pool is frozen. One `blocks_changed` with cause `ice` carries the body with `frozen: true`.
   - `TestSeaAndSpringNeverFreeze`.
   - `TestFrozenPoolNoEvaporation`: `OpenEvaporationML` is unchanged while frozen.
@@ -204,16 +204,16 @@ Run `rtk proxy pnpm install --frozen-lockfile` once. Record the starting SHA and
   - `TestWalkOnIce`: a path across the frozen pond exists, and none once it thaws.
   - `TestThawWaitsForCreature`, `TestThawRelocatesAfterOneDay`, `TestIceLevelDropRelocates`, `TestFrozenMergeKeepsHeldCredits`.
   - `TestIceRestart`: a mid-freeze restore equals the uninterrupted run's hash.
-- [ ] Run `rtk proxy go test -count=1 -run '^Test(PoolFreezes|SeaAndSpring|FrozenPool|FlowContinues|WalkOnIce|Thaw|IceLevel|FrozenMerge|IceRestart)' ./internal/world`. Expect a compile failure.
-- [ ] Implement, with all rules inert when winter is disabled.
+- [x] Run `rtk proxy go test -count=1 -run '^Test(PoolFreezes|SeaAndSpring|FrozenPool|FlowContinues|WalkOnIce|Thaw|IceLevel|FrozenMerge|IceRestart)' ./internal/world`. Expect a compile failure.
+- [x] Implement, with all rules inert when winter is disabled.
   - **Freeze and thaw.** Finite pools of the field water only, using the anchor region's air. Once per liquid step, after the pass: `ColdMS` accumulates while air ≤ `iceFreezeAtOrBelowDeciC` and otherwise resets, and `WarmMS` accumulates while air > `iceThawAboveDeciC` and otherwise resets. A pool freezes at `iceFreezeAfterMs` and thaws at `iceThawAfterMs`.
   - **Thaw with a creature on the ice.** The thaw is deferred while a creature's feet stand on the ice. After a full day of deferral (432,000 ticks), move that creature to the nearest standable non-ice cell, ordered by Manhattan distance, then y, z, x, then thaw. Apply the same move at once whenever the ice layer drops from under a creature.
   - **A frozen pool.** It skips `evaporateWater`. Its rain and snow credits stay in `PoolRain` undelivered until the thaw. Spill, falls and merges run as today.
   - **Merges and splits.** A merge keeps the surviving body's ice state. Split parts inherit the state and counters.
   - **Walkable ice.** Ice bits mark the top fluid layer of each frozen body. `buildPage` accepts a fluid floor that has an ice bit. The cell writer recomputes the bits and refreshes pages whenever it changes a frozen body's cells, and at every freeze and thaw.
   - **Publication.** Set `WaterBody.frozen`, `ObservedWater.frozen` and the liquids checkpoint state.
-- [ ] Repeat the check, plus `rtk proxy go test ./internal/world ./internal/runtime ./cmd/runtime`.
-- [ ] Commit `Liquids law 9: ice on still pools, walkable, with flow beneath`.
+- [x] Repeat the check, plus `rtk proxy go test ./internal/world ./internal/runtime ./cmd/runtime`.
+- [x] Commit `Liquids law 9: ice on still pools, walkable, with flow beneath`.
 
 ### Task 7 · Dormancy, leaf drop and fungi without light ★
 
@@ -225,7 +225,7 @@ Run `rtk proxy pnpm install --frozen-lockfile` once. Record the starting SHA and
 - `LabPlantEvidence` gains `Dormant` and `Bare`.
 - `VegetationSystem` version 4.
 
-- [ ] Write the tests:
+- [x] Write the tests:
   - `TestDormancyEntersBeforeFrost`: day 36 with air memory 40 deciC and an enter threshold of 60 is dormant. With memory 120 it stays awake.
   - `TestReentersOnColdShortDay`: a tree woken on day 55 re-enters dormancy when air memory falls below its threshold.
   - `TestDormantIgnoresColdAndDrought`: dormant with soil −50 (frost limit −300) and moisture 0 keeps condition after a day, and `StressMS` stays 0.
@@ -235,8 +235,8 @@ Run `rtk proxy pnpm install --frozen-lockfile` once. Record the starting SHA and
   - `TestDeciduousBareShade`: a bare oak's neighbour gets the bare-shade light, while a dormant pine keeps full shade. `PublicPlant.bare` toggles with one plant edit each way.
   - `TestLightIndependentMushroom`: a bed at light 0, moisture 600 and soil 150 is suitable, with productivity above 0 and limit `none`. At light 900 it is still suitable.
   - `TestDormancyRestart`.
-- [ ] Run `rtk proxy go test -count=1 -run '^Test(Dormancy|Reenters|Dormant|WakeNeeds|DeciduousBare|LightIndependent)' ./internal/world`. Expect a compile failure.
-- [ ] Implement.
+- [x] Run `rtk proxy go test -count=1 -run '^Test(Dormancy|Reenters|Dormant|WakeNeeds|DeciduousBare|LightIndependent)' ./internal/world`. Expect a compile failure.
+- [x] Implement.
   - **Enter** when `enterDayLengthPermille > 0`, `sky.DayLengthPermille <= enterDayLengthPermille` and the support region's `TemperatureMemory/weatherMemory <= enterAtOrBelowDeciC`.
   - **Wake** when `!sky.DaysShortening()` and soil `TempDeciC >= wakeAtOrAboveDeciC` for `wakeAfterMs` in a row (tracked in `WarmMS`).
   - **While dormant:**
@@ -247,8 +247,8 @@ Run `rtk proxy pnpm install --frozen-lockfile` once. Record the starting SHA and
     - age keeps counting.
   - **Bare crowns.** A plant is bare when it is dormant and `deciduous`. It casts `min(stage.ShadePermille, bareShadePermille)` and sets `PublicPlant.bare`.
   - **Light-independent species.** `lightIndependent` sets the light term of `rootActivity` to 1000 and drops light from `suitableBed` and `limit`.
-- [ ] Repeat the check, plus `rtk proxy go test ./internal/world ./cmd/worldlab`. Existing vegetation tests pass unchanged.
-- [ ] Commit `Vegetation law 4: winter dormancy, leaf drop and light-independent fungi`.
+- [x] Repeat the check, plus `rtk proxy go test ./internal/world ./cmd/worldlab`. Existing vegetation tests pass unchanged.
+- [x] Commit `Vegetation law 4: winter dormancy, leaf drop and light-independent fungi`.
 
 ### Task 8 · Viewer: snow, snowfall, ice and bare trees
 
@@ -263,16 +263,16 @@ Run `rtk proxy pnpm install --frozen-lockfile` once. Record the starting SHA and
 - Bare variants `<asset>.bare` (trunk plus a new `branches` part, no canopy) for oak, maple, birch, apple, round and plum, chosen when `PublicPlant.bare`.
 - Lab readings showing `snowMm` and `frozen`.
 
-- [ ] Add Vitest cases:
+- [x] Add Vitest cases:
   - `store.test.ts`: snow levels from the download and from events.
   - `mesher.test.ts`: tint per level.
   - `liquid-looks.test.ts`: ice look.
   - `vegetation.test.ts`: bare variant swap.
   - `rain.test.ts`: snow at 0 °C and rain at 0.1 °C.
-- [ ] Run `rtk proxy pnpm --filter @symbios/web test`. Expect the new cases to fail.
-- [ ] Implement. Build the assets with `rtk proxy pnpm --filter @symbios/web exec node src/scene/pipeline/build-assets.ts`. Add the branch part so trunk voxels removed by `hideInside` are not left as holes.
-- [ ] Repeat, plus `rtk proxy pnpm --filter @symbios/web run assets:check`, `fixtures:check`, `build` and `rtk proxy pnpm -r run typecheck`.
-- [ ] Commit `Viewer: snow cover, snowfall, ice and bare broadleaf trees`.
+- [x] Run `rtk proxy pnpm --filter @symbios/web test`. Expect the new cases to fail.
+- [x] Implement. Build the assets with `rtk proxy pnpm --filter @symbios/web exec node src/scene/pipeline/build-assets.ts`. Add the branch part so trunk voxels removed by `hideInside` are not left as holes.
+- [x] Repeat, plus `rtk proxy pnpm --filter @symbios/web run assets:check`, `fixtures:check`, `build` and `rtk proxy pnpm -r run typecheck`.
+- [x] Commit `Viewer: snow cover, snowfall, ice and bare broadleaf trees`.
 
 ### Task 9 · No-trap check
 
@@ -288,11 +288,11 @@ Run `rtk proxy pnpm install --frozen-lockfile` once. Record the starting SHA and
 - Priority-flood from the sea's columns. A column is trapped when its flood level is above its top.
 - A finite pool is trapped unless its lowest rim column (the outlet) is at least one layer below every other rim column, and the outlet is itself untrapped.
 
-- [ ] Write `TestTrapsFlagPit` (a 0.5 m pit in a flat), `TestTrapsClosedHollow`, `TestTrapsStoneRim`, `TestTrapsPoolNotch` (a notch level with the bank fails; one layer below passes) and `TestTrapsOpenSlope` (no traps).
-- [ ] Run `rtk proxy go test -count=1 -run '^TestTraps' ./cmd/worldlab`. Expect a compile failure.
-- [ ] Implement with a deterministic heap ordered by height, then z, then x.
-- [ ] Repeat the check.
-- [ ] Commit `World Lab trap check for terrain and pool outlets`.
+- [x] Write `TestTrapsFlagPit` (a 0.5 m pit in a flat), `TestTrapsClosedHollow`, `TestTrapsStoneRim`, `TestTrapsPoolNotch` (a notch level with the bank fails; one layer below passes) and `TestTrapsOpenSlope` (no traps).
+- [x] Run `rtk proxy go test -count=1 -run '^TestTraps' ./cmd/worldlab`. Expect a compile failure.
+- [x] Implement with a deterministic heap ordered by height, then z, then x.
+- [x] Repeat the check.
+- [x] Commit `World Lab trap check for terrain and pool outlets`.
 
 ### Task 10 · The seasons world and its climate
 
@@ -318,18 +318,18 @@ Run `rtk proxy pnpm install --frozen-lockfile` once. Record the starting SHA and
   - a `lightIndependent` mushroom;
   - `viabilityMs` 3,888,000,000 (90 days) for flax, wheat, herb, carrot and mushroom, each with a recorded cause.
 
-- [ ] Write the tests:
+- [x] Write the tests:
   - `TestSeasonsLayoutHasNoTraps`: `findTraps` is empty.
   - `TestSeasonsCaseRepeats`: two two-day runs give equal hashes.
   - `TestClimateTableIsland`: the island shows no days below 0 °C, no snow, and at least 70% of its precipitation in autumn and winter, reproducing today's climate.
-- [ ] Run `rtk proxy go test -count=1 -run '^Test(SeasonsLayout|SeasonsCase|ClimateTable)' ./cmd/worldlab`. Expect a compile failure.
-- [ ] Implement.
+- [x] Run `rtk proxy go test -count=1 -run '^Test(SeasonsLayout|SeasonsCase|ClimateTable)' ./cmd/worldlab`. Expect a compile failure.
+- [x] Implement.
   - Start the curves from temperature `{mean:90, seasonal:0, daylight:75, harmonics:[{1,106,-106}]}` and humidity `{mean:700, seasonal:0, daylight:-100}` with two harmonics.
   - Fit with `worldlab climate` until all five gate seeds fall inside the design's season table.
   - Then tune the melt, insulation, ice and dormancy values on one-year `seasons` runs.
   - Record every species value change and its cause in the ledger.
-- [ ] Repeat the check, plus `rtk proxy go test ./cmd/worldlab`.
-- [ ] Commit `Seasons lab world, cases and fitted four-season climate`.
+- [x] Repeat the check, plus `rtk proxy go test ./cmd/worldlab`.
+- [x] Commit `Seasons lab world, cases and fitted four-season climate`.
 
 ### Task 11 · verify-seasons ★
 
@@ -357,35 +357,35 @@ Run `rtk proxy pnpm install --frozen-lockfile` once. Record the starting SHA and
   - Heat losses are reported only.
 - **Repeat.** All day replays match. With `-repeat`, every checkpoint hash of both runs is identical.
 
-- [ ] Write `TestSeasonCriteria*` (one per criterion, on synthetic series, each with a passing and a failing case), `TestVerifySeasonsRejectsTamperedCheckpoint` and `TestVerifySeasonsShortRun` (a recorded two-day run passes the repeat check).
-- [ ] Run `rtk proxy go test -count=1 -run '^Test(SeasonCriteria|VerifySeasons)' ./cmd/worldlab`. Expect a compile failure.
-- [ ] Implement. Read only checkpoints, the manifest and the kernel, never the run's own CSVs.
-- [ ] Repeat the check.
-- [ ] Commit `verify-seasons: independent four-season check`.
+- [x] Write `TestSeasonCriteria*` (one per criterion, on synthetic series, each with a passing and a failing case), `TestVerifySeasonsRejectsTamperedCheckpoint` and `TestVerifySeasonsShortRun` (a recorded two-day run passes the repeat check).
+- [x] Run `rtk proxy go test -count=1 -run '^Test(SeasonCriteria|VerifySeasons)' ./cmd/worldlab`. Expect a compile failure.
+- [x] Implement. Read only checkpoints, the manifest and the kernel, never the run's own CSVs.
+- [x] Repeat the check.
+- [x] Commit `verify-seasons: independent four-season check`.
 
 ### Task 12 · Island pins and re-recordings
 
 **Files** — Regenerate `contracts/v1/fixtures/streams`, the web day-stream fixture, and any island pins left stale by T1–T7. Create `docs/superpowers/evidence/<date>-w2-1/island.md` with its CSV comparisons.
 
-- [ ] Build `main` at `b5cb279` in a temporary worktree. On both builds run `go run ./cmd/worldlab weather -world worlds/island -ticks 25920000 -sample-every 3000 -csv <new> -summary <new>`. Require `cmp` of the two CSVs to report no difference.
-- [ ] Run `go run ./cmd/worldlab workshop -seed 20261207 -commands docs/superpowers/evidence/2026-12-15-w6/commands.jsonl -out <new dir>`, then `go run ./cmd/worldlab verify-workshop -out <dir>`, and require exit zero.
-- [ ] Compare the new `chains.csv` with the 2026-12-15 one, ignoring only columns that embed a bundle, schedule or state hash. Require the rest identical.
-- [ ] Run `go run ./cmd/worldlab geology -case crops -seed 20261207` and require the same inventory gains as the [pre-W6 walk](../evidence/2026-12-15-pre-w6/walk.md).
-- [ ] Require `rtk proxy make test` green.
-- [ ] Commit `Regenerate island pins and re-record the W6 trip under W2.1`.
+- [x] Build `main` at `b5cb279` in a temporary worktree. On both builds run `go run ./cmd/worldlab weather -world worlds/island -ticks 25920000 -sample-every 3000 -csv <new> -summary <new>`. Require `cmp` of the two CSVs to report no difference.
+- [x] Run `go run ./cmd/worldlab workshop -seed 20261207 -commands docs/superpowers/evidence/2026-12-15-w6/commands.jsonl -out <new dir>`, then `go run ./cmd/worldlab verify-workshop -out <dir>`, and require exit zero.
+- [x] Compare the new `chains.csv` with the 2026-12-15 one, ignoring only columns that embed a bundle, schedule or state hash. Require the rest identical.
+- [x] Run `go run ./cmd/worldlab geology -case crops -seed 20261207` and require the same inventory gains as the [pre-W6 walk](../evidence/2026-12-15-pre-w6/walk.md).
+- [x] Require `rtk proxy make test` green.
+- [x] Commit `Regenerate island pins and re-record the W6 trip under W2.1`.
 
 ### Task 13 · Release runs, documents and review
 
 **Files** — Create `docs/adr/0022-four-seasons.md`, `docs/reviews/<date>-four-seasons.md` and the evidence files. Update `contracts/README.md` (protocol, schedule, winter rules, snow cover), `AGENTS.md` (version line, seasons commands), the wiki `weather`, `water`, `plants`, `lab` and `roadmap` pages with `.vitepress/reference.mjs`, and this plan's and the world-first plan's ledgers.
 
-- [ ] For each gate seed S, run `go run ./cmd/worldlab vegetation -case seasons -seed S -out ~/symbios-lab/w21/seasons-S` (in parallel), then `go run ./cmd/worldlab verify-seasons -out <dir>`. Require exit zero on all five. Repeat one seed into a second directory and pass `-repeat`.
-- [ ] Run seed 20261231 once, verify it, and report the result without retuning.
-- [ ] Record one year of `island-seasons` for viewing. Its result is reported, not gated.
-- [ ] Run `SYMBIOS_TEST_DATABASE_REQUIRED=1 SYMBIOS_TEST_DATABASE_URL=… make ci`, `make race` and `make smoke`. Report Postgres as skipped if no database is available.
-- [ ] Write ADR 0022 (climate law 2, winter physics, the lab manifest and the gate), the review record and the evidence, and refresh the docs above. Build the wiki with `sh docs/wiki/run.sh build`.
+- [x] For each gate seed S, run `go run ./cmd/worldlab vegetation -case seasons -seed S -out ~/symbios-lab/w21/seasons-S` (in parallel), then `go run ./cmd/worldlab verify-seasons -out <dir>`. Require exit zero on all five. Repeat one seed into a second directory and pass `-repeat`.
+- [x] Run seed 20261231 once, verify it, and report the result without retuning.
+- [x] Record one year of `island-seasons` for viewing. Its result is reported, not gated.
+- [x] Run `SYMBIOS_TEST_DATABASE_REQUIRED=1 SYMBIOS_TEST_DATABASE_URL=… make ci`, `make race` and `make smoke`. Report Postgres as skipped if no database is available.
+- [x] Write ADR 0022 (climate law 2, winter physics, the lab manifest and the gate), the review record and the evidence, and refresh the docs above. Build the wiki with `sh docs/wiki/run.sh build`.
 - [ ] Ask Jérôme to watch a year of `go run ./cmd/worldlab view -case seasons -results <dir>` with the lab viewer, and record his decision.
 - [ ] Run a fresh whole-branch review on opus and fix its Critical and Important findings with tests.
-- [ ] Commit `Record W2.1: four seasons, ADR 0022 and release evidence`.
+- [x] Commit `Record W2.1: four seasons, ADR 0022 and release evidence`.
 
 ## Ledger
 
@@ -400,3 +400,14 @@ Run `rtk proxy pnpm install --frozen-lockfile` once. Record the starting SHA and
   - **An edit turns a bed's snow into film**, so existing relocation conserves it.
   - **A thaw waits at most one day for a creature on the ice.** The creature then moves to the nearest standable cell.
   - **`worldlab climate`** fits the curves on a tiny plot, since weather does not depend on terrain.
+- [x] 2026-12-17 · Tasks 1–12 built on `four-seasons` from `0c0f803` to `a2085b8`, one commit or more per task. Tasks 3, 4, 6, 7, 10 (its kernel commit) and 11 had an independent review. Each closed with no Critical or Important finding open, Tasks 4 and 7 after one fix round. Execution rulings, each with its cost if wrong, are in [ADR 0022](../../adr/0022-four-seasons.md#execution-rulings). Known departures from the steps above:
+  - Task 5's tests were written with the code, so their first failing run was not captured. Its step stays unticked.
+  - Task 8's follow-up (`09db5fa`, ice footing and the Snow label) has tests written with the code.
+  - Task 10 fixed the annuals' return by moving their plots to the slope's top step on peat, not by species values, and added the frozen-seed rule to vegetation law 4 (`8e6a367`).
+  - Task 11 judges the snow stock at the end of summer, and reports the end-of-winter snowpack.
+  - Task 12 ran `main`'s weather without `-world`, which `main` lacks. The CSVs were byte-identical.
+  - Task 13's viewer command needs `-arm single -seed S` and `-results <dir>/single`, as in the [review](../../reviews/2026-12-17-four-seasons.md#5-watch-a-year).
+- [x] 2026-12-17 · Task 13 release runs at `a2085b8`. `verify-seasons` exited zero with 10 of 10 criteria on seeds 20261207, 20261208, 20261211, 20261219 and 20261220, and a second recording of 20261207 matched at all 181 checkpoints. Then held-out seed 20261231 ran once and also passed 10 of 10. Nothing was retuned. One 60-day `island-seasons` year recorded for viewing. [Release evidence](../evidence/2026-12-17-w2-1/release.md) · [review](../../reviews/2026-12-17-four-seasons.md)
+- [x] 2026-12-17 · Task 13 checks at `a2085b8` on a disposable PostgreSQL 18.7 cluster with `SYMBIOS_TEST_DATABASE_REQUIRED=1`: `make ci` exit 0 (267 s; Postgres tests ran; 568 contract, 63 Mind and 627 web tests; smoke passed; eight unchanged Go packages from the test cache), `make race` exit 0 (186 s), `make smoke` exit 0 (137 s, 51 checks, no OpenAI key) and the wiki build exit 0.
+- [ ] Jérôme approves a year of seasons in the private viewer.
+- [ ] Final whole-branch review on opus, with its Critical and Important findings fixed with tests.

@@ -144,6 +144,11 @@ approval. They are tuned in the lab before they are frozen.
 The annual total stays within 800–1,200 mm of water equivalent over open land.
 Today's island gets about 1,100–1,170 mm.
 
+> **Correction, 17 December 2026.** The island figure above is wrong on the
+> measure the gate uses. `worldlab climate` reads 1,640–2,140 mm per region on
+> seed 20261207. The seasons lab is deliberately drier. See
+> [ADR 0022](../../adr/0022-four-seasons.md#execution-rulings).
+
 **Seasonal condition.** The environment's `seasonalCondition` (cool_dry,
 cool_wet, warm_dry, warm_wet) stays as it is, derived from the weather's
 memory. A `freezing` value is added for when the temperature memory is below
