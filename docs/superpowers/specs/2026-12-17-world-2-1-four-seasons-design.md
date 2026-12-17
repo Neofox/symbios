@@ -1,6 +1,6 @@
 # W2.1 · Four seasons — design
 
-**Status · 17 December 2026 · draft for Jérôme's review.** This phase is the
+**Status · 17 December 2026 · draft for Jérôme's review, after a builder check.** This phase is the
 cold-weather task that [W2](../plans/2026-12-10-world-first.md#w2--celestial-clock-seasons-climate-weather)
 deferred ("snow, ice and phase changes await a cold-weather task"). It comes
 before the island redesign and W7.
@@ -52,7 +52,8 @@ then installs the climate on a reshaped island.
    streams.
 3. Frozen ground, ice on still water, winter dormancy for perennials, and leaf
    drop for deciduous trees.
-4. A mushroom whose growth does not depend on light.
+4. A mushroom whose growth does not depend on light, and every species able to
+   come back each spring.
 5. A World Lab case and an independent climate check that show all of it
    over three years on five climates.
 6. Viewer support for snow, ice, bare trees and snowfall.
@@ -61,7 +62,8 @@ then installs the climate on a reshaped island.
 
 - **No change to the installed island's behaviour.** It keeps today's climate
   values until the island redesign (Jérôme chose approach B).
-- **No new terrain, species or fauna.**
+- **No new species or fauna**, and no island terrain. Only the lab layout is
+  new.
 - **No creature effects** such as cold, slipping or walking speed in snow.
   Those belong to the mind phase.
 - **No leaf litter.** Leaf drop changes shade and looks, not plant mass or soil
@@ -214,9 +216,14 @@ ground therefore runs off, which is what keeps no-trap terrain from flooding.
 New species traits go in `vegetation.schema.json`. Each one is explicit in
 every manifest, with a value meaning "off" where the trait does not apply.
 
-- **Dormancy (perennials).** A plant enters dormancy when its soil zone has
-  stayed below the species' dormancy temperature for a set time, and wakes when
-  the zone has stayed above it for a set time.
+- **Dormancy (perennials).** A plant hardens and goes dormant ahead of the
+  first frosts, triggered by shortening day length together with cooling. It
+  wakes in spring once its soil zone has stayed warm for a set time.
+  - A trigger on soil temperature alone misses early frosts. Noon soil runs up to
+    8 °C above the air, while cold nights already reach the trees' 0 °C and the
+    berries' and shrubs' 2 °C.
+  - A dormant plant tolerates frost down to its species' frost limit, which is a
+    new trait.
   - While dormant it does not grow, produce or seed, and it asks for no water
     or nutrients.
   - It takes no cold condition loss and builds no stress. Its fruiting timer is
@@ -232,14 +239,27 @@ every manifest, with a value meaning "off" where the trait does not apply.
   - A leafless crown casts the species' bare-crown shade instead of its full
     shade, and pine stays evergreen.
   - Leaf state is per plant. It is checkpointed and reaches the viewer.
-- **Light-independent mushroom.** A species flag removes light from the
-  mushroom's productivity and drops its minimum light.
-  - It keeps its maximum light, 500‰, so it still avoids full sun *(Claude's
-    call)*.
-  - It can therefore live in the deep shade under two crowns, where tree
-    seedlings (80‰ minimum) cannot.
-  - Its moisture band (450–980‰) and temperature band (12–32 °C) are unchanged,
-    and its natural season becomes the wet autumn.
+- **Light-independent mushroom.** A species flag takes light out of the
+  mushroom's life entirely: out of its productivity, with no minimum and no
+  maximum *(Claude's call)*.
+  - It lives wherever moisture and temperature suit it, including the deep shade
+    under two crowns, where tree seedlings (80‰ minimum) cannot grow.
+  - Keeping a maximum would push it out from under deciduous trees in autumn,
+    just when their bare crowns let the light through.
+- **Species values in `seasonlab`.** A species value may change only when the
+  four-season climate makes a recorded cause unavoidable *(Claude's call, the
+  same rule as the homeostasis design)*. Each change records its cause, its
+  evidence and why the new value is plausible. The island takes the same
+  values in the redesign.
+  - **Seed life to 90 days for flax, wheat, herb, carrot and the mushroom.**
+    Seed that falls in summer must last until the spring soil reaches 12 °C,
+    about 35–47 days later. Carrot's 22.5 days and the others' 45 cannot. The
+    unmerged homeostasis branch made the same change for the old winter.
+  - **The mushroom's temperature band may move** toward a cool-season fungus if
+    the lab shows that autumn turns too cold, too fast, for its 12 °C minimum.
+    It needs about five to six warm, moist days to fruit.
+  - Berry and shrub seed (18.8 days) stays as it is, since the plants themselves
+    survive the winter dormant.
 
 ## What the viewer and the creature see
 
@@ -274,6 +294,11 @@ every manifest, with a value meaning "off" where the trait does not apply.
 - **`island-seasons` preview.** The installed island's terrain under the
   four-season values, in the lab only, for viewing. It is not gated: today's
   island is expected to struggle.
+- **No-trap check.** A World Lab tool that finds every column without a path
+  to the sea that never climbs, and every pool whose outlet is less than one
+  layer below its banks. The `seasons` layout must pass it. `verify-seasons`
+  uses it to define open, untrapped land, and the island redesign reuses it as
+  its build check *(Claude's call)*.
 - **`verify-seasons`.** An independent check that restores each daily
   checkpoint with the kernel and recomputes everything, as `verify-vegetation`
   does. It writes a CSV per criterion and a summary, and only a zero exit
@@ -292,7 +317,7 @@ and 20261220, three years each, judged per region over years 2 and 3.
 | Frozen ground | Open land is frozen on at least 8 winter days and thawed by spring day 7. |
 | Summer drying | On open, untrapped land, the summer root zone sits in 200–900‰ on at least 60% of bed-days. Less than 5% falls below 200‰. |
 | Water | The field and water budgets, snow and ice included, close on every sample. Year-3 water, snow and groundwater stocks are within ±10% of year 2. |
-| Plants | No perennial dies of cold or starvation while dormant. Every deciduous tree is bare at the end of autumn and leafed in mid-summer, and pine keeps its crown. Annuals return from seed every spring. Mushrooms fruit in every autumn. Heat losses are reported, not gated. |
+| Plants | No perennial dies of cold, frost or starvation, awake or dormant. Every deciduous tree is bare at the end of autumn and leafed in mid-summer, and pine keeps its crown. Every annual returns from seed every spring. Mushrooms fruit every year. Heat losses are reported, not gated. |
 | Repeat and restart | Two runs of a climate give identical hashes. A restart from a mid-winter checkpoint, with snow, ice and dormant plants present, reproduces the uninterrupted run. |
 
 After the five climates pass, run once on the held-out weather seed 20261231
@@ -347,13 +372,19 @@ and report the result. Do not tune against it.
    - The cost: the creature cannot dig or gather ice, and a lake freezes all at
      once rather than from its edges.
 2. **No leaf litter.** Leaf drop changes shade and looks only.
-3. **The mushroom keeps its 500‰ maximum light**, so it is not found in open
-   sun.
+3. **The mushroom ignores light completely**, with no maximum either. A
+   maximum would push it out from under bare deciduous crowns in autumn.
 4. **The fungi rule lands in this phase**, so the plant rules change only once.
 5. **A new `seasonlab` manifest** carries the four-season climate, and
    `fieldlab` stays the W4 control.
 6. **The climate check's numbers** in the two tables above are proposals.
 7. **A `freezing` seasonal condition** is added.
+8. **Species values may change in `seasonlab`** only with a recorded cause, and
+   the island inherits them. The first change is seed life of 90 days for
+   annuals and the mushroom.
+9. **Dormancy hardens on shortening days and cooling, before the first frost.**
+   A perennial dying of cold fails the check whether it is awake or dormant.
+10. **The no-trap check is built in W2.1** and reused by the island redesign.
 
 ## Left to the builder
 
@@ -387,7 +418,8 @@ Jérôme to these decisions for the redesign that follows W2.1:
   floor, but spills only what rises above lip plus spill head. At 375 or 250 it
   spreads across the flat before it spills. At 125 a dug pit leaves only a
   one-bed trickle to the sea.
-- **The island installs the four-season climate** and the new species traits.
+- **The island installs the four-season climate**, the new species traits and
+  the `seasonlab` species values.
 - **The pass criteria** are proposed in the homeostasis review and still await
   Jérôme.
 

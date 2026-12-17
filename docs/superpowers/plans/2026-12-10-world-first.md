@@ -146,6 +146,8 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 - [ ] Dormancy, leaf drop and the light-independent mushroom in the vegetation law
 - [ ] Viewer: snow cover, snowfall, ice and bare broadleaf trees
 - [ ] `worlds/seasonlab`, the `seasons` and `island-seasons` lab cases and `verify-seasons`
+- [ ] No-trap check (no column without a downhill path to the sea, every outlet at least 0.5 m below its banks), reused by the island redesign
+- [ ] Species values with a recorded cause in `seasonlab`: seed life of 90 days for annuals and the mushroom
 
 **Approach** — B: prove it in the World Lab. The installed island keeps today's climate values, so nothing on it behaves differently, until the island redesign installs the new climate with new terrain.
 
