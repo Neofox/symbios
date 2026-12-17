@@ -12,6 +12,10 @@
 
 The goal is to watch a creature decide how to live, what to build and what to learn. Today the creature follows scripts. Before the creature starts making its own decisions, we’re testing whether [forests can replace lost trees](https://neofox.github.io/symbios/roadmap.html#why-the-gate-is-still-open).
 
+## How the island works
+
+[![Rain feeds surface water, which soaks into soil. Roots take up water and nutrients, and decay returns nutrients to soil. The creature digs channels, sows and harvests crops, and turns materials into tools in the workshop, where daylight affects what it can make.](docs/world-systems.svg)](https://neofox.github.io/symbios/how-it-works.html)
+
 ## Building a workshop
 
 <p align="center">
@@ -20,10 +24,6 @@ The goal is to watch a creature decide how to live, what to build and what to le
 </p>
 
 These two moments are **over 13 island days apart**. In one [recorded trip](docs/superpowers/evidence/2026-12-15-w6/trip.md), the creature grew flax and wheat, built five workstations and completed all 14 crafting chains.
-
-Where did **36 litres of pond water** go? Most went into one wall. The creature soaked a patch of dirt until it could dig up mud, then mixed it with reeds to make daub.
-
-[![Pond water use in litres. Making mud used 25, recipes used 8 and crops used 3. Each cube represents one litre.](docs/workshop-water.svg)](docs/superpowers/evidence/2026-12-15-w6/trip.md#stock-shelter-and-water)
 
 [Watch the kiln fire](https://neofox.github.io/symbios/recipes.html#follow-the-charcoal) · [Replay the full trip](docs/running.md#building-a-workshop)
 
