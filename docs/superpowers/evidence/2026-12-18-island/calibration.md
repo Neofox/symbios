@@ -355,25 +355,67 @@ year 3 peaks at 0.99%. Baseflow ×100 + rain ×0.75 fails both parts of item
 - Water stored in finite bodies stays near the opening's 774 m³: 737–790
   m³ through day 180. In the base variant it climbs to 925 m³ as sheets
   accumulate.
-- Vegetation is as in the base variant. On day 179, pines number 2,151
+- Water leaves instead of standing. By day 140, 203 m³ more has reached
+  the sea than in the base variant, and 240 m³ less has evaporated from
+  open water.
+- Perennials are as in the base variant. On day 179, pines number 2,151
   against 2,147 and perennials 9,415 against 9,235. Rain ×0.5 leaves 570
   pines, and all three levers together leave 404.
+- Annuals are mixed (single samples on day 140, sheet drain against base):
+  - fewer: wheat 19 against 32, mushrooms 37 against 59, carrots 18
+    against 22, ready seed lots 460 against 491;
+  - more: flax 30 against 27, herbs 35 against 23.
 - The run took 5,243 s wall time against 6,324 s for the base variant.
 
 **Not yet checked for the sheet drain.**
 - The prototype keys on formed IDs. A split part of an installed body (W6)
   or a refilled stream segment in a single layer would also lose its head.
   The real rule must decide those cases.
+- Body churn. By day 115 the newest formed ID is `wb_f010296`, against
+  `wb_f000592` in the base variant: about 17 times as many bodies formed.
+  Not measured: the flow-event volume, and ID growth in a durable world.
 - Not run on it: `verify-island`, the W2.1 recordings, the hydrology pins,
   `make test`, or any other climate.
 - A liquids law change is liquids 9 → 10, with an ADR. The manifest
   contract's `spillHeadMm ≥ minDepthMm` stays for installed bodies.
 
+**The flats that remain.**
+- Every one of the 13 sheets lies against a step up one block high, along
+  the foot of a terrace riser. Its other edges are level dry ground; none
+  touches lower ground or water.
+- They are not new. 152 of the 162 window beds were also flooded for more
+  than 15 days in the base variant, 131 of them inside the window.
+- Six sheets (70 window beds) lie in the quarry tiles, on gravel, stone and
+  forest floor. The rest lie on forest floor and path at y 25 (one sheet,
+  23 beds), and on grass and clay at y 18–23.
+- A sheet at the minimum depth reaches the step down only if more water
+  spreads it there. Until then it waits for evaporation, and from autumn
+  the ground freezes first.
+- Whether terrain can remove these is unmeasured. They already meet the
+  spec's 6 m rule: each lies 0–11 columns from a step down.
+
+**If frozen days did not count.** Item 7 counts every day. This is a
+measurement for Jérôme, not a proposal to loosen it.
+- Each bed's longest run is clipped to days 60–180. Days on which at least
+  half the island's soil is frozen are then removed: days 60–65, 105–126
+  and 165–180 in this run.
+- Under the sheet drain, 3 beds still exceed 15 days. They are all in one
+  grass sheet at x 404–405, z 272–273, y 22, at 15.3–19.3 unfrozen days.
+  If a frozen spell instead ends a run, 1 bed still exceeds 15 days.
+- Without the sheet drain: base 1,920, all three levers 164, rain ×0.5 498.
+- These are lower bounds. The probe keeps only each bed's longest run, and
+  "frozen" here is island-wide, not per bed.
+
 **Conclusion.**
 - Item 7's 15-day rule fails on the spill rule for sheets, which
-  calibration does not reach.
-- The sheet drain fixes the pinned sheets at full rain without touching
-  the vegetation.
-- What remains is a handful of flat sheets, about half of them on the
-  quarry floor. Terrain can address these as island data.
-- Both are Jérôme's to decide before any gate candidate is spent.
+  calibration does not reach: every lever at its strongest still leaves
+  448 beds.
+- The sheet drain is necessary but not sufficient. It removes the pinned
+  sheets at full rain and leaves the perennials as they were. On this one
+  climate, at least 162 beds in 13 flat sheets at the foot of terrace
+  risers still flood for more than 15 days, the longest for 39.5.
+- Nothing measured yet shows what clears those flats:
+  - terrain is unmeasured;
+  - excluding frozen days leaves at least 3 failing beds;
+  - the sheet drain combined with a calibration lever has not been run.
+- All of this is Jérôme's to decide before any gate candidate is spent.
