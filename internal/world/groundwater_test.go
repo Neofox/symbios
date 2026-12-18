@@ -683,6 +683,9 @@ func TestBaseflowToTheSea(t *testing.T) {
 	// Sea lying on the bank, above its tops, takes nothing, even from a
 	// full head above its level.
 	flooded := bankWorld(t, 1, 200, 1000, sheetWater, pitBody{"wb_sea", contracts.WaterBodyKindSea, 0, 1060})
+	if x := flooded.liquids.index; x.slotAt(Cell{0, 1, 1}) == 0 || x.slotAt(Cell{0, 1, 1}) != x.slotAt(Cell{1, 2, 1}) {
+		t.Fatal("the sea does not cover the bank")
+	}
 	flooded.exchangeGroundwater(millisPerHour)
 	if b := flooded.WaterBudget(); b.GroundwaterToSeaML != 0 || b.SeepageML != 0 || b.ResidualML != 0 {
 		t.Fatalf("sea over the bank: %+v", b)
@@ -705,18 +708,17 @@ func TestBaseflowIgnoresSprings(t *testing.T) {
 	}
 }
 
-// The pit is the step below the bank's riser. Water the liquid step formed
-// there is a sheet that rain poured on the step: it touches the bank's bed
-// side-on, below the bed's top, exactly as a shallow channel does, and
-// receives nothing. Nor does a frozen channel, whose waterline is ice.
-func TestBaseflowSkipsFormedAndFrozenPools(t *testing.T) {
+// Eligibility ignores the body's name. A channel that dried or split and
+// refilled under a formed ID (wb_f…) drains its bank as its authored self
+// did. A frozen channel, whose waterline is ice, does not.
+func TestBaseflowFollowsTheOpeningWater(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		id     contracts.WaterBodyID
 		frozen bool
 	}{
 		{"authored channel", "wb_channel", false},
-		{"formed sheet", "wb_f000001", false},
+		{"refilled under a formed ID", "wb_f000001", false},
 		{"frozen channel", "wb_channel", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -726,12 +728,12 @@ func TestBaseflowSkipsFormedAndFrozenPools(t *testing.T) {
 			}
 			head, opening := terrainPatch(t, s, bankBed).headMM(), s.WaterBudget()
 			var want int64
-			if !tc.frozen && !formedID(tc.id) {
+			if !tc.frozen {
 				want = expectedBaseflow(head, 900, 1, millisPerHour)
 			}
 			s.exchangeGroundwater(millisPerHour)
 			b := s.WaterBudget()
-			if (want == 0) == (tc.name == "authored channel") || b.GroundwaterToBodyML != want || b.TransitML != want ||
+			if (want == 0) != tc.frozen || b.GroundwaterToBodyML != want || b.TransitML != want ||
 				b.GroundwaterML != opening.GroundwaterML-want || b.SeepageML != 0 || b.ResidualML != 0 {
 				t.Fatalf("want %d mL of baseflow: %+v", want, b)
 			}
@@ -739,6 +741,71 @@ func TestBaseflowSkipsFormedAndFrozenPools(t *testing.T) {
 				t.Fatal(err)
 			}
 		})
+	}
+}
+
+// pourOnLand makes cell (5, 1, 1), east of the bank's last bed and dry at
+// the opening, a water cell of body id resting on a stone, adding the body
+// at level 900 mm if the index lacks it: water the liquid step has since
+// put on the ground.
+func pourOnLand(t *testing.T, s *State, id contracts.WaterBodyID) {
+	t.Helper()
+	x, c := s.liquids.index, Cell{5, 1, 1}
+	if s.bundle.liquidStart.slotAt(c) != 0 || x.slotAt(c) != 0 {
+		t.Fatal("the cell held water at the opening")
+	}
+	if !s.volume.Set(c.X, c.Y-1, c.Z, bt.Stone) || !s.volume.Set(c.X, c.Y, c.Z, bt.Water) {
+		t.Fatal("volume write")
+	}
+	b, ok := x.slotOf(id)
+	if !ok {
+		b = x.addBody(id, contracts.WaterBodyKindPool, bt.Water, 900, 1, c)
+	}
+	x.setSlot(c, b)
+}
+
+// Baseflow never feeds water standing on land. A sheet rain poured on the
+// ground beside the bank touches the bed's side below its top, as a
+// channel does, but it rests on ground that was dry at the opening. A
+// channel that has spilled onto land receives through none of its faces,
+// even its channel's own, while it stands there.
+func TestBaseflowNeverFeedsWaterOnLand(t *testing.T) {
+	east := Cell{4, 1, 1}
+	sheet := bankWorld(t, 1, 200, 900, sheetNone)
+	pourOnLand(t, sheet, "wb_f000001")
+	if x := sheet.liquids.index; x.slotAt(Cell{5, 1, 1}) == 0 || x.levelOf(x.slotAt(Cell{5, 1, 1})) >= x.bottom(east.Y+1) {
+		t.Fatal("no sheet below the bank's top")
+	}
+	sheet.exchangeGroundwater(millisPerHour)
+	if b := sheet.WaterBudget(); b.GroundwaterToBodyML != 0 || b.TransitML != 0 || b.ResidualML != 0 {
+		t.Fatalf("baseflow fed a sheet on land: %+v", b)
+	}
+	// Control: the same water there at the opening is a channel.
+	pit := bankWorld(t, 1, 200, 900, sheetNone, pitBody{"wb_east", contracts.WaterBodyKindPool, 5, 900})
+	head := terrainPatch(t, pit, east).headMM()
+	pit.exchangeGroundwater(millisPerHour)
+	if b := pit.WaterBudget(); b.GroundwaterToBodyML == 0 || b.GroundwaterToBodyML != expectedBaseflow(head, 900, 1, millisPerHour) {
+		t.Fatalf("control: %+v", b)
+	}
+
+	spilled := bankWorld(t, 1, 200, 900, sheetNone, pitBody{"wb_channel", contracts.WaterBodyKindPool, 0, 900})
+	// A layer risen on the channel's own water is not land.
+	risen := spilled.Clone()
+	x, up := risen.liquids.index, Cell{0, 2, 1}
+	if !risen.volume.Set(up.X, up.Y, up.Z, bt.Water) {
+		t.Fatal("volume write")
+	}
+	x.setSlot(up, x.slotAt(Cell{0, 1, 1}))
+	if risen.landBodies()[x.slotAt(up)] || spilled.liquids.index.slotAt(up) != 0 {
+		t.Fatal("a channel risen inside its banks stands on land, or the clone wrote its parent")
+	}
+	pourOnLand(t, spilled, "wb_channel")
+	if land := spilled.landBodies(); !land[spilled.liquids.index.slotAt(Cell{0, 1, 1})] {
+		t.Fatal("the spilled channel does not stand on land")
+	}
+	spilled.exchangeGroundwater(millisPerHour)
+	if b := spilled.WaterBudget(); b.GroundwaterToBodyML != 0 || b.TransitML != 0 || b.ResidualML != 0 {
+		t.Fatalf("baseflow fed a channel on land: %+v", b)
 	}
 }
 
@@ -778,8 +845,16 @@ func TestBaseflowDeterminism(t *testing.T) {
 	s := bank()
 	stepWaterWith(t, s, LiquidSystem{})
 	s.exchangeGroundwater(39600)
-	if p := terrainPatch(t, s, bankBed); p.GroundRates.Base == 0 || len(s.fields.PoolRain) != 2 {
-		t.Fatalf("no fraction pending (%d) or not two unsettled credits (%+v)", p.GroundRates.Base, s.fields.PoolRain)
+	// Each pool's share, in body ID order: east first. An hour later the
+	// east pool has taken 195 mL and the west 5, the head at the east's level.
+	want := []poolCredit{{"wb_east", 8}, {"wb_west", 5}}
+	if p := terrainPatch(t, s, bankBed); p.GroundRates.Base == 0 || !slices.Equal(s.fields.PoolRain, want) {
+		t.Fatalf("no fraction pending (%d) or credits %+v, want %+v", p.GroundRates.Base, s.fields.PoolRain, want)
+	}
+	h := s.Clone()
+	h.exchangeGroundwater(millisPerHour - 39600)
+	if want := []poolCredit{{"wb_east", 195}, {"wb_west", 5}}; !slices.Equal(h.fields.PoolRain, want) {
+		t.Fatalf("credits after an hour %+v, want %+v", h.fields.PoolRain, want)
 	}
 	r := requireRestores(t, s, "mid-allowance baseflow")
 	for _, w := range []*State{s, r} {

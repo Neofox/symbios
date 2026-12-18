@@ -23,12 +23,21 @@ func canopy(r int64) func(*contracts.WorldManifest) {
 	}
 }
 
-// transpireHour allocates roots for one hour and checks that the water the
-// plant transpired left the world through the budget's transpiration flow.
+// rootsAndTranspire is the soil step's two root passes over dtMS, without
+// infiltration, evaporation or recharge.
+func rootsAndTranspire(t *testing.T, s *State, dtMS int64) {
+	t.Helper()
+	requireSoilStep(t, s.allocateRoots(dtMS))
+	requireSoilStep(t, s.transpire())
+}
+
+// transpireHour runs both root passes for one hour and checks that the water
+// the plant transpired left the world through the budget's transpiration
+// flow.
 func transpireHour(t *testing.T, s *State) RootSample {
 	t.Helper()
 	opening := s.WaterBudget()
-	requireSoilStep(t, s.allocateRoots(millisPerHour))
+	rootsAndTranspire(t, s, millisPerHour)
 	r := rootReading(t, s)
 	b := s.WaterBudget()
 	if b.TranspirationML-opening.TranspirationML != r.TranspiredML || b.UptakeML-opening.UptakeML != r.WaterUptakeML ||
@@ -117,25 +126,40 @@ func TestTranspirationStopsAtTheDryThreshold(t *testing.T) {
 }
 
 func TestTranspirationNeverCausesDrought(t *testing.T) {
-	// 300‰ meets the 200‰ growth minimum but lies below the threshold: the
-	// growth demand is met, transpiration gets nothing, no stress follows.
-	// Just above the threshold a wide crown's draw is cut short, and still
-	// nothing limits the plant.
-	for _, fill := range []int64{300, transpirationStopPermille + 8} {
+	// 350‰ meets the 200‰ growth minimum but lies below the threshold: the
+	// growth demand is met and transpiration gets nothing. Above the
+	// threshold a wide crown's draw is cut short. Over four whole soil steps,
+	// evaporation included, nothing limits the plant: limit reads each
+	// step's opening, which the previous step's transpiration left.
+	for _, fill := range []int64{350, transpirationStopPermille + 80} {
 		s := transpireWorld(t, fill, canopy(4))
-		r := transpireHour(t, s)
-		if r.WaterUptakeML == 0 || r.WaterUptakeML != r.WaterRequestedML || r.LimitingFactor != "none" ||
-			(fill == 300) != (r.TranspiredML == 0) {
-			t.Fatalf("fill %d‰: %+v", fill, r)
+		s.weather.Regions[0].HumidityPermille = 500
+		var transpired int64
+		for hour := range 4 {
+			opening := s.WaterBudget().TranspirationML
+			requireSoilStep(t, s.exchangeSoil(millisPerHour))
+			transpired += s.WaterBudget().TranspirationML - opening
+			r := rootReading(t, s)
+			if r.WaterUptakeML == 0 || r.WaterUptakeML != r.WaterRequestedML || r.LimitingFactor != "none" {
+				t.Fatalf("fill %d‰, hour %d: %+v", fill, hour, r)
+			}
+		}
+		if (fill == 350) != (transpired == 0) {
+			t.Fatalf("fill %d‰: transpired %d mL", fill, transpired)
 		}
 	}
 }
 
-// A wide crown shares its zone with a plant that needs 450‰. The crown's
-// transpiration stops at that minimum, not at the 400‰ threshold, so the
-// neighbour never reads drought. Growth draws nothing here: transpiration
-// alone moves the zone.
-func TestTranspirationKeepsEveryRootedPlantsMinimum(t *testing.T) {
+// needyWorld is a 480‰ zone shared by a wide crown that draws no growth
+// water and a second species that needs 450‰ in every stage, seed
+// included, as the mushroom does. With lot set, the second species lies on
+// the zone as a seed lot instead of a plant.
+func needyWorld(t *testing.T, lot bool) *State {
+	t.Helper()
+	ids := []contracts.EntityID{"ent_aaa", "ent_bbb"}
+	if lot {
+		ids = ids[:1]
+	}
 	s := rootWorldWith(t, 480, 50, 2, func(m *contracts.WorldManifest) {
 		wide := &m.Vegetation.Species[0]
 		needy := *wide
@@ -146,30 +170,56 @@ func TestTranspirationKeepsEveryRootedPlantsMinimum(t *testing.T) {
 			needy.Stages[i].MinMoisturePermille, needy.Stages[i].WaterMlPerDay = 450, 0
 		}
 		m.Vegetation.Species = append(m.Vegetation.Species, needy)
-		m.Vegetation.Founders[1].Species = needy.Slug
-	}, "ent_aaa", "ent_bbb")
-	if s.plants.Records[1].Species != "flora.needy" {
+		if !lot {
+			m.Vegetation.Founders[1].Species = needy.Slug
+		}
+	}, ids...)
+	s.weather.Regions[0].HumidityPermille = 500
+	if lot {
+		p := s.plants.Records[0]
+		s.plants.detach()
+		s.plants.Lots = append(s.plants.Lots, seedCohort{Support: p.Support, Species: "flora.needy", Count: 1})
+	} else if s.plants.Records[1].Species != "flora.needy" {
 		t.Fatalf("founders: %+v", s.plants.Records)
 	}
-	bed, _, ok := s.rootBed(&s.plants.Records[1])
-	if a, _, _ := s.rootBed(&s.plants.Records[0]); !ok || terrainPatch(t, s, a).zoneAt(a) != terrainPatch(t, s, bed).zoneAt(bed) {
-		t.Fatal("the two plants do not share a zone")
-	}
-	var drawn int64
-	for hour := range 4 {
-		opening := s.WaterBudget()
-		requireSoilStep(t, s.allocateRoots(millisPerHour))
-		drawn += s.WaterBudget().TranspirationML - opening.TranspirationML
-		if r := s.plants.Records[1].RootSample; r.LimitingFactor == "drought" {
-			t.Fatalf("hour %d: the neighbour reads drought: %+v", hour, r)
+	return s
+}
+
+// A wide crown shares its zone with a plant or a seed lot that needs 450‰.
+// The crown's transpiration stops at that minimum, not at the 400‰
+// threshold, and is drawn after the step's evaporation. So every soil step
+// in which the crown drew ends with the zone at or above 450‰, and the next
+// step's opening reading, which limit and the lot's gate use, never finds
+// the neighbour short because of that draw. Evaporation alone may take the
+// zone lower in a later step, as it would without the crown.
+func TestTranspirationKeepsEveryRootedPlantsMinimum(t *testing.T) {
+	for _, lot := range []bool{false, true} {
+		s := needyWorld(t, lot)
+		bed := cellOf(s.plants.Records[0].Support)
+		if !lot && terrainPatch(t, s, bed).zoneAt(bed) != terrainPatch(t, s, cellOf(s.plants.Records[1].Support)).zoneAt(cellOf(s.plants.Records[1].Support)) {
+			t.Fatal("the two plants do not share a zone")
 		}
-		z := terrainPatch(t, s, bed).zoneAt(bed)
-		if fill := (z.WaterML*1000 + z.WaterRemainderUL) / z.capacityML; fill < 450 {
-			t.Fatalf("hour %d: transpiration took the zone to %d‰", hour, fill)
+		var drawn int64
+		drew := false
+		for hour := range 4 {
+			opening := s.WaterBudget()
+			requireSoilStep(t, s.exchangeSoil(millisPerHour))
+			if !lot && drew {
+				if r := s.plants.Records[1].RootSample; r.LimitingFactor == "drought" {
+					t.Fatalf("hour %d: the neighbour reads drought after the crown drew: %+v", hour, r)
+				}
+			}
+			step := s.WaterBudget().TranspirationML - opening.TranspirationML
+			drawn += step
+			drew = step > 0
+			z := terrainPatch(t, s, bed).zoneAt(bed)
+			if fill := (z.WaterML*1000 + z.WaterRemainderUL) / z.capacityML; drew && fill < 450 {
+				t.Fatalf("lot %v, hour %d: the crown drew %d mL and left the zone at %d‰", lot, hour, step, fill)
+			}
 		}
-	}
-	if drawn == 0 {
-		t.Fatal("the crown drew nothing above the minimum")
+		if drawn == 0 {
+			t.Fatalf("lot %v: the crown drew nothing above the minimum", lot)
+		}
 	}
 }
 
@@ -195,7 +245,7 @@ func TestTranspirationLeavesTheWorld(t *testing.T) {
 	opening := s.WaterBudget()
 	var transpired, uptake int64
 	for range 12 {
-		requireSoilStep(t, s.allocateRoots(300000))
+		rootsAndTranspire(t, s, 300000)
 		r := rootReading(t, s)
 		transpired += r.TranspiredML
 		uptake += r.WaterUptakeML
@@ -212,7 +262,7 @@ func TestTranspirationLeavesTheWorld(t *testing.T) {
 func TestTranspirationDeterminism(t *testing.T) {
 	run := func(s *State) {
 		for _, dt := range []int64{2100000, millisPerHour, 300000} {
-			requireSoilStep(t, s.allocateRoots(dt))
+			rootsAndTranspire(t, s, dt)
 		}
 	}
 	a, b := transpireWorld(t, 900, canopy(1)), transpireWorld(t, 900, canopy(1))
@@ -222,14 +272,14 @@ func TestTranspirationDeterminism(t *testing.T) {
 		t.Fatal("identical runs diverged or did not transpire")
 	}
 	s := transpireWorld(t, 900, canopy(1))
-	requireSoilStep(t, s.allocateRoots(2100000))
+	rootsAndTranspire(t, s, 2100000)
 	if s.plants.Records[0].TranspirationRemainder == 0 {
 		t.Fatal("no fraction pending")
 	}
 	r := requireRestores(t, s, "transpiration fraction pending")
 	for _, w := range []*State{s, r} {
 		for _, dt := range []int64{millisPerHour, 300000} {
-			requireSoilStep(t, w.allocateRoots(dt))
+			rootsAndTranspire(t, w, dt)
 		}
 		if err := w.CheckFieldBalances(); err != nil {
 			t.Fatal(err)

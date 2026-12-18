@@ -29,6 +29,9 @@ type rootRecord struct {
 	nutrition int64 // permille available for stress and growth in this interval
 	zeroMS    int64 // terminal time at zero condition in this interval
 	resting   bool  // a dormant plant held its condition over this interval
+	// transpireDemand is this soil step's transpiration demand, set by
+	// allocateRoots and drawn and cleared by transpire in the same step.
+	transpireDemand int64
 	RootSample
 	WaterRemainder     int64 `json:"waterRemainder"`
 	NutrientRemainder  int64 `json:"nutrientRemainder"`
@@ -196,7 +199,8 @@ func (s *State) validRoots(f *fieldRecord) bool {
 			r.WaterUptakeML < 0 || r.WaterUptakeML > min(water, r.WaterRequestedML) ||
 			r.NutrientsTaken < 0 || r.NutrientsTaken > min(nutrients, r.NutrientsRequested) ||
 			r.TranspirationRemainder < 0 || r.TranspirationRemainder >= day*1000 ||
-			r.TranspiredML < 0 || r.TranspiredML > min(transpired, (transpirationMax*millisPerHour+day-1)/day) {
+			r.TranspiredML < 0 || r.TranspiredML > min(transpired, (transpirationMax*millisPerHour+day-1)/day) ||
+			sp.LightIndependent && r.TranspiredML != 0 {
 			return false
 		}
 		water -= r.WaterUptakeML

@@ -258,9 +258,13 @@ func (pass *soilPass) moveGroundwater(dtMS int64, directions [4]int) []groundGra
 		f.GroundwaterExchangeML += g.ml
 	}
 	// No patch can spend its neighbours' incoming grants in this step.
+	var land []bool
+	if len(donors) > 0 {
+		land = s.landBodies()
+	}
 	for _, i := range donors {
 		if p := f.Patches[i]; p.GroundML > 0 {
-			s.releaseGroundwater(p, dtMS, pass.receiving)
+			s.releaseGroundwater(p, dtMS, pass.receiving, land)
 		}
 	}
 	var wake []patchKey
@@ -277,6 +281,34 @@ func (pass *soilPass) moveGroundwater(dtMS int64, directions [4]int) []groundGra
 	return grants
 }
 
+// landBodies marks, by slot, each body that stands on land: one with a cell
+// that held no liquid at the opening resting on a solid cell. A pond or a
+// stream that has spilled over its banks, or a sheet that rain poured on the
+// ground, stands on land; a lake risen inside its banks does not, as its new
+// cells rest on its own water. Chunks the liquid index still shares with the
+// opening's are unchanged and skipped.
+func (s *State) landBodies() []bool {
+	x, start := s.liquids.index, s.bundle.liquidStart
+	out := make([]bool, len(x.bodies)+1)
+	for i, ch := range x.chunks {
+		if ch == nil || ch == start.chunks[i] {
+			continue
+		}
+		base := start.chunks[i]
+		cx, cz, cy := i%x.nx*blocks.ChunkSize, i/x.nx%x.nz*blocks.ChunkSize, i/(x.nx*x.nz)*blocks.ChunkSize
+		for k, b := range &ch.slots {
+			if b == 0 || out[b] || base != nil && base.slots[k] != 0 {
+				continue
+			}
+			c := Cell{cx + k%blocks.ChunkSize, cy + k/(blocks.ChunkSize*blocks.ChunkSize), cz + k/blocks.ChunkSize%blocks.ChunkSize}
+			if c.Y > 0 && x.slotAt(Cell{c.X, c.Y - 1, c.Z}) == 0 && s.volume.At(c.X, c.Y-1, c.Z) != air {
+				out[b] = true
+			}
+		}
+	}
+	return out
+}
+
 // baseflowReceiver is one body that a patch's seepage faces touch.
 type baseflowReceiver struct {
 	slot        bodySlot
@@ -287,13 +319,14 @@ type baseflowReceiver struct {
 // order. A seepage face is a permeable bed's side face against a cell of a
 // field-water pool or the sea whose level lies below the bed's top. A sheet
 // lying on the beds has its level above their tops, so it never receives.
-// Neither does a body the liquid step formed (wb_f…): a pour of film from
-// rain on land or a split part. A sheet on the step below a riser touches the
-// riser's beds exactly as a shallow channel touches its bank, so only the
-// body's origin tells them apart, as it does for a merge's survivor. Springs,
-// whose level is fixed, and frozen pools, whose waterline is ice, receive
-// nothing either. Bodies at or above the head are left out.
-func (s *State) seepageFaces(p *fieldPatch, head int64) []baseflowReceiver {
+// No body that stands on land (landBodies) receives through any face, so
+// baseflow never feeds a flood: not a sheet rain poured on the step below a
+// riser, which touches the riser's beds as a channel touches its bank, nor
+// a pond spilled over its banks. A body's name plays no part: a channel that
+// dried or split and refilled under a formed ID (wb_f…) drains its banks
+// again. Springs, whose level is fixed, and frozen pools, whose waterline is
+// ice, receive nothing either. Bodies at or above the head are left out.
+func (s *State) seepageFaces(p *fieldPatch, head int64, land []bool) []baseflowReceiver {
 	x := s.liquids.index
 	var out []baseflowReceiver
 	for _, bed := range p.ground.beds {
@@ -301,7 +334,7 @@ func (s *State) seepageFaces(p *fieldPatch, head int64) []baseflowReceiver {
 		for _, d := range cardinal {
 			b := x.slotAt(Cell{bed.X + d.X, bed.Y, bed.Z + d.Z})
 			if b == 0 || x.levelOf(b) >= top || x.levelOf(b) >= head || x.liquidOf(b) != s.bundle.fields.water ||
-				x.kindOf(b) == contracts.WaterBodyKindSpring || formedID(x.idOf(b)) || s.bodyFrozen(x.idOf(b)) {
+				x.kindOf(b) == contracts.WaterBodyKindSpring || land[b] || s.bodyFrozen(x.idOf(b)) {
 				continue
 			}
 			if i := slices.IndexFunc(out, func(r baseflowReceiver) bool { return r.slot == b }); i >= 0 {
@@ -322,9 +355,9 @@ func (s *State) seepageFaces(p *fieldPatch, head int64) []baseflowReceiver {
 // by the water above its body's level, so the head never falls below a
 // receiving level. The sea takes its share out of the world. A pool's share
 // waits in transit and joins it at the next water step, like rain on it.
-func (s *State) baseflow(p *fieldPatch, dtMS int64) {
+func (s *State) baseflow(p *fieldPatch, dtMS int64, land []bool) {
 	head := p.headMM()
-	receivers := s.seepageFaces(p, head)
+	receivers := s.seepageFaces(p, head, land)
 	if len(receivers) == 0 {
 		return
 	}
@@ -356,9 +389,9 @@ func (s *State) baseflow(p *fieldPatch, dtMS int64) {
 	}
 }
 
-func (s *State) releaseGroundwater(p *fieldPatch, dtMS int64, held map[Cell]int64) {
+func (s *State) releaseGroundwater(p *fieldPatch, dtMS int64, held map[Cell]int64, land []bool) {
 	f, x := s.fields, s.liquids.index
-	s.baseflow(p, dtMS)
+	s.baseflow(p, dtMS, land)
 	for i := range p.Zones {
 		z := &p.Zones[i]
 		need := min(spareWholeML(z.capacityML/2, z.WaterML, z.WaterRemainderUL), z.spareML()-held[z.Bed])

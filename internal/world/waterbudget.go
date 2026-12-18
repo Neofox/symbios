@@ -48,8 +48,9 @@ type fieldLedger struct {
 
 // WaterBudget is a read-only accounting snapshot. PendingML is a subset
 // of FilmML, which also includes unflushed land rain. SnowML is the
-// snowpack, including unflushed land snow. TransitML counts atmospheric
-// credits awaiting the liquid writer. Never include a pending withdrawal
+// snowpack, including unflushed land snow. TransitML counts pool credits
+// awaiting the liquid writer: rain and snow on pools, and baseflow into
+// them. Never include a pending withdrawal
 // while the source still owns the water.
 type WaterBudget struct {
 	MaxWaitTicks    contracts.Tick

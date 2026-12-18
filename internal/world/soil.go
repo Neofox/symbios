@@ -167,6 +167,10 @@ func (s *State) exchangeSoil(dtMS int64) error {
 			f.Active = append(f.Active, p.Key)
 		}
 	}
+	// After land evaporation, so a zone ends the step at or above its stop.
+	if err := s.transpire(); err != nil {
+		return err
+	}
 	pass.evaporateWater(now, dtMS)
 	pass.exchangeGroundwater(dtMS)
 	s.seedSurface()
