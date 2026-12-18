@@ -652,6 +652,12 @@ and 20261211: record and verify exit 0, 180 days replayed and matched,
   for 10 days: all 20 rows equal the first 20 of the `s3` screen. The
   world code differs from the scratch copy only in comments, the liquids
   version number and the scratch origin tags.
+- **The router queue stays far below its checkpoint limit.** The fix can
+  queue a column twice. A scratch copy of `s3` that logs the queue
+  (20261211, 180 days; its rows equal the `s3` screen's): at most 160,639
+  entries against the checkpoint limit of 41,951,232, and no column queued
+  twice at any soil step. Duplicates inside a step are not counted; each
+  needs one router visit, so they are bounded by the visit budget.
 - **The breach re-pins are law 10's.** With the router fix switched off,
   `TestBreachOpensAWaterfall`, `TestBreachScriptCompletes` and
   `TestBreachRestartMidDrain` pass on the re-pinned values.
