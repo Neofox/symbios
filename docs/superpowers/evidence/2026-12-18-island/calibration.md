@@ -645,3 +645,21 @@ down, not the change. The base variant on the same climates, day 180:
 and 20261211: record and verify exit 0, 180 days replayed and matched,
 10 of 10 criteria on each.
 
+
+## The committed fix (`c9fd89f`) against the screens
+
+- **Same run.** `worldlab` built at `c9fd89f`, `season-probe` on 20261211
+  for 10 days: all 20 rows equal the first 20 of the `s3` screen. The
+  world code differs from the scratch copy only in comments, the liquids
+  version number and the scratch origin tags.
+- **The breach re-pins are law 10's.** With the router fix switched off,
+  `TestBreachOpensAWaterfall`, `TestBreachScriptCompletes` and
+  `TestBreachRestartMidDrain` pass on the re-pinned values.
+- **Other gate items on the `s3` screens** (five climates, from the probe
+  rows, not a gate run):
+  - every species keeps living plants or seeds on every daily sample, and
+    every perennial species has living plants at the end of days 59, 119
+    and 179;
+  - the annuals and the mushroom have none then, as they overwinter as
+    seed: item 3's wording question;
+  - groundwater per region, year 3 mean against year 2: within ±5.1%.
