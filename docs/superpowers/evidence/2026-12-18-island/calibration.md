@@ -492,8 +492,8 @@ differ from the prototype's from day 2, by a litre or two of stored
 water.
 - The daily 1% limit holds on every climate; the 15-day rule fails on
   every one, through lipless sheets on flats.
-- The W2.1 seasons gate under the rule (`record-seasons` and
-  `verify-seasons` on 20261207, 20261208 and 20261211): 10 of 10 criteria
+- The W2.1 seasons gate under the rule (`vegetation -case seasons`, then
+  `verify-seasons`, on 20261207, 20261208 and 20261211): 10 of 10 criteria
   on each.
 
 **Where the sheets come from.** A scratch copy tags every formed body
