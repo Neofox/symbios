@@ -11,7 +11,7 @@ type VegetationSystem struct{}
 
 func (VegetationSystem) Name() string { return "vegetation" }
 func (VegetationSystem) Spec() SystemSpec {
-	return SystemSpec{Version: 4, After: []string{"soil", "liquids"},
+	return SystemSpec{Version: 5, After: []string{"soil", "liquids"},
 		Reads:  []Facet{FacetBlocks, FacetLiquids, FacetFields, FacetEntities, FacetScenery, FacetVegetation, FacetWeather},
 		Writes: []Facet{FacetFields, FacetEntities, FacetScenery, FacetVegetation, FacetBlocks},
 		Emits:  []string{"blocks_changed"}}

@@ -82,6 +82,7 @@ func (s *State) allocateRoots(dtMS int64) error {
 	}
 	f := s.fields
 	next := make([]rootRecord, len(s.plants.Records))
+	transpire := make([]int64, len(s.plants.Records))
 
 	indices := make(map[*fieldZone]int)
 	var groups []rootGroup
@@ -120,6 +121,12 @@ func (s *State) allocateRoots(dtMS int64) error {
 		}
 		patch, _ := f.patchIndex(s.bundle.fields.patchKey(bed.X, bed.Z))
 		z := f.Patches[patch].zoneAt(bed)
+		// Transpiration asks beyond growth, through the canopy, in the light
+		// reaching the plant and the warmth of the zone's air.
+		if transpires(p, sp, soil) {
+			activity := transpirationActivity(int64(s.weather.Regions[z.region].TemperatureDeciC), r.EffectiveLightPermille)
+			transpire[i] = rootDemand(transpirationRate*canopyCells(st), activity, dtMS, s.Clock.DayLengthMillis, &r.TranspirationRemainder)
+		}
 		j, found := indices[z]
 		if !found {
 			j = len(groups)
@@ -133,6 +140,7 @@ func (s *State) allocateRoots(dtMS int64) error {
 	// zones, before changing any carry, stock or cumulative counter.
 	interval := uint64(s.Tick) / uint64((SoilSystem{}).Cadence(s))
 	waterRoom := fieldLimit - f.UptakeML
+	transpirationRoom := fieldLimit - f.TranspirationML
 	nutrientRoom := min(fieldLimit-f.UptakeNutrients, s.plantRoom().nutrients)
 	for _, g := range groups {
 		water, nutrients := make([]int64, len(g.owners)), make([]int64, len(g.owners))
@@ -150,6 +158,27 @@ func (s *State) allocateRoots(dtMS int64) error {
 		if water == nil || nutrients == nil {
 			return fmt.Errorf("world: invalid root allocation at %v", g.zone.Bed)
 		}
+		// Transpiration shares only what growth leaves above the zone's stop:
+		// the stomatal threshold, raised to the highest moisture minimum of
+		// any plant rooted here, dormant or not. Unmet demand is forfeited,
+		// as saturated uptake is.
+		granted, stop := int64(0), int64(transpirationStopPermille)
+		for _, w := range water {
+			granted += w
+		}
+		var transpireTotal int64
+		transpired := make([]int64, len(g.owners))
+		for j, i := range g.owners {
+			stop = max(stop, stopPermille(s.bundle.species[s.plants.Records[i].Species]))
+			if transpire[i] > fieldLimit-transpireTotal {
+				return fmt.Errorf("world: transpiration demand overflow at %v", g.zone.Bed)
+			}
+			transpired[j] = transpire[i]
+			transpireTotal += transpire[i]
+		}
+		if transpired = apportion(g.zone.aboveStopML(granted, stop), transpired, interval); transpired == nil {
+			return fmt.Errorf("world: invalid transpiration at %v", g.zone.Bed)
+		}
 		// Supply sees the stock left after every grant in the zone, so an
 		// owner's place in ID order cannot hide a neighbour's withdrawal.
 		left := g.zone.Nutrients
@@ -161,10 +190,14 @@ func (s *State) allocateRoots(dtMS int64) error {
 			if water[j] > waterRoom || nutrients[j] > nutrientRoom || nutrients[j] > fieldLimit-p.NutrientReserve {
 				return fmt.Errorf("world: root uptake overflow for %s", p.ID)
 			}
+			if transpired[j] > transpirationRoom {
+				return fmt.Errorf("world: transpiration overflow for %s", p.ID)
+			}
 			waterRoom -= water[j]
 			nutrientRoom -= nutrients[j]
+			transpirationRoom -= transpired[j]
 			r := &next[i]
-			r.WaterUptakeML, r.NutrientsTaken = water[j], nutrients[j]
+			r.WaterUptakeML, r.NutrientsTaken, r.TranspiredML = water[j], nutrients[j], transpired[j]
 			r.CompetingWaterML = waterTotal - r.WaterRequestedML
 			r.CompetingNutrients = nutrientTotal - r.NutrientsRequested
 			sp := s.bundle.species[p.Species]
@@ -185,7 +218,7 @@ func (s *State) allocateRoots(dtMS int64) error {
 	for _, g := range groups {
 		z := f.editPatch(g.patch).zoneAt(g.zone.Bed)
 		for _, i := range g.owners {
-			z.WaterML -= next[i].WaterUptakeML
+			z.WaterML -= next[i].WaterUptakeML + next[i].TranspiredML
 			z.Nutrients -= next[i].NutrientsTaken
 		}
 	}
@@ -194,6 +227,7 @@ func (s *State) allocateRoots(dtMS int64) error {
 		p.rootRecord = r
 		p.NutrientReserve += r.NutrientsTaken
 		f.UptakeML += r.WaterUptakeML
+		f.TranspirationML += r.TranspiredML
 		f.UptakeNutrients += r.NutrientsTaken
 		s.plants.pools[stemPool].nutrients += r.NutrientsTaken
 	}

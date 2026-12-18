@@ -2373,6 +2373,7 @@ export const LabReportFixtures: Readonly<Record<string, T.LabReport>> = {
       "filmEvaporationMl": 0,
       "soilEvaporationMl": 0,
       "uptakeMl": 0,
+      "transpirationMl": 0,
       "infiltrationMl": 16000,
       "drainageMl": 0,
       "groundwaterExchangeMl": 0,

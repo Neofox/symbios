@@ -503,10 +503,13 @@ func TestRestoreGatherDuration(t *testing.T) {
 // the previous pins) and the format 18 water ledgers and snow
 // members, even when all carried counters and snow are zero. With those
 // members left out, rain law 3 gave the format 17 hashes exactly. Format 19
-// renames each patch's coast rate to base and adds groundwaterToBodyMl: at
-// tick 0 the hashed document differs from format 18's by those members
-// alone; from the first soil step on, soil law 6's baseflow moves the
-// hashes. Check the persisted values separately, ignoring ownership tokens,
+// renames each patch's coast rate to base and adds groundwaterToBodyMl,
+// transpirationMl and each plant's transpiration reading and carry: at tick
+// 0 the hashed document differs from format 18's by those members alone.
+// From the first soil step on, soil law 6's baseflow moves the hashes.
+// Vegetation law 5's transpiration first moves them after tick 3001: with
+// its members hidden from the hash, ticks 0 and 3001 give the
+// baseflow-only pins. Check the persisted values separately, ignoring ownership tokens,
 // derived geometry and transient work.
 func TestCheckpoint19Island(t *testing.T) {
 	s := islandState(t)
@@ -519,13 +522,13 @@ func TestCheckpoint19Island(t *testing.T) {
 		tick contracts.Tick
 		hash string
 	}{
-		{0, "9a8ae3d52b2b70bd988c361a6a1992139d23a54a563f4ddf59ff396804fbca52"},
-		{3001, "3f5885a12c1186e91b57bd650321f750455edfefae737a881dd2675a3e0d57ca"},
-		{12000, "5acbecc48fba7ba7500d506dca4f85014e4f34f48d09a119dfde042bc50c2482"},
+		{0, "7eb056248ad8108f33f7d200b6a451e1d7f998ce55b2046a0cd91d542ee29285"},
+		{3001, "ce7ba2cadd96311a64112d2390b212601702c3d1aced37533ee3afeeff9307bb"},
+		{12000, "118b19dd81e380107442aea8a5b7138cc62123667981f441bcfef3c87693ab18"},
 		// The largest checkpoint of the first simulated day under format 16,
 		// on the island before W2.2. The W2.2 island's checkpoint keeps
 		// growing through the day.
-		{51000, "3cc1ae7f528ed8e05c427319216413530e2e9bb073440494e1d3b35b7c92e84e"},
+		{51000, "500aab7cbcee262260e828fa2f92afec163568979d12b79fe65230c65484e7b9"},
 	} {
 		for s.Tick < tc.tick {
 			out, err := k.Step(s)
@@ -575,7 +578,7 @@ func TestCheckpoint19Island(t *testing.T) {
 		t.Logf("tick %d: hash %s, raw %d, stored %d", s.Tick, tc.hash, raw, len(b))
 		// The ceilings are a tripwire for encoding regressions (ADR 0021), not
 		// a cap on island size; MaxCheckpointBytes is the limit. The W2.2
-		// island (ADR 0023) measures 1,036,061 bytes raw and 124,449 stored at
+		// island (ADR 0023) measures 1,040,062 bytes raw and 127,335 stored at
 		// tick 51,000, its soil fields section driving the growth; the
 		// island before it measured 925,435 and 129,717. Each ceiling keeps
 		// about 8% headroom over the larger of the two.

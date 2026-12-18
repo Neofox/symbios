@@ -15,6 +15,7 @@ type RootSample struct {
 	WaterUptakeML          int64          `json:"waterUptakeMl"`
 	NutrientsRequested     int64          `json:"nutrientsRequested"`
 	NutrientsTaken         int64          `json:"nutrientsTaken"`
+	TranspiredML           int64          `json:"transpiredMl"` // beyond growth demand; left the world (vegetation law 5)
 	SubmergedTicks         contracts.Tick `json:"-"`
 	LimitingFactor         contracts.Slug `json:"limitingFactor"`
 }
@@ -33,6 +34,8 @@ type rootRecord struct {
 	NutrientRemainder  int64 `json:"nutrientRemainder"`
 	ConditionRemainder int64 `json:"conditionRemainder"`
 	SubmergedMS        int64 `json:"submergedMs"`
+	// TranspirationRemainder carries the fractional transpiration demand.
+	TranspirationRemainder int64 `json:"transpirationRemainder"`
 }
 
 func (s *State) rootBed(p *plantRecord) (Cell, FieldSample, bool) {
@@ -165,7 +168,7 @@ func (r *rootRecord) respond(factor contracts.Slug, dtMS int64) {
 // Bound even the last interval's diagnostics against cumulative withdrawals.
 func (s *State) validRoots(f *fieldRecord) bool {
 	day := s.Clock.DayLengthMillis
-	water, nutrients := f.UptakeML, f.UptakeNutrients
+	water, nutrients, transpired := f.UptakeML, f.UptakeNutrients, f.TranspirationML
 	for i := range s.plants.Records {
 		r := &s.plants.Records[i]
 		// Growth may have advanced the stage since the last soil interval.
@@ -173,10 +176,11 @@ func (s *State) validRoots(f *fieldRecord) bool {
 		if sp == nil {
 			return false
 		}
-		var waterRate, nutrientRate int64
+		var waterRate, nutrientRate, transpirationMax int64
 		for _, st := range sp.Stages {
 			waterRate = max(waterRate, st.WaterMlPerDay)
 			nutrientRate = max(nutrientRate, st.NutrientsPerDay)
+			transpirationMax = max(transpirationMax, transpirationRate*canopyCells(&st))
 		}
 		switch r.LimitingFactor {
 		case "none", "blocked", "unsupported", "flood", "waterlogged", "drought", "nutrients", "cold", "heat", "shade", "excess_light":
@@ -190,11 +194,14 @@ func (s *State) validRoots(f *fieldRecord) bool {
 			r.CompetingWaterML < 0 || r.CompetingWaterML > fieldLimit || r.CompetingNutrients < 0 || r.CompetingNutrients > fieldLimit ||
 			r.WaterRequestedML > (waterRate*millisPerHour+day-1)/day || r.NutrientsRequested > (nutrientRate*millisPerHour+day-1)/day ||
 			r.WaterUptakeML < 0 || r.WaterUptakeML > min(water, r.WaterRequestedML) ||
-			r.NutrientsTaken < 0 || r.NutrientsTaken > min(nutrients, r.NutrientsRequested) {
+			r.NutrientsTaken < 0 || r.NutrientsTaken > min(nutrients, r.NutrientsRequested) ||
+			r.TranspirationRemainder < 0 || r.TranspirationRemainder >= day*1000 ||
+			r.TranspiredML < 0 || r.TranspiredML > min(transpired, (transpirationMax*millisPerHour+day-1)/day) {
 			return false
 		}
 		water -= r.WaterUptakeML
 		nutrients -= r.NutrientsTaken
+		transpired -= r.TranspiredML
 	}
 	return true
 }

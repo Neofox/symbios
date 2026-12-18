@@ -691,7 +691,7 @@ func (c *recordCodec) fieldWork(r *fieldRecord, cells, columns int) {
 		&r.OpeningCarriedML, &r.ConsumedML, &r.IrrigatedML,
 		&r.AdmittedRainML, &r.ExcludedRainML, &r.AdmittedSnowML, &r.ExcludedSnowML, &r.MeltML, &r.SurfaceToSeaML, &r.SurfaceToSpringML,
 		&r.GroundwaterToSeaML, &r.GroundwaterToBodyML, &r.OpenEvaporationML, &r.FilmEvaporationML, &r.SoilEvaporationML,
-		&r.UptakeML, &r.InfiltrationML, &r.DrainageML, &r.GroundwaterExchangeML, &r.CapillaryRiseML,
+		&r.UptakeML, &r.TranspirationML, &r.InfiltrationML, &r.DrainageML, &r.GroundwaterExchangeML, &r.CapillaryRiseML,
 		&r.SeepageML, &r.RunoffML, &r.CompostNutrients, &r.UptakeNutrients, &r.ExcavatedNutrients)
 	for i := range r.RainMM {
 		c.values(&r.RainMM[i], &r.SnowMM[i], &r.LastSoil[i].Air, &r.LastSoil[i].Light)

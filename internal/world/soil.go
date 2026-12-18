@@ -12,7 +12,9 @@ import (
 // Law 5 adds winter: snowmelt into film, snow insulating the soil at 0 °C
 // and frozen ground. Each of its rules is inert with winter disabled. Law 6
 // adds baseflow: groundwater drains through seepage faces into pools and
-// the sea (groundwater.go).
+// the sea (groundwater.go). Its root allocation also draws transpiration
+// beside growth uptake, the plant rule of vegetation law 5
+// (transpiration.go).
 type SoilSystem struct{}
 
 func (SoilSystem) Name() string { return "soil" }

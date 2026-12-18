@@ -337,8 +337,9 @@ func (LabCheckpointRef) SchemaName() string { return "LabCheckpointRef" }
 // and meltMl accumulates meltwater returned to surface film or to its body.
 // groundwaterToSeaMl is baseflow into the sea, which leaves the world;
 // groundwaterToBodyMl is baseflow into finite pools, an internal transfer that
-// waits in transit until the liquid writer settles it. Residual is measured
-// change minus net external inputs.
+// waits in transit until the liquid writer settles it. transpirationMl is
+// water canopies draw from root zones beyond growth uptake (uptakeMl); it
+// leaves the world. Residual is measured change minus net external inputs.
 type LabWaterBudget struct {
 	OpeningCarriedMl      int64 `json:"openingCarriedMl"`
 	CarriedMl             int64 `json:"carriedMl"`
@@ -368,6 +369,7 @@ type LabWaterBudget struct {
 	FilmEvaporationMl     int64 `json:"filmEvaporationMl"`
 	SoilEvaporationMl     int64 `json:"soilEvaporationMl"`
 	UptakeMl              int64 `json:"uptakeMl"`
+	TranspirationMl       int64 `json:"transpirationMl"`
 	InfiltrationMl        int64 `json:"infiltrationMl"`
 	DrainageMl            int64 `json:"drainageMl"`
 	GroundwaterExchangeMl int64 `json:"groundwaterExchangeMl"`

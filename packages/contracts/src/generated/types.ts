@@ -1885,7 +1885,8 @@ export interface LabCheckpointRef {
  * accumulates meltwater returned to surface film or to its body. groundwaterToSeaMl is
  * baseflow into the sea, which leaves the world; groundwaterToBodyMl is baseflow into finite
  * pools, an internal transfer that waits in transit until the liquid writer settles it.
- * Residual is measured change minus net external inputs.
+ * transpirationMl is water canopies draw from root zones beyond growth uptake (uptakeMl); it
+ * leaves the world. Residual is measured change minus net external inputs.
  */
 export interface LabWaterBudget {
   openingCarriedMl: number;
@@ -1916,6 +1917,7 @@ export interface LabWaterBudget {
   filmEvaporationMl: number;
   soilEvaporationMl: number;
   uptakeMl: number;
+  transpirationMl: number;
   infiltrationMl: number;
   drainageMl: number;
   groundwaterExchangeMl: number;

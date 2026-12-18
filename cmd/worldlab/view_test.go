@@ -442,7 +442,9 @@ func TestW3FieldSocketDampBank(t *testing.T) {
 			}
 			continue
 		}
-		if g.Wet || g.DepthMm != 0 || g.BodyID != nil || g.Soil == nil || g.Soil.WaterMl != 84150 || g.Soil.TemperatureDeciC != 221 || g.LightPermille != 458 {
+		// Under vegetation law 5 the bed holds 27 mL less by then: the one
+		// law change since the previous pin is transpiration.
+		if g.Wet || g.DepthMm != 0 || g.BodyID != nil || g.Soil == nil || g.Soil.WaterMl != 84123 || g.Soil.TemperatureDeciC != 221 || g.LightPermille != 458 {
 			t.Fatalf("receded bank: %+v soil %+v", g, g.Soil)
 		}
 		found := false

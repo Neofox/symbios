@@ -69,10 +69,12 @@ func (c *recordCodec) plants(p *plantState, s *State) {
 		func(r *plantRecord) *int64 { return &r.WaterUptakeML },
 		func(r *plantRecord) *int64 { return &r.NutrientsRequested },
 		func(r *plantRecord) *int64 { return &r.NutrientsTaken },
+		func(r *plantRecord) *int64 { return &r.TranspiredML },
 		func(r *plantRecord) *int64 { return &r.WaterRemainder },
 		func(r *plantRecord) *int64 { return &r.NutrientRemainder },
 		func(r *plantRecord) *int64 { return &r.ConditionRemainder },
 		func(r *plantRecord) *int64 { return &r.SubmergedMS },
+		func(r *plantRecord) *int64 { return &r.TranspirationRemainder },
 	)
 	// Only a bundle with a dormant species stores each plant's dormancy
 	// flag and warm run. The section of the installed island, which has

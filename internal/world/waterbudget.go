@@ -34,6 +34,7 @@ type fieldLedger struct {
 	FilmEvaporationML     int64 `json:"filmEvaporationMl"`
 	SoilEvaporationML     int64 `json:"soilEvaporationMl"`
 	UptakeML              int64 `json:"uptakeMl"`
+	TranspirationML       int64 `json:"transpirationMl"` // drawn by canopies beyond growth; leaves the world
 	InfiltrationML        int64 `json:"infiltrationMl"`
 	DrainageML            int64 `json:"drainageMl"`
 	GroundwaterExchangeML int64 `json:"groundwaterExchangeMl"`
@@ -154,7 +155,7 @@ func (b *WaterBudget) setLiquidTransfers(l liquidLedger) {
 
 func (b *WaterBudget) closeIdentities() {
 	b.ResidualML = b.StoredML - b.OpeningML - b.AdmittedRainML - b.AdmittedSnowML - b.OtherInputsML - b.SpringOutML - b.SeaOutML +
-		b.LiquidToSeaML + b.GroundwaterToSeaML + b.OpenEvaporationML + b.FilmEvaporationML + b.SoilEvaporationML + b.UptakeML + b.ConsumedML
+		b.LiquidToSeaML + b.GroundwaterToSeaML + b.OpenEvaporationML + b.FilmEvaporationML + b.SoilEvaporationML + b.UptakeML + b.TranspirationML + b.ConsumedML
 	b.ResidualUL = b.StoredRemainderUL - b.OpeningRemainderUL
 	b.NutrientResidual = b.AvailableNutrients - b.OpeningNutrients - b.CompostNutrients - b.ReturnedNutrients + b.UptakeNutrients + b.ExcavatedNutrients
 }
@@ -194,7 +195,7 @@ func (l fieldLedger) valid() bool {
 		}
 	}
 	for _, n := range [...]int64{l.OpeningML, l.OpeningNutrients, l.AdmittedRainML, l.ExcludedRainML, l.AdmittedSnowML, l.ExcludedSnowML, l.MeltML,
-		l.SurfaceToSeaML, l.SurfaceToSpringML, l.GroundwaterToSeaML, l.GroundwaterToBodyML, l.OpenEvaporationML, l.FilmEvaporationML, l.SoilEvaporationML, l.UptakeML,
+		l.SurfaceToSeaML, l.SurfaceToSpringML, l.GroundwaterToSeaML, l.GroundwaterToBodyML, l.OpenEvaporationML, l.FilmEvaporationML, l.SoilEvaporationML, l.UptakeML, l.TranspirationML,
 		l.InfiltrationML, l.DrainageML, l.GroundwaterExchangeML, l.CapillaryRiseML, l.SeepageML, l.RunoffML,
 		l.CompostNutrients, l.ReturnedNutrients, l.UptakeNutrients, l.ExcavatedNutrients} {
 		if n < 0 || n > fieldLimit {

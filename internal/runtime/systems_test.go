@@ -162,7 +162,7 @@ func TestW4Schedule(t *testing.T) {
 		{Name: "rain", Version: 3, Cadence: 5},
 		{Name: "soil", Version: 6, Cadence: 3000},
 		{Name: "liquids", Version: 9, Cadence: 5},
-		{Name: "vegetation", Version: 4, Cadence: 3000},
+		{Name: "vegetation", Version: 5, Cadence: 3000},
 		{Name: "resources", Version: 1, Cadence: 1},
 		{Name: "workshop", Version: 1, Cadence: 1},
 		{Name: "actions", Version: 8, Cadence: 1},

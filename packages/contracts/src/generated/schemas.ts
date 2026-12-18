@@ -6028,7 +6028,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "LabWaterBudget": {
         "title": "LabWaterBudget",
-        "description": "Volumes in mL. Opening and final stores are absolute. Transfers accumulate positive amounts in their named direction. Spring outflow is signed. Pending water is included in film. Snow is a water stock: snowMl is the snowpack and snow on finite ice, admittedSnowMl and excludedSnowMl accumulate snowfall as admittedRainMl and excludedRainMl do, and meltMl accumulates meltwater returned to surface film or to its body. groundwaterToSeaMl is baseflow into the sea, which leaves the world; groundwaterToBodyMl is baseflow into finite pools, an internal transfer that waits in transit until the liquid writer settles it. Residual is measured change minus net external inputs.",
+        "description": "Volumes in mL. Opening and final stores are absolute. Transfers accumulate positive amounts in their named direction. Spring outflow is signed. Pending water is included in film. Snow is a water stock: snowMl is the snowpack and snow on finite ice, admittedSnowMl and excludedSnowMl accumulate snowfall as admittedRainMl and excludedRainMl do, and meltMl accumulates meltwater returned to surface film or to its body. groundwaterToSeaMl is baseflow into the sea, which leaves the world; groundwaterToBodyMl is baseflow into finite pools, an internal transfer that waits in transit until the liquid writer settles it. transpirationMl is water canopies draw from root zones beyond growth uptake (uptakeMl); it leaves the world. Residual is measured change minus net external inputs.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -6060,6 +6060,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "filmEvaporationMl",
           "soilEvaporationMl",
           "uptakeMl",
+          "transpirationMl",
           "infiltrationMl",
           "drainageMl",
           "groundwaterExchangeMl",
@@ -6210,6 +6211,11 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "maximum": 9007199254740991
           },
           "uptakeMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "transpirationMl": {
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991

@@ -511,6 +511,7 @@ func wireBudgets(b world.WaterBudget) (contracts.LabWaterBudget, contracts.LabNu
 		FilmEvaporationMl:     b.FilmEvaporationML,
 		SoilEvaporationMl:     b.SoilEvaporationML,
 		UptakeMl:              b.UptakeML,
+		TranspirationMl:       b.TranspirationML,
 		InfiltrationMl:        b.InfiltrationML,
 		DrainageMl:            b.DrainageML,
 		GroundwaterExchangeMl: b.GroundwaterExchangeML,
