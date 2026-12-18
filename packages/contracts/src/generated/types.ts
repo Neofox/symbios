@@ -2958,8 +2958,10 @@ export interface BlockMaterial {
 /**
  * How a fluid material flows. A level may spread into a cell only if that cell's layer keeps
  * at least minDepthMm; a body spills only the volume above its lowest lip's layer bottom
- * plus spillHeadMm, at most lipLitersPerTick * stepTicks per lip cell per step; the liquid
- * steps every stepTicks ticks; wets says whether wettable neighbours become wet.
+ * plus spillHeadMm (none for a land sheet, a finite body all in one layer of cells that were
+ * air at the opening: liquids law 10), at most lipLitersPerTick * stepTicks per lip cell per
+ * step; the liquid steps every stepTicks ticks; wets says whether wettable neighbours become
+ * wet.
  */
 export interface LiquidRules {
   minDepthMm: number;

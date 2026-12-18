@@ -383,7 +383,7 @@ func (p *liquidPass) pourShare(b bodySlot, c Cell) (share int64, counted bool) {
 		supply := emitted(p.t.mustPrior(id), p.spec, lipCells)
 		return max(0, min(supply/lipCells, supply-used.own, left)), true
 	}
-	spill := x.bottom(lowest) + p.spec.SpillHeadMm
+	spill := x.bottom(lowest) + p.t.s.spillHead(b, p.spec.SpillHeadMm)
 	excess := x.litersOf(b) - blocks.LitersAt(x.baseMm, x.layers(b), spill)
 	if excess <= 0 {
 		return 0, true

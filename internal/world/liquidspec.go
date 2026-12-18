@@ -9,7 +9,7 @@ type liquidSpec struct {
 	Material    uint16
 	Slug        contracts.BlockMaterialSlug
 	MinDepthMm  int64 // a spread must leave at least this depth in the cell's layer (W2)
-	SpillHeadMm int64 // the spill level is the lowest counted lip's layer bottom plus this (W3)
+	SpillHeadMm int64 // the spill level is the lowest counted lip's layer bottom plus this (W3), none for a land sheet (law 10)
 	Cap         int64 // litres one lip cell passes per step: lipLitersPerTick · stepTicks
 	StepTicks   int
 	Wets        bool

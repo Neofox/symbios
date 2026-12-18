@@ -279,8 +279,8 @@ func (s *State) fallsAt(b bodySlot, level int64) []contracts.WaterFall {
 }
 
 // spillLevel is body b's spill level: the bottom of its lowest counted lip's
-// layer plus its liquid's spill head (W3, I15). ok is false when b has no
-// counted lip.
+// layer plus its spill head (W3, I15; none for a land sheet, law 10). ok is
+// false when b has no counted lip.
 func (s *State) spillLevel(b bodySlot) (int64, bool) {
 	x := s.liquids.index
 	lowest := -1
@@ -293,7 +293,7 @@ func (s *State) spillLevel(b bodySlot) (int64, bool) {
 		return 0, false
 	}
 	spec, _ := s.bundle.specOf(x.liquidOf(b))
-	return x.bottom(lowest) + spec.SpillHeadMm, true
+	return x.bottom(lowest) + s.spillHead(b, spec.SpillHeadMm), true
 }
 
 // deriveLips sets every body's lips from cells, ascending volume indices
