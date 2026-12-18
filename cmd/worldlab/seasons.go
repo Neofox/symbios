@@ -331,25 +331,23 @@ func labPlantRecords(s *world.State) ([]seasonPlant, []seasonLot, error) {
 	return doc.Records, doc.Lots, nil
 }
 
-// floodedBeds returns the indices of the open beds under at least minMM of a
-// body's water: the body's level above the bed's top.
-func floodedBeds(s *world.State, open []world.Cell, originY float64, minMM int64) []int {
-	levels := map[c.WaterBodyID]int64{}
-	for _, b := range s.LabWaterBodies() {
-		levels[b.ID] = b.LevelMm
-	}
+// floodedBeds returns the indices of the open beds under at least minMM of
+// standing water, a body's or a film's (FieldSample.ExposureDepthMM, the
+// measure verify-island uses), with each bed's depth.
+func floodedBeds(s *world.State, open []world.Cell, minMM int64) ([]int, map[int]int64) {
 	var out []int
+	depth := map[int]int64{}
 	for i, b := range open {
-		g := s.LabGroundAt(b)
-		if g.Status != "ok" || g.Body == "" {
+		f, ok := s.FieldAt(b)
+		if !ok {
 			continue
 		}
-		top := int64(math.Round((originY + float64(b.Y+1)*0.5) * 1000))
-		if levels[g.Body]-top >= minMM {
+		if d := f.ExposureDepthMM(); d >= minMM {
 			out = append(out, i)
+			depth[i] = d
 		}
 	}
-	return out
+	return out, depth
 }
 
 // seasonGerm is one plant that appeared after the first soil step.
@@ -385,7 +383,8 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 	days := f.Int64("days", 60, "days to run")
 	outPath := f.String("out", "", "new CSV file")
 	gatesPath := f.String("gates", "", "optional new CSV file: per day, the germination gate holding each annual seed lot")
-	dumpPath := f.String("flood-dump", "", "optional new CSV file: the flooded beds at the last sample with their bodies")
+	dumpPath := f.String("flood-dump", "", "optional new CSV file: the flooded beds at the sample with the largest flooded share, with their bodies")
+	longPath := f.String("long-dump", "", "optional new CSV file: every bed whose longest flooded run exceeds 15 days")
 	bodiesPath := f.String("bodies", "", "optional new CSV file: every formed body (wb_f) at each sample")
 	if err := f.Parse(args); err != nil {
 		return err
@@ -445,6 +444,10 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 			header = append(header, strings.TrimPrefix(string(sp.Slug), "flora.")+"Plants", strings.TrimPrefix(string(sp.Slug), "flora.")+"Seeds")
 		}
 	}
+	// The water budget, cumulative from the opening in whole litres, and the
+	// groundwater stock per region (each 4 × 4-column patch counted once).
+	header = append(header, "rainL", "snowL", "transpirationL", "uptakeL", "soilEvapL", "openEvapL", "baseflowBodyL", "baseflowSeaL",
+		"seepageL", "runoffL", "toSeaL", "groundL", "soilL", "finiteL", "groundNW", "groundNE", "groundSW", "groundSE")
 	if err := w.Write(header); err != nil {
 		return err
 	}
@@ -489,8 +492,10 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 	seen := map[c.PlantKey]bool{}
 	started := false
 	originY := d.Manifest.Blocks.Volume.Origin.Y
-	run := make([]int, len(open))     // consecutive flooded samples per bed
-	longest := make([]int, len(open)) // the longest run
+	run := make([]int, len(open))          // consecutive flooded samples per bed
+	longest := make([]int, len(open))      // the longest run
+	longestEnd := make([]int64, len(open)) // the day the longest run last held
+	longestMat := make([]c.BlockMaterialSlug, len(open))
 	ever := map[int]bool{}
 	maxShare, maxShareDay := 0.0, int64(0)
 	var cadence c.Tick
@@ -643,7 +648,8 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 		for _, a := range annuals {
 			row = append(row, strconv.Itoa(alive[a]), strconv.FormatInt(seeds[a], 10))
 		}
-		flooded := floodedBeds(s, open, originY, 125)
+		flooded, depthOf := floodedBeds(s, open, 125)
+		share := float64(len(flooded)) / float64(max(1, len(open)))
 		if *bodiesPath != "" {
 			for _, b := range s.LabWaterBodies() {
 				if !strings.HasPrefix(string(b.ID), "wb_f") {
@@ -657,7 +663,7 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 				bodyRows = append(bodyRows, fmt.Sprintf("%d,%d,%s,%d,%d,%d,%d,%d,%d", dh[0], dh[1], b.ID, b.LevelMm, b.LevelMm-bottom, vol, b.Anchor.X, b.Anchor.Y, b.Anchor.Z))
 			}
 		}
-		if *dumpPath != "" {
+		if *dumpPath != "" && share > maxShare {
 			lastDump = lastDump[:0]
 			levels := map[c.WaterBodyID]c.WaterBody{}
 			for _, b := range s.LabWaterBodies() {
@@ -666,7 +672,7 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 			for _, i := range flooded {
 				g := s.LabGroundAt(open[i])
 				b := levels[g.Body]
-				lastDump = append(lastDump, fmt.Sprintf("%d,%d,%d,%d,%s,%s,%d,%d,%d,%d,%s", dh[0], open[i].X, open[i].Y, open[i].Z, g.Body, b.Kind, b.LevelMm, b.Anchor.X, b.Anchor.Y, b.Anchor.Z, g.Material))
+				lastDump = append(lastDump, fmt.Sprintf("%d,%d,%d,%d,%s,%s,%d,%d,%d,%d,%s,%d", dh[0], open[i].X, open[i].Y, open[i].Z, g.Body, b.Kind, b.LevelMm, b.Anchor.X, b.Anchor.Y, b.Anchor.Z, g.Material, depthOf[i]))
 			}
 		}
 		now := map[int]bool{}
@@ -677,17 +683,40 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 		for i := range run {
 			if now[i] {
 				run[i]++
-				longest[i] = max(longest[i], run[i])
+				if run[i] > longest[i] {
+					longest[i], longestEnd[i] = run[i], dh[0]
+					if run[i] == 31 {
+						longestMat[i] = s.LabGroundAt(open[i]).Material
+					}
+				}
 			} else {
 				run[i] = 0
 			}
 		}
-		if share := float64(len(flooded)) / float64(max(1, len(open))); share > maxShare {
+		if share > maxShare {
 			maxShare, maxShareDay = share, dh[0]
 		}
 		row = append(row, strconv.Itoa(fruiting), strconv.Itoa(lots), strconv.Itoa(wet), strconv.Itoa(cold), strconv.Itoa(ready), strconv.Itoa(intruders), strconv.Itoa(len(flooded)), frac(sample.BareSnow, sample.Bare))
 		for _, a := range others {
 			row = append(row, strconv.Itoa(alive[a]), strconv.FormatInt(seeds[a], 10))
+		}
+		b := s.WaterBudget()
+		var ground [4]int64
+		patches := map[[2]int]bool{}
+		for _, bed := range open {
+			key := [2]int{bed.X >> 2, bed.Z >> 2}
+			if patches[key] {
+				continue
+			}
+			patches[key] = true
+			g := s.LabGroundAt(bed)
+			if r := slices.Index(c.WeatherRegionValues, g.Region); g.Status == "ok" && r >= 0 {
+				ground[r] += g.GroundML
+			}
+		}
+		for _, v := range []int64{b.AdmittedRainML, b.AdmittedSnowML, b.TranspirationML, b.UptakeML, b.SoilEvaporationML, b.OpenEvaporationML + b.FilmEvaporationML,
+			b.GroundwaterToBodyML, b.GroundwaterToSeaML, b.SeepageML, b.RunoffML, b.LiquidToSeaML, b.GroundwaterML, b.SoilML, b.FiniteML, ground[0], ground[1], ground[2], ground[3]} {
+			row = append(row, strconv.FormatInt(v/1000, 10))
 		}
 		return w.Write(row)
 	})
@@ -728,7 +757,7 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 		}
 	}
 	if *dumpPath != "" {
-		text := "day,x,y,z,body,kind,levelMm,ax,ay,az,material\n" + strings.Join(lastDump, "\n") + "\n"
+		text := "day,x,y,z,body,kind,levelMm,ax,ay,az,material,depthMm\n" + strings.Join(lastDump, "\n") + "\n"
 		if err := os.WriteFile(*dumpPath, []byte(text), 0666); err != nil {
 			return err
 		}
@@ -768,6 +797,18 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 		}
 		if l > best {
 			best, bestBed = l, i
+		}
+	}
+	if *longPath != "" {
+		var rows []string
+		for i, l := range longest {
+			if l > 30 {
+				rows = append(rows, fmt.Sprintf("%d,%d,%d,%.1f,%d,%s", open[i].X, open[i].Y, open[i].Z, float64(l)/2, longestEnd[i], longestMat[i]))
+			}
+		}
+		text := "x,y,z,longestDays,endDay,material\n" + strings.Join(rows, "\n") + "\n"
+		if err := os.WriteFile(*longPath, []byte(text), 0666); err != nil {
+			return err
 		}
 	}
 	where := ""
