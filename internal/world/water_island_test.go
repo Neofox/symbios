@@ -262,9 +262,11 @@ func splitsFrom(prev, x *liquidIndex, id contracts.WaterBodyID) []contracts.Wate
 //     it (I24);
 //   - until the cut the lake never rises, wb_river_08 never falls below its
 //     3625 mm spill level (the lake pours more than its 4 lips pass on; its
-//     peak is recorded in the log), every other exported body but the lake
-//     and wb_river_11 keeps its level, and wb_river_16 stays at 7625 mm on
-//     every step;
+//     peak is recorded in the log), the rivers downstream of wb_river_08
+//     never fall below theirs (its overflow spreads onto the bank as a land
+//     sheet, which pours off its lip into them under liquids law 10), every
+//     other exported body but the lake and wb_river_11 keeps its level, and
+//     wb_river_16 stays at 7625 mm on every step;
 //   - the lake reaches 5500 mm or less and its 6 exported falls close;
 //   - the drain splits wb_lake twice: first a y26 basin by the spring that
 //     only y27 joined to the rest, then the arm, a wb_f body holding
@@ -290,6 +292,22 @@ func TestBreachOpensAWaterfall(t *testing.T) {
 		lakeCells[s.liquids.index.cellAt(i)] = true
 	}
 	newFall := contracts.WaterFall{At: blockPos(425, 26, 166), To: "wb_river_08"}
+	downstream := map[contracts.WaterBodyID]bool{}
+	for id := contracts.WaterBodyID("wb_river_08"); ; {
+		var next contracts.WaterBodyID
+		for _, b := range s.bundle.start.Water() {
+			if b.ID == id && len(b.Falls) > 0 {
+				next = b.Falls[0].To
+			}
+		}
+		if next == "" || next == "wb_sea" || downstream[next] {
+			break
+		}
+		downstream[next], id = true, next
+	}
+	if !downstream["wb_river_07"] || !downstream["wb_river_05"] {
+		t.Fatalf("downstream of wb_river_08: %v", downstream)
+	}
 	breach(t, s, LiquidSystem{})
 
 	var (
@@ -357,7 +375,7 @@ func TestBreachOpensAWaterfall(t *testing.T) {
 				if b.ID == "wb_lake" || b.ID == "wb_river_11" || b.ID == "wb_river_08" {
 					continue
 				}
-				if got := bodyOf(t, s, b.ID); got.LevelMm != b.LevelMm {
+				if got := bodyOf(t, s, b.ID); got.LevelMm != b.LevelMm && !(downstream[b.ID] && got.LevelMm > b.LevelMm) {
 					t.Fatalf("step %d: %s at %d mm before the cut", step, b.ID, got.LevelMm)
 				}
 			}
