@@ -631,9 +631,14 @@ two remaining gate climates:
 | 20261219 | 0.00% | 0.00% | 0 | 787 | 9,690 | 1,500 |
 | 20261220 | 0.00% | 0.00% | 0 | 783 | 9,346 | 2,093 |
 
-Pines on 20261219 stand well below the other four climates (2,066–2,180).
-A base screen on 20261219 and 20261220 is running to tell the climate
-from the change.
+Pines on 20261219 stand well below the other four climates (2,066–2,180),
+and the base variant there ends lower still, so the climate holds them
+down, not the change. The base variant on the same climates, day 180:
+
+| Climate | Base year 3 flooded, max | Base beds >15 days, whole run | Water in finite bodies (m³) | Perennials | Pines |
+| - | - | - | - | - | - |
+| 20261219 | 2.28% | 3,140 | 891 | 9,559 (both changes 9,690) | 1,441 (both changes 1,500) |
+| 20261220 | 2.43% | 4,153 | 905 | 9,199 (both changes 9,346) | 2,133 (both changes 2,093) |
 
 **The W2.1 seasons gate** under the same scratch binary
 (`vegetation -case seasons`, then `verify-seasons`) on 20261207, 20261208
