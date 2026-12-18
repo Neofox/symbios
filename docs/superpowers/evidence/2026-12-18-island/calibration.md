@@ -383,8 +383,12 @@ year 3 peaks at 0.99%. Baseflow ×100 + rain ×0.75 fails both parts of item
 - Every one of the 13 sheets lies against a step up one block high, along
   the foot of a terrace riser. Its other edges are level dry ground; none
   touches lower ground or water.
-- They are not new. 152 of the 162 window beds were also flooded for more
-  than 15 days in the base variant, 131 of them inside the window.
+- The same beds, not the same sheets. 152 of the 162 window beds were
+  also flooded for more than 15 days in the base variant, 131 of them
+  inside the window. But at the base variant's worst dump (day 123), 145
+  of the 162 lay under 12 sheets that touched a step down and were held by
+  the spill head, and 17 were dry. The sheet drain empties those sheets;
+  under it, a sheet with no lip floods the same beds.
 - Six sheets (70 window beds) lie in the quarry tiles, on gravel, stone and
   forest floor. The rest lie on forest floor and path at y 25 (one sheet,
   23 beds), and on grass and clay at y 18–23.
@@ -452,11 +456,20 @@ beds at the day-105 dump):
 - Seepage lands on only one of them: the patches' seep outlets lie
   elsewhere. Two sheets stand on quarry stone with no ground beneath.
 
-**Why a sheet stays.** In the kernel's runoff routing, film on a terrace
-moves to the lowest receiver beside that terrace. At the foot of a riser
-that is the lower flat's bed, or the sheet standing on it. Film routed to
-a bare bed is routed again and reaches the lower flat's step down. Film
-routed into a sheet joins the body and is never routed again. A sheet
-spreads only where it keeps 125 mm in each cell, so a sheet fed less than
-it evaporates never reaches the step down 2–8 columns away. How the first
-sheet on each flat forms is being traced.
+**Why a sheet stays: a hypothesis, being traced.** The code allows two
+ways for a lipless sheet to form at a riser's foot, and the sheets' shape
+cannot tell them apart:
+- **Runoff.** Film on a terrace moves to the lowest receiver beside it: at
+  the foot of a riser, the lower flat's bed or a sheet standing on it.
+  Film routed to a bare bed is routed again and reaches the lower flat's
+  step down (`moveFilm`). Film routed into a sheet joins the body and is
+  never routed again.
+- **A pour landing.** A lip's pour onto dry ground forms a new body at the
+  landing cell from any share, with no minimum-depth test (the liquid
+  pass's pour, I8). Under the sheet drain a terrace's sheet pours off its
+  lip and can land at the foot of the riser below.
+
+Either way, a sheet spreads only where it keeps 125 mm in each cell, so it
+reaches the step down 2–8 columns away only if enough water arrives.
+Neither the feed nor evaporation has been measured. A scratch trace tags
+each formed body's origin (film promotion, pour landing or split).
