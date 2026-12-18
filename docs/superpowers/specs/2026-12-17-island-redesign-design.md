@@ -305,13 +305,40 @@ Groundwater's only real outlet is seepage back onto each patch's lowest bed (abo
 - Both laws are shared with `seasonlab`, so the W2.1 seasons gate (`verify-seasons`, five gate seeds, held-out 20261231 once) must still pass all ten criteria under them. So must the island gate.
 - Calibration uses the island season probe with the gate's film-inclusive flood measure, imported from the spike.
 
+## Sheet drain (added 18 Dec, after calibration)
+
+**What calibration showed.** No setting of baseflow, transpiration or rain screened on climate 20261211 meets item 7's 15-day rule. Even every lever at its strongest leaves 448 beds flooded too long ([calibration](../evidence/2026-12-18-island/calibration.md)).
+- Almost every long flood is a sheet one layer deep, 125–130 mm, held at a terrace edge.
+- Its spill level is its lip's layer bottom plus the 125 mm spill head. That equals the minimum depth, so the sheet can never pour.
+- Sheets form in the wet autumn and stand through the frozen spell, which lasts about 20 days.
+
+**Decided by Jérôme (18 Dec): option A.** Sheets on the land pour off their lip, under liquids law 9 → 10.
+
+The scope is Claude's call, recorded as a ruling with its cost if wrong:
+- **The rule.** A land sheet is a finite body whose cells all lie in one layer, every one of them air at the opening.
+  - A land sheet's spill head is 0: it pours everything above its lowest counted lip's layer bottom.
+  - Every other body keeps its liquid's `spillHeadMm`: the sea, springs, installed pools and streams, pools deeper than one layer, and water in cells dug out of the ground.
+- **Origin of the cells, not of the body's ID.** A part split off an installed body, or a refilled stream segment, sits in cells that were water at the opening, so it keeps its head. The screened prototype used formed IDs instead.
+- **All or nothing.** One opening-water or dug cell keeps the whole body at 125 mm. Cost if wrong: such mixed sheets stay pinned.
+- **Frozen sheets.** A frozen pool's water keeps flowing beneath its ice (law 9), so a frozen land sheet with a lip pours too.
+- **No new state.** The class is derived from the cells and the opening on every use. The checkpoint and the contract shapes are unchanged.
+- **What changes outside the kernel.** The manifest's `spillHeadMm ≥ minDepthMm` stays for every other body. Its description and the README's flow rules gain the land sheet. The viewer's fall drawing, which waits for a pool to rise a spill head above its lip, must learn the rule.
+
+**Not sufficient alone.** On 20261211 the prototype leaves at least 162 beds flooded longer than 15 days.
+- They lie in 13 sheets on flats at the foot of terrace risers, out of reach of any lip.
+- 152 of them already flooded that long without the sheet drain.
+
+Before any gate candidate is spent, scratch screens decide what clears them:
+- the sheet drain with baseflow ×100 on 20261211;
+- the sheet drain on 20261207 and 20261208.
+
 **Gate wording questions for Jérôme** (unchanged until he rules):
 - Item 3's "living plants at the end of days 59, 119 and 179" fails every annual and the mushroom, which overwinter as seed. Proposed: apply it to perennials only.
 - Item 8's per-body level fails when stream segment bodies merge or dry. Proposed: judge named bodies (pond, lake, sea) only.
 
 ## Versions
 
-New island data needs a fresh store: a new bundle, schedule data and export. The two water laws bump the soil law (5 → 6) and the vegetation law (4 → 5).
+New island data needs a fresh store: a new bundle, schedule data and export. The two water laws bump the soil law (5 → 6) and the vegetation law (4 → 5); the sheet drain bumps the liquids law (9 → 10).
 
 ## Acceptance
 
