@@ -621,3 +621,22 @@ all three climates: law 10 alone through sheets on flats (118–141 window
 beds), the router fix alone through sheets at a drop (82–141). Together
 they pass on all three. Both are needed.
 
+## Both changes on the other gate climates, and the seasons gate
+
+Law 10 with the router fix (`s3`), scratch screens of 180 days on the
+two remaining gate climates:
+
+| Climate | Year 2 flooded, max | Year 3 flooded, max | Beds >15 days, whole run | Water in finite bodies, day 180 (m³) | Perennials | Pines |
+| - | - | - | - | - | - | - |
+| 20261219 | 0.00% | 0.00% | 0 | 787 | 9,690 | 1,500 |
+| 20261220 | 0.00% | 0.00% | 0 | 783 | 9,346 | 2,093 |
+
+Pines on 20261219 stand well below the other four climates (2,066–2,180).
+A base screen on 20261219 and 20261220 is running to tell the climate
+from the change.
+
+**The W2.1 seasons gate** under the same scratch binary
+(`vegetation -case seasons`, then `verify-seasons`) on 20261207, 20261208
+and 20261211: record and verify exit 0, 180 days replayed and matched,
+10 of 10 criteria on each.
+
