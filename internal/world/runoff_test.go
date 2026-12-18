@@ -753,3 +753,97 @@ func TestRunoffChoosesLowerSurface(t *testing.T) {
 		})
 	}
 }
+
+// Stepped stone terraces along x: an upper terrace at y 3 with a
+// one-column hollow at y 2, a one-block riser down to a lower terrace at
+// y 2, and a two-column pit at y 0 beyond the lower terrace's step.
+// Every other column stands at y 5.
+type riserCut struct{ hollow, upper, foot, lower, pit, pit2 Cell }
+
+func riserLayout(t *testing.T) (*State, riserCut) {
+	t.Helper()
+	const z = 4
+	m, cat := liquidTestInputs(t, 32, 32, 16, bt.Rules(32, 32, 16).Materials)
+	template, _ := fieldTestInputs(t)
+	m.Climate, m.Soil = template.Climate, template.Soil
+	m.Soil.GroundwaterInitialFillPermille = 0
+	c := riserCut{Cell{5, 2, z}, Cell{6, 3, z}, Cell{7, 2, z}, Cell{8, 2, z}, Cell{11, 0, z}, Cell{12, 0, z}}
+	s := liquidTestState(t, m, cat, func(x, y, b int) uint16 {
+		height := 5
+		if b == z {
+			switch {
+			case x == 4 || x == 6:
+				height = 3
+			case x == 5 || x >= 7 && x <= 10:
+				height = 2
+			case x == 11 || x == 12:
+				height = 0
+			}
+		}
+		if y <= height {
+			return bt.Stone
+		}
+		return air
+	}, nil)
+	for i := range s.weather.Regions {
+		s.weather.Regions[i].HumidityPermille = 1000
+	}
+	return s, c
+}
+
+// The column at a riser's foot can hold a full layer of film when the
+// walk above takes it in, because the upper terrace's runoff lands there
+// faster than its own walk routes it on. That layer is not a pool, so the
+// walk above must not offer it to the liquid writer: the column's own
+// walk drains it to its own terrace's step. A real hollow in the
+// upper terrace, as full and taken in the same way, keeps its pool.
+func TestRunoffRiserFootDrains(t *testing.T) {
+	s, c := riserLayout(t)
+	for _, b := range []bedBalance{{Bed: c.upper, FilmML: 50000}, {Bed: c.hollow, FilmML: 125000}, {Bed: c.foot, FilmML: 125000}} {
+		p := terrainPatch(t, s, b.Bed)
+		p.Beds = creditFilm(p.Beds, b)
+		s.fields.setActive(p.Key, true)
+		s.fields.AdmittedRainML += b.FilmML
+	}
+	requireSoilStep(t, s.exchangeSoil(300000))
+	if s.fields.Surface.Seeds[0] != c.upper {
+		t.Fatalf("seeds %v, want the upper terrace first", s.fields.Surface.Seeds)
+	}
+	bindTestKernel(t, s, LiquidSystem{}, ActionSystem{})
+	// Every partial walk saves and restores.
+	for s.fields.Surface.Cursor == 0 {
+		if s.routeSurface(1) == 0 {
+			t.Fatal("surface work ended inside the walk above")
+		}
+		requireRestores(t, s, "inside the walk above")
+	}
+	for _, o := range s.fields.Pools {
+		if o.Bed == c.foot {
+			t.Fatalf("the walk above offered the riser's foot as a pool: %+v", s.fields.Pools)
+		}
+	}
+	// The foot is queued twice: its first seed and the walk above's
+	// hand-off. A checkpoint carries both.
+	if n := len(slices.DeleteFunc(slices.Clone(s.fields.Surface.Seeds[s.fields.Surface.Cursor:]), func(b Cell) bool { return b != c.foot })); n != 2 {
+		t.Fatalf("foot queued %d times, want 2: %v", n, s.fields.Surface.Seeds)
+	}
+	restored := requireRestores(t, s, "after the walk above")
+	for _, w := range []*State{s, restored} {
+		fieldWaterStep(t, w, LiquidSystem{})
+		for runoffFinish(t, w, 1) > 0 {
+			fieldWaterStep(t, w, LiquidSystem{})
+		}
+		if w.at(Cell{c.foot.X, c.foot.Y + 1, c.foot.Z}) == w.bundle.fields.water || runoffFilm(t, w, c.foot) != 0 || runoffFilm(t, w, c.lower) != 0 {
+			t.Fatalf("the riser's foot kept water: film %d mL, lower %d mL", runoffFilm(t, w, c.foot), runoffFilm(t, w, c.lower))
+		}
+		if w.at(Cell{c.hollow.X, c.hollow.Y + 1, c.hollow.Z}) != w.bundle.fields.water || w.at(Cell{c.pit.X, c.pit.Y + 1, c.pit.Z}) != w.bundle.fields.water {
+			t.Fatal("the hollow or the pit has no pool")
+		}
+		if b := w.WaterBudget(); b.FilmML+b.FieldInML-b.FieldOutML != b.AdmittedRainML {
+			t.Fatalf("water lost: %+v", b)
+		}
+	}
+	if mustHash(t, restored) != mustHash(t, s) {
+		t.Fatal("riser walk diverged after restore")
+	}
+}

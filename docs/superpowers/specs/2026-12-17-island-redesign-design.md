@@ -328,17 +328,27 @@ The scope is Claude's call, recorded as a ruling with its cost if wrong:
 - They lie in 13 sheets on flats at the foot of terrace risers, out of reach of any lip.
 - 152 of them already flooded that long without the sheet drain.
 
-Before any gate candidate is spent, scratch screens decide what clears them:
-- the sheet drain with baseflow ×100 on 20261211;
-- the sheet drain on 20261207 and 20261208.
+Scratch screens found what clears them ([calibration](../evidence/2026-12-18-island/calibration.md)): baseflow ×100 does not, and the cause is the runoff router.
 
 **Gate wording questions for Jérôme** (unchanged until he rules):
 - Item 3's "living plants at the end of days 59, 119 and 179" fails every annual and the mushroom, which overwinter as seed. Proposed: apply it to perennials only.
 - Item 8's per-body level fails when stream segment bodies merge or dry. Proposed: judge named bodies (pond, lake, sea) only.
 
+## Router fix (added 19 Dec)
+
+**What the screens showed.** The flats' sheets begin as film. A runoff walk with an outlet takes in a lower column already holding a full layer of film, such as the first bed below a terrace riser, which catches the upper terrace's runoff faster than its own walk routes it on. The walk leaves that column its layer, and `finishFilm` offers the layer to the liquid writer as a pool. The pool spreads along the riser's foot as a sheet with no lip in reach.
+
+**Decided by Jérôme (19 Dec): adopt the fix, with the sheet drain.** Each fails item 7's 15-day rule alone on 20261207, 20261208 and 20261211. Together they pass on all five gate climates in scratch screens, and the W2.1 seasons gate passes under them on three.
+
+The scope is Claude's call, recorded as a ruling with its cost if wrong:
+- **The rule.** When a walk with an outlet finishes a column below its contour that holds film, the column keeps its film, offers no pool, and is queued for its own walk. That walk drains it to its own outlet or, in a real hollow, offers the pool.
+- **An offer the column already holds** (a real hollow's, made by its own walk) keeps its amount and age. Cost if wrong: a stale offer waits one more walk.
+- **A column can be queued twice** (its first seed and the hand-off). The second turn finds it not routing and skips it. The checkpoint carries both.
+- **No new state, no new version.** The fix stays in soil law 6, which began on this branch and has not been released; nothing recorded under it is committed. Cost if wrong: a store saved under the branch's earlier soil 6 would replay differently, and such stores are not supported (current-only).
+
 ## Versions
 
-New island data needs a fresh store: a new bundle, schedule data and export. The two water laws bump the soil law (5 → 6) and the vegetation law (4 → 5); the sheet drain bumps the liquids law (9 → 10).
+New island data needs a fresh store: a new bundle, schedule data and export. The two water laws bump the soil law (5 → 6) and the vegetation law (4 → 5); the sheet drain bumps the liquids law (9 → 10); the router fix stays in soil law 6.
 
 ## Acceptance
 

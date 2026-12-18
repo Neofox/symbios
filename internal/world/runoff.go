@@ -404,6 +404,17 @@ func (s *State) finishFilm(bed Cell, w *surfaceWalk) {
 		// contour. readyPool delays it without resetting its age.
 		return
 	}
+	if ml > 0 && w != nil && w.Outlet != nil && bed.Y < w.Level {
+		// A lower column that was full when this walk took it in, such
+		// as the foot of a riser, keeps its layer as film, not a pool.
+		// Its own walk decides from its own contour: it drains to its
+		// own outlet, or offers the pool if it is a real hollow. An
+		// offer it already holds keeps its amount and age.
+		j, _ := slices.BinarySearchFunc(f.Patches[i].Beds, bed, compareBalance)
+		f.editPatch(i).Beds[j].Routing = true
+		f.Surface.Seeds = append(f.Surface.Seeds, bed)
+		return
+	}
 	if ml > 0 || len(f.Pools) > 0 {
 		s.queuePool(bed, ml)
 	}
