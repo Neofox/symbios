@@ -419,3 +419,44 @@ measurement for Jérôme, not a proposal to loosen it.
   - excluding frozen days leaves at least 3 failing beds;
   - the sheet drain combined with a calibration lever has not been run.
 - All of this is Jérôme's to decide before any gate candidate is spent.
+
+## The sheet drain with baseflow ×100, and what holds the flats
+
+Jérôme chose option A on 18 December: the sheet drain becomes liquids law
+10, and scratch screens come before choosing what clears the flats. This
+screen is the prototype (`s0`, formed IDs) with baseflow ×100, on climate
+20261211, 180 days, from `62aa665` (scratch tree, not committed).
+
+| Variant | Year 2 flooded, mean / max | Year 3 flooded, mean / max | Beds >15 days, whole run (on stone) | Beds >15 days in days 60–180 (at least) | Sheets holding them (worst dump) |
+| - | - | - | - | - | - |
+| sheet drain | 0.08% / 0.20% | 0.08% / 0.21% | 236 (40) | 162 | 13 on flats, 117 beds (day 164) |
+| sheet drain + baseflow ×100 | 0.07% / 0.22% | 0.08% / 0.21% | 167 (29) | 104 | 13 on flats, 80 beds (day 105) |
+
+**Baseflow ×100 does not clear the flats.** It removes 58 of the 162
+window beds and leaves 104. Baseflow to bodies rises from 0.5% to 1.4% of
+rain and to the sea from 0.2% to 0.7–0.8%; groundwater in year 3 against
+year 2 moves as without it (−2.2%, −3.1%, −2.1%, +0.1% by region).
+
+**What the remaining sheets are** (the 15 formed bodies holding window
+beds at the day-105 dump):
+- One layer deep, 125–155 mm (two single cells at 176 and 244 mm), 1 to 34
+  cells.
+- Each touches higher ground on 1 to 17 of its edge faces, the foot of a
+  terrace riser, and level dry ground on the rest. None touches lower
+  ground or water, so none has a lip.
+- The flat's nearest step down or opening water is 2 to 8 columns away
+  along the same level.
+- The ground beneath is saturated: soil zones at 997–1000‰ and groundwater
+  at 992–999‰ of capacity under 12 of them, with the patch's head 23–599 mm
+  above the bed top. Rain on them and on the riser above cannot soak in.
+- Seepage lands on only one of them: the patches' seep outlets lie
+  elsewhere. Two sheets stand on quarry stone with no ground beneath.
+
+**Why a sheet stays.** In the kernel's runoff routing, film on a terrace
+moves to the lowest receiver beside that terrace. At the foot of a riser
+that is the lower flat's bed, or the sheet standing on it. Film routed to
+a bare bed is routed again and reaches the lower flat's step down. Film
+routed into a sheet joins the body and is never routed again. A sheet
+spreads only where it keeps 125 mm in each cell, so a sheet fed less than
+it evaporates never reaches the step down 2–8 columns away. How the first
+sheet on each flat forms is being traced.
