@@ -302,3 +302,78 @@ committed).
 (down to one half) passes item 7's 15-day rule. The long runs are sheets
 pinned at their spill level through the frozen spell. This goes to Jérôme
 before any gate candidate is spent (see the decision note in the ledger).
+
+## Three more screens: levers combined, and a sheet-drain prototype
+
+Same climate (20261211), same 180 days, same scratch-tree method, from
+`62aa665`. None of these trees is committed.
+- **Baseflow ×100 + rain ×0.75**: a calibration that could be adopted.
+- **Baseflow ×100 + transpiration ×10 + rain ×0.5**: every lever at its
+  strongest screened value, as a bound.
+- **Sheet drain (prototype law change)**: a formed body in a single layer
+  pours everything above its lowest lip's layer bottom. Its spill head is
+  0 instead of 125 mm, in both `spillLevel` and the pass's pour share.
+  Every other body, installed or deeper than one layer, keeps the 125 mm
+  head. Rain is unchanged.
+
+| Variant | Year 2 flooded, mean / max | Year 3 flooded, mean / max | Beds >15 days, whole run (on stone) | Beds >15 days in days 60–180 (at least) | Sheets holding them: at a lip / on a flat |
+| - | - | - | - | - | - |
+| base | 1.15% / 1.80% | 1.69% / 2.62% | 3,729 (341) | 3,492 | 98 / 1 |
+| rain ×0.5 | 0.34% / 0.49% | 0.41% / 0.62% | 1,003 (196) | 965 | 32 / 2 |
+| baseflow ×100 + rain ×0.75 | 0.48% / 0.88% | 0.68% / 1.12% | 1,633 (211) | 1,334 | 55 / 1 |
+| all three levers | 0.18% / 0.37% | 0.28% / 0.99% | 733 (181) | 448 | 19 / 2 |
+| sheet drain, full rain | 0.08% / 0.20% | 0.08% / 0.21% | 236 (40) | 162 | 0 / 13 |
+
+The last column counts sheets at each variant's worst flood dump (day
+123, or day 164 for the sheet drain).
+
+**Calibration alone does not pass.** Even with every lever at its
+strongest, 448 beds stay flooded for more than 15 days in the window, and
+year 3 peaks at 0.99%. Baseflow ×100 + rain ×0.75 fails both parts of item
+7.
+
+**The sheet drain removes the pinned sheets.**
+- At full rain it cuts the window's long-flooded beds from 3,492 to 162
+  (−95%). Flooding never passes 0.21% of counted ground.
+- No remaining sheet sits at a lip. All 13 at its worst dump stand on a
+  flat, with nothing but level or higher ground around them. Every one of
+  their window beds is 0–11 columns from a step down.
+- The longest run is 39.5 days. 212 of the 236 long runs start in autumn
+  and stand through the frozen spell, as in the base variant.
+- Located on 16-column tiles: 81 window beds lie at y 28–31 in x 208–271,
+  z 80–159, on gravel and stone at the quarry. This uses a slightly wider
+  clip that counts 165. The rest are a few flats of forest floor, grass and
+  path at y 18–25.
+
+**What the sheet drain keeps.**
+- The named bodies. The same 29 (lake, pond, brooks, creeks, rills, rims,
+  river and inlet) appear in both runs' frozen-pool lists. The lists differ
+  only in when two bodies freeze: `wb_brook_05` in year 2 freezes only in
+  the base variant and `wb_creek_09` in year 3 only under the sheet drain.
+  That shows the bodies are there, not that their levels match; item 8
+  needs `verify-island`.
+- Water stored in finite bodies stays near the opening's 774 m³: 737–790
+  m³ through day 180. In the base variant it climbs to 925 m³ as sheets
+  accumulate.
+- Vegetation is as in the base variant. On day 179, pines number 2,151
+  against 2,147 and perennials 9,415 against 9,235. Rain ×0.5 leaves 570
+  pines, and all three levers together leave 404.
+- The run took 5,243 s wall time against 6,324 s for the base variant.
+
+**Not yet checked for the sheet drain.**
+- The prototype keys on formed IDs. A split part of an installed body (W6)
+  or a refilled stream segment in a single layer would also lose its head.
+  The real rule must decide those cases.
+- Not run on it: `verify-island`, the W2.1 recordings, the hydrology pins,
+  `make test`, or any other climate.
+- A liquids law change is liquids 9 → 10, with an ADR. The manifest
+  contract's `spillHeadMm ≥ minDepthMm` stays for installed bodies.
+
+**Conclusion.**
+- Item 7's 15-day rule fails on the spill rule for sheets, which
+  calibration does not reach.
+- The sheet drain fixes the pinned sheets at full rain without touching
+  the vegetation.
+- What remains is a handful of flat sheets, about half of them on the
+  quarry floor. Terrain can address these as island data.
+- Both are Jérôme's to decide before any gate candidate is spent.
