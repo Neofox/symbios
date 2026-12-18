@@ -473,3 +473,61 @@ Either way, a sheet spreads only where it keeps 125 mm in each cell, so it
 reaches the step down 2–8 columns away only if enough water arrives.
 Neither the feed nor evaporation has been measured. A scratch trace tags
 each formed body's origin (film promotion, pour landing or split).
+
+## The rule as built on three climates, and where the flats' sheets come from
+
+**Liquids law 10 as built** (`e8da50f`: a land sheet is a finite body
+in one layer of cells that were air at the opening). These are scratch
+screens of the same rule without the version bump, 180 days each:
+
+| Climate | Year 2 flooded, mean / max | Year 3 flooded, mean / max | Beds >15 days, whole run (on stone) | Beds >15 days in days 60–180 (at least) | Sheets holding them (worst dump) |
+| - | - | - | - | - | - |
+| 20261211 | 0.07% / 0.21% | 0.07% / 0.20% | 214 (33) | 141 | 11 on flats, 100 beds (day 105) |
+| 20261207 | 0.06% / 0.20% | 0.07% / 0.20% | 157 (21) | 118 | 8 on flats, 41 beds (day 156) |
+| 20261208 | 0.06% / 0.17% | 0.07% / 0.19% | 208 (25) | 120 | 8 on flats, 48 beds (day 45) |
+
+Base variants on the same climates: at least 3,492, 2,245 and 2,991 window
+beds, nearly all under sheets at a drop. On 20261211 the rule's results
+differ from the prototype's from day 2, by a litre or two of stored
+water.
+- The daily 1% limit holds on every climate; the 15-day rule fails on
+  every one, through lipless sheets on flats.
+- The W2.1 seasons gate under the rule (`record-seasons` and
+  `verify-seasons` on 20261207, 20261208 and 20261211): 10 of 10 criteria
+  on each.
+
+**Where the sheets come from.** A scratch copy tags every formed body
+with the call that made it: promotion of film, a pour landing on dry
+ground, or a split (20261211, 110 days).
+- Of 362 formed bodies seen at samples, 185 began as film and 170 as a
+  land sheet's pour landing. Pour-landed bodies are short-lived: 8 lived
+  more than 15 days, against 22 from film.
+- All 6 formed bodies holding long-flooded beds at the day-105 dump began
+  as film, between days 88 and 104.
+- A second scratch copy logs every runoff walk that leaves at least 32 L
+  of film on one bed (enough for a pool), island-wide for 45 days. All 784
+  such offers, and all 769 pools formed from film, came from one case: a
+  walk with an outlet that took in a lower bed, one layer below its
+  level, already holding a full layer of film (125 L). No pool formed
+  from a walk without an outlet.
+
+**The mechanism.** The runoff walk counts "an already-filled lower column"
+as part of the flat (`startSurface`). It leaves such a column its full
+layer of film, and `finishFilm` offers that film as a pool. On the
+island these columns are not hollows: they are the first bed of the
+terrace below a riser, which collects the upper terrace's runoff faster
+than its own walk routes it on.
+- Example: bed (226, 28, 92) in the quarry, below the riser of the
+  y 29 terrace. The walk at level 29 explores 153 beds and finds an outlet
+  beside it at (227, 28, 92), yet the bed keeps 125 L, which forms a pool
+  of 125 L. This repeated five times in 5 days.
+- The pool then spreads along the riser's foot, 125 mm deep where it can,
+  as a sheet with no lip. Its own terrace's step down, 2–6 columns away,
+  is never reached.
+
+This is the runoff router (the soil law's fields), not the sheet drain.
+A scratch fix is being screened: such a column keeps its film without a
+pool offer and is routed again by its own walk, which drains it to its
+own outlet or, in a real hollow, offers the pool itself. A real hollow's
+existing offer keeps its amount and age.
+
