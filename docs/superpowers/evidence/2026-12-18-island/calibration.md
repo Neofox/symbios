@@ -566,8 +566,42 @@ Against law 10 alone, on day 179:
   falls from 0.81 to 0.66 m³ by day 179 (20261211).
 - The run took 5,195 s against 5,830 s.
 
-**Not yet known.** Whether law 10 is still needed: the base variant's
-sheets held at a drop may come from the same router case. A screen of
-the router fix without law 10 is running. Not run on the fix: the W2.1
-recordings, `verify-island`, `make test` or the other two gate climates.
+**Not run on the fix:** the W2.1 recordings, `verify-island`, `make test`
+or the other two gate climates. Whether law 10 is still needed is the
+next section.
+
+## The router fix without law 10
+
+**The scratch fix alone** (`r`: the base variant, liquids law 9, plus the
+same change in `finishFilm`), 180 days each:
+
+| Climate | Year 2 flooded, max | Year 3 flooded, max | Beds >15 days, whole run (on stone) | Beds >15 days in days 60–180 (at least) | Sheets holding them (worst dump) |
+| - | - | - | - | - | - |
+| 20261211 | 0.17% | 0.23% | 82 (0) | 82 | 2 at a drop, 82 beds (day 122) |
+| 20261207 | 0.10% | 0.14% | 141 (0) | 141 | 2 at a drop, 141 beds (day 125) |
+| 20261208 | 0.03% | 0.10% | 141 (8) | 141 | 3 at a drop, 141 beds (day 124) |
+
+**Where they are.** On every climate two of the sheets lie on one sand
+terrace at y 16 (x 259–287, z 422–440), between two streams two blocks
+lower and above a third along z 444. On 20261208 a third sheet lies at
+y 22 (x 454–465, z 146–153, grass and stone, 40 beds). Each is a formed
+pool 125 mm deep with a step down at its edge: law 9's spill head holds
+it, and law 10 drains it (law 10 with the fix leaves none). This scratch
+copy tags no origins, so how these pools formed is not known.
+
+Against law 10 with the router fix, on the last sample (day 180):
+
+| Climate | Water in finite bodies (m³) | Soil, groundwater | Perennials | Pines |
+| - | - | - | - | - |
+| 20261211 | 790 against 783 | the same to 1 m³ | 9,447 against 9,394 | 2,190 against 2,180 |
+| 20261207 | 792 against 787 | the same to 1 m³ | 9,163 against 9,199 | 2,066 against 2,066 |
+| 20261208 | 788 against 783 | the same to 1 m³ | 8,953 against 8,886 | 2,193 against 2,161 |
+
+Runoff matches law 10 with the fix within 0.1%, baseflow to bodies
+within 0.5%.
+
+**What this answers.** Each change fails the 15-day rule on its own, on
+all three climates: law 10 alone through sheets on flats (118–141 window
+beds), the router fix alone through sheets at a drop (82–141). Together
+they pass on all three. Both are needed.
 
