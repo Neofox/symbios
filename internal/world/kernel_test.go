@@ -187,7 +187,7 @@ func TestKernelSchedule(t *testing.T) {
 	if got := (SoilSystem{}).Spec(); !reflect.DeepEqual(got, soil) {
 		t.Fatalf("soil spec %+v, want %+v", got, soil)
 	}
-	liquids := SystemSpec{Version: 9, After: []string{"rain", "soil"},
+	liquids := SystemSpec{Version: 10, After: []string{"rain", "soil"},
 		Reads:  []Facet{FacetBlocks, FacetLiquids, FacetLiquidInputs, FacetEntities, FacetFields, FacetWeather},
 		Writes: []Facet{FacetBlocks, FacetLiquids, FacetFields, FacetEntities},
 		Emits:  []string{"blocks_changed"}}

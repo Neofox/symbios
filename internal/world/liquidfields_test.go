@@ -30,7 +30,7 @@ func fieldWaterStep(t *testing.T, s *State, sys LiquidSystem) *contracts.BlocksC
 }
 
 func TestW3PoolLifecycle(t *testing.T) {
-	s := soilWorld(t, 0, 0, 0, false)
+	s := soilWorldIn(t, 0, 0, 0, false, true)
 	bed := Cell{1, 1, 1}
 	s.weather.Regions[0].HumidityPermille = 1000
 	s.admitRain(contracts.WeatherRegionNorthwest, 124)
@@ -216,8 +216,11 @@ func TestW3FullTableOvertop(t *testing.T) {
 	}
 }
 
+// The bed lies in a well (soilWorldIn), so its pool has no lip (liquids
+// law 10). The well's four walls rise to the ceiling: each top catches the
+// same rain as a film with no downhill edge, which evaporates on its own.
 func TestW3PoolDryAndRevive(t *testing.T) {
-	s := soilWorld(t, 0, 0, 0, false)
+	s := soilWorldIn(t, 0, 0, 0, false, true)
 	k, err := NewKernel(s, []System{RainSystem{}, SoilSystem{}, LiquidSystem{}})
 	if err != nil {
 		t.Fatal(err)
@@ -225,6 +228,7 @@ func TestW3PoolDryAndRevive(t *testing.T) {
 	// Isolate the kernel's real soil and liquid cadences under
 	// constant local heat, dry air and measured rain.
 	s.admitRain(contracts.WeatherRegionNorthwest, 129)
+	admitted := s.WaterBudget().AdmittedRainML
 	var formed contracts.WaterBodyID
 	sawFilm := false
 	for range 3000 * 2100 {
@@ -248,7 +252,7 @@ func TestW3PoolDryAndRevive(t *testing.T) {
 		if b.FiniteML > 0 && formed == "" {
 			formed = s.volume.Water()[0].ID
 		}
-		if b.FiniteML == 0 && b.FilmML > 0 && b.FilmML < 50 {
+		if film := runoffFilm(t, s, Cell{1, 1, 1}); b.FiniteML == 0 && film > 0 && film < 50 {
 			sawFilm = true
 		}
 		if b.StoredML == 0 {
@@ -256,7 +260,7 @@ func TestW3PoolDryAndRevive(t *testing.T) {
 		}
 	}
 	b := s.WaterBudget()
-	if formed == "" || !sawFilm || b.StoredML != 0 || b.OpenEvaporationML+b.FilmEvaporationML != 32250 || s.volume.Wet(1, 1, 1) || len(s.volume.Water()) > 0 {
+	if formed == "" || !sawFilm || b.StoredML != 0 || admitted != 5*32250 || b.OpenEvaporationML+b.FilmEvaporationML != admitted || s.volume.Wet(1, 1, 1) || len(s.volume.Water()) > 0 {
 		t.Fatalf("evaporation stopped at tick %d: %+v, formed %q, final film seen %t", s.Tick, b, formed, sawFilm)
 	}
 	s.admitRain(contracts.WeatherRegionNorthwest, 129)
@@ -272,7 +276,7 @@ func TestW3PoolDryAndRevive(t *testing.T) {
 			}
 		}
 	}
-	if len(s.volume.Water()) != 1 || s.volume.Water()[0].ID == formed || !s.volume.Wet(1, 1, 1) || s.WaterBudget().AdmittedRainML != 64500 {
+	if len(s.volume.Water()) != 1 || s.volume.Water()[0].ID == formed || !s.volume.Wet(1, 1, 1) || s.WaterBudget().AdmittedRainML != 2*admitted {
 		t.Fatal("failed to revive once with fresh identity")
 	}
 	requireLedger(t, s, 0)
@@ -652,7 +656,7 @@ func TestW3PoolExportPressure(t *testing.T) {
 }
 
 func TestW3PoolLocalRemainder(t *testing.T) {
-	s := soilWorld(t, 0, 0, 0, false)
+	s := soilWorldIn(t, 0, 0, 0, false, true)
 	bed := Cell{1, 1, 1}
 	s.weather.Regions[0].HumidityPermille = 1000
 	runoffPulse(t, s, bed, 32500)
@@ -665,7 +669,8 @@ func TestW3PoolLocalRemainder(t *testing.T) {
 	}
 	s.admitRain(contracts.WeatherRegionNorthwest, 2)
 	fieldWaterStep(t, s, LiquidSystem{})
-	if b := s.WaterBudget(); b.FiniteML != 33000 || b.FilmML != 0 || b.PendingML != 0 {
+	// The well's walls keep their own 500 mL films (soilWorldIn).
+	if b := s.WaterBudget(); b.FiniteML != 33000 || runoffFilm(t, s, bed) != 0 || b.FilmML != 4*500 || b.PendingML != 0 {
 		t.Fatalf("local film and rain did not combine: %+v", b)
 	}
 }

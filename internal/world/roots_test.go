@@ -73,6 +73,13 @@ func rootWorldWithReserve(t *testing.T, fill, nutrients, reserve int64, ids ...c
 // founders are bound, before the state is built.
 func rootWorldWith(t *testing.T, fill, nutrients, reserve int64, edit func(*contracts.WorldManifest), ids ...contracts.EntityID) *State {
 	t.Helper()
+	return rootWorldIn(t, fill, nutrients, reserve, edit, false, ids...)
+}
+
+// rootWorldIn is rootWorldWith with, when well is set, the walls of
+// soilWorldIn's well around the bed (1, 1, 1).
+func rootWorldIn(t *testing.T, fill, nutrients, reserve int64, edit func(*contracts.WorldManifest), well bool, ids ...contracts.EntityID) *State {
+	t.Helper()
 	m, cat := fieldTestInputs(t)
 	m.Soil.GroundwaterCapacityMm, m.Soil.GroundwaterInitialFillPermille = 0, 0
 	m.Soil.Profiles[0].InitialFillPermille = fill
@@ -109,6 +116,9 @@ func rootWorldWith(t *testing.T, fill, nutrients, reserve int64, edit func(*cont
 		p.X, p.Y, p.Z = p.X+moved.X-origin.X, p.Y+moved.Y-origin.Y, p.Z+moved.Z-origin.Z
 	}
 	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		if well && y >= 2 && wellWall(x, z, 1, 1) {
+			return bt.Stone
+		}
 		if x == 1 && y == 1 && z >= 1 && z <= len(ids) {
 			return bt.Dirt
 		}
@@ -399,8 +409,9 @@ func TestW3RootFloodClock(t *testing.T) {
 	}
 }
 
+// The bed lies in a well, so its pool has no lip (liquids law 10).
 func TestW3RootDryingBank(t *testing.T) {
-	s := rootWorld(t, 500, 500, rootID)
+	s := rootWorldIn(t, 500, 500, 2, nil, true, rootID)
 	s.admitRain(contracts.WeatherRegionNorthwest, 128)
 	requireSoilStep(t, s.exchangeSoil(300000))
 	fieldWaterStep(t, s, LiquidSystem{})

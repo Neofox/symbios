@@ -11,6 +11,21 @@ import (
 
 func soilWorld(t *testing.T, fill, infiltration int64, poolWidth int, roof bool) *State {
 	t.Helper()
+	return soilWorldIn(t, fill, infiltration, poolWidth, roof, false)
+}
+
+// wellWall reports whether (x, z) is one of the four columns beside the bed
+// column (bx, bz). With well, a test world fills them with stone from the
+// layer above the bed to the volume's ceiling: a pool on the bed then has
+// no lip and stands (liquids law 10), and the walls, solid to the ceiling,
+// carry no surface for rain.
+func wellWall(x, z, bx, bz int) bool {
+	dx, dz := x-bx, z-bz
+	return dx*dx+dz*dz == 1
+}
+
+func soilWorldIn(t *testing.T, fill, infiltration int64, poolWidth int, roof, well bool) *State {
+	t.Helper()
 	m, cat := fieldTestInputs(t)
 	m.Soil.GroundwaterInitialFillPermille = 0
 	m.Soil.Profiles[0].InitialFillPermille = fill
@@ -21,6 +36,9 @@ func soilWorld(t *testing.T, fill, infiltration int64, poolWidth int, roof bool)
 		bodies = append(bodies, pool("wb_test", Cell{1, 2, 1}, nil, []int32{0, 0, int32(poolWidth)}, 1000+4/int64(poolWidth)))
 	}
 	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		if well && y >= 2 && wellWall(x, z, 1, 1) {
+			return bt.Stone
+		}
 		if z != 1 || x < 1 || x > max(1, poolWidth) {
 			return air
 		}
