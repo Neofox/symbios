@@ -562,8 +562,11 @@ Against law 10 alone, on day 179:
   The frozen named bodies are the same list.
 - Formed bodies: by day 179 the newest ID is `wb_f000110`, against
   `wb_f009330` for law 10 alone, so about 85 times fewer bodies form.
-- Gross runoff moved by the router rises about 4%; baseflow to bodies
-  falls from 0.81 to 0.66 m³ by day 179 (20261211).
+- Gross runoff moved by the router rises about 4%. Baseflow to bodies,
+  summed over the run to day 180, falls from 810 to 664 m³ on 20261211
+  (18%), from 774 to 741 m³ on 20261207 (4%) and from 811 to 667 m³ on
+  20261208 (18%). (An earlier version of this line gave 0.81 and 0.66 m³:
+  a unit slip.)
 - The run took 5,195 s against 5,830 s.
 
 **Not run on the fix:** the W2.1 recordings, `verify-island`, `make test`
@@ -582,8 +585,9 @@ same change in `finishFilm`), 180 days each:
 | 20261208 | 0.03% | 0.10% | 141 (8) | 141 | 3 at a drop, 141 beds (day 124) |
 
 **Where they are.** On every climate two of the sheets lie on one sand
-terrace at y 16 (x 259–287, z 422–440), between two streams two blocks
-lower and above a third along z 444. On 20261208 a third sheet lies at
+terrace at y 16 (their beds fall within x 259–287, z 422–440 on all
+three), between two streams two blocks lower and above a third along
+z 444. On 20261208 a third sheet lies at
 y 22 (x 454–465, z 146–153, grass and stone, 40 beds). Each is a formed
 pool 125 mm deep with a step down at its edge: law 9's spill head holds
 it, and law 10 drains it (law 10 with the fix leaves none). This scratch
@@ -599,6 +603,18 @@ Against law 10 with the router fix, on the last sample (day 180):
 
 Runoff matches law 10 with the fix within 0.1%, baseflow to bodies
 within 0.5%.
+
+Law 10 with the router fix against the base variant (law 9, no fix), on
+the last sample (day 180):
+
+| Climate | Water in finite bodies (m³, opening 774) | Baseflow to bodies, run total (m³) | Perennials | Pines |
+| - | - | - | - | - |
+| 20261211 | 783 against 906 | 664 against 847 | 9,394 against 9,233 | 2,180 against 2,146 |
+| 20261207 | 787 against 875 | 741 against 819 | 9,199 against 9,214 | 2,066 against 2,167 |
+| 20261208 | 783 against 907 | 667 against 856 | 8,886 against 8,932 | 2,161 against 2,263 |
+
+Soil and groundwater stay within 0.2% of the base variant. Pines fall
+about 5% on 20261207 and 20261208 and rise 2% on 20261211.
 
 **What this answers.** Each change fails the 15-day rule on its own, on
 all three climates: law 10 alone through sheets on flats (118–141 window
