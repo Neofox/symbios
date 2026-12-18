@@ -23,8 +23,8 @@ stands on a soil bed with a root zone.
 
 So 672 pool contacts are as shallow as a rain sheet at the minimum
 depth. Depth and floor cannot tell a shallow channel from a sheet on the
-step below a riser. Only the body's origin can. That is why formed bodies
-(`wb_f…`) receive no baseflow (ruling below).
+step below a riser. What separates them is where the water rests: a sheet
+rests on ground that was dry at the opening (ruling below).
 
 **Banks above the waterline get nothing.** Scanning down beside each
 permeable bed finds water at 3,898 faces. 2,142 of them are the seepage
@@ -44,19 +44,261 @@ island is not settled by reading. The first island probe on 20261208
 should compare groundwater-to-body plus groundwater-to-sea with candidate
 1's seepage onto land, about 3,800 m³ a year.
 
-## Rulings in Task 3a (Claude's call)
+## Rulings in Task 3a (Claude's call, revised after review)
 
-- **Formed bodies receive no baseflow.** A body the liquid step formed
-  (`wb_f…`: a pour of film from rain on land, or a split part) takes no
-  baseflow. This keeps the spec's "baseflow must never feed a flood" for
-  a sheet on the step below a riser, which touches the riser's beds
-  exactly as a 125 mm channel touches its bank. The merge rule already
-  ranks authored bodies above formed ones (W5), so an authored stream
-  keeps its ID and its baseflow when it absorbs a formed part.
-  `TestBaseflowSkipsFormedAndFrozenPools`.
-- **Frozen pools receive no baseflow.** Their waterline is ice. Same
-  test.
+- **A body that stands on land receives no baseflow** through any face.
+  Standing on land means having a cell that was air at the opening and
+  rests on a solid cell. A channel widened or deepened into cells dug
+  out of its wall is still incised and receives (fixed in `62aa665`;
+  before, digging beside a stream cut off its baseflow). This keeps the spec's "baseflow must never
+  feed a flood": a sheet on the step below a riser touches the riser's
+  beds exactly as a 125 mm channel touches its bank, and a pond spilled
+  over its banks keeps touching higher banks below their tops. A lake
+  risen inside its banks rests its new cells on its own water and still
+  receives. `TestBaseflowNeverFeedsWaterOnLand`.
+  - The first version excluded formed bodies (`wb_f…`) by name instead.
+    The opus review of b11e288 and 5dca1c0 showed two gaps. An authored
+    pond spilled onto flats still received. A stream segment that dried
+    or split came back under a formed ID and lost its baseflow for good.
+    The body's name now plays no part. `TestBaseflowFollowsTheOpeningWater`.
+  - Requiring each face to touch a cell that was water at the opening
+    was tried and dropped. A lake that rises a layer drowns its old faces
+    and touches new cells, so it would receive nothing exactly when
+    groundwater is highest.
+- **Frozen pools receive no baseflow.** Their waterline is ice.
+  `TestBaseflowFollowsTheOpeningWater`.
 - **A sea lying on a bed receives nothing,** as a sheet does. Law 5's
   coastal release checked all six faces of a bed. Law 6 checks side faces
   only, with the level below the bed's top. `TestW3GroundwaterStackedBeds`
   ("sea over upper bed") and `TestBaseflowToTheSea`.
+
+## Rulings in Task 3b (Claude's call)
+
+- **Where transpiration is drawn.** In the soil step's root allocation,
+  beside growth uptake (ADR 0016's single writer of root draws), after every
+  growth grant in the zone. The soil law stays 6. The plant rule is
+  vegetation law 5.
+- **Demand.** `transpirationRate` mL a day per canopy cell, where the cells
+  form the shading disc (dx² + dz² ≤ r², one cell at radius 0). It is
+  scaled by warmth and by the plant's effective light. Warmth uses the
+  region's air: none at 0 °C, full at 25 °C. Light is the light growth
+  uses, after crowns above. The fractional part carries per plant.
+- **Who draws none:** dormant plants (a bare deciduous plant is always
+  dormant), withered or unsupported plants, light-independent species
+  (fungi have no leaves), and any plant whose zone is frozen.
+- **The stop and the order.** Per zone, transpiration shares only the
+  water above the zone's stop. The stop is 400‰, raised to the highest
+  moisture minimum, over the seed and growing stages, of any plant rooted
+  in the zone (dormant or not) and of any seed lot lying on it. The draw
+  comes after the soil step's growth uptake and land evaporation. So any
+  step in which transpiration drew ends with the zone at or above its
+  stop. The next step's opening reading, which `limit` and the lots'
+  germination gate use, never finds a plant or a lot short because of
+  that draw. A mushroom, at 450‰, shares zones with trees. Unmet demand is
+  forfeited, not carried, as saturated uptake is.
+  - Growth uptake and evaporation may still take a zone lower in a later
+    step, as they did before. A drier zone then reaches a minimum sooner.
+    No sink that draws anything can avoid that, so the rule guarantees
+    only that the draw itself never takes a zone below a minimum.
+  - The first version drew in root allocation, before evaporation, and
+    counted plants only. The review showed the same step's evaporation
+    then taking a mushroom's zone to 426‰, and tree zones held at 400‰
+    keeping mushroom lots, which need 450‰, from germinating.
+- **The water leaves the world** through `transpirationMl`, an outflow
+  beside `uptakeMl`.
+
+`TestTranspirationKeepsEveryRootedPlantsMinimum` (plants and seed lots,
+whole soil steps with evaporation) and `TestTranspirationStopsOnFrozenGround`
+were added after the reviews. Each fails without its rule.
+
+## Method (Task 3c)
+
+`worldlab season-probe -case island-seasons -days 180` now writes, twice
+a day, the cumulative water budget in litres, the groundwater stock per
+region and the share of open beds under at least 125 mm of standing water
+(film included, the gate's measure). Each probe of 180 days takes about
+55 minutes. The probes run from a pinned tree (`git archive`) of the
+commit that built the binary, three gate climates per round. The W2.1
+seasons gate is recorded and verified on `seasonlab` alongside each
+round.
+
+The constants under calibration:
+- `baseflowRate`: mL per hour per seepage face per mm of head above the
+  receiving level.
+- `transpirationRate`: mL per canopy cell per day.
+- `transpirationStopPermille`.
+- A rain trim, only if those leave flooding failing.
+
+**Plausibility bound on transpiration.** A canopy cell is a 0.5 m block,
+0.25 m². 1,000 mL a day is 4 mm of water a day over the crown in full sun
+and warmth, near the top of what real canopies transpire. Before any run,
+the canopy cover bounds what transpiration can remove. The island has
+about 1,200 plants, most with crowns of 1–49 cells, which cover a small
+fraction of its about 39,500 m² of land. At full rate, every crown
+together removes roughly a few percent of the year's rain. The spec's 20–35%
+target needs either several times that rate or several times the cover.
+Round 1 measures it.
+
+## Rounds 1 and 2: three climates, 180 days
+
+Round 1 ran the laws of `5dca1c0` and round 2 those of `2607f61` (no
+baseflow onto land, transpiration after evaporation), both with the
+starting constants: `baseflowRate` 4, `transpirationRate` 1,000,
+`transpirationStopPermille` 400. Climates 20261207, 20261208, 20261211.
+Shares are of the year's rain and snow.
+
+| Round 1, year 2 | 20261207 | 20261208 | 20261211 |
+| - | - | - | - |
+| Rain and snow in | 35,073 m³ | 34,884 m³ | 39,004 m³ |
+| Transpiration | 1.5% | 1.5% | 1.4% |
+| Soil evaporation | 15.3% | 15.6% | 13.9% |
+| Baseflow to bodies and the sea | 0.9% | 0.9% | 0.8% |
+| Seepage onto land | 10.3% | 10.4% | 9.8% |
+| Flooded share, mean / max | 1.02% / 1.49% | 1.00% / 1.60% | 1.78% / 3.90% |
+| Year 3 flooded, mean / max | 1.18% / 1.75% | 1.51% / 2.33% | 11.98% / 23.98% |
+
+- **Transpiration** is about 1.5% in year 2 and 2.2% in year 3: 12–15%
+  of summer's rain, about 0.5% of autumn's, none in winter. The 20–35%
+  target is out of reach at a plausible rate, as the bound above
+  predicted.
+- **Baseflow** carries about 340 m³ a year. Seepage onto land stays at
+  3,600–3,840 m³, the same as candidate 1's 3,800. The spec's "seepage
+  well below today's" is not met.
+- **Groundwater** per region in year 3 is within −1% to +5% of year 2.
+  Island-wide it holds 54–75% of its capacity (about 13,300 m³ at
+  200 mm), so it does not ride the ceiling on average.
+- **Flooding fails on all three climates** (item 7: at most 1% on every
+  day of years 2 and 3). On 20261211 in year 3 the flooded share climbs
+  from 2% to 23% over days 123–131 (snowmelt and about 1,300 m³ of rain a
+  day) and holds at 24% from day 156 until the ground freezes. In summer
+  it falls below 1% within three days.
+- **The flooded beds are formed pools at their minimum depth.** Every
+  flooded body at the worst sample sits 125–129 mm deep, on grass,
+  forest floor, meadow, gravel, sand and marsh. On 20261211 one sheet
+  covers 9,864 beds of the plateau at y 28. Grass takes in 20 mm an hour
+  and gravel 90 mm, so the sheets persist because the ground beneath has
+  no room, not because it soaks slowly. Beds on stone (226–786 per
+  climate) cannot drain into the ground under either law.
+- **Round 2** changes little in years 1 and 2: baseflow to bodies rises
+  by about 15%, and 20261211's year-2 maximum falls from 3.90% to 1.80%.
+  Round 1's year-3 collapse on 20261211 is gone: its year 3 now averages
+  1.69% with a 2.62% maximum, so the laws of `5dca1c0` were feeding it.
+  Flooding still fails on all three climates in years 2 and 3 (year-3 mean
+  1.19%, 1.54%, 1.69%; maximum 1.77%, 2.37%, 2.62%). Regional groundwater
+  in year 3 is within −3% to +5% of year 2.
+
+## Screen: one climate, seven variants, 180 days
+
+The screen ran on 20261211 (the wettest of the three) from `62aa665`.
+That commit adds the groundwater under each flooded bed to the flood dump:
+zone fill, groundwater fill, head above the bed's top, whether and where
+the patch seeps, and seepage faces.
+
+Each variant is a scratch tree that changes one line and is never
+committed:
+- `baseflowRate` ×10 and ×100;
+- lateral groundwater conductance ×10;
+- `transpirationRate` ×10 (to measure, not to adopt);
+- rain ×0.75 and ×0.5 at admission.
+
+A rain trim is a rain-law and contract change, not island data. Rain is
+`min(humidity−735, cloud−610)/6` whole mm an hour, with no precipitation
+factor.
+
+| Variant | Year 2 flooded, mean / max | Year 3 flooded, mean / max | Beds flooded >15 days (on stone) | Transpiration, yr 3 | Baseflow, yr 3 | Groundwater yr 3 vs yr 2 |
+| - | - | - | - | - | - | - |
+| base | 1.15% / 1.80% | 1.69% / 2.62% | 3,729 (341) | 2.0% | 1.0% | −3.0% to +0.3% |
+| baseflow ×10 | 0.85% / 1.40% | 1.12% / 1.93% | 2,549 (314) | 2.0% | 2.7% | −3.1% to +0.1% |
+| baseflow ×100 | 0.78% / 1.19% | 0.95% / 1.75% | 2,345 (333) | 2.0% | 3.4% | −3.1% to +0.1% |
+| lateral ×10 | 1.27% / 1.91% | 1.66% / 4.04% | 3,710 (239) | 1.9% | 1.8% | −1.6% to +1.4% |
+| transpiration ×10 | 0.85% / 1.59% | 1.03% / 3.94% | 2,406 (245) | 7.7% | 1.0% | −3.9% to −1.1% |
+| rain ×0.75 | 1.02% / 1.55% | 0.97% / 1.40% | 2,755 (366) | 2.3% | 1.2% | −2.6% to +1.4% |
+| rain ×0.5 | 0.34% / 0.49% | 0.41% / 0.62% | 1,003 (196) | 2.5% | 1.3% | −2.7% to +4.6% |
+
+Item 7 needs at most 1% on every day of years 2 and 3 **and** no bed
+flooded for more than 15 days in a row.
+- Only rain ×0.5 meets the 1% limit.
+- No variant meets the 15-day rule.
+
+**Counted beds and window.** The probe counts the top support of every
+opening land column that drains to the sea without climbing. On this
+island, which has no traps, that is the gate's counted ground. Its long
+runs count from day 0, so year 1 is included. Clipping each bed's longest
+run to days 60–180 gives a lower bound for the gate's window:
+
+| | base | baseflow ×10 | ×100 | lateral ×10 | transpiration ×10 | rain ×0.75 | rain ×0.5 |
+| - | - | - | - | - | - | - | - |
+| Beds >15 days, whole run | 3,729 | 2,549 | 2,345 | 3,710 | 2,406 | 2,755 | 1,003 |
+| Beds >15 days in days 60–180 (at least) | 3,492 | 2,213 | 1,858 | 3,258 | 1,982 | 2,653 | 965 |
+
+The longest run is 177 days in the base variant and 139 days under rain
+×0.5. The probe's measure was imported from the spike and has not been
+cross-checked against `verify-island`.
+
+**What the persistent floods are.** At each variant's worst sample, every
+bed flooded for more than 15 days lies under a formed pool 125–130 mm
+deep. That is a single-layer sheet at the minimum depth. None is a deep
+hollow.
+- In the base variant these are 99 sheets of up to 198 beds.
+- They lie on the quarry floor (gravel and stone at y 28), coastal sand
+  and dunes at y 16–20, meadows, grass and forest floor.
+
+**Pinned at a lip, not ponded on a flat.** The opening heights classify
+each such sheet's edge (scratch test on the pinned tree, never
+committed).
+- In the base variant, 98 of the 99 sheets have a lower column or an
+  installed body beside their edge. Such a sheet stands at its spill level
+  and pours anything above it. Only one sheet, holding one window bed,
+  has nothing but level or higher ground around it.
+- The other variants split the same way: rain ×0.5 has 32 such sheets and
+  2 on a flat (872 and 10 window beds).
+- Along its flat, the step down nearest a window bed is 0–3 columns away
+  for 1,903 of the base variant's 3,492 window beds. It is 4–7 columns
+  away for 1,219, and more than 12 columns (6 m, the spec's rule) for
+  only 12.
+- Terrain under the spec's terrace rule therefore cannot remove them. The
+  exceptions are the quarry floor's stone (17 beds flooded for 150 days
+  or more, at x 220–225, z 92–107) and those few wide spots.
+
+**When.**
+- Long runs start in late summer and autumn: 3,171 of 3,729 start in days
+  25–44 of a year (784 of 1,003 under rain ×0.5).
+- They end in spring after the thaw, or are still running when the probe
+  ends in year 3's winter (1,792).
+- Flooding is lowest in summer (mean 0.55–0.66%) and highest in winter and
+  the following spring (1.7–2.3%).
+- Base variant, year 2 into year 3:
+  - Day 95 (autumn, ground unfrozen): 1,857 flooded beds.
+  - From day 105 the ground freezes.
+  - Day 110: 2,787 flooded beds, soil 100% frozen, sheets frozen.
+  - Day 122: the peak of 4,005, as snowmelt lands on ground still 99.9%
+    frozen.
+  - Day 130: 1,797, after the thaw.
+- The frozen spell, about days 105–125, lasts about 20 days. That alone is
+  longer than the 15-day limit, so any sheet standing when the ground
+  freezes fails it.
+
+**Why the sheets stand.**
+- A sheet at the minimum depth cannot pour. Its spill level is its lowest
+  lip's layer bottom plus `spillHeadMm`, which equals `minDepthMm`, and
+  the manifest contract requires `spillHeadMm ≥ minDepthMm`.
+- The flood dump (day 123, at the thaw peak, ground frozen) shows the soil
+  zone full under 3,053 of the 3,664 flooded soil beds, and the
+  groundwater head at or above the bed's top under 2,802. That reading
+  comes from frozen ground and says nothing about autumn. The dump only
+  records the worst sample.
+- Open water evaporates at
+  `min(600, temp+100) × (1000−humidity) × 4(500+light) / 4×10⁶` mL per
+  column-hour (temperature in tenths of a degree). A rough estimate from
+  that formula: 6–10 mm a day in summer, about 3 mm a day in a wet
+  autumn, and nothing once the pool freezes.
+- Autumn rain (the year averages about 15 mm a day) keeps a pinned sheet
+  topped up at its spill level until the ground freezes.
+- Less water shrinks the area a lot: rain ×0.5 removes about 72% of the
+  window beds and baseflow ×100 about 47%. But a sheet that forms in
+  autumn and is pinned at a lip stands until the thaw in every variant.
+
+**Conclusion.** No screened calibration of baseflow, transpiration or rain
+(down to one half) passes item 7's 15-day rule. The long runs are sheets
+pinned at their spill level through the frozen spell. This goes to Jérôme
+before any gate candidate is spent (see the decision note in the ledger).
