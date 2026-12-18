@@ -531,3 +531,43 @@ pool offer and is routed again by its own walk, which drains it to its
 own outlet or, in a real hollow, offers the pool itself. A real hollow's
 existing offer keeps its amount and age.
 
+## The router fix, screened on three climates
+
+**The scratch fix** (`s3`: law 10 as built plus one change in
+`finishFilm`). When a walk with an outlet finishes a lower column it took
+in full, the column keeps its film, the walk offers no pool for it, and
+the column is queued for its own walk. An offer the column already holds,
+a real hollow's, keeps its amount and age. In a scratch tree it fails the
+same five water tests as law 10 alone (the floating-bed W3 fixtures and
+the breach waterfall pins), and no others. `TestW3RunoffWaitingAge` failed
+on a first draft that deleted such offers; the version screened keeps
+them.
+
+| Climate | Year 2 flooded, max | Year 3 flooded, max | Beds >15 days, whole run | Beds >15 days in days 60–180 | Worst sample |
+| - | - | - | - | - | - |
+| 20261211 | 0.00% | 0.00% | 0 | 0 | 2 beds, day 41 |
+| 20261207 | 0.00% | 0.00% | 0 | 0 | 2 beds, day 102 |
+| 20261208 | 0.00% | 0.00% | 0 | 0 | 2 beds, day 5 |
+
+Against law 10 alone, on day 179:
+
+| Climate | Water in finite bodies (m³) | Soil, groundwater | Perennials | Pines |
+| - | - | - | - | - |
+| 20261211 | 783 against 800 | within 0.1% | 9,394 against 9,355 | 2,180 against 2,141 |
+| 20261207 | 787 against 793 | within 0.1% | 9,203 against 9,209 | 2,066 against 2,080 |
+| 20261208 | 783 against 802 | within 0.2% | 8,886 against 8,970 | 2,161 against 2,256 |
+
+- On 20261211, annuals on day 140 are close to law 10 alone (wheat 22
+  against 20, mushrooms 47 against 35, ready seed lots 497 against 492).
+  The frozen named bodies are the same list.
+- Formed bodies: by day 179 the newest ID is `wb_f000110`, against
+  `wb_f009330` for law 10 alone, so about 85 times fewer bodies form.
+- Gross runoff moved by the router rises about 4%; baseflow to bodies
+  falls from 0.81 to 0.66 m³ by day 179 (20261211).
+- The run took 5,195 s against 5,830 s.
+
+**Not yet known.** Whether law 10 is still needed: the base variant's
+sheets held at a drop may come from the same router case. A screen of
+the router fix without law 10 is running. Not run on the fix: the W2.1
+recordings, `verify-island`, `make test` or the other two gate climates.
+
