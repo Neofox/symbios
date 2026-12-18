@@ -129,7 +129,7 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 	if err := json.Unmarshal(ckpttest.Read(t, b)["schedule"], &schedule); err != nil {
 		t.Fatal(err)
 	}
-	if head.Version != CheckpointVersion || CheckpointVersion != 18 || head.Protocol != contracts.CurrentProtocolVersion || head.EventCursor != 42 {
+	if head.Version != CheckpointVersion || CheckpointVersion != 19 || head.Protocol != contracts.CurrentProtocolVersion || head.EventCursor != 42 {
 		t.Fatalf("version %d (const %d), protocol %q, eventCursor %d", head.Version, CheckpointVersion, head.Protocol, head.EventCursor)
 	}
 	wantJSON := []map[string]any{
@@ -238,12 +238,12 @@ func TestRestoreRejectsPreviousCheckpoints(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, old := range []int{8, 9, 10, 11, 12, 13, 14, 15, 16, 17} {
+	for _, old := range []int{8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18} {
 		_, err = RestoreCheckpoint(patchCheckpoint(t, b, "version", old), s.bundle)
 		if err == nil {
 			t.Fatalf("a version %d checkpoint restored", old)
 		}
-		for _, w := range []string{"version " + strconv.Itoa(old), "version 18"} {
+		for _, w := range []string{"version " + strconv.Itoa(old), "version 19"} {
 			if !strings.Contains(err.Error(), w) {
 				t.Errorf("error %q does not name %s", err, w)
 			}
@@ -502,10 +502,13 @@ func TestRestoreGatherDuration(t *testing.T) {
 // state is otherwise unchanged by it: with the fingerprint left out they match
 // the previous pins) and the format 18 water ledgers and snow
 // members, even when all carried counters and snow are zero. With those
-// members left out, rain law 3 gave the format 17 hashes exactly. Check
-// the persisted values separately, ignoring ownership tokens, derived
-// geometry and transient work.
-func TestCheckpoint18Island(t *testing.T) {
+// members left out, rain law 3 gave the format 17 hashes exactly. Format 19
+// renames each patch's coast rate to base and adds groundwaterToBodyMl: at
+// tick 0 the hashed document differs from format 18's by those members
+// alone; from the first soil step on, soil law 6's baseflow moves the
+// hashes. Check the persisted values separately, ignoring ownership tokens,
+// derived geometry and transient work.
+func TestCheckpoint19Island(t *testing.T) {
 	s := islandState(t)
 	k, err := NewKernel(s, productionTestSystems())
 	if err != nil {
@@ -516,13 +519,13 @@ func TestCheckpoint18Island(t *testing.T) {
 		tick contracts.Tick
 		hash string
 	}{
-		{0, "a7be7f50bac250ce82c1a66425b990eeb97248232919544a0c3e312b73edaec6"},
-		{3001, "10005bff901989f3a4c3d446269c97d903c3433b39af19249857aaa9f8c86c4b"},
-		{12000, "e7408eca296362b66669c6cd27602116e58470e61cbec4d95bc7aef529d482ab"},
+		{0, "9a8ae3d52b2b70bd988c361a6a1992139d23a54a563f4ddf59ff396804fbca52"},
+		{3001, "3f5885a12c1186e91b57bd650321f750455edfefae737a881dd2675a3e0d57ca"},
+		{12000, "5acbecc48fba7ba7500d506dca4f85014e4f34f48d09a119dfde042bc50c2482"},
 		// The largest checkpoint of the first simulated day under format 16,
 		// on the island before W2.2. The W2.2 island's checkpoint keeps
 		// growing through the day.
-		{51000, "97cc918f1fc8988c4b01d195d99a94407368bcc60db2c894f3714b0053ab92ad"},
+		{51000, "3cc1ae7f528ed8e05c427319216413530e2e9bb073440494e1d3b35b7c92e84e"},
 	} {
 		for s.Tick < tc.tick {
 			out, err := k.Step(s)
@@ -558,8 +561,8 @@ func TestCheckpoint18Island(t *testing.T) {
 			}
 		}
 		h, sections, err := decodeEnvelopeForBundle(b, s.bundle)
-		if err != nil || h.Version != 18 {
-			t.Fatalf("expected format 18: %v", err)
+		if err != nil || h.Version != 19 {
+			t.Fatalf("expected format 19: %v", err)
 		}
 		header, err := json.Marshal(h)
 		if err != nil {
@@ -572,7 +575,7 @@ func TestCheckpoint18Island(t *testing.T) {
 		t.Logf("tick %d: hash %s, raw %d, stored %d", s.Tick, tc.hash, raw, len(b))
 		// The ceilings are a tripwire for encoding regressions (ADR 0021), not
 		// a cap on island size; MaxCheckpointBytes is the limit. The W2.2
-		// island (ADR 0023) measures 1,036,425 bytes raw and 124,648 stored at
+		// island (ADR 0023) measures 1,036,061 bytes raw and 124,449 stored at
 		// tick 51,000, its soil fields section driving the growth; the
 		// island before it measured 925,435 and 129,717. Each ceiling keeps
 		// about 8% headroom over the larger of the two.

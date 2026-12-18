@@ -506,6 +506,7 @@ func wireBudgets(b world.WaterBudget) (contracts.LabWaterBudget, contracts.LabNu
 		SeaOutMl:              b.SeaOutML,
 		LiquidToSeaMl:         b.LiquidToSeaML,
 		GroundwaterToSeaMl:    b.GroundwaterToSeaML,
+		GroundwaterToBodyMl:   b.GroundwaterToBodyML,
 		OpenEvaporationMl:     b.OpenEvaporationML,
 		FilmEvaporationMl:     b.FilmEvaporationML,
 		SoilEvaporationMl:     b.SoilEvaporationML,

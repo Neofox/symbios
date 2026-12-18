@@ -4,7 +4,7 @@ import { validFixtures as fixtures } from "../src/generated/fixtures.ts";
 import { parse, parseJSON, validate } from "../src/index.ts";
 
 it("requires protocol 9 and an explicit workshop even in a barren world", () => {
-  expect(parse("WorldManifest", island).protocolVersion).toBe("9.1.0");
+  expect(parse("WorldManifest", island).protocolVersion).toBe("9.2.0");
   expect(validate("WorldManifest", { ...island, protocolVersion: "8.0.0" }).ok).toBe(false);
   const { workshop, ...rest } = parse("WorldManifest", island);
   expect(validate("WorldManifest", rest).ok).toBe(false);

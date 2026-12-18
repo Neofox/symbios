@@ -24,7 +24,7 @@ const MaxCheckpointBytes = 256 << 20
 // bytes. All lengths and the version prefix are minimal unsigned varints.
 const (
 	envelopeMagic    = "SYMB"
-	envelopeVersion  = 18
+	envelopeVersion  = 19
 	maxHeaderBytes   = 64 << 10
 	maxEnvelopeBytes = MaxCheckpointBytes // also bound expansion
 )

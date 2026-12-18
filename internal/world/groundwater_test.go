@@ -2,6 +2,7 @@ package world
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"symbios/generated/go/contracts"
@@ -262,7 +263,10 @@ func TestW3GroundwaterStackedBeds(t *testing.T) {
 		seep, coast int64
 	}{
 		{"open upper bed", 1000, 0},
-		{"sea on upper bed", 0, 600},
+		// Soil law 6: the sea lies on the upper bed, above its top, so it
+		// takes no baseflow, and no seep runs under a fixed level. The
+		// stacked reserve holds. TestBaseflowToTheSea covers a coast.
+		{"sea over upper bed", 0, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, cat := fieldTestInputs(t)
@@ -272,7 +276,7 @@ func TestW3GroundwaterStackedBeds(t *testing.T) {
 				Kind: contracts.WaterBodyKindSpring, ID: "wb_lower", Anchor: posOf(Cell{1, 2, 1}),
 				LevelMm: 1250, InflowLitersPerTick: new(int64(1)), Falls: []contracts.WaterFall{},
 			}}
-			if tc.coast > 0 {
+			if tc.name != "open upper bed" {
 				bodies = append(bodies, contracts.WaterBody{
 					Kind: contracts.WaterBodyKindSea, ID: "wb_upper", Anchor: posOf(Cell{1, 5, 1}),
 					LevelMm: 2750, Falls: []contracts.WaterFall{},
@@ -283,7 +287,7 @@ func TestW3GroundwaterStackedBeds(t *testing.T) {
 					if x == 1 && (y == 1 || y == 4) || x >= 2 && x <= 4 && y == 7 {
 						return bt.Dirt
 					}
-					if x == 1 && (y == 2 || y == 5 && tc.coast > 0) {
+					if x == 1 && (y == 2 || y == 5 && tc.name != "open upper bed") {
 						return bt.Water
 					}
 				}
@@ -323,7 +327,8 @@ func TestW3GroundwaterBoundaries(t *testing.T) {
 		reserve, loss int64
 	}{
 		{"closed volume edge", "", bt.Dirt, 750, 0},
-		{"coast", contracts.WaterBodyKindSea, bt.Dirt, 750, 250},
+		// The 750‰ reserve's head is 1,350 mm: 250 mm over the sea, one face.
+		{"coast", contracts.WaterBodyKindSea, bt.Dirt, 750, expectedBaseflow(1350, 1100, 1, millisPerHour)},
 		{"negative head", contracts.WaterBodyKindSea, bt.Dirt, 300, 0},
 		{"equal head", contracts.WaterBodyKindSea, bt.Dirt, 500, 0},
 		{"impermeable bank", contracts.WaterBodyKindSea, bt.Stone, 750, 0},
@@ -460,7 +465,7 @@ func TestW3GroundwaterFractions(t *testing.T) {
 func TestW3GroundwaterInvalidCheckpoint(t *testing.T) {
 	s := groundwaterStrip(t, 100000)
 	for _, rates := range []groundRates{
-		{Edge: [4]int64{0, 0, 0, millisPerHour}}, {Seep: -1}, {Rise: millisPerHour}, {Coast: -1},
+		{Edge: [4]int64{0, 0, 0, millisPerHour}}, {Seep: -1}, {Rise: millisPerHour}, {Base: -1},
 	} {
 		bad := s.Clone()
 		bad.fields.editPatch(0).GroundRates = rates
@@ -490,4 +495,302 @@ func TestW3GroundwaterNoReserve(t *testing.T) {
 		t.Fatal(b)
 	}
 	requireRestores(t, s, "no reserve")
+}
+
+// pitBody is a water body in a stone pit beside the bank: x 0 is the west
+// pit (patch x=-3–0), x 5 the east one (patch x=5–8).
+type pitBody struct {
+	id    contracts.WaterBodyID
+	kind  contracts.WaterBodyKind
+	x     int
+	level int64
+}
+
+const (
+	sheetNone  = iota
+	sheetWalls // stone walls that could hold a sheet over the bank, no water
+	sheetWater // the walls and a sheet over the bank, joined to the west pit
+)
+
+// bankWorld is a bank patch (x=1–4, z=1–rows) of dirt beds at y=1, their
+// tops at 1,000 mm, so its base is 100 mm: a reserve at 900‰ puts the head
+// at the tops, where no seep starts. Each pit cell (x, 1, z) touches one bank
+// bed through a side face: one seepage face per row when its level is below
+// 1,000 mm. The dirt sits at half its capacity, so it neither drains nor
+// draws. fill is the reserve in permille, capacityMm its depth.
+func bankWorld(t *testing.T, rows int, capacityMm, fill int64, sheet int, pits ...pitBody) *State {
+	t.Helper()
+	m, cat := fieldTestInputs(t)
+	m.Soil.GroundwaterCapacityMm, m.Soil.GroundwaterInitialFillPermille = capacityMm, fill
+	m.Soil.Profiles[0].InitialFillPermille, m.Soil.Profiles[0].DrainageMmPerHour = 500, 12
+	inPit := func(x, z int) bool {
+		return z >= 1 && z <= rows && slices.ContainsFunc(pits, func(p pitBody) bool { return p.x == x })
+	}
+	var bodies []contracts.WaterBody
+	for _, p := range pits {
+		w := contracts.WaterBody{Kind: p.kind, ID: p.id, Anchor: posOf(Cell{p.x, 1, 1}), LevelMm: p.level, Falls: []contracts.WaterFall{}}
+		switch p.kind {
+		case contracts.WaterBodyKindPool:
+			counts := []int32{0, int32(rows)}
+			if sheet == sheetWater && p.x == 0 {
+				counts = append(counts, int32(5*rows))
+			}
+			w = pool(p.id, Cell{p.x, 1, 1}, nil, counts, p.level)
+		case contracts.WaterBodyKindSpring:
+			w.InflowLitersPerTick = new(int64(1))
+		}
+		bodies = append(bodies, w)
+	}
+	slices.SortFunc(bodies, func(a, b contracts.WaterBody) int { return strings.Compare(string(a.ID), string(b.ID)) })
+	return liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		row := z >= 1 && z <= rows
+		switch {
+		case y == 1 && row && x >= 1 && x <= 4:
+			return bt.Dirt
+		case inPit(x, z) && y == 1:
+			return bt.Water
+		case inPit(x, z) && y == 0, inPit(x, 1) && y == 1 && (z == 0 || z == rows+1):
+			return bt.Stone
+		case y == 1 && row && x == 6 && inPit(5, z):
+			return bt.Stone
+		case sheet == sheetWater && y == 2 && row && x <= 4:
+			return bt.Water
+		case sheet != sheetNone && y == 2 && x <= 5 && (z == 0 || z == rows+1 || x == 5 && row):
+			return bt.Stone
+		}
+		return air
+	}, bodies)
+}
+
+var bankBed = Cell{1, 1, 1}
+
+// expectedBaseflow is the law: baseflowRate mL/h per mm of head above the
+// level, per seepage face, the head difference counted up to 1,000 mm.
+func expectedBaseflow(head, level, faces, dtMS int64) int64 {
+	return baseflowRate * faces * min(1000, max(0, head-level)) * dtMS / millisPerHour
+}
+
+func TestBaseflowDrainsIntoAnIncisedChannel(t *testing.T) {
+	for _, rows := range []int{1, 2} {
+		s := bankWorld(t, rows, 200, 900, sheetNone, pitBody{"wb_channel", contracts.WaterBodyKindPool, 0, 900})
+		head, opening := terrainPatch(t, s, bankBed).headMM(), s.WaterBudget()
+		if head != 1000 {
+			t.Fatalf("rows %d: head %d mm, want 1000", rows, head)
+		}
+		// Each row is one seepage face: the flow grows with the faces.
+		want := expectedBaseflow(head, 900, int64(rows), millisPerHour)
+		s.exchangeGroundwater(millisPerHour)
+		b := s.WaterBudget()
+		if want == 0 || b.GroundwaterToBodyML != want || b.GroundwaterML != opening.GroundwaterML-want || b.TransitML != want ||
+			b.GroundwaterToSeaML != 0 || b.SeepageML != 0 || b.ResidualML != 0 {
+			t.Fatalf("rows %d: want %d mL to the channel: %+v", rows, want, b)
+		}
+		if err := s.CheckFieldBalances(); err != nil {
+			t.Fatal(err)
+		}
+		// The liquid writer settles the credit: whole litres join the
+		// channel, the change waits as film under its anchor.
+		stepWaterWith(t, s, LiquidSystem{})
+		a := s.WaterBudget()
+		if a.TransitML != 0 || (a.FiniteML-b.FiniteML)+(a.FilmML-b.FilmML) != want || a.FiniteML-b.FiniteML != want/1000*1000 {
+			t.Fatalf("rows %d: the channel did not gain %d mL: before %+v, after %+v", rows, want, b, a)
+		}
+		if err := s.CheckFieldBalances(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestBaseflowNeverFeedsASheet(t *testing.T) {
+	// The sheet joins the pit: its contact with the bank bed's side is real,
+	// but its level, 1,060 mm, lies above the bed's 1,000 mm top. The full
+	// reserve's head is 1,100 mm. Only the seep, onto a bed under the sheet,
+	// moves groundwater.
+	sheet := bankWorld(t, 1, 200, 1000, sheetWater, pitBody{"wb_sheet", contracts.WaterBodyKindPool, 0, 1060})
+	x := sheet.liquids.index
+	if b := x.slotAt(Cell{0, 1, 1}); b == 0 || b != x.slotAt(Cell{1, 2, 1}) {
+		t.Fatal("the sheet is not the pit's body")
+	}
+	if head := terrainPatch(t, sheet, bankBed).headMM(); head <= 1060 {
+		t.Fatalf("head %d mm is not above the sheet", head)
+	}
+	opening := sheet.WaterBudget()
+	sheet.exchangeGroundwater(millisPerHour)
+	if b := sheet.WaterBudget(); b.GroundwaterToBodyML != 0 || b.TransitML != 0 || b.GroundwaterToSeaML != 0 ||
+		b.GroundwaterML != opening.GroundwaterML-b.SeepageML || b.ResidualML != 0 {
+		t.Fatalf("baseflow fed a sheet: %+v", b)
+	}
+	// The same ground with the level lowered below the bed's top drains.
+	channel := bankWorld(t, 1, 200, 1000, sheetWalls, pitBody{"wb_sheet", contracts.WaterBodyKindPool, 0, 900})
+	head := terrainPatch(t, channel, bankBed).headMM()
+	channel.exchangeGroundwater(millisPerHour)
+	if b := channel.WaterBudget(); b.GroundwaterToBodyML != expectedBaseflow(head, 900, 1, millisPerHour) || b.GroundwaterToBodyML == 0 {
+		t.Fatalf("control: %+v", b)
+	}
+}
+
+func TestBaseflowStopsAtTheBodyLevel(t *testing.T) {
+	// A 1 mm reserve holds 250 mL per column: the full 1,000 mL raise the
+	// head 1,000 mm, so its 200 mm above the channel are 200 mL, fewer than
+	// one hour's rate. The head stops exactly at the level, below the bed
+	// tops, so no seep follows.
+	s := bankWorld(t, 1, 1, 1000, sheetNone, pitBody{"wb_channel", contracts.WaterBodyKindPool, 0, 900})
+	if head := terrainPatch(t, s, bankBed).headMM(); head != 1100 || expectedBaseflow(head, 900, 1, millisPerHour) <= 200 {
+		t.Fatalf("head %d mm, or the rate does not exceed the stock above the level", head)
+	}
+	for hour := range 3 {
+		s.exchangeGroundwater(millisPerHour)
+		head := terrainPatch(t, s, bankBed).headMM()
+		if b := s.WaterBudget(); head != 900 || b.GroundwaterToBodyML != 200 || b.SeepageML != 0 || b.ResidualML != 0 {
+			t.Fatalf("hour %d: head %d mm, %+v", hour, head, b)
+		}
+	}
+	// A full head drains faster than a low one. A head at or below the
+	// level drains nothing.
+	var drained []int64
+	for _, fill := range []int64{1000, 900, 800, 700} {
+		s := bankWorld(t, 1, 200, fill, sheetNone, pitBody{"wb_channel", contracts.WaterBodyKindPool, 0, 900})
+		head := terrainPatch(t, s, bankBed).headMM()
+		s.exchangeGroundwater(millisPerHour)
+		b := s.WaterBudget()
+		if want := expectedBaseflow(head, 900, 1, millisPerHour); b.GroundwaterToBodyML != want || b.ResidualML != 0 {
+			t.Fatalf("fill %d‰, head %d mm: %d mL, want %d", fill, head, b.GroundwaterToBodyML, want)
+		}
+		drained = append(drained, b.GroundwaterToBodyML)
+	}
+	if !(drained[0] > drained[1] && drained[1] > 0 && drained[2] == 0 && drained[3] == 0) {
+		t.Fatalf("drained %v mL", drained)
+	}
+}
+
+func TestBaseflowToTheSea(t *testing.T) {
+	// The coast is a seepage face like a channel bank: the same head over
+	// the same face sends the same water, to the sea instead of a pool.
+	sea := bankWorld(t, 1, 200, 900, sheetNone, pitBody{"wb_sea", contracts.WaterBodyKindSea, 0, 900})
+	channel := bankWorld(t, 1, 200, 900, sheetNone, pitBody{"wb_channel", contracts.WaterBodyKindPool, 0, 900})
+	want := expectedBaseflow(1000, 900, 1, millisPerHour)
+	for _, s := range []*State{sea, channel} {
+		s.exchangeGroundwater(millisPerHour)
+	}
+	a, b := sea.WaterBudget(), channel.WaterBudget()
+	if want == 0 || a.GroundwaterToSeaML != want || a.GroundwaterToBodyML != 0 || a.TransitML != 0 || a.ResidualML != 0 ||
+		b.GroundwaterToBodyML != want || b.GroundwaterToSeaML != 0 || a.GroundwaterML != b.GroundwaterML {
+		t.Fatalf("sea %+v, channel %+v", a, b)
+	}
+	if err := sea.CheckFieldBalances(); err != nil {
+		t.Fatal(err)
+	}
+	// Sea lying on the bank, above its tops, takes nothing, even from a
+	// full head above its level.
+	flooded := bankWorld(t, 1, 200, 1000, sheetWater, pitBody{"wb_sea", contracts.WaterBodyKindSea, 0, 1060})
+	flooded.exchangeGroundwater(millisPerHour)
+	if b := flooded.WaterBudget(); b.GroundwaterToSeaML != 0 || b.SeepageML != 0 || b.ResidualML != 0 {
+		t.Fatalf("sea over the bank: %+v", b)
+	}
+}
+
+func TestBaseflowIgnoresSprings(t *testing.T) {
+	spring := bankWorld(t, 1, 200, 900, sheetNone, pitBody{"wb_spring", contracts.WaterBodyKindSpring, 0, 900})
+	opening := spring.WaterBudget()
+	spring.exchangeGroundwater(millisPerHour)
+	if b := spring.WaterBudget(); b.GroundwaterML != opening.GroundwaterML || b.GroundwaterToBodyML != 0 || b.GroundwaterToSeaML != 0 ||
+		b.SpringOutML != 0 || b.TransitML != 0 || b.ResidualML != 0 {
+		t.Fatalf("a spring received baseflow: %+v", b)
+	}
+	// The same pit as a pool drains.
+	pool := bankWorld(t, 1, 200, 900, sheetNone, pitBody{"wb_spring", contracts.WaterBodyKindPool, 0, 900})
+	pool.exchangeGroundwater(millisPerHour)
+	if b := pool.WaterBudget(); b.GroundwaterToBodyML == 0 {
+		t.Fatalf("control: %+v", b)
+	}
+}
+
+// The pit is the step below the bank's riser. Water the liquid step formed
+// there is a sheet that rain poured on the step: it touches the bank's bed
+// side-on, below the bed's top, exactly as a shallow channel does, and
+// receives nothing. Nor does a frozen channel, whose waterline is ice.
+func TestBaseflowSkipsFormedAndFrozenPools(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		id     contracts.WaterBodyID
+		frozen bool
+	}{
+		{"authored channel", "wb_channel", false},
+		{"formed sheet", "wb_f000001", false},
+		{"frozen channel", "wb_channel", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := bankWorld(t, 1, 200, 900, sheetNone, pitBody{tc.id, contracts.WaterBodyKindPool, 0, 900})
+			if tc.frozen {
+				s.liquids.Ice = []bodyIce{{Body: tc.id, Frozen: true}}
+			}
+			head, opening := terrainPatch(t, s, bankBed).headMM(), s.WaterBudget()
+			var want int64
+			if !tc.frozen && !formedID(tc.id) {
+				want = expectedBaseflow(head, 900, 1, millisPerHour)
+			}
+			s.exchangeGroundwater(millisPerHour)
+			b := s.WaterBudget()
+			if (want == 0) == (tc.name == "authored channel") || b.GroundwaterToBodyML != want || b.TransitML != want ||
+				b.GroundwaterML != opening.GroundwaterML-want || b.SeepageML != 0 || b.ResidualML != 0 {
+				t.Fatalf("want %d mL of baseflow: %+v", want, b)
+			}
+			if err := s.CheckFieldBalances(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+// Two pools beside one bank, too little water above their levels for both,
+// share a fraction of an allowance and a credit the liquid writer has not
+// settled at the checkpoint.
+func TestBaseflowDeterminism(t *testing.T) {
+	west := pitBody{"wb_west", contracts.WaterBodyKindPool, 0, 900}
+	east := pitBody{"wb_east", contracts.WaterBodyKindPool, 5, 800}
+	bank := func() *State { return bankWorld(t, 1, 1, 900, sheetNone, west, east) }
+	// The first water step binds the kernel schedule a checkpoint carries.
+	run := func(s *State) {
+		stepWaterWith(t, s, LiquidSystem{})
+		s.exchangeGroundwater(39600)
+		s.exchangeGroundwater(millisPerHour)
+		stepWaterWith(t, s, LiquidSystem{})
+		s.exchangeGroundwater(millisPerHour)
+	}
+	a, b, parent := bank(), bank(), bank()
+	before := mustHash(t, parent)
+	c := parent.Clone()
+	for _, s := range []*State{a, b, c} {
+		run(s)
+		if err := s.CheckFieldBalances(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if mustHash(t, a) != mustHash(t, b) || mustHash(t, a) != mustHash(t, c) || mustHash(t, parent) != before {
+		t.Fatal("identical runs diverged, or a clone wrote its parent")
+	}
+	// Together they take the 200 mL above the east pool's 800 mm. The east
+	// pool, first by ID, leaves the head at its level, below the west pool's.
+	if b := a.WaterBudget(); b.GroundwaterToBodyML != 200 || terrainPatch(t, a, bankBed).headMM() != 800 {
+		t.Fatalf("shares: %+v", b)
+	}
+
+	s := bank()
+	stepWaterWith(t, s, LiquidSystem{})
+	s.exchangeGroundwater(39600)
+	if p := terrainPatch(t, s, bankBed); p.GroundRates.Base == 0 || len(s.fields.PoolRain) != 2 {
+		t.Fatalf("no fraction pending (%d) or not two unsettled credits (%+v)", p.GroundRates.Base, s.fields.PoolRain)
+	}
+	r := requireRestores(t, s, "mid-allowance baseflow")
+	for _, w := range []*State{s, r} {
+		w.exchangeGroundwater(millisPerHour)
+		stepWaterWith(t, w, LiquidSystem{})
+		w.exchangeGroundwater(millisPerHour)
+		if err := w.CheckFieldBalances(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if mustHash(t, s) != mustHash(t, r) || mustHash(t, s) != mustHash(t, a) {
+		t.Fatal("baseflow diverged across the checkpoint")
+	}
 }

@@ -29,6 +29,7 @@ type fieldLedger struct {
 	SurfaceToSeaML        int64 `json:"surfaceToSeaMl"`
 	SurfaceToSpringML     int64 `json:"surfaceToSpringMl"`
 	GroundwaterToSeaML    int64 `json:"groundwaterToSeaMl"`
+	GroundwaterToBodyML   int64 `json:"groundwaterToBodyMl"` // baseflow into finite pools, an internal transfer
 	OpenEvaporationML     int64 `json:"openEvaporationMl"`
 	FilmEvaporationML     int64 `json:"filmEvaporationMl"`
 	SoilEvaporationML     int64 `json:"soilEvaporationMl"`
@@ -193,7 +194,7 @@ func (l fieldLedger) valid() bool {
 		}
 	}
 	for _, n := range [...]int64{l.OpeningML, l.OpeningNutrients, l.AdmittedRainML, l.ExcludedRainML, l.AdmittedSnowML, l.ExcludedSnowML, l.MeltML,
-		l.SurfaceToSeaML, l.SurfaceToSpringML, l.GroundwaterToSeaML, l.OpenEvaporationML, l.FilmEvaporationML, l.SoilEvaporationML, l.UptakeML,
+		l.SurfaceToSeaML, l.SurfaceToSpringML, l.GroundwaterToSeaML, l.GroundwaterToBodyML, l.OpenEvaporationML, l.FilmEvaporationML, l.SoilEvaporationML, l.UptakeML,
 		l.InfiltrationML, l.DrainageML, l.GroundwaterExchangeML, l.CapillaryRiseML, l.SeepageML, l.RunoffML,
 		l.CompostNutrients, l.ReturnedNutrients, l.UptakeNutrients, l.ExcavatedNutrients} {
 		if n < 0 || n > fieldLimit {

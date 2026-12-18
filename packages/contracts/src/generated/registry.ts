@@ -3,7 +3,7 @@
 
 import type * as T from "./types.ts";
 
-export const CURRENT_PROTOCOL_VERSION = "9.1.0";
+export const CURRENT_PROTOCOL_VERSION = "9.2.0";
 export const SCHEMA_BASE_URI = "https://symbios.invalid/contracts/v1/";
 
 /** Absolute schema location of every contract. */

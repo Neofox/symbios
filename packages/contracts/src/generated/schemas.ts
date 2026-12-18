@@ -5005,7 +5005,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.1\\.0$"
+        "pattern": "^9\\.2\\.0$"
       },
       "bundleId": {
         "$ref": "lab-start.schema.json#/$defs/LabDigest"
@@ -6028,7 +6028,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "LabWaterBudget": {
         "title": "LabWaterBudget",
-        "description": "Volumes in mL. Opening and final stores are absolute. Transfers accumulate positive amounts in their named direction. Spring outflow is signed. Pending water is included in film. Snow is a water stock: snowMl is the snowpack and snow on finite ice, admittedSnowMl and excludedSnowMl accumulate snowfall as admittedRainMl and excludedRainMl do, and meltMl accumulates meltwater returned to surface film or to its body. Residual is measured change minus net external inputs.",
+        "description": "Volumes in mL. Opening and final stores are absolute. Transfers accumulate positive amounts in their named direction. Spring outflow is signed. Pending water is included in film. Snow is a water stock: snowMl is the snowpack and snow on finite ice, admittedSnowMl and excludedSnowMl accumulate snowfall as admittedRainMl and excludedRainMl do, and meltMl accumulates meltwater returned to surface film or to its body. groundwaterToSeaMl is baseflow into the sea, which leaves the world; groundwaterToBodyMl is baseflow into finite pools, an internal transfer that waits in transit until the liquid writer settles it. Residual is measured change minus net external inputs.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -6055,6 +6055,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "seaOutMl",
           "liquidToSeaMl",
           "groundwaterToSeaMl",
+          "groundwaterToBodyMl",
           "openEvaporationMl",
           "filmEvaporationMl",
           "soilEvaporationMl",
@@ -6184,6 +6185,11 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "maximum": 9007199254740991
           },
           "groundwaterToSeaMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "groundwaterToBodyMl": {
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
@@ -6393,7 +6399,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.1\\.0$"
+        "pattern": "^9\\.2\\.0$"
       },
       "bundleId": {
         "$ref": "#/$defs/LabDigest"
@@ -9327,7 +9333,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.1\\.0$"
+        "pattern": "^9\\.2\\.0$"
       },
       "worldId": {
         "$ref": "common.schema.json#/$defs/WorldId"

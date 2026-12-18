@@ -270,8 +270,8 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		t.Fatal(err)
 	}
 	cp, ok, err := log.LatestCheckpoint(t.Context(), worldID)
-	if !ok || err != nil || cp.Format != 18 {
-		t.Fatalf("opening checkpoint format %d, found %t, error %v, want format 18", cp.Format, ok, err)
+	if !ok || err != nil || cp.Format != 19 {
+		t.Fatalf("opening checkpoint format %d, found %t, error %v, want format 19", cp.Format, ok, err)
 	}
 	for range 3000 {
 		if err := r.Tick(t.Context()); err != nil {
@@ -342,6 +342,9 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		{"post-W6 row", 17, []byte("SYMB\x11"), "row format 17"},
 		{"post-W6 state", cp.Format, alter("version", "17"), "version 17"},
 		{"post-W6 prefix", cp.Format, []byte("SYMB\x11"), "version 17"},
+		{"W2.1 row", 18, []byte("SYMB\x12"), "row format 18"},
+		{"W2.1 state", cp.Format, alter("version", "18"), "version 18"},
+		{"W2.1 prefix", cp.Format, []byte("SYMB\x12"), "version 18"},
 		{"prior rain law", cp.Format, alterSchedule("rain", "version", "3", "2"), "rain"},
 		{"legacy JSON", cp.Format, []byte(`{"version":14}`), "magic"},
 		{"resource law", cp.Format, alterSchedule("resources", "version", "1", "2"), "resources"},
@@ -360,7 +363,7 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		{"null schedule", cp.Format, alter("schedule", "null"), "schedule"},
 		{"empty schedule", cp.Format, alter("schedule", "[]"), "schedule"},
 		{"wrong name", cp.Format, alterSchedule("vegetation", "name", `"vegetation"`, `"regrowth"`), "vegetation"},
-		{"prior soil law", cp.Format, alterSchedule("soil", "version", "5", "4"), "soil"},
+		{"prior soil law", cp.Format, alterSchedule("soil", "version", "6", "5"), "soil"},
 		{"prior vegetation law", cp.Format, alterSchedule("vegetation", "version", "4", "3"), "vegetation"},
 		{"wrong cadence", cp.Format, alterSchedule("vegetation", "cadence", "3000", "3001"), "vegetation"},
 		{"wrong phase", cp.Format, alterSchedule("vegetation", "phase", "0", "1"), "vegetation"},
@@ -385,8 +388,8 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("restore: %v, want %s", err, tc.want)
 			}
-			if (tc.format != cp.Format || strings.Contains(tc.want, "version")) && !strings.Contains(err.Error(), "18") {
-				t.Fatalf("restore: %v, want current format 18", err)
+			if (tc.format != cp.Format || strings.Contains(tc.want, "version")) && !strings.Contains(err.Error(), "19") {
+				t.Fatalf("restore: %v, want current format 19", err)
 			}
 			kept, ok, err := store.LatestCheckpoint(t.Context(), worldID)
 			if !ok || err != nil || !slices.Equal(kept.State, old.State) || kept.Format != old.Format ||

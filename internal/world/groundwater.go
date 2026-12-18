@@ -16,9 +16,16 @@ const (
 	capillaryReachMM = 250
 	capillaryRate    = 2 * columnMLPerMM // mL/h per dry column
 	seepRate         = 4 * columnMLPerMM // mL/h at a single outlet
+
+	// baseflowRate is the baseflow conductance (soil law 6): each seepage
+	// face passes 4 mL/h per mm of head above the receiving body's level,
+	// counted up to 1,000 mm, so at most 4 L/h per face. A bank patch with
+	// four faces carries the island's mean drainage, about 800 mL/h per land
+	// patch, at 50 mm of head. Task 3c calibrates it on the island.
+	baseflowRate = 4
 )
 
-// Keep every permeable support for seeps and sea contact. Only the
+// Keep every permeable support for seeps and seepage faces. Only the
 // lowest one in each column contributes to the mean bed elevation.
 // The four-bit side masks prevent exchange through a solid bank.
 type groundGeometry struct {
@@ -88,14 +95,14 @@ func (p *fieldPatch) aboveML(outletMM int64) int64 {
 // Fractional rate allowances belong to the patch. No water is credited
 // until a whole mL moves. A blocked edge keeps its fraction across edits.
 type groundRates struct {
-	Edge  [4]int64 `json:"edge"`
-	Coast int64    `json:"coast"`
-	Seep  int64    `json:"seep"`
-	Rise  int64    `json:"rise"`
+	Edge [4]int64 `json:"edge"`
+	Base int64    `json:"base"` // baseflow, shared by every receiving body
+	Seep int64    `json:"seep"`
+	Rise int64    `json:"rise"`
 }
 
 func (r groundRates) valid() bool {
-	for _, n := range [...]int64{r.Edge[0], r.Edge[1], r.Edge[2], r.Edge[3], r.Coast, r.Seep, r.Rise} {
+	for _, n := range [...]int64{r.Edge[0], r.Edge[1], r.Edge[2], r.Edge[3], r.Base, r.Seep, r.Rise} {
 		if n < 0 || n >= millisPerHour {
 			return false
 		}
@@ -232,7 +239,7 @@ func (pass *soilPass) exchangeGroundwater(dtMS int64) {
 
 func (pass *soilPass) moveGroundwater(dtMS int64, directions [4]int) []groundGrant {
 	s := pass.s
-	f, x := s.fields, s.liquids.index
+	f := s.fields
 	donors := make([]int, 0, len(f.Active))
 	for _, key := range f.Active {
 		i, _ := f.patchIndex(key)
@@ -251,16 +258,9 @@ func (pass *soilPass) moveGroundwater(dtMS int64, directions [4]int) []groundGra
 		f.GroundwaterExchangeML += g.ml
 	}
 	// No patch can spend its neighbours' incoming grants in this step.
-	var sea bodySlot
-	for _, e := range x.byID {
-		if x.kindOf(e.slot) == contracts.WaterBodyKindSea && x.liquidOf(e.slot) == s.bundle.fields.water {
-			sea = e.slot
-			break
-		}
-	}
 	for _, i := range donors {
 		if p := f.Patches[i]; p.GroundML > 0 {
-			s.releaseGroundwater(p, dtMS, sea, pass.receiving)
+			s.releaseGroundwater(p, dtMS, pass.receiving)
 		}
 	}
 	var wake []patchKey
@@ -277,25 +277,88 @@ func (pass *soilPass) moveGroundwater(dtMS int64, directions [4]int) []groundGra
 	return grants
 }
 
-func bordersSea(x *liquidIndex, p *fieldPatch, sea bodySlot) bool {
+// baseflowReceiver is one body that a patch's seepage faces touch.
+type baseflowReceiver struct {
+	slot        bodySlot
+	faces, rate int64
+}
+
+// seepageFaces lists the bodies the patch can discharge into, in body ID
+// order. A seepage face is a permeable bed's side face against a cell of a
+// field-water pool or the sea whose level lies below the bed's top. A sheet
+// lying on the beds has its level above their tops, so it never receives.
+// Neither does a body the liquid step formed (wb_f…): a pour of film from
+// rain on land or a split part. A sheet on the step below a riser touches the
+// riser's beds exactly as a shallow channel touches its bank, so only the
+// body's origin tells them apart, as it does for a merge's survivor. Springs,
+// whose level is fixed, and frozen pools, whose waterline is ice, receive
+// nothing either. Bodies at or above the head are left out.
+func (s *State) seepageFaces(p *fieldPatch, head int64) []baseflowReceiver {
+	x := s.liquids.index
+	var out []baseflowReceiver
 	for _, bed := range p.ground.beds {
-		for _, d := range faces {
-			if x.slotAt(Cell{bed.X + d.X, bed.Y + d.Y, bed.Z + d.Z}) == sea {
-				return true
+		top := x.bottom(bed.Y + 1)
+		for _, d := range cardinal {
+			b := x.slotAt(Cell{bed.X + d.X, bed.Y, bed.Z + d.Z})
+			if b == 0 || x.levelOf(b) >= top || x.levelOf(b) >= head || x.liquidOf(b) != s.bundle.fields.water ||
+				x.kindOf(b) == contracts.WaterBodyKindSpring || formedID(x.idOf(b)) || s.bodyFrozen(x.idOf(b)) {
+				continue
+			}
+			if i := slices.IndexFunc(out, func(r baseflowReceiver) bool { return r.slot == b }); i >= 0 {
+				out[i].faces++
+			} else {
+				out = append(out, baseflowReceiver{slot: b, faces: 1})
 			}
 		}
 	}
-	return false
+	slices.SortFunc(out, func(a, b baseflowReceiver) int { return cmp.Compare(x.idOf(a.slot), x.idOf(b.slot)) })
+	return out
 }
 
-func (s *State) releaseGroundwater(p *fieldPatch, dtMS int64, sea bodySlot, held map[Cell]int64) {
-	f, x := s.fields, s.liquids.index
-	if sea != 0 && p.headMM() > x.levelOf(sea) && bordersSea(x, p, sea) {
-		rate := min(1000, p.headMM()-x.levelOf(sea))
-		ml := min(groundAllowance(rate, dtMS, &p.GroundRates.Coast), p.aboveML(x.levelOf(sea)))
-		p.GroundML -= ml
-		f.GroundwaterToSeaML += ml
+// baseflow discharges groundwater through the patch's seepage faces. The
+// head before any debit sets each body's rate: baseflowRate per face per mm
+// above its level, up to 1,000 mm. The patch's one allowance is shared by
+// rate in body ID order, using cumulative shares, and each share is capped
+// by the water above its body's level, so the head never falls below a
+// receiving level. The sea takes its share out of the world. A pool's share
+// waits in transit and joins it at the next water step, like rain on it.
+func (s *State) baseflow(p *fieldPatch, dtMS int64) {
+	head := p.headMM()
+	receivers := s.seepageFaces(p, head)
+	if len(receivers) == 0 {
+		return
 	}
+	f, x := s.fields, s.liquids.index
+	var total int64
+	for i := range receivers {
+		r := &receivers[i]
+		r.rate = baseflowRate * r.faces * min(1000, head-x.levelOf(r.slot))
+		total += r.rate
+	}
+	allow := groundAllowance(total, dtMS, &p.GroundRates.Base)
+	var cumulative, used int64
+	for _, r := range receivers {
+		cumulative += r.rate
+		next := cumulative * allow / total
+		ml := min(next-used, p.aboveML(x.levelOf(r.slot)))
+		used = next
+		if ml <= 0 {
+			continue
+		}
+		p.GroundML -= ml
+		if x.kindOf(r.slot) == contracts.WaterBodyKindSea {
+			f.GroundwaterToSeaML += ml
+			continue
+		}
+		f.detach()
+		f.creditPool(x.idOf(r.slot), ml)
+		f.GroundwaterToBodyML += ml
+	}
+}
+
+func (s *State) releaseGroundwater(p *fieldPatch, dtMS int64, held map[Cell]int64) {
+	f, x := s.fields, s.liquids.index
+	s.baseflow(p, dtMS)
 	for i := range p.Zones {
 		z := &p.Zones[i]
 		need := min(spareWholeML(z.capacityML/2, z.WaterML, z.WaterRemainderUL), z.spareML()-held[z.Bed])

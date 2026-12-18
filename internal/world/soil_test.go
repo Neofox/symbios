@@ -387,7 +387,7 @@ func TestW3SoilExchangeElapsedTime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if entries := k.Schedule(); entries[2] != (ScheduleEntry{Name: "soil", Version: 5, Cadence: 429}) {
+	if entries := k.Schedule(); entries[2] != (ScheduleEntry{Name: "soil", Version: 6, Cadence: 429}) {
 		t.Fatal(entries)
 	}
 	for range 429 {

@@ -2,7 +2,7 @@
   "description": "Stored surface film must be nonnegative.",
   "expectPath": "/water/filmMl",
   "data": {
-    "protocolVersion": "9.1.0",
+    "protocolVersion": "9.2.0",
     "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
     "experiment": {
       "caseId": "rain-pulse",
@@ -103,6 +103,7 @@
       "seaOutMl": 0,
       "liquidToSeaMl": 0,
       "groundwaterToSeaMl": 0,
+      "groundwaterToBodyMl": 0,
       "openEvaporationMl": 0,
       "filmEvaporationMl": 0,
       "soilEvaporationMl": 0,

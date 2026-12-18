@@ -2,7 +2,7 @@
   "description": "unknown top-level rules are rejected (closed schema)",
   "expectPath": "",
   "data": {
-    "protocolVersion": "9.1.0",
+    "protocolVersion": "9.2.0",
     "worldId": "wld_island",
     "name": "Genesis Island",
     "seed": 20261207,

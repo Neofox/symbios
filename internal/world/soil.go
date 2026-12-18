@@ -10,12 +10,14 @@ import (
 // SoilSystem samples the current weather on its own cadence. The water
 // step can land between soil steps. It never changes their elapsed time.
 // Law 5 adds winter: snowmelt into film, snow insulating the soil at 0 °C
-// and frozen ground. Each of its rules is inert with winter disabled.
+// and frozen ground. Each of its rules is inert with winter disabled. Law 6
+// adds baseflow: groundwater drains through seepage faces into pools and
+// the sea (groundwater.go).
 type SoilSystem struct{}
 
 func (SoilSystem) Name() string { return "soil" }
 func (SoilSystem) Spec() SystemSpec {
-	return SystemSpec{Version: 5, After: []string{"rain"},
+	return SystemSpec{Version: 6, After: []string{"rain"},
 		Reads:  []Facet{FacetWeather, FacetBlocks, FacetLiquids, FacetEntities, FacetFields, FacetVegetation},
 		Writes: []Facet{FacetFields, FacetVegetation}, Emits: []string{"snow_cover_changed"}}
 }

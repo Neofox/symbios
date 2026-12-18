@@ -541,7 +541,7 @@ func (c *recordCodec) fields(r *fieldRecord, s *State) {
 		func(p *fieldPatch) *int64 { return &p.GroundRates.Edge[1] },
 		func(p *fieldPatch) *int64 { return &p.GroundRates.Edge[2] },
 		func(p *fieldPatch) *int64 { return &p.GroundRates.Edge[3] },
-		func(p *fieldPatch) *int64 { return &p.GroundRates.Coast },
+		func(p *fieldPatch) *int64 { return &p.GroundRates.Base },
 		func(p *fieldPatch) *int64 { return &p.GroundRates.Seep },
 		func(p *fieldPatch) *int64 { return &p.GroundRates.Rise },
 	)
@@ -690,7 +690,7 @@ func (c *recordCodec) fieldWork(r *fieldRecord, cells, columns int) {
 	c.values(&r.ReturnedNutrients, &r.OpeningML, &r.OpeningRemainderUL, &r.OpeningNutrients,
 		&r.OpeningCarriedML, &r.ConsumedML, &r.IrrigatedML,
 		&r.AdmittedRainML, &r.ExcludedRainML, &r.AdmittedSnowML, &r.ExcludedSnowML, &r.MeltML, &r.SurfaceToSeaML, &r.SurfaceToSpringML,
-		&r.GroundwaterToSeaML, &r.OpenEvaporationML, &r.FilmEvaporationML, &r.SoilEvaporationML,
+		&r.GroundwaterToSeaML, &r.GroundwaterToBodyML, &r.OpenEvaporationML, &r.FilmEvaporationML, &r.SoilEvaporationML,
 		&r.UptakeML, &r.InfiltrationML, &r.DrainageML, &r.GroundwaterExchangeML, &r.CapillaryRiseML,
 		&r.SeepageML, &r.RunoffML, &r.CompostNutrients, &r.UptakeNutrients, &r.ExcavatedNutrients)
 	for i := range r.RainMM {

@@ -1882,8 +1882,10 @@ export interface LabCheckpointRef {
  * amounts in their named direction. Spring outflow is signed. Pending water is included in
  * film. Snow is a water stock: snowMl is the snowpack and snow on finite ice, admittedSnowMl
  * and excludedSnowMl accumulate snowfall as admittedRainMl and excludedRainMl do, and meltMl
- * accumulates meltwater returned to surface film or to its body. Residual is measured change
- * minus net external inputs.
+ * accumulates meltwater returned to surface film or to its body. groundwaterToSeaMl is
+ * baseflow into the sea, which leaves the world; groundwaterToBodyMl is baseflow into finite
+ * pools, an internal transfer that waits in transit until the liquid writer settles it.
+ * Residual is measured change minus net external inputs.
  */
 export interface LabWaterBudget {
   openingCarriedMl: number;
@@ -1909,6 +1911,7 @@ export interface LabWaterBudget {
   seaOutMl: number;
   liquidToSeaMl: number;
   groundwaterToSeaMl: number;
+  groundwaterToBodyMl: number;
   openEvaporationMl: number;
   filmEvaporationMl: number;
   soilEvaporationMl: number;

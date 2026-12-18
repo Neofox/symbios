@@ -335,7 +335,10 @@ func (LabCheckpointRef) SchemaName() string { return "LabCheckpointRef" }
 // snowMl is the snowpack and snow on finite ice, admittedSnowMl and
 // excludedSnowMl accumulate snowfall as admittedRainMl and excludedRainMl do,
 // and meltMl accumulates meltwater returned to surface film or to its body.
-// Residual is measured change minus net external inputs.
+// groundwaterToSeaMl is baseflow into the sea, which leaves the world;
+// groundwaterToBodyMl is baseflow into finite pools, an internal transfer that
+// waits in transit until the liquid writer settles it. Residual is measured
+// change minus net external inputs.
 type LabWaterBudget struct {
 	OpeningCarriedMl      int64 `json:"openingCarriedMl"`
 	CarriedMl             int64 `json:"carriedMl"`
@@ -360,6 +363,7 @@ type LabWaterBudget struct {
 	SeaOutMl              int64 `json:"seaOutMl"`
 	LiquidToSeaMl         int64 `json:"liquidToSeaMl"`
 	GroundwaterToSeaMl    int64 `json:"groundwaterToSeaMl"`
+	GroundwaterToBodyMl   int64 `json:"groundwaterToBodyMl"`
 	OpenEvaporationMl     int64 `json:"openEvaporationMl"`
 	FilmEvaporationMl     int64 `json:"filmEvaporationMl"`
 	SoilEvaporationMl     int64 `json:"soilEvaporationMl"`
