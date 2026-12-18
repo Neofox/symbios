@@ -678,18 +678,28 @@ at `c9fd89f` (law 10 and the router fix):
 | 20261220 | 10 of 10 | +2.9% | +0.5% |
 | 20261231 (held out) | 9 of 10 | +21.1% (3.72 → 4.50 m³) | −0.3% |
 
-The failing criterion is water: year-3 stocks within ±10% of year 2,
-which `verify-seasons` reads as the stocks at the end of days 119 and 179
-(the last day of each year's winter). Year means come from the
+`verify-seasons` exits 1 on 20261219 and on the held-out 20261231. On
+both, water is the only failing criterion: year-3 stocks within ±10% of
+year 2, which `verify-seasons` reads as the stocks at the end of days 119
+and 179 (the last day of each year's winter). Year means come from the
 recording's `budgets.csv` (every sample, days 60–119 and 120–179).
 
-**Law 10 makes the lab's finite water follow the weather.** On 20261219
-the base variant and the router fix alone both end both years at
-9,032,000 mL (0.0%): the lab's pools were sheets standing at the 125 mm
-head, full on every winter's last day. Under law 10 they drain to their
-lips and refill with rain and melt. The stock falls to about 4.3 m³, and
-within a year it ranges from about 4.0 to 4.6 m³, so two single days
-can sit 20% apart while the year means agree within 0.5% on every seed.
-Before law 10 the single days matched while the year means did not: the
-base variant's year-3 mean is 7.7% below year 2 on 20261219, and 11.2%
-above on 20261207 (W2.1 round-3 recording).
+**What is established.**
+- Law 10 is the trigger. On 20261219 the base variant and the router fix
+  alone both end both years at 9,032,000 mL (0.0%). The W2.1 release
+  reports finite water at 0.0% on all six seeds: the lab's pools were
+  sheets standing at the 125 mm head, full on every winter's last day, so
+  the check compared a ceiling with itself.
+- Under law 10 they drain to their lips. The stock falls to about 4.3 m³
+  and ranges from about 4.0 to 4.6 m³ within a year, while the year
+  means agree within 0.5% on every seed.
+- Under law 9 the year means drifted while the single days matched: the
+  base variant's year-3 mean is 7.7% below year 2 on 20261219, and an
+  earlier law-9 recording at round-3 constants is 11.2% above on 20261207.
+
+**Not established:** why 20261219 and 20261231 swing about 20% between
+the two days while the other seeds stay within 4%. It is not
+end-of-winter snow (20261207: snow +26.5%, finite −1.3%; 20261231: snow
+−16.5%, finite +21.1%), nor rain or melt in each year's last five days
+(20261211 takes 11.1 m³ of rain in days 175–179 and its finite water
+falls 0.6%).

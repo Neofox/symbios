@@ -338,7 +338,7 @@ Scratch screens found what clears them ([calibration](../evidence/2026-12-18-isl
 
 **What the screens showed.** The flats' sheets begin as film. A runoff walk with an outlet takes in a lower column already holding a full layer of film, such as the first bed below a terrace riser, which catches the upper terrace's runoff faster than its own walk routes it on. The walk leaves that column its layer, and `finishFilm` offers the layer to the liquid writer as a pool. The pool spreads along the riser's foot as a sheet with no lip in reach.
 
-**Decided by Jérôme (19 Dec): adopt the fix, with the sheet drain.** Each fails item 7's 15-day rule alone on 20261207, 20261208 and 20261211. Together they pass on all five gate climates in scratch screens, and the W2.1 seasons gate passes under them on three.
+**Decided by Jérôme (19 Dec): adopt the fix, with the sheet drain.** Each fails item 7's 15-day rule alone on 20261207, 20261208 and 20261211. Together they pass on all five gate climates in scratch screens. The W2.1 seasons gate passes under them on 20261207, 20261208, 20261211 and 20261220, and fails on 20261219 and the held-out 20261231 on finite water: law 10 lets the lab's pools drain below the ceiling the old check relied on ([calibration](../evidence/2026-12-18-island/calibration.md)). Open for Jérôme.
 
 The scope is Claude's call, recorded as a ruling with its cost if wrong:
 - **The rule.** When a walk with an outlet finishes a column below its contour that holds film, the column keeps its film, offers no pool, and is queued for its own walk. That walk drains it to its own outlet or, in a real hollow, offers the pool.
