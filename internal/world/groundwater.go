@@ -282,13 +282,14 @@ func (pass *soilPass) moveGroundwater(dtMS int64, directions [4]int) []groundGra
 }
 
 // landBodies marks, by slot, each body that stands on land: one with a cell
-// that held no liquid at the opening resting on a solid cell. A pond or a
-// stream that has spilled over its banks, or a sheet that rain poured on the
-// ground, stands on land; a lake risen inside its banks does not, as its new
-// cells rest on its own water. Chunks the liquid index still shares with the
-// opening's are unchanged and skipped.
+// that was air at the opening resting on a solid cell. A pond or a stream
+// that has spilled over its banks, or a sheet that rain poured on the
+// ground, stands on land. A lake risen inside its banks does not, as its new
+// cells rest on its own water, nor a channel widened or deepened into cells
+// dug out of the ground, which were solid at the opening. Chunks the liquid
+// index still shares with the opening's are unchanged and skipped.
 func (s *State) landBodies() []bool {
-	x, start := s.liquids.index, s.bundle.liquidStart
+	x, start, opening := s.liquids.index, s.bundle.liquidStart, s.bundle.start
 	out := make([]bool, len(x.bodies)+1)
 	for i, ch := range x.chunks {
 		if ch == nil || ch == start.chunks[i] {
@@ -301,7 +302,7 @@ func (s *State) landBodies() []bool {
 				continue
 			}
 			c := Cell{cx + k%blocks.ChunkSize, cy + k/(blocks.ChunkSize*blocks.ChunkSize), cz + k/blocks.ChunkSize%blocks.ChunkSize}
-			if c.Y > 0 && x.slotAt(Cell{c.X, c.Y - 1, c.Z}) == 0 && s.volume.At(c.X, c.Y-1, c.Z) != air {
+			if c.Y > 0 && opening.At(c.X, c.Y, c.Z) == air && x.slotAt(Cell{c.X, c.Y - 1, c.Z}) == 0 && s.volume.At(c.X, c.Y-1, c.Z) != air {
 				out[b] = true
 			}
 		}
@@ -322,7 +323,8 @@ type baseflowReceiver struct {
 // No body that stands on land (landBodies) receives through any face, so
 // baseflow never feeds a flood: not a sheet rain poured on the step below a
 // riser, which touches the riser's beds as a channel touches its bank, nor
-// a pond spilled over its banks. A body's name plays no part: a channel that
+// a pond spilled over its banks. A channel dug wider or deeper is still
+// incised and receives. A body's name plays no part: a channel that
 // dried or split and refilled under a formed ID (wb_f…) drains its banks
 // again. Springs, whose level is fixed, and frozen pools, whose waterline is
 // ice, receive nothing either. Bodies at or above the head are left out.
@@ -389,24 +391,12 @@ func (s *State) baseflow(p *fieldPatch, dtMS int64, land []bool) {
 	}
 }
 
-func (s *State) releaseGroundwater(p *fieldPatch, dtMS int64, held map[Cell]int64, land []bool) {
-	f, x := s.fields, s.liquids.index
-	s.baseflow(p, dtMS, land)
-	for i := range p.Zones {
-		z := &p.Zones[i]
-		need := min(spareWholeML(z.capacityML/2, z.WaterML, z.WaterRemainderUL), z.spareML()-held[z.Bed])
-		if p.GroundML == 0 || need <= 0 || s.zoneFrozen(z) || p.headMM()+capillaryReachMM < x.bottom(z.Bed.Y+1) ||
-			s.bundle.fields.profiles[z.material].DrainageMmPerHour == 0 {
-			continue
-		}
-		allow := groundAllowance(capillaryRate*int64(len(z.beds)), dtMS, &p.GroundRates.Rise)
-		ml := min(allow, need, p.GroundML)
-		z.WaterML += ml
-		p.GroundML -= ml
-		f.CapillaryRiseML += ml
-	}
-	// Lowest open outlet, with ties in (z,x,y) order. Existing liquid
-	// and film raise the outlet. Fixed bodies never receive a seep.
+// seepOutlet is the patch's lowest open outlet below its head, with ties in
+// (z,x,y) order, and the outlet's level. Existing liquid and film raise an
+// outlet. Fixed bodies never receive a seep. With no outlet the level is
+// the head itself.
+func (s *State) seepOutlet(p *fieldPatch) (Cell, int64) {
+	x := s.liquids.index
 	var outlet Cell
 	level := p.headMM()
 	for _, bed := range p.ground.beds {
@@ -427,7 +417,26 @@ func (s *State) releaseGroundwater(p *fieldPatch, dtMS int64, held map[Cell]int6
 			outlet, level = bed, h
 		}
 	}
-	if level < p.headMM() {
+	return outlet, level
+}
+
+func (s *State) releaseGroundwater(p *fieldPatch, dtMS int64, held map[Cell]int64, land []bool) {
+	f, x := s.fields, s.liquids.index
+	s.baseflow(p, dtMS, land)
+	for i := range p.Zones {
+		z := &p.Zones[i]
+		need := min(spareWholeML(z.capacityML/2, z.WaterML, z.WaterRemainderUL), z.spareML()-held[z.Bed])
+		if p.GroundML == 0 || need <= 0 || s.zoneFrozen(z) || p.headMM()+capillaryReachMM < x.bottom(z.Bed.Y+1) ||
+			s.bundle.fields.profiles[z.material].DrainageMmPerHour == 0 {
+			continue
+		}
+		allow := groundAllowance(capillaryRate*int64(len(z.beds)), dtMS, &p.GroundRates.Rise)
+		ml := min(allow, need, p.GroundML)
+		z.WaterML += ml
+		p.GroundML -= ml
+		f.CapillaryRiseML += ml
+	}
+	if outlet, level := s.seepOutlet(p); level < p.headMM() {
 		ml := min(groundAllowance(seepRate, dtMS, &p.GroundRates.Seep), p.aboveML(level))
 		if ml > 0 {
 			p.GroundML -= ml

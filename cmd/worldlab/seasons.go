@@ -669,10 +669,29 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 			for _, b := range s.LabWaterBodies() {
 				levels[b.ID] = b
 			}
+			ground := s.LabGroundwaterReader()
 			for _, i := range flooded {
 				g := s.LabGroundAt(open[i])
 				b := levels[g.Body]
-				lastDump = append(lastDump, fmt.Sprintf("%d,%d,%d,%d,%s,%s,%d,%d,%d,%d,%s,%d", dh[0], open[i].X, open[i].Y, open[i].Z, g.Body, b.Kind, b.LevelMm, b.Anchor.X, b.Anchor.Y, b.Anchor.Z, g.Material, depthOf[i]))
+				// The zone's fill and the patch's groundwater: whether the
+				// ground under the pool has room, and where it seeps.
+				zone := int64(-1)
+				if g.CapacityML > 0 {
+					zone = 1000 * g.WaterML / g.CapacityML
+				}
+				w, ok := ground(open[i])
+				gw := "-1,0,0,0,0,0,0"
+				if ok {
+					seeps, onBed := 0, 0
+					if w.Seeps {
+						seeps = 1
+					}
+					if w.Seeps && w.Outlet == open[i] {
+						onBed = 1
+					}
+					gw = fmt.Sprintf("%d,%d,%d,%d,%d,%d,%d", 1000*w.GroundML/w.CapacityML, w.HeadMM-w.BedTopMM, seeps, onBed, w.Outlet.X-open[i].X, w.Outlet.Z-open[i].Z, w.Faces)
+				}
+				lastDump = append(lastDump, fmt.Sprintf("%d,%d,%d,%d,%s,%s,%d,%d,%d,%d,%s,%d,%d,%s", dh[0], open[i].X, open[i].Y, open[i].Z, g.Body, b.Kind, b.LevelMm, b.Anchor.X, b.Anchor.Y, b.Anchor.Z, g.Material, depthOf[i], zone, gw))
 			}
 		}
 		now := map[int]bool{}
@@ -757,7 +776,7 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 		}
 	}
 	if *dumpPath != "" {
-		text := "day,x,y,z,body,kind,levelMm,ax,ay,az,material,depthMm\n" + strings.Join(lastDump, "\n") + "\n"
+		text := "day,x,y,z,body,kind,levelMm,ax,ay,az,material,depthMm,zoneFill,groundFill,headAboveTopMm,seeps,seepsHere,outletDx,outletDz,faces\n" + strings.Join(lastDump, "\n") + "\n"
 		if err := os.WriteFile(*dumpPath, []byte(text), 0666); err != nil {
 			return err
 		}

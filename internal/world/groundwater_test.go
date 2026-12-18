@@ -766,9 +766,11 @@ func pourOnLand(t *testing.T, s *State, id contracts.WaterBodyID) {
 
 // Baseflow never feeds water standing on land. A sheet rain poured on the
 // ground beside the bank touches the bed's side below its top, as a
-// channel does, but it rests on ground that was dry at the opening. A
-// channel that has spilled onto land receives through none of its faces,
-// even its channel's own, while it stands there.
+// channel does, but it fills a cell that was air over dry ground at the
+// opening. A channel that has spilled onto land receives through none of
+// its faces, even its channel's own, while it stands there. A channel risen
+// inside its banks, or widened into a cell dug out of its wall, is not on
+// land.
 func TestBaseflowNeverFeedsWaterOnLand(t *testing.T) {
 	east := Cell{4, 1, 1}
 	sheet := bankWorld(t, 1, 200, 900, sheetNone)
@@ -798,6 +800,26 @@ func TestBaseflowNeverFeedsWaterOnLand(t *testing.T) {
 	x.setSlot(up, x.slotAt(Cell{0, 1, 1}))
 	if risen.landBodies()[x.slotAt(up)] || spilled.liquids.index.slotAt(up) != 0 {
 		t.Fatal("a channel risen inside its banks stands on land, or the clone wrote its parent")
+	}
+	// A channel widened into a dug cell is still incised: the cell was a
+	// solid wall at the opening, not air over dry ground.
+	dug := spilled.Clone()
+	wall := Cell{0, 1, 0}
+	if dug.bundle.start.At(wall.X, wall.Y, wall.Z) == air {
+		t.Fatal("no wall beside the channel at the opening")
+	}
+	if !dug.volume.Set(wall.X, wall.Y-1, wall.Z, bt.Stone) || !dug.volume.Set(wall.X, wall.Y, wall.Z, bt.Water) {
+		t.Fatal("volume write")
+	}
+	dx := dug.liquids.index
+	dx.setSlot(wall, dx.slotAt(Cell{0, 1, 1}))
+	if dug.landBodies()[dx.slotAt(wall)] {
+		t.Fatal("a channel widened into a dug cell stands on land")
+	}
+	dugHead := terrainPatch(t, dug, bankBed).headMM()
+	dug.exchangeGroundwater(millisPerHour)
+	if b := dug.WaterBudget(); b.GroundwaterToBodyML != expectedBaseflow(dugHead, 900, 1, millisPerHour) {
+		t.Fatalf("the widened channel: %+v", b)
 	}
 	pourOnLand(t, spilled, "wb_channel")
 	if land := spilled.landBodies(); !land[spilled.liquids.index.slotAt(Cell{0, 1, 1})] {

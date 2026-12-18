@@ -50,6 +50,40 @@ func (s *State) LabGroundAt(bed Cell) LabGround {
 	return g
 }
 
+// LabGroundwater is a reading of the groundwater under a bed. HeadMM is
+// its patch's head, BedTopMM the bed's top. GroundML and CapacityML are the
+// patch's stock and capacity. Seeps is whether the patch would seep onto
+// Outlet now, its head above the outlet's level OutletMM. Faces counts the
+// patch's seepage faces with a body that could receive baseflow now.
+type LabGroundwater struct {
+	HeadMM, BedTopMM, GroundML, CapacityML int64
+	Outlet                                 Cell
+	OutletMM                               int64
+	Seeps                                  bool
+	Faces                                  int64
+}
+
+// LabGroundwaterReader returns a reader of the groundwater under beds of the
+// current state; use it before the state steps again. It reads nothing
+// back into the state.
+func (s *State) LabGroundwaterReader() func(bed Cell) (LabGroundwater, bool) {
+	land := s.landBodies()
+	return func(bed Cell) (LabGroundwater, bool) {
+		p, _ := s.fieldColumn(bed.X, bed.Z)
+		if p == nil || len(p.ground.beds) == 0 || p.groundCapacityML == 0 {
+			return LabGroundwater{}, false
+		}
+		head := p.headMM()
+		r := LabGroundwater{HeadMM: head, BedTopMM: s.liquids.index.bottom(bed.Y + 1), GroundML: p.GroundML, CapacityML: p.groundCapacityML}
+		r.Outlet, r.OutletMM = s.seepOutlet(p)
+		r.Seeps = r.OutletMM < head
+		for _, f := range s.seepageFaces(p, head, land) {
+			r.Faces += f.faces
+		}
+		return r, true
+	}
+}
+
 func (s *State) LabTickReading() LabTickReading {
 	var a LabTickReading
 	f := s.fields
