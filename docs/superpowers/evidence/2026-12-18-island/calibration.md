@@ -663,3 +663,33 @@ and 20261211: record and verify exit 0, 180 days replayed and matched,
   - the annuals and the mushroom have none then, as they overwinter as
     seed: item 3's wording question;
   - groundwater per region, year 3 mean against year 2: within ±5.1%.
+
+## The W2.1 seasons gate from the committed code
+
+`vegetation -case seasons`, then `verify-seasons`, with `worldlab` built
+at `c9fd89f` (law 10 and the router fix):
+
+| Seed | Criteria | Finite water, day 179 against day 119 | Year-3 mean against year 2 |
+| - | - | - | - |
+| 20261207 | 10 of 10 | −1.3% | +0.2% |
+| 20261208 | 10 of 10 | −3.7% | +0.3% |
+| 20261211 | 10 of 10 | −0.6% | +0.2% |
+| 20261219 | 9 of 10 | +19.4% (4.02 → 4.80 m³) | +0.5% |
+| 20261220 | 10 of 10 | +2.9% | +0.5% |
+| 20261231 (held out) | 9 of 10 | +21.1% (3.72 → 4.50 m³) | −0.3% |
+
+The failing criterion is water: year-3 stocks within ±10% of year 2,
+which `verify-seasons` reads as the stocks at the end of days 119 and 179
+(the last day of each year's winter). Year means come from the
+recording's `budgets.csv` (every sample, days 60–119 and 120–179).
+
+**Law 10 makes the lab's finite water follow the weather.** On 20261219
+the base variant and the router fix alone both end both years at
+9,032,000 mL (0.0%): the lab's pools were sheets standing at the 125 mm
+head, full on every winter's last day. Under law 10 they drain to their
+lips and refill with rain and melt. The stock falls to about 4.3 m³, and
+within a year it ranges from about 4.0 to 4.6 m³, so two single days
+can sit 20% apart while the year means agree within 0.5% on every seed.
+Before law 10 the single days matched while the year means did not: the
+base variant's year-3 mean is 7.7% below year 2 on 20261219, and 11.2%
+above on 20261207 (W2.1 round-3 recording).
