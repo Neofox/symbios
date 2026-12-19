@@ -139,44 +139,59 @@ outside winter in year 3, above the gate climates' 270–324
 
 ## 4. Release checks
 
-These ran on this branch before this record was written, with the `mise.toml`
-toolchain on darwin/arm64 and no OpenAI key. Each names the commit it
-ran at. None was re-run for this record.
+These ran with the `mise.toml` toolchain on darwin/arm64 and no OpenAI key.
+Each names the commit it ran at.
 
-- **`make test`** exited zero on `82f0cff`'s Go tree with `678554d`'s
-  viewer change in the working tree: 573 contract, 63 Mind and 638 web
-  tests. The Postgres tests were **skipped**: no database URL was set.
-- **`make smoke`** exited zero at `82f0cff` with 51 checks, using the
-  rule-based mind.
-- **`make race`** exited zero at `d5f8f3f`: the store packages and the
+At `f575f42`, the final review's fix wave (later commits change docs
+only):
+
+- **`make test`** exited zero in 264 s: 573 contract, 63 Mind and 639 web
+  tests, and the Go tests. The Postgres tests were **skipped**: no
+  database URL was set.
+- **`make smoke`** passed its 51 checks in 84 s, using the rule-based mind:
+  the breach, a kill -9 mid-drain and restart, the workshop and the
+  vegetation stages.
+- **`make race`** exited zero in 189 s: the store packages and the
   targeted runtime, API, world and World Lab tests. The Postgres store
   tests were **skipped**.
+- **The workshop viewer check** (`check-workshop.ts`) exited zero in 117 s
+  against the re-scouted trial. The final review found it recomputed the
+  drawn world's fingerprint without snow, so at the kiln's ready tick it
+  could not compare the clients' store fingerprints. It now hashes the
+  snow and asserts that both clients agree on `1c05eda011d3a44d`
+  ([record](../superpowers/evidence/2026-12-15-w6/viewer.md)).
+
+Earlier, on the same Go behaviour:
+
+- `make test`, `make smoke` and `make race` also exited zero at
+  `1a8c965`, the docs head before the fix wave.
+- The workshop viewer check's first run on the re-scouted trip exited zero
+  in 155 s. The wiki's workshop film and three stills come from that run.
 - **`verify-workshop`** exited zero on the re-scouted trip, and the
   survey regenerated `commands.jsonl` byte for byte at `863558d`.
-
-These ran on 19 December for the docs, after the head above:
-
-- **The workshop viewer check** (`check-workshop.ts`, re-pinned to the
-  re-scouted trip) exited zero in 155 s: the live restart, the five
-  shots and the ten stills
-  ([record](../superpowers/evidence/2026-12-15-w6/viewer.md)). The
-  wiki's workshop film and three stills come from that run. One gap:
-  at the kiln's ready tick both private clients agree, but their store
-  fingerprint (`1c05eda011d3a44d`) differs from their viewer fingerprint
-  (`1deead90957729b7`). The check compares only the viewer fingerprint
-  there, so it does not test this; in the live part the two are equal
-  and checked. Whether the first island showed the same split is not
-  known.
-- **`pnpm --filter @symbios/web run typecheck`** exited zero, and
-  **`pnpm --filter @symbios/web test`** passed 638 tests in 48 files,
-  with that change.
 - **`sh docs/wiki/run.sh build`** exited zero.
+
+Since `82f0cff`, where the island gate ran, the changes under
+`internal/world` and `cmd/worldlab` are comments only.
+
+**The plan's review focus, as covered on this branch:**
+
+- **A dig breaches the new terrain:** covered for pool banks (the breach
+  pins in `cmd/runtime` and `make smoke`). No test digs a pit on open
+  ground and checks that it never floods a flat.
+- **The spring start:** covered by the re-scouted W6 trip and its
+  `verify-workshop` run.
+- **A restart mid-winter on the island:** covered by `verify-island`'s day
+  replays from mid-winter checkpoints and the repeat recording.
+- **A creature on a frozen pond at the thaw:** covered by the W2.1
+  cleanup's A2 tests.
+- **Viewer load:** covered for the opening export only
+  (`internal/blocks/island_test.go`: 383,294 bytes gzipped, decode and
+  validate in about 80 ms). Nothing measures loading or meshing with a
+  year of snow.
 
 **Not run on this branch:** `make ci` with Postgres and `make db-test`.
 The design's acceptance asks for `make ci`, so it is on the sign-off list.
-None of the `make` checks above has run at the branch's current head.
-Since `82f0cff` its Go changes are comments in `groundwater.go` and
-`transpiration.go`.
 
 ## 5. Watch a year
 

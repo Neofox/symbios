@@ -102,11 +102,19 @@ For occupied stations, one private client advanced from tick 72,159 to
 checkpoint in `ep_4qk8eaawrvmh41eqmfae`. Both matched cursor 873, the
 checkpoint's own cursor, viewer fingerprint `1deead90957729b7` and every
 placed entity, including the ready kiln and still `ent_000004` running
-load `cmd_trial0094` until 503,439. Both also report a store fingerprint
-of `1c05eda011d3a44d`, which differs from the viewer fingerprint. The
-check compares only the viewer fingerprint across these two clients, so
-that difference is not tested. No report of the first island's run was
-found, so whether it showed the same split is not known.
+load `cmd_trial0094` until 503,439. Both also reported a store fingerprint
+of `1c05eda011d3a44d`. The two differed because the check recomputed the
+drawn world without its snow, which lies on the island by then; the first
+island had no winter, so it could not show this.
+
+*Corrected 19 December (final review).* The check now hashes the store's
+snow columns too, and asserts at 72,160 that each client's recomputed
+fingerprint equals its store's and that the two clients' store
+fingerprints agree. The rerun against the same trial exited zero in 117 s:
+epochs `ep_x5qfjgnyw0azpyszgzks` (replayed) and `ep_nvhyvhnn9v5380k7jg67`
+(restored), cursor 873, both fingerprints `1c05eda011d3a44d` on both
+clients. Its live part reads `3f351031054c5fe5` for both fingerprints on
+all four clients.
 
 ## Frame times
 
