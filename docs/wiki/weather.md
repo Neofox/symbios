@@ -16,7 +16,7 @@ const shots = [['dawn', 'Dawn'], ['noon', 'Noon'], ['dusk', 'Dusk'], ['night', '
 
 <Clip wide src="/media/island-day.mp4" poster="/media/island-day.jpg" alt="Genesis Island from dawn to the next dawn, one frame every half hour of island time.">
 
-One island day, recorded in World Lab (`-case island`) with a frame every 15 minutes of island time.
+One island day, recorded in World Lab (`-case island`) with a frame every 15 minutes of island time. The film and the stills below show the island before its redesign; they have not been re-shot.
 
 </Clip>
 
@@ -32,17 +32,17 @@ Each region tracks **temperature**, **humidity**, **cloud cover**, **wind** and 
 
 A creature only feels the weather of the region it stands in. World Lab’s probe shows the exact readings for any bed.
 
-## The wet half of the year
+## The wet half of the year, before the redesign
 
-Rain is not spread evenly. Over the first year most rain falls in the second half. This chart counts the rain reaching the ground each day across the whole island.
+On the island before its [redesign](/source/docs/adr/0023-island-redesign.md.txt), rain was not spread evenly: over the first year most of it fell in the second half. This chart counts the rain reaching the ground each day across that island.
 
 <FloodYear show="rain" />
 
-What that rain does to the ground is on the [water page](/water#one-wet-season).
+What that rain did to the ground is on the [water page](/water#one-wet-season-before-the-redesign).
 
-## Four seasons in World Lab
+## Four seasons
 
-The island's temperature and humidity follow curves set in its manifest. Its curves still give today's two mild seasons, and nothing on the island ever freezes. A private lab world, `worlds/seasonlab`, uses other curves to make four seasons of 15 days each:
+The island's temperature and humidity follow curves set in its manifest. Since the redesign the island uses the curves of a private lab world, `worlds/seasonlab`, which make four seasons of 15 days each:
 
 | Season | Days | Mean air | Share of the year’s rain and snow |
 | --- | --- | --- | --- |
@@ -51,8 +51,6 @@ The island's temperature and humidity follow curves set in its manifest. Its cur
 | Autumn | 30–44 | about 10 °C, falling from about 19 to 1 °C | over 40%, the wettest |
 | Winter | 45–59 | about −3 °C, below freezing on 14–15 days | a fifth to a quarter, more than 90% of it snow |
 
-The means and shares are the lab’s years 2 and 3 on five weather seeds. The first and last days come from `worldlab climate` on one of them. Where the air is at or below 0 °C, precipitation falls as snow. When a region’s rolling temperature, which remembers about half a day, drops below 0 °C, its weather condition reads `freezing`. Plants never see a season’s name: they respond to the temperature, the light, the moisture and the length of the day. The [water](/water#snow-and-ice) and [plant](/plants#winter) pages show what the cold does. The lab’s [independent check](/lab#a-year-of-seasons) tests all of this over three years.
+The means and shares are the lab’s years 2 and 3 on five weather seeds. The island’s own gate measured the same means within 0.2 °C. The first and last days come from `worldlab climate` on one of them. Where the air is at or below 0 °C, precipitation falls as snow. When a region’s rolling temperature, which remembers about half a day, drops below 0 °C, its weather condition reads `freezing`. Plants never see a season’s name: they respond to the temperature, the light, the moisture and the length of the day. The [water](/water#snow-and-ice) and [plant](/plants#winter) pages show what the cold does. The lab’s [independent check](/lab#a-year-of-seasons) tests all of this over three years, and the island’s gate does the same on the island.
 
-The island moves to four seasons in its redesign, after this phase.
-
-<!-- sources:worlds/island/manifest.json internal/world/weather.go internal/world/rain.go worlds/seasonlab/manifest.json docs/adr/0022-four-seasons.md -->
+<!-- sources:worlds/island/manifest.json internal/world/weather.go internal/world/rain.go worlds/seasonlab/manifest.json docs/adr/0022-four-seasons.md docs/adr/0023-island-redesign.md -->

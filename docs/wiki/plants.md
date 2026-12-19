@@ -12,13 +12,13 @@ import Clip from './components/Clip.vue'
 
 Flax and wheat go into tilled soil. From within 1.5 m, the creature targets the air cell just above the bed to plant one seed. To [water it](/water#one-litre-at-a-time) it targets the solid support below. Each seed joins the soil’s seed bank. There is no visible stem until it germinates.
 
-On the [workshop trip](/lab#replay-the-workshop), the creature sowed two flax seeds and one wheat seed and gave each bed a litre of water. All three sprouted at tick **507,000** and matured at **3,585,000**. The harvest came later.
+On the [workshop trip](/lab#replay-the-workshop), the creature sowed two flax seeds and one wheat seed and gave each bed a litre of water. The beds are a strip of tilled soil on the kitchen garden's knoll. All three sprouted at tick **3,117,000**, on spring day 7, and matured at **6,087,000**, on the morning of day 14. The creature harvested them two hours later.
 
 | Plant | Harvest tick | What it supplied |
 | --- | ---: | --- |
-| Flax `scn_001479` | 3,967,511 | Three fibre for the [loom](/recipes#thread) |
-| Flax `scn_001480` | 3,967,542 | Three more fibre |
-| Wheat `scn_001481` | 3,967,604 | Three grain, one milled into [flour](/recipes#flour) |
+| Flax `scn_001512` | 6,126,767 | Three fibre for the [loom](/recipes#thread) |
+| Flax `scn_001513` | 6,126,798 | Three more fibre |
+| Wheat `scn_001514` | 6,126,829 | Three grain, one milled into [flour](/recipes#flour) |
 
 The creature had already used the wild flax for rope and left the wild wheat standing. The fibre and grain above came from its own garden. See the [harvest record](/source/docs/superpowers/evidence/2026-12-15-w6/trip.md.txt) for each bed and its payments.
 
@@ -50,15 +50,17 @@ The cycle is local: a nutrient unit stays on its bed unless a seed carries it aw
 
 ## Winter
 
-In the [seasons lab](/weather#four-seasons-in-world-lab), each species carries winter traits. On the installed island they are all switched off.
+Each species carries winter traits, on the island and in the [seasons lab](/weather#four-seasons).
 
 - **Perennials sleep.** Trees, berries and shrubs go dormant when the days are short and the air has turned cool. A dormant plant does not grow, fruit or drop seed, and it asks for no water or nutrients. Frost does not harm it unless the soil gets colder than its species’ frost limit: −30 °C for trees, −25 °C for berries and shrubs. Its age keeps counting.
 - **They wake in spring,** once the days are getting longer and the soil has stayed at 5 °C or warmer for a whole day.
 - **Broadleaf trees go bare.** Oak, maple, birch, apple, the round tree and plum are bare exactly while they are dormant, and a bare crown lets most of the light through. Pine stays green.
 - **The mushroom needs no light.** It grows wherever the moisture and temperature suit it, even in deep shade under two crowns.
-- **Annuals and the mushroom die in the cold** and return from seed and spores. In the lab their seed lasts 90 days, long enough to wait from summer to the next spring. Seed on frozen ground does not sprout.
+- **Annuals and the mushroom die in the cold** and return from seed and spores. Their seed lasts 90 days, long enough to wait from summer to the next spring. Seed on frozen ground does not sprout.
 
-Over three years on each of five climates, no perennial died of cold and none starved while dormant. Every broadleaf tree was bare by the last day of autumn and in leaf by summer day 7. Each annual sprouted again in the first two weeks of every spring, and the mushrooms fruited every year. The [release review](/source/docs/reviews/2026-12-17-four-seasons.md.txt) has the figures.
+In the seasons lab, over three years on each of five climates, no perennial died of cold and none starved while dormant. Every broadleaf tree was bare by the last day of autumn and in leaf by summer day 7. Each annual sprouted again in the first two weeks of every spring, and the mushrooms fruited every year. The [release review](/source/docs/reviews/2026-12-17-four-seasons.md.txt) has the figures.
+
+The island passed the same tests over three years on five climates after its [redesign](/source/docs/reviews/2026-12-18-island-redesign.md.txt). All 14 species lived through every year. Each annual and the mushroom sprouted 23–85 times in each spring, in places at least 94 m apart. Berry bushes are the thinnest: they kept 73–89% of their adults from the end of year 2 to the end of year 3.
 
 ## Soils
 
@@ -68,4 +70,4 @@ What a surface can hold for roots, as installed. Rates are per simulated hour.
 
 Stone and other surfaces without capacity can carry surface water but feed no roots. Every species and the products it yields are listed under [world settings](/world#scenery-yields).
 
-<!-- sources:internal/world/vegetation.go internal/world/allocation.go internal/world/soil.go internal/world/dormancy.go docs/adr/0015-vegetation.md docs/adr/0022-four-seasons.md docs/superpowers/specs/2026-12-12-world-4-vegetation-design.md docs/superpowers/specs/2026-12-13-world-4-1-nutrients.md -->
+<!-- sources:internal/world/vegetation.go internal/world/allocation.go internal/world/soil.go internal/world/dormancy.go docs/adr/0015-vegetation.md docs/adr/0022-four-seasons.md docs/adr/0023-island-redesign.md docs/superpowers/specs/2026-12-12-world-4-vegetation-design.md docs/superpowers/specs/2026-12-13-world-4-1-nutrients.md -->

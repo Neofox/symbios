@@ -28,7 +28,7 @@ SYMBIOS_STORE=memory SYMBIOS_COMMAND_FILE=scripts/examples/workshop.json \
   mise exec -- go run ./cmd/runtime
 ```
 
-For the **whole trip**, run the recorded 297 commands on a fresh island. This writes a new private recording. The full check replays from spawn and tests all 65 saved intervals. Look for a zero exit, all 14 chains and cursor 11,843.
+For the **whole trip**, run the recorded 298 commands on a fresh island. This writes a new private recording. The full check replays from spawn and tests all 68 saved intervals. Look for a zero exit, all 14 chains and cursor 14,575.
 
 ```sh
 out=$(mktemp -d)
@@ -39,7 +39,7 @@ mise exec -- go build -o "$out/worldlab" ./cmd/worldlab
 "$out/worldlab" verify-workshop -out "$out/trip"
 ```
 
-To check **one saved interval**, replay the single step from 73,247 to 73,248. It emits the readiness event for load `cmd_trial0100`. This is a partial check.
+To check **one saved interval**, replay the single step from 72,159 to 72,160. It emits the readiness event for load `cmd_trial0099`. This is a partial check.
 
 ```sh
 "$out/worldlab" verify-workshop -out "$out/trip" -window 36
@@ -51,7 +51,7 @@ To **watch** the recording, start this server in the same shell. Run the pnpm co
 "$out/worldlab" view -case workshop -results "$out/trip"
 ```
 
-Open the [local workshop](http://127.0.0.1:5174/?stream=lab&quality=high&dpr=1&inspection=0), enter `72627` under **Go to tick**, choose **Go** and play at 1×. Try `73248` for readiness or `5919285` for torchlight. The [trip record](/source/docs/superpowers/evidence/2026-12-15-w6/trip.md.txt) also explains how to recreate the route from fresh observations.
+Open the [local workshop](http://127.0.0.1:5174/?stream=lab&quality=high&dpr=1&inspection=0), enter `71539` under **Go to tick**, choose **Go** and play at 1×. Try `72160` for readiness or `7215638` for torchlight. The [trip record](/source/docs/superpowers/evidence/2026-12-15-w6/trip.md.txt) also explains how to recreate the route from fresh observations.
 
 ## A year of seasons
 
@@ -85,7 +85,31 @@ Open the [local lab viewer](http://127.0.0.1:5174/?stream=lab&quality=balanced),
 
 Seeds 20261207, 20261208, 20261211, 20261219 and 20261220 are the gate climates. Seed 20261231 was held out and run once at the end. All six pass. The [release review](/source/docs/reviews/2026-12-17-four-seasons.md.txt) has the figures, and [ADR 0022](/source/docs/adr/0022-four-seasons.md.txt) the rules.
 
-The `island-seasons` case puts the installed island’s terrain under the same climate, as a preview for the island redesign. It is not checked.
+The `island-seasons` case puts the installed island under the same climate. Since the redesign the island has that climate already.
+
+## A year on the island
+
+The `island` case runs the installed island for the same three years, and `verify-island` checks it: the climate, every species through every winter, spring germination, flooding and the water stocks. Look for a zero exit and `8 of 8 criteria pass`. A run takes about an hour and 770 MB.
+
+```sh
+"$out/worldlab" vegetation -case island -seed 20261207 -out "$out/island"
+"$out/worldlab" verify-island -out "$out/island"
+"$out/worldlab" view -case island -arm single -seed 20261207 -results "$out/island/single"
+```
+
+The island's clock opens at 06:00, so day d starts at tick d × 432,000 − 108,000. On seed 20261207, in year 2:
+
+| Go to tick | Day | What to watch |
+| --- | --- | --- |
+| 27,972,000 | 65, spring day 5 | The snow melts away over two days. |
+| 28,404,000 | 66, spring day 6 | The trees leaf out. |
+| 36,396,000 | 84, summer day 9, noon | The driest soil of the year. |
+| 41,364,000 | 96, autumn day 6 | Heavy autumn rain, with no standing water on the terraces. |
+| 42,228,000 | 98, autumn day 8 | The broadleaf trees drop their leaves. |
+| 44,388,000 | 103, autumn day 13 | The first snow. |
+| 45,684,000 | 106, winter day 1 | The pond and the lake freeze. |
+
+The gate climates and the held-out seed are the seasons lab's. All six pass. The [review record](/source/docs/reviews/2026-12-18-island-redesign.md.txt) has the figures, and [ADR 0023](/source/docs/adr/0023-island-redesign.md.txt) the rules.
 
 ## One dig, two outcomes
 
@@ -143,8 +167,8 @@ mise exec -- go run ./cmd/worldlab geology -case ecology -seed 20261219 -out "$o
 | [One load of charcoal](/recipes) | `workshop` | A loom goes up while the kiln fires. |
 | [Rain fills a hollow](/water#rain-fills-a-hollow) | `pulse` | Wet stone, surface film, then a pool. |
 | [A channel moves water](/water#a-channel-moves-water) | `irrigation` | One dig sends water to a carrot bed. |
-| [One wet season](/water#one-wet-season) | `island` | The installed island through its first year. |
-| [A day on the island](/weather#a-day-on-the-island) | `island` | Dawn to dawn. |
+| [One wet season, before the redesign](/water#one-wet-season-before-the-redesign) | `island` | The old island through its first year. |
+| [A day on the island](/weather#a-day-on-the-island) | `island` | Dawn to dawn, before the redesign. |
 | [A cleared grove grows back](/plants#a-cleared-grove-grows-back) | `grove` | Seedlings fill a clearing beside two oaks. |
 | [Why the gate is still open](/roadmap#why-the-gate-is-still-open) | `forest-basins` | Two closed valleys fill in the wet half. |
 
@@ -160,8 +184,8 @@ Five test basins start with the same mix: birches, pines, shrubs and carrots. Ea
 
 Trees hold on in every basin. Shrubs do not last. The [roadmap](/roadmap#why-the-gate-is-still-open) explains why that is not yet a pass.
 
-## Why do the flats stay wet?
+## Why did the old flats stay wet?
 
-Because a pool keeps water below its spill height, full ground cannot drain, and plants drink little. The [water page](/water#why-low-ground-stays-wet) shows it over a full wet season.
+Because a pool kept water below its spill height, full ground could not drain, and plants drank little. The [water page](/water#why-the-old-flats-stayed-wet) shows it over a full wet season, and what the redesign changed.
 
-<!-- sources:worlds/fieldlab/manifest.json worlds/seasonlab/manifest.json cmd/worldlab/view.go cmd/worldlab/hydrology.go cmd/worldlab/vegetation.go cmd/worldlab/workshop.go cmd/worldlab/seasons.go cmd/worldlab/seasons_criteria.go -->
+<!-- sources:worlds/fieldlab/manifest.json worlds/seasonlab/manifest.json cmd/worldlab/view.go cmd/worldlab/hydrology.go cmd/worldlab/vegetation.go cmd/worldlab/workshop.go cmd/worldlab/seasons.go cmd/worldlab/seasons_criteria.go cmd/worldlab/island_verify.go -->

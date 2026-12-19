@@ -42,11 +42,11 @@ The gardener removes one block from the bank (`-case irrigation -arm treatment`)
 
 ## Water over a lip
 
-A pool only spills once its surface stands above its lowest edge by the material’s spill height. Below that, the water stays and can soak into the ground or evaporate. Where water keeps pouring over an edge, Go records a fall and the viewer draws it.
+A pool only spills once its surface stands above its lowest edge by the material’s spill height: 125 mm for water on the island, 375 mm in the lab worlds. Below that, the water stays and can soak into the ground or evaporate. A **land sheet**, a pool one layer deep on ground that was dry at the opening, has no spill height: it pours everything above its edge, so rain never stands on a terrace for long. Where water keeps pouring over an edge, Go records a fall and the viewer draws it.
 
 <Clip src="/media/falls.mp4" poster="/media/falls.jpg" alt="Water pours from the lake over a stone lip into the river below.">
 
-The lake’s outlet falls into the river, drawn from a recorded stream (`breach-the-lake`).
+The lake’s outlet falls into the river, drawn from a recorded stream (`breach-the-lake`) on the island before its redesign.
 
 </Clip>
 
@@ -58,9 +58,13 @@ A scripted dig opens one cell under the lake’s edge. Step through the events G
 
 The cross-section is a sketch of the edited column. Tick, sequence, cell material and lake levels come from the recorded stream. To run the full script yourself, start the runtime with `SYMBIOS_COMMAND_FILE=scripts/examples/breach.json` and an empty store.
 
-## One wet season
+## A year of water on the island
 
-The island’s year has a dry half and a wet half. In the wet half, the ground fills, the water table rises and low, flat ground starts to flood. The charts come from a full simulated year on the installed island.
+Since its [redesign](/source/docs/adr/0023-island-redesign.md.txt) the island has four seasons. Every slope steps down to a channel or the sea, and no pool or column is trapped. Over three years on five climates, flooding never covered more than 2 of 157,512 counted beds at any sample, and no bed stayed flooded for two days. The water stocks of year 3 stayed within 10% of year 2's. The ground does dry in summer: on the upper bed of a terrace step, the water table falls out of reach, and 15–19% of open bed-days in each climate's driest region read dry at noon. The [review record](/source/docs/reviews/2026-12-18-island-redesign.md.txt) has every figure.
+
+## One wet season, before the redesign
+
+The old island’s year had a dry half and a wet half. In the wet half, the ground filled, the water table rose and low, flat ground started to flood. The charts and pictures come from a full simulated year on that island.
 
 <FloodYear />
 
@@ -75,19 +79,21 @@ The installed island at noon on each day of its first year, recorded in World La
   <figure><img :src="withBase('/media/flats-wet.jpg')" alt="The same view on day 58. Standing water covers the flats around the homestead." loading="lazy" /><figcaption>Day 58, late in the wet half. Same camera.</figcaption></figure>
 </div>
 
-## Why low ground stays wet
+## Why the old flats stayed wet
 
-Under the current laws, three things keep the flats flooded:
+On the old island three things kept the flats flooded:
 
-1. **A pool keeps water below its spill height.** That is enough to flood roots on a flat shelf.
-2. **Full ground cannot drain.** When the water table reaches the bed, soil has nowhere to send water.
-3. **Plants drink little.** Most wet-season water leaves the island through its edges, not through roots.
+1. **A pool kept water below its spill height.** That was enough to flood roots on a flat shelf.
+2. **Full ground could not drain.** When the water table reached the bed, soil had nowhere to send water.
+3. **Plants drank little.** Most wet-season water left the island through its edges, not through roots.
 
-Digging a channel moves flooding downhill rather than removing it. The [water balance, shallow pool and routing studies](/roadmap#plans-and-evidence) give the measurements.
+Digging a channel moved flooding downhill rather than removing it. The [water balance, shallow pool and routing studies](/roadmap#plans-and-evidence) give the measurements.
+
+The redesign answered each one. Land sheets pour with no spill height. Groundwater drains sideways into channels, lakes and the sea where they cut below a bed (**baseflow**). Leafy plants draw extra water with warmth and light (**transpiration**), though never below what the plants rooted there need. Runoff that gathers at the foot of a terrace step now drains on, instead of standing as a pool. Of these, the land sheets and the runoff fix ended the flooding; baseflow and transpiration together take only a few percent of the rain.
 
 ## Snow and ice
 
-In the [seasons lab](/weather#four-seasons-in-world-lab), winter brings snow, frozen ground and ice. The installed island has these rules switched off.
+On the island and in the [seasons lab](/weather#four-seasons), winter brings snow, frozen ground and ice.
 
 - **Snow lies where it falls.** Each bed keeps its own snowpack, counted in millilitres of water. Snow never soaks in, runs off or evaporates. Snow on a pond joins the pond. Snow on the sea or a spring is not stored, as with rain.
 - **Snow melts above 0 °C.** It melts faster on warmer and sunnier days. Meltwater becomes surface water on that bed and follows the usual soil and runoff rules.
@@ -97,10 +103,10 @@ In the [seasons lab](/weather#four-seasons-in-world-lab), winter brings snow, fr
 
 The viewer gets snow cover for each 2 m patch as none, dusting or deep. A creature sees snow on the ground it can see, and ice on the water.
 
-Over three years on each of five climates, snow covered at least 90% of open land on every winter day, and was gone by spring day 7. Ponds stayed frozen for 13–14 of the 15 winter days and were open by spring day 5. The water balance closed at all 25,921 checks of each run. The [release review](/source/docs/reviews/2026-12-17-four-seasons.md.txt) has every figure.
+In the seasons lab, over three years on each of five climates, snow covered at least 90% of open land on every winter day, and was gone by spring day 7. Ponds stayed frozen for 13–14 of the 15 winter days and were open by spring day 5. The water balance closed at all 25,921 checks of each run. The [release review](/source/docs/reviews/2026-12-17-four-seasons.md.txt) has every figure.
 
 ## How runoff finds its way
 
 Runoff searches downhill, bed by bed, for the lowest surface it can reach. On a wide flat the search can be long, so Go caps the work per liquid step and resumes where it stopped. The search state is part of the save, so a restart continues the same search. [Architecture](/architecture#keeping-water-fast) explains how the work is capped.
 
-<!-- sources:internal/world/rain.go internal/world/soil.go internal/world/waterbudget.go internal/world/snow.go internal/world/ice.go contracts/v1/fixtures/streams/breach-the-lake.jsonl docs/reviews/2026-12-13-shallow.md docs/reviews/2026-12-13-water.md docs/adr/0022-four-seasons.md -->
+<!-- sources:internal/world/rain.go internal/world/soil.go internal/world/waterbudget.go internal/world/snow.go internal/world/ice.go contracts/v1/fixtures/streams/breach-the-lake.jsonl docs/reviews/2026-12-13-shallow.md docs/reviews/2026-12-13-water.md docs/adr/0022-four-seasons.md docs/adr/0023-island-redesign.md docs/reviews/2026-12-18-island-redesign.md -->

@@ -22,7 +22,7 @@ Every tick ends in the same order, **resources → workshop → actions**.
 
 ## Why the order matters
 
-The [recorded kiln](/lab#replay-the-workshop) took its log and fuel at tick 72,648. On tick 73,248 the workshop made the charcoal ready before the creature’s action ran. A restart one tick earlier produces that event exactly once.
+The [recorded kiln](/lab#replay-the-workshop) took its log and fuel at tick 71,560. On tick 72,160 the workshop made the charcoal ready before the creature’s action ran. A restart one tick earlier produces that event exactly once.
 
 Water that settles in one step changes what plants feel in the next soil step. A dig can open a path after the liquid step has run, so the next liquid step fills it and reports the flow as a separate event. Because every system reads the state left by the one before it, replaying the same commands gives the same events, byte for byte.
 
