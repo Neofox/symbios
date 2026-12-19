@@ -321,7 +321,7 @@ and 20261220, three years each, judged per region over years 2 and 3.
 | Ice | Still pools are frozen on at least 8 winter days and thawed by spring day 5. |
 | Frozen ground | Open land is frozen on at least 8 winter days and thawed by spring day 7. |
 | Summer drying | On open, untrapped land, the summer root zone sits in 200–900‰ on at least 60% of bed-days. Less than 5% falls below 200‰. |
-| Water | The field and water budgets, snow and ice included, close on every sample. Year-3 water, snow and groundwater stocks are within ±10% of year 2. |
+| Water | The field and water budgets, snow and ice included, close on every sample. Year-3 water, snow and groundwater stocks are within ±10% of year 2. *Amended 19 Dec (island redesign, liquids law 10):* finite water compares the year means of the day-end stocks; see ADR 0022. |
 | Plants | No perennial dies of cold, frost or starvation, awake or dormant. Every deciduous tree is bare at the end of autumn and leafed in mid-summer, and pine keeps its crown. Every annual returns from seed every spring. Mushrooms fruit every year. Heat losses are reported, not gated. |
 | Repeat and restart | Two runs of a climate give identical hashes. A restart from a mid-winter checkpoint, with snow, ice and dormant plants present, reproduces the uninterrupted run. |
 

@@ -353,7 +353,7 @@ and the evergreen check, which are judged in every year.
 | Ice | Per year: every pool present at 12:00 on at least 8 winter days, tracked by body ID, is frozen on at least 8 of them. Every pool present at 12:00 on spring day 5 is thawed. A winter with no judged pool fails. |
 | Frozen ground | Per region and year: at 06:00 at least 80% of open zones are frozen on at least 8 winter days, and at most 20% are frozen at 12:00 on spring day 7. |
 | Summer drying | Per region, pooled over summer days 15–29: the 12:00 root zone of open beds sits in 200–900‰ on at least 60% of bed-days and below 200‰ on under 5%. |
-| Water | `CheckFieldBalances` holds at every soil step. Soil water, groundwater and finite water at the end of day 179 are within ±10% of the end of day 119. The snow stock is zero at the end of both summers (days 89 and 149). |
+| Water | `CheckFieldBalances` holds at every soil step. Soil water and groundwater at the end of day 179 are within ±10% of the end of day 119. Finite water: the mean of year 3's day-end stocks is within ±10% of year 2's (amended 19 Dec, below). The snow stock is zero at the end of both summers (days 89 and 149). |
 | Plants | In every year: no perennial dies of cold; none starves while dormant; no plant starves on a winter day; no perennial starves past the sprout stage; no evergreen is ever bare. In years 2 and 3: every live deciduous plant is bare at 12:00 on day 44 and leafed at 12:00 on day 22; every annual germinates on spring days 0–14; a mushroom fruits. |
 | Repeat | Every day replays to the next checkpoint. With `-repeat`, every checkpoint of both recordings matches on tick, hash and cursor. |
 | Restart | At least one winter day opens on a checkpoint with snow on open land, a frozen pool and a dormant plant, and replays to the next checkpoint. |
@@ -444,6 +444,14 @@ the gate. Each gives its cost if it is wrong.
   day 119). There the pools are frozen and full, at 9,032,000 mL on every
   gate seed. *Cost if wrong:* a slow summer drawdown over two years would go
   unseen.
+  *Amended 19 Dec (island redesign, decided by Jérôme):* under liquids
+  law 10 the lab's land sheets drain to their lips, so the pools no longer
+  stand full at the end of winter, and one day's stock swung by about 20%
+  on two seeds while the year means barely moved. Finite water is now
+  judged on year means: the mean of year 3's 60 day-end stocks within ±10%
+  of year 2's. This also covers the summer drawdown above. Day 179 against
+  day 119 is reported. See the island redesign spec and its calibration
+  evidence (`docs/superpowers/evidence/2026-12-18-island/calibration.md`).
 - **The island's precipitation figure was wrong.** The design said about
   1,100–1,170 mm. On the gate's measure, the climate tool's regional
   precipitation, the island gets 1,640–2,140 mm per region on seed 20261207.
