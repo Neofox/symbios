@@ -14,15 +14,19 @@ be read to gate it:
 
 - **Summer drying fails in every region of every climate.** Over summer
   days 15–29 of years 2 and 3, 14.9–19.4% of open bed-days sit below 200‰ at
-  12:00. W2.1 requires under 5%.
+  12:00. W2.1 requires under 5%. Only this half of the row fails: at least
+  78.3% of bed-days sit in 200–900‰, where W2.1 asks 60%.
 - `verify-island` gates only W2.1's temperature and precipitation rows.
   It reports snow, ice, frozen ground and drying. That was Claude's ruling
-  in Task 2: those rows were tuned on `seasonlab`'s open meadow and pond.
+  in Task 2 (`52af2d6`), before any candidate ran: those rows were tuned on
+  `seasonlab`'s open meadow and pond. Snow, ice and frozen ground pass on all
+  five climates, so drying is the only reported row that fails.
 - Item 2 says "the W2.1 check table holds per region", and that table
   ([ADR 0022](../../../adr/0022-four-seasons.md)) contains all six rows. Read
   that way, item 2 fails on all five climates.
-- Candidate 1, under the old laws, read 13.6–15.6%. Law 10 and the router
-  fix let sheets drain, so the beds now dry about three points further.
+- Drying already failed on candidate 1, under the old laws, at 13.6–15.6%,
+  and was not raised then. What moved it to 14.9–19.4% is not measured;
+  candidate 1's recordings have since been deleted.
 - The gate's criteria are proposed and await Jérôme with the look. Whether
   item 2 gates drying is his call. Nothing here was re-gated or tuned.
 
@@ -129,11 +133,12 @@ candidate 1 stream bodies changed by −41 and −17 mm. A unit test holds it at
 
 Jérôme asked where the dry summer beds are before ruling on item 2.
 
-**Method.** A scratch test, deleted afterwards, replayed each climate's 30
-judged summer noons (days 75–89 and 135–149) from the candidate 3
-checkpoints. It used `verify-island`'s own replay and open beds, and
+**Method.** [`testdata/drying_test.go`](testdata/drying_test.go), copied
+into `cmd/worldlab` for the run, replayed each climate's 30 judged summer
+noons (days 75–89 and 135–149) from the candidate 3 checkpoints. It used `verify-island`'s own replay and open beds, and
 classed each bed's root zone as `sampleSeasons` does. Its totals equal
-`verify-island`'s drying rows in every region of every climate.
+`verify-island`'s drying rows in every region of every climate. The tables
+come from `dry_analyze.py`, `dry_steps.py` and `dry_cross.py` beside it.
 
 **Mostly step lips.**
 - A soil patch is 2 × 2 m (4 × 4 columns). Where a one-block step crosses a
@@ -151,7 +156,7 @@ classed each bed's root zone as `sampleSeasons` does. Its totals equal
 | Flat patch, two soils | 12,888 | 4.6–7.3% | 3.3–4.0% |
 | Middle bed of a stepped patch | 1,412 | 15.3–22.0% | 1.3–1.5% |
 
-**Why the lips dry.**
+**Why the lips dry: read from the code, not measured.**
 - Each patch has one water table, set from its mean bed elevation
   (`groundwater.go`).
 - Capillary rise feeds a zone only while that table is within 250 mm of
@@ -160,6 +165,9 @@ classed each bed's root zone as `sampleSeasons` does. Its totals equal
   0.5 m above the lower one. The lower bed keeps its supply.
 - Raised ground drying first is physical. One table per 2 m patch makes the
   contrast between the two sides of a step sharp.
+- No run isolates this. Zone size correlates as well: a lip's zone covers
+  part of its patch, and beds in zones of 4–8 columns are dry on 28% of
+  noons against 8% for zones that fill the patch (20261207).
 
 **Flat ground still exceeds 5%.**
 - Flat single-soil patches are dry on 6.3–10.6% of noons.
@@ -168,6 +176,29 @@ classed each bed's root zone as `sampleSeasons` does. Its totals equal
 - W2.1 met its under-5% rule only after giving the seasons lab's plots
   peat: 160 mm, draining at 2 mm/h. On grass, the lab's southwest had
   also exceeded 5% ([ADR 0022](../../../adr/0022-four-seasons.md)).
+
+**By soil and shape** (share of judged noons below 200‰):
+
+| Bed | Grass, forest floor, meadow | Sand and dune sand | Other soils |
+| - | - | - | - |
+| Flat patch, one soil | 5.2–8.3% (67,040 beds) | 10.4–20.5% (9,688) | 12.9–21.3% (4,872) |
+| Flat patch, two soils | 4.6–6.7% (8,564) | 8.1–15.6% (1,347) | 2.9–5.1% (2,977) |
+| Upper bed of a stepped patch | 41.6–55.4% (18,688) | 42.2–70.5% (2,150) | 29.6–48.2% (2,714) |
+| Lower bed of a stepped patch | 3.6–4.5% (18,988) | 2.4–3.8% (2,754) | 1.2–2.0% (2,622) |
+
+- Flat grass alone exceeds 5% in at least one region on every climate:
+  up to 11.7% (northeast, 20261207), and 2.2–11.7% across regions and
+  climates.
+- So gating W2.1's rule on the island would need a change to the soils as
+  well as to the step lips.
+
+**The tilled bed is dry on 9–19 of its 30 judged noons on every climate.**
+- Its 12 cells sit on the knoll's top step at y 26: x 262–267, z 278–279
+  in volume cells.
+- Its four west cells are upper beds of a stepped patch; the other eight
+  share a flat patch with another soil.
+- This matches the flax drought stress Task 4's review found on the bed's
+  west cell after harvest.
 
 **Not the beaches or the quarry, and not the plants.**
 - Sand and dune sand hold 13–18% of the dry bed-noons.
