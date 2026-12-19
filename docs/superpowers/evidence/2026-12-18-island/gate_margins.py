@@ -71,7 +71,7 @@ def margins(d):
         int(worst["flooded"]), "of " + worst["counted"], "day " + worst["day"], worst["instant"])
     for r in fl:
         if r["measure"].startswith("longest flooded run"):
-            out["longest flooded run, years 2-3 (samples, 3 a day)"] = (int(r["flooded"]), "ends day " + r["day"], r["instant"])
+            out["longest flooded run, years 2-3 (samples, 4 a day)"] = (int(r["flooded"]), "ends day " + r["day"], r["instant"])
         if r["measure"].startswith("counted beds flooded more than"):
             out["beds flooded more than 15 days"] = int(r["flooded"])
 

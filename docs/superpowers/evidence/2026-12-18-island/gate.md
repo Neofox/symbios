@@ -79,7 +79,7 @@ The thinnest value of each gated measure, from
 | 6 Lowest perennial adults, day 179 ÷ day 119 | ≥ 0.5 | 0.84 berry | **0.73** berry | 0.80 berry | 0.89 berry | 0.89 berry |
 | 6 Shortest spread of a spring's germinations | ≥ 30 m | 95.4 m | 95.3 m | 94.4 m | 94.8 m | 94.5 m |
 | 7 Most flooded beds on a sample, of 157,512 | ≤ 1% | 2 | 2 | 2 | 2 | 1 |
-| 7 Longest flooded run (samples, three a day) | ≤ 15 days | 4 | 3 | 4 | 3 | 4 |
+| 7 Longest flooded run (samples, four a day) | ≤ 15 days | 4 | 3 | 4 | 3 | 4 |
 | 8 Soil water per region, year means | ±10% | +4.3% SW | **+9.0% NW** | **−7.5% SW** | **−7.8% SW** | +6.2% SE |
 | 8 Groundwater per region, year means | ±10% | +3.3% SW | +5.0% NW | −3.4% NE | −3.6% SW | +5.1% SE |
 | 8 Soil nutrients | ±10% | −0.6% | −0.6% | −0.5% | −0.6% | −0.7% |
@@ -211,4 +211,36 @@ come from `dry_analyze.py`, `dry_steps.py` and `dry_cross.py` beside it.
 
 ## Held-out climate 20261231
 
-*Running from the same binary; recorded here when it finishes.*
+**It passes: 8 of 8 criteria.** Run once, after the five gate climates
+passed, from the same binary, and never tuned against:
+
+```
+worldlab vegetation -case island -seed 20261231 -out c3-20261231    # 3,036 s, 562 MB resident, 775 MB on disk
+worldlab verify-island -out c3-20261231                             # exit 0
+```
+
+Final hash `048c016683919a4a…`; all 180 days replay and match.
+
+| Criterion | Limit | 20261231 |
+| - | - | - |
+| 3 Fewest living perennials at a year's end | > 0 | 17 (oak, day 59) |
+| 4 Fewest spring germinations, years 2–3 | > 0 | 31 carrot |
+| 4 Fewest soil steps with a fruiting plant | > 0 | 1,201 carrot |
+| 5 Gated winter deaths | 0 | 0 |
+| 6 Lowest perennial adults, day 179 ÷ day 119 | ≥ 0.5 | 0.87 berry |
+| 6 Shortest spread of a spring's germinations | ≥ 30 m | 94.5 m |
+| 7 Most flooded beds on a sample, of 157,512 | ≤ 1% | 2 |
+| 7 Longest flooded run (samples, four a day) | ≤ 15 days | 2 |
+| 8 Soil water per region, year means | ±10% | −6.4% SE |
+| 8 Groundwater per region, year means | ±10% | −3.4% SE |
+| 8 Soil nutrients | ±10% | −0.6% |
+| 8 Pond, lake and sea levels, year means | ±50 mm | +0 |
+
+Reported:
+- Summer drying below 200‰: 6.1–14.6% by region, so it fails W2.1's
+  under-5% rule as the gate climates do. In-range share is 82.2–89.0%.
+- Snow, ice and frozen ground pass.
+- Annual cold deaths 106/87/131 and mushroom cold deaths 11/3/6 in years
+  1/2/3.
+- Awake perennial sprouts starved outside winter: 12/92/385. Year 3 is above
+  the gate climates' 270–324.
