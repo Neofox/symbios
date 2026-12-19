@@ -21,7 +21,8 @@ const (
 	// face passes 4 mL/h per mm of head above the receiving body's level,
 	// counted up to 1,000 mm, so at most 4 L/h per face. A bank patch with
 	// four faces carries the island's mean drainage, about 800 mL/h per land
-	// patch, at 50 mm of head. Task 3c calibrates it on the island.
+	// patch, at 50 mm of head. Calibrated on the island (W2.2, Task 3c);
+	// see docs/superpowers/evidence/2026-12-18-island/calibration.md.
 	baseflowRate = 4
 )
 

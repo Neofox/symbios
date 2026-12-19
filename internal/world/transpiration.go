@@ -13,7 +13,9 @@ import (
 // plant's root zone later in the same soil step, after growth uptake and
 // land evaporation. The water leaves the world.
 //
-// Task 3c of the island redesign calibrates these constants.
+// Calibrated on the island (W2.2, Task 3c): about 2 to 8% of rain and snow
+// leaves through canopies; the evidence is in
+// docs/superpowers/evidence/2026-12-18-island/calibration.md.
 const (
 	// transpirationRate is one canopy cell's draw in mL per day in full light
 	// and full warmth.
