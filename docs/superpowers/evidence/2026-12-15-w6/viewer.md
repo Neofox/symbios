@@ -1,4 +1,176 @@
-# The workshop in the viewer · 16 December 2026
+# The workshop in the viewer · re-recorded 19 December 2026
+
+The creature left a firing kiln to make a loom, then came back for one
+charcoal. All five shots follow load `cmd_trial0099` in kiln
+`ent_000005` in the [re-recorded island trip](trip.md). The flame at
+night, the three stages of the same crops, the axe, the shelter and the
+southwest shower come from the same recording. The record of the first
+island is kept [below](#pre-w22-record--16-december-2026).
+
+## Reproduce the views
+
+Use an absolute `run_dir` with the verified `trip` from the
+[recording procedure](trip.md#reproduce-and-verify) and a new `views`
+directory name. The
+[check](../../../../apps/web/src/scene/tools/check-workshop.ts) needs
+local Chrome, the pinned toolchain and installed web dependencies. It
+builds both Go programs, starts loopback services, runs the live check
+with a temporary file store and then opens the private recording. The
+programs stop and the temporary store is removed on exit.
+
+```sh
+pnpm --dir apps/web exec node src/scene/tools/check-workshop.ts --results "$run_dir/trip" --out "$run_dir/views"
+```
+
+On 19 December this exited 0 after 155 s. Manual playback works as in
+the first record below: `go run ./cmd/worldlab view -case workshop
+-results "$run_dir/trip"` and the lab viewer on port 5174.
+
+The recording uses the [committed commands](commands.jsonl), seed
+20261207, through tick 7,215,708, its last checkpoint. Its run digest is
+`96225189142bbef19b08233ee848de735a72a723c6ff3876c9c4a13a8492d7ac`, the
+same as the trip's.
+
+## One batch, five shots
+
+The command paid one log and two twigs for `recipe.charcoal_twig`.
+The station events were load 796 at 71,560, ready 873 at 72,160 and
+collection 883 at 72,339. The due transition happened during wait
+`cmd_trial0111`. Pickup `cmd_trial0113` named the original load at
+72,329. The creature finished with one `material.charcoal` and the kiln
+was idle again.
+
+| Source WebM | Ticks inclusive | What to watch | Camera target x, y, z | Yaw, pitch | Height | Frames |
+| --- | --- | --- | --- | --- | ---: | ---: |
+| 01-load | 71,539–71,579 | Load, orange fire, walk away | 1.10, 7.48, 2.49 | 0.53, 0.31 | 3.27 | 128 |
+| 02-bench | 71,599–71,630 | Work at the bench, finish loom | 0.45, 7.47, 2.47 | −2.09, 0.36 | 3.18 | 99 |
+| 03-loom | 71,647–71,668 | Place the loom at 71,660 | 0.35, 7.41, 2.92 | 1.08, 0.48 | 3.45 | 69 |
+| 04-ready | 72,152–72,168 | Turquoise band appears on the kiln | 1.15, 7.41, 2.68 | 0.86, 0.47 | 3.65 | 52 |
+| 05-collect | 72,316–72,339 | Walk back, collect, idle kiln | 1.22, 7.43, 2.68 | 0.69, 0.40 | 3.56 | 95 |
+
+The cameras are the first record's, raised 5.5 m with the home pad.
+Those that follow the kiln also moved 0.25 m along +z, as the kiln now
+stands 0.5 m further along +z. Inside each cut the clock ran at 1×, with a 0.6 s hold
+after pickup. The cuts omit time, including the mill placement at
+71,752. Every tick in each range appeared in the traces. The creature
+moved from (1.25, 6.5, 2.25) at the kiln to (0.25, 6.5, 3.25) at the
+bench and returned from (1.25, 6.5, 3.25).
+
+Each shot took about 6% longer than its ticks at 1×, for example
+4,252 ms for 40 ticks. The machine was busy (one-minute load average
+43–96) with other island recordings. The decoded frame counts are
+therefore about seven above the first record's.
+
+## What the stills show
+
+The local `views` directory contains each PNG as `name-tick.png`, the
+cameras and readings in `stills.json` and the client comparisons in
+`report.json`. No still raised a warning.
+
+| Still | Tick | Check |
+| --- | ---: | --- |
+| day | 71,607 | The craft animation for loom `cmd_trial0101` faces a picked workbench rotated one quarter turn. The kiln is firing. Daylight 0.352. Same camera as 02-bench. Pale patches on the pad are snow, laid at tick 48,000 and gone by 102,000. |
+| firing | 71,618 | The reverse angle shows the lit opening while the creature still works at the bench. |
+| ready | 72,160 | The picked kiln has changed colour. The still `ent_000004` is processing its own load. |
+| night | 7,215,700 | The last wall is up. The creature waits (`cmd_trial0297`) at (0.75, 6.5, 2.75) beside torch `ent_000012`, which picks correctly and has light intensity 2. Daylight 0; the trip index gives this wait 300‰ work light. Camera (0.85, 7.55, 2.75), yaw 1.05, pitch 0.40, height 3.30. At 7,215,640 the creature was still walking back, about 6 m from the torch. |
+| sprout | 3,117,000 | Two flax and one wheat emerge on the tilled bed. The creature sleeps just south of it at (4.25, 5, 12), so the camera looks from the north-west. |
+| young | 4,062,000 | The same three owners have grown at the same camera position. |
+| mature | 6,087,000 | The private sample, browser plant store and visible instances agree on owners `scn_001512` through `scn_001514` at all three stages. The probe at (264, 26, 278) reads tilled soil. |
+| axe | 6,132,501 | During clear `cmd_trial0215` of the pine at (−27.5, 7.5, 3.75), the tool grip meets the animated right hand within 10⁻¹⁴ m. This checks attachment only. |
+| shelter | 6,134,308 | The creature stands at (−5.25, 6.5, 5.25) under thatch whose top is block 9. The dyed cloth `ent_000009` and the window `ent_000008` both pick correctly. |
+| rain | 6,215,000 | Southwest rain at 8 mm/h, 520 rain points and 250 mL of film on the thatch at (245, 33, 266), daylight 0.366. The creature is asleep by the oak. This is the only daylit rain over that roof in the recording, from 6,213,000 to 6,215,999. The heavier showers, 17 and 19 mm/h, fell after dark. |
+
+## Two clients across a restart
+
+Two isolated Chrome contexts joined before the bench appeared. All 17
+[bootstrap commands](../../../../scripts/examples/workshop.json)
+completed. The runtime checkpointed every 120 ticks. On restart it
+restored checkpoint tick 3,960 with 84 events and replayed none. The two
+open clients reconnected automatically.
+
+| Live comparison | Epoch | Browser ticks | Cursor | Runtime and both drawn stores |
+| --- | --- | --- | ---: | --- |
+| Before shutdown | `ep_t5d7b7fxmjwvzpm2azvb` | 3,948 and 3,947 | 84 | `3f351031054c5fe5` |
+| After reconnect | `ep_j47b3mytk9e36tktcase` | 3,971 and 3,971 | 85 | `3f351031054c5fe5` |
+
+Both clients matched the bench and stool projections against each
+runtime snapshot. The public runtime returned 404 for the private start,
+fields and vegetation paths.
+
+For occupied stations, one private client advanced from tick 72,159 to
+72,160 in epoch `ep_0tmerhs51fb3ayvb7bx9`. Another opened the 72,160
+checkpoint in `ep_4qk8eaawrvmh41eqmfae`. Both matched cursor 873, the
+checkpoint's own cursor, viewer fingerprint `1deead90957729b7` and every
+placed entity, including the ready kiln and still `ent_000004` running
+load `cmd_trial0094` until 503,439. Both also report a store fingerprint
+of `1c05eda011d3a44d`, which differs from the viewer fingerprint. The
+check compares only the viewer fingerprint across these two clients, so
+that difference is not tested. No report of the first island's run was
+found, so whether it showed the same split is not known.
+
+## Frame times
+
+Chrome 159.0.8154.108 headless, ANGLE Metal, which named the GPU as
+Apple M1 Max. 1280 × 720, pixel ratio 1. Each row measures 181 warmed
+display frames at the still's tick. Times are ms, p50 / p95 / p99 for
+interval and CPU, p50 / p95 for GPU. Draw calls and triangles are those
+of the final sampled frame. The machine was busy, so these are not
+comparable with the first record's.
+
+| View | Interval | CPU | GPU | Draw calls | Triangles |
+| --- | --- | --- | --- | ---: | ---: |
+| Day | 16.7 / 16.8 / 16.8 | 0.8 / 1.3 / 1.4 | 1.29 / 2.06 | 128 | 517,444 |
+| Night | 16.7 / 16.7 / 16.8 | 0.8 / 1.2 / 1.2 | 1.42 / 2.08 | 154 | 504,762 |
+| Rain | 16.7 / 16.8 / 16.8 | 0.8 / 0.9 / 0.9 | 1.17 / 1.18 | 97 | 302,214 |
+
+The probe counted no long frames in those samples.
+
+## The illustrated guide
+
+[Crafting recipes](../../../wiki/recipes.md) and the
+[World Lab guide](../../../wiki/lab.md#the-workshop-by-day-and-night)
+use these shots and stills. The film is built with the first record's
+FFmpeg filter, from the new inputs:
+
+```sh
+v="$run_dir/views"
+m=docs/wiki/public/media
+ffmpeg -v error -n -i "$v/01-load.webm" -i "$v/02-bench.webm" -i "$v/03-loom.webm" -i "$v/04-ready.webm" -i "$v/05-collect.webm" \
+  -filter_complex '[0:v]settb=1/30,setpts=N[a];[1:v]settb=1/30,setpts=N[b];[2:v]settb=1/30,setpts=N[c];[3:v]settb=1/30,setpts=N[d];[4:v]settb=1/30,setpts=N[e];[a][b][c][d][e]concat=n=5:v=1:a=0[out]' \
+  -map '[out]' -an -r 30 -c:v libx264 -preset slow -crf 19 -pix_fmt yuv420p -movflags +faststart "$m/workshop.mp4"
+ffmpeg -v error -n -i "$v/ready-72160.png" -frames:v 1 -q:v 2 "$m/workshop.jpg"
+ffmpeg -v error -n -i "$v/day-71607.png" -frames:v 1 -q:v 2 "$m/workshop-day.jpg"
+ffmpeg -v error -n -i "$v/night-7215700.png" -frames:v 1 -q:v 2 "$m/workshop-night.jpg"
+```
+
+`-n` refuses to overwrite; remove the old files first or use `-y`.
+
+| Shot | WebM frames | MP4 frames |
+| --- | ---: | ---: |
+| Load | 0–127 | 0–127 |
+| Bench | 0–98 | 128–226 |
+| Loom | 0–68 | 227–295 |
+| Ready | 0–51 | 296–347 |
+| Collect | 0–94 | 348–442 |
+
+| File | Bytes | Source |
+| --- | ---: | --- |
+| `workshop.mp4` | 1,962,430 | H.264 at 1280 × 720 and 30 fps, 443 frames, 14.767 s |
+| `workshop.jpg` | 124,319 | Ready kiln, tick 72,160 |
+| `workshop-day.jpg` | 178,520 | Loom assembly, tick 71,607 |
+| `workshop-night.jpg` | 130,842 | Torchlight, tick 7,215,700 |
+
+FFprobe decoded all 443 frames. The three JPEGs and a sample of film
+frames from all five shots were looked at. The wiki's playback in
+desktop and mobile layouts was not re-checked.
+
+## Pre-W2.2 record · 16 December 2026
+
+This is the first record, on the island of
+[ADR 0020](../../../adr/0020-workshop.md) before the redesign. Its ticks,
+cameras, command numbers and fingerprints do not hold on the current
+island. Its trip is the [pre-W2.2 trip](trip.md#pre-w22-record--16-december-2026).
+The wiki now uses the re-recorded shots and stills above.
 
 The creature left a firing kiln to make a loom, then came back for one
 charcoal. All five shots follow load `cmd_trial0100` in kiln
@@ -6,7 +178,7 @@ charcoal. All five shots follow load `cmd_trial0100` in kiln
 the three stages of the same crops and the southeast shower also come
 from that recording. No separate weather run was necessary.
 
-## Reproduce the views
+### Reproduce the views
 
 Use an absolute `run_dir` with the verified `trip` from the
 [recording procedure](trip.md) and a new `views` directory name.
@@ -43,7 +215,7 @@ hash, tick and event cursor before sending the first projection. Seeking
 can resume at a recorded boundary and replay forward. Use
 `verify-workshop` for the full trial audit.
 
-## One batch, five shots
+### One batch, five shots
 
 The command paid one log and two twigs for `recipe.charcoal_twig`.
 The station events were load 723 at 72,648, ready 781 at 73,248 and
@@ -70,7 +242,7 @@ from (1.25, 1, 2.25) at the kiln to (0.25, 1, 3.25) at the bench and
 returned from (1.25, 1, 3.25). The hat briefly overlaps the chimney
 in projection during the return.
 
-## What the stills show
+### What the stills show
 
 The local `views` directory contains each PNG as `name-tick.png`,
 the cameras and readings in `stills.json` and the client comparisons
@@ -90,7 +262,7 @@ second from all five clips were visually reviewed.
 | shelter | 3,974,153 | The creature stands under the single projecting thatch block. The post and window partly hide it. The blue and gold dyed cloth and the window both pick correctly. |
 | rain | 5,205,000 | Southeast rain at 27 mm/h, 678 rain vertices and 498 mL of film on the thatch at (257, 22, 266). The creature is asleep elsewhere. The [bed check](trip.md#stock-shelter-and-water) distinguishes covered from exposed ground. |
 
-## Two clients across a restart
+### Two clients across a restart
 
 Two isolated Chrome contexts joined before the bench appeared. All 17
 [bootstrap commands](../../../../scripts/examples/workshop.json) completed
@@ -117,7 +289,7 @@ load `cmd_trial0095` until 504,527. A separate Go test compared the
 ready snapshot with a cold replay and rejected a changed gzip header
 even when the decompressed contents were intact.
 
-## Frame times
+### Frame times
 
 Chrome 159.0.8154.59 headless, ANGLE Metal on Apple M2 Pro, 1280 × 720,
 high quality and pixel ratio 1. Each row measures 181 warmed display
@@ -134,7 +306,7 @@ No interval exceeded 50 ms in those samples. These short scene checks
 exclude loading, seeking, reconnects and video encoding. See
 [simulation cost](performance.md) for the paired forest days and replay.
 
-## The illustrated guide · 16 December 2026
+### The illustrated guide · 16 December 2026
 
 [Crafting recipes](../../../wiki/recipes.md) uses the five original
 shots captured at `5811c181c7dd890df4b418f444b6a07e5e0d5b9c` on seed
@@ -188,7 +360,7 @@ manual play. Both layouts followed the charcoal recipe link and the
 round trip from Recipes to World Lab. The schedule diagram and its
 text both end with resources → workshop → actions.
 
-### Recheck after cleanup
+#### Recheck after cleanup
 
 Repeating the viewer check at `5791d9c` with a new output directory
 reproduced the five shots and ten stills. Both live clients recovered

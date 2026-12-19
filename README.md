@@ -23,7 +23,7 @@ The goal is to watch a creature decide how to live, what to build and what to le
   <a href="https://neofox.github.io/symbios/recipes.html#working-after-dark"><img width="49%" src="docs/wiki/public/media/workshop-night.jpg" alt="A torch lights the same workshop and its finished loom after dark."></a>
 </p>
 
-These two moments are **over 13 island days apart**. In one [recorded trip](docs/superpowers/evidence/2026-12-15-w6/trip.md), the creature grew flax and wheat, built five workstations and completed all 14 crafting chains.
+These two moments are **over 16 island days apart**. In one [recorded trip](docs/superpowers/evidence/2026-12-15-w6/trip.md), the creature grew flax and wheat, built five workstations and completed all 14 crafting chains.
 
 [Watch the kiln fire](https://neofox.github.io/symbios/recipes.html#follow-the-charcoal) · [Replay the full trip](docs/running.md#building-a-workshop)
 

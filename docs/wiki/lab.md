@@ -13,11 +13,11 @@ The lab has two halves. A **headless runner** (`worldlab`) plays an experiment t
 ## The workshop by day and night
 
 <div class="pair">
-  <figure><img :src="withBase('/media/workshop-day.jpg')" alt="The creature bends over a workbench with the still and red kiln to its left and a pond beyond." width="1280" height="720" loading="lazy" /><figcaption>Tick 72,695. The creature works on a loom while the kiln fires and the still ferments juice.</figcaption></figure>
-  <figure><img :src="withBase('/media/workshop-night.jpg')" alt="A torch lights the creature’s face beside the loom, with the workbench in the foreground and dark water behind." width="1280" height="720" loading="lazy" /><figcaption>Tick 5,919,285. The torch supplies 300‰ work light with no daylight, just after the last wall goes up.</figcaption></figure>
+  <figure><img :src="withBase('/media/workshop-day.jpg')" alt="The creature bends over a workbench with the still and red kiln to its left, on snowy ground above a stream." width="1280" height="720" loading="lazy" /><figcaption>Tick 71,607. The creature works on a loom while the kiln fires and the still ferments juice.</figcaption></figure>
+  <figure><img :src="withBase('/media/workshop-night.jpg')" alt="A torch lights the creature’s face among the workshop stations after dark, with the loom to its left." width="1280" height="720" loading="lazy" /><figcaption>Tick 7,215,700. The last wall is up. Back beside its torch, the creature waits in 300‰ work light with no daylight.</figcaption></figure>
 </div>
 
-[Watch the kiln cycle](/recipes) from the same trip. Both stills show individual ticks, over 13 island days apart. The [camera and event record](/source/docs/superpowers/evidence/2026-12-15-w6/viewer.md.txt) identifies each shot.
+[Watch the kiln cycle](/recipes) from the same trip. Both stills show individual ticks, over 16 island days apart. The [camera and event record](/source/docs/superpowers/evidence/2026-12-15-w6/viewer.md.txt) identifies each shot.
 
 ## Replay the workshop
 
@@ -51,7 +51,7 @@ To **watch** the recording, start this server in the same shell. Run the pnpm co
 "$out/worldlab" view -case workshop -results "$out/trip"
 ```
 
-Open the [local workshop](http://127.0.0.1:5174/?stream=lab&quality=high&dpr=1&inspection=0), enter `71539` under **Go to tick**, choose **Go** and play at 1×. Try `72160` for readiness or `7215638` for torchlight. The [trip record](/source/docs/superpowers/evidence/2026-12-15-w6/trip.md.txt) also explains how to recreate the route from fresh observations.
+Open the [local workshop](http://127.0.0.1:5174/?stream=lab&quality=high&dpr=1&inspection=0), enter `71539` under **Go to tick**, choose **Go** and play at 1×. Try `72160` for readiness or `7215700` for torchlight. The [trip record](/source/docs/superpowers/evidence/2026-12-15-w6/trip.md.txt) also explains how to recreate the route from fresh observations.
 
 ## A year of seasons
 

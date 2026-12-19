@@ -8,15 +8,15 @@ import Clip from './components/Clip.vue'
 
 <Clip wide src="/media/workshop.mp4" poster="/media/workshop.jpg" alt="The creature loads a red kiln, moves to the workbench, sets down a loom and returns when a turquoise band appears on the kiln. The band vanishes on collection.">
 
-Ticks **72,627–73,427** on Genesis Island. Five shots condense 80 seconds into 14. Each plays at normal speed, with gaps between shots and a short hold after pickup.
+Ticks **71,539–72,339** on Genesis Island. Five shots condense 80 seconds into 15. Each plays at normal speed, with gaps between shots and a short hold after pickup.
 
 </Clip>
 
 ## Follow the charcoal
 
-1. **Load.** At tick 72,648 the kiln takes [one log and two twigs](#charcoal-twig). The twigs burn. The log chars in restricted air.
-2. **Leave.** The creature finishes making the [loom](#loom) at 72,717 and sets it down at 72,748. The mill goes up at 72,840, between shots.
-3. **Return.** At 73,248 the turquoise band marks a ready batch. The creature walks back and collects the charcoal at 73,427. It can now [smelt iron](#iron-ingot-charcoal) for a pick.
+1. **Load.** At tick 71,560 the kiln takes [one log and two twigs](#charcoal-twig). The twigs burn. The log chars in restricted air.
+2. **Leave.** The creature finishes making the [loom](#loom) at 71,629 and sets it down at 71,660. The mill goes up at 71,752, between shots.
+3. **Return.** At 72,160 the turquoise band marks a ready batch. The creature walks back and collects the charcoal at 72,339. It can now [smelt iron](#iron-ingot-charcoal) for a pick.
 
 [See the workshop by day and night in World Lab](/lab#the-workshop-by-day-and-night) or [replay the moment the kiln changes](/lab#replay-the-workshop).
 

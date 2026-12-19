@@ -27,7 +27,7 @@ const world = "wld_island",
   script = "scripts/examples/workshop.json";
 const actor = "ent_000001",
   kiln = "ent_000005",
-  load = "cmd_trial0100";
+  load = "cmd_trial0099";
 const report: Record<string, unknown> = {};
 const errors: string[] = [];
 const loopback = (port: number) => `http://127.0.0.1:${port}`;
@@ -199,7 +199,7 @@ async function checkLive(browser: Browser, origin: string, api: string) {
   await stop(second);
 }
 
-const garden = { x: 258, y: 17, z: 274 };
+const garden = { x: 264, y: 26, z: 278 };
 const camera = (target: CameraView["target"], yaw: number, pitch: number, height: number): CameraView => ({
   target,
   yaw,
@@ -207,9 +207,9 @@ const camera = (target: CameraView["target"], yaw: number, pitch: number, height
   height,
   perspective: true,
 });
-const loadView = camera([1.1, 1.98, 2.24], 0.53, 0.31, 3.27);
-const dayView = camera([0.45, 1.97, 2.47], -2.09, 0.36, 3.18);
-const pickupView = camera([1.15, 1.91, 2.43], 0.86, 0.47, 3.65);
+const loadView = camera([1.1, 7.48, 2.49], 0.53, 0.31, 3.27);
+const dayView = camera([0.45, 7.47, 2.47], -2.09, 0.36, 3.18);
+const pickupView = camera([1.15, 7.41, 2.68], 0.86, 0.47, 3.65);
 
 async function seek(page: Page, tick: number, bed: BlockPos = garden) {
   await page.evaluate(
@@ -312,12 +312,12 @@ async function shot(page: Page, name: string, from: number, to: number, view: Ca
       stream.getTracks().forEach((track) => track.stop());
       return { video, trace: frames };
     },
-    { to, kiln, actor, hold: to === 73427 ? 600 : 0 },
+    { to, kiln, actor, hold: to === 72339 ? 600 : 0 },
   );
   writeFileSync(join(out, name + ".webm"), Buffer.from(video, "base64"));
   save(name + ".json", { from, to, view, trace });
   for (const f of trace) {
-    const state = f.tick < 72648 || f.tick >= 73427 ? "idle" : f.tick < 73248 ? "working" : "ready";
+    const state = f.tick < 71560 || f.tick >= 72339 ? "idle" : f.tick < 72160 ? "working" : "ready";
     assert.equal(f.variant, state);
     assert.equal(f.load, state === "idle" ? undefined : load);
   }
@@ -360,7 +360,7 @@ async function checkRecording(browser: Browser, origin: string) {
   // workshop with a coincidentally similar set of visible station IDs.
   const start = parse("LabStart", await (await fetch(origin + "/v1/lab/start")).json());
   assert.equal(start.experiment.caseId, "workshop");
-  assert.equal(start.checkpoints?.at(-1)?.tick, 5919305);
+  assert.equal(start.checkpoints?.at(-1)?.tick, 7215708);
   assert.equal(start.manifest.seed, 20261207);
   assert.deepEqual(
     readFileSync(join(results, "commands.jsonl")),
@@ -370,11 +370,11 @@ async function checkRecording(browser: Browser, origin: string) {
   const p = await pageFor(browser, origin, true);
   const shots = [];
   for (const [name, from, to, view] of [
-    ["01-load", 72627, 72667, loadView],
-    ["02-bench", 72687, 72718, dayView],
-    ["03-loom", 72735, 72756, camera([0.35, 1.91, 2.92], 1.08, 0.48, 3.45)],
-    ["04-ready", 73240, 73256, pickupView],
-    ["05-collect", 73404, 73427, camera([1.22, 1.93, 2.43], 0.69, 0.4, 3.56)],
+    ["01-load", 71539, 71579, loadView],
+    ["02-bench", 71599, 71630, dayView],
+    ["03-loom", 71647, 71668, camera([0.35, 7.41, 2.92], 1.08, 0.48, 3.45)],
+    ["04-ready", 72152, 72168, pickupView],
+    ["05-collect", 72316, 72339, camera([1.22, 7.43, 2.68], 0.69, 0.4, 3.56)],
   ] as const)
     shots.push(await shot(p, name, from, to, view));
   report.shots = shots;
@@ -387,24 +387,24 @@ async function checkRecording(browser: Browser, origin: string) {
     1,
   );
   const q = await pageFor(browser, origin, true);
-  await seek(p, 73247);
-  await seek(q, 73248);
+  await seek(p, 72159);
+  await seek(q, 72160);
   const before = await projection(p);
   assert.equal(before.placed.find((e) => e.id === kiln)!.job!.state, "running");
-  await seek(p, 73248);
+  await seek(p, 72160);
   const ready = await projection(p);
   const restored = await projection(q);
   assert.equal(before.epoch, ready.epoch);
   assert.notEqual(ready.epoch, restored.epoch);
   assert.equal(ready.viewerFingerprint, restored.viewerFingerprint);
   assert.equal(ready.cursor, restored.cursor);
-  assert.equal(ready.cursor, start.checkpoints!.find((c) => c.tick === 73248)!.eventCursor);
+  assert.equal(ready.cursor, start.checkpoints!.find((c) => c.tick === 72160)!.eventCursor);
   assert.deepEqual(ready.placed, restored.placed);
   assert.deepEqual(ready.placed.find((e) => e.id === kiln)!.job, {
     recipeId: "recipe.charcoal_twig",
     loadCommandId: load,
-    loadedTick: 72648,
-    dueTick: 73248,
+    loadedTick: 71560,
+    dueTick: 72160,
     state: "ready",
   });
   assert.equal(ready.placed.find((e) => e.assetId === "station.still")?.job?.state, "running");
@@ -417,19 +417,19 @@ async function checkRecording(browser: Browser, origin: string) {
 async function stills(p: Page) {
   const captures = [];
   for (const [name, tick, view] of [
-    ["day", 72695, dayView],
-    ["firing", 72706, camera([0.42, 1.96, 2.58], -0.47, 0.31, 3.22)],
-    ["ready", 73248, pickupView],
-    ["night", 5919285, camera([0.91, 1.91, 2.8], -2.46, 0.5, 4.2)],
-    ["sprout", 507000, camera([1.67, 1.72, 8.6], 0.45, 0.48, 3.29)],
-    ["young", 1491000, camera([1.67, 1.72, 8.6], 0.45, 0.48, 3.29)],
-    ["mature", 3585000, camera([1.67, 1.72, 8.6], 0.45, 0.48, 3.29)],
-    ["axe", 3972639, camera([-5.96, 1.91, 14.9], -1.79, 0.32, 3.35)],
-    ["shelter", 3974153, camera([0.37, 1.99, 4.93], -0.7, 0.36, 4.44)],
-    ["rain", 5205000, camera([0.4, 1.99, 4.88], -0.66, 0.43, 5.76)],
+    ["day", 71607, dayView],
+    ["firing", 71618, camera([0.42, 7.46, 2.58], -0.47, 0.31, 3.22)],
+    ["ready", 72160, pickupView],
+    ["night", 7215700, camera([0.85, 7.55, 2.75], 1.05, 0.4, 3.3)],
+    ["sprout", 3117000, camera([4.25, 5.75, 11.3], -2.6, 0.6, 3.3)],
+    ["young", 4062000, camera([4.25, 5.75, 11.3], -2.6, 0.6, 3.3)],
+    ["mature", 6087000, camera([4.25, 5.75, 11.3], -2.6, 0.6, 3.3)],
+    ["axe", 6132501, camera([-26.85, 8.3, 3.3], -2.56, 0.35, 3.4)],
+    ["shelter", 6134308, camera([-5.63, 7.49, 4.93], -0.7, 0.36, 4.44)],
+    ["rain", 6215000, camera([-5.3, 8.2, 5.3], 2.75, 0.48, 4.8)],
   ] as const) {
     console.log(name, tick);
-    await compose(p, tick, view, name === "rain" ? { x: 257, y: 22, z: 266 } : garden);
+    await compose(p, tick, view, name === "rain" ? { x: 245, y: 33, z: 266 } : garden);
     if (name === "day" || name === "night" || name === "rain") {
       await p.evaluate(async () => {
         window.symbios!.scene.metrics.reset();
@@ -452,13 +452,13 @@ async function stills(p: Page) {
           const m = o as InstancedMesh;
           if (m.isInstancedMesh && m.userData.primary) visible.push(...m.userData.owners.slice(0, m.count));
         });
-        const crops = ["scn_001479", "scn_001480", "scn_001481"].map((id) => ({
+        const crops = ["scn_001512", "scn_001513", "scn_001514"].map((id) => ({
           id,
           visible: visible.includes(id),
           stage: blocks.plant(id)?.stage,
           sampled: f.plants.find((a) => a.ownerId === id)?.stage,
         }));
-        const roof = ground.exterior(0.75, 5.25);
+        const roof = ground.exterior(-5.25, 5.25);
         const hand = scene.entities.object(actor)!.getObjectByName("grip_r");
         const tool = hand?.children[0];
         const grip = scene.lib.definition("item.tool.axe")?.attachmentPoints.find((a) => a.name === "grip")?.position;
@@ -492,7 +492,7 @@ async function stills(p: Page) {
     switch (name) {
       case "day": {
         assert(state.probe.weather.daylight > 0);
-        assert.equal(state.action?.commandId, "cmd_trial0102");
+        assert.equal(state.action?.commandId, "cmd_trial0101");
         assert.equal(state.clip, "craft");
         assert.equal(state.kiln, "running");
         const bench = await pick(p, "ent_000002");
@@ -532,13 +532,13 @@ async function stills(p: Page) {
       case "shelter":
         assert.equal(state.roof, "thatch_roof");
         assert(state.roofTop! > state.position.y + 2);
-        assert.deepEqual(state.position, { x: 0.75, y: 1, z: 5.25 });
+        assert.deepEqual(state.position, { x: -5.25, y: 6.5, z: 5.25 });
         picks.push(await pick(p, "ent_000009"), await pick(p, "ent_000008"));
         break;
       case "rain":
         assert.equal(state.probe.sample.material, "thatch_roof");
-        assert.equal(state.probe.weather.region, "southeast");
-        assert.equal(state.probe.weather.variables.find((v) => v.variable === "precipitation_rate")?.value, 27);
+        assert.equal(state.probe.weather.region, "southwest");
+        assert.equal(state.probe.weather.variables.find((v) => v.variable === "precipitation_rate")?.value, 8);
         assert(state.rainPoints > 0 && state.probe.sample.filmMl > 0);
         break;
     }
