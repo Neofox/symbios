@@ -28,8 +28,8 @@ reports drying (option A, after the breakdown below):
 - Drying already failed on candidate 1, under the old laws, at 13.6–15.6%,
   and was not raised then. What moved it to 14.9–19.4% is not measured;
   candidate 1's recordings have since been deleted.
-- Nothing was re-gated or tuned. The rest of the gate's criteria still
-  await Jérôme's approval with the look.
+- Nothing was re-gated or tuned. Jérôme approved the gate's criteria
+  with the look and the merge on 19 December.
 
 ## What ran
 

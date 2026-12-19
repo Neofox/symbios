@@ -24,6 +24,6 @@
 | [0020](0020-workshop.md) | W6 workshop schedule, station batches and checkpoint 16 | W6 decision 2026-12-16 |
 | [0021](0021-post-w6-corrections.md) | Post-W6 corrections: actions law 7, vegetation law 3 and checkpoint 17 | Accepted 2026-12-16 |
 | [0022](0022-four-seasons.md) | Four seasons: climate law 2, snow, frozen ground, ice, dormancy, block format 3 and checkpoint 18 | Accepted 2026-12-17; finite-water check amended 2026-12-19 by 0023 |
-| [0023](0023-island-redesign.md) | Island redesign: the four-season island, baseflow (soil 6), transpiration (vegetation 5), land sheets (liquids 10), the island gate and checkpoint 19 | Proposed 2026-12-19, awaiting Jérôme's approval of the look, the gate and the merge |
+| [0023](0023-island-redesign.md) | Island redesign: the four-season island, baseflow (soil 6), transpiration (vegetation 5), land sheets (liquids 10), the island gate and checkpoint 19 | Accepted 2026-12-19 |
 
 New ADRs: copy the structure of an existing one (Context, Decision, Consequences, Alternatives, Open). Number sequentially. Never rewrite an accepted decision; supersede it with a new ADR. Resolving one of an ADR's open items is the exception: append a dated `Decided` section to that ADR.

@@ -1,7 +1,6 @@
 # W2.2 review · The island redesign
 
-**Status · 19 December 2026. The island passes its gate on five
-climates and waits for Jérôme.** On the `island-redesign` branch,
+**Status · 19 December 2026. W2.2 is complete.** On the `island-redesign` branch,
 candidate 3 (`82f0cff`) recorded three 60-day years of the installed
 island on each gate climate, and `worldlab verify-island` exited zero on
 all five. A second recording of 20261207 matched all 181 checkpoints. All
@@ -10,10 +9,11 @@ back from seed each spring, no perennial died of cold, and flooding never
 covered more than 2 of 157,512 counted beds. The held-out climate,
 20261231, run once from the same binary, also passes 8 of 8.
 
-**Nothing merges until Jérôme approves** the look of a year on the
-island, the gate and the merge (section 6). The rules, the gate as
-encoded and every ruling with its cost if wrong are in
-[ADR 0023](../adr/0023-island-redesign.md).
+On 19 December Jérôme approved the look of a year on the island, the
+gate as recorded and the merge (section 6). The final whole-branch review
+approved the branch with no critical finding, and its fix wave is
+`f575f42`. The rules, the gate as encoded and every ruling with its cost
+if wrong are in [ADR 0023](../adr/0023-island-redesign.md).
 
 **Start with an empty store.** Protocol 9.2.0, block format 3 and
 checkpoint 19 with 17 sections. All phases are zero at 100 ms per tick.
@@ -265,6 +265,10 @@ broadleaf crowns beside green pines, and the annual terraces greening in
 spring with no standing water.
 
 ## 6. Sign-off for Jérôme
+
+**Approved on 19 December 2026:** the look, the gate and the merge ("Yup
+do that pls"), after the hand-off listed below and the release checks of
+section 4.
 
 **The look.** Watch a year (section 5). Two look follow-ups are known:
 the two short straight rills to the south beach, and the camera bookmarks,

@@ -1,8 +1,7 @@
 # ADR 0023 — Island redesign: the four-season island and its water laws
 
-Proposed on 19 December 2026. It waits for Jérôme to approve the look of a
-year on the island, the gate and the merge. Nothing merges to `main` until
-he does. Amends the
+Accepted on 19 December 2026, when Jérôme approved the look of a year on
+the island, the gate as recorded and the merge. Amends the
 [W2.1 schedule](0022-four-seasons.md#versions) and
 [W2.1's finite-water check](0022-four-seasons.md#execution-rulings), and
 replaces the installed island of [ADR 0018](0018-pre-w6.md) and
@@ -533,9 +532,6 @@ Each gives its cost if it is wrong. Jérôme approves them with the look.
 
 ## Open
 
-- Jérôme's approval of the look, the gate and the merge.
-- `make ci` with Postgres has not run on this branch
-  ([review record](../reviews/2026-12-18-island-redesign.md#4-release-checks)).
 - The look follow-ups: the two straight south rills, and camera
   bookmarks not yet reviewed in a browser.
 - The island's media in the wiki (places, the day and year films, the

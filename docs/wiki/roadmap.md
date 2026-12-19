@@ -8,7 +8,7 @@ import { withBase } from 'vitepress'
 
 # Roadmap
 
-<p class="lede">The creature can now build a workshop and grow its own supplies. The island has been reshaped for four real seasons and passed its three-year check; it waits for Jérôme’s approval. The basin trials still need to show that forests can replace lost trees. The creature’s own plans and memories come later.</p>
+<p class="lede">The creature can now build a workshop and grow its own supplies. The island has been reshaped for four real seasons and passed its three-year check. The basin trials still need to show that forests can replace lost trees. The creature’s own plans and memories come later.</p>
 
 ## Where things stand
 
@@ -21,13 +21,13 @@ import { withBase } from 'vitepress'
   <div class="open"><strong>W4</strong><span>Vegetation · gate open</span></div>
   <div class="done"><strong>W5</strong><span>Geology · effects measured</span></div>
   <div class="done"><strong>W6</strong><span>Workshop · 14 chains verified</span></div>
-  <div class="ongoing"><strong>W2.2</strong><span>Island redesign · awaiting approval</span></div>
+  <div class="done"><strong>W2.2</strong><span>Island redesign · four seasons</span></div>
   <div class="ongoing"><strong>W7</strong><span>World Lab · ongoing</span></div>
 </div>
 
 **Four real seasons, in World Lab.** The year keeps its 60 days, with four 15-day seasons: spring, a dry and hot summer, a wet autumn, and a cold, snowy winter. Snow piles up and melts in spring. Ponds and the ground freeze, broadleaf trees go bare while pines stay green, and perennials sleep through the frost. A small lab world passed its independent check over three years on five climates, and on a sixth held back until the end. Jérôme approved the look in the viewer, the final review is closed, and a last cleanup made frozen ponds show their snow and creatures step off thawing ice onto the shore. [Watch a year](/lab#a-year-of-seasons) · [W2.1 review](/source/docs/reviews/2026-12-17-four-seasons.md.txt) · [ADR 0022](/source/docs/adr/0022-four-seasons.md.txt)
 
-**The island, redesigned for four seasons.** Same places, new shapes: every slope steps down to a channel or the sea, and no hollow traps water. Three new water rules help. Rain sheets on terraces pour off their edge, groundwater drains sideways into channels and lakes, and leafy plants draw extra water in warm sun. Over three years on five climates, and on a sixth held back until the end, all 14 species came back every year, and flooding never covered more than 2 of 157,512 beds. The upper step of a terrace still dries in summer. The island waits for Jérôme’s approval. [Watch a year](/lab#a-year-on-the-island) · [Review](/source/docs/reviews/2026-12-18-island-redesign.md.txt) · [ADR 0023](/source/docs/adr/0023-island-redesign.md.txt)
+**The island, redesigned for four seasons.** Same places, new shapes: every slope steps down to a channel or the sea, and no hollow traps water. Three new water rules help. Rain sheets on terraces pour off their edge, groundwater drains sideways into channels and lakes, and leafy plants draw extra water in warm sun. Over three years on five climates, and on a sixth held back until the end, all 14 species came back every year, and flooding never covered more than 2 of 157,512 beds. The upper step of a terrace still dries in summer. Jérôme approved the look, the gate and the merge. [Watch a year](/lab#a-year-on-the-island) · [Review](/source/docs/reviews/2026-12-18-island-redesign.md.txt) · [ADR 0023](/source/docs/adr/0023-island-redesign.md.txt)
 
 <figure><img :src="withBase('/media/island-map.png')" alt="The redesigned island from above: grey ridges and the quarry in the north, the lake in the north-east, streams running south through terraced fields to sand beaches, and forest in the west." width="1024" height="1024" loading="lazy" /><figcaption>The redesigned island from above, drawn from its committed blocks by <code>go run ./tools/islandmap -world worlds/island -png &lt;file&gt;</code>.</figcaption></figure>
 
