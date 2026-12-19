@@ -46,6 +46,12 @@ python3 -I gate_margins.py c3-<climate>...                              # the ma
 
 - All six recordings ran at once: 3,329–3,368 s each, at most 576 MB
   resident, 755–783 MB on disk (the spec allows 3 GB).
+- *Note, 20 December 2026:* after Jérôme's approval, every recording
+  here except `~/symbios-lab/island/c3-20261207`, which the review
+  record's "watch a year" uses, was deleted to free disk space, with the
+  held-out `c3-20261231`. The commands above regenerate them from
+  `82f0cff`, about an hour each; the drying scripts in `testdata/` need
+  them back first.
 - The five checks ran at once and took about an hour.
 - Since `82f0cff` the branch has changed only Go comments, the viewer's
   falls (`apps/web`) and one spec line. A later change under
