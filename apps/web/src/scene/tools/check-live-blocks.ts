@@ -705,7 +705,7 @@ try {
   if (untilRest) {
     const watch = new ScriptWatch(runtimePort);
     const { script, completed } = watch;
-    const exportedLakeFalls = (await fallsInBlocks(runtimePort)).filter((k) => k.endsWith(",wb_river_03") && k.split(",")[1] === "27");
+    const exportedLakeFalls = (await fallsInBlocks(runtimePort)).filter((k) => k.endsWith(",wb_river_11") && k.split(",")[1] === "27");
     const edits: { seq: number; tick: number; cause: string; plant: boolean; prefix: boolean }[] = [];
     let lastFlowAt = 0;
     let doneAt = 0;

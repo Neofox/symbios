@@ -92,13 +92,17 @@ async function vegetationCheck(): Promise<void> {
   check((await fetch(`${runtimeUrl}/v1/lab/vegetation`)).status === 404, "no private vegetation route on the live runtime");
 }
 
-// The lake's new fall once its edge is dug (plan 5, G2): (419,26,202) -> wb_river_03.
-const newFall = "419,26,202,wb_river_03";
+// The lake's new fall once its edge is dug (plan 5, G2): the merged lake spills over wb_river_11's
+// lip at (425,26,166) into wb_river_08.
+const newFall = "425,26,166,wb_river_08";
+
+// The pond once its bank is dug (plan 5, G3): it spreads into the dug cell, 2625 mm to 2622 mm.
+const pondBreachedMm = 2622;
 
 /**
  * Reads the breach's events in seq order: each script command's statuses (a failed, rejected or
  * cancelled one throws), the flow events, and the first flow event that shows wb_lake at 5500 mm
- * or less with its new fall (419,26,202) -> wb_river_03 (plan 5, G2).
+ * or less with its new fall (425,26,166) -> wb_river_08 (plan 5, G2).
  */
 class BreachScan {
   readonly statuses: Map<string, string[]>;
@@ -287,8 +291,8 @@ async function consistentRead(client: ObserverClient) {
 
 /**
  * The breach script at SYMBIOS_TIME_SCALE=10, within 120 s of wall time: every command completes, a
- * flow event shows wb_lake at 5500 mm or less with its new fall (419,26,202) -> wb_river_03 (plan 5,
- * G2), and a consistent read shows the pond at 370 mm (G3) and the snapshot's fingerprint on /blocks.
+ * flow event shows wb_lake at 5500 mm or less with its new fall (425,26,166) -> wb_river_08 (plan 5,
+ * G2), and a consistent read shows the pond at 2622 mm (G3) and the snapshot's fingerprint on /blocks.
  * The lake flows on every water step from its breach until rest, so that read comes from the quiet
  * walk between the two digs.
  */
@@ -304,14 +308,14 @@ async function breachCheck(): Promise<void> {
     // The pond's breach is answered within a few water steps; the lake's dig waits for the walk.
     if (agreed === undefined && scan.completed(script[1]!.commandId) && !scan.completed(script[3]!.commandId)) {
       const read = await consistentRead(observer);
-      if (read?.pondMm === 370) agreed = read;
+      if (read?.pondMm === pondBreachedMm) agreed = read;
     }
     if (scan.lake === undefined) await new Promise((resolve) => setTimeout(resolve, 100));
   }
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
   const unfinished = scan.unfinished();
   check(unfinished.length === 0, `every breach command completed (${seconds} s; ${unfinished.length ? `unfinished: ${unfinished.join(", ")}` : `${script.length} commands`})`);
-  check(agreed !== undefined, `/blocks shows wb_pond at 370 mm (${agreed?.pondMm} mm, block revision ${agreed?.revision})`);
+  check(agreed !== undefined, `/blocks shows wb_pond at ${pondBreachedMm} mm (${agreed?.pondMm} mm, block revision ${agreed?.revision})`);
   check(scan.lake !== undefined, `a flow event shows wb_lake at 5500 mm or less with the new fall ${newFall} (event ${scan.lake?.seq}, ${scan.lake?.levelMm} mm)`);
   check(scan.flows > 0, `flow events appeared (${scan.flows})`);
   check(agreed!.snapshot === agreed!.blocks, `the snapshot and /blocks fingerprints agree (${agreed!.blocks})`);
@@ -387,7 +391,7 @@ async function restartedBreachCheck(): Promise<void> {
   check(x.epoch === epoch && y.epoch === epoch, `both observers read the restored epoch (${x.epoch})`);
   check(x.snapshot === x.blocks && y.snapshot === y.blocks && x.blocks === y.blocks, `the snapshot and /blocks fingerprints agree for both observers (${x.blocks})`);
   check(scan.cursor >= x.revision, `event history covers block revision ${x.revision}`);
-  check(scan.pondAt(scan.lake.seq) === 370, "the durable log records the 370 mm pond at the lake breach");
+  check(scan.pondAt(scan.lake.seq) === pondBreachedMm, `the durable log records the ${pondBreachedMm} mm pond at the lake breach`);
   const expected = scan.pondAt(x.revision);
   check(expected !== undefined && x.pondMm === expected && y.pondMm === expected,
     `both /blocks pond levels match the log at revision ${x.revision} (expected ${expected} mm, got ${x.pondMm} and ${y.pondMm} mm)`);

@@ -615,7 +615,7 @@ try {
       if (sync.state !== "live" || sync.downloads !== 1) editFailures.push(`breach (${v.name}): the sync is ${sync.state} after ${sync.downloads} downloads; want live after one (no reload)`);
       if (!run.drawnIsSynced) editFailures.push(`breach (${v.name}): the drawn store is not the sync's`);
       if (atAfter.banner !== "") editFailures.push(`breach (${v.name}): the banner reads "${atAfter.banner}" in ${v.after}`);
-      if (!atAfter.keys.includes("419,26,202,wb_river_03")) editFailures.push(`breach (${v.name}): no emitter for the new fall (419,26,202) -> wb_river_03`);
+      if (!atAfter.keys.includes("425,26,166,wb_river_08")) editFailures.push(`breach (${v.name}): no emitter for the new fall (425,26,166) -> wb_river_08`);
     }
     checks.breach = { stream: BREACH_STREAM, rate: BREACH_RATE, budgetFrames: EDIT_FRAMES, refreshHz: await page.evaluate(() => Math.round(1000 / window.symbios!.scene.metrics.snapshot(window.symbios!.scene.renderer).intervalP50)), runs };
   }
