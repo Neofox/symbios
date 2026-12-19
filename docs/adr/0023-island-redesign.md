@@ -219,6 +219,11 @@ years 1–3. Years 2 and 3 are judged unless a row says otherwise.
 | 8 Stocks | Per region, year-mean groundwater and soil water of year 3 within ±10% of year 2. Island-wide soil nutrients at the end of day 179 within ±10% of day 119. The year-mean levels of `wb_pond`, `wb_lake` and `wb_sea` within ±50 mm. |
 | 9 Repeat | Every day replays to the next checkpoint. With `-repeat`, every checkpoint of two recordings of one seed is equal. |
 
+`verify-island` reports these nine items as eight criteria: build, climate,
+species, spring, winter, flooding, stocks and repeat. Item 6 is checked
+inside two of them, the adults under species and the 30 m spread under
+spring.
+
 **Counted ground** is every open column top at the opening that no body
 covers. The stocks share each zone's water by capacity and each patch's
 groundwater by column.
@@ -531,4 +536,5 @@ Each gives its cost if it is wrong. Jérôme approves them with the look.
 - The look follow-ups: the two straight south rills, and camera
   bookmarks not yet reviewed in a browser.
 - The island's media in the wiki (places, the day and year films, the
-  flats) still show the old island.
+  flats) still show the old island and are labelled so. The workshop
+  film and stills were re-shot, and a top-down map was added.

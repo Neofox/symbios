@@ -177,7 +177,7 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 
 **Contracts and version impact** — Soil 6, liquids 10, vegetation 5, checkpoint 19 and protocol 9.2.0 (two water-budget flows). ADR 0023. Fresh store.
 
-**Gate** — `verify-island` passes on five climates over three years: build, climate, species, spring, winter, thriving, flooding, stocks and repeat. The held-out climate is reported. All fourteen W6 chains verify. Jérôme approves the look, the gate and the merge.
+**Gate** — `verify-island` passes its eight criteria on five climates over three years: build, climate, species (including perennial adults), spring (including spread), winter, flooding, stocks and repeat. The held-out climate is reported. All fourteen W6 chains verify. Jérôme approves the look, the gate and the merge.
 
 **Result** — [ADR 0023](../../adr/0023-island-redesign.md). Candidate 3 (`82f0cff`) passed `verify-island` on all five gate climates, and a second recording of 20261207 matched all 181 checkpoints ([gate](../evidence/2026-12-18-island/gate.md), [review](../../reviews/2026-12-18-island-redesign.md)). At most 2 of 157,512 counted beds flooded. Summer drying is reported, not gated: in each climate's driest region 14.9–19.4% of open bed-days are dry at noon, against W2.1's 5%, mostly on the upper beds of stepped patches. All fourteen W6 chains verify on a re-scouted route of 298 commands that now ends on day 16.7. The held-out climate 20261231, run once at the end, also passed 8 of 8 ([gate](../evidence/2026-12-18-island/gate.md#held-out-climate-20261231)).
 

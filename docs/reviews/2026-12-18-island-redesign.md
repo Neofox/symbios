@@ -54,12 +54,14 @@ soil 6/3000, liquids 10/5, vegetation 5/3000, resources 1/1, workshop
 | 20261220 | 0, 3,339 s | 0, 8/8 | `024a2f45…7b4913` |
 | 20261231, held out | 0, 3,036 s | 0, 8/8, run once | `048c0166…c6c357` |
 
-All six recordings ran at once from a pinned `git archive` of `82f0cff`,
-each at most 576 MB resident and 755–783 MB on disk. Every check replayed
+The five gate recordings and the repeat ran at once from a pinned
+`git archive` of `82f0cff`, each at most 576 MB resident and 755–783 MB
+on disk. The held-out recording ran later from the same binary. Every check replayed
 all 180 days from their midnight checkpoints and matched. The
 [gate evidence](../superpowers/evidence/2026-12-18-island/gate.md) has the
 commands, the binary's hash and every margin. Since `82f0cff` the branch
-has changed only Go comments, the viewer's falls and docs.
+has changed only Go comments, the viewer's falls, the workshop viewer
+check's pinned ticks and cameras, and docs and media.
 
 Over the five climates, years 2 and 3:
 
@@ -98,8 +100,8 @@ outside winter in year 3, above the gate climates' 270–324
 ([gate](../superpowers/evidence/2026-12-18-island/gate.md#held-out-climate-20261231)).
 
 **Reported, not gated.**
-- **Summer drying fails** in every region of every climate: 6.4–19.4% of
-  open bed-days below 200‰ at noon, against W2.1's under 5%, and
+- **Summer drying fails** in every region of every gate climate: 6.4–19.4%
+  of open bed-days below 200‰ at noon, against W2.1's under 5%, and
   14.9–19.4% in each climate's driest region. At least
   78.3% of bed-days sit in 200–900‰, against 60%. More than half the dry
   bed-noons are the upper beds of stepped patches, a known limit of soil
@@ -152,10 +154,22 @@ ran at. None was re-run for this record.
 - **`verify-workshop`** exited zero on the re-scouted trip, and the
   survey regenerated `commands.jsonl` byte for byte at `863558d`.
 
+These ran on 19 December for the docs, after the head above:
+
+- **The workshop viewer check** (`check-workshop.ts`, re-pinned to the
+  re-scouted trip) exited zero in 155 s: the live restart, the five
+  shots and the ten stills
+  ([record](../superpowers/evidence/2026-12-15-w6/viewer.md)). The
+  wiki's workshop film and three stills come from that run.
+- **`pnpm --filter @symbios/web run typecheck`** exited zero, and
+  **`pnpm --filter @symbios/web test`** passed 638 tests in 48 files,
+  with that change.
+- **`sh docs/wiki/run.sh build`** exited zero.
+
 **Not run on this branch:** `make ci` with Postgres and `make db-test`.
 The design's acceptance asks for `make ci`, so it is on the sign-off list.
-None of the checks above has run at the branch's current head. Since
-`82f0cff` its Go changes are comments in `groundwater.go` and
+None of the `make` checks above has run at the branch's current head.
+Since `82f0cff` its Go changes are comments in `groundwater.go` and
 `transpiration.go`.
 
 ## 5. Watch a year
@@ -211,7 +225,8 @@ spring with no standing water.
 the two short straight rills to the south beach, and the camera bookmarks,
 which were moved to the new places but not reviewed in a browser. The
 wiki's island media (places, the day and year films, the flats) still
-show the old island.
+show the old island and are labelled so. The workshop film and stills
+and a new top-down map show the redesigned island.
 
 **The gate.** The criteria are Claude's proposal, with your four rulings
 of 18–19 December applied. Approve or change:

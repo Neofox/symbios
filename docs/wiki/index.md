@@ -55,7 +55,7 @@ The installed island at its first tick, read from Go when this guide was built.
   <figure v-for="[file, label] in places" :key="file"><img :src="withBase('/media/places/' + file + '.jpg')" :alt="label" loading="lazy" width="960" height="540" /><figcaption>{{ label }}</figcaption></figure>
 </div>
 
-Recorded on day 10 in World Lab with the observer’s renderer.
+Recorded on day 10 in World Lab with the observer’s renderer, on the island before its redesign. The same places have new shapes now; see the [map of the redesigned island](/roadmap#where-things-stand).
 
 ## Where things stand
 
