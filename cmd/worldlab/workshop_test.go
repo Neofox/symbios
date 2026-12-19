@@ -121,7 +121,7 @@ func TestW6Window(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if read.ticks[1] != 5429 || read.end != 5481 {
+	if read.ticks[1] != 3909 || read.end != 3961 {
 		t.Fatal(read.ticks)
 	}
 	suffixDigest := read.windows[2].events
@@ -150,7 +150,7 @@ func TestW6Window(t *testing.T) {
 	if _, err := read.resume(2); err == nil {
 		t.Fatal("changed closing hash")
 	}
-	for _, name := range []string{"events.jsonl", "commands.jsonl", "windows.csv", checkpointName(5429), checkpointName(5481), "lineage.csv", "transfers.csv", "observations.jsonl"} {
+	for _, name := range []string{"events.jsonl", "commands.jsonl", "windows.csv", checkpointName(3909), checkpointName(3961), "lineage.csv", "transfers.csv", "observations.jsonl"} {
 		p := filepath.Join(out, name)
 		original, err := os.ReadFile(p)
 		if err != nil || len(original) == 0 {
@@ -194,7 +194,7 @@ func TestWorkshopWildCrop(t *testing.T) {
 		r.in.Commands = append(r.in.Commands, cmd)
 	}
 	a := workshopAudit{run: &r}
-	_, err = runtime.RunLabWithInputs(d, 2100, vegetationNow, r.in, a.visit)
+	_, err = runtime.RunLabWithInputs(d, 2900, vegetationNow, r.in, a.visit)
 	if err == nil || !strings.Contains(err.Error(), "wild crop owner") || a.WildFibre != 3 || a.Stock["seed.wheat"] != 4 || a.Stock["seed.flax"] != 4 || a.Stock["material.herb"] != 3 || a.Stock["material.mushroom"] != 3 {
 		t.Fatal(err, a.Stock)
 	}

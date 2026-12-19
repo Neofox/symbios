@@ -175,7 +175,7 @@ func (r *workshopScout) clear(id c.SceneryID) {
 }
 
 func (r *workshopScout) draw(n int) {
-	r.walk(7.75, 1, 7.75, 0.6)
+	r.walk(13.75, 3, 5.25, 0)
 	for range n {
 		if r.err != nil {
 			return
@@ -211,46 +211,50 @@ func (r *workshopScout) sleep(ticks c.Tick) {
 	r.do(c.ActionParams{SleepParams: &c.SleepParams{MaxDurationMillis: new(int64(ticks) * 100)}})
 }
 
-// Follow the south trail before the wild seed plants lose their fruit.
-// These are the three high sites. The low eastern site flooded in the
-// first scout, and wheat there withered before it could be harvested.
+// Take the four wild ingredients on one loop north of home while their
+// fruit is full: the mushroom ring on the north slope, the flax and wheat
+// patches on the way back, and the herb beside the kitchen garden. Then draw
+// from the pond and sow the kitchen's tilled bed (x 3..5, z 11) from its
+// south side, outside the three footprints.
 func (r *workshopScout) garden() {
-	r.do(walkTo(-0.25, 2, 29.75))
+	r.walk(13.5, 8, -53, 1.5)
 	r.wild("material.mushroom", 1)
-	r.do(walkTo(-8.25, 1, 35.25))
-	r.wild("material.herb", 1)
-	r.craft("dye")
-	r.do(walkTo(0.25, 1, 43.25))
+	r.walk(17.5, 6, -26.5, 1.5)
 	r.wild("seed.flax", 2)
 	r.craft("flax_rope")
-	r.do(walkTo(7.75, 1, 45.25))
+	r.walk(19.5, 6, -20.5, 1.5)
 	r.wild("seed.wheat", 1)
+	r.walk(6.5, 5, 8.5, 1.5)
+	r.wild("material.herb", 1)
+	r.craft("dye")
 	r.draw(11)
 	r.craft("juice")
-	r.walk(1.75, 1, 7.25, 0)
-	r.sow("seed.flax", 258, 17, 272)
-	r.sow("seed.flax", 260, 17, 272)
-	r.walk(0.25, 1, 9.25, 0)
-	r.sow("seed.wheat", 258, 17, 274)
+	r.walk(4.25, 5, 12, 0)
+	r.sow("seed.flax", 262, 26, 278)
+	r.sow("seed.flax", 264, 26, 278)
+	r.sow("seed.wheat", 266, 26, 278)
 }
 
+// The quarry, its ore vein and two young pines lie on the north-west
+// ridge. The east beach keeps its driftwood, sand and reed shrubs. A third
+// young pine stands south of home, on the way to the south shore's clay.
 func (r *workshopScout) materials() {
-	r.do(walkTo(0.5, 1, 2.5))
+	r.do(walkTo(0.5, 6.5, 2.5))
 	r.do(c.ActionParams{MoveToParams: &c.MoveToParams{TargetEntityID: new(c.EntityID("ent_000011")), ArriveWithinMeters: new(1.5)}})
 	r.do(harvestEntity("ent_000011", "material.twig", 15))
-	r.do(walkTo(54.25, 6.5, -76.25))
-	r.gather("scn_000041", "block.stone", 9)
+	r.do(walkTo(-8.75, 6.5, -77.25))
+	r.gather("scn_000038", "block.stone", 9)
 	r.craft("knife")
-	r.do(walkTo(52.25, 6.5, -82.25))
-	r.gather("scn_000037", "block.ore", 1)
-	r.do(walkTo(54.25, 6, -70.25))
-	r.clear("scn_000232")
-	r.walk(57.25, 6, -65.75, 1.5)
-	r.clear("scn_000250")
+	r.do(walkTo(-14.25, 7, -82.25))
+	r.gather("scn_000034", "block.ore", 1)
+	r.do(walkTo(-13.25, 6.5, -61.25))
+	r.clear("scn_000322")
+	r.walk(-17.5, 7, -60.6875, 1.5)
+	r.clear("scn_000321")
 	r.walk(111.5, 0.5, -28.5, 1.5)
-	r.clear("scn_000052")
+	r.clear("scn_000049")
 	r.walk(112.5, 0.5, 5.5, 1.5)
-	r.clear("scn_000053")
+	r.clear("scn_000050")
 	r.dig(bed(477, 16, 264))
 	r.dig(bed(477, 16, 265))
 	r.dig(bed(477, 16, 263))
@@ -260,13 +264,13 @@ func (r *workshopScout) materials() {
 	r.reeds()
 	r.walk(110.3125, 1, 18.3125, 0.6)
 	r.reeds()
-	r.walk(16.625, 1, 8.625, 1.5)
-	r.clear("scn_000973")
-	r.walk(-30, 1, 86, 2)
-	r.gather("scn_000046", "block.clay", 8)
-	r.dig(bed(197, 16, 424))
-	r.dig(bed(197, 16, 425))
-	r.do(walkTo(0.5, 1, 2.5))
+	r.walk(-2.3125, 5, 29.5, 1.5)
+	r.clear("scn_001002")
+	r.do(walkTo(-27.75, 2, 82.25))
+	r.gather("scn_000043", "block.clay", 8)
+	r.dig(bed(199, 19, 421))
+	r.dig(bed(199, 19, 422))
+	r.do(walkTo(0.5, 6.5, 2.5))
 }
 
 // Start after dawn. The still will be fermenting through all the firings.
@@ -293,19 +297,19 @@ func (r *workshopScout) stations() {
 	}
 	r.do(c.ActionParams{RestParams: &c.RestParams{TargetEntityID: &seat, DurationMillis: 1000}})
 	r.craft("still")
-	r.do(walkTo(0.75, 1, 1.75))
+	r.do(walkTo(0.75, 6.5, 1.75))
 	r.place("station.still", 257, 257, 0)
 	r.craft("fermented_drink")
-	r.do(walkTo(0.5, 1, 2.5))
+	r.do(walkTo(0.5, 6.5, 2.5))
 	r.craft("kiln")
-	r.do(walkTo(1.25, 1, 2.25))
-	r.place("station.kiln", 259, 259, 0)
+	r.do(walkTo(1.25, 6.5, 2.25))
+	r.place("station.kiln", 259, 260, 0)
 	r.craft("charcoal_twig")
-	r.do(walkTo(0.25, 1, 3.25))
+	r.do(walkTo(0.25, 6.5, 3.25))
 	r.craft("loom")
 	r.place("station.loom", 254, 263, 0)
 	r.craft("mill")
-	r.do(walkTo(1.25, 1, 3.25))
+	r.do(walkTo(1.25, 6.5, 3.25))
 	r.place("station.mill", 259, 262, 0)
 	r.craft("reed_rope")
 	r.craft("reed_rope")
@@ -313,7 +317,7 @@ func (r *workshopScout) stations() {
 	r.craft("plank")
 	r.craft("plank")
 	r.wait(460)
-	r.do(walkTo(1.25, 1, 2.25))
+	r.do(walkTo(1.25, 6.5, 2.25))
 	r.collect("charcoal_twig")
 }
 
@@ -321,19 +325,19 @@ func (r *workshopScout) stations() {
 // making another with a different binding.
 func (r *workshopScout) masonry() {
 	r.craft("iron_ingot_charcoal")
-	r.do(walkTo(0.25, 1, 2.25))
+	r.do(walkTo(0.25, 6.5, 2.25))
 	r.craft("dyed_plank")
 	r.craft("mortar")
 	r.craft("mortar")
 	r.craft("cobble")
 	r.craft("cobble")
 	r.craft("stone_wall")
-	r.do(walkTo(0.75, 1, 4.75))
-	r.build("block.stone_wall", 256, 18, 266)
-	r.dig(bed(256, 18, 266))
-	r.build("block.stone_wall", 256, 18, 266)
-	r.build("block.dyed_plank", 256, 19, 266)
-	r.do(walkTo(1.25, 1, 2.25))
+	r.do(walkTo(-5.25, 6.5, 4.75))
+	r.build("block.stone_wall", 244, 29, 266)
+	r.dig(bed(244, 29, 266))
+	r.build("block.stone_wall", 244, 29, 266)
+	r.build("block.dyed_plank", 244, 30, 266)
+	r.do(walkTo(1.25, 6.5, 2.25))
 	r.wait(820)
 	r.collect("iron_ingot_charcoal")
 	r.craft("pick")
@@ -352,35 +356,35 @@ func (r *workshopScout) masonry() {
 		r.collect(recipe)
 	}
 	r.craft("brick_wall")
-	r.do(walkTo(0.75, 1, 4.75))
-	r.build("block.brick_wall", 256, 20, 266)
-	r.do(walkTo(0.25, 1, 2.25))
+	r.do(walkTo(-5.25, 6.5, 4.75))
+	r.build("block.brick_wall", 244, 31, 266)
+	r.do(walkTo(0.25, 6.5, 2.25))
 	r.craft("window")
-	r.do(walkTo(0.75, 1, 4.75))
-	r.place("furniture.window", 257, 267, 0)
+	r.do(walkTo(-5.25, 6.5, 4.75))
+	r.place("furniture.window", 245, 267, 0)
 }
 
 func (r *workshopScout) harvest() {
-	r.do(walkTo(0.75, 1, 1.75))
+	r.do(walkTo(0.75, 6.5, 1.75))
 	r.sleep(gardenDay)
 	r.collect("fermented_drink")
 	r.do(c.ActionParams{DrinkParams: &c.DrinkParams{ItemType: new(c.Slug("food.fermented_drink"))}})
-	r.do(walkTo(1.75, 1, 7.25))
-	// Check the shoots daily, from outside the three footprints.
-	for range 12 {
+	r.do(walkTo(4.25, 5, 12))
+	// Check the shoots daily, from outside the three footprints. On the
+	// four-season clock they ripen about two weeks after sowing.
+	for range 24 {
 		if r.err != nil {
 			return
 		}
-		if r.readyCrop("flora.flax", 1.25, 8.25) != "" && r.readyCrop("flora.flax", 2.25, 8.25) != "" {
+		if r.readyCrop("flora.flax", 3.25, 11.25) != "" && r.readyCrop("flora.flax", 4.25, 11.25) != "" && r.readyCrop("flora.wheat", 5.25, 11.25) != "" {
 			break
 		}
 		r.sleep(gardenDay)
 	}
-	r.reap("flora.flax", 1.25, 8.25)
-	r.reap("flora.flax", 2.25, 8.25)
-	r.do(walkTo(0.25, 1, 9.25))
-	r.reap("flora.wheat", 1.25, 9.25)
-	r.do(walkTo(0.25, 1, 3.25))
+	r.reap("flora.flax", 3.25, 11.25)
+	r.reap("flora.flax", 4.25, 11.25)
+	r.reap("flora.wheat", 5.25, 11.25)
+	r.do(walkTo(0.25, 6.5, 3.25))
 	for range 3 {
 		r.craft("thread")
 	}
@@ -391,9 +395,9 @@ func (r *workshopScout) harvest() {
 	r.craft("thatch")
 	r.craft("cobble")
 	r.craft("dyed_cloth")
-	r.do(walkTo(-0.25, 1, 4.75))
-	r.place("material.dyed_cloth", 253, 265, 0)
-	r.do(walkTo(1.25, 1, 3.25))
+	r.do(walkTo(-6.25, 6.5, 4.75))
+	r.place("material.dyed_cloth", 241, 265, 0)
+	r.do(walkTo(1.25, 6.5, 3.25))
 	r.craft("flour")
 	r.craft("bread_twig")
 	for range 3 {
@@ -406,52 +410,53 @@ func (r *workshopScout) harvest() {
 	r.do(c.ActionParams{EatParams: &c.EatParams{ItemType: new(c.Slug("food.bread"))}})
 }
 
-// Revisit the W5 prospecting stops with the pick made from sorted ore.
+// Revisit the W5 prospecting stops with the pick made from sorted ore:
+// the coal on the tor and the iron seam in the west hills.
 func (r *workshopScout) iron() {
-	r.do(walkTo(6.25, 4.5, -25.25))
+	r.do(walkTo(-20.25, 7, -30.75))
 	r.mine("coal")
-	r.do(walkTo(-89.75, 7, -1.25))
+	r.do(walkTo(-102.75, 10, -63.75))
 	r.mine("iron_ore")
-	r.do(walkTo(1.25, 1, 2.25))
+	r.do(walkTo(1.25, 6.5, 2.25))
 	r.craft("iron_ingot_coal")
 	r.wait(1200)
 	r.collect("iron_ingot_coal")
 	r.craft("axe")
-	r.walk(-6.5, 1, 15.5, 1.5)
-	r.do(c.ActionParams{ClearParams: &c.ClearParams{SceneryID: "scn_000003", ToolItemType: new(c.Slug("tool.axe"))}})
+	r.walk(-27.5, 7.5, 3.75, 1.5)
+	r.do(c.ActionParams{ClearParams: &c.ClearParams{SceneryID: "scn_000836", ToolItemType: new(c.Slug("tool.axe"))}})
 }
 
 // A single raised block has its own 25 L zone. Allow a whole uninterrupted
 // interval for the 25 draws from the pack and the dig before soil updates.
 func (r *workshopScout) shelter() {
 	r.draw(25)
-	r.do(walkTo(2.25, 1, 6.25))
-	r.dig(bed(261, 17, 269))
+	r.do(walkTo(-3.75, 6.5, 6.25))
+	r.dig(bed(249, 28, 269))
 	if r.o.Tick%3000 >= 2250 {
 		r.wait(800)
 	}
-	r.build("block.dirt", 261, 18, 268)
+	r.build("block.dirt", 249, 29, 268)
 	for range 25 {
-		r.water(bed(261, 18, 268))
+		r.water(bed(249, 29, 268))
 	}
-	r.dig(bed(261, 18, 268))
+	r.dig(bed(249, 29, 268))
 	r.craft("daub")
 	r.craft("wattle_wall")
-	r.do(walkTo(0.75, 1, 4.75))
-	r.build("block.wattle_wall", 256, 21, 266)
+	r.do(walkTo(-5.25, 6.5, 4.75))
+	r.build("block.wattle_wall", 244, 32, 266)
 	r.craft("plank")
-	r.do(walkTo(1.25, 1, 5.25))
-	r.build("block.plank", 256, 22, 266)
-	r.build("block.thatch_roof", 257, 22, 266)
-	r.do(walkTo(0.75, 1, 5.25))
+	r.do(walkTo(-4.75, 6.5, 5.25))
+	r.build("block.plank", 244, 33, 266)
+	r.build("block.thatch_roof", 245, 33, 266)
+	r.do(walkTo(-5.25, 6.5, 5.25))
 	r.wait(40) // observe the daylight through the pane from beneath the roof
 }
 
 func (r *workshopScout) night() {
-	r.do(walkTo(0.5, 1, 2.5))
+	r.do(walkTo(0.5, 6.5, 2.5))
 	r.do(c.ActionParams{MoveToParams: &c.MoveToParams{TargetEntityID: new(c.EntityID("ent_000011")), ArriveWithinMeters: new(1.5)}})
 	r.tapOak()
-	r.do(walkTo(1.25, 1, 2.25))
+	r.do(walkTo(1.25, 6.5, 2.25))
 	r.craft("torch")
 	r.place("material.torch", 258, 261, 0)
 	if r.o.Environment.Daylight > 0 {
@@ -461,9 +466,9 @@ func (r *workshopScout) night() {
 	r.wait(600)
 	r.collect("glue_plank")
 	r.craft("glued_stone_wall")
-	r.do(walkTo(-0.25, 1, 4.75))
-	r.build("block.stone_wall", 255, 18, 266)
-	r.do(walkTo(0.75, 1, 2.75))
+	r.do(walkTo(-6.25, 6.5, 4.75))
+	r.build("block.stone_wall", 243, 29, 266)
+	r.do(walkTo(0.75, 6.5, 2.75))
 }
 
 func (r *workshopScout) gather(id c.SceneryID, item c.Slug, n int) {
@@ -491,7 +496,7 @@ func (r *workshopScout) dig(at c.BlockPos) {
 	r.do(c.ActionParams{DigParams: &c.DigParams{Cell: at}})
 }
 func (r *workshopScout) place(item c.Slug, x, z int, turn c.QuarterTurns) {
-	r.do(c.ActionParams{PlaceParams: &c.PlaceParams{ItemType: item, Cell: bed(x, 18, z), Rotation: turn}})
+	r.do(c.ActionParams{PlaceParams: &c.PlaceParams{ItemType: item, Cell: bed(x, 29, z), Rotation: turn}})
 }
 func (r *workshopScout) build(item c.Slug, x, y, z int) {
 	r.do(c.ActionParams{BuildBlockParams: &c.BuildBlockParams{ItemType: item, Cell: bed(x, y, z)}})

@@ -97,7 +97,7 @@ if ! grep -Eq '"replayedEvents":[1-9]' <<<"$restored"; then
 fi
 (cd apps/web && SMOKE_RUNTIME_URL="http://127.0.0.1:$BREACH_PORT" node scripts/smoke-check.ts --breach --restarted)
 
-# The workshop takes 5,464 ticks. Run it alongside the vegetation check
+# The workshop takes 3,944 ticks. Run it alongside the vegetation check
 # in its own unmodified island, then backfill the durable events from zero.
 WORKSHOP_PORT="${SMOKE_WORKSHOP_PORT:-18083}"
 echo "smoke: starting the workshop runtime on :$WORKSHOP_PORT (file store)"

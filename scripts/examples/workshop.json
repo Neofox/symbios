@@ -18,8 +18,8 @@
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "issuer": "test_script",
-    "observedTick": 110,
-    "expiresAtTick": 111,
+    "observedTick": 160,
+    "expiresAtTick": 161,
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "gather",
@@ -33,15 +33,15 @@
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "issuer": "test_script",
-    "observedTick": 131,
-    "expiresAtTick": 132,
+    "observedTick": 181,
+    "expiresAtTick": 182,
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "move_to",
       "position": {
-        "x": 54.25,
+        "x": -8.75,
         "y": 6.5,
-        "z": -76.25
+        "z": -77.25
       },
       "arriveWithinMeters": 0
     }
@@ -51,12 +51,12 @@
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "issuer": "test_script",
-    "observedTick": 1205,
-    "expiresAtTick": 1206,
+    "observedTick": 810,
+    "expiresAtTick": 811,
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "gather",
-      "sceneryId": "scn_000041",
+      "sceneryId": "scn_000038",
       "itemType": "block.stone"
     }
   },
@@ -65,8 +65,8 @@
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "issuer": "test_script",
-    "observedTick": 1246,
-    "expiresAtTick": 1247,
+    "observedTick": 851,
+    "expiresAtTick": 852,
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "move_to",
@@ -83,12 +83,12 @@
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "issuer": "test_script",
-    "observedTick": 3657,
-    "expiresAtTick": 3658,
+    "observedTick": 2292,
+    "expiresAtTick": 2293,
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "clear",
-      "sceneryId": "scn_000052"
+      "sceneryId": "scn_000049"
     }
   },
   {
@@ -96,8 +96,8 @@
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "issuer": "test_script",
-    "observedTick": 3688,
-    "expiresAtTick": 3689,
+    "observedTick": 2323,
+    "expiresAtTick": 2324,
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "move_to",
@@ -114,12 +114,12 @@
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "issuer": "test_script",
-    "observedTick": 4156,
-    "expiresAtTick": 4157,
+    "observedTick": 2775,
+    "expiresAtTick": 2776,
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "clear",
-      "sceneryId": "scn_000053"
+      "sceneryId": "scn_000050"
     }
   },
   {
@@ -127,14 +127,14 @@
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "issuer": "test_script",
-    "observedTick": 4187,
-    "expiresAtTick": 4188,
+    "observedTick": 2806,
+    "expiresAtTick": 2807,
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "move_to",
       "position": {
         "x": 0.5,
-        "y": 1,
+        "y": 6.5,
         "z": 2.5
       },
       "arriveWithinMeters": 0
@@ -145,8 +145,8 @@
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "issuer": "test_script",
-    "observedTick": 5273,
-    "expiresAtTick": 5274,
+    "observedTick": 3753,
+    "expiresAtTick": 3754,
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "craft",
@@ -158,8 +158,8 @@
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "issuer": "test_script",
-    "observedTick": 5294,
-    "expiresAtTick": 5295,
+    "observedTick": 3774,
+    "expiresAtTick": 3775,
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "craft",
@@ -171,8 +171,8 @@
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "issuer": "test_script",
-    "observedTick": 5315,
-    "expiresAtTick": 5316,
+    "observedTick": 3795,
+    "expiresAtTick": 3796,
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "craft",
@@ -184,8 +184,8 @@
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "issuer": "test_script",
-    "observedTick": 5336,
-    "expiresAtTick": 5337,
+    "observedTick": 3816,
+    "expiresAtTick": 3817,
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "craft",
@@ -198,15 +198,15 @@
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "issuer": "test_script",
-    "observedTick": 5387,
-    "expiresAtTick": 5388,
+    "observedTick": 3867,
+    "expiresAtTick": 3868,
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "place",
       "itemType": "station.workbench",
       "cell": {
         "x": 254,
-        "y": 18,
+        "y": 29,
         "z": 259
       },
       "rotation": 1
@@ -217,8 +217,8 @@
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "issuer": "test_script",
-    "observedTick": 5418,
-    "expiresAtTick": 5419,
+    "observedTick": 3898,
+    "expiresAtTick": 3899,
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "craft",
@@ -231,15 +231,15 @@
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "issuer": "test_script",
-    "observedTick": 5439,
-    "expiresAtTick": 5440,
+    "observedTick": 3919,
+    "expiresAtTick": 3920,
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "place",
       "itemType": "furniture.stool",
       "cell": {
         "x": 255,
-        "y": 18,
+        "y": 29,
         "z": 258
       },
       "rotation": 0
@@ -250,8 +250,8 @@
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "issuer": "test_script",
-    "observedTick": 5470,
-    "expiresAtTick": 5471,
+    "observedTick": 3950,
+    "expiresAtTick": 3951,
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "rest",

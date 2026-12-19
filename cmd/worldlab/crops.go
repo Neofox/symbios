@@ -10,8 +10,10 @@ import (
 	"symbios/internal/world"
 )
 
-// Scout the south trail with movement alone. Only the bounded observation
-// can supply a target. Keep the two seed plants for the subsequent clears.
+// Scout the four wild ingredients with movement alone: the herb beside the
+// kitchen garden, the mushroom ring on the north slope, then the flax and
+// wheat patches on the way back. Only the bounded observation can supply a
+// target. Keep the two seed plants for the subsequent clears.
 func cropTrip(d runtime.WorldData, season c.Tick, log io.Writer) error {
 	stops := []struct {
 		depart, survey c.Tick
@@ -20,12 +22,12 @@ func cropTrip(d runtime.WorldData, season c.Tick, log io.Writer) error {
 		quantity       int64
 		clear          c.Slug
 	}{
-		{1, 600, walkTo(-0.25, 2, 29.75), "material.mushroom", 3, ""},
-		{701, 1000, walkTo(-8.25, 1, 35.25), "material.herb", 3, ""},
-		{1101, 1400, walkTo(0.25, 1, 43.25), "seed.flax", 4, "material.flax_fibre"},
-		{1601, 1900, walkTo(7.75, 1, 45.25), "seed.wheat", 4, "material.wheat"},
+		{1, 600, walkTo(5.25, 5, 7.25), "material.herb", 3, ""},
+		{701, 1500, walkTo(12.25, 8.5, -51.75), "material.mushroom", 3, ""},
+		{1601, 2100, walkTo(16.25, 5.5, -27.75), "seed.flax", 4, "material.flax_fibre"},
+		{2301, 2700, walkTo(18.25, 6.5, -21.75), "seed.wheat", 4, "material.wheat"},
 	}
-	t := trip{data: d, actor: islandWalker, checkpoint: 610, end: 2100, crops: map[c.CommandID]c.Slug{}}
+	t := trip{data: d, actor: islandWalker, checkpoint: 610, end: 2900, crops: map[c.CommandID]c.Slug{}}
 	if t.end >= season {
 		return fmt.Errorf("crop walk ends outside first season")
 	}

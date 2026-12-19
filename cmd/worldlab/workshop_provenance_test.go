@@ -18,8 +18,8 @@ func TestWorkshopYoungTree(t *testing.T) {
 	r := workshopRun{data: d}
 	r.in.MeasureTransfers = true
 	// Same approach and small tree as scripts/examples/dig-and-build.json.
-	actorCommandAt(&r.in, d.Manifest.WorldID, islandWalker, 1, walkTo(54.25, 6, -70.25))
-	actorCommandAt(&r.in, d.Manifest.WorldID, islandWalker, 2001, c.ActionParams{ClearParams: &c.ClearParams{SceneryID: "scn_000232"}})
+	actorCommandAt(&r.in, d.Manifest.WorldID, islandWalker, 1, walkTo(-13.25, 6.5, -61.25))
+	actorCommandAt(&r.in, d.Manifest.WorldID, islandWalker, 2001, c.ActionParams{ClearParams: &c.ClearParams{SceneryID: "scn_000322"}})
 	for i := range r.in.Commands {
 		r.in.Commands[i].Command.ObservedTick--
 	}

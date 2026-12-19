@@ -328,7 +328,7 @@ func TestW6Personal(t *testing.T) {
 	})
 	t.Run("paid berry and empty bush", func(t *testing.T) {
 		s := islandState(t)
-		placeCreature(t, s, id, Cell{265, 18, 252})
+		placeCreature(t, s, id, Cell{280, 23, 285})
 		p := c.ActionParams{EatParams: &c.EatParams{TargetEntityID: new(c.EntityID("ent_000010"))}}
 		before := s.BlockSummary()
 		var q testSeq

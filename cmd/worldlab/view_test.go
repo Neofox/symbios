@@ -617,7 +617,7 @@ func TestW3FieldSocketIdleViewersFreeSlots(t *testing.T) {
 // Compare a checkpoint exactly at readiness with the same entity in a
 // cold production replay, including the original load ID and deadline.
 func TestW6WorkshopView(t *testing.T) {
-	const due = 73248
+	const due = 72160
 	dir := t.TempDir()
 	path := filepath.Join(dir, "prefix.jsonl")
 	out := filepath.Join(dir, "trip")
@@ -629,7 +629,7 @@ func TestW6WorkshopView(t *testing.T) {
 		}
 		prefix.Write(raw)
 		prefix.WriteByte('\n')
-		if cmd.Command.CommandID == "cmd_trial0114" {
+		if cmd.Command.CommandID == "cmd_trial0113" {
 			break
 		}
 	}
@@ -677,7 +677,7 @@ func TestW6WorkshopView(t *testing.T) {
 	_, err = runtime.RunLabWithInputs(data, due, vegetationNow, fields.inputs, func(s *world.State, _ []contracts.WorldEvent) error {
 		if s.Tick == due {
 			job := s.Entity("ent_000005").Job
-			if job == nil || job.State != "ready" || job.LoadCommandID != "cmd_trial0100" || s.DurableCursor() != snap.EventCursor || !reflect.DeepEqual(s.Entities(), snap.Entities) {
+			if job == nil || job.State != "ready" || job.LoadCommandID != "cmd_trial0099" || s.DurableCursor() != snap.EventCursor || !reflect.DeepEqual(s.Entities(), snap.Entities) {
 				t.Fatal("restored snapshot diverged from cold readiness", job)
 			}
 		}

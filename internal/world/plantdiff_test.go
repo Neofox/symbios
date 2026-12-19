@@ -250,7 +250,7 @@ func TestW4PlantDiffRecruit(t *testing.T) {
 func TestW6EatAfterVegetation(t *testing.T) {
 	s := islandState(t)
 	const berry = "ent_000010"
-	placeCreature(t, s, "ent_000001", Cell{265, 18, 252})
+	placeCreature(t, s, "ent_000001", Cell{280, 23, 285})
 	if _, err := s.gatherPlant(berry, "food.berry", 6); err != nil {
 		t.Fatal(err)
 	}
