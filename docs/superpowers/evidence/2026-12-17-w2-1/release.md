@@ -256,3 +256,15 @@ OpenAI key:
 | `make race` | 0 | 186 s | Store race tests on Postgres. |
 | `make smoke` | 0 | 137 s | 51 checks, rule-based mind. |
 | `sh docs/wiki/run.sh build` | 0 | 7 s | VitePress 1.6.4. |
+
+## Amendment, 19 Dec (island redesign)
+
+The island redesign changes two laws shared with `seasonlab`: liquids law
+10 (land sheets pour off their lip) and a runoff router fix in soil law 6.
+Under them the lab's pools no longer stand full at the end of winter, so
+finite water at the end of day 179 swung +19.4% and +21.1% against day
+119 on 20261219 and 20261231, while its year means moved under 2%.
+Jérôme ruled that finite water is judged on year means. The table above
+is the release under the old laws and the old check, and stands. The
+re-recording under the new laws, all six seeds at 10 of 10, is in
+[the island calibration evidence](../2026-12-18-island/calibration.md#the-w21-gate-under-the-year-mean-check-19-dec).

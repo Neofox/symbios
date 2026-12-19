@@ -709,3 +709,42 @@ end-of-winter snow (20261207: snow +26.5%, finite −1.3%; 20261231: snow
 −16.5%, finite +21.1%), nor rain or melt in each year's last five days
 (20261211 takes 11.1 m³ of rain in days 175–179 and its finite water
 falls 0.6%).
+
+## The W2.1 gate under the year-mean check (19 Dec)
+
+**Decided by Jérôme (19 Dec): option A.** `verify-seasons` judges finite
+water on year means: the mean of year 3's 60 day-end stocks within ±10%
+of year 2's (`73bf6c6`). Soil water, groundwater and snow keep their
+checks; day 179 against day 119 is reported as `finiteMlEndOfYear`.
+
+The six recordings above were verified again with `worldlab` built at
+`73bf6c6`, from a tree pinned there (`git archive`). The kernel is
+unchanged since `c9fd89f`, so the recordings stand; the old verify
+folders were kept as `seasons-verify-day179`.
+
+| Seed | Exit | Criteria | Finite water, year means (days 120–179 against 60–119) | Day 179 against day 119, reported |
+| - | - | - | - | - |
+| 20261207 | 0 | 10 of 10 | 4.32 against 4.28 m³, +1.1% | −1.3% |
+| 20261208 | 0 | 10 of 10 | 4.21 against 4.34 m³, −2.9% | −3.7% |
+| 20261211 | 0 | 10 of 10 | 4.34 against 4.28 m³, +1.4% | −0.6% |
+| 20261219 | 0 | 10 of 10 | 4.28 against 4.20 m³, +1.8% | +19.4% |
+| 20261220 | 0 | 10 of 10 | 4.38 against 4.29 m³, +2.1% | +2.9% |
+| 20261231 (held out) | 0 | 10 of 10 | 4.24 against 4.27 m³, −0.9% | +21.1% |
+
+- The verifier's year means use one stock per day, the day's end. They
+  differ from the `budgets.csv` means above, which use every sample
+  (±0.5%): −2.9% to +2.1%, well inside ±10%.
+- The held-out seed had already failed under the old check when this one
+  was chosen, so its pass here confirms nothing new.
+- The year-mean check also sees what the old one could not: the law-9
+  drifts above (−7.7%, +11.2%) were invisible at the end of winter.
+- Soil water (−0.6% to +0.5%) and groundwater (−0.1% to +0.2%) are
+  unchanged from the earlier verification.
+
+This closes Task 3c. Baseflow and transpiration keep the constants set
+in Tasks 3a and 3b (`baseflowRate` 4 mL/h per mm of head,
+`transpirationRate` 1,000 mL a day per canopy cell, stop at 400‰), with
+the law fixes made after review (`2607f61`, `62aa665`). No rain factor is
+applied. The two law changes the calibration found necessary, liquids law
+10 and the router fix in soil law 6, are committed. Transpiration measures a few percent of rain and snow, the
+target as amended (Decided by Jérôme, 19 Dec).
