@@ -176,7 +176,7 @@ The authoring pipeline gains `peat`, `loam` and `gravel` surfaces if the terrain
 These ensure the island stays a working home for the creature (*Claude's call*, from the W6 route).
 
 **Reachable on foot from spawn**, with the climb counted as walking distance:
-- the oak (twigs, and sap by about day 14);
+- the oak (twigs, and sap by about day 14). *Measured after Task 4:* on the re-scouted W6 trip sap first arrives between days 15.2 and 16.2, and the trip ends on day 16.7, early in summer. It used to end on day 13.7;
 - the pond, holding at least 36 L of reachable water;
 - wild flax, wheat, herb and mushroom stands;
 - stone and ore (the quarry);
