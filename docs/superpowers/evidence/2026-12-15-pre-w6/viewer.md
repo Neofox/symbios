@@ -1,5 +1,7 @@
 # Wild crops along the south trail
 
+**Pre-W2.2 record.** These views show the island before the [redesign](../../../adr/0023-island-redesign.md). The south trail and its plants are gone; the re-recorded [crop walk](walk.md) harvests north of home. The views were not re-shot.
+
 The [installed island](../../../../worlds/island/manifest.json) opens with 32 new fruiting plants. Walk south from home. The trail passes between nine blue flax plants and eleven golden wheat plants. The meadow west of the trees holds eight white herbs. Four mushroom plants grow on the ledge under one round tree.
 
 ![The trail runs between blue flax and golden wheat. The meadow and forest edge are uphill.](fields.png)

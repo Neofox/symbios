@@ -170,6 +170,10 @@ set.
 
 ## 5. Watch a year
 
+*Note, 19 December 2026:* the recording named below was deleted on
+19 December to free disk space. Regenerate it with the command shown,
+from a checkout of `e994245`; the island redesign changed the laws since.
+
 Record seed 20261208 if it is not already on disk (about four minutes).
 A recording made before `dde3d67` does not open. One made at `dde3d67`
 still opens, but it lacks the snow that frozen ponds now show:

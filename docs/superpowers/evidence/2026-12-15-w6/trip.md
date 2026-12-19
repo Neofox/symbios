@@ -1,4 +1,204 @@
-# One workshop from spawn · 16 December 2026
+# One workshop from spawn · re-recorded 19 December 2026
+
+**All fourteen chains pass on the redesigned island.** The [island
+redesign](../../../adr/0023-island-redesign.md) (W2.2) moved every source,
+so the route was re-scouted and the trip recorded again from spawn. The
+full verifier replayed the frozen list and checked all 68 intervals from
+their saved checkpoints. The closing hash, cursor, ordered events and
+transfer accounting matched. The record of the first trip, on the
+pre-W2.2 island, is kept [below](#pre-w22-record--16-december-2026). This
+short trip makes no claim about the
+[W4 succession gate](../../plans/2026-12-10-world-first.md).
+
+On seed 20261207 the creature began with three berries, two carrot seeds
+and 16 slots, as before. It returned to its own kiln by torchlight and
+built the last wall at tick 7,215,621. The [298 commands](commands.jsonl)
+cover 16.70 island days, including the final walk and 1,000 ms wait. The
+trip now runs into summer: the sown crops matured 14.1 days after the
+opening, and the old oak offered no sap at 15.2 days and full sap at 16.2. The
+[action index](chains.csv) joins each command to its ticks, inclusive
+event range, inventory change, payment sources, placed or harvested IDs,
+slot count and light reading. All measurements below come from one fresh
+installed island.
+
+## Fourteen results
+
+Numbers such as **0099** abbreviate `cmd_trial0099`. In the index, the
+chain number groups an action with its principal demonstration. Follow
+`paidBy` across rows for shared ingredients, and `load` from a collection
+to its prepaid batch. A collection credits the output only once. The
+`observed` column gives the recorder's finding for that chain. The light
+column is the reading the command was issued on.
+
+| # | Evidence on this trip | Result at completion |
+| --- | --- | --- |
+| 1 | **0044** made the knife. **0082–0087** supplied the workbench and placed it as `ent_000002`. **0088** used that bench and **0089** placed the stool as `ent_000003`. | **0090** rested there at 71,327. The knife remained in the pack. |
+| 2 | **0132–0135** made wet clay. **0141, 0144, 0147, 0150** fired four separate batches. **0153** used all four collected bricks and the second mortar. | **0155** built the brick wall at 78,307. |
+| 3 | **0117** and **0118** each spent one sand, one clay and one litre. | The two portions went to **0121** at 72,496 and **0153** at 78,180. |
+| 4 | **0119–0121** made two cobbles and a mortar-bound wall. **0123** built it. | **0124** recovered only the wall at 72,686. **0125** rebuilt it at 72,747. |
+| 5 | **0131 → 0137** supplied charcoal for **0138 → 0140**. **0157** used that glass at the bench. | **0159** placed window `ent_000008` at 78,495. The later covered reading was 337‰. |
+| 6 | **0108** sorted the quarry ore. **0114 → 0129** used it with charcoal for pick **0130**. The pick dug coal **0206** and iron ore **0208** in 28 and 42 ticks, half the time by hand. **0210 → 0212** used both for axe **0213**. | **0215** cleared pine `scn_000836` in 40 ticks, half the time by hand, yielding four logs and bark at 6,132,520. |
+| 7 | **0189, 0197–0199** made four thatch. **0200** bound them with rope. | **0278** placed the roof at (245,33,266) at 6,134,302. |
+| 8 | **0178–0179** harvested the two sown flax plants. **0182–0187** wove three cloth. **0188** spent two and one rope on a bag. | **0190** filled slot 17 at 6,127,128. Capacity rose to 24. |
+| 9 | The wild flax rope **0005** went to mill **0103**. Reed ropes **0106** and **0107** went to bag **0188** and roof **0200**. | All three portions were spent by 6,127,450. |
+| 10 | **0180** harvested the sown wheat. **0195** milled one grain. **0196 → 0203** baked the flour with water and two twigs. | **0204** ate the bread at 6,128,044. |
+| 11 | **0023** made juice from the opening fruit and one litre. **0094** loaded the still at 71,439. It became ready at 503,439 during sleep. | **0162** collected at 510,583. **0163** drank the serving at 510,604. |
+| 12 | **0285** tapped two sap. **0287–0288** used one for torch `ent_000012`. **0290 → 0292** used the other for glue under 300‰ torch light. **0293** bound the cobbles from **0190** and **0201**. | **0295** built the second stone wall at 7,215,621 in zero daylight. |
+| 13 | **0001** and **0009** supplied one mushroom and one herb for the two dyes in **0010**. **0116** and **0191** each spent one. | **0126** built the coloured plank at 72,768. **0193** hung the cloth as `ent_000009` at 6,127,248. |
+| 14 | **0243–0244** raised a dirt bed. **0245–0269** watered it. **0270** dug one mud. **0271–0272** mixed daub and made the wall. | **0274** built the wattle wall at 6,134,234. |
+
+## What determined the route
+
+The new island has the same cast of places in new shapes. Each source
+moved to its nearest equivalent; the window pier, cloth, glued wall and
+shelter bed moved to the flat yard west of the spawn pad. The last wild
+ingredient here was a herb at tick 1,323. The creature left the wild
+wheat standing. It took the flax seed before clearing that founder, then
+spent its three fibres entirely on rope. The next fibre or grain entered
+the pack from these paid recruits, sown on the tilled bed of the kitchen
+knoll.
+
+| Sown support | Sow tick | Irrigation tick | Germinated owner | Harvest tick | Credit |
+| --- | ---: | ---: | --- | ---: | --- |
+| (262,26,278) | 1,824 | 1,845 | `scn_001512` | 6,126,767 | 3 fibre |
+| (264,26,278) | 1,866 | 1,887 | `scn_001513` | 6,126,798 | 3 fibre |
+| (266,26,278) | 1,908 | 1,929 | `scn_001514` | 6,126,829 | 3 wheat |
+
+All three seeds germinated at tick 3,117,000, reached young at 4,062,000
+and matured at 6,087,000, 14.1 days after the opening. The harvest loop checks all three
+crops once a day and allows 24 checks. The west cell, (262,26,278), is
+the bed's driest: see [Known limits](../../../adr/0023-island-redesign.md#known-limits).
+
+The still and kiln ran together. At 71,560 the kiln held a driftwood log
+and two twigs under restricted air. While it fired, the creature went to
+the bench, made the loom and mill, and installed them as `ent_000006` and
+`ent_000007` by 71,752. It finished sorting ore and splitting logs,
+returned to the ready kiln and collected at 72,339.
+
+At the old oak the observation at 6,566,585 still offered only twigs. At
+6,998,586 the oak was fruiting with full sap. Knife gather **0285**
+credited two units at 6,998,607. The creature placed the torch, slept
+half a day, and loaded the last batch at 7,214,842. The glue was ready at
+7,215,442.
+
+## Stock, shelter and water
+
+- **Wood and fuel.** Two young pines on the north-west ridge, two
+  driftwood props on the east beach and a third young pine south of home
+  supplied the logs before the axe. The trip gained 12 logs and spent 9.
+  Of 28 planks it spent 25 and kept 3. All 15 oak twigs were spent. The second ingot used dug coal.
+- **Masonry.** Nine stone, ten clay and three sand were gathered and
+  spent. 15 reeds went to rope, thatch and daub.
+- **Water.** All 36 litres came from `wb_pond`, drawn from the standing
+  spot (13.75, 3, 5.25) at cell (284,21,266). Recipes consumed 8 litres.
+  Three went to the garden and 25 to the isolated bed at (249,29,268).
+  That bed reached 25,000 of 25,000 mL at 6,134,124. The mud dig followed
+  21 ticks later, before the next soil step. No water remained in the
+  pack.
+- **Shelter.** The roof is in the southwest weather region. At tick
+  6,134,308 work light under the thatch measured 337‰ with regional
+  daylight 0.674044. A scratch probe of the
+  same recorded history, not committed, found rain first reaching the
+  thatch at tick 6,213,750, in a half-day with 1 mm in the southwest.
+- **Closing balance.** The 11 occupied slots held 3 logs, 3 planks, the
+  bag, 1 bark, 2 flax fibre, 3 saplings, 2 wheat, 2 carrot seeds and the
+  axe, knife and pick. The peak before the bag was 16. Across the 69
+  measured boundaries the water residuals in mL and µL and the nutrient
+  residual stayed zero. Cumulative biological harvest was 146 mass and
+  63 nutrients. The closing seed bank contained 969 seeds.
+
+## Reproduce and verify
+
+From this branch, use a fresh directory for each study. The scout steps
+the production systems and actions in process. Every submission follows
+a bounded observation by one tick. Long gaps use ordinary sleep or wait
+commands. The recorder loads the complete list from disk and fixes all
+measurement ticks before the first step. Neither pass modifies an
+operator world.
+
+```sh
+set -eu
+mkdir -p .data
+run_dir="$(mktemp -d "$PWD/.data/w6-XXXXXXXX")"
+go build -o "$run_dir/worldlab" ./cmd/worldlab
+env GOMAXPROCS=1 "$run_dir/worldlab" workshop -survey -seed 20261207 -out "$run_dir/scout"
+cmp "$run_dir/scout/commands.jsonl" docs/superpowers/evidence/2026-12-15-w6/commands.jsonl
+env GOMAXPROCS=1 "$run_dir/worldlab" workshop -seed 20261207 -commands "$run_dir/scout/commands.jsonl" -out "$run_dir/trip"
+tail -n +2 "$run_dir/trip/windows.csv" | cut -d, -f1 > "$run_dir/boundaries.txt"
+cmp "$run_dir/scout/boundaries.txt" "$run_dir/boundaries.txt"
+env GOMAXPROCS=1 "$run_dir/worldlab" verify-workshop -out "$run_dir/trip"
+```
+
+Look for `surveyed 298 commands, 68 windows`, then
+`recorded 298 commands through 7215708, 68 windows`, then
+`verified 14 chains from spawn, 68 windows, cursor=14575` and a zero exit.
+On 19 December the survey took about 3 minutes, the recording about 3.5
+and the verification about 7.5, each on one core. `-window N` replays one
+interval; window 36 is the tick the kiln becomes ready.
+
+**Survey regeneration.** A survey built at `863558d`, after the last
+change to the route source, wrote a `commands.jsonl` identical byte for
+byte to the committed one, and the same 69 boundaries.
+
+The scout and frozen trial agreed on these boundaries. Interval 1 spans
+(0,1814] and interval 68 spans (7215454,7215708]. In addition to daily
+cuts they include sowing, watering, the stool craft, kiln and still
+loading, due−1, ready, the window, harvest, the axe clear, the roof, the
+torch and night work.
+
+```text
+0 1814 1824 1835 1845 1856 1866 1877 1887 1898 1908 1919 1929 3587
+3646 3677 3736 5060 5089 5543 5572 5686 5715 5805 5834 5892 5921 7073
+7132 9099 71275 71429 71439 71550 71560 72159 72160 78495 432000
+503438 503439 864000 1296000 1728000 2160000 2592000 3024000 3456000
+3888000 4320000 4752000 5184000 5616000 6048000 6126738 6126767
+6126769 6126798 6126800 6126829 6132481 6132520 6134287 6480000
+6912000 6998820 7214821 7215454 7215708
+```
+
+The committed index has one row per command. Every column but the first
+comes from the trial: `actions.csv`, `sources.csv`, `lineage.csv` and its
+own 14-row `chains.csv`. The first column, the chain an action principally
+demonstrates, is editorial. [`make_index.py`](make_index.py) carries it
+over from the pre-W2.2 index by aligning the two routes on each command's
+action signature. To rebuild the index, with the pre-W2.2 files from
+commit `6c1f8d9`:
+
+```sh
+git show 6c1f8d9:docs/superpowers/evidence/2026-12-15-w6/chains.csv > "$run_dir/old-chains.csv"
+git show 6c1f8d9:docs/superpowers/evidence/2026-12-15-w6/commands.jsonl > "$run_dir/old-commands.jsonl"
+python3 -I docs/superpowers/evidence/2026-12-15-w6/make_index.py "$run_dir/trip" "$run_dir/trip/commands.jsonl" \
+  "$run_dir/old-chains.csv" "$run_dir/old-commands.jsonl" > "$run_dir/chains.csv"
+cmp "$run_dir/chains.csv" docs/superpowers/evidence/2026-12-15-w6/chains.csv
+```
+
+On 19 December this rebuilt the committed index byte for byte from the
+recorded trial.
+
+Protocol 9.2.0, block format 3, checkpoint 19. Island seed 20261207.
+[ADR 0023](../../../adr/0023-island-redesign.md#versions) specifies the
+100 ms schedule. In order, the law versions and periods in ticks were
+weather 2/3000, rain 3/5, soil 6/3000, liquids 10/5, vegetation 5/3000,
+resources 1/1, workshop 1/1 and actions 8/1. All phases were zero. The
+recording used Go 1.27.4 on darwin/arm64 with `GOMAXPROCS=1`.
+
+| Identity | Value |
+| --- | --- |
+| Bundle | `11e12bfa0a52ac86cef7716f99673948a143e477aacf8328d7835cf1d19891c7` |
+| Commands SHA-256 | `4df341851f5650ddc69d8a821ebc236677e7b725202496ef54fe9eb8fda1b2da` |
+| Inputs and boundaries | `495a865225c15c5392ddd3383e3cace67ea2b7b3cfba08e71edb773f67e267d6` |
+| Run including opening entities | `96225189142bbef19b08233ee848de735a72a723c6ff3876c9c4a13a8492d7ac` |
+| Ordered event digest | `f3c90d6a66b55068ddbf10269c3b01d6e8cb77c86b99e70462717d3154752e7e` |
+| Events JSONL SHA-256 | `20a039182f96d6ff00ff0a0ffe8e5b248287adb69efdced19365cb9f7b998442` |
+| Windows CSV SHA-256 | `273fbdc06cbc571f948c65fed9fb41c6f188d9a25ca59f2ed430952b81899b65` |
+| Closing state at tick 7,215,708, cursor 14,575 | `715b8fd2bb7c80a350a8377478db74cdb4a9ff0710feb742acc9399f2f74f46f` |
+
+## Pre-W2.2 record · 16 December 2026
+
+This is the first trip, recorded on the island of
+[ADR 0020](../../../adr/0020-workshop.md) before the redesign. Its ticks,
+command numbers, places and hashes do not hold on the current island.
+Reproduce it from commit `6c1f8d9`.
 
 **All fourteen chains passed on the same opening.** The full verifier
 replayed the frozen list from spawn and checked all 65 intervals from
@@ -15,7 +215,7 @@ event range, inventory change, payment sources, placed or harvested IDs,
 slot count and light reading. All measurements below come from one fresh
 installed island, except the labelled controls and failed scouts.
 
-## Fourteen results
+### Fourteen results
 
 Numbers such as **0100** abbreviate `cmd_trial0100`. In the index, the
 chain number groups an action with its principal demonstration. Follow
@@ -41,7 +241,7 @@ queue oldest first. A collection credits the output only once. The
 | 13 | **0001** and **0003** supplied one mushroom and one herb for the two dyes in **0004**. **0117** and **0188** each spent one. | **0127** built the coloured plank at 73,814. **0190** hung the cloth as `ent_000009` at 3,967,939. |
 | 14 | **0240–0241** raised a dirt bed. **0242–0266** watered it. **0267** dug one mud. **0268–0269** mixed daub and made the wall. | **0271** built the wattle wall at 3,974,079. |
 
-## What determined the route
+### What determined the route
 
 The [opening survey](island.md) identified an early fruiting window and
 a much later sap harvest. The last wild ingredient here was wheat seed
@@ -73,7 +273,7 @@ At 5,702,333 it showed full sap. Knife gather **0284** paid 4 mass and
 creature placed the torch, slept half a day, and loaded the last batch
 at 5,918,539. The glue was ready at 5,919,139.
 
-## Stock, shelter and water
+### Stock, shelter and water
 
 - **Wood and fuel.** Three young pines and two driftwood props supplied
   eight logs before the axe. Six logs yielded 24 planks and two became
@@ -108,7 +308,7 @@ at 5,918,539. The glue was ready at 5,919,139.
   residual stayed zero. Cumulative biological harvest was 146 mass and
   63 nutrients. The closing seed bank contained 523 seeds.
 
-## Separate scouts and controls
+### Separate scouts and controls
 
 The first garden scout could not see a support at (262,17,272) at
 tick 1,591, feet (262,17,270), six slots occupied. It saw tilled soil
@@ -138,7 +338,7 @@ Only the wall branch counts toward the continuous trip. The
 the second bag and five servings of juice in two slots compared with
 one slot for five fermented servings.
 
-## Reproduce and verify
+### Reproduce and verify
 
 From the W6 execution checkout, use a fresh directory for each study.
 The scout steps the production systems and actions in process. Every

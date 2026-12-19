@@ -11,6 +11,13 @@ liquids 9, vegetation 4, resources 1, workshop 1 and actions 8
 stay out of the repository, under `~/symbios-lab/w21/` as `rel-<seed>`.
 Each is 1.5–1.6 GB with 181 daily checkpoints.
 
+*Note, 19 December 2026:* the recordings named here (`rel-<seed>`,
+`rel-20261207-b` and `fix/island-seasons-20261207`) were deleted on
+19 December to free disk space. The logs under `~/symbios-lab/w21/rel/`
+remain. The commands below regenerate the recordings from a checkout of
+`e994245`; the island redesign changed the laws since, so a newer
+checkout records different runs.
+
 **Recorded three times, with the same figures.** The runs were first
 recorded at `a2085b8`, then at `dde3d67` after the final-review fixes,
 and last at `e994245` after the cleanup passes. The tables below give the

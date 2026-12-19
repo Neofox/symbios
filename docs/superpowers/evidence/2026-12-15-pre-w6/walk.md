@@ -1,5 +1,71 @@
 # Six ingredients in one walk
 
+**Re-recorded on the redesigned island, 19 December 2026.** At tick
+**2,831** the island creature held all six ingredients. The walk started
+at spawn (0.5, 6.5, 2.5) with three berries and two carrot seeds. Both
+stacks remained intact. This checks the opening harvest on seed
+20261207. The [first walk](#pre-w22-record--15-december-2026), on the
+island before the [redesign](../../../adr/0023-island-redesign.md), is
+kept below.
+
+A movement-only survey selected four plants north of home from the
+creature's visible products. A fresh island then ran the
+[ten frozen commands](walk.jsonl). The walk stops at exact standing spots.
+Each harvest required another sighting of the same owner one tick before
+submission. The flax and wheat plants survived seed gathering and
+supplied a second product when cleared.
+
+| Owner | Survey tick | Sighting → completion | Action | Final inventory gain | Mass / nutrients harvested |
+| --- | ---: | ---: | --- | --- | ---: |
+| `scn_001254` | 600 | 600 → 621 | Gather | 3 `material.herb` | 6 / 3 |
+| `scn_001300` | 1,500 | 1,500 → 1,521 | Gather | 3 `material.mushroom` | 6 / 3 |
+| `scn_001258` | 2,100 | 2,100 → 2,121 | Gather | 4 `seed.flax` | 8 / 4 |
+| `scn_001258` | 2,100 | 2,200 → 2,231 | Clear | 3 `material.flax_fibre` | 6 / 3 |
+| `scn_001257` | 2,700 | 2,700 → 2,721 | Gather | 4 `seed.wheat` | 8 / 4 |
+| `scn_001257` | 2,700 | 2,800 → 2,831 | Clear | 3 `material.wheat` | 6 / 3 |
+
+Each inventory credit matched one crop debit and one public edit for its
+owner. The [audit](../../../../cmd/worldlab/crops.go) measured each
+plant's loss in mass and nutrients, subtracting the increase in litter on
+its support. Each clear left 36 mass and 12 nutrients in litter.
+
+## Reproduce
+
+Run from the repository root with the pinned tools.
+
+```sh
+go test ./cmd/worldlab -run '^TestCrop(IngredientWalk|Audit)$' -count=1
+mkdir -p .data/pre-w6
+go run ./cmd/worldlab geology -case crops -seed 20261207 2> .data/pre-w6/walk.log
+grep '^{' .data/pre-w6/walk.log | cmp - docs/superpowers/evidence/2026-12-15-pre-w6/walk.jsonl
+```
+
+On 19 December the command lines of one run matched
+[walk.jsonl](walk.jsonl) byte for byte, with protocol 9.2.0, actions law 8
+and checkpoint 19. Restoring during the first gather at tick 610 (cursor
+6) reproduced the remaining events and the final state at tick 2,900
+(cursor 43). Look for `resume=true checkpoint=610 cursor=6` and
+`verified end=2900 cursor=43`.
+[TestCropIngredientWalk](../../../../cmd/worldlab/crops_test.go) also
+replays the decoded commands from tick zero and matches all events,
+inventory and state.
+
+| Record | Value |
+| --- | --- |
+| Bundle | `11e12bfa0a52ac86cef7716f99673948a143e477aacf8328d7835cf1d19891c7` |
+| Opening block fingerprint | `98ad73bf18b58032` |
+| Command log SHA-256 | `c4964effe50d4402294fa5b037c00f0e11f7441fc829ef8be62cc29753d389ff` |
+| All events | `e21f30846b878278799ee3b1555dbce43a324acd5fab40ecde1ef7028c8c219d` |
+| Events after checkpoint | `dc4d82ef4a1f0df77ce2a741afa0d5f17b4cab0b27146c5a3668714b3a8986be` |
+| Final state | `f7ec5a7b4ea18f8cb122e50fd4e6ee49f37b4ba8c861f1ccaba3b0dca4bc3196` |
+
+## Pre-W2.2 record · 15 December 2026
+
+This is the first walk, on the pre-W6 island of
+[ADR 0018](../../../adr/0018-pre-w6.md). Its owners, ticks and hashes do
+not hold on the current island, and its `walk.jsonl` was replaced. Reproduce
+it from commit `bfc2694`.
+
 At tick **2,031** the island creature held all six ingredients. The first season lasts 6,480,000 ticks. The walk started at spawn (0.5, 1, 2.5) with three berries and two carrot seeds. Both stacks remained intact. This checks the opening harvest on seed 20261207.
 
 A movement-only survey selected [four plants along the south trail](viewer.md) from the creature’s visible products. A fresh island then ran the [ten frozen commands](walk.jsonl). Each harvest required another sighting of the same owner one tick before submission. The flax and wheat plants survived seed gathering and supplied a second product when cleared.
@@ -15,7 +81,7 @@ A movement-only survey selected [four plants along the south trail](viewer.md) f
 
 Each inventory credit matched one crop debit and one public edit for its owner. The [audit](../../../../cmd/worldlab/crops.go) measured each plant’s loss in mass and nutrients, subtracting the increase in litter on its support. Each clear left 36 mass and 12 nutrients in litter. The old island at `c2e5c7d` failed the same survey at the first stop. No mushroom was available within reach.
 
-## Reproduce
+### Reproduce
 
 Run from the repository root with the pinned tools.
 

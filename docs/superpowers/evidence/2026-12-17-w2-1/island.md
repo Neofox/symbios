@@ -16,6 +16,12 @@ inventory or CSV figure changed. The tables give the `dde3d67` values. Large
 recordings stay out of the repository, under `~/symbios-lab/w21/fix/`
 (first run: `~/symbios-lab/w21/island/`).
 
+*Note, 19 December 2026:* those recordings were deleted on 19 December
+to free disk space; some logs remain. The commands below regenerate them
+from a checkout of `e994245`. The [island redesign](../../../adr/0023-island-redesign.md)
+replaced the island and its laws since, so a newer checkout records
+different runs.
+
 ## Checked again after the cleanup (`e994245`)
 
 The cleanup passes after the final review (`b7d1fb5` to `e994245`)

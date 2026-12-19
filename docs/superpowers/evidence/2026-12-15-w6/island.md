@@ -1,5 +1,7 @@
 # W6 starting conditions · 15 December 2026
 
+**Pre-W2.2 record.** This survey describes the island before the [redesign](../../../adr/0023-island-redesign.md). The redesigned island keeps the same cast of places in new shapes. Its sources are the ones the re-scouted [trip](trip.md) uses, and its opening harvest is the re-recorded [crop walk](../2026-12-15-pre-w6/walk.md). The counts, places and ticks below are not re-measured.
+
 **The opening harvest and the sap harvest occur at different times.** On seed 20261207 the [south trail](../2026-12-15-pre-w6/walk.md) supplied six ingredients by tick 2,031. The wild founders finished fruiting by tick 864,000. The old oak still had zero sap on day 13 of the [unattended study](../2026-12-15-pre-w6/persistence.md) and held two units on day 14. A creature can gather seeds early, work on its garden and revisit the oak. The combined trip remains unproved.
 
 These are planning inputs for the [fourteen chains](../../plans/2026-12-10-world-first.md#4-combination-and-crafting-chains). The installed island at `83c534a` has opening block fingerprint `c69d8b939535e816`. Static counts include buried or obstructed stock. A successful W6 trip needs real commands, sight, travel, time, inventory space and recorded transfers.
