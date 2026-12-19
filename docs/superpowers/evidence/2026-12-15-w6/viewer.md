@@ -69,7 +69,7 @@ cameras and readings in `stills.json` and the client comparisons in
 
 | Still | Tick | Check |
 | --- | ---: | --- |
-| day | 71,607 | The craft animation for loom `cmd_trial0101` faces a picked workbench rotated one quarter turn. The kiln is firing. Daylight 0.352. Same camera as 02-bench. Pale patches on the pad are snow, laid at tick 48,000 and gone by 102,000. |
+| day | 71,607 | The craft animation for loom `cmd_trial0101` faces a picked workbench rotated one quarter turn. The kiln is firing. Daylight 0.352. Same camera as 02-bench. The pale ground is snow, laid around the pad between ticks 30,000 and 48,000 and gone by 120,000. |
 | firing | 71,618 | The reverse angle shows the lit opening while the creature still works at the bench. |
 | ready | 72,160 | The picked kiln has changed colour. The still `ent_000004` is processing its own load. |
 | night | 7,215,700 | The last wall is up. The creature waits (`cmd_trial0297`) at (0.75, 6.5, 2.75) beside torch `ent_000012`, which picks correctly and has light intensity 2. Daylight 0; the trip index gives this wait 300‰ work light. Camera (0.85, 7.55, 2.75), yaw 1.05, pitch 0.40, height 3.30. At 7,215,640 the creature was still walking back, about 6 m from the torch. |
@@ -77,8 +77,8 @@ cameras and readings in `stills.json` and the client comparisons in
 | young | 4,062,000 | The same three owners have grown at the same camera position. |
 | mature | 6,087,000 | The private sample, browser plant store and visible instances agree on owners `scn_001512` through `scn_001514` at all three stages. The probe at (264, 26, 278) reads tilled soil. |
 | axe | 6,132,501 | During clear `cmd_trial0215` of the pine at (−27.5, 7.5, 3.75), the tool grip meets the animated right hand within 10⁻¹⁴ m. This checks attachment only. |
-| shelter | 6,134,308 | The creature stands at (−5.25, 6.5, 5.25) under thatch whose top is block 9. The dyed cloth `ent_000009` and the window `ent_000008` both pick correctly. |
-| rain | 6,215,000 | Southwest rain at 8 mm/h, 520 rain points and 250 mL of film on the thatch at (245, 33, 266), daylight 0.366. The creature is asleep by the oak. This is the only daylit rain over that roof in the recording, from 6,213,000 to 6,215,999. The heavier showers, 17 and 19 mm/h, fell after dark. |
+| shelter | 6,134,308 | The creature stands at (−5.25, 6.5, 5.25) under the thatch roof, whose top the check reads at height 9, more than 2 m above the floor at 6.5. The dyed cloth `ent_000009` and the window `ent_000008` both pick correctly. |
+| rain | 6,215,000 | Southwest rain at 8 mm/h, 520 rain points and 250 mL of film on the thatch at (245, 33, 266), daylight 0.366. The creature is asleep by the oak. A scan of that roof every 3,000 ticks from 6,134,400, just after it was built, to the end found no other daylit rain; this shower fell from 6,213,000 to 6,215,999. The heavier showers in that span, 17 and 19 mm/h, fell after dark. |
 
 ## Two clients across a restart
 

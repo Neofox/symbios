@@ -13,7 +13,7 @@ The lab has two halves. A **headless runner** (`worldlab`) plays an experiment t
 ## The workshop by day and night
 
 <div class="pair">
-  <figure><img :src="withBase('/media/workshop-day.jpg')" alt="The creature bends over a workbench with the still and red kiln to its left, on snowy ground above a stream." width="1280" height="720" loading="lazy" /><figcaption>Tick 71,607. The creature works on a loom while the kiln fires and the still ferments juice.</figcaption></figure>
+  <figure><img :src="withBase('/media/workshop-day.jpg')" alt="The creature bends over a workbench with the still and red kiln to its left, on snowy ground with water beyond." width="1280" height="720" loading="lazy" /><figcaption>Tick 71,607. The creature works on a loom while the kiln fires and the still ferments juice.</figcaption></figure>
   <figure><img :src="withBase('/media/workshop-night.jpg')" alt="A torch lights the creature’s face among the workshop stations after dark, with the loom to its left." width="1280" height="720" loading="lazy" /><figcaption>Tick 7,215,700. The last wall is up. Back beside its torch, the creature waits in 300‰ work light with no daylight.</figcaption></figure>
 </div>
 

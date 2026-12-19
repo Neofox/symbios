@@ -160,7 +160,13 @@ These ran on 19 December for the docs, after the head above:
   re-scouted trip) exited zero in 155 s: the live restart, the five
   shots and the ten stills
   ([record](../superpowers/evidence/2026-12-15-w6/viewer.md)). The
-  wiki's workshop film and three stills come from that run.
+  wiki's workshop film and three stills come from that run. One gap:
+  at the kiln's ready tick both private clients agree, but their store
+  fingerprint (`1c05eda011d3a44d`) differs from their viewer fingerprint
+  (`1deead90957729b7`). The check compares only the viewer fingerprint
+  there, so it does not test this; in the live part the two are equal
+  and checked. Whether the first island showed the same split is not
+  known.
 - **`pnpm --filter @symbios/web run typecheck`** exited zero, and
   **`pnpm --filter @symbios/web test`** passed 638 tests in 48 files,
   with that change.
