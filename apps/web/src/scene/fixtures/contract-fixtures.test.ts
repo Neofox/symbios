@@ -24,7 +24,7 @@ describe("contract fixtures on the island export", () => {
         if (blocks) summaries.push([`${name} ${m.type}`, blocks]);
       }
     expect(summaries.length).toBeGreaterThan(STREAMS.length);
-    expect(world.fingerprint).toBe("cde00b283b8974f4");
+    expect(world.fingerprint).toBe("98ad73bf18b58032");
     for (const [what, blocks] of summaries) expect(blocks, what).toEqual({ revision: 0, fingerprint: world.fingerprint });
   });
 

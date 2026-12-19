@@ -911,6 +911,20 @@ function build(): TerrainData {
       }) ?? free[0];
       if (!f) throw new Error("terrain: no room for the kitchen carrot");
       carrotAt = [ORIGIN.x + f[0] + 0.25, ORIGIN.z + f[1] + 0.25];
+      // The tilled bed, where flax and wheat seed can be sown: the run of
+      // three free crown cells along x nearest spawn. Surface only, on the
+      // knoll's top step, which drains first.
+      const open = new Set(free.filter((c) => c !== f).map(([x, z]) => idx(x, z)));
+      let bed: [number, number] | undefined;
+      let best = Infinity;
+      for (const [x, z] of free) {
+        if (![0, 1, 2].every((dx) => open.has(idx(x + dx, z)))) continue;
+        const d = Math.hypot(ORIGIN.x + x + 1.5 - HOME.spawn[0], ORIGIN.z + z + 0.5 - HOME.spawn[1]);
+        if (d < best) [best, bed] = [d, [x, z]];
+      }
+      if (!bed) throw new Error("terrain: no room for the kitchen's tilled bed");
+      for (const dx of [0, 1, 2]) setSurface(bed[0] + dx, bed[1], "tilled");
+      log.push(`kitchen tilled bed: x ${ORIGIN.x + bed[0]}..${ORIGIN.x + bed[0] + 3}, z ${ORIGIN.z + bed[1]}..${ORIGIN.z + bed[1] + 1}`);
     }
   }
 

@@ -522,13 +522,13 @@ func TestCheckpoint19Island(t *testing.T) {
 		tick contracts.Tick
 		hash string
 	}{
-		{0, "7eb056248ad8108f33f7d200b6a451e1d7f998ce55b2046a0cd91d542ee29285"},
-		{3001, "ce7ba2cadd96311a64112d2390b212601702c3d1aced37533ee3afeeff9307bb"},
-		{12000, "118b19dd81e380107442aea8a5b7138cc62123667981f441bcfef3c87693ab18"},
+		{0, "16bc9b3d77bd8aa4dece106f7d91a901e2c48d48ed538f57118348ea6d36b460"},
+		{3001, "f311483a0f50b05a8ea5d5864b39ace9bfbb2f3f99af9d58b42908f45d7e3e3f"},
+		{12000, "9c619da45fcc219dd5add3fd9056903c825f6cdc2315c2869a5c74ce13f6b719"},
 		// The largest checkpoint of the first simulated day under format 16,
 		// on the island before W2.2. The W2.2 island's checkpoint keeps
 		// growing through the day.
-		{51000, "500aab7cbcee262260e828fa2f92afec163568979d12b79fe65230c65484e7b9"},
+		{51000, "4233f1817e4482c51e8864ea1c64bcd62ea8078d751b9f9fe6ff597024cf2ffa"},
 	} {
 		for s.Tick < tc.tick {
 			out, err := k.Step(s)
@@ -578,7 +578,7 @@ func TestCheckpoint19Island(t *testing.T) {
 		t.Logf("tick %d: hash %s, raw %d, stored %d", s.Tick, tc.hash, raw, len(b))
 		// The ceilings are a tripwire for encoding regressions (ADR 0021), not
 		// a cap on island size; MaxCheckpointBytes is the limit. The W2.2
-		// island (ADR 0023) measures 1,040,062 bytes raw and 127,335 stored at
+		// island (ADR 0023) measures 1,040,091 bytes raw and 127,229 stored at
 		// tick 51,000, its soil fields section driving the growth; the
 		// island before it measured 925,435 and 129,717. Each ceiling keeps
 		// about 8% headroom over the larger of the two.

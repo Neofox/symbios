@@ -14,7 +14,7 @@ const { world, ground } = islandBlocks();
 
 describe("W4 woodland", () => {
   it("preserves the IDs, assets, rotations and positions of every prop", () => {
-    // JSON.stringify of the complete props array in the W2.2 export (cde00b283b8974f4).
+    // JSON.stringify of the complete props array in the W2.2 export (98ad73bf18b58032).
     expect(createHash("sha256").update(JSON.stringify(world.props)).digest("hex"))
       .toBe("14964a0e5b0e1bd5fb75d5ad9519ba209bfe5170e08b198eb6a81d82308179a8");
   });
