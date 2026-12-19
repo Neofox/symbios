@@ -203,6 +203,19 @@ test could skip:
   export timing test on its own) and `make smoke` (PASS).
 - **`make db-test`** exited zero in 92 s: `internal/store`,
   `internal/store/filelog`, `internal/runtime` and `cmd/runtime`.
+- **`make race`** exited zero in 197 s at `41b653b`, with the Postgres
+  store tests run, not skipped.
+
+**The viewer, opened by Claude** at `2ea1371` on the candidate 3
+recording of 20261207, with the commands of section 5: it loaded with no
+console errors or warnings, and each seek settled in about 2 s. At
+27,972,000 (day 65) 10,197 patches carried snow; at 41,364,000 (day 96)
+none; at 45,684,000 (day 106) no pool was frozen and at 46,116,000 all 33
+were, as the table in section 5 says. From the island bookmark at the
+noon of day 107, open ground is white, the pines green beside bare
+broadleaf crowns, and the pond and the lake iced. The viewer opens on a
+close-up of the southeast path, where snowy ground reads blue-grey. This
+is a load check only; the look is yours to judge.
 
 ## 5. Watch a year
 
