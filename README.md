@@ -29,7 +29,7 @@ These two moments are **over 13 island days apart**. In one [recorded trip](docs
 
 ## Quickstart
 
-Run a nine-minute workshop demo with [mise](https://mise.jdx.dev/). You’ll see the creature gather materials, make a knife, build a workbench and craft a stool to rest on. No Docker or API key required.
+Run a seven-minute workshop demo with [mise](https://mise.jdx.dev/). You’ll see the creature gather materials, make a knife, build a workbench and craft a stool to rest on. No Docker or API key required.
 
 **1. Install the tools and dependencies** from the repository root.
 
@@ -56,7 +56,7 @@ Stopping the runtime clears this demo. To keep a world between visits, [set up a
 
 ## Private World Lab
 
-World Lab runs the same deterministic Go simulation in isolation. [Compare two gardens](https://neofox.github.io/symbios/lab.html#one-dig-two-outcomes) with the same weather and a single block changed, or [run the experiment locally](docs/running.md#private-world-lab) to inspect how much water reaches the roots. A small lab world also [runs four seasons](https://neofox.github.io/symbios/lab.html#a-year-of-seasons), with snow, frozen ponds and bare trees in winter.
+World Lab runs the same deterministic Go simulation in isolation. [Compare two gardens](https://neofox.github.io/symbios/lab.html#one-dig-two-outcomes) with the same weather and a single block changed, or [run the experiment locally](docs/running.md#private-world-lab) to inspect how much water reaches the roots. The island [has four seasons](https://neofox.github.io/symbios/lab.html#a-year-of-seasons), with snow, frozen ponds and bare trees in winter.
 
 ## Working in this repo
 

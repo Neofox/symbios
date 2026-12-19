@@ -31,11 +31,11 @@ mise exec -- pnpm --filter @symbios/web dev
 | Web observer (Vite dev) | `127.0.0.1:5173` |
 | PostgreSQL (Docker Compose) | `127.0.0.1:5432` |
 
-Genesis Island (`worlds/island`) has 512 × 80 × 512 half-metre blocks and 40 materials. The smaller Field garden (`worlds/fieldlab`) supplies the seed data for controlled World Lab layouts. The seasons lab (`worlds/seasonlab`) is a small World Lab world with four seasons and winter switched on. On the installed island winter stays off until its redesign.
+Genesis Island (`worlds/island`) has 512 × 80 × 512 half-metre blocks and 40 materials. The smaller Field garden (`worlds/fieldlab`) supplies the seed data for controlled World Lab layouts. The seasons lab (`worlds/seasonlab`) is a small World Lab world with the same four seasons. Since the [island redesign](adr/0023-island-redesign.md) the installed island has them too, with winter on.
 
 ## Storage
 
-**Use a fresh store** after a change to the bundle, schedule, protocol or checkpoint format. Keep old saves with their matching runtime and bundle. The current build uses [checkpoint 18](adr/0022-four-seasons.md#versions), block format 3 and protocol 9.1.0, with weather law 2, rain law 3, soil law 5, liquids law 9, vegetation law 4 and actions law 8. See the [compatibility policy](../contracts/README.md#compatibility-policy).
+**Use a fresh store** after a change to the bundle, schedule, protocol or checkpoint format. Keep old saves with their matching runtime and bundle. The current build uses [checkpoint 19](adr/0023-island-redesign.md#versions), block format 3 and protocol 9.2.0, with weather law 2, rain law 3, soil law 6, liquids law 10, vegetation law 5 and actions law 8. See the [compatibility policy](../contracts/README.md#compatibility-policy).
 
 To use local PostgreSQL, copy `.env.example` to a new `.env` if needed, configure the local password and start the database with `docker compose -f infra/compose.yaml --env-file .env up -d`. Set `SYMBIOS_DATABASE_URL` in the runtime shell to a fresh database before launching Go. Each running world uses one dedicated PostgreSQL writer connection in addition to the read pool. Keep credentials out of Git.
 
@@ -72,7 +72,7 @@ mise exec -- go test -count=1 -run '^TestWorkshop(Script|Smoke)$' ./cmd/runtime 
 SYMBIOS_STORE=memory SYMBIOS_COMMAND_FILE=scripts/examples/workshop.json mise exec -- go run ./cmd/runtime
 ```
 
-For all fourteen chains, run the [297 recorded commands](superpowers/evidence/2026-12-15-w6/commands.jsonl) with the private Lab. The full verifier replays from spawn and checks each saved interval. Look for exit code zero and `verified 14 chains from spawn, 65 windows, cursor=11843`. The [trial record](superpowers/evidence/2026-12-15-w6/trip.md#reproduce-and-verify) includes a fresh survey and the final hash.
+For all fourteen chains, run the [298 recorded commands](superpowers/evidence/2026-12-15-w6/commands.jsonl) with the private Lab. The full verifier replays from spawn and checks each saved interval. Look for exit code zero and `verified 14 chains from spawn, 68 windows, cursor=14575`. The [trial record](superpowers/evidence/2026-12-15-w6/trip.md#reproduce-and-verify) includes a fresh survey and the final hash.
 
 ```sh
 out=$(mktemp -d)
@@ -81,7 +81,7 @@ mise exec -- go build -o "$out/worldlab" ./cmd/worldlab
 "$out/worldlab" verify-workshop -out "$out/trip"
 ```
 
-For a quick partial replay, window 36 checks the one tick when the kiln becomes ready. To watch the recording, start the server in the same shell. Run the web command in a second terminal and open the [private viewer](http://127.0.0.1:5174/?stream=lab&quality=high&dpr=1&inspection=0). Seek to `72627` and play at 1×. The [shot list](superpowers/evidence/2026-12-15-w6/viewer.md) identifies the loom placement and return for the same load.
+For a quick partial replay, window 36 checks the one tick when the kiln becomes ready. To watch the recording, start the server in the same shell. Run the web command in a second terminal and open the [private viewer](http://127.0.0.1:5174/?stream=lab&quality=high&dpr=1&inspection=0). Seek to `71539` and play at 1×. The [shot list](superpowers/evidence/2026-12-15-w6/viewer.md) identifies the loom placement and return for the same load.
 
 ```sh
 "$out/worldlab" verify-workshop -out "$out/trip" -window 36
@@ -96,7 +96,7 @@ mise exec -- pnpm --filter @symbios/web dev --config src/scene/dev/lab.vite.ts -
 
 The [walkthrough](https://neofox.github.io/symbios/lab.html) covers the control run, an 8 L pond that dries out and refills, and a probe under a bridge. Switch between irrigation runs to compare the same bed at the same tick.
 
-To repeat the [crop walk](superpowers/evidence/2026-12-15-pre-w6/walk.md) from the repository root, run the headless trial. It checks each harvest against the plant’s stock and repeats the end of the walk from a save made during the first gather. Look for `resume=true checkpoint=610` and `verified end=2100 cursor=43`.
+To repeat the [crop walk](superpowers/evidence/2026-12-15-pre-w6/walk.md) from the repository root, run the headless trial. It checks each harvest against the plant’s stock and repeats the end of the walk from a save made during the first gather. Look for `resume=true checkpoint=610` and `verified end=2900 cursor=43`.
 
 ```sh
 mise exec -- go run ./cmd/worldlab geology -case crops -seed 20261207
@@ -157,6 +157,18 @@ The gate seeds are 20261207, 20261208, 20261211, 20261219 and 20261220. Seed 202
 
 `worldlab climate` and `season-probe` write a world's season table and its daily snow, ice and plant counts, and `traps` reports any trapped column or pool. The rules and the gate are in [ADR 0022](adr/0022-four-seasons.md).
 
+### A year on the island
+
+The installed island runs the same three 60-day years, judged by `verify-island`: every species through every winter, germination in spring, flooding and the water stocks. Look for a zero exit and `8 of 8 criteria pass`. A run takes about an hour and 770 MB on disk, and five checks at once took about an hour. The gate climates and the held-out seed are the seasons lab's.
+
+```sh
+"$out/worldlab" vegetation -case island -seed 20261207 -out "$out/island"
+"$out/worldlab" verify-island -out "$out/island"
+"$out/worldlab" view -case island -arm single -seed 20261207 -results "$out/island/single"
+```
+
+The [gate evidence](superpowers/evidence/2026-12-18-island/gate.md) has every margin, and the [review record](reviews/2026-12-18-island-redesign.md#5-watch-a-year) the ticks to seek. The rules and the gate are in [ADR 0023](adr/0023-island-redesign.md).
+
 ## Tests and checks
 
 ```sh
@@ -190,7 +202,7 @@ After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh 
 | `internal/budget` | LLM spend ledger, grants, settlement |
 | `apps/mind` | TypeScript cognition worker: OpenAI provider and rule-based fallback |
 | `apps/web` | Observer client: protocol client and Three.js voxel renderer |
-| `contracts/v1` | Versioned JSON Schemas, the single source of truth (protocol 9.1.0) |
+| `contracts/v1` | Versioned JSON Schemas, the single source of truth (protocol 9.2.0) |
 | `generated`, `packages/contracts` | Generated Go and TypeScript bindings, never hand-written |
 | `worlds/island`, `worlds/fieldlab`, `worlds/seasonlab` | Island, field experiment and four-season lab inputs |
 | `cmd/worldlab` | Private viewer, weather diagnostics, hydrology, vegetation and workshop trials |

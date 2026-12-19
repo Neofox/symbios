@@ -446,8 +446,8 @@ Each gives its cost if it is wrong. Jérôme approves them with the look.
 ## Known limits
 
 - **Step lips dry in summer.** Summer drying fails W2.1's under-5% rule in
-  every region of every climate: 14.9–19.4% of open bed-days sit below
-  200‰ at 12:00. More than half of those bed-noons are the upper bed of a
+  every region of every climate: 6.4–19.4% of open bed-days sit below
+  200‰ at 12:00, and 14.9–19.4% in each climate's driest region. More than half of those bed-noons are the upper bed of a
   stepped patch. Each 2 m patch has one water table, set from its mean bed
   elevation, and capillary rise reaches a zone only within 250 mm of the
   table. In summer the table falls out of reach of the bed 0.5 m above the

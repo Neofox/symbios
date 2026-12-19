@@ -90,8 +90,9 @@ Over the five climates, years 2 and 3:
 berry ratio on 20261208 is 0.73 against 0.5.
 
 **Reported, not gated.**
-- **Summer drying fails** in every region of every climate: 14.9–19.4% of
-  open bed-days below 200‰ at noon, against W2.1's under 5%. At least
+- **Summer drying fails** in every region of every climate: 6.4–19.4% of
+  open bed-days below 200‰ at noon, against W2.1's under 5%, and
+  14.9–19.4% in each climate's driest region. At least
   78.3% of bed-days sit in 200–900‰, against 60%. More than half the dry
   bed-noons are the upper beds of stepped patches, a known limit of soil
   law 6 ([where the island dries](../superpowers/evidence/2026-12-18-island/gate.md#where-the-island-dries-in-summer)).

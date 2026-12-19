@@ -1,6 +1,6 @@
 # World-first plan — a living world before the creature mind
 
-**Status · 18 December 2026.** [W2.1 · Four seasons](#w21--four-seasons) is complete: it passed its lab gate, Jérôme approved its look in the viewer and signed off its rulings, and the final review and its cleanup are closed. The island redesign comes next, then W7. W0 through [W3.1](2026-12-12-world-3-1-foundation.md#final-review-and-verification), [W5](2026-12-14-world-5-geology.md#whole-branch-review) and [W6](../../reviews/2026-12-15-workshop.md) passed their phase checks. One [workshop trip](../evidence/2026-12-15-w6/trip.md) demonstrated all fourteen chains on the installed island. [Post-W6 corrections](2026-12-16-post-w6-fixes.md) closed the review findings. Use a fresh store for [protocol 9.1.0 and checkpoint 18](../../adr/0022-four-seasons.md#versions). W4 succession and the wider W7 experiments remain open.
+**Status · 19 December 2026.** [W2.1 · Four seasons](#w21--four-seasons) is complete. The [island redesign (W2.2)](#w22--island-redesign) passed its gate on five climates and waits for Jérôme to approve its look, gate and merge. W7 comes next. W0 through [W3.1](2026-12-12-world-3-1-foundation.md#final-review-and-verification), [W5](2026-12-14-world-5-geology.md#whole-branch-review) and [W6](../../reviews/2026-12-15-workshop.md) passed their phase checks. One [workshop trip](../evidence/2026-12-15-w6/trip.md) demonstrated all fourteen chains on the installed island. [Post-W6 corrections](2026-12-16-post-w6-fixes.md) closed the review findings. Use a fresh store for [protocol 9.2.0 and checkpoint 19](../../adr/0023-island-redesign.md#versions). W4 succession and the wider W7 experiments remain open.
 
 The W4 implementation, W4.1 and the [repository review](../../reviews/2026-12-13-repository-review.md) are on `main`. The ecological gate remains open after [Freeze 2](2026-12-12-world-4-calibration.md#freeze-2-basins), the [nutrient study](../../reviews/2026-12-13-nutrients.md) and the [five-climate comparison](../../reviews/2026-12-14-ground-comparison.md). The [ledger](#8-ledger) records the drainage studies. World Lab supports [private experiments in 3D](../../wiki/lab.md). Jérôme approved the world-first direction on 10 December 2026.
 
@@ -157,7 +157,29 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 
 **Result** — [ADR 0022](../../adr/0022-four-seasons.md). `verify-seasons` exited zero on all five gate climates over three years and on the held-out climate, run once at the end ([review](../../reviews/2026-12-17-four-seasons.md)). The island's weather CSV matched `main` byte for byte and all fourteen W6 chains re-recorded ([evidence](../evidence/2026-12-17-w2-1/island.md)). Jérôme approved the viewer look and signed off the execution rulings on 17 December 2026. The final whole-branch review found three Important issues, all fixed, and its re-review was clean. Three cleanup passes then fixed the known minors, and every run was recorded again at `e994245` with the same figures ([cleanup](../../reviews/2026-12-17-four-seasons.md#8-cleanup-after-the-sign-off)). W2.1 is complete. The island redesign is next.
 
-**After W2.1: the island redesign** — Same places, new shapes. No traps: every outlet sits at least 0.5 m below its banks, and a build check enforces it. The island's spill head drops from 375 to 125 mm. The four-season climate is installed. The decisions are recorded in the [W2.1 design](../specs/2026-12-17-world-2-1-four-seasons-design.md#after-w21-the-island-redesign).
+### W2.2 — Island redesign
+
+**Goal** — A pleasant habitat for every species, varied to look at and complete for the creature: every species lives through each year, spring repairs winter's losses, and the ground's shape and makeup handle the water with very little flooding. [Design](../specs/2026-12-17-island-redesign-design.md) · [Plan and ledger](2026-12-17-island-redesign.md)
+
+**Why now** — The installed island failed both standards. Under its own climate 6 of 13 species died out on all five test climates. Under the four-season preview every annual and the mushroom were gone by day 40. It had 884 trapped columns and 6 trapped pools, and the meadow beside spawn flooded for good.
+
+**Systems** — Same places, new shapes, no traps, every slope draining, the seasons lab's climate and species, the plum and a 125 mm spill head. The first gate showed that shape alone could not hold the 60-day year's rain, so three water rules were added: baseflow and the runoff router fix (soil law 6), transpiration (vegetation law 5) and land sheets that pour with no spill head (liquids law 10).
+
+**Tasks**
+
+- [x] Terrain, sites, soils, habitats and the opening, drafted in a spike and imported; a build check for traps
+- [x] `verify-island` and the `island` lab case
+- [x] Every island pin, example script, the W6 trip and the crops walk re-recorded
+- [x] Baseflow, transpiration, land sheets and the router fix, with the W2.1 finite-water check on year means
+- [x] The gate on five climates, with a repeat
+- [ ] The held-out climate, run once
+- [ ] Jérôme approves the look, the gate and the merge
+
+**Contracts and version impact** — Soil 6, liquids 10, vegetation 5, checkpoint 19 and protocol 9.2.0 (two water-budget flows). ADR 0023. Fresh store.
+
+**Gate** — `verify-island` passes on five climates over three years: build, climate, species, spring, winter, thriving, flooding, stocks and repeat. The held-out climate is reported. All fourteen W6 chains verify. Jérôme approves the look, the gate and the merge.
+
+**Result** — [ADR 0023](../../adr/0023-island-redesign.md). Candidate 3 (`82f0cff`) passed `verify-island` on all five gate climates, and a second recording of 20261207 matched all 181 checkpoints ([gate](../evidence/2026-12-18-island/gate.md), [review](../../reviews/2026-12-18-island-redesign.md)). At most 2 of 157,512 counted beds flooded. Summer drying is reported, not gated: in each climate's driest region 14.9–19.4% of open bed-days are dry at noon, against W2.1's 5%, mostly on the upper beds of stepped patches. All fourteen W6 chains verify on a re-scouted route of 298 commands that now ends on day 16.7. Held-out 20261231: result pending.
 
 ### W3 — Soil, fields, and hydrology coupling
 
@@ -447,7 +469,7 @@ The following notes preserve the original questions and branch state. See the ph
 - [x] 2026-12-10: Jérôme ruled the mind waits until the world is finished (§5.1). Status lines, W0 tasks, W1 kernel basis, W2 rain scope and split-search risk, the W5 lava option, the review policy and contradiction 14 updated after a controller read.
 - [x] 2026-12-10: approved by Jérôme, with the edits above.
 - [x] On approval, relabel the roadmap (plan 6 becomes 3.1.0, not 2.3.0). The [block-world roadmap](2026-12-08-block-world-roadmap.md) carries 3.1.0.
-- [ ] Split W0–W7 into execution plans. W0 is plan 5. W1, W2, W3, W3.1, W4, W4.1, W5, [W6](2026-12-15-world-6-crafting.md) and [W2.1](2026-12-17-world-2-1-four-seasons.md) have their own plans. World Lab work has run inside these phases. The wider W7 plan remains open.
+- [ ] Split W0–W7 into execution plans. W0 is plan 5. W1, W2, W3, W3.1, W4, W4.1, W5, [W6](2026-12-15-world-6-crafting.md), [W2.1](2026-12-17-world-2-1-four-seasons.md) and [W2.2](2026-12-17-island-redesign.md) have their own plans. World Lab work has run inside these phases. The wider W7 plan remains open.
 - [x] 2026-12-11: W1 built on `world/w1-durable-kernel` ([W1 plan](2026-12-11-world-1-durable-kernel.md), Tasks 1–9). Its gate evidence (the restart test on the file store and Postgres, two headed viewers, measurements on the M1 Max) is in the W1 plan's Ledger. The final CI run passed before [PR #3](https://github.com/Neofox/symbios/pull/3) merged as `4023cf8`.
 - [x] 2026-12-11: W2 completed two 51,840,000-tick weather runs on the installed island. Four regions reproduced longer, warmer summers, cloud attenuation and positive rain credits in both years. Finite water balanced to the litre. The streaming CSVs and state hashes matched byte for byte. A production file-store restart replayed the storm from tick 45,000 to 45,115. The regression passed on the file store and PostgreSQL 18.7 through tick 48,000. Local `make ci` and `make db-test` passed. [Commands, per-region results and crash recovery](2026-12-11-world-2-weather.md#two-year-weather-gate)
 - [x] 2026-12-12 · [W3](2026-12-11-world-3-soil-and-hydrology.md#final-release-review-and-repeat-experiments) closed the water and nutrient budgets in ten trials and two-year runs on both layouts. A channel raised downstream carrot condition from 46.0% to 68.7%.
@@ -475,4 +497,5 @@ The following notes preserve the original questions and branch state. See the ph
 - [x] 2026-12-17 · The island homeostasis pass stopped after six candidates, and the water spike found the island's summer net wet. Jérôme chose four real seasons on the 60-day year, a snowpack that melts, frozen ground, ice on ponds and lakes, bare deciduous trees, a mushroom that needs no light and approach B (prove it in the lab, then redesign the island). [W2.1 design](../specs/2026-12-17-world-2-1-four-seasons-design.md) drafted for review.
 - [x] 2026-12-17 · [W2.1](2026-12-17-world-2-1-four-seasons.md) built on `four-seasons` under [ADR 0022](../../adr/0022-four-seasons.md): weather 2, rain 3, soil 5, liquids 9, vegetation 4, actions 8, block format 3 and checkpoint 18. `verify-seasons` passed 10 of 10 criteria on the five gate climates and on held-out seed 20261231, run once. The installed island is unchanged. [Release review](../../reviews/2026-12-17-four-seasons.md).
 - [x] 2026-12-18 · W2.1 complete. Jérôme approved a year of seasons in the private viewer and signed off the rulings on 17 December. The final whole-branch review closed after one fix wave and a clean re-review, and three cleanup passes fixed the known minors. `verify-seasons` passed again on all five gate seeds and the held-out seed at `e994245`, and the installed island is unchanged. [Review](../../reviews/2026-12-17-four-seasons.md)
-- [ ] Island redesign: same places, new shapes, no traps, spill head 125 mm and the four-season climate installed ([W2.1 design](../specs/2026-12-17-world-2-1-four-seasons-design.md#after-w21-the-island-redesign)).
+- [x] 2026-12-19 · [W2.2](2026-12-17-island-redesign.md) built on `island-redesign` under [ADR 0023](../../adr/0023-island-redesign.md): the four-season island, soil 6, liquids 10, vegetation 5, protocol 9.2.0 and checkpoint 19. Candidate 3 passed `verify-island` on the five gate climates after two earlier candidates; Jérôme ruled on sheet drain, the router fix, the W2.1 year means and the gate's narrowing. [Review](../../reviews/2026-12-18-island-redesign.md)
+- [ ] Island redesign: Jérôme's approval of the look, the gate and the merge. Held-out 20261231: result pending.
