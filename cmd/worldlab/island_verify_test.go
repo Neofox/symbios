@@ -177,16 +177,23 @@ func TestIslandCriteriaSpecies(t *testing.T) {
 	k = goodIsland()
 	k.opening.Living["flora.herb"], k.opening.Seeds["flora.herb"] = 0, 0
 	fails(t, k.species, "flora.herb", "opening")
-	// Seeds alone carry a species through a daily sample, but not the end
-	// of a year.
+	// Seeds alone carry a species through a daily sample. The annuals and
+	// the mushroom overwinter as seed, so their year ends are reported; a
+	// perennial needs a living plant at the end of each year.
 	k = goodIsland()
 	k.days[100].End.Living["flora.carrot"] = 0
 	passes(t, k.species)
-	k.days[119].End.Living["flora.carrot"] = 0
-	fails(t, k.species, "flora.carrot", "no living plant", "end of day 119")
+	k.days[119].End.Living["flora.carrot"], k.days[179].End.Living["flora.mushroom"] = 0, 0
+	table = passes(t, k.species)
+	if r := tableRow(table, "living at the end of the year", "flora.carrot", "2"); r == nil || r[4] != "0" || r[8] != "false" || r[9] != "" {
+		t.Fatal(r)
+	}
+	if r := tableRow(table, "living at the end of the year", "flora.oak", "2"); r == nil || r[8] != "true" || r[9] != "true" {
+		t.Fatal(r)
+	}
 	k = goodIsland()
 	k.days[59].End.Living["flora.oak"] = 0
-	fails(t, k.species, "flora.oak", "end of day 59")
+	fails(t, k.species, "flora.oak", "no living plant", "end of day 59")
 	// A perennial halving its adults holds; losing more than half fails.
 	k = goodIsland()
 	k.days[179].End.Adults["flora.oak"] = 5
@@ -413,11 +420,15 @@ func TestIslandCriteriaStocks(t *testing.T) {
 	k = goodIsland()
 	k.opening.Missing = 1
 	fails(t, k.stocks, "1 counted beds without a field sample", "opening")
-	// Nothing to measure fails closed: no water body besides the sea, no
+	// Only the named bodies are judged; one missing from the opening fails.
+	k = goodIsland()
+	k.absent = []c.WaterBodyID{"wb_lake"}
+	fails(t, k.stocks, "wb_lake", "not in the opening")
+	// Nothing to measure fails closed: no named water body, no
 	// groundwater in a region, no soil nutrients.
 	k = goodIsland()
 	k.bodies = nil
-	fails(t, k.stocks, "no water body")
+	fails(t, k.stocks, "no named water body")
 	k = goodIsland()
 	for i := range k.days {
 		k.days[i].End.Ground[2] = 0
@@ -536,8 +547,9 @@ func TestIslandDayReplaysMatchAContinuousRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(g.beds) == 0 || !slices.Equal(g.bodies, []c.WaterBodyID{"wb_pond", "wb_spring"}) || !g.traps.clean() {
-		t.Fatal(len(g.beds), g.bodies, g.traps)
+	// The lab's spring is not a named body; it has no lake.
+	if len(g.beds) == 0 || !slices.Equal(g.bodies, []c.WaterBodyID{"wb_pond", "wb_sea"}) || !slices.Equal(g.absent, []c.WaterBodyID{"wb_lake"}) || !g.traps.clean() {
+		t.Fatal(len(g.beds), g.bodies, g.absent, g.traps)
 	}
 	seasons, days, opening, err := replayIsland(run, refs, g, io.Discard)
 	if err != nil || len(seasons) != 2 || len(days) != 2 || opening == nil || !seasons[0].Matched || !seasons[1].Matched {

@@ -76,7 +76,7 @@ func checkIsland(dir, repeat string, progress io.Writer) error {
 	}
 	slices.Sort(all)
 	k := islandCheck{seasons: seasons, days: days, opening: *opening, year: m.Climate.YearLengthDays, dayTicks: int64(run.day), start: int64(run.start),
-		groups: species, all: all, bodies: g.bodies, beds: g.beds, blockMeters: m.Blocks.Volume.BlockMeters, traps: g.traps, refs: refs, twin: twin}
+		groups: species, all: all, bodies: g.bodies, absent: g.absent, beds: g.beds, blockMeters: m.Blocks.Volume.BlockMeters, traps: g.traps, refs: refs, twin: twin}
 	return judgeIsland(out, run, k, repeat, progress)
 }
 
@@ -176,13 +176,14 @@ func checkIslandLayout(dir string) error {
 // columns included. Each bed keeps its weather region (the kernel's
 // quadrants), its soil capacity and the columns of its 4 × 4 field patch
 // that hold a solid, the groundwater's share basis. Bodies are the
-// opening's non-sea water bodies.
+// opening's named bodies (islandNamedBodies); absent, those it lacks.
 type islandGround struct {
 	beds    []world.Cell
 	region  []uint8
 	columns []int32 // columns with any support in the bed's patch
 	capML   []int64 // the bed's soil capacity, mL (0 without a soil profile)
 	bodies  []c.WaterBodyID
+	absent  []c.WaterBodyID
 	traps   trapReport
 }
 
@@ -197,12 +198,13 @@ func newIslandGround(d runtime.WorldData) (*islandGround, error) {
 		return nil, err
 	}
 	g := &islandGround{traps: findTraps(v, start.Blocks.Water)}
-	for _, b := range start.Blocks.Water {
-		if b.Kind != c.WaterBodyKindSea {
-			g.bodies = append(g.bodies, b.ID)
+	for _, id := range islandNamedBodies {
+		if slices.ContainsFunc(start.Blocks.Water, func(b c.WaterBody) bool { return b.ID == id }) {
+			g.bodies = append(g.bodies, id)
+		} else {
+			g.absent = append(g.absent, id)
 		}
 	}
-	slices.Sort(g.bodies)
 	spec := v.Spec()
 	originX, originZ := int(math.Floor(spec.Origin.X/spec.BlockMeters)), int(math.Floor(spec.Origin.Z/spec.BlockMeters))
 	patch := func(x, z int) [2]int { return [2]int{(x + originX) >> 2, (z + originZ) >> 2} }

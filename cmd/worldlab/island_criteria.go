@@ -77,7 +77,8 @@ type islandCheck struct {
 	start       int64
 	groups      seasonSpecies
 	all         []c.Slug
-	bodies      []c.WaterBodyID
+	bodies      []c.WaterBodyID // the named bodies of the opening
+	absent      []c.WaterBodyID // named bodies the opening lacks
 	beds        []world.Cell
 	blockMeters float64
 	traps       trapReport
@@ -91,6 +92,11 @@ const (
 	islandPlacesM      = 30  // germinations in two places at least this far apart
 	islandLevelMM      = 50  // a body's year-mean level may move this far
 )
+
+// islandNamedBodies are the bodies whose level the stocks criterion judges.
+// Stream segment bodies merge and dry within a year, so their levels are
+// not stocks. Decided by Jérôme, 19 Dec.
+var islandNamedBodies = []c.WaterBodyID{"wb_lake", "wb_pond", "wb_sea"}
 
 var islandInstants = [4]string{"00:00", "06:00", "12:00", "18:00"}
 
@@ -191,10 +197,11 @@ func (k islandCheck) climateTables() (seasonTable, seasonVerdict, []seasonVerdic
 }
 
 // species: every species has a living plant or a seed in the ground at the
-// opening and at the end of every day; a living plant at the end of each
-// year (days 59, 119 and 179); and each perennial ends year 3 with at least
-// half the adults it ended year 2 with, and ends year 2 with some. No
-// species, or no perennial, to judge fails.
+// opening and at the end of every day; each perennial has a living plant at
+// the end of each year (days 59, 119 and 179), where the annuals and the
+// mushroom, which overwinter as seed, are reported; and each perennial ends
+// year 3 with at least half the adults it ended year 2 with, and ends year 2
+// with some. No species, or no perennial, to judge fails.
 func (k islandCheck) species() (seasonTable, seasonVerdict) {
 	t := seasonTable{name: "species", header: strings.Fields("measure species year sample living seeds adults referenceAdults gated pass")}
 	v := seasonVerdict{Name: "species"}
@@ -240,14 +247,15 @@ func (k islandCheck) species() (seasonTable, seasonVerdict) {
 		}
 	}
 	for _, sp := range k.all {
+		gated := k.groups.Perennial[sp]
 		for y := int64(1); y <= judgedYears[len(judgedYears)-1]; y++ {
 			d := k.days[y*k.year-1]
 			pass := d.End.Living[sp] > 0
-			if !pass {
+			if gated && !pass {
 				v.fail("%s has no living plant at the end of day %d (year %d)", sp, d.Day, y)
 			}
 			t.rows = append(t.rows, []string{"living at the end of the year", string(sp), cell(y), fmt.Sprintf("end of day %d", d.Day),
-				cell(d.End.Living[sp]), cell(d.End.Seeds[sp]), cell(d.End.Adults[sp]), "", "true", strconv.FormatBool(pass)})
+				cell(d.End.Living[sp]), cell(d.End.Seeds[sp]), cell(d.End.Adults[sp]), "", strconv.FormatBool(gated), verdictCell(gated, pass)})
 		}
 	}
 	last, ref := k.days[3*k.year-1], k.days[2*k.year-1]
@@ -494,11 +502,11 @@ func (k islandCheck) flooding() (seasonTable, seasonVerdict) {
 // and soil water under counted ground is within ±10% of the year-2 mean;
 // the soil nutrients under counted ground at the end of year 3 (day 179) are
 // within ±10% of those at the end of year 2 (day 119), per region reported;
-// each non-sea water body of the opening is present at the end of every day
-// of years 2 and 3 and its year-3 mean level is within ±50 mm of its year-2
-// mean. A vanished body fails, whether it drained, merged or was renamed. A
-// census with a counted bed lacking a field sample, no non-sea body, or a
-// year-2 stock of zero fails rather than passing on nothing.
+// each named body (islandNamedBodies) is in the opening, present at the end
+// of every day of years 2 and 3, and its year-3 mean level is within ±50 mm
+// of its year-2 mean. A vanished body fails, whether it drained, merged or
+// was renamed. A census with a counted bed lacking a field sample, no named
+// body, or a year-2 stock of zero fails rather than passing on nothing.
 func (k islandCheck) stocks() (seasonTable, seasonVerdict) {
 	t := seasonTable{name: "stocks", header: strings.Fields("measure subject reference value change pass")}
 	v := seasonVerdict{Name: "stocks"}
@@ -536,7 +544,10 @@ func (k islandCheck) stocks() (seasonTable, seasonVerdict) {
 		v.fail("%d counted beds without a field sample at the %s (%d censuses in all), so the stocks are not measured", worst, first, missing)
 	}
 	if len(k.bodies) == 0 {
-		v.fail("no water body besides the sea to judge")
+		v.fail("no named water body to judge")
+	}
+	for _, body := range k.absent {
+		v.fail("%s is not in the opening", body)
 	}
 	for _, stock := range []struct {
 		name string
