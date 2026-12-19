@@ -34,8 +34,9 @@ import { fallLook, type FallLook } from "./liquid-looks.ts";
  * Whether a pool pours with no spill head: a land sheet (liquids law 10) is a finite body all in one
  * layer, every cell of it air at the opening. The viewer does not hold the opening, so it reads a
  * body the kernel formed during the run (`wb_f` IDs) whose lips all lie in its anchor's layer as a
- * sheet. A part that split off an opening body in that body's own bed reads as one too, although the
- * kernel keeps its head: while such a part refills from above, its falls show up to one head early.
+ * sheet. A part that split off an opening body in that body's own bed, or water standing in cells dug
+ * out of the ground, reads as one too, although the kernel keeps its head: while such a pool fills
+ * from above, its falls show up to one head early.
  */
 export function pourWithoutHead(b: WaterBody): boolean {
   return b.kind === "pool" && b.id.startsWith("wb_f") && b.falls.every(({ at }) => at.y === b.anchor.y);
