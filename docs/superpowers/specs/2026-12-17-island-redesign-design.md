@@ -210,7 +210,10 @@ These ensure the island stays a working home for the creature (*Claude's call*, 
 **A climate passes when all of these hold:**
 
 1. **Build:** the committed export has 0 trapped columns and 0 trapped pools.
-2. **Climate:** the W2.1 check table holds per region. It is the same table as `verify-seasons`.
+2. **Climate:** the W2.1 temperature and precipitation rows hold per region, as `verify-seasons` computes them. Snow, ice, frozen ground and summer drying are reported, not gated. *(Decided by Jérôme, 19 Dec: option A.)*
+   - Those four rows were tuned on `seasonlab`'s meadow and pond. W2.1 met its summer-drying rule there only with peat plots; the island is mostly grass and forest floor.
+   - On candidate 3, drying fails W2.1's under-5% rule in every region at 14.9–19.4%. Most of it is the upper bed of each one-block step, where one water table per patch leaves the bed out of capillary reach in summer. That is recorded as a known limit of soil law 6 ([gate](../evidence/2026-12-18-island/gate.md)).
+   - Cost if wrong: a dry summer on the island is caught only in the report.
 3. **Every species survives every year.**
    - For all 14 species, living plants plus seeds in the ground are above 0 on every daily sample.
    - For every perennial species, living plants are above 0 at the end of days 59, 119 and 179. The annuals and the mushroom overwinter as seed, so the first line judges them. *(Decided by Jérôme, 19 Dec.)*

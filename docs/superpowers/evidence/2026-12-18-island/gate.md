@@ -7,10 +7,11 @@ judges each with `worldlab verify-island`
 This is candidate 3. Candidates 1 and 2b were spent under the old laws, so
 after this one, one candidate remains.
 
-**Result.** `verify-island` exits 0 on all five climates: 8 of 8 criteria
-as it implements them, and the repeat of 20261207 matches on every
-checkpoint. But one W2.1 row fails everywhere, and the spec's item 2 can
-be read to gate it:
+**Result: the island passes on all five climates.** `verify-island`
+exits 0 on each: 8 of 8 criteria, and the repeat of 20261207 matches on
+every checkpoint. One reported W2.1 row fails everywhere. On 19 December
+Jérôme ruled that item 2 gates only temperature and precipitation and
+reports drying (option A, after the breakdown below):
 
 - **Summer drying fails in every region of every climate.** Over summer
   days 15–29 of years 2 and 3, 14.9–19.4% of open bed-days sit below 200‰ at
@@ -27,8 +28,8 @@ be read to gate it:
 - Drying already failed on candidate 1, under the old laws, at 13.6–15.6%,
   and was not raised then. What moved it to 14.9–19.4% is not measured;
   candidate 1's recordings have since been deleted.
-- The gate's criteria are proposed and await Jérôme with the look. Whether
-  item 2 gates drying is his call. Nothing here was re-gated or tuned.
+- Nothing was re-gated or tuned. The rest of the gate's criteria still
+  await Jérôme's approval with the look.
 
 ## What ran
 
