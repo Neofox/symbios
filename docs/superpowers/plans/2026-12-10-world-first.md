@@ -1,6 +1,6 @@
 # World-first plan — a living world before the creature mind
 
-**Status · 19 December 2026.** [W2.1 · Four seasons](#w21--four-seasons) is complete. The [island redesign (W2.2)](#w22--island-redesign) passed its gate on five climates and waits for Jérôme to approve its look, gate and merge. W7 comes next. W0 through [W3.1](2026-12-12-world-3-1-foundation.md#final-review-and-verification), [W5](2026-12-14-world-5-geology.md#whole-branch-review) and [W6](../../reviews/2026-12-15-workshop.md) passed their phase checks. One [workshop trip](../evidence/2026-12-15-w6/trip.md) demonstrated all fourteen chains on the installed island. [Post-W6 corrections](2026-12-16-post-w6-fixes.md) closed the review findings. Use a fresh store for [protocol 9.2.0 and checkpoint 19](../../adr/0023-island-redesign.md#versions). W4 succession and the wider W7 experiments remain open.
+**Status · 20 December 2026.** [W2.1 · Four seasons](#w21--four-seasons) and the [island redesign (W2.2)](#w22--island-redesign) are complete: Jérôme approved the island's look, gate and merge on 19 December. W7 comes next. W0 through [W3.1](2026-12-12-world-3-1-foundation.md#final-review-and-verification), [W5](2026-12-14-world-5-geology.md#whole-branch-review) and [W6](../../reviews/2026-12-15-workshop.md) passed their phase checks. One [workshop trip](../evidence/2026-12-15-w6/trip.md) demonstrated all fourteen chains on the installed island. [Post-W6 corrections](2026-12-16-post-w6-fixes.md) closed the review findings. Use a fresh store for [protocol 9.2.0 and checkpoint 19](../../adr/0023-island-redesign.md#versions). W4 succession and the wider W7 experiments remain open.
 
 The W4 implementation, W4.1 and the [repository review](../../reviews/2026-12-13-repository-review.md) are on `main`. The ecological gate remains open after [Freeze 2](2026-12-12-world-4-calibration.md#freeze-2-basins), the [nutrient study](../../reviews/2026-12-13-nutrients.md) and the [five-climate comparison](../../reviews/2026-12-14-ground-comparison.md). The [ledger](#8-ledger) records the drainage studies. World Lab supports [private experiments in 3D](../../wiki/lab.md). Jérôme approved the world-first direction on 10 December 2026.
 
@@ -173,7 +173,7 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 - [x] Baseflow, transpiration, land sheets and the router fix, with the W2.1 finite-water check on year means
 - [x] The gate on five climates, with a repeat
 - [x] The held-out climate, run once
-- [ ] Jérôme approves the look, the gate and the merge
+- [x] Jérôme approves the look, the gate and the merge (19 December 2026)
 
 **Contracts and version impact** — Soil 6, liquids 10, vegetation 5, checkpoint 19 and protocol 9.2.0 (two water-budget flows). ADR 0023. Fresh store.
 
