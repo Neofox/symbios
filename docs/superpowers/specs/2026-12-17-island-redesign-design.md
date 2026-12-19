@@ -211,9 +211,9 @@ These ensure the island stays a working home for the creature (*Claude's call*, 
 
 1. **Build:** the committed export has 0 trapped columns and 0 trapped pools.
 2. **Climate:** the W2.1 check table holds per region. It is the same table as `verify-seasons`.
-3. **Every species survives every year.** For all 14 species:
-   - living plants plus seeds in the ground are above 0 on every daily sample;
-   - living plants are above 0 at the end of days 59, 119 and 179.
+3. **Every species survives every year.**
+   - For all 14 species, living plants plus seeds in the ground are above 0 on every daily sample.
+   - For every perennial species, living plants are above 0 at the end of days 59, 119 and 179. The annuals and the mushroom overwinter as seed, so the first line judges them. *(Decided by Jérôme, 19 Dec.)*
 4. **Spring brings them back:**
    - every annual and the mushroom germinates from seed within spring days 0–14 of years 2 and 3;
    - every species has at least one fruiting plant in years 2 and 3.
@@ -232,7 +232,7 @@ These ensure the island stays a working home for the creature (*Claude's call*, 
 8. **Steady stocks.** Year 3 against year 2:
    - per region, groundwater and soil water within ±10%;
    - soil nutrients within ±10%;
-   - each water body's year-mean level within ±50 mm.
+   - the year-mean level of each named body (the pond, the lake and the sea) within ±50 mm. Stream segment bodies merge and dry, so they are not judged. *(Decided by Jérôme, 19 Dec.)*
 
    This follows the homeostasis check. Spring flooding and winter ice make each year vary, so annual means are compared.
 9. **Repeatable:** a second recording of one seed matches checkpoint for checkpoint, as `verify-seasons -repeat` does.
@@ -247,6 +247,7 @@ These ensure the island stays a working home for the creature (*Claude's call*, 
 - At most four full candidates: complete five-climate recordings.
 - Iterate within a candidate on `season-probe` runs of 60–90 days.
 - If candidate four fails, stop. Record the failure, its diagnosis and the options for Jérôme. Do not loosen a criterion to pass.
+- **Spent so far** *(Decided by Jérôme, 19 Dec: c2b counts)*: candidate 1 and candidate 2b, both under the old laws. Candidate 2 was stopped at 5% and is not a complete recording. Two candidates remain.
 
 ## Re-recording
 
@@ -296,7 +297,7 @@ Groundwater's only real outlet is seepage back onto each patch's lowest bed (abo
    - The draw stops while that zone's fill is at or below a threshold, as stomata close in dry soil. Transpiration alone can never push a zone toward the W2.1 drying limit (200‰).
    - It never causes stress. The drought limit still compares uptake with the growth demand only. Transpiration also relieves waterlogging.
    - The water leaves the world. The budget gains a transpiration flow.
-   - Calibration target, left to the builder: island-wide transpiration about 20–35% of rain and snow over years 2 and 3, largest in summer, none in winter dormancy.
+   - Calibration target: island-wide transpiration a few percent of rain and snow over years 2 and 3, largest in summer, none in winter dormancy. The first target, 20–35%, needs about ten times the real top rate per crown, because the crowns cover too little of the island; calibration measured 2–8% *(Decided by Jérôme, 19 Dec)*.
 3. **Rain trim** (island climate data, only if needed): one uniform factor on the island's precipitation, keeping each season's share. Snow and the other climate tables are reported.
 
 **Consequences.**
@@ -330,15 +331,15 @@ The scope is Claude's call, recorded as a ruling with its cost if wrong:
 
 Scratch screens found what clears them ([calibration](../evidence/2026-12-18-island/calibration.md)): baseflow ×100 does not, and the cause is the runoff router.
 
-**Gate wording questions for Jérôme** (unchanged until he rules):
-- Item 3's "living plants at the end of days 59, 119 and 179" fails every annual and the mushroom, which overwinter as seed. Proposed: apply it to perennials only.
-- Item 8's per-body level fails when stream segment bodies merge or dry. Proposed: judge named bodies (pond, lake, sea) only.
+**Gate wording** *(Decided by Jérôme, 19 Dec)*: item 3's living-plant rule applies to perennials only, and item 8 judges the named bodies only (see The gate).
 
 ## Router fix (added 19 Dec)
 
 **What the screens showed.** The flats' sheets begin as film. A runoff walk with an outlet takes in a lower column already holding a full layer of film, such as the first bed below a terrace riser, which catches the upper terrace's runoff faster than its own walk routes it on. The walk leaves that column its layer, and `finishFilm` offers the layer to the liquid writer as a pool. The pool spreads along the riser's foot as a sheet with no lip in reach.
 
-**Decided by Jérôme (19 Dec): adopt the fix, with the sheet drain.** Each fails item 7's 15-day rule alone on 20261207, 20261208 and 20261211. Together they pass on all five gate climates in scratch screens. The W2.1 seasons gate passes under them on 20261207, 20261208, 20261211 and 20261220, and fails on 20261219 and the held-out 20261231 on finite water: law 10 lets the lab's pools drain below the ceiling the old check relied on ([calibration](../evidence/2026-12-18-island/calibration.md)). Open for Jérôme.
+**Decided by Jérôme (19 Dec): adopt the fix, with the sheet drain.** Each fails item 7's 15-day rule alone on 20261207, 20261208 and 20261211. Together they pass on all five gate climates in scratch screens. The W2.1 seasons gate passes under them on 20261207, 20261208, 20261211 and 20261220, and fails on 20261219 and the held-out 20261231 on finite water: law 10 lets the lab's pools drain below the ceiling the old check relied on ([calibration](../evidence/2026-12-18-island/calibration.md)).
+
+**Decided by Jérôme (19 Dec): option A.** The W2.1 check judges finite water on year means: the mean of the 60 day-end stocks of year 3 within ±10% of year 2's. Soil water, groundwater and snow keep their single-day checks. Day 179 against day 119 stays in the table, reported. The held-out 20261231 had already failed under the old check when this was chosen, so its result under the new one confirms nothing new.
 
 The scope is Claude's call, recorded as a ruling with its cost if wrong:
 - **The rule.** When a walk with an outlet finishes a column below its contour that holds film, the column keeps its film, offers no pool, and is queued for its own walk. That walk drains it to its own outlet or, in a real hollow, offers the pool.
