@@ -488,11 +488,15 @@ func (k seasonCheck) drying() (seasonTable, seasonVerdict) {
 }
 
 // water: CheckFieldBalances holds at every soil step of the run, and the
-// stocks do not drift. The soil water, groundwater and finite water at the
-// end of year 3 (day 179) are within ±10% of the end of year 2 (day 119).
-// Snow is judged at the end of summer (days 89 and 149), where it must be
-// zero in both years: nothing carried over. The end-of-winter snowpack
-// follows that winter's snowfall, which is weather, so it is reported.
+// stocks do not drift. The soil water and groundwater at the end of year 3
+// (day 179) are within ±10% of the end of year 2 (day 119). Finite water
+// is judged on year means: the mean of year 3's day-end stocks within ±10%
+// of year 2's. Pools drain to their lips and refill within a year, so one
+// day's stock swings with the last rains; its end-of-year change is
+// reported. Snow is judged at the end of summer (days 89 and 149), where it
+// must be zero in both years: nothing carried over. The end-of-winter
+// snowpack follows that winter's snowfall, which is weather, so it is
+// reported.
 func (k seasonCheck) water() (seasonTable, seasonVerdict) {
 	t := seasonTable{name: "water", header: strings.Fields("measure value reference detail gated pass")}
 	v := seasonVerdict{Name: "water"}
@@ -517,27 +521,41 @@ func (k seasonCheck) water() (seasonTable, seasonVerdict) {
 	}
 	t.rows = append(t.rows, []string{"balance", strconv.Itoa(steps), "", balanceDetail(unbalanced, bare, first), "true", strconv.FormatBool(unbalanced == 0 && bare == 0 && steps > 0)})
 	a, b := k.days[2*k.year-1], k.days[3*k.year-1]
-	for _, s := range []struct {
-		name   string
-		y2, y3 int64
-		gated  bool
-	}{
-		{"soilMl", a.Stocks.SoilML, b.Stocks.SoilML, true},
-		{"groundwaterMl", a.Stocks.GroundwaterML, b.Stocks.GroundwaterML, true},
-		{"finiteMl", a.Stocks.FiniteML, b.Stocks.FiniteML, true},
-		{"snowMlEndOfWinter", a.Stocks.SnowML, b.Stocks.SnowML, false},
-	} {
-		change := s.y3 - s.y2
-		pass := 10*max(change, -change) <= s.y2
+	stock := func(name string, y2, y3 int64, gated bool) {
+		change := y3 - y2
+		pass := 10*max(change, -change) <= y2
 		detail := fmt.Sprintf("days %d and %d", b.Day, a.Day)
-		if s.y2 > 0 {
-			detail = fmt.Sprintf("%+.1f%%, %s", 100*float64(change)/float64(s.y2), detail)
+		if y2 > 0 {
+			detail = fmt.Sprintf("%+.1f%%, %s", 100*float64(change)/float64(y2), detail)
 		}
-		if s.gated && !pass {
-			v.fail("%s: day %d ends with %d mL, day %d with %d mL (%s), need within ±10%%", s.name, b.Day, s.y3, a.Day, s.y2, detail)
+		if gated && !pass {
+			v.fail("%s: day %d ends with %d mL, day %d with %d mL (%s), need within ±10%%", name, b.Day, y3, a.Day, y2, detail)
 		}
-		t.rows = append(t.rows, []string{s.name, strconv.FormatInt(s.y3, 10), strconv.FormatInt(s.y2, 10), detail, strconv.FormatBool(s.gated), verdictCell(s.gated, pass)})
+		t.rows = append(t.rows, []string{name, strconv.FormatInt(y3, 10), strconv.FormatInt(y2, 10), detail, strconv.FormatBool(gated), verdictCell(gated, pass)})
 	}
+	stock("soilMl", a.Stocks.SoilML, b.Stocks.SoilML, true)
+	stock("groundwaterMl", a.Stocks.GroundwaterML, b.Stocks.GroundwaterML, true)
+	// Finite water: the sums of each year's day-end stocks, compared
+	// exactly; the table shows their means.
+	var sum [2]int64
+	for y := range sum {
+		for _, d := range k.days[int64(y+1)*k.year : int64(y+2)*k.year] {
+			sum[y] += d.Stocks.FiniteML
+		}
+	}
+	change := sum[1] - sum[0]
+	pass := 10*max(change, -change) <= sum[0]
+	y2, y3 := k.days[k.year].Day, k.days[2*k.year].Day
+	detail := fmt.Sprintf("year means, days %d–%d and %d–%d", y3, b.Day, y2, a.Day)
+	if sum[0] > 0 {
+		detail = fmt.Sprintf("%+.1f%%, %s", 100*float64(change)/float64(sum[0]), detail)
+	}
+	if !pass {
+		v.fail("finiteMl: year 3's day-end stocks average %d mL, year 2's %d mL (%s), need within ±10%%", sum[1]/k.year, sum[0]/k.year, detail)
+	}
+	t.rows = append(t.rows, []string{"finiteMl", strconv.FormatInt(sum[1]/k.year, 10), strconv.FormatInt(sum[0]/k.year, 10), detail, "true", verdictCell(true, pass)})
+	stock("finiteMlEndOfYear", a.Stocks.FiniteML, b.Stocks.FiniteML, false)
+	stock("snowMlEndOfWinter", a.Stocks.SnowML, b.Stocks.SnowML, false)
 	// The last day of each judged summer.
 	a, b = k.seasonDayOf(2, 1, k.year/4-1), k.seasonDayOf(3, 1, k.year/4-1)
 	for _, d := range []seasonDay{a, b} {

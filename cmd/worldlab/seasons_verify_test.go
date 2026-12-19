@@ -310,6 +310,29 @@ func TestSeasonCriteriaWater(t *testing.T) {
 	passes(t, testCheck(days).water)
 	days[179].Stocks.GroundwaterML = 1_799_999
 	fails(t, testCheck(days).water, "groundwaterMl", "day 179", "day 119")
+	// Finite water is judged on year means: pools drain and refill within
+	// a year, so one day's stock swings. Day 179 20% above day 119 passes
+	// when year 3's day-end stocks sum to year 2's; that row is reported.
+	days = goodSeasons()
+	days[179].Stocks.FiniteML, days[178].Stocks.FiniteML = 3_600_000, 2_400_000
+	table := passes(t, testCheck(days).water)
+	if r := tableRow(table, "finiteMl"); r == nil || r[1] != "3000000" || r[2] != "3000000" || r[4] != "true" || r[5] != "true" {
+		t.Fatalf("finite water row %q", r)
+	}
+	if r := tableRow(table, "finiteMlEndOfYear"); r == nil || r[1] != "3600000" || r[2] != "3000000" || r[4] != "false" || r[5] != "" {
+		t.Fatalf("end-of-year finite water row %q", r)
+	}
+	// Ten percent exactly on the year means is within ±10%; more is drift,
+	// even with days 119 and 179 equal.
+	days = goodSeasons()
+	for d := 120; d < 179; d++ {
+		days[d].Stocks.FiniteML = 3_300_000
+	}
+	days[179].Stocks.FiniteML = 3_000_000
+	days[120].Stocks.FiniteML += 300_000
+	passes(t, testCheck(days).water)
+	days[121].Stocks.FiniteML++
+	fails(t, testCheck(days).water, "finiteMl", "year 3", "year 2")
 	// Snow left at the end of summer is drift, in either judged year.
 	for _, day := range []int{89, 149} {
 		days = goodSeasons()
@@ -320,7 +343,7 @@ func TestSeasonCriteriaWater(t *testing.T) {
 	// reported, not judged.
 	days = goodSeasons()
 	days[179].Stocks.SnowML = 520_000
-	table := passes(t, testCheck(days).water)
+	table = passes(t, testCheck(days).water)
 	if r := tableRow(table, "snowMlEndOfWinter"); r == nil || r[1] != "520000" || r[2] != "400000" || r[4] != "false" || r[5] != "" {
 		t.Fatalf("end-of-winter snow row %q", r)
 	}
