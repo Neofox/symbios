@@ -77,6 +77,37 @@ describe("fall emitters (plan 5, V3)", () => {
     rig.dispose();
   });
 
+  it("draws a fed land sheet's falls below the spill head; a formed pool deeper than one layer waits (liquids law 10)", () => {
+    // The same cascade, but the middle pool formed during the run (a wb_f ID): in one layer it is a
+    // land sheet, which pours from its lip with no head. With a second layer under it, it keeps the head.
+    const cascade = (id: string, level: number, deep: boolean) => fixture((set) => {
+      floor(set);
+      set(3, 6, 4, "stone");
+      set(3, 7, 4, "water");
+      for (let z = 4; z < 8; z++) {
+        set(4, deep ? 3 : 4, z, "stone");
+        if (deep) set(4, 4, z, "water");
+        set(4, 5, z, "water");
+      }
+      set(5, 3, 4, "water");
+    }, [
+      body("low", { x: 5, y: 3, z: 4 }, -300),
+      body(id, { x: 4, y: deep ? 4 : 5, z: 4 }, level, "pool", [{ at: { x: 4, y: 5, z: 4 }, to: "low" }]),
+      body("spring", { x: 3, y: 7, z: 4 }, 1875, "spring", [{ at: { x: 3, y: 7, z: 4 }, to: id }]),
+    ].sort((a, b) => (a.id < b.id ? -1 : 1)));
+    const drawn = (id: string, deep: boolean) => {
+      const rig = createFalls();
+      rig.apply(cascade(id, 599, deep).ground, undefined);
+      const { cubes } = rig.stats();
+      rig.dispose();
+      return cubes;
+    };
+    // The spring's fall alone draws 32 cubes; the sheet's own fall adds a few at its 99 mm head.
+    expect(drawn("wb_f000007", false)).toBeGreaterThan(32);
+    expect(drawn("wb_f000007", true)).toBe(32);
+    expect(drawn("pool", false)).toBe(32);
+  });
+
   it("a stranded 94 L pool keeps its outlet but stops drawing water after the last discharge", () => {
     const pocket = (level: number) => fixture((set) => {
       floor(set);

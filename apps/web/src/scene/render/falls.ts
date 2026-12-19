@@ -7,7 +7,7 @@ import {
   MeshBasicMaterial,
   SRGBColorSpace,
 } from "three";
-import { baseMm, type BlockPos } from "@symbios/contracts";
+import { baseMm, type BlockPos, type WaterBody } from "@symbios/contracts";
 import type { Ground } from "../blocks/ground.ts";
 import type { BlockPublication } from "../blocks/sync.ts";
 import type { LightingState } from "./daylight.ts";
@@ -29,6 +29,17 @@ import { fallLook, type FallLook } from "./liquid-looks.ts";
  * (`water.ts`) from the shared ambient and key direction. They cast and receive no shadow, are not
  * emissive and stay on the default layer.
  */
+
+/**
+ * Whether a pool pours with no spill head: a land sheet (liquids law 10) is a finite body all in one
+ * layer, every cell of it air at the opening. The viewer does not hold the opening, so it reads a
+ * body the kernel formed during the run (`wb_f` IDs) whose lips all lie in its anchor's layer as a
+ * sheet. A part that split off an opening body in that body's own bed reads as one too, although the
+ * kernel keeps its head: while such a part refills from above, its falls show up to one head early.
+ */
+export function pourWithoutHead(b: WaterBody): boolean {
+  return b.kind === "pool" && b.id.startsWith("wb_f") && b.falls.every(({ at }) => at.y === b.anchor.y);
+}
 
 /** One fall's emitter. Everything but `key` and `at` is derived from the verified world and its look. */
 export interface FallEmitter {
@@ -207,7 +218,7 @@ export function createFalls(): FallsRig {
       // lowest visible outlet layer as a proxy for the engine's lowest lip.
       // An actual loss above takes precedence over this visual estimate.
       if (b.kind === "pool" && until <= now) {
-        const spillHead = current.spillHeadMm(b.anchor) ?? Infinity;
+        const spillHead = pourWithoutHead(b) ? 0 : (current.spillHeadMm(b.anchor) ?? Infinity);
         if (!b.falls.some(({ at }) => b.levelMm >= base + layer * at.y + spillHead)) {
           supplied.delete(b.id);
           continue;
