@@ -300,7 +300,7 @@ Groundwater's only real outlet is seepage back onto each patch's lowest bed (abo
    - The draw stops while that zone's fill is at or below a threshold, as stomata close in dry soil. Transpiration alone can never push a zone toward the W2.1 drying limit (200‰).
    - It never causes stress. The drought limit still compares uptake with the growth demand only. Transpiration also relieves waterlogging.
    - The water leaves the world. The budget gains a transpiration flow.
-   - Calibration target: island-wide transpiration a few percent of rain and snow over years 2 and 3, largest in summer, none in winter dormancy. The first target, 20–35%, needs about ten times the real top rate per crown, because the crowns cover too little of the island; calibration measured 2–8% *(Decided by Jérôme, 19 Dec)*.
+   - Calibration target: island-wide transpiration a few percent of rain and snow over years 2 and 3, largest in summer, none in winter dormancy. The first target, 20–35%, needs about ten times the real top rate per crown, because the crowns cover too little of the island; calibration screens measured 2–8% *(Decided by Jérôme, 19 Dec)*. The adopted rate measures 1.1–2.2% on gate candidate 3 ([ADR 0023](../../adr/0023-island-redesign.md)).
 3. **Rain trim** (island climate data, only if needed): one uniform factor on the island's precipitation, keeping each season's share. Snow and the other climate tables are reported.
 
 **Consequences.**

@@ -34,8 +34,8 @@ type islandGermination struct {
 // islandSample is one census of the island: at the opening or at the end of
 // a day (its closing midnight). Living plants are neither seeds nor
 // withered; adults are young, mature or fruiting; seeds are those of the
-// seed lots in the ground. Levels are the opening's non-sea water bodies
-// still present. Ground, Soil and Nutrients are the groundwater (µL), soil
+// seed lots in the ground. Levels are those of the named water bodies (the
+// pond, the lake and the sea) still present. Ground, Soil and Nutrients are the groundwater (µL), soil
 // water (µL) and soil nutrients under counted ground per weather region
 // (islandGround.stocks); Missing counts counted beds with no field sample.
 type islandSample struct {
@@ -66,7 +66,7 @@ type islandDay struct {
 // islandCheck judges a run's days. seasons are the same days as
 // verify-seasons measures them; opening is the census at tick 0; groups
 // sorts the species as verify-seasons does; all is every species of the
-// manifest; bodies, the opening's non-sea water bodies; beds, counted
+// manifest; bodies, the named water bodies the opening holds; beds, counted
 // ground; traps, the opening's trap report.
 type islandCheck struct {
 	seasons     []seasonDay

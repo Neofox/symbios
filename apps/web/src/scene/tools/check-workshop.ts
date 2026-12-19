@@ -106,7 +106,7 @@ async function projection(page: Page) {
         epoch: blocks.epoch,
         tick: driver.store.tick,
         cursor: sync.status.eventCursor,
-        viewerFingerprint: worldFingerprint(sums, blocks.water, blocks.props, blocks.plants),
+        viewerFingerprint: worldFingerprint(sums, blocks.water, blocks.props, blocks.plants, blocks.snowColumns),
         fingerprint: blocks.fingerprint,
         placed: [...driver.store.entities.values()].filter((e) => e.placedItemType),
         warnings: [...scene.lib.warnings, ...scene.entities.warnings],
@@ -396,7 +396,11 @@ async function checkRecording(browser: Browser, origin: string) {
   const restored = await projection(q);
   assert.equal(before.epoch, ready.epoch);
   assert.notEqual(ready.epoch, restored.epoch);
-  assert.equal(ready.viewerFingerprint, restored.viewerFingerprint);
+  // Snow lies on the island by now: the drawn chunks, bodies, props, plants and snow must hash to each
+  // store's own fingerprint, and the replayed and the restored client must agree on it.
+  assert.equal(ready.viewerFingerprint, ready.fingerprint);
+  assert.equal(restored.viewerFingerprint, restored.fingerprint);
+  assert.equal(ready.fingerprint, restored.fingerprint);
   assert.equal(ready.cursor, restored.cursor);
   assert.equal(ready.cursor, start.checkpoints!.find((c) => c.tick === 72160)!.eventCursor);
   assert.deepEqual(ready.placed, restored.placed);

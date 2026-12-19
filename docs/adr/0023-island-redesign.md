@@ -281,8 +281,11 @@ matches all 181 checkpoints.
   day-119 count on 20261208, against 0.5.
 - **Wide margins.** At most 2 of 157,512 counted beds flood on any sample,
   and no run lasts two days. Nutrients move under 1%. Every spring's
-  germinations spread at least 94 m. The pond, lake and sea levels move
-  0 mm.
+  germinations spread at least 94 m.
+- **Body levels do not move.** The pond and the lake sit at their spill
+  levels at every midnight and the sea's level is fixed, so their year-mean
+  levels change by 0 mm. The check guards against a body vanishing or
+  losing its bank, not against drift.
 - **Held-out climate.** 20261231 also passes 8 of 8. It ran once, after
   the five gate climates passed, from the same binary, and was never tuned
   against ([gate](../superpowers/evidence/2026-12-18-island/gate.md#held-out-climate-20261231)). Its thinnest margins are soil water −6.4% in the

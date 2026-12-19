@@ -13,9 +13,10 @@ import (
 // plant's root zone later in the same soil step, after growth uptake and
 // land evaporation. The water leaves the world.
 //
-// Calibrated on the island (W2.2, Task 3c): about 2 to 8% of rain and snow
-// leaves through canopies; the evidence is in
-// docs/superpowers/evidence/2026-12-18-island/calibration.md.
+// Calibrated on the island (W2.2, Task 3c; calibration.md in
+// docs/superpowers/evidence/2026-12-18-island). On gate candidate 3,
+// 1.1-1.5% of rain and snow leaves through canopies in year 2 and 1.9-2.2%
+// in year 3 (docs/adr/0023-island-redesign.md).
 const (
 	// transpirationRate is one canopy cell's draw in mL per day in full light
 	// and full warmth.

@@ -393,6 +393,11 @@ export class BlockStore {
     return (this.#fingerprint ??= worldFingerprint(this.#fingerprints, this.water, this.props, this.plants, this.#snowColumns()));
   }
 
+  /** The snow-covered patches as the world fingerprint hashes them, in ascending patch order. Read-only: shared. */
+  get snowColumns(): readonly SnowColumn[] {
+    return this.#snowColumns();
+  }
+
   /**
    * The snow cover level, 0 (bare), 1 (dusting) or 2 (deep), of the 4 x 4 column patch holding
    * block column (x, z). 0 outside the volume.

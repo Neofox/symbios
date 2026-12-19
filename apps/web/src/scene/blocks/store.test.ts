@@ -1,5 +1,6 @@
 import {
   airFingerprint,
+  CHUNK_CELLS,
   chunkFingerprint,
   decodeRuns,
   encodeRuns,
@@ -639,6 +640,17 @@ describe("snow cover and ice", () => {
     expect(store.waterBody("wb_sea")!.frozen).toBeUndefined();
     expect(store.snowLevel(-1, 0)).toBe(0);
     expect(store.snowLevel(32, 0)).toBe(0);
+  });
+
+  it("exposes the snow columns its fingerprint hashes", () => {
+    const store = BlockStore.fromFull(parse("BlockWorld", snowCase.world), rulesOf(snowCase));
+    expect(store.snowColumns.length).toBeGreaterThan(0);
+    const sums = Array.from({ length: store.chunkCount }, (_, i) => {
+      const c = store.chunk(i);
+      return chunkFingerprint(c.cells ?? new Uint16Array(CHUNK_CELLS).fill(c.uniform!), c.wet);
+    });
+    expect(worldFingerprint(sums, store.water, store.props, store.plants, store.snowColumns)).toBe(store.fingerprint);
+    expect(worldFingerprint(sums, store.water, store.props, store.plants)).not.toBe(store.fingerprint);
   });
 
   it("applies snow_cover_changed, clears a patch at level 0 and names the chunks to recolour", () => {
