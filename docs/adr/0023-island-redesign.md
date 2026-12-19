@@ -278,7 +278,12 @@ matches all 181 checkpoints.
   and no run lasts two days. Nutrients move under 1%. Every spring's
   germinations spread at least 94 m. The pond, lake and sea levels move
   0 mm.
-- **Held-out climate.** Held-out 20261231: result pending.
+- **Held-out climate.** 20261231 also passes 8 of 8. It ran once, after
+  the five gate climates passed, from the same binary, and was never tuned
+  against ([gate](../superpowers/evidence/2026-12-18-island/gate.md#held-out-climate-20261231)). Its thinnest margins are soil water −6.4% in the
+  southeast and berry adults 0.87. Summer drying fails there as on the
+  gate climates (6.1–14.6% by region), and 385 awake perennial sprouts
+  starved outside winter in year 3.
 - **W2.1 under the new laws.** The seasons lab's gate passes on its five
   seeds under the year-mean check, 10 of 10 criteria each. The seasons
   lab's own held-out seed 20261231 also passes, but it had already failed
@@ -499,8 +504,9 @@ Each gives its cost if it is wrong. Jérôme approves them with the look.
 - In the spike's first probe the kitchen-garden carrot founder died of
   cold on day 2.5: the opening is 3–4 °C and carrots wait for 12 °C. Its
   seed lots carry the species. This was not re-measured on candidate 3.
-- Awake perennial sprouts starve outside winter, 270–324 a climate in
-  year 3, almost all under shade. This is crowding, reported as in W2.1.
+- Awake perennial sprouts starve outside winter, 270–324 a gate climate
+  in year 3 and 385 on the held-out one, almost all under shade on the gate
+  climates. This is crowding, reported as in W2.1.
 
 ## Alternatives
 
@@ -519,7 +525,6 @@ Each gives its cost if it is wrong. Jérôme approves them with the look.
 
 ## Open
 
-- Held-out 20261231: result pending.
 - Jérôme's approval of the look, the gate and the merge.
 - `make ci` with Postgres has not run on this branch
   ([review record](../reviews/2026-12-18-island-redesign.md#4-release-checks)).

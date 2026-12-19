@@ -172,14 +172,14 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 - [x] Every island pin, example script, the W6 trip and the crops walk re-recorded
 - [x] Baseflow, transpiration, land sheets and the router fix, with the W2.1 finite-water check on year means
 - [x] The gate on five climates, with a repeat
-- [ ] The held-out climate, run once
+- [x] The held-out climate, run once
 - [ ] Jérôme approves the look, the gate and the merge
 
 **Contracts and version impact** — Soil 6, liquids 10, vegetation 5, checkpoint 19 and protocol 9.2.0 (two water-budget flows). ADR 0023. Fresh store.
 
 **Gate** — `verify-island` passes on five climates over three years: build, climate, species, spring, winter, thriving, flooding, stocks and repeat. The held-out climate is reported. All fourteen W6 chains verify. Jérôme approves the look, the gate and the merge.
 
-**Result** — [ADR 0023](../../adr/0023-island-redesign.md). Candidate 3 (`82f0cff`) passed `verify-island` on all five gate climates, and a second recording of 20261207 matched all 181 checkpoints ([gate](../evidence/2026-12-18-island/gate.md), [review](../../reviews/2026-12-18-island-redesign.md)). At most 2 of 157,512 counted beds flooded. Summer drying is reported, not gated: in each climate's driest region 14.9–19.4% of open bed-days are dry at noon, against W2.1's 5%, mostly on the upper beds of stepped patches. All fourteen W6 chains verify on a re-scouted route of 298 commands that now ends on day 16.7. Held-out 20261231: result pending.
+**Result** — [ADR 0023](../../adr/0023-island-redesign.md). Candidate 3 (`82f0cff`) passed `verify-island` on all five gate climates, and a second recording of 20261207 matched all 181 checkpoints ([gate](../evidence/2026-12-18-island/gate.md), [review](../../reviews/2026-12-18-island-redesign.md)). At most 2 of 157,512 counted beds flooded. Summer drying is reported, not gated: in each climate's driest region 14.9–19.4% of open bed-days are dry at noon, against W2.1's 5%, mostly on the upper beds of stepped patches. All fourteen W6 chains verify on a re-scouted route of 298 commands that now ends on day 16.7. The held-out climate 20261231, run once at the end, also passed 8 of 8 ([gate](../evidence/2026-12-18-island/gate.md#held-out-climate-20261231)).
 
 ### W3 — Soil, fields, and hydrology coupling
 
@@ -498,4 +498,4 @@ The following notes preserve the original questions and branch state. See the ph
 - [x] 2026-12-17 · [W2.1](2026-12-17-world-2-1-four-seasons.md) built on `four-seasons` under [ADR 0022](../../adr/0022-four-seasons.md): weather 2, rain 3, soil 5, liquids 9, vegetation 4, actions 8, block format 3 and checkpoint 18. `verify-seasons` passed 10 of 10 criteria on the five gate climates and on held-out seed 20261231, run once. The installed island is unchanged. [Release review](../../reviews/2026-12-17-four-seasons.md).
 - [x] 2026-12-18 · W2.1 complete. Jérôme approved a year of seasons in the private viewer and signed off the rulings on 17 December. The final whole-branch review closed after one fix wave and a clean re-review, and three cleanup passes fixed the known minors. `verify-seasons` passed again on all five gate seeds and the held-out seed at `e994245`, and the installed island is unchanged. [Review](../../reviews/2026-12-17-four-seasons.md)
 - [x] 2026-12-19 · [W2.2](2026-12-17-island-redesign.md) built on `island-redesign` under [ADR 0023](../../adr/0023-island-redesign.md): the four-season island, soil 6, liquids 10, vegetation 5, protocol 9.2.0 and checkpoint 19. Candidate 3 passed `verify-island` on the five gate climates after two earlier candidates; Jérôme ruled on sheet drain, the router fix, the W2.1 year means and the gate's narrowing. [Review](../../reviews/2026-12-18-island-redesign.md)
-- [ ] Island redesign: Jérôme's approval of the look, the gate and the merge. Held-out 20261231: result pending.
+- [ ] Island redesign: Jérôme's approval of the look, the gate and the merge.

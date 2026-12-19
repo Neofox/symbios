@@ -7,9 +7,8 @@ island on each gate climate, and `worldlab verify-island` exited zero on
 all five. A second recording of 20261207 matched all 181 checkpoints. All
 14 species lived through every year, the annuals and the mushroom came
 back from seed each spring, no perennial died of cold, and flooding never
-covered more than 2 of 157,512 counted beds.
-
-Held-out 20261231: result pending.
+covered more than 2 of 157,512 counted beds. The held-out climate,
+20261231, run once from the same binary, also passes 8 of 8.
 
 **Nothing merges until Jérôme approves** the look of a year on the
 island, the gate and the merge (section 6). The rules, the gate as
@@ -53,7 +52,7 @@ soil 6/3000, liquids 10/5, vegetation 5/3000, resources 1/1, workshop
 | 20261211 | 0, 3,359 s | 0, 8/8 | `32713b6b…d0c572` |
 | 20261219 | 0, 3,329 s | 0, 8/8 | `971fd1dc…b2e7f4` |
 | 20261220 | 0, 3,339 s | 0, 8/8 | `024a2f45…7b4913` |
-| 20261231, held out | Held-out 20261231: result pending. | | |
+| 20261231, held out | 0, 3,036 s | 0, 8/8, run once | `048c0166…c6c357` |
 
 All six recordings ran at once from a pinned `git archive` of `82f0cff`,
 each at most 576 MB resident and 755–783 MB on disk. Every check replayed
@@ -79,8 +78,8 @@ Over the five climates, years 2 and 3:
   on a winter day.
 - **Thriving.** Berry bushes are the lowest species on every climate,
   keeping 0.73–0.89 of their day-119 adults at day 179, against 0.5.
-- **Flooding.** At most 2 of 157,512 counted beds flooded at any sample.
-  The longest run was 4 samples, a day at most.
+- **Flooding.** At most 2 of 157,512 counted beds flooded at any of the
+  four samples a day. The longest run was 4 samples, a day at most.
 - **Stocks.** Soil water per region moved +9.0% at most (northwest,
   20261208) and −7.8% at least (southwest, 20261219), against ±10%.
   Groundwater moved −3.6% to +5.1%, nutrients under 1%, and the pond, lake
@@ -88,6 +87,15 @@ Over the five climates, years 2 and 3:
 
 **Thin margins.** Soil water per region is the closest gated measure. The
 berry ratio on 20261208 is 0.73 against 0.5.
+
+**The held-out climate.** 20261231 ran once, after the five gate
+climates passed, from the same binary, and was never tuned against. It
+passes 8 of 8. Its thinnest margins are soil water −6.4% in the southeast
+and berry adults 0.87. Flooding peaked at 2 beds, and the longest run was
+2 samples, at four samples a day. Summer drying fails as on the gate
+climates (6.1–14.6% by region), and 385 awake perennial sprouts starved
+outside winter in year 3, above the gate climates' 270–324
+([gate](../superpowers/evidence/2026-12-18-island/gate.md#held-out-climate-20261231)).
 
 **Reported, not gated.**
 - **Summer drying fails** in every region of every climate: 6.4–19.4% of
@@ -210,7 +218,7 @@ of 18–19 December applied. Approve or change:
 - the criteria as encoded, and the narrowing rulings in
   [ADR 0023](../adr/0023-island-redesign.md#the-gate);
 - summer drying reported, not gated, as a known limit of soil law 6;
-- the held-out result. Held-out 20261231: result pending.
+- the held-out result: 20261231 passes 8 of 8 (section 2).
 
 **The rulings and limits** in ADR 0023, in particular:
 - the W6 trip now ends on day 16.7, in summer, with sap from day 15.2–16.2
