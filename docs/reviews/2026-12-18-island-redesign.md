@@ -190,8 +190,15 @@ Since `82f0cff`, where the island gate ran, the changes under
   validate in about 80 ms). Nothing measures loading or meshing with a
   year of snow.
 
-**Not run on this branch:** `make ci` with Postgres and `make db-test`.
-The design's acceptance asks for `make ci`, so it is on the sign-off list.
+**With Postgres**, at `01debae` (docs only after `f575f42`), on a local
+PostgreSQL 18.7 with `SYMBIOS_TEST_DATABASE_REQUIRED=1`, so no Postgres
+test could skip:
+
+- **`make ci`** exited zero in 339 s: `make test` (573 contract, 63 Mind
+  and 639 web tests, the Go tests with the Postgres ones, and the island
+  export timing test on its own) and `make smoke` (PASS).
+- **`make db-test`** exited zero in 92 s: `internal/store`,
+  `internal/store/filelog`, `internal/runtime` and `cmd/runtime`.
 
 ## 5. Watch a year
 
@@ -249,8 +256,8 @@ wiki's island media (places, the day and year films, the flats) still
 show the old island and are labelled so. The workshop film and stills
 and a new top-down map show the redesigned island.
 
-**The gate.** The criteria are Claude's proposal, with your four rulings
-of 18–19 December applied. Approve or change:
+**The gate.** The criteria are Claude's proposal, with your rulings of
+18–19 December applied. Approve or change:
 - the criteria as encoded, and the narrowing rulings in
   [ADR 0023](../adr/0023-island-redesign.md#the-gate);
 - summer drying reported, not gated, as a known limit of soil law 6;
@@ -265,8 +272,11 @@ of 18–19 December applied. Approve or change:
 - the constants kept at their starting values, with transpiration near 2%
   of rain and snow.
 
-**The merge.** Before it: `make ci` with Postgres, `make race` and
-`make smoke` at the final head, and the final whole-branch review.
+**The merge.** The final whole-branch review approved the branch with no
+critical finding; its fixes are in `f575f42`. `make ci` with Postgres,
+`make db-test`, `make race` and `make smoke` pass (section 4). The branch
+also carries W2.1, four seasons, which is not on `main` yet: merging it
+merges both.
 
 ## 7. Reproduce
 
