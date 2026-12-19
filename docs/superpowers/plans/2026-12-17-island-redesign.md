@@ -79,12 +79,12 @@
   - the island bundle and fingerprints that every later task pins.
 
 **Steps:**
-- [ ] Write `TestInstalledIslandHasNoTraps`. Run `rtk proxy go test -count=1 -run TestInstalledIslandHasNoTraps ./cmd/worldlab`. Expected: FAIL, `884 trapped columns and 6 trapped pools`.
-- [ ] Apply the spike diff (`git -C ~/symbios-lab/island-redesign/repo diff <spike base>..<frozen>`), excluding the spike's scratch scripts.
-- [ ] Rebuild the export with `rtk proxy pnpm --dir apps/web run assets -- --only world`. Then run `rtk proxy pnpm --dir apps/web run assets:check`. Expected: no drift.
-- [ ] Re-run the test. Expected: PASS.
-- [ ] Run `rtk proxy make check-gen` and `rtk proxy go test -count=1 ./internal/world`. Record every failing island pin by name in the ledger as the T3 worklist. Later tasks must turn them all green.
-- [ ] Commit: "Import the redesigned island: drained terrain, four seasons, plum, spill head 125".
+- [x] Write `TestInstalledIslandHasNoTraps`. Run `rtk proxy go test -count=1 -run TestInstalledIslandHasNoTraps ./cmd/worldlab`. Expected: FAIL, `884 trapped columns and 6 trapped pools`.
+- [x] Apply the spike diff (`git -C ~/symbios-lab/island-redesign/repo diff <spike base>..<frozen>`), excluding the spike's scratch scripts.
+- [x] Rebuild the export with `rtk proxy pnpm --dir apps/web run assets -- --only world`. Then run `rtk proxy pnpm --dir apps/web run assets:check`. Expected: no drift.
+- [x] Re-run the test. Expected: PASS.
+- [x] Run `rtk proxy make check-gen` and `rtk proxy go test -count=1 ./internal/world`. Record every failing island pin by name in the ledger as the T3 worklist. Later tasks must turn them all green.
+- [x] Commit: "Import the redesigned island: drained terrain, four seasons, plum, spill head 125".
 
 ### Task 2 · `verify-island`, the island gate ★
 
@@ -116,7 +116,7 @@
 - Like `verify-seasons`, it recomputes from restored checkpoints and never trusts a figure from the run.
 
 **Steps:**
-- [ ] Write table tests on small synthetic recordings. Each criterion needs a passing case and a failing case. Cover, at minimum:
+- [x] Write table tests on small synthetic recordings. Each criterion needs a passing case and a failing case. Cover, at minimum:
   - a species reaching 0 on one day;
   - a single germination place;
   - a 16-day flood run;
@@ -125,10 +125,10 @@
   - a body mean off by 51 mm.
 
   Run `rtk proxy go test -count=1 -run TestIsland ./cmd/worldlab`. Expected: FAIL (undefined).
-- [ ] Implement the command, reusing the climate and repeat code from `verify-seasons`.
-- [ ] Run the same command. Expected: PASS.
-- [ ] Smoke test it: `vegetation -case island -seed 20261207 -ticks 2592000 -out <tmp>`, then `verify-island` on it. Expected: it refuses the short run with a clear message. Add `-partial` only if T5 needs it.
-- [ ] Commit: "verify-island: the island's four-season gate".
+- [x] Implement the command, reusing the climate and repeat code from `verify-seasons`.
+- [x] Run the same command. Expected: PASS.
+- [x] Smoke test it: `vegetation -case island -seed 20261207 -ticks 2592000 -out <tmp>`, then `verify-island` on it. Expected: it refuses the short run with a clear message. Add `-partial` only if T5 needs it. *Not added: T5 did not need it.*
+- [x] Commit: "verify-island: the island's four-season gate".
 
 ### Task 3 · Re-pin the island
 
@@ -142,10 +142,10 @@
   - `scripts/examples/{walk-to-oak,dig-and-build,breach,prospect}.json`.
 
 **Steps:**
-- [ ] For each pin, keep its intent and change only coordinates, IDs and hashes. When a pin's intent no longer fits the island (for example "each mushroom under exactly one mature crown"), rule on it in the ledger.
-- [ ] Re-record the stream fixtures with the generator that made them. `contracts/README.md` and the fixture headers say which one.
-- [ ] Run `rtk proxy make test`. Expected: exit 0, except the W6-trip tests left for T4, which are listed by name.
-- [ ] Commit: "Re-pin the island: fixtures, fingerprints, home checks and example scripts".
+- [x] For each pin, keep its intent and change only coordinates, IDs and hashes. When a pin's intent no longer fits the island (for example "each mushroom under exactly one mature crown"), rule on it in the ledger.
+- [x] Re-record the stream fixtures with the generator that made them. `contracts/README.md` and the fixture headers say which one.
+- [x] Run `rtk proxy make test`. Expected: exit 0, except the W6-trip tests left for T4, which are listed by name.
+- [x] Commit: "Re-pin the island: fixtures, fingerprints, home checks and example scripts".
 
 ### Task 3a · Baseflow: groundwater drains into streams ★
 
@@ -155,17 +155,17 @@
 - The water budget's lab columns (`water_groundwaterToBodyMl`).
 
 **Steps:**
-- [ ] Write failing tests in `internal/world/groundwater_test.go`:
+- [x] Write failing tests in `internal/world/groundwater_test.go`:
   - `TestBaseflowDrainsIntoAnIncisedChannel`: a patch whose permeable bed touches a pool through a side face, the pool's level below the bed's top and below the head. Groundwater falls, the pool gains exactly that water, and the budget balances.
   - `TestBaseflowNeverFeedsASheet`: a pool lying on top of the patch's beds, level above their tops, gets nothing even with a full head.
   - `TestBaseflowStopsAtTheBodyLevel`: the head never drops below the receiving level, and a full head drains faster than a low one.
   - `TestBaseflowToTheSea`: the old coastal release is the sea's case of the same rule.
   - `TestBaseflowIgnoresSprings`: a fixed spring receives nothing.
   - `TestBaseflowDeterminism`: two identical runs agree; checkpoint round trip mid-allowance.
-- [ ] Run them and watch them fail.
-- [ ] Implement baseflow as the spec's Water balance item 1 describes. Bump the soil law 5 → 6 and the schedule.
-- [ ] `rtk proxy go test ./internal/world ./internal/runtime ./cmd/worldlab`, `make check-gen`. Re-pin the hashes the law moves, with the T3 re-pin recipe.
-- [ ] Commit: "Baseflow: groundwater drains into streams, lakes and the sea".
+- [x] Run them and watch them fail.
+- [x] Implement baseflow as the spec's Water balance item 1 describes. Bump the soil law 5 → 6 and the schedule.
+- [x] `rtk proxy go test ./internal/world ./internal/runtime ./cmd/worldlab`, `make check-gen`. Re-pin the hashes the law moves, with the T3 re-pin recipe.
+- [x] Commit: "Baseflow: groundwater drains into streams, lakes and the sea".
 
 ### Task 3b · Transpiration: plants drink ★
 
@@ -174,17 +174,17 @@
 - The vegetation law version, the schedule, budget and plant-record fields, contracts as for 3a.
 
 **Steps:**
-- [ ] Write failing tests:
+- [x] Write failing tests:
   - `TestTranspirationGrowsWithCanopyLightAndWarmth`: of two otherwise equal plants, the larger canopy, the brighter or the warmer draws more.
   - `TestTranspirationStopsInDormancyAndWhenBare`.
   - `TestTranspirationStopsAtTheDryThreshold`: a zone at or below the threshold loses nothing to transpiration.
   - `TestTranspirationNeverCausesDrought`: a plant whose growth demand is met is not drought-limited, whatever transpiration it missed.
   - `TestTranspirationLeavesTheWorld`: the budget's transpiration flow equals the water removed, and the balance holds.
   - Determinism and a checkpoint round trip.
-- [ ] Run them and watch them fail.
-- [ ] Implement it as the spec's Water balance item 2 describes. Bump the vegetation law 4 → 5.
-- [ ] Run the 3a test set again and `make check-gen`. Re-pin the moved hashes.
-- [ ] Commit: "Transpiration: plants draw water with canopy, light and warmth".
+- [x] Run them and watch them fail.
+- [x] Implement it as the spec's Water balance item 2 describes. Bump the vegetation law 4 → 5.
+- [x] Run the 3a test set again and `make check-gen`. Re-pin the moved hashes.
+- [x] Commit: "Transpiration: plants draw water with canopy, light and warmth".
 
 ### Task 3c · Calibrate the water laws
 
@@ -193,14 +193,14 @@
 - The law constants from 3a and 3b. If needed, the island climate's precipitation factor.
 
 **Steps:**
-- [ ] Probe the island on three gate climates for 180 days with the island probe. Measure:
+- [x] Probe the island on three gate climates for 180 days with the island probe. Measure:
   - the yearly budget (transpiration share, baseflow, seepage, stocks by region);
   - flooding by the gate's measure;
   - drought deaths.
-- [ ] Tune the two laws' constants toward the spec's calibration targets. Probe `seasonlab` on the same climates and keep its ten W2.1 criteria passing.
-- [ ] If flooding still fails item 7 with both laws on target, apply one uniform rain factor to the island climate. Record the factor and why.
-- [ ] Re-record the W2.1 seasons gate: five seeds with `verify-seasons`, and the held-out seed once. Expected: exit 0 on all.
-- [ ] Commit: "Calibrate baseflow and transpiration on the island and the lab", with an evidence note in `docs/superpowers/evidence/2026-12-18-island/calibration.md`.
+- [x] Tune the two laws' constants toward the spec's calibration targets. Probe `seasonlab` on the same climates and keep its ten W2.1 criteria passing.
+- [x] If flooding still fails item 7 with both laws on target, apply one uniform rain factor to the island climate. Record the factor and why. *Not needed: liquids law 10 and the router fix in soil law 6 cleared item 7 with no rain factor ([calibration](../evidence/2026-12-18-island/calibration.md)).*
+- [x] Re-record the W2.1 seasons gate: five seeds with `verify-seasons`, and the held-out seed once. Expected: exit 0 on all.
+- [x] Commit: "Calibrate baseflow and transpiration on the island and the lab", with an evidence note in `docs/superpowers/evidence/2026-12-18-island/calibration.md`.
 
 ### Task 4 · Re-scout the W6 trip and the walks ★
 
@@ -212,23 +212,23 @@
 - `tools/smokecheck`, if it names entities.
 
 **Steps:**
-- [ ] Rewrite the route's sources from the spike's W6 needs table, which `FINDINGS.md` holds with positions.
-- [ ] Run `rtk proxy go run ./cmd/worldlab workshop -seed 20261207 -survey -out <new dir>`. Expected: "surveyed N commands, M windows".
-- [ ] Run `workshop -commands <the new commands.jsonl> -out <dir>`, then `verify-workshop -out <dir>`. Expected: exit 0 on the full verification, with all fourteen chains.
-- [ ] Re-run the crops walk. Expected: the same six ingredient gains.
-- [ ] Run `rtk proxy make test` and `rtk proxy make smoke`. Expected: exit 0.
-- [ ] Commit: "Re-scout the W6 trip and the walks on the redesigned island".
+- [x] Rewrite the route's sources from the spike's W6 needs table, which `FINDINGS.md` holds with positions.
+- [x] Run `rtk proxy go run ./cmd/worldlab workshop -seed 20261207 -survey -out <new dir>`. Expected: "surveyed N commands, M windows".
+- [x] Run `workshop -commands <the new commands.jsonl> -out <dir>`, then `verify-workshop -out <dir>`. Expected: exit 0 on the full verification, with all fourteen chains.
+- [x] Re-run the crops walk. Expected: the same six ingredient gains.
+- [x] Run `rtk proxy make test` and `rtk proxy make smoke`. Expected: exit 0.
+- [x] Commit: "Re-scout the W6 trip and the walks on the redesigned island".
 
 ### Task 5 · Run the gate
 
 No files are committed except evidence notes.
 
 **Steps:**
-- [ ] Record the five gate climates in parallel with `vegetation -case island -seed N -out ~/symbios-lab/island/gate-N`. Verify each with `verify-island -out` and a `-repeat` of 20261207. Expected: exit 0 on all five.
-- [ ] If any climate fails, fix the terrain, soil or founders in the spike copy (the stop rule counts candidates). Re-import through a T1-style commit, re-run T3 and T4 if props changed, and record again.
-- [ ] Run 20261231 once. Report the result. Never tune against it.
-- [ ] Write `docs/superpowers/evidence/2026-12-18-island/gate.md`: commands, hashes, per-criterion margins, the thinnest points, and the held-out result.
-- [ ] Commit: "Record the island gate: five climates and the held-out run".
+- [x] Record the five gate climates in parallel with `vegetation -case island -seed N -out ~/symbios-lab/island/gate-N`. Verify each with `verify-island -out` and a `-repeat` of 20261207. Expected: exit 0 on all five.
+- [x] If any climate fails, fix the terrain, soil or founders in the spike copy (the stop rule counts candidates). Re-import through a T1-style commit, re-run T3 and T4 if props changed, and record again. *Candidate 1 failed, candidate 2 was stopped at 5% and candidate 2b failed; candidate 3 passed on all five ([gate](../evidence/2026-12-18-island/gate.md)).*
+- [x] Run 20261231 once. Report the result. Never tune against it.
+- [x] Write `docs/superpowers/evidence/2026-12-18-island/gate.md`: commands, hashes, per-criterion margins, the thinnest points, and the held-out result.
+- [x] Commit: "Record the island gate: five climates and the held-out run".
 
 ### Task 6 · Docs
 
@@ -241,9 +241,9 @@ No files are committed except evidence notes.
 - `AGENTS.md`, `README.md`, `docs/running.md` and `contracts/README.md`: only where facts change.
 
 **Steps:**
-- [ ] Write everything in plain English, in the house style.
-- [ ] Run `sh docs/wiki/run.sh build`. Expected: success.
-- [ ] Commit: "Record the island redesign: ADR 0023, review record, evidence and wiki".
+- [x] Write everything in plain English, in the house style.
+- [x] Run `sh docs/wiki/run.sh build`. Expected: success.
+- [x] Commit: "Record the island redesign: ADR 0023, review record, evidence and wiki".
 
 ### Task 7 · Final review
 

@@ -159,7 +159,11 @@ only):
   drawn world's fingerprint without snow, so at the kiln's ready tick it
   could not compare the clients' store fingerprints. It now hashes the
   snow and asserts that both clients agree on `1c05eda011d3a44d`
-  ([record](../superpowers/evidence/2026-12-15-w6/viewer.md)).
+  ([record](../superpowers/evidence/2026-12-15-w6/viewer.md)). The
+  restored client opened tick 72,160 from a full download, and a store
+  refuses a download whose recomputed world fingerprint, snow included,
+  differs from the one the kernel sent, so both clients agree with the
+  kernel too.
 
 Earlier, on the same Go behaviour:
 
@@ -274,9 +278,12 @@ and a new top-down map show the redesigned island.
 
 **The merge.** The final whole-branch review approved the branch with no
 critical finding; its fixes are in `f575f42`. `make ci` with Postgres,
-`make db-test`, `make race` and `make smoke` pass (section 4). The branch
-also carries W2.1, four seasons, which is not on `main` yet: merging it
-merges both.
+`make db-test`, `make race` and `make smoke` pass (section 4). W2.1, four
+seasons, is already on `origin/main` (`373090f`), and `main` has nothing
+the branch lacks, so the merge is a fast-forward of the island's commits.
+`main` publishes the field guide to GitHub Pages, so the merge also puts
+the island's wiki pages live, with the old island's media labelled as
+such.
 
 ## 7. Reproduce
 
