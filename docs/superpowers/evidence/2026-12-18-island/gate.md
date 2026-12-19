@@ -125,6 +125,58 @@ candidate 1 stream bodies changed by −41 and −17 mm. A unit test holds it at
   that return from seed; spring germination (item 4) passes on every
   climate.
 
+## Where the island dries in summer
+
+Jérôme asked where the dry summer beds are before ruling on item 2.
+
+**Method.** A scratch test, deleted afterwards, replayed each climate's 30
+judged summer noons (days 75–89 and 135–149) from the candidate 3
+checkpoints. It used `verify-island`'s own replay and open beds, and
+classed each bed's root zone as `sampleSeasons` does. Its totals equal
+`verify-island`'s drying rows in every region of every climate.
+
+**Mostly step lips.**
+- A soil patch is 2 × 2 m (4 × 4 columns). Where a one-block step crosses a
+  patch, it has an upper and a lower bed.
+- The upper beds are 23,552 of the 157,512 counted beds. They are dry on
+  40–55% of judged noons and hold 53–60% of all dry bed-noons.
+- The lower beds, at the foot of the step, are among the wettest ground:
+  3.2–4.2%.
+
+| Bed | Beds | Dry share of its noons | Share of all dry bed-noons |
+| - | - | - | - |
+| Upper bed of a stepped patch | 23,552 | 40.2–55.4% | 53.2–59.6% |
+| Flat patch, one soil | 81,600 | 6.3–10.6% | 30.8–37.3% |
+| Lower bed of a stepped patch | 24,364 | 3.2–4.2% | 4.2–5.0% |
+| Flat patch, two soils | 12,888 | 4.6–7.3% | 3.3–4.0% |
+| Middle bed of a stepped patch | 1,412 | 15.3–22.0% | 1.3–1.5% |
+
+**Why the lips dry.**
+- Each patch has one water table, set from its mean bed elevation
+  (`groundwater.go`).
+- Capillary rise feeds a zone only while that table is within 250 mm of
+  the zone's bed.
+- In summer the table falls out of reach of the upper bed, which sits
+  0.5 m above the lower one. The lower bed keeps its supply.
+- Raised ground drying first is physical. One table per 2 m patch makes the
+  contrast between the two sides of a step sharp.
+
+**Flat ground still exceeds 5%.**
+- Flat single-soil patches are dry on 6.3–10.6% of noons.
+- Most of the island is grass or forest floor: 100 mm of root zone
+  draining at 8 mm/h.
+- W2.1 met its under-5% rule only after giving the seasons lab's plots
+  peat: 160 mm, draining at 2 mm/h. On grass, the lab's southwest had
+  also exceeded 5% ([ADR 0022](../../../adr/0022-four-seasons.md)).
+
+**Not the beaches or the quarry, and not the plants.**
+- Sand and dune sand hold 13–18% of the dry bed-noons.
+- Beds with a living plant on them dry about as often as bare ones:
+  11.4–17.4% against 11.2–16.6%.
+- No bed is dry on every judged noon; drying comes between summer rains.
+  On each climate, 42,962–53,454 beds are dry on at least one noon, and the
+  rest never are.
+
 ## Held-out climate 20261231
 
 *Running from the same binary; recorded here when it finishes.*
