@@ -1,0 +1,239 @@
+# W2.2 review · The island redesign
+
+**Status · 19 December 2026. The island passes its gate on five
+climates and waits for Jérôme.** On the `island-redesign` branch,
+candidate 3 (`82f0cff`) recorded three 60-day years of the installed
+island on each gate climate, and `worldlab verify-island` exited zero on
+all five. A second recording of 20261207 matched all 181 checkpoints. All
+14 species lived through every year, the annuals and the mushroom came
+back from seed each spring, no perennial died of cold, and flooding never
+covered more than 2 of 157,512 counted beds.
+
+Held-out 20261231: result pending.
+
+**Nothing merges until Jérôme approves** the look of a year on the
+island, the gate and the merge (section 6). The rules, the gate as
+encoded and every ruling with its cost if wrong are in
+[ADR 0023](../adr/0023-island-redesign.md).
+
+**Start with an empty store.** Protocol 9.2.0, block format 3 and
+checkpoint 19 with 17 sections. All phases are zero at 100 ms per tick.
+In order, the laws and periods in ticks are weather 2/3000, rain 3/5,
+soil 6/3000, liquids 10/5, vegetation 5/3000, resources 1/1, workshop
+1/1 and actions 8/1.
+
+## 1. What changed
+
+- **A new island.** Same places, new shapes. No column or pool is
+  trapped, every slope steps down to the sea or a channel, and annuals
+  and mushrooms grow on terraces that dry in spring. The island has the
+  seasons lab's climate with winter on, the seasons lab's species values,
+  the plum as species 14 and a spill head of 125 mm. The home is a
+  drained yard at 6.5 m with a tilled bed on the kitchen knoll.
+- **Baseflow** (soil law 6). Groundwater drains through side faces into
+  channels, lakes and the sea.
+- **The runoff router** (soil law 6). A full column at a riser's foot
+  drains on its own walk instead of becoming a pool.
+- **Transpiration** (vegetation law 5). Canopies draw water beyond growth
+  demand, with warmth and light, and never below the zone's stop.
+- **Land sheets** (liquids law 10). A one-layer body on ground that was
+  dry at the opening pours with no spill head.
+- **The W2.1 check** judges finite water on year means.
+- **`verify-island`**, the island's gate, and the `island` vegetation
+  case.
+- **Re-recorded:** every island pin, the stream fixtures, the example
+  scripts, the W6 trip, the crops walk and the smoke test.
+
+## 2. Five climates and a held-out one
+
+| Climate | Record | `verify-island` | Final hash |
+| --- | --- | --- | --- |
+| 20261207 | 0, 3,357 s | 0, 8/8, with `-repeat`: 181/181 checkpoints equal | `696db277…dd7589` |
+| 20261208 | 0, 3,359 s | 0, 8/8 | `19038bdc…5c14c0` |
+| 20261211 | 0, 3,359 s | 0, 8/8 | `32713b6b…d0c572` |
+| 20261219 | 0, 3,329 s | 0, 8/8 | `971fd1dc…b2e7f4` |
+| 20261220 | 0, 3,339 s | 0, 8/8 | `024a2f45…7b4913` |
+| 20261231, held out | Held-out 20261231: result pending. | | |
+
+All six recordings ran at once from a pinned `git archive` of `82f0cff`,
+each at most 576 MB resident and 755–783 MB on disk. Every check replayed
+all 180 days from their midnight checkpoints and matched. The
+[gate evidence](../superpowers/evidence/2026-12-18-island/gate.md) has the
+commands, the binary's hash and every margin. Since `82f0cff` the branch
+has changed only Go comments, the viewer's falls and docs.
+
+Over the five climates, years 2 and 3:
+
+- **Seasons,** per region. Mean air 11.3–11.4 °C in spring, 24.8–24.9 °C
+  in summer, 10.1–10.3 °C in autumn and −3.4 to −3.2 °C in winter. Summer
+  afternoons 29.0–29.6 °C. Each winter had 14–15 days below 0 °C.
+- **Precipitation,** per region, years 2 and 3 pooled. Summer took
+  5.3–11.6% of the year, autumn 41.3–53.0%, and winter's was 91.4–98.5%
+  snow. A year brought 842–1,049 mm on average.
+- **Species.** Every species kept plants or seeds on every daily sample.
+  The fewest living perennials at a year's end were 11 oaks, at the end
+  of day 59 on 20261219. Each annual and the mushroom germinated 23–85
+  times in each spring of years 2 and 3, spread at least 94 m apart, and
+  every species fruited in years 2 and 3.
+- **Winter.** No perennial died of cold, starved while dormant or starved
+  on a winter day.
+- **Thriving.** Berry bushes are the lowest species on every climate,
+  keeping 0.73–0.89 of their day-119 adults at day 179, against 0.5.
+- **Flooding.** At most 2 of 157,512 counted beds flooded at any sample.
+  The longest run was 4 samples, a day at most.
+- **Stocks.** Soil water per region moved +9.0% at most (northwest,
+  20261208) and −7.8% at least (southwest, 20261219), against ±10%.
+  Groundwater moved −3.6% to +5.1%, nutrients under 1%, and the pond, lake
+  and sea year means 0 mm.
+
+**Thin margins.** Soil water per region is the closest gated measure. The
+berry ratio on 20261208 is 0.73 against 0.5.
+
+**Reported, not gated.**
+- **Summer drying fails** in every region of every climate: 14.9–19.4% of
+  open bed-days below 200‰ at noon, against W2.1's under 5%. At least
+  78.3% of bed-days sit in 200–900‰, against 60%. More than half the dry
+  bed-noons are the upper beds of stepped patches, a known limit of soil
+  law 6 ([where the island dries](../superpowers/evidence/2026-12-18-island/gate.md#where-the-island-dries-in-summer)).
+  Jérôme ruled on 19 December that item 2 gates temperature and
+  precipitation only.
+- Snow, ice and frozen ground pass on all five climates.
+- Annuals die in the cold by design, 15–117 a year, and mushrooms 2–29.
+- Awake perennial sprouts starve outside winter, 270–324 per climate in
+  year 3, nearly all under shade. Candidate 1 also lost sprouts to flood;
+  candidate 3 lost none.
+- Transpiration took 1.1–1.5% of the rain and snow in year 2 and
+  1.9–2.2% in year 3. Baseflow carried 224–263 m³ a year into pools.
+
+## 3. The re-recorded island
+
+- **The W6 trip.** All fourteen chains verify on the re-scouted route:
+  298 commands from spawn, 68 saved intervals, `verify-workshop` exit 0
+  with cursor 14,575 and hash `715b8fd2…f74f46f`. A fresh survey built at
+  `863558d` regenerated the committed `commands.jsonl` byte for byte. The
+  trip now ends on day 16.7, in summer: the sown crops mature on day 14.1
+  and the oak's sap comes on day 15.2–16.2
+  ([trip](../superpowers/evidence/2026-12-15-w6/trip.md)).
+- **The crops walk** gathers the same six ingredients, all held by tick
+  2,831, north of home
+  ([walk](../superpowers/evidence/2026-12-15-pre-w6/walk.md)).
+- **The example scripts** (oak walk, dig and build, breach, prospect,
+  workshop) were re-scouted, and `make smoke` runs the workshop and the
+  breach.
+- **The W2.1 seasons gate** passes on its five seeds under the new laws
+  and the year-mean finite-water check, 10 of 10 each
+  ([calibration](../superpowers/evidence/2026-12-18-island/calibration.md#the-w21-gate-under-the-year-mean-check-19-dec)).
+  Its held-out seed was spent in that batch; it is the seasons lab's, not
+  the island's.
+
+## 4. Release checks
+
+These ran on this branch before this record was written, with the `mise.toml`
+toolchain on darwin/arm64 and no OpenAI key. Each names the commit it
+ran at. None was re-run for this record.
+
+- **`make test`** exited zero on `82f0cff`'s Go tree with `678554d`'s
+  viewer change in the working tree: 573 contract, 63 Mind and 638 web
+  tests. The Postgres tests were **skipped**: no database URL was set.
+- **`make smoke`** exited zero at `82f0cff` with 51 checks, using the
+  rule-based mind.
+- **`make race`** exited zero at `d5f8f3f`: the store packages and the
+  targeted runtime, API, world and World Lab tests. The Postgres store
+  tests were **skipped**.
+- **`verify-workshop`** exited zero on the re-scouted trip, and the
+  survey regenerated `commands.jsonl` byte for byte at `863558d`.
+
+**Not run on this branch:** `make ci` with Postgres and `make db-test`.
+The design's acceptance asks for `make ci`, so it is on the sign-off list.
+None of the checks above has run at the branch's current head. Since
+`82f0cff` its Go changes are comments in `groundwater.go` and
+`transpiration.go`.
+
+## 5. Watch a year
+
+The candidate 3 recording of 20261207 is at
+`~/symbios-lab/island/c3-20261207`. To make a new one (about an hour and
+770 MB):
+
+```sh
+go run ./cmd/worldlab vegetation -case island -seed 20261207 -out <new dir>
+```
+
+Start the lab server. It checks the recording before it answers; with a
+build of `0217740` it answered in under 40 seconds:
+
+```sh
+go run ./cmd/worldlab view -case island -arm single -seed 20261207 -results ~/symbios-lab/island/c3-20261207/single
+```
+
+In another terminal, start the viewer:
+
+```sh
+pnpm --filter @symbios/web dev --config src/scene/dev/lab.vite.ts --port 5174
+```
+
+Open `http://127.0.0.1:5174/?stream=lab&quality=balanced`. Enter a tick
+under **Go to tick**, then play. A day is 12 hours at 1×, so at **600×** it
+takes 72 seconds and at **7200×** about six, if the server keeps up.
+
+The island's clock opens at 06:00, so **day d starts at tick
+d × 432,000 − 108,000** and its noon is at d × 432,000 + 108,000. These
+seeks are in year 2. The counts come from the recording's own midnights
+(`island-verify/repeat.csv`) and rain from its water budget
+(`single/budgets.csv`):
+
+| Go to tick | Day | What to watch | Source |
+| --- | --- | --- | --- |
+| 27,972,000 | 65, spring day 5 | The snow melts. Every counted bed is white at this midnight, half by the next and none a day later. | `repeat.csv`: open snow beds 157,512 → 79,196 → 0 |
+| 28,404,000 | 66, spring day 6 | The trees leaf out. 5,072 plants are dormant at this midnight, 2,552 at the next and none by day 68. | `repeat.csv`: dormant plants |
+| 36,396,000 | 84, summer day 9, noon | The summer dry. After ten days of 16–180 m³ of rain a day, the soil holds its least water, 1,766 m³ at the end of this day, against 3,833 m³ in early spring. | `budgets.csv`: rain, `water_soilMl` |
+| 41,364,000 | 96, autumn day 6 | Autumn rain: 2,949 m³ in this day, one of ten days of 1,704–3,080 m³ (days 93–102). At most 2 counted beds flood at any sample of those days. | `budgets.csv`; `island-verify/flooding.csv` |
+| 42,228,000 | 98, autumn day 8 | The broadleaf trees go bare. None is dormant at this midnight and 7,919 plants are by the next. The pines stay green. | `repeat.csv`: dormant plants |
+| 44,388,000 | 103, autumn day 13 | The first snow. 442 m³ falls as snow this day; 117,060 counted beds are white by the next midnight and all 157,512 a day later. | `budgets.csv`; `repeat.csv` |
+| 45,684,000 | 106, winter day 1 | The ice. No pool is frozen at this midnight; all 33 are by the next, and they stay frozen until spring. | `repeat.csv`: frozen pools |
+
+Look for snow on open ground, ice on the pond and the lake, bare
+broadleaf crowns beside green pines, and the annual terraces greening in
+spring with no standing water.
+
+## 6. Sign-off for Jérôme
+
+**The look.** Watch a year (section 5). Two look follow-ups are known:
+the two short straight rills to the south beach, and the camera bookmarks,
+which were moved to the new places but not reviewed in a browser. The
+wiki's island media (places, the day and year films, the flats) still
+show the old island.
+
+**The gate.** The criteria are Claude's proposal, with your four rulings
+of 18–19 December applied. Approve or change:
+- the criteria as encoded, and the narrowing rulings in
+  [ADR 0023](../adr/0023-island-redesign.md#the-gate);
+- summer drying reported, not gated, as a known limit of soil law 6;
+- the held-out result. Held-out 20261231: result pending.
+
+**The rulings and limits** in ADR 0023, in particular:
+- the W6 trip now ends on day 16.7, in summer, with sap from day 15.2–16.2
+  against the design's "about day 14", and the tilled bed's west cell as
+  the drought canary;
+- the iron stop 122.7 m from spawn against an aim of about 100 m;
+- the viewer guesses land sheets from body IDs instead of a contract flag;
+- the constants kept at their starting values, with transpiration near 2%
+  of rain and snow.
+
+**The merge.** Before it: `make ci` with Postgres, `make race` and
+`make smoke` at the final head, and the final whole-branch review.
+
+## 7. Reproduce
+
+The [gate evidence](../superpowers/evidence/2026-12-18-island/gate.md#what-ran)
+has the exact commands. In short:
+
+```sh
+go build -o /tmp/worldlab ./cmd/worldlab
+/tmp/worldlab vegetation -case island -seed 20261208 -out <new dir>
+/tmp/worldlab verify-island -out <dir>
+```
+
+Only a zero exit counts. A second recording of the same seed can be
+compared with `verify-island -out <dir> -repeat <second dir>`. A check
+replays the days in parallel. Five checks at once took about an hour.
