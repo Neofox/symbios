@@ -51,6 +51,34 @@ describe("browser-paced World Lab", () => {
     }
   });
 
+  it("distinguishes same-tick probes from advances and handles a second click before the first reply", () => {
+    const { lab, requests, receive } = setup();
+    lab.pump(0);
+    lab.pause();
+    const opening = lab.frame!;
+    const replacement = LabFrameFixtures.unknown!;
+    if (replacement.probe.status !== "unknown") throw Error("fixture");
+    lab.probe(replacement.probe.support);
+    expect(lab.probing).toBe(true);
+    expect(lab.frame).toBeUndefined();
+    lab.probe(LabStartFixtures.plot!.defaultSupport);
+    receive({ ...replacement, tick: 0, epoch: opening.epoch });
+    lab.pump(1);
+    expect(lab.probing).toBe(true);
+    expect(lab.frame).toBeUndefined();
+    lab.advance(1, true);
+    expect(requests).toHaveLength(2);
+    receive(opening);
+    lab.pump(2);
+    expect(lab.probing).toBe(false);
+    expect(lab.frame).toEqual(opening);
+    lab.step();
+    expect(lab.probing).toBe(false);
+    lab.stop("Disconnected");
+    expect(lab.frame).toBeUndefined();
+    expect(lab.probing).toBe(false);
+  });
+
   it("keeps fractional time across frames at 1× without catching up after a pause", () => {
     const { lab, snapshot } = setup();
     lab.speed = 1;

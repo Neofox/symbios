@@ -206,6 +206,7 @@ async function main(): Promise<void> {
     }, "");
   };
   let comparison: ReturnType<typeof mountComparison> | undefined;
+  let switchStarted: number | undefined;
   let founders = new Set(start?.blocks.plants.map(p => p.ownerId));
   if (lab) {
     let run = lab;
@@ -265,7 +266,7 @@ async function main(): Promise<void> {
         run = lab = session.transport;
         founders = new Set(start.blocks.plants.map(p => p.ownerId));
         target.max = String(run.end);
-        refresh();
+        switchStarted = performance.now();
       });
     } else if (import.meta.env.DEV && start?.runDigest && (start.capabilities?.includes("vegetation") ||
         (!start.runs && !start.capabilities && start.experiment.caseId !== "workshop"))) {
@@ -437,14 +438,24 @@ async function main(): Promise<void> {
       if (driver.info.phase === "fatal" || state === "fatal" || state === "stale" || state === "resyncing" || scene.error) {
         lab.stop(scene.error ?? (driver.info.phase === "fatal" ? driver.info.detail : sync.status.detail));
       }
-      scene.showFields(lab.frame);
-      comparison?.update(now);
+      // Keep the canvas, HUD and active run label together during a hot switch.
+      // Slow loads fall back to the normal progressive viewer. Errors and seeks
+      // always take precedence over completing the switch.
+      if (switchStarted !== undefined && now - switchStarted < 1000 && !lab.error && lab.frame &&
+          lab.destination === undefined && !scene.prepareLabSwitch(lab)) {
+        requestAnimationFrame(loop);
+        return;
+      }
+      switchStarted = undefined;
+      if (comparison) comparison.update(now);
+      else scene.showFields(lab.probing ? scene.fieldFrame : lab.frame);
       if (!framedSample && start && scene.fieldFrame) {
         const { probe, tiles } = scene.fieldFrame;
         scene.rig.go(sampleView(start, tiles, probe.status === "ok" ? probe.sample.support : probe.support), true);
         framedSample = true;
       }
-      lab.advance(now, scene.ready && state === "live" && !document.hidden && scene.fieldFrame === lab.frame);
+      lab.advance(now, scene.ready && state === "live" && !document.hidden &&
+        (scene.fieldFrame === lab.frame || lab.probing));
     }
     scene.frame(now, lab ? (!lab.error && (lab.playing || !!lab.destination) ? "playing" : "paused") : undefined);
     if (now - statusTimer > 250 || (lab && scene.fieldFrame !== hudFrame)) {

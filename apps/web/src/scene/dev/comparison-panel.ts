@@ -86,7 +86,7 @@ function mapControls(root: HTMLElement, scene: IslandScene, start: LabStart) {
   map.append(picker, mode, height, scale, legend, status);
   root.append(map);
   apply();
-  return { apply, refresh() {
+  return { refresh() {
     if (status.textContent !== scene.labLayerStatus) status.textContent = scene.labLayerStatus;
   } };
 }
@@ -361,8 +361,10 @@ export function mountComparison(root: HTMLElement, scene: IslandScene, initial: 
     if (!next?.session || next === active || buttons[index]!.disabled) return;
     const previous = active.session!;
     const { start, transport } = next.session;
-    const tick = scene.fieldFrame?.tick;
-    if (tick === undefined || next.frame?.tick !== tick) return;
+    const current = scene.fieldFrame;
+    if (!current || next.frame?.tick !== current.tick || previous.transport.probing || transport.probing ||
+        !sameSupport(supportOf(next.frame), supportOf(current))) return;
+    const tick = current.tick;
     const playing = previous.transport.playing;
     previous.transport.pause();
     transport.speed = previous.transport.speed;
@@ -374,12 +376,9 @@ export function mountComparison(root: HTMLElement, scene: IslandScene, initial: 
       location.reload();
       return;
     }
-    scene.setLabLayer(undefined);
-    scene.showFields(undefined);
     scene.attach(next.session.driver, next.session.sync);
     active = next;
     activate(next.session);
-    map?.apply();
     refresh();
   }
 
@@ -504,18 +503,36 @@ export function mountComparison(root: HTMLElement, scene: IslandScene, initial: 
   }
 
   rebuild();
+  let probeStarted: number | undefined;
   let previousTick = -1;
   let previousBed: BlockPos | undefined;
   let previousFrames: (LabFrame | undefined)[] = [];
   return {
     update(now: number) {
       const run = active.session!.transport;
-      const tick = run.destination ?? (run.playing ? scene.fieldFrame?.tick : undefined) ?? run.requestedTick;
+      const frame = run.probing ? scene.fieldFrame : run.frame;
+      const tick = run.destination ?? (run.playing ? frame?.tick : undefined) ?? run.requestedTick;
       const bed = run.resumeState().support;
       const peer = sides.find(r => r !== active);
       peer?.follow(now, tick, bed);
       scene.updateLabLayer(run);
       map?.refresh();
+      // Present the marker, coordinates and both readings together, including
+      // when a rapid second click goes back to the already displayed block.
+      const pending = previousTick === tick && scene.fieldFrame?.tick === tick && !run.playing &&
+        run.destination === undefined && sides.some(s => s.session?.transport.probing) &&
+        !sides.some(s => s.failed || s.session?.transport.error);
+      scene.showFields(pending ? scene.fieldFrame : frame);
+      if (pending && scene.fieldFrame) {
+        probeStarted ??= now;
+        if (now - probeStarted > 150) {
+          const message = "Reading block (" + coords(bed) + ")…";
+          if (status.textContent !== message) status.textContent = message;
+          dirty = true;
+        }
+        return;
+      }
+      probeStarted = undefined;
       for (const s of sides) {
         if (!s.pending || !run.playing) s.load(Math.min(s.info.durationTicks, tick), refresh);
         const sample = s.history.samples.find(row => row.tick === tick);

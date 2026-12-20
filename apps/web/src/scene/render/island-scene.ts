@@ -279,6 +279,21 @@ export class IslandScene {
   get labLayerStatus(): string { return this.#fields?.layerStatus ?? ""; }
   updateLabLayer(run: LabTransport): void { this.#layerRun = run; }
 
+  #processTerrain(): void {
+    if (this.#readiness.terrainFrame(this.#terrain, this.ground !== undefined, TERRAIN_BUDGETS)) this.#shadows.invalidate();
+  }
+
+  /** Prepare the replacement off screen. Leave the previous canvas untouched
+   * until the new terrain, field readings and visible map can be drawn together. */
+  prepareLabSwitch(run: LabTransport): boolean {
+    this.#processTerrain();
+    this.showFields(run.frame);
+    if (!this.#fieldFrame) return false;
+    if (run.playing) return true;
+    this.#fields!.updateLayer(run, this.rig.active);
+    return this.#fields!.layerReady;
+  }
+
   showFields(frame: LabFrame | undefined): void {
     if (!this.#fields) return;
     const sync = this.sync?.status, d = this.driver;
@@ -582,9 +597,8 @@ export class IslandScene {
     const sightline = this.#sightline.update(cam, sightlineFocus(this.rig.cur, followed?.position, this.#focus));
     this.entities.updateOcclusion(sightline, dt, this.autoCutaway);
     this.water?.sky.position.copy(cam.position);
-    const terrain = this.#terrain;
-    if (this.#readiness.terrainFrame(terrain, this.ground !== undefined, TERRAIN_BUDGETS)) this.#shadows.invalidate();
-    terrain?.update(cam, this.renderer.domElement.height);
+    this.#processTerrain();
+    this.#terrain?.update(cam, this.renderer.domElement.height);
     this.props?.update(cam, this.renderer.domElement.height, sightline, dt);
     this.vegetation?.update(cam, this.renderer.domElement.height, sightline, dt);
     this.#shadows.vegetation(this.vegetation?.shadowRevision);

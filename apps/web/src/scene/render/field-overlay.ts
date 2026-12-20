@@ -6,7 +6,7 @@ import {
 import type { LabTransport, LayerArea } from "../stream/lab.ts";
 import type { CameraView } from "./camera.ts";
 
-type LayerSource = Pick<LabTransport, "frame" | "busy" | "playing" | "destination" | "layerPending" |
+type LayerSource = Pick<LabTransport, "frame" | "busy" | "probing" | "playing" | "destination" | "layerPending" |
   "requestLayer" | "cancelLayer" | "takeLayer">;
 
 export const MISSING_LAYER_COLORS = { noSoil: "#7b718a", unknown: "#3b4656", outside: "#161d27" };
@@ -77,6 +77,12 @@ export function sampleView(start: LabStart, tiles: readonly LabSurface[] = [], b
     pitch: Math.min(1.51, Math.max(0.85, Math.atan2(rise, 0.45))), yaw: 0.46, perspective: false };
 }
 
+// Map pages describe the snapshot independently of the selected support.
+// updateLayer checks the run itself before reusing any pages.
+function sameSnapshot(a: LabFrame | undefined, b: LabFrame): boolean {
+  return a?.bundleId === b.bundleId && a.epoch === b.epoch && a.tick === b.tick && a.eventCursor === b.eventCursor;
+}
+
 /** Keep the fast local shading independent of the optional recording layer. */
 export class FieldOverlay {
   readonly group = new Group();
@@ -118,7 +124,7 @@ export class FieldOverlay {
   }
 
   apply(frame: LabFrame): void {
-    if (this.#frame !== frame) this.#clearLayer();
+    if (!sameSnapshot(this.#frame, frame)) this.#clearLayer();
     this.#frame = frame;
     let count = 0;
     const mlPerMm = 1000 * this.#volume.blockMeters ** 2;
@@ -171,10 +177,15 @@ export class FieldOverlay {
     this.layerStatus = layer ? "Waiting for layer" : "";
   }
 
+  get layerReady(): boolean {
+    return !this.#layer || (this.#extent !== undefined && this.#next === this.#pages.length);
+  }
+
   updateLayer(run: LayerSource, camera: Camera): void {
     if (!this.#layer) return;
     if (this.#source && this.#source !== run) this.#clearLayer();
-    if (!this.#frame || run.frame !== this.#frame || run.playing || run.busy || run.destination !== undefined) {
+    if (run.probing && !run.playing && run.destination === undefined) return;
+    if (!this.#frame || !sameSnapshot(run.frame, this.#frame) || run.playing || run.busy || run.destination !== undefined) {
       if (this.#source) this.#clearLayer();
       this.layerStatus = run.playing ? "Pause to inspect this layer" : "Waiting for the verified frame";
       return;

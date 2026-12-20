@@ -62,9 +62,72 @@ const mapped = () => page.waitForFunction(() => {
   const counts = label.match(/(\d+) \/ (\d+) columns/);
   return counts && Number(counts[1]) > 0 && counts[1] === counts[2];
 });
+// Inspect every submitted draw. A screenshot taken after settling misses
+// one-frame gaps in the shading, the comparison table or the paged layer.
+async function watchDraws(mapped: boolean) {
+  const finish = await page.evaluateHandle(mapped => {
+    const { scene } = window.symbios!;
+    const panel = document.querySelector<HTMLElement>("#lab-comparison")!;
+    const renderer = scene.renderer, render = renderer.render;
+    const failures = new Set<string>();
+    let draws = 0;
+    renderer.render = (world, camera) => {
+      draws++;
+      const probe = scene.fieldFrame?.probe;
+      if (!probe) failures.add("missing fields");
+      else {
+        const p = probe.status === "ok" ? probe.sample.support : probe.support;
+        if (panel.querySelector(".lab-subject span")?.textContent !== `(${p.x}, ${p.y}, ${p.z})`)
+          failures.add("marker and comparison disagree");
+      }
+      if (panel.dataset.ready !== "true") failures.add("missing comparison");
+      if (mapped) {
+        const counts = scene.labLayerStatus.match(/(\d+) \/ (\d+) columns/);
+        if (!counts || counts[1] !== counts[2]) failures.add("partial layer: " + scene.labLayerStatus);
+      }
+      render.call(renderer, world, camera);
+    };
+    return () => {
+      renderer.render = render;
+      return { draws, failures: [...failures] };
+    };
+  }, mapped);
+  return async () => {
+    const result = await finish.evaluate(stop => stop());
+    await finish.dispose();
+    assert(result.draws > 0);
+    assert.deepEqual(result.failures, []);
+  };
+}
+
+async function pick(x: number, y: number) {
+  const selector = "#lab-comparison .lab-subject span";
+  const before = await page.locator(selector).textContent();
+  await page.mouse.click(x, y);
+  await page.waitForFunction(({ selector, before }) => document.querySelector(selector)?.textContent !== before,
+    { selector, before });
+  await ready(0, "A");
+}
+
 try {
   await page.goto(url);
   await ready(0, "A");
+  const layer = page.getByLabel("Map layer");
+  for (const mappedView of [false, true]) {
+    if (mappedView) {
+      await layer.selectOption("moisture");
+      await mapped();
+    }
+    const finish = await watchDraws(mappedView);
+    await pick(650, 520);
+    await pick(742, 382);
+    for (const side of ["B", "A"]) {
+      await panel.locator(`button[data-side="${side}"]`).click();
+      await ready(0, side);
+    }
+    await finish();
+  }
+  await layer.selectOption("");
   await page.getByLabel("Recorded site").selectOption("plant");
   for (const tick of [20, 21, 25]) {
     await seek(tick);
@@ -76,7 +139,6 @@ try {
   await seek(72000);
   await check(72000);
   await capture("end");
-  const layer = page.getByLabel("Map layer");
   for (const key of LabLayerValues) {
     await layer.selectOption(key);
     await mapped();
@@ -87,6 +149,7 @@ try {
   await page.getByLabel("Support height").fill("3");
   await page.getByLabel("Support height").press("Enter");
   await mapped();
+  const finish = await watchDraws(true);
   for (const side of ["B", "A"]) {
     await panel.locator(`button[data-side="${side}"]`).click();
     await ready(72000, side);
@@ -94,6 +157,7 @@ try {
     await check(72000);
     await capture("moisture-" + side);
   }
+  await finish();
   await jump.click();
   await ready(25, "A");
   await check(25);

@@ -51,6 +51,11 @@ export class LabTransport implements StreamTransport {
   }
 
   get busy(): boolean { return this.#session.busy; }
+  /** A new support is queued or in flight for the same verified snapshot.
+   * Keep its old presentation intact, but never return it as the new probe. */
+  get probing(): boolean {
+    return !!this.#session.frame && this.#lastRequested === this.#session.tick && (this.busy || !this.frame);
+  }
   get layerPending(): boolean { return this.#session.layerPending; }
   takeLayer() { return this.#session.takeLayer(); }
   cancelLayer(): void { this.#session.cancelLayer(); }

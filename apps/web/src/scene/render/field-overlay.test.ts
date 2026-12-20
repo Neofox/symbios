@@ -135,7 +135,7 @@ function pagedOverlay(size = 16) {
   const requests: LabLayerRequest[] = [];
   let page: LabLayerPage | undefined;
   const run = {
-    frame, busy: false, playing: false, destination: undefined,
+    frame, busy: false, probing: false, playing: false, destination: undefined,
     layerPending: false,
     cancelLayer() { page = undefined; this.layerPending = false; },
     requestLayer(area: LayerArea) {
@@ -184,6 +184,37 @@ it("repaints on the same paused frame, invalidates the old height, and restores 
   overlay.setLayer(undefined);
   expect(overlay.layerTiles?.visible ?? false).toBe(false);
   expect(overlay.tiles.visible).toBe(true);
+  overlay.dispose();
+});
+
+it("keeps paused map pages through a probe, then drops them on a changed snapshot or run", () => {
+  const { overlay, update, run, answer, requests, rig } = pagedOverlay();
+  overlay.setLayer("moisture");
+  update();
+  answer();
+  update();
+  const mesh = overlay.layerTiles;
+  expect(mesh?.count).toBe(256);
+  run.busy = run.probing = true;
+  update();
+  expect(overlay.layerTiles).toBe(mesh);
+  run.busy = run.probing = false;
+  run.frame = { ...frame, probe: LabFrameFixtures.unknown!.probe };
+  overlay.apply(run.frame);
+  update();
+  expect(overlay.layerTiles).toBe(mesh);
+  expect(requests).toHaveLength(1);
+  for (const change of [{ tick: frame.tick + 1 }, { eventCursor: frame.eventCursor + 1 }, { epoch: "ep_next" }]) {
+    run.frame = { ...run.frame, ...change };
+    overlay.apply(run.frame);
+    update();
+    expect(overlay.layerTiles).toBeUndefined();
+    answer();
+    update();
+    expect(overlay.layerTiles?.count).toBe(256);
+  }
+  overlay.updateLayer({ ...run }, rig.active);
+  expect(overlay.layerTiles).toBeUndefined();
   overlay.dispose();
 });
 
