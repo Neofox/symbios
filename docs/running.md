@@ -140,6 +140,17 @@ done
 
 Keep the checkpoint files compressed. For seasons and island, also set aside any previous verifier output in the scratch copy before rerunning that verifier. Standalone recording commands retain their native table formats.
 
+### Share identical checkpoints on a Mac
+
+Once a full suite finishes, macOS can share the storage of identical checkpoints across the native verifier, viewer and repeats. Use a quiet suite directory on a filesystem that supports `clonefile`, such as APFS. The optional [helper](superpowers/evidence/2026-12-20-w7/share-checkpoints.py) requires Python 3.11 or later and the repository's Node setup. It checks the report against the dry run and the file digests before and after sharing. Each replacement is a byte-verified copy-on-write clone. Editing a copy leaves its sibling unchanged. `du` can still count each shared file at full size.
+
+```sh
+"$lab" suite -profile full -dry-run > "$out/full-matrix.txt" 2>&1
+mise exec -- python3 -B docs/superpowers/evidence/2026-12-20-w7/share-checkpoints.py "$out/full" "$out/full-matrix.txt"
+```
+
+To check the files on any platform without changing them, use `mise exec -- node docs/superpowers/evidence/2026-12-20-w7/check-storage.mjs "$out/full" "$out/full-matrix.txt"`.
+
 ### Other private experiments
 
 To repeat the [crop walk](superpowers/evidence/2026-12-15-pre-w6/walk.md) from the repository root, run the headless trial. It checks each harvest against the plant’s stock and repeats the end of the walk from a save made during the first gather. Look for `resume=true checkpoint=610` and `verified end=2900 cursor=43`.

@@ -3,14 +3,14 @@
 // not replace the scientific verifiers or change their judgments.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { createReadStream, existsSync, readFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { createReadStream, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, join, relative } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { createGunzip } from "node:zlib";
 import { parse } from "../../../../packages/contracts/src/index.ts";
 
-const [root, matrix] = process.argv.slice(2);
-assert(root && matrix, "Use check-storage.mjs SUITE_DIR DRY_RUN_TXT");
+const [root, matrix, checkpointList] = process.argv.slice(2);
+assert(root && matrix, "Use check-storage.mjs SUITE_DIR DRY_RUN_TXT [NEW_CHECKPOINT_LIST]");
 const read = (type, path) => parse(type, JSON.parse(readFileSync(path, "utf8")));
 const suite = read("LabSuite", join(root, "suite.json"));
 const lines = readFileSync(matrix, "utf8").trimEnd().split("\n");
@@ -23,6 +23,7 @@ if (!suite.partial) {
 const totals = { recordings: 0, files: 0, hashedBytes: 0, compressedTables: 0, rawTableBytes: 0, tableBytes: 0 };
 const seen = new Set();
 const matrices = new Map();
+const checkpoints = new Set();
 
 async function measureTable(input, hash, packed) {
   // W7 indexes hash stored bytes. Native vegetation hashes original bytes.
@@ -51,6 +52,9 @@ async function verify(dir, entry, packed = false) {
     for await (const chunk of input) hash.update(chunk);
   }
   assert.equal(hash.digest("hex"), entry.fileDigest ?? entry.digest, path);
+  if (entry.fileDigest && /^checkpoint-[0-9]{12}\.gz$/.test(entry.file)) {
+    checkpoints.add(relative(root, path));
+  }
   totals.hashedBytes += input.bytesRead;
   totals.files++;
 }
@@ -108,5 +112,8 @@ for (const [i, row] of suite.rows.entries()) {
   assert.deepEqual(read("LabCheckpointIndex", join(dir, "checkpoints.json")), v.checkpointIndex);
   for (const entry of v.files) await verify(dir, entry, entry.file === "samples.jsonl" || entry.file.endsWith(".csv"));
   for (const entry of v.checkpointIndex.checkpoints) await verify(dir, entry);
+}
+if (checkpointList) {
+  writeFileSync(checkpointList, [...checkpoints].join("\n"), { flag: "wx", mode: 0o600 });
 }
 console.log({ rows: suite.rows.length, partial: suite.partial, ...totals });
