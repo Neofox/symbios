@@ -215,16 +215,26 @@ export class PoseInterpolator {
    * renderer blends from where the entity was drawn to where it now is.
    */
   onSnapshot(s: WorldSnapshot, wallMillis: number): void {
+    this.#replace(s.simMillis, s.entities, wallMillis);
+  }
+
+  /** A comparison driver can already hold a snapshot. Never blend two timelines. */
+  switchLab(simMillis: number, entities: Iterable<Entity>, wallMillis: number): void {
+    this.visuals.clear();
+    this.#replace(simMillis, entities, wallMillis);
+  }
+
+  #replace(simMillis: number, entities: Iterable<Entity>, wallMillis: number): void {
     this.clock.reset();
-    this.clock.observe(s.simMillis, wallMillis);
+    this.clock.observe(simMillis, wallMillis);
     this.tracks.clear();
     const ids = new Set<string>();
-    for (const e of s.entities) {
+    for (const e of entities) {
       ids.add(e.id);
-      this.#track(e.id).push(sampleFromEntity(e, s.simMillis, 0));
+      this.#track(e.id).push(sampleFromEntity(e, simMillis, 0));
     }
     for (const id of [...this.visuals.keys()]) if (!ids.has(id)) this.visuals.delete(id);
-    this.#renderTime = s.simMillis;
+    this.#renderTime = simMillis;
   }
 
   onDelta(d: EntityDelta, wallMillis: number): void {

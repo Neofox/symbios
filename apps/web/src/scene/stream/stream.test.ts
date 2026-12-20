@@ -262,3 +262,17 @@ it("samples tools with activities through pose-only updates, tool changes, stops
   interp.onSnapshot({ ...base, tick: 16, simMillis: 1600, entities: [spade] }, 1600);
   expect(sampled(1600)).toEqual(["cmd_dig0spade", 0.2, "tool.spade"]);
 });
+
+it("replaces a paused lab pose immediately on attachment to an already running driver", () => {
+  const first = streamFixtures["island-walk"]!.find(m => m.type === "snapshot")!.snapshot;
+  const pose = new PoseInterpolator();
+  pose.onSnapshot(first, 0);
+  pose.update(0, FRAME);
+  const entity = structuredClone(first.entities.find(e => e.id === CREATURE)!);
+  entity.transform.position.x += 1;
+  pose.switchLab(100, [entity], 50);
+  pose.update(50, FRAME);
+  expect(pose.visuals.get(CREATURE)?.x).toBe(entity.transform.position.x);
+  expect(pose.visuals.size).toBe(1);
+  expect(pose.renderTime).toBe(100);
+});

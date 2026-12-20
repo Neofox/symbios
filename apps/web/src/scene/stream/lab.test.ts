@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LabFrameFixtures, LabStartFixtures, streamFixtures } from "@symbios/contracts/fixtures";
+import { LabFrameFixtures, LabLayerPageFixtures, LabStartFixtures, streamFixtures } from "@symbios/contracts/fixtures";
 import type { WebSocketLike } from "./ws.ts";
 import { LabTransport } from "./lab.ts";
 
@@ -171,4 +171,61 @@ describe("browser-paced World Lab", () => {
     lab.pump(66000);
     expect(lab.error).toMatch(/timed out/);
   });
+});
+
+it("keeps paused pages out of the probe and ignores late replies on a replaced checkpoint socket", () => {
+  const dry = LabLayerPageFixtures.dry!;
+  const start = LabStartFixtures.plot!;
+  const runDigest = dry.request.runDigest, inputDigest = "b".repeat(64);
+  const requests: string[] = [];
+  const open = (): WebSocketLike => ({
+    readyState: 1, onopen: null, onmessage: null, onclose: null, onerror: null,
+    send(value) { requests.push(value); }, close() {},
+  });
+  const first = open(), second = open();
+  const lab = new LabTransport(first, {
+    ...start, runDigest, inputDigest, capabilities: ["layers"],
+    checkpoints: [0, 6000].map(tick => ({ tick, file: "lab", fileDigest: runDigest, eventCursor: 1, hash: runDigest,
+      runDigest, inputDigest })),
+  });
+  lab.reopen = () => second;
+  const frame = LabFrameFixtures["dry-bank"]!, stream = streamFixtures["island-walk"]!;
+  const worldId = start.manifest.worldId;
+  const send = (socket: WebSocketLike, value: unknown) => socket.onmessage!({ data: JSON.stringify(value) });
+  const visit = (socket: WebSocketLike, epoch: string, tick: number) => {
+    send(socket, { ...stream.find(m => m.type === "hello"), epoch, worldId });
+    send(socket, { ...start.blocks, epoch, eventCursor: 1 });
+    send(socket, { ...frame, tick, epoch, vegetation: { support: start.defaultSupport, ownerId: frame.plants[0]!.ownerId,
+      cohorts: [], litterMass: 0, litterNutrients: 0 } });
+    send(socket, { type: "snapshot", snapshot: { ...stream.find(m => m.type === "snapshot")!.snapshot, epoch, worldId,
+      tick, simMillis: tick * 100, revision: tick + 1, eventCursor: 1, blocks: { revision: 0, fingerprint: start.blocks.fingerprint } } });
+    lab.pump(tick);
+    lab.advance(tick, true);
+    lab.requestLayer({ layer: "depth", generation: 1, width: 1, depth: 1, x: 5, y: 1, z: 7 });
+    return JSON.parse(requests.at(-1)!).layer;
+  };
+  const old = visit(first, "ep_00000001", 0);
+  expect(old.tick).toBe(0);
+  lab.seek(6000);
+  const current = visit(second, "ep_00000002", 6000);
+  expect(current.tick).toBe(6000);
+  send(first, { ...dry, request: old });
+  send(second, { ...dry, request: old });
+  expect(lab.takeLayer()).toBeUndefined();
+  expect(lab.layerPending).toBe(true);
+  send(second, { ...dry, request: current });
+  expect(lab.takeLayer()?.request).toEqual(current);
+  expect(lab.frame?.tick).toBe(6000);
+  expect(lab.pump(6001)).toEqual([]);
+  lab.seek(0);
+  const opening = visit(second, "ep_00000003", 0);
+  lab.step();
+  expect(lab.destination).toBe(1);
+  lab.advance(6002, true);
+  expect(JSON.parse(requests.at(-1)!).layer).toEqual(opening);
+  send(second, { ...dry, request: opening });
+  expect(lab.takeLayer()).toBeUndefined();
+  lab.advance(6003, true);
+  expect(JSON.parse(requests.at(-1)!)).toEqual({ targetTick: 1 });
+  expect(lab.error).toBeUndefined();
 });

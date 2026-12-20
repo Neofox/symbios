@@ -1,9 +1,11 @@
-import { parse, type BlockPos, type LabStart, type StreamMessage } from "@symbios/contracts";
+import { parse, type BlockPos, type LabLayerRequest, type LabStart, type StreamMessage } from "@symbios/contracts";
 import { blocksChangedOf } from "../blocks/events.ts";
 import { BlockSync } from "../blocks/sync.ts";
 import { StreamDriver, type StreamTransport } from "./driver.ts";
 import { FieldSession, MAX_BATCH_TICKS, sameSupport, type LabResume } from "./field-session.ts";
 import type { WebSocketLike } from "./ws.ts";
+
+export type LayerArea = Omit<LabLayerRequest, "runDigest" | "epoch" | "tick" | "eventCursor">;
 
 export class LabTransport implements StreamTransport {
   #socket: WebSocketLike;
@@ -49,6 +51,21 @@ export class LabTransport implements StreamTransport {
   }
 
   get busy(): boolean { return this.#session.busy; }
+  get layerPending(): boolean { return this.#session.layerPending; }
+  takeLayer() { return this.#session.takeLayer(); }
+  cancelLayer(): void { this.#session.cancelLayer(); }
+
+  requestLayer(area: LayerArea): void {
+    const frame = this.frame;
+    if (!frame || this.busy || this.error || this.playing || this.layerPending || this.destination !== undefined ||
+      this.#socket.readyState !== 1 || !this.#start.capabilities?.includes("layers")) return;
+    const { epoch, tick, eventCursor } = frame;
+    const request = parse("LabRequest", { targetTick: tick, layer: {
+      ...area, runDigest: this.#start.runDigest, epoch, tick, eventCursor,
+    } });
+    this.#session.request(request);
+    this.#socket.send(JSON.stringify(request));
+  }
   get frame() {
     const frame = this.#session.frame;
     if (!frame) return undefined;
@@ -63,7 +80,7 @@ export class LabTransport implements StreamTransport {
 
   pump(now: number): StreamMessage[] {
     const messages = this.#session.drain();
-    if (!this.busy) this.#waitingSince = undefined;
+    if (!this.busy && !this.layerPending) this.#waitingSince = undefined;
     else {
       this.#waitingSince ??= now;
       if (now - this.#waitingSince > 15000) this.stop("Lab request timed out. Reconnect to replay.");
@@ -72,7 +89,7 @@ export class LabTransport implements StreamTransport {
   }
 
   advance(now: number, ready: boolean): void {
-    if (!ready || this.error || this.busy) {
+    if (!ready || this.error || this.busy || this.layerPending) {
       this.#last = undefined;
       return;
     }
@@ -108,12 +125,16 @@ export class LabTransport implements StreamTransport {
 
   probe(bed: BlockPos): void {
     this.#selected = parse("BlockPos", bed);
-    if (!this.error && !this.busy && !sameSupport(this.#selected, this.#session.support)) this.#request(this.#session.tick);
+    if (!this.error && !this.busy && !sameSupport(this.#selected, this.#session.support)) {
+      if (this.layerPending) this.cancelLayer();
+      else this.#request(this.#session.tick);
+    }
   }
 
   seek(tick: number): void {
     parse("Tick", tick);
     if (tick > this.end) throw Error("Outside recorded run");
+    this.cancelLayer();
     this.pause();
     this.#destination = tick;
     if (this.reopen && this.#start.runDigest && (tick < this.#lastRequested || tick > this.#lastRequested + MAX_BATCH_TICKS)) {
@@ -137,11 +158,15 @@ export class LabTransport implements StreamTransport {
 
   step(): void {
     this.pause();
-    if (!this.busy && !this.error && this.#session.tick < this.end) this.#request(this.#session.tick + 1);
+    if (!this.busy && !this.error && this.#session.tick < this.end) {
+      if (this.layerPending) this.seek(this.#session.tick + 1);
+      else this.#request(this.#session.tick + 1);
+    }
   }
 
   #request(targetTick: number): void {
     if (this.#socket.readyState !== 1) return;
+    this.cancelLayer();
     const support = this.#selected;
     const request = parse("LabRequest", sameSupport(support, this.#session.support) ? { targetTick } : { targetTick, support });
     this.#session.request(request);

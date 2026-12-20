@@ -1,4 +1,4 @@
-import { parse, type AssetManifest, type BlockPos, type LabFrame, type WorldManifest } from "@symbios/contracts";
+import { parse, type AssetManifest, type BlockPos, type LabFrame, type LabLayer, type WorldManifest } from "@symbios/contracts";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import {
   AmbientLight,
@@ -23,6 +23,7 @@ import { Ground } from "../blocks/ground.ts";
 import { compileLooks } from "../blocks/mesher.ts";
 import type { BlockPublication, BlockSync } from "../blocks/sync.ts";
 import type { StreamDriver } from "../stream/driver.ts";
+import type { LabTransport } from "../stream/lab.ts";
 import { PoseInterpolator } from "../stream/interpolation.ts";
 import { AssetLibrary } from "./assets.ts";
 import { validateBlockAssets } from "./block-assets.ts";
@@ -123,6 +124,7 @@ export class IslandScene {
   world: WorldManifest;
   #fields: FieldOverlay | undefined;
   #fieldFrame: LabFrame | undefined;
+  #layerRun: LabTransport | undefined;
   #catalog: AssetManifest | undefined;
   #detachStream: (() => void) | undefined;
   #detachSync: (() => void) | undefined;
@@ -273,6 +275,10 @@ export class IslandScene {
   /** Private samples may be drawn only against the accepted snapshot and its drawn block edits. */
   get fieldFrame(): LabFrame | undefined { return this.#fieldFrame; }
 
+  setLabLayer(layer: LabLayer | undefined, y?: number): void { this.#fields?.setLayer(layer, y); }
+  get labLayerStatus(): string { return this.#fields?.layerStatus ?? ""; }
+  updateLabLayer(run: LabTransport): void { this.#layerRun = run; }
+
   showFields(frame: LabFrame | undefined): void {
     if (!this.#fields) return;
     const sync = this.sync?.status, d = this.driver;
@@ -299,6 +305,11 @@ export class IslandScene {
     if (this.driver === driver && this.sync === sync) return;
     if (this.#catalog === undefined) throw new Error("IslandScene: init before attach");
     for (const id of this.interp.visuals.keys()) this.entities.creature(id)?.resetWaterContact();
+    if (this.driver && this.#fields) {
+      this.#layerRun = undefined;
+      this.showFields(undefined);
+      this.interp.switchLab(driver.store.simMillis, driver.store.entities.values(), performance.now());
+    }
     this.#shadows.invalidate();
     this.#detachStream?.();
     this.#detachSync?.();
@@ -509,7 +520,7 @@ export class IslandScene {
       if (clock) this.timeOfDay = approachCyclic(this.timeOfDay, clock.timeOfDay, 2.5, dt);
       if (env) this.daylight += (env.daylight - this.daylight) * (1 - Math.exp(-dt * 2));
     }
-    this.interp.update(now, dtMs);
+    this.interp.update(now, lab === "paused" ? 0 : dtMs);
     const effectsDt = lab === "paused" ? 0 : dt;
     sceneUniforms.uTime.value += effectsDt;
 
@@ -565,6 +576,8 @@ export class IslandScene {
     (this.scene.fog as FogExp2).density = this.rig.cur.perspective ? FOG_DENSITY : 0;
     const cam = this.rig.active;
     cam.updateMatrixWorld();
+    // Match page extents to this frame's eased camera, including while paused.
+    if (lab && this.#layerRun) this.#fields?.updateLayer(this.#layerRun, cam);
     const followed = this.rig.follow && this.entities.object(this.rig.follow.id);
     const sightline = this.#sightline.update(cam, sightlineFocus(this.rig.cur, followed?.position, this.#focus));
     this.entities.updateOcclusion(sightline, dt, this.autoCutaway);
@@ -678,6 +691,7 @@ export class IslandScene {
   pickSupport(x: number, y: number): BlockPos | undefined {
     if (!this.#fields || !this.ready || !this.#terrain || this.#terrain.busy) return undefined;
     this.#setPickRay(x, y);
+    if (this.#fields.sliceY !== undefined) return this.#fields.sliceSupport(this.#ray.ray);
     const hit = this.#ray.intersectObjects(this.#terrain.group.children.filter(mesh => mesh.visible), false)[0];
     const owner = this.vegetation?.pick(this.#ray, hit?.distance);
     if (owner) return this.ground?.store.plant(owner)?.support;

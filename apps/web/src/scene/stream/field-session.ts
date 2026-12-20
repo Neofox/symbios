@@ -1,6 +1,6 @@
 import {
-  CURRENT_PROTOCOL_VERSION, parse, validate, type BlockPos, type BlockWorld, type LabExperiment, type LabFrame,
-  type LabRequest, type LabStart, type StreamMessage,
+  CURRENT_PROTOCOL_VERSION, parse, validate, type BlockExtent, type BlockPos, type BlockWorld, type LabExperiment, type LabFrame,
+  type LabLayerPage, type LabLayerRequest, type LabRequest, type LabStart, type StreamMessage,
 } from "@symbios/contracts";
 import { DEFAULT_BLOCKS_TIMEOUT_MILLIS } from "../../observer.ts";
 import { PlantBatch } from "../blocks/plant-batch.ts";
@@ -15,14 +15,25 @@ export function sameSupport(a: BlockPos, b: BlockPos): boolean {
   return a.x === b.x && a.y === b.y && a.z === b.z;
 }
 
-export async function loadLabStart(timeoutMillis = DEFAULT_BLOCKS_TIMEOUT_MILLIS): Promise<LabStart> {
+export async function loadLabStart(runDigest?: string, timeoutMillis = DEFAULT_BLOCKS_TIMEOUT_MILLIS): Promise<LabStart> {
   // LabStart includes the opening block export, before the socket watchdog runs.
-  const response = await fetch("/v1/lab/start", { cache: "no-store", signal: AbortSignal.timeout(timeoutMillis) });
+  const query = runDigest === undefined ? "" : `?runDigest=${parse("LabDigest", runDigest)}`;
+  const response = await fetch("/v1/lab/start" + query, { cache: "no-store", signal: AbortSignal.timeout(timeoutMillis) });
   if (!response.ok) throw Error(`Lab start returned HTTP ${response.status}`);
   const start = parse("LabStart", await response.json());
   const { manifest, blocks, assetManifest, defaultSupport } = start;
   if (start.protocolVersion !== CURRENT_PROTOCOL_VERSION || manifest.protocolVersion !== CURRENT_PROTOCOL_VERSION)
     throw Error("Incompatible lab protocol version");
+  const runs = start.runs, capabilities = start.capabilities ?? [];
+  if (runs || runDigest || capabilities.some(c => c !== "vegetation")) {
+    const selected = runDigest ? runs?.find(run => run.runDigest === runDigest) : runs?.[0];
+    if (!runs || !selected || selected.runDigest !== start.runDigest ||
+      selected.key.caseId !== start.experiment.caseId || selected.key.arm !== start.experiment.arm ||
+      selected.durationTicks !== start.checkpoints?.at(-1)?.tick ||
+      (runs.length === 2) !== capabilities.includes("comparison") ||
+      new Set(runs.map(r => r.runDigest)).size !== runs.length)
+      throw Error("Invalid lab run selection");
+  }
   if (blocks.eventCursor !== 0 || blocks.epoch !== undefined) throw Error("Expected an initial lab export");
   if (assetManifest.paletteId !== islandPalette.id) throw Error(`Unsupported asset palette ${assetManifest.paletteId}`);
   validateBlockAssets(blocks, manifest, assetManifest);
@@ -36,6 +47,31 @@ export async function loadLabStart(timeoutMillis = DEFAULT_BLOCKS_TIMEOUT_MILLIS
       throw Error("Invalid lab checkpoint index");
   }
   return start;
+}
+
+function matchesLayer(a: LabLayerRequest, b: LabLayerRequest): boolean {
+  return a.runDigest === b.runDigest && a.epoch === b.epoch && a.tick === b.tick &&
+    a.eventCursor === b.eventCursor && a.generation === b.generation && a.layer === b.layer &&
+    a.x === b.x && a.y === b.y && a.z === b.z && a.width === b.width && a.depth === b.depth;
+}
+
+function checkTiles({ request: q, tiles }: LabLayerPage, size: BlockExtent): void {
+  if (tiles.length !== q.width * q.depth) throw Error("Wrong layer tile count");
+  for (const [i, tile] of tiles.entries()) {
+    const { x, z, sample, weather, ownerId } = tile;
+    if (x !== q.x + i % q.width || z !== q.z + Math.floor(i / q.width)) throw Error("Wrong layer tile order");
+    const outside = x < 0 || z < 0 || x >= size.x || z >= size.z || (q.y !== undefined && (q.y < 0 || q.y >= size.y));
+    if ((tile.status === "outside") !== outside) throw Error("Wrong layer bounds");
+    if (tile.status === "ok") {
+      const bed = sample?.support;
+      if (!bed || !weather || bed.x !== x || bed.z !== z || bed.y < 0 || bed.y >= size.y ||
+        (q.y !== undefined && bed.y !== q.y)) throw Error("Wrong layer support or missing reading");
+      // The region is local to the block volume (ADR 0013), even on an offset plot.
+      const north = z < Math.floor(size.z / 2), west = x < Math.floor(size.x / 2);
+      const region = north ? (west ? "northwest" : "northeast") : (west ? "southwest" : "southeast");
+      if (weather.region !== region) throw Error("Wrong layer weather region");
+    } else if (sample || weather || ownerId !== undefined) throw Error("Reading on absent layer support");
+  }
 }
 
 /** A fresh document can replay only the experiment whose controls the user left. */
@@ -70,6 +106,9 @@ export class FieldSession {
   #messages: StreamMessage[] = [];
   #sample: LabFrame | undefined;
   #complete = false;
+  #layer: LabLayerRequest | undefined;
+  #discardLayer = false;
+  #page: LabLayerPage | undefined;
   frame: LabFrame | undefined;
 
   baseline: BlockWorld | undefined;
@@ -87,15 +126,53 @@ export class FieldSession {
   get busy(): boolean { return this.#target !== undefined; }
   get tick(): number { return this.#tick; }
   get support(): BlockPos { return this.#support; }
+  get layerPending(): boolean { return this.#layer !== undefined; }
+
+  cancelLayer(): void {
+    // The server is already reading this command. Retain its slot until
+    // the matching reply so rapid camera motion cannot queue old views.
+    this.#discardLayer = true;
+    this.#page = undefined;
+  }
+
+  takeLayer(): LabLayerPage | undefined {
+    const page = this.#page;
+    this.#page = undefined;
+    return page;
+  }
 
   request(request: LabRequest): void {
     const target = request.targetTick;
     if (this.busy || target < this.#tick || target > this.#tick + MAX_BATCH_TICKS) throw Error("Unexpected lab target");
+    const q = request.layer;
+    if (q) {
+      if (this.layerPending || this.#page || request.support || request.checkpointTick !== undefined ||
+        !this.#start.capabilities?.includes("layers") || q.runDigest !== this.#start.runDigest ||
+        q.epoch !== this.#epoch || q.eventCursor !== this.#cursor || q.tick !== this.#tick || target !== this.#tick ||
+        q.width * q.depth > 256 || q.x + q.width - 1 > 65535 || q.z + q.depth - 1 > 65535)
+        throw Error("Unexpected lab layer request");
+      this.#layer = q;
+      this.#discardLayer = false;
+      return;
+    }
+    this.cancelLayer();
     this.#target = target;
     this.#support = request.support ?? this.#support;
   }
 
   receive(data: unknown): void {
+    // Cancelled reads can finish after a pan, seek or probe. A page never
+    // acknowledges a simulation advance, even when both name the same tick.
+    if (typeof data === "object" && data !== null && "type" in data && data.type === "lab_layer" &&
+      this.#start.capabilities?.includes("layers")) {
+      const page = parse("LabLayerPage", data);
+      if (!this.#layer || !matchesLayer(this.#layer, page.request)) return;
+      this.#layer = undefined;
+      if (this.#discardLayer) return;
+      checkTiles(page, this.#start.blocks.volume.size);
+      this.#page = page;
+      return;
+    }
     if (!this.busy || this.#complete) throw Error("Unrequested lab message");
     if (this.#epoch && this.#checkpoint !== undefined && !this.baseline) {
       const blocks = parse("BlockWorld", data);
@@ -179,6 +256,8 @@ export class FieldSession {
   }
 
   clear(): void {
+    this.cancelLayer();
+    this.#layer = undefined;
     this.#batch.reset();
     this.clearPending();
     this.frame = undefined;

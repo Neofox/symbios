@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LabFrameFixtures, LabStartFixtures, streamFixtures } from "@symbios/contracts/fixtures";
+import { LabFrameFixtures, LabLayerPageFixtures, LabStartFixtures, streamFixtures } from "@symbios/contracts/fixtures";
 import type { LabStart } from "@symbios/contracts";
 import { FieldSession, loadLabStart, resumeLab } from "./field-session.ts";
 import { WsTransport, type WebSocketLike } from "./ws.ts";
@@ -128,7 +128,7 @@ describe("lab startup", () => {
         },
       })));
     });
-    await expect(loadLabStart(20)).rejects.toMatchObject({ name: "TimeoutError" });
+    await expect(loadLabStart(undefined, 20)).rejects.toMatchObject({ name: "TimeoutError" });
   }, 1000);
   it("rejects mismatched world, volume, material, catalog, palette and block fingerprint", async () => {
     for (const change of [
@@ -139,5 +139,115 @@ describe("lab startup", () => {
       (v: LabStart) => { v.assetManifest.paletteId = "unavailable"; },
       (v: LabStart) => { v.blocks.fingerprint = "f".repeat(16); },
     ]) await expect(load(change)).rejects.toThrow();
+  });
+});
+
+const dry = LabLayerPageFixtures.dry!;
+const runDigest = dry.request.runDigest;
+const inputDigest = "b".repeat(64);
+
+function recording(): LabStart {
+  const value = structuredClone(start);
+  value.assetManifest.paletteId = islandPalette.id;
+  value.runDigest = runDigest;
+  value.inputDigest = inputDigest;
+  value.checkpoints = [0, 3000].map(tick => ({ tick, eventCursor: 1, file: "start", fileDigest: runDigest,
+    hash: runDigest, runDigest, inputDigest }));
+  value.capabilities = ["history", "layers"];
+  value.runs = [{ key: { ...value.experiment, family: "hydrology", seed: 1 }, runDigest, sites: [], durationTicks: 3000 }];
+  return value;
+}
+
+describe("recording selection", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("binds a requested digest to the advertised run and its checkpoint span", async () => {
+    const run = recording();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(run)));
+    expect((await loadLabStart(runDigest)).runDigest).toBe(runDigest);
+    expect(fetch).toHaveBeenLastCalledWith(`/v1/lab/start?runDigest=${runDigest}`, expect.anything());
+    await expect(loadLabStart(inputDigest)).rejects.toThrow(/run/);
+    run.runs![0]!.durationTicks++;
+    await expect(loadLabStart(runDigest)).rejects.toThrow(/run/);
+  });
+
+  it("rejects an ambiguous comparison and the wrong default run", async () => {
+    const run = recording();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(run)));
+    run.capabilities!.push("comparison");
+    run.runs!.unshift({ ...run.runs![0]! });
+    await expect(loadLabStart()).rejects.toThrow(/run/);
+    run.runs![0]!.runDigest = inputDigest;
+    await expect(loadLabStart()).rejects.toThrow(/run/);
+    expect((await loadLabStart(runDigest)).runDigest).toBe(runDigest);
+  });
+});
+
+function pausedSession() {
+  const session = new FieldSession(recording(), 3000);
+  session.receive(hello);
+  session.receive({ ...start.blocks, epoch: base.epoch, eventCursor: 1 });
+  session.receive({ ...base, vegetation: { support: start.defaultSupport, ownerId: base.plants[0]!.ownerId,
+    cohorts: [], litterMass: 0, litterNutrients: 0 } });
+  session.receive({ type: "snapshot", snapshot: { ...snapshot, tick: 3000, revision: 3001, simMillis: 300000 } });
+  session.drain();
+  return session;
+}
+
+describe("private viewport pages", () => {
+  it("drops stale identities, heights, and extents without acknowledging a frame or losing the probe", () => {
+    const session = pausedSession(), frame = session.frame;
+    session.request({ targetTick: 3000, layer: dry.request });
+    for (const change of [{ runDigest: inputDigest }, { epoch: "ep_00000002" }, { tick: 3001 }, { eventCursor: 2 },
+      { generation: 3 }, { layer: "light" }, { y: 2 }, { x: 4 }, { z: 6 }, { width: 2 }, { depth: 2 }]) {
+      session.receive({ ...dry, request: { ...dry.request, ...change } });
+      expect(session.takeLayer()).toBeUndefined();
+    }
+    session.receive(dry);
+    expect(session.takeLayer()).toEqual(dry);
+    expect(session.takeLayer()).toBeUndefined();
+    expect(session.drain()).toEqual([]);
+    expect(session.frame).toBe(frame);
+  });
+
+  it("refuses oversized queries and mismatched tile counts, order, supports and readings", () => {
+    const session = pausedSession();
+    expect(() => session.request({ targetTick: 3000, layer: { ...dry.request, depth: 2, width: 129 } })).toThrow();
+    const tile = dry.tiles[0]!, sample = tile.sample!;
+    const noReading = { x: tile.x, z: tile.z, status: "unknown" };
+    for (const tiles of [[tile, tile], [{ ...tile, z: 8 }], [{ ...tile, sample: { ...sample,
+      support: { ...sample.support, y: 2 } } }], [{ ...tile, status: "unknown" }], [{ ...noReading, ownerId: "ent_000010" }],
+      [{ ...tile, weather: { ...tile.weather, region: "southwest" } }],
+      [{ ...noReading, status: "ok" }], [{ ...noReading, status: "ok", sample }], [{ ...tile, extra: true }]]) {
+      const paused = pausedSession();
+      paused.request({ targetTick: 3000, layer: dry.request });
+      expect(() => paused.receive({ ...dry, tiles })).toThrow();
+      expect(paused.takeLayer()).toBeUndefined();
+    }
+  });
+
+  it("keeps only one outstanding request while panning through many extents", () => {
+    const session = pausedSession();
+    session.request({ targetTick: 3000, layer: dry.request });
+    session.cancelLayer();
+    expect(session.layerPending).toBe(true);
+    expect(() => session.request({ targetTick: 3000, layer: { ...dry.request, generation: 3 } })).toThrow();
+    session.receive(dry);
+    expect(session.layerPending).toBe(false);
+    expect(session.takeLayer()).toBeUndefined();
+    session.request({ targetTick: 3000, layer: { ...dry.request, generation: 3 } });
+    session.receive(dry);
+    expect(session.layerPending).toBe(true);
+    expect(session.takeLayer()).toBeUndefined();
+  });
+
+  it("discards a canceled page arriving during a same-tick probe", () => {
+    const session = pausedSession();
+    session.request({ targetTick: 3000, layer: dry.request });
+    session.cancelLayer();
+    session.request({ targetTick: 3000, support: start.defaultSupport });
+    session.receive(dry);
+    expect(session.takeLayer()).toBeUndefined();
+    expect(session.busy).toBe(true);
   });
 });
