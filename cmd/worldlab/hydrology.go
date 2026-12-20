@@ -114,18 +114,7 @@ func runHydrology(args []string, progress io.Writer) error {
 	return nil
 }
 
-func (a *trial) run(data runtime.WorldData, in runtime.LabInputs) (err error) {
-	defer func() {
-		for _, w := range []*csv.Writer{a.sites, a.regions, a.budgets, a.bodies} {
-			if w != nil {
-				w.Flush()
-				err = errors.Join(err, w.Error())
-			}
-		}
-		for _, f := range a.files {
-			err = errors.Join(err, f.Close())
-		}
-	}()
+func (a *trial) openTables() error {
 	budgetHeader := strings.Fields("tick openingRemainderUl storedRemainderUl residualUl inundatedColumns peakInundatedColumns peakFiniteMl")
 	budgetHeader = append(budgetHeader, flatRecord(contracts.LabWaterBudget{}, true, "")...)
 	budgetHeader = append(budgetHeader, flatRecord(contracts.LabNutrientBudget{}, true, "nutrient_")...)
@@ -144,13 +133,28 @@ func (a *trial) run(data runtime.WorldData, in runtime.LabInputs) (err error) {
 			return e
 		}
 	}
-	checkpoint := a.d.compare[len(a.d.compare)/2]
-	if a.d.name == "materials" || a.d.name == "pulse" {
-		checkpoint = 36000
+	return nil
+}
+
+func (a *trial) closeTables() (err error) {
+	for _, w := range []*csv.Writer{a.sites, a.regions, a.budgets, a.bodies} {
+		if w != nil {
+			w.Flush()
+			err = errors.Join(err, w.Error())
+		}
 	}
-	if a.d.name == "island" || a.d.name == "basins" {
-		checkpoint = day47
+	for _, f := range a.files {
+		err = errors.Join(err, f.Close())
 	}
+	return err
+}
+
+func (a *trial) run(data runtime.WorldData, in runtime.LabInputs) (err error) {
+	defer func() { err = errors.Join(err, a.closeTables()) }()
+	if err := a.openTables(); err != nil {
+		return err
+	}
+	checkpoint := a.d.checkpointTick()
 	a.checkpoints[checkpoint] = &runtime.LabCheckpoint{}
 	a.checkpoints[a.report.DurationTicks] = &runtime.LabCheckpoint{}
 	in.Checkpoints = a.checkpoints
@@ -337,7 +341,7 @@ func (a *trial) evaluate() {
 		if a.report.Experiment.Arm == "treatment" {
 			_, flow := a.first["section_inundated"]
 			a.require(end,
-				len(a.actions) == 1 &&
+				len(a.report.Commands) == 1 && len(a.actions) == 1 &&
 					a.actions[a.report.Commands[0].Command.CommandID] == 21 &&
 					flow &&
 					a.first["section_inundated"] >= 21,
@@ -535,21 +539,9 @@ func measureBoundaries(out string, parent *trial) error {
 func measureMaterials(out string, parent *trial) error {
 	stocks := map[string]world.WaterBudget{}
 	for _, slug := range []contracts.BlockMaterialSlug{"loam", "peat", "gravel"} {
-		l, e := newTerrain("materials", 16, 16, contracts.Vec3{X: -4, Y: -2, Z: -4})
+		l, e := materialCatchment(slug)
 		if e != nil {
 			return e
-		}
-		for z := range 16 {
-			for x := range 16 {
-				y, mat := 5, contracts.BlockMaterialSlug("stone")
-				if x == 6 && z == 6 {
-					y, mat = 3, slug
-				}
-				l.column(x, y, z, mat)
-			}
-		}
-		for i := range l.manifest.Soil.Profiles {
-			l.manifest.Soil.Profiles[i].InitialFillPermille = 0
 		}
 		d := design{name: "materials_" + string(slug), duration: 144000, compare: []contracts.Tick{36000, 72000}, sites: []probe{site("bed", 6, 3, 6, "")}}
 		data, e := l.build()
