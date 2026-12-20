@@ -524,7 +524,17 @@ func (a *audit) visit(s *world.State, events []c.WorldEvent) error {
 	depleted := g != nil && delta == nil
 	ok := terminal.Status == "completed"
 	if depleted {
-		ok = terminal.Status == "rejected" && terminal.ReasonCode != nil && *terminal.ReasonCode == "depleted"
+		want := c.ActionReasonCodeDepleted
+		if a.scarcity != nil && !a.scarcity.lost {
+			// A fresh explicit request can only select a visible product.
+			// An empty oak no longer offers twigs. attempt independently
+			// checks stock, prior harvest, stage, visibility, reach and room.
+			want = c.ActionReasonCodeNotGatherable
+			if s.Tick != entry.SubmitTick || a.before != 0 {
+				return fmt.Errorf("unexpected scarcity refusal after admission or with stock")
+			}
+		}
+		ok = terminal.Status == "rejected" && terminal.ReasonCode != nil && *terminal.ReasonCode == want
 	}
 	if a.scarcity != nil && g != nil {
 		if a.scarcity.lost && terminal.Status == "rejected" && terminal.ReasonCode != nil {
@@ -535,7 +545,11 @@ func (a *audit) visit(s *world.State, events []c.WorldEvent) error {
 		}
 	}
 	if terminal.CommandID != cmd.CommandID || terminal.Kind != c.ActionKind(action.Kind()) || !ok {
-		return fmt.Errorf("unexpected result for %s: %+v", cmd.CommandID, terminal)
+		var reason c.ActionReasonCode
+		if terminal.ReasonCode != nil {
+			reason = *terminal.ReasonCode
+		}
+		return fmt.Errorf("unexpected result for %s: %s %s %s reason=%s", cmd.CommandID, terminal.CommandID, terminal.Kind, terminal.Status, reason)
 	}
 	actor := s.Entity(a.actor)
 	if !maps.Equal(got, delta) || !maps.Equal(a.balance, carried(actor)) {

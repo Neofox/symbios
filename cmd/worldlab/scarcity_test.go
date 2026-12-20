@@ -82,7 +82,25 @@ func TestW5Scarcity(t *testing.T) {
 		t.Fatal(samples)
 	}
 	a := audit{trip: tr, log: io.Discard}
-	_, err = runtime.RunLabWithInputs(tr.data, 1600, vegetationNow, tr.inputs, func(s *world.State, ev []c.WorldEvent) error {
+	second := tr.inputs.Commands[5].SubmitTick
+	_, err = runtime.RunLabWithInputs(tr.data, second, vegetationNow, tr.inputs, func(s *world.State, ev []c.WorldEvent) error {
+		if s.Tick == second {
+			// A fresh request for an empty crop must fail at admission.
+			// A rejection for a different reason is not evidence of scarcity.
+			for i, e := range ev {
+				if status := e.Payload.ActionStatusChangedEvent; status != nil && status.Status == "rejected" {
+					bad := append([]c.WorldEvent(nil), ev...)
+					wrong := *status
+					wrong.ReasonCode = new(c.ActionReasonCodeDepleted)
+					bad[i].Payload.ActionStatusChangedEvent = &wrong
+					probe, ledger := a, *a.scarcity
+					probe.scarcity = &ledger
+					if err := probe.visit(s, bad); err == nil {
+						t.Fatal("accepted an incorrect refusal")
+					}
+				}
+			}
+		}
 		if err := a.visit(s, ev); err != nil {
 			return err
 		}
@@ -96,6 +114,9 @@ func TestW5Scarcity(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if a.scarcity.attempts != 2 || a.scarcity.shortages != 1 || a.balance[twig] != 20 {
+		t.Fatalf("attempts=%d shortages=%d held=%d", a.scarcity.attempts, a.scarcity.shortages, a.balance[twig])
 	}
 }
 
