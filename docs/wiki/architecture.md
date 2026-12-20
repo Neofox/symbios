@@ -28,7 +28,7 @@ A creature cannot probe the far side of a wall by trying to build there. Go chec
 
 Live actions come from command files today. The standalone TypeScript Mind can propose a plan. Its rules put immediate needs first, then available work, then waiting. It calls a model only with a configured provider and a budget grant. Scheduling live decisions in the runtime, and long-term memory, are still to come.
 
-The [private lab](/lab#compare-two-recordings) can replay two worlds at the same tick. Each recording freezes its inputs and keeps checkpoints, event digests and measured field histories. The Go kernel also supplies the map layers. A browser can inspect each branch without changing the live island.
+The [private lab](/lab#compare-two-recordings) can replay two worlds at the same tick. Each recording freezes its inputs and keeps checkpoints, event digests and measured field histories. The viewer reads compressed pages of up to 256 samples, so seeking to winter skips earlier pages. The Go kernel also supplies the map layers. A browser can inspect each branch without changing the live island.
 
 ## What survives a restart
 

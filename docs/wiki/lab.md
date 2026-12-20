@@ -148,6 +148,14 @@ Recordings keep full measurements in compressed pages. Seek directly to a later 
 
 [Record a new branch or reproduce the failure](/source/docs/running.md.txt) · [W7 checks and limits](/source/docs/reviews/2026-12-20-world-lab.md.txt)
 
+## Full suite results
+
+All 179 runs finished with valid recordings. Of these, 175 met their criteria. The gardener who never dug the channel failed the irrigation test exactly as predicted. Three other runs failed in the forest basins.
+
+On both basin seeds the trees never took over from the pioneer plants. Seed 20261208 also had too few established species. Repeating that seed reproduced both problems. Both forest-island seeds passed. W4 remains open.
+
+All 47 requested reproduction checks passed. The remaining 132 runs had no separate replay verdict. The [review](/source/docs/reviews/2026-12-20-world-lab.md.txt) explains the independent checks and records the storage measurements.
+
 ## Try it in 3D
 
 From the repository root, in two terminals:
