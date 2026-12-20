@@ -140,7 +140,9 @@ At tick 72,000 the difference column reads **B − A**. The intact bank leaves t
 | Root uptake since opening | 384 mL | 0 mL |
 | Condition | 68.7% | 46.0% |
 
-Select a row to plot both traces on one scale. Switch to **Water** for world totals, **Weather** for regional readings or **Plants** for population and biomass. From **Map layer** choose soil moisture. **Top surface** shows the uppermost support in each column. **Exact Y** looks underneath. In the cover experiment the plank at (16, 6, 7) is dry at tick 18,000 while the channel directly below at Y 3 carries 134 mm of water.
+Select a row to plot both traces on one scale. Switch to **Water** for world totals, **Weather** for regional readings or **Plants** for population and biomass. When you select a species and a region, the viewer keeps those choices as you seek and switch runs. Two regions with the same name can cover different blocks. You’ll see a difference only if their sets of ground positions match, including height.
+
+From **Map layer** choose soil moisture. **Top surface** shows the uppermost support in each column. **Exact Y** looks underneath. In the cover experiment the plank at (16, 6, 7) is dry at tick 18,000 while the channel directly below at Y 3 carries 134 mm of water.
 
 The quick suite also doubles the rain rate from 20 to 40 mm/h on paired loam beds. Each pulse lasts two hours, followed by two dry hours. Reducing drainage from 8 to 2 mm/h left an extra 2,875 mL and 2,750 mL respectively after drying. Both pairs retained the same amount at the end of the pulse. These are measurements of one small catchment.
 

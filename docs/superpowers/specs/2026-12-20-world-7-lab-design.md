@@ -1,8 +1,8 @@
 # W7 · World Lab
 
-**Implementation in progress · 20 December 2026**
+**Reviewed · 21 December 2026**
 
-Base `18f2347`. The [world-first plan](../plans/2026-12-10-world-first.md#2-phases-w0-w7) sets the scope. See the [implementation ledger](../plans/2026-12-20-world-7-lab.md) and [verification record](../../reviews/2026-12-20-world-lab.md). W7 has no release verdict yet.
+Base `18f2347`. The [world-first plan](../plans/2026-12-10-world-first.md#2-phases-w0-w7) sets the scope. See the [implementation ledger](../plans/2026-12-20-world-7-lab.md) and [verification record](../../reviews/2026-12-20-world-lab.md). The [release review](../../reviews/2026-12-20-world-lab.md#release-review) covers W7. W4 ecology remains open.
 
 ## Start with one question
 

@@ -22,7 +22,7 @@ import { withBase } from 'vitepress'
   <div class="done"><strong>W5</strong><span>Geology · effects measured</span></div>
   <div class="done"><strong>W6</strong><span>Workshop · 14 chains verified</span></div>
   <div class="done"><strong>W2.2</strong><span>Island redesign · four seasons</span></div>
-  <div class="ongoing"><strong>W7</strong><span>World Lab · in review</span></div>
+  <div class="done"><strong>W7</strong><span>World Lab · 179 runs complete</span></div>
 </div>
 
 **Four real seasons, in World Lab.** The year keeps its 60 days, with four 15-day seasons: spring, a dry and hot summer, a wet autumn, and a cold, snowy winter. Snow piles up and melts in spring. Ponds and the ground freeze, broadleaf trees go bare while pines stay green, and perennials sleep through the frost. A small lab world passed its independent check over three years on five climates, and on a sixth held back until the end. Jérôme approved the look in the viewer, the final review is closed, and a last cleanup made frozen ponds show their snow and creatures step off thawing ice onto the shore. [Watch a year](/lab#a-year-of-seasons) · [W2.1 review](/source/docs/reviews/2026-12-17-four-seasons.md.txt) · [ADR 0022](/source/docs/adr/0022-four-seasons.md.txt)
@@ -88,7 +88,7 @@ Draining the valleys and widening the map, in separate experiment plots, kept th
 | Ecology | Plants live on their own. On the redesigned island every species survives each year, and flooding stays under 0.01% of the ground. The basin gate is open. | Forests replace lost trees in the test basins. |
 | Crafting | All fourteen chains passed on one fresh island. [W6 review and checks](/source/docs/reviews/2026-12-15-workshop.md.txt) | In the creature phase, see whether it returns to a project of its own choosing. |
 | Persistence | PostgreSQL and the file store use [checkpoint 19](/architecture#what-survives-a-restart) to preserve pending actions and station jobs. The redesigned island's checkpoint is about 125 KB at tick 51,000 and 192 KB at tick 420,000. | A recoverable seven-day run on the host machine. |
-| World Lab | [Compare two recordings](/lab#compare-two-recordings), edit future inputs in a fork and inspect ten map layers. All 179 W2–W6 trajectories finished. | Review [the results](/lab#full-suite-results) and resolve the separate W4 basin failures. |
+| World Lab | [Compare two recordings](/lab#compare-two-recordings), edit future inputs in a fork and inspect ten map layers. All [179 W2–W6 trajectories](/lab#full-suite-results) finished. | Use the recordings to investigate why trees failed to return in the W4 basins. |
 | Creature | Sees local cues and runs scripted actions. A standalone Mind can propose plans. | A self-chosen goal that survives a restart and guides another action. |
 | Observer | The island and creature render live from the stream. | Show what happened since a visit, and the creature’s intentions and journal. |
 | Sensors | Telemetry contracts exist. | Real sensor input with a smooth fallback when it goes stale. |

@@ -1,6 +1,6 @@
 # ADR 0024 — Reproducible World Lab recordings
 
-Proposed for review, 20 December 2026. [Design](../superpowers/specs/2026-12-20-world-7-lab-design.md) · [Execution](../superpowers/plans/2026-12-20-world-7-lab.md) · [Evidence](../reviews/2026-12-20-world-lab.md)
+Accepted 21 December 2026. [Design](../superpowers/specs/2026-12-20-world-7-lab-design.md) · [Execution](../superpowers/plans/2026-12-20-world-7-lab.md) · [Evidence](../reviews/2026-12-20-world-lab.md)
 
 ## Context
 
@@ -59,8 +59,15 @@ the original future. Reimplementing the simulation in the browser creates a
 second authority. Replaying the native experiment independently for every
 chart loses the guarantee that the chart shows the run that was judged.
 
-## Open
+## Open at proposal · 20 December 2026
 
-A complete current-build matrix and independent review are still required
-for the W7 verdict. W4 succession and any decision to start the creature mind
+The W7 verdict requires a complete current-build matrix and independent
+review. W4 succession and any decision to start the creature mind
 remain separate.
+
+## Decided 21 December 2026
+
+The [release review](../reviews/2026-12-20-world-lab.md#release-review)
+accepted the W7 lab after all 179 trajectories completed and the reviewers
+checked the fixes. Both basin seeds failed succession. W4 remains open
+and the creature mind waits.

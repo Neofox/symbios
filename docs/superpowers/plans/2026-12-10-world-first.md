@@ -1,6 +1,6 @@
 # World-first plan — a living world before the creature mind
 
-**Status · 21 December 2026.** [W2.1 · Four seasons](#w21--four-seasons) and the [island redesign (W2.2)](#w22--island-redesign) are complete: Jérôme approved the island's look, gate and merge on 19 December. [W7](2026-12-20-world-7-lab.md) completed its [179-run verification](../../reviews/2026-12-20-world-lab.md#unrestricted-run). W0 through [W3.1](2026-12-12-world-3-1-foundation.md#final-review-and-verification), [W5](2026-12-14-world-5-geology.md#whole-branch-review) and [W6](../../reviews/2026-12-15-workshop.md) passed their phase checks. One [workshop trip](../evidence/2026-12-15-w6/trip.md) demonstrated all fourteen chains on the installed island. [Post-W6 corrections](2026-12-16-post-w6-fixes.md) closed the review findings. Use a fresh store for [protocol 9.3.0 and checkpoint 19](../../adr/0024-world-lab.md). W4 succession remains open. W7 awaits release review.
+**Status · 21 December 2026.** [W2.1 · Four seasons](#w21--four-seasons) and the [island redesign (W2.2)](#w22--island-redesign) are complete: Jérôme approved the island's look, gate and merge on 19 December. [W7](2026-12-20-world-7-lab.md) passed [release review](../../reviews/2026-12-20-world-lab.md#release-review) after [179 runs](../../reviews/2026-12-20-world-lab.md#unrestricted-run). W0 through [W3.1](2026-12-12-world-3-1-foundation.md#final-review-and-verification), [W5](2026-12-14-world-5-geology.md#whole-branch-review) and [W6](../../reviews/2026-12-15-workshop.md) passed their phase checks. One [workshop trip](../evidence/2026-12-15-w6/trip.md) demonstrated all fourteen chains on the installed island. [Post-W6 corrections](2026-12-16-post-w6-fixes.md) closed the review findings. Use a fresh store for [protocol 9.3.0 and checkpoint 19](../../adr/0024-world-lab.md). W4 succession and establishment remain open.
 
 The W4 implementation, W4.1 and the [repository review](../../reviews/2026-12-13-repository-review.md) are on `main`. The ecological gate remains open after [Freeze 2](2026-12-12-world-4-calibration.md#freeze-2-basins), the [nutrient study](../../reviews/2026-12-13-nutrients.md) and the [five-climate comparison](../../reviews/2026-12-14-ground-comparison.md). The [ledger](#8-ledger) records the drainage studies. World Lab supports [private experiments in 3D](../../wiki/lab.md). Jérôme approved the world-first direction on 10 December 2026.
 
@@ -306,7 +306,7 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 
 ### W7 — World Lab (in parallel from W2 onward, not after everything)
 
-**Ready for review · 21 December 2026** — [World Lab design](../specs/2026-12-20-world-7-lab-design.md) · [Execution plan and baseline](2026-12-20-world-7-lab.md). The first comparison follows a channel dig from command to downstream plant response. W4 succession remains open.
+**Completed 21 December 2026** — [World Lab design](../specs/2026-12-20-world-7-lab-design.md) · [Execution plan and baseline](2026-12-20-world-7-lab.md). The first comparison follows a channel dig from command to downstream plant response. W4 succession remains open.
 
 **Goal** — The world can be tested without a browser, a creature, or a human watching.
 
@@ -503,4 +503,4 @@ The following notes preserve the original questions and branch state. See the ph
 - [ ] Island redesign: Jérôme's approval of the look, the gate and the merge.
 - [x] 2026-12-20 · Started [W7](2026-12-20-world-7-lab.md). Replayed the no-dig failure and [compared both channel histories](../../wiki/lab.md#compare-two-recordings). All 179 openings checked, 144 trajectories run with a duration ceiling. [Measured results and remaining checks](../../reviews/2026-12-20-world-lab.md).
 - [x] 2026-12-21 · Completed the [unrestricted W7 matrix](../../reviews/2026-12-20-world-lab.md#unrestricted-run). All 179 trajectories finished and all 47 requested reproduction checks passed. Both basin seeds failed succession. W4 remains open.
-- [ ] Review W7 for release.
+- [x] 2026-12-21 · [W7 release review](../../reviews/2026-12-20-world-lab.md#release-review) passed through `507171c` after fixes to comparison, viewer state and suite verdicts. The W4 ecological gate remains open.
