@@ -88,7 +88,7 @@ Draining the valleys and widening the map, in separate experiment plots, kept th
 | Ecology | Plants live on their own. On the redesigned island every species survives each year, and flooding stays under 0.01% of the ground. The basin gate is open. | Forests replace lost trees in the test basins. |
 | Crafting | All fourteen chains passed on one fresh island. [W6 review and checks](/source/docs/reviews/2026-12-15-workshop.md.txt) | In the creature phase, see whether it returns to a project of its own choosing. |
 | Persistence | PostgreSQL and the file store use [checkpoint 19](/architecture#what-survives-a-restart) to preserve pending actions and station jobs. The redesigned island's checkpoint is about 125 KB at tick 51,000 and 192 KB at tick 420,000. | A recoverable seven-day run on the host machine. |
-| World Lab | Probes, population charts and [workshop replay](/lab#replay-the-workshop) from saved intervals. | Charts for every field and forks of any run. |
+| World Lab | [Compare two recordings](/lab#compare-two-recordings), edit future inputs in a fork and inspect ten map layers. The quick check reproduces a failed channel dig. | Run the complete W2–W6 matrix on the current build. |
 | Creature | Sees local cues and runs scripted actions. A standalone Mind can propose plans. | A self-chosen goal that survives a restart and guides another action. |
 | Observer | The island and creature render live from the stream. | Show what happened since a visit, and the creature’s intentions and journal. |
 | Sensors | Telemetry contracts exist. | Real sensor input with a smooth fallback when it goes stale. |

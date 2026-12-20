@@ -28,9 +28,11 @@ A creature cannot probe the far side of a wall by trying to build there. Go chec
 
 Live actions come from command files today. The standalone TypeScript Mind can propose a plan. Its rules put immediate needs first, then available work, then waiting. It calls a model only with a configured provider and a budget grant. Scheduling live decisions in the runtime, and long-term memory, are still to come.
 
+The [private lab](/lab#compare-two-recordings) can replay two worlds at the same tick. Each recording freezes its inputs and keeps checkpoints, event digests and measured field histories. The Go kernel also supplies the map layers. A browser can inspect each branch without changing the live island.
+
 ## What survives a restart
 
-The island uses [checkpoint 19](/source/docs/adr/0023-island-redesign.md.txt), protocol 9.2.0 and block format 3. Weather runs law 2, rain law 3, soil law 6, liquids law 10 and vegetation law 5. Each tick ends with resources law 1, workshop law 1 and actions law 8. Checkpoint 19 keeps snow, ice and each plant’s dormancy, as checkpoint 18 did, and adds the baseflow and transpiration totals and each plant’s transpiration carry. Start a fresh store after a change to the format, protocol, bundle or system schedule. Earlier saves and intermediate builds need their original runtime and data.
+The island uses [checkpoint 19](/source/docs/adr/0023-island-redesign.md.txt), protocol 9.3.0 and block format 3. Weather runs law 2, rain law 3, soil law 6, liquids law 10 and vegetation law 5. Each tick ends with resources law 1, workshop law 1 and actions law 8. Checkpoint 19 keeps snow, ice and each plant’s dormancy, as checkpoint 18 did, and adds the baseflow and transpiration totals and each plant’s transpiration carry. Start a fresh store after a change to the format, protocol, bundle or system schedule. Earlier saves and intermediate builds need their original runtime and data.
 
 The 17 checkpoint sections include the station’s batch, its load ID and its due tick. Go rebuilds the list of deadlines after a restart. A ready batch stays put. No processing time passes while the runtime is stopped.
 

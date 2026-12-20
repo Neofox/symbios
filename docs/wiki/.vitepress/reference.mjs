@@ -6,6 +6,11 @@ const worldFile = 'worlds/island/manifest.json'
 const assetFile = 'assets/runtime/manifest.json'
 const replayFile = 'contracts/v1/fixtures/streams/breach-the-lake.jsonl'
 const resilience = [
+  ['docs/reviews/2026-12-20-world-lab.md', 'W7 field comparisons, material measurements and partial checks'],
+  ['docs/adr/0024-world-lab.md', 'World Lab recording and replay boundaries'],
+  ['docs/superpowers/plans/2026-12-20-world-7-lab.md', 'World Lab execution plan and ledger'],
+  ['docs/superpowers/specs/2026-12-20-world-7-lab-design.md', 'World Lab experiment design'],
+  ['docs/superpowers/evidence/2026-12-20-w7/bounded.json', 'W7 results for 144 trajectories up to ten simulated days'],
   ['docs/reviews/2026-12-18-island-redesign.md', 'W2.2 review: the redesigned island on five climates and a held-out one'],
   ['docs/adr/0023-island-redesign.md', 'The four-season island, baseflow, transpiration, land sheets and the island gate'],
   ['docs/superpowers/evidence/2026-12-18-island/gate.md', 'Island gate margins on six climates and where the island dries in summer'],
@@ -91,6 +96,7 @@ const resilience = [
   ['docs/superpowers/evidence/2026-12-13-resilience/runs.csv', 'Seven long runs, hashes and conservation checks'],
 ]
 const sources = [
+  'docs/running.md',
   ...resilience.map(([file]) => file),
   'docs/adr/0021-post-w6-corrections.md',
   'internal/world/workshop.go', 'internal/world/workshop_observe.go', 'internal/world/craft_offer.go',

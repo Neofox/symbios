@@ -1,8 +1,8 @@
 # W7 · World Lab
 
-**Design for review · 20 December 2026**
+**Implementation in progress · 20 December 2026**
 
-Base `18f2347`. The [world-first plan](../plans/2026-12-10-world-first.md#2-phases-w0-w7) sets the scope. The ordering, commands, limits and experiments below are proposals. W7 has no release verdict yet.
+Base `18f2347`. The [world-first plan](../plans/2026-12-10-world-first.md#2-phases-w0-w7) sets the scope. See the [implementation ledger](../plans/2026-12-20-world-7-lab.md) and [verification record](../../reviews/2026-12-20-world-lab.md). W7 has no release verdict yet.
 
 ## Start with one question
 
@@ -110,6 +110,6 @@ W7 needs complete full-suite coverage, the reproducible failure, material measur
 
 ## Compatibility and cost
 
-Use [generated contracts](../../../contracts/README.md#change-process) on disk and across processes. Group additive changes in one proposed protocol bump from 9.2.0 to 9.3.0 under [ADR 0012](../../adr/0012-block-world.md#change-policy). Retain block format 3, checkpoint 19 and the current law schedule. A protocol bump requires fresh recordings and a fresh store. This draft changes none of them.
+Use [generated contracts](../../../contracts/README.md#change-process) on disk and across processes. Group additive changes in one proposed protocol bump from 9.2.0 to 9.3.0 under [ADR 0012](../../adr/0012-block-world.md#change-policy). Retain block format 3, checkpoint 19 and the current law schedule. A protocol bump requires fresh recordings and a fresh store. The implementation uses fresh 9.3.0 data and retains the block, checkpoint and law versions.
 
 Cold replay of a late fork can cost nearly a full run. Measure it before optimizing. The [island runs](../evidence/2026-12-18-island/gate.md) took about an hour each to record, plus verification. Keep long trials outside ordinary CI. Store large results outside Git and commit small summaries with commands, hashes, timings, limits and failures. The builder chooses internal file partitioning and rendering details within the measurement and isolation rules.

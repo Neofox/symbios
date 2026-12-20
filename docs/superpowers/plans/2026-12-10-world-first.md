@@ -1,6 +1,6 @@
 # World-first plan — a living world before the creature mind
 
-**Status · 20 December 2026.** [W2.1 · Four seasons](#w21--four-seasons) and the [island redesign (W2.2)](#w22--island-redesign) are complete: Jérôme approved the island's look, gate and merge on 19 December. W7 comes next. W0 through [W3.1](2026-12-12-world-3-1-foundation.md#final-review-and-verification), [W5](2026-12-14-world-5-geology.md#whole-branch-review) and [W6](../../reviews/2026-12-15-workshop.md) passed their phase checks. One [workshop trip](../evidence/2026-12-15-w6/trip.md) demonstrated all fourteen chains on the installed island. [Post-W6 corrections](2026-12-16-post-w6-fixes.md) closed the review findings. Use a fresh store for [protocol 9.2.0 and checkpoint 19](../../adr/0023-island-redesign.md#versions). W4 succession and the wider W7 experiments remain open.
+**Status · 20 December 2026.** [W2.1 · Four seasons](#w21--four-seasons) and the [island redesign (W2.2)](#w22--island-redesign) are complete: Jérôme approved the island's look, gate and merge on 19 December. [W7](2026-12-20-world-7-lab.md) is in progress. W0 through [W3.1](2026-12-12-world-3-1-foundation.md#final-review-and-verification), [W5](2026-12-14-world-5-geology.md#whole-branch-review) and [W6](../../reviews/2026-12-15-workshop.md) passed their phase checks. One [workshop trip](../evidence/2026-12-15-w6/trip.md) demonstrated all fourteen chains on the installed island. [Post-W6 corrections](2026-12-16-post-w6-fixes.md) closed the review findings. Use a fresh store for [protocol 9.3.0 and checkpoint 19](../../adr/0024-world-lab.md). W4 succession and the wider W7 experiments remain open.
 
 The W4 implementation, W4.1 and the [repository review](../../reviews/2026-12-13-repository-review.md) are on `main`. The ecological gate remains open after [Freeze 2](2026-12-12-world-4-calibration.md#freeze-2-basins), the [nutrient study](../../reviews/2026-12-13-nutrients.md) and the [five-climate comparison](../../reviews/2026-12-14-ground-comparison.md). The [ledger](#8-ledger) records the drainage studies. World Lab supports [private experiments in 3D](../../wiki/lab.md). Jérôme approved the world-first direction on 10 December 2026.
 
@@ -306,7 +306,7 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 
 ### W7 — World Lab (in parallel from W2 onward, not after everything)
 
-**Draft for review · 20 December 2026** — [World Lab design](../specs/2026-12-20-world-7-lab-design.md) · [Execution plan and baseline](2026-12-20-world-7-lab.md). The first comparison follows a channel dig from command to downstream plant response. W4 succession remains open.
+**In progress · 20 December 2026** — [World Lab design](../specs/2026-12-20-world-7-lab-design.md) · [Execution plan and baseline](2026-12-20-world-7-lab.md). The first comparison follows a channel dig from command to downstream plant response. W4 succession remains open.
 
 **Goal** — The world can be tested without a browser, a creature, or a human watching.
 
@@ -319,10 +319,10 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 - [x] Export JSON and CSV for paired hydrology trials including rain pulse, irrigation, drought and recovery. Check conservation, determinism and restore.
 - [x] Inspect lineage and charts of biomass, abundance, richness and species share in a [recorded vegetation experiment](../../wiki/lab.md#follow-a-carrot-lineage). Seek backwards to compare stages.
 - [x] Record and verify the [workshop command log](../evidence/2026-12-15-w6/trip.md#reproduce-and-verify) and [replay its saved intervals in 3D](../../wiki/lab.md#replay-the-workshop).
-- [ ] Extend the probe views with full field overlays and time-series charts for the other fields
-- [ ] Fork arbitrary runs and replay from seed plus command log
+- [x] Extend the probe views with full field overlays and time-series charts for the other fields
+- [x] Fork arbitrary runs and replay from seed plus command log
 - [x] Run controlled lineage, competition, habitat, grove and product experiments and three-year forest trials on two layouts.
-- [ ] Expand the catalog with new material experiments
+- [x] Expand the catalog with new material experiments
 - [ ] Every W2-W6 gate run in the lab, not by hand
 
 **Materials and options unlocked** — None directly. This unlocks confidence. It is the harness that makes the W2-W6 gates cheap.
@@ -471,7 +471,7 @@ The following notes preserve the original questions and branch state. See the ph
 - [x] 2026-12-10: Jérôme ruled the mind waits until the world is finished (§5.1). Status lines, W0 tasks, W1 kernel basis, W2 rain scope and split-search risk, the W5 lava option, the review policy and contradiction 14 updated after a controller read.
 - [x] 2026-12-10: approved by Jérôme, with the edits above.
 - [x] On approval, relabel the roadmap (plan 6 becomes 3.1.0, not 2.3.0). The [block-world roadmap](2026-12-08-block-world-roadmap.md) carries 3.1.0.
-- [ ] Split W0–W7 into execution plans. W0 is plan 5. W1, W2, W3, W3.1, W4, W4.1, W5, [W6](2026-12-15-world-6-crafting.md), [W2.1](2026-12-17-world-2-1-four-seasons.md) and [W2.2](2026-12-17-island-redesign.md) have their own plans. World Lab work has run inside these phases. The [W7 plan](2026-12-20-world-7-lab.md) is drafted for review.
+- [x] Split W0–W7 into execution plans. W0 is plan 5. W1, W2, W3, W3.1, W4, W4.1, W5, [W6](2026-12-15-world-6-crafting.md), [W2.1](2026-12-17-world-2-1-four-seasons.md) and [W2.2](2026-12-17-island-redesign.md) have their own plans. World Lab work has run inside these phases. The [W7 plan](2026-12-20-world-7-lab.md) tracks the current lab work.
 - [x] 2026-12-11: W1 built on `world/w1-durable-kernel` ([W1 plan](2026-12-11-world-1-durable-kernel.md), Tasks 1–9). Its gate evidence (the restart test on the file store and Postgres, two headed viewers, measurements on the M1 Max) is in the W1 plan's Ledger. The final CI run passed before [PR #3](https://github.com/Neofox/symbios/pull/3) merged as `4023cf8`.
 - [x] 2026-12-11: W2 completed two 51,840,000-tick weather runs on the installed island. Four regions reproduced longer, warmer summers, cloud attenuation and positive rain credits in both years. Finite water balanced to the litre. The streaming CSVs and state hashes matched byte for byte. A production file-store restart replayed the storm from tick 45,000 to 45,115. The regression passed on the file store and PostgreSQL 18.7 through tick 48,000. Local `make ci` and `make db-test` passed. [Commands, per-region results and crash recovery](2026-12-11-world-2-weather.md#two-year-weather-gate)
 - [x] 2026-12-12 · [W3](2026-12-11-world-3-soil-and-hydrology.md#final-release-review-and-repeat-experiments) closed the water and nutrient budgets in ten trials and two-year runs on both layouts. A channel raised downstream carrot condition from 46.0% to 68.7%.
@@ -501,3 +501,5 @@ The following notes preserve the original questions and branch state. See the ph
 - [x] 2026-12-18 · W2.1 complete. Jérôme approved a year of seasons in the private viewer and signed off the rulings on 17 December. The final whole-branch review closed after one fix wave and a clean re-review, and three cleanup passes fixed the known minors. `verify-seasons` passed again on all five gate seeds and the held-out seed at `e994245`, and the installed island is unchanged. [Review](../../reviews/2026-12-17-four-seasons.md)
 - [x] 2026-12-19 · [W2.2](2026-12-17-island-redesign.md) built on `island-redesign` under [ADR 0023](../../adr/0023-island-redesign.md): the four-season island, soil 6, liquids 10, vegetation 5, protocol 9.2.0 and checkpoint 19. Candidate 3 passed `verify-island` on the five gate climates after two earlier candidates; Jérôme ruled on sheet drain, the router fix, the W2.1 year means and the gate's narrowing. [Review](../../reviews/2026-12-18-island-redesign.md)
 - [ ] Island redesign: Jérôme's approval of the look, the gate and the merge.
+- [x] 2026-12-20 · Started [W7](2026-12-20-world-7-lab.md). Replayed the no-dig failure and [compared both channel histories](../../wiki/lab.md#compare-two-recordings). All 179 openings checked, 144 trajectories run with a duration ceiling. [Measured results and remaining checks](../../reviews/2026-12-20-world-lab.md).
+- [ ] W7 · Complete the unrestricted matrix and review its results. W4 succession is a separate decision.
