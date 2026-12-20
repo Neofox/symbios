@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"path/filepath"
 	"testing"
 
 	c "symbios/generated/go/contracts"
@@ -190,10 +191,58 @@ func TestW5ScarcityHarvest(t *testing.T) {
 				}
 				return l.verify(fault != "all plants lost")
 			}
-			if err := exercise(); (err != nil) != (fault != "") {
+			err := exercise()
+			if (err != nil) != (fault != "") {
 				t.Errorf("%q: %v", fault, err)
 			}
+			unmet := fault == "carried crop" || fault == "all plants lost" || fault == "no shortage" || fault == "no year two harvest"
+			if hasJudgment(err) != unmet {
+				t.Errorf("want scientific failure=%t, got %v", unmet, err)
+			}
 		})
+	}
+}
+
+func TestW7ScarcityLedgerMismatchOverridesMortality(t *testing.T) {
+	l := scarcityLedger{harvest: 20, newTwigs: 20, shortages: 1}
+	if err := l.verify(false); err == nil || hasJudgment(err) {
+		t.Fatalf("unaccounted twigs must invalidate the evidence: %v", err)
+	}
+}
+
+func TestW7ScarcityRecordsFailedHarvest(t *testing.T) {
+	// One day per year leaves time to mine each seam and make both
+	// requests, but not to grow a replacement for the opening crop.
+	plot, err := scarcityPlot(20261207)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plot.manifest.Clock.DayLengthMillis = 200000
+	plot.manifest.Climate.YearLengthDays = 1
+	tr, err := planScarcity(plot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	var proof bytes.Buffer
+	p := runPlan{key: c.LabRunKey{Family: "geology", CaseID: "scarcity", Arm: "single", Seed: 20261207},
+		data: tr.data, in: tr.inputs, now: vegetationNow, end: tr.end, period: 3000, trip: tr}
+	p.log, p.nativeDir = &proof, filepath.Join(dir, "native")
+	index, err := recordRun(p, filepath.Join(dir, "run"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !index.Complete || index.Checkpoints[len(index.Checkpoints)-1].Tick != 4000 || !bytes.Contains(proof.Bytes(), []byte("verified end=4000")) {
+		t.Fatal("missing closing checkpoint or native replay", proof.String())
+	}
+	if !hasJudgment(tr.judgment) {
+		t.Fatal("missing year-two harvest was not reported", tr.judgment)
+	}
+	if err := tr.prove(io.Discard); !hasJudgment(err) {
+		t.Fatalf("standalone geology must still fail: %v", err)
+	}
+	if err := tr.prove(failDigest{}); !errors.Is(err, io.ErrClosedPipe) || hasJudgment(err) {
+		t.Fatalf("missing final proof must invalidate the evidence: %v", err)
 	}
 }
 

@@ -244,6 +244,7 @@ type trip struct {
 	changes         []stock // nil for walks and deliberate depleted gathers
 	digs            []c.ObservedBlock
 	crops           map[c.CommandID]c.Slug // expected product for each plant gather or clear
+	judgment        error                  // scientific result of a completed native proof
 }
 
 func (t *trip) add(tick c.Tick, p c.ActionParams, delta stock) {
@@ -270,10 +271,16 @@ func (t *trip) material(pos c.BlockPos) c.BlockMaterialSlug {
 // through a harvest or fractional credit. Replay uses the same complete
 // schedule. Hash events as they arrive, including their original seqs.
 func (t *trip) prove(out io.Writer) error {
-	return t.proveWith(out, runtime.RunLabWithInputs)
+	if err := t.proveWith(out, runtime.RunLabWithInputs); err != nil {
+		return err
+	}
+	return t.judgment
 }
 
+// Leave the scientific judgment for the caller. The suite also needs the
+// recorder's final visit, publication and independent replay before reporting it.
 func (t *trip) proveWith(out io.Writer, execute labExecutor) error {
+	t.judgment = nil
 	log := &geologyLog{out: out}
 	var cp runtime.LabCheckpoint
 	in := t.inputs
@@ -360,7 +367,11 @@ func (t *trip) proveWith(out io.Writer, execute labExecutor) error {
 		return fmt.Errorf("replay diverged after tick %d", t.checkpoint)
 	}
 	fmt.Fprintf(log, "verified end=%d cursor=%d hash=%s suffix=%s inventory=%v\n", t.end, full.cursor, full.hash, full.suffix, full.held)
-	return log.err
+	if log.err != nil {
+		return log.err
+	}
+	t.judgment = a.verdict
+	return nil
 }
 
 func carried(e *c.Entity) stock {
@@ -381,6 +392,7 @@ type audit struct {
 	balance  stock
 	before   int64
 	scarcity *scarcityLedger
+	verdict  error
 	crop     cropReading
 }
 

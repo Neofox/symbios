@@ -155,10 +155,7 @@ func (s *suiteRunner) native(row *c.LabSuiteRow) (c.LabRun, error) {
 	case "geology":
 		repeat := filepath.Join(s.root, "repeat", row.Directory)
 		if err = os.MkdirAll(filepath.Dir(repeat), 0700); err == nil {
-			err = replayRun(dir, repeat)
-		}
-		if err == nil {
-			row.Reproducibility = "passed"
+			err = p.replayGeology(row, dir, repeat)
 		}
 	case "workshop":
 		err = runWorkshop([]string{"verify-workshop", "-out", p.nativeDir}, s.log)
@@ -230,6 +227,17 @@ func (s *suiteRunner) native(row *c.LabSuiteRow) (c.LabRun, error) {
 		return index, s.compactNative(row)
 	}
 	return index, err
+}
+
+func (p runPlan) replayGeology(row *c.LabSuiteRow, dir, repeat string) error {
+	if err := replayRun(dir, repeat); err != nil {
+		return err
+	}
+	row.Reproducibility = "passed"
+	if p.trip != nil {
+		return applyJudgment(row, p.trip.judgment)
+	}
+	return nil
 }
 
 func hasJudgment(err error) bool {

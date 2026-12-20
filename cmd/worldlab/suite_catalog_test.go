@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"errors"
+	"io"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -92,6 +94,41 @@ func TestW7VerdictsRejectDivergentRepeat(t *testing.T) {
 	}
 	if !hasJudgment((&workshopAudit{}).finish()) {
 		t.Fatal("missing chains must fail their criterion")
+	}
+}
+
+func TestW7VerdictsScarcityAfterReplay(t *testing.T) {
+	// Replay just the opening walk and harvest with the installed bundle.
+	// Supply the end-of-trial ledger separately to exercise both verdicts.
+	p := w7Plan(t, c.LabRunKey{Family: "geology", CaseID: "scarcity", Arm: "single"})
+	p.in.Commands, p.end = p.in.Commands[:5], 2000
+	p.samples, p.checkpoints = nil, nil
+	root := t.TempDir()
+	dir := filepath.Join(root, "run")
+	index, err := recordRun(p, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.trip.judgment = (&scarcityLedger{harvest: 20, shortages: 1}).verify(true)
+	for _, valid := range []bool{false, true} {
+		row := c.LabSuiteRow{Key: p.key, DurationTicks: p.end, Checks: []string{"repeat", "restore"}, Judgment: "unjudged", Reproducibility: "untested"}
+		repeat := filepath.Join(root, "repeat")
+		if !valid {
+			repeat = dir // exclusive output must refuse an existing path
+		}
+		replayErr := p.replayGeology(&row, dir, repeat)
+		if err := (&suiteRunner{log: io.Discard}).finish(&row, index, replayErr); err != nil {
+			t.Fatal(err)
+		}
+		exit := suiteExit(c.LabSuite{Rows: []c.LabSuiteRow{row}})
+		if !valid {
+			if exit != 2 || row.Error == nil || row.Reproducibility != "failed" || row.Judgment != "unjudged" || len(row.Failures) != 0 {
+				t.Fatal("failed replay must override a pending verdict", row)
+			}
+		} else if exit != 1 || row.Error != nil || !row.Complete || row.Reproducibility != "passed" || row.Judgment != "failed" ||
+			len(row.Failures) != 1 || row.Failures[0].Rule != "scarcity" || row.Failures[0].Tick != p.end {
+			t.Fatal("reproduced failure must keep its evidence", row, replayErr)
+		}
 	}
 }
 

@@ -60,6 +60,10 @@ func scarcityTrip(seed int64) (*trip, error) {
 	if err != nil {
 		return nil, err
 	}
+	return planScarcity(l)
+}
+
+func planScarcity(l *terrain) (*trip, error) {
 	d, err := l.build()
 	if err != nil {
 		return nil, err
@@ -215,8 +219,11 @@ func (l *scarcityLedger) refusal(stage c.GrowthStage, room, visible, reach bool)
 }
 
 func (l *scarcityLedger) verify(live bool) error {
-	if !live || l.year2Harvest == 0 || l.shortages == 0 || l.harvest+l.twigs != 20+l.newTwigs {
-		return fmt.Errorf("scarcity not demonstrated: live=%t shortages=%d new=%d year2Harvest=%d", live, l.shortages, l.newTwigs, l.year2Harvest)
+	if l.harvest+l.twigs != 20+l.newTwigs {
+		return fmt.Errorf("twig balance mismatch: harvest=%d remaining=%d new=%d", l.harvest, l.twigs, l.newTwigs)
+	}
+	if !live || l.year2Harvest == 0 || l.shortages == 0 {
+		return judgeError("scarcity", fmt.Errorf("scarcity not demonstrated: live=%t shortages=%d new=%d year2Harvest=%d", live, l.shortages, l.newTwigs, l.year2Harvest))
 	}
 	return nil
 }
@@ -309,7 +316,11 @@ func (a *audit) measureScarcity(s *world.State, events []c.WorldEvent) error {
 			if l.attempts != 2*a.data.Manifest.Climate.YearLengthDays {
 				return fmt.Errorf("missing attempts")
 			}
-			return l.verify(live == 1 && !l.lost)
+			err := l.verify(live == 1 && !l.lost)
+			if !hasJudgment(err) {
+				return err
+			}
+			a.verdict = err
 		}
 	}
 	return nil
