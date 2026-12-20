@@ -384,7 +384,7 @@ func (a *workshopAudit) finish() error {
 		missing = append(missing, "sleep")
 	}
 	if len(missing) > 0 {
-		return fmt.Errorf("missing workshop proof: %s", strings.Join(missing, ", "))
+		return judgeError("workshop_chains", fmt.Errorf("missing workshop proof: %s", strings.Join(missing, ", ")))
 	}
 	return nil
 }

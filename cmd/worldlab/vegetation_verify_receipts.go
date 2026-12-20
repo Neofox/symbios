@@ -140,6 +140,11 @@ func (a *inspection) checkTrace(lines []c.LabLineageEntry) error {
 	if a.report.Experiment.Arm != "seeded" {
 		return nil
 	}
+	a.proof.lifecycle = checkLifecycle(lines)
+	return nil
+}
+
+func checkLifecycle(lines []c.LabLineageEntry) error {
 	var stages []string
 	var origin c.BlockPos
 	for _, e := range lines {

@@ -23,6 +23,9 @@ import (
 func main() {
 	if err := run(os.Args[1:], os.Stderr); err != nil && !errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintln(os.Stderr, err)
+		if len(os.Args) > 1 && slices.Contains([]string{"record", "replay", "fork", "compare", "suite"}, os.Args[1]) && !errors.Is(err, errUnmet) {
+			os.Exit(2)
+		}
 		os.Exit(1)
 	}
 }
@@ -33,6 +36,14 @@ func labTickLimit(clock contracts.ClockRules) contracts.Tick {
 }
 
 func run(args []string, progress io.Writer) error {
+	if len(args) > 0 {
+		switch args[0] {
+		case "record", "replay", "fork", "compare":
+			return runExperiment(args, progress)
+		case "suite":
+			return runSuite(args[1:], progress)
+		}
+	}
 	if len(args) > 0 && (args[0] == "workshop" || args[0] == "verify-workshop") {
 		return runWorkshop(args, progress)
 	}
@@ -80,7 +91,7 @@ func run(args []string, progress io.Writer) error {
 		return view(args[1:], progress)
 	}
 	if len(args) < 1 || args[0] != "weather" {
-		return errors.New("usage: worldlab workshop -seed 20261207 -commands FILE -out DIR | worldlab verify-workshop -out DIR [-window N] | worldlab geology -case prospect|gather|crops|scarcity|ecology -seed N | worldlab verify-vegetation -out DIR | worldlab vegetation -case NAME -seed N -out DIR | worldlab hydrology -case NAME -out DIR | worldlab traps -world DIR|-case NAME | worldlab climate -world DIR -seed N -years N -out FILE | worldlab season-probe -case seasons -seed N -days N -out FILE [-gates FILE] | worldlab verify-seasons -out DIR [-repeat DIR2] | worldlab verify-island -out DIR [-repeat DIR2] | worldlab view | worldlab weather -ticks N -sample-every N -csv FILE -summary FILE")
+		return errors.New("usage: worldlab record|replay|fork|compare|suite -h | worldlab workshop -seed 20261207 -commands FILE -out DIR | worldlab verify-workshop -out DIR [-window N] | worldlab geology -case prospect|gather|crops|scarcity|ecology -seed N | worldlab verify-vegetation -out DIR | worldlab vegetation -case NAME -seed N -out DIR | worldlab hydrology -case NAME -out DIR | worldlab traps -world DIR|-case NAME | worldlab climate -world DIR -seed N -years N -out FILE | worldlab season-probe -case seasons -seed N -days N -out FILE [-gates FILE] | worldlab verify-seasons -out DIR [-repeat DIR2] | worldlab verify-island -out DIR [-repeat DIR2] | worldlab view | worldlab weather -ticks N -sample-every N -csv FILE -summary FILE")
 	}
 	f := flag.NewFlagSet("weather", flag.ContinueOnError)
 	f.SetOutput(progress)

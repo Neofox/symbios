@@ -77,6 +77,8 @@ func waterPlan(key c.LabRunKey) (runPlan, error) {
 			return runPlan{}, err
 		}
 		p.data, p.end, p.now = data, seasonalTicks, func() time.Time { return time.Unix(0, 0) }
+		// Save the fractional southeast rain credit before the first pulse.
+		p.checkpoints = []c.Tick{54000, 54250}
 	} else {
 		d, err := hydrologyCase(key.CaseID)
 		if err != nil {

@@ -118,7 +118,7 @@ func judgeIsland(out string, run *vegetationRun, k islandCheck, repeat string, p
 	if len(failed) > 1 {
 		msg += "; then " + strings.Join(failed[1:], "; ")
 	}
-	return fmt.Errorf("verify-island: %d of %d criteria fail (all in summary.json); %s", len(failed), len(verdicts), msg)
+	return seasonalJudgment("island", verdicts, fmt.Errorf("verify-island: %d of %d criteria fail (all in summary.json); %s", len(failed), len(verdicts), msg))
 }
 
 // openIslandRun opens the island recording in dir: its single arm, and an

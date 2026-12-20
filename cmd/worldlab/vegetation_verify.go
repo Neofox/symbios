@@ -70,7 +70,7 @@ func verifyExperiment(dir string, daily *csv.Writer) error {
 		}
 		arms[arm] = proof
 	}
-	return verifyMatrix(name, arms)
+	return judgeError(name, verifyMatrix(name, arms))
 }
 
 type inspection struct {

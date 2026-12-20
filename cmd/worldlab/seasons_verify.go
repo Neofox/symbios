@@ -95,7 +95,7 @@ func checkSeasons(dir, repeat string, progress io.Writer) error {
 	if _, err := fmt.Fprintf(progress, "verify-seasons: %d days replayed, %d of %d criteria pass, wrote %s\n", len(days), len(verdicts)-len(failed), len(verdicts), out); err != nil {
 		return err
 	}
-	return errors.Join(failed...)
+	return seasonalJudgment("seasons", verdicts, errors.Join(failed...))
 }
 
 // openSeasonsRun rebuilds the seasons case of the recording in dir from its

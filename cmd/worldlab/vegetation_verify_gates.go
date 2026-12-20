@@ -27,6 +27,7 @@ type gapDay struct {
 }
 type grant struct{ demand, got, competing int64 }
 type armProof struct {
+	lifecycle                           error
 	report                              c.LabReport
 	causes, harvest                     map[c.Slug]int64
 	openingOwners, visits               int64
@@ -136,7 +137,7 @@ func (p *armProof) succession() error {
 func (p *armProof) forest() error {
 	// A failed gap transition can coincide with a separate failure
 	// to establish multiple generations across the whole stand.
-	err := p.succession()
+	err := judgeError("succession", p.succession())
 	sustained, coexist := 0, 0
 	for sp, ok := range p.overlap {
 		if ok && p.year2[sp] >= 3 && p.year3[sp] >= 3 {
@@ -149,7 +150,7 @@ func (p *armProof) forest() error {
 		}
 	}
 	if sustained < 2 || coexist < 2 {
-		return errors.Join(err, fmt.Errorf("insufficient established species %d, sustained shares %d", sustained, coexist))
+		return errors.Join(err, judgeError("establishment", fmt.Errorf("insufficient established species %d, sustained shares %d", sustained, coexist)))
 	}
 	return err
 }
@@ -186,6 +187,9 @@ func verifyMatrix(name string, arms map[string]*armProof) error {
 		}
 	case "lineage":
 		x, y := arms["seeded"], arms["untracked"]
+		if x.lifecycle != nil {
+			return x.lifecycle
+		}
 		if x.causes["expiry"] == 0 || x.report.Nutrients.Returned == 0 || arms["empty"].causes["germination"] > 0 || arms["dry"].causes["drought"] == 0 || x.report.FinalHash != y.report.FinalHash || !matchFiles(x, y, "actions.jsonl", "budgets.csv", "causes.csv", "events.sha256", "occupancy.csv", "owners.csv", "population.csv", "samples.jsonl", "transfers.csv") {
 			return fmt.Errorf("lineage control or replay mismatch")
 		}
