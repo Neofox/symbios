@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/csv"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -824,5 +825,33 @@ func TestW6GardenReceipt(t *testing.T) {
 		if _, ok := a.receipts.seeds[key]; ok != paid || a.sown[key] {
 			t.Fatal("receipt did not consume exactly one debit")
 		}
+	}
+}
+
+func TestW7LineageEvidencePrecedesJudgment(t *testing.T) {
+	proof := func() *armProof {
+		return newArmProof(c.LabReport{FinalHash: "initial", Vegetation: &c.LabVegetationResult{
+			Files: []c.LabFileDigest{{File: "events.sha256", Digest: "matching"}},
+		}})
+	}
+	for _, mismatch := range []string{"state", "files", "none"} {
+		t.Run(mismatch, func(t *testing.T) {
+			x, y := proof(), proof()
+			x.lifecycle = errors.New("missing lifecycle")
+			switch mismatch {
+			case "state":
+				y.report.FinalHash = "changed"
+			case "files":
+				y.report.Vegetation.Files[0].Digest = "changed"
+			}
+			err := verifyMatrix("lineage", map[string]*armProof{"seeded": x, "untracked": y})
+			if mismatch == "none" {
+				if !hasJudgment(err) || !errors.Is(err, x.lifecycle) {
+					t.Fatal("expected lifecycle judgment", err)
+				}
+			} else if err == nil || hasJudgment(err) || errors.Is(err, x.lifecycle) {
+				t.Fatal("expected a replay error before the lifecycle judgment", err)
+			}
+		})
 	}
 }

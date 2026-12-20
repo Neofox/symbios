@@ -165,6 +165,18 @@ func matchFiles(x, y *armProof, tables ...string) bool {
 }
 
 func verifyMatrix(name string, arms map[string]*armProof) error {
+	// Tracing must leave the underlying run unchanged, even when a
+	// descendant never reaches the required lifecycle stage.
+	if name == "lineage" {
+		x, y := arms["seeded"], arms["untracked"]
+		if x.report.FinalHash != y.report.FinalHash || !matchFiles(x, y, "actions.jsonl", "budgets.csv", "causes.csv", "events.sha256", "occupancy.csv", "owners.csv", "population.csv", "samples.jsonl", "transfers.csv") {
+			return fmt.Errorf("lineage replay mismatch between seeded and untracked arms")
+		}
+	}
+	return judgeError(name, judgeMatrix(name, arms))
+}
+
+func judgeMatrix(name string, arms map[string]*armProof) error {
 	switch name {
 	case "forest-island", "forest-basins":
 		return arms["single"].forest()
@@ -186,12 +198,12 @@ func verifyMatrix(name string, arms map[string]*armProof) error {
 			return fmt.Errorf("unequal local work or ecology")
 		}
 	case "lineage":
-		x, y := arms["seeded"], arms["untracked"]
+		x := arms["seeded"]
 		if x.lifecycle != nil {
 			return x.lifecycle
 		}
-		if x.causes["expiry"] == 0 || x.report.Nutrients.Returned == 0 || arms["empty"].causes["germination"] > 0 || arms["dry"].causes["drought"] == 0 || x.report.FinalHash != y.report.FinalHash || !matchFiles(x, y, "actions.jsonl", "budgets.csv", "causes.csv", "events.sha256", "occupancy.csv", "owners.csv", "population.csv", "samples.jsonl", "transfers.csv") {
-			return fmt.Errorf("lineage control or replay mismatch")
+		if x.causes["expiry"] == 0 || x.report.Nutrients.Returned == 0 || arms["empty"].causes["germination"] > 0 || arms["dry"].causes["drought"] == 0 {
+			return fmt.Errorf("lineage control mismatch")
 		}
 	case "competition":
 		for _, prefix := range []string{"water-", "nutrients-"} {
