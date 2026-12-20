@@ -136,9 +136,7 @@ func runWorkshop(args []string, log io.Writer) error {
 
 func workshopCommands(reader io.Reader) ([]c.LabCommand, error) {
 	var commands []c.LabCommand
-	seen := map[c.CommandID]bool{}
 	scan := bufio.NewScanner(reader)
-	var previous c.Tick
 	for scan.Scan() {
 		if len(commands) == 4096 {
 			return nil, errors.New("more than 4096 commands")
@@ -147,12 +145,6 @@ func workshopCommands(reader io.Reader) ([]c.LabCommand, error) {
 		if err != nil {
 			return nil, fmt.Errorf("command %d: %w", len(commands)+1, err)
 		}
-		cmd := e.Command
-		if seen[cmd.CommandID] || e.SubmitTick <= previous || cmd.ObservedTick != e.SubmitTick-1 || cmd.CreatureID != islandWalker || cmd.WorldID != "wld_island" {
-			return nil, fmt.Errorf("duplicate, unordered or incorrectly observed command %s", cmd.CommandID)
-		}
-		previous = e.SubmitTick
-		seen[cmd.CommandID] = true
 		commands = append(commands, e)
 	}
 	if err := scan.Err(); err != nil {
@@ -161,7 +153,24 @@ func workshopCommands(reader io.Reader) ([]c.LabCommand, error) {
 	if len(commands) == 0 {
 		return nil, errors.New("empty command list")
 	}
-	return commands, nil
+	return commands, validateWorkshopLog(commands)
+}
+
+func validateWorkshopLog(commands []c.LabCommand) error {
+	if len(commands) > 4096 {
+		return errors.New("more than 4096 commands")
+	}
+	seen := map[c.CommandID]bool{}
+	var previous c.Tick
+	for _, e := range commands {
+		cmd := e.Command
+		if seen[cmd.CommandID] || e.SubmitTick <= previous || cmd.ObservedTick != e.SubmitTick-1 || cmd.CreatureID != islandWalker || cmd.WorldID != "wld_island" {
+			return fmt.Errorf("duplicate, unordered or incorrectly observed command %s", cmd.CommandID)
+		}
+		previous = e.SubmitTick
+		seen[cmd.CommandID] = true
+	}
+	return nil
 }
 
 type workshopRun struct {
@@ -184,11 +193,20 @@ func prepareWorkshop(path, dir string) (*workshopRun, error) {
 	if err = errors.Join(err, file.Close()); err != nil {
 		return nil, err
 	}
+	return prepareWorkshopCommands(commands, dir)
+}
+
+// A W7 fork can remove the entire suffix. The native workshop CLI still
+// requires a nonempty script. Replay pins the parent's original end tick.
+func prepareWorkshopCommands(commands []c.LabCommand, dir string) (*workshopRun, error) {
 	d, err := loadLayout("island")
 	if err != nil {
 		return nil, err
 	}
-	last := commands[len(commands)-1].SubmitTick
+	var last c.Tick
+	if len(commands) != 0 {
+		last = commands[len(commands)-1].SubmitTick
+	}
 	if d.Manifest.Seed != workshopSeed || d.Manifest.Clock.StepMillis != 100 || last > labTickLimit(d.Manifest.Clock)-10 {
 		return nil, errors.New("invalid workshop seed, clock or end tick")
 	}

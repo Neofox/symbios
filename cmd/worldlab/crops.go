@@ -15,6 +15,14 @@ import (
 // wheat patches on the way back. Only the bounded observation can supply a
 // target. Keep the two seed plants for the subsequent clears.
 func cropTrip(d runtime.WorldData, season c.Tick, log io.Writer) error {
+	t, err := planCrops(d, season, log)
+	if err != nil {
+		return err
+	}
+	return t.prove(log)
+}
+
+func planCrops(d runtime.WorldData, season c.Tick, log io.Writer) (*trip, error) {
 	stops := []struct {
 		depart, survey c.Tick
 		move           c.ActionParams
@@ -29,7 +37,7 @@ func cropTrip(d runtime.WorldData, season c.Tick, log io.Writer) error {
 	}
 	t := trip{data: d, actor: islandWalker, checkpoint: 610, end: 2900, crops: map[c.CommandID]c.Slug{}}
 	if t.end >= season {
-		return fmt.Errorf("crop walk ends outside first season")
+		return nil, fmt.Errorf("crop walk ends outside first season")
 	}
 	t.inputs.MeasureTransfers = true
 	var scout runtime.LabInputs
@@ -65,9 +73,9 @@ func cropTrip(d runtime.WorldData, season c.Tick, log io.Writer) error {
 		return fmt.Errorf("no visible %s in reach at %v", stop.gather, obs.Self.Transform.Position)
 	})
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return t.prove(log)
+	return &t, nil
 }
 
 func offersCrop(p c.ObservedScenery, item c.Slug) bool {

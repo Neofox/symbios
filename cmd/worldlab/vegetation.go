@@ -290,6 +290,10 @@ func vegetationRunDigest(inputID c.LabDigest, entities []c.Entity) (c.LabDigest,
 }
 
 func (a *vegetationRun) record() (err error) {
+	return a.recordWith(runtime.RunLabWithInputs)
+}
+
+func (a *vegetationRun) recordWith(execute labExecutor) (err error) {
 	if err = os.Mkdir(a.dir, 0700); err != nil {
 		return err
 	}
@@ -321,7 +325,7 @@ func (a *vegetationRun) record() (err error) {
 	counter := &eventCounter{Hash: sha256.New()}
 	a.events = counter
 	start := time.Now()
-	_, runErr := runtime.RunLabWithInputs(a.data, r.DurationTicks, vegetationNow, a.in, a.visit)
+	_, runErr := execute(a.data, r.DurationTicks, vegetationNow, a.in, a.visit)
 	r.TicksPerSecond = float64(a.last) / time.Since(start).Seconds()
 	if a.progress != nil {
 		if _, err := fmt.Fprintf(a.progress, "%s/%s firstVisits=%d lastVisits=%d visits=%d eventBytes=%d maxParts=%d ticksPerSecond=%.2f\n", r.Experiment.CaseID, r.Experiment.Arm, a.firstVisits, a.lastVisits, a.visits, counter.n, a.maxParts, r.TicksPerSecond); err != nil {

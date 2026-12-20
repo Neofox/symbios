@@ -61,23 +61,8 @@ func runGeology(args []string, log io.Writer) error {
 		}
 		return t.prove(log)
 	}
-	d, err := loadLayout("island")
+	d, err := geologyIsland(*seed, *name, log)
 	if err != nil {
-		return err
-	}
-	start, err := runtime.LoadLabStart(d, labPath(layoutAssets))
-	if err != nil {
-		return err
-	}
-	installed := d.Manifest.Seed == *seed
-	if !installed {
-		d.Manifest.Seed = *seed
-		d, err = runtime.NewLabWorld(d.Manifest, d.Entities, start.Blocks, labPath(layoutAssets))
-		if err != nil {
-			return err
-		}
-	}
-	if _, err := fmt.Fprintf(log, "case=%s seed=%d installed=%t bundle=%s opening=%s\n", *name, *seed, installed, d.Bundle.ID(), start.Blocks.Fingerprint); err != nil {
 		return err
 	}
 	if *name == "gather" {
@@ -90,10 +75,41 @@ func runGeology(args []string, log io.Writer) error {
 	return prospect(d, season, log)
 }
 
+func geologyIsland(seed int64, name string, log io.Writer) (runtime.WorldData, error) {
+	d, err := loadLayout("island")
+	if err != nil {
+		return runtime.WorldData{}, err
+	}
+	start, err := runtime.LoadLabStart(d, labPath(layoutAssets))
+	if err != nil {
+		return runtime.WorldData{}, err
+	}
+	installed := d.Manifest.Seed == seed
+	if !installed {
+		d.Manifest.Seed = seed
+		d, err = runtime.NewLabWorld(d.Manifest, d.Entities, start.Blocks, labPath(layoutAssets))
+		if err != nil {
+			return runtime.WorldData{}, err
+		}
+	}
+	if _, err := fmt.Fprintf(log, "case=%s seed=%d installed=%t bundle=%s opening=%s\n", name, seed, installed, d.Bundle.ID(), start.Blocks.Fingerprint); err != nil {
+		return runtime.WorldData{}, err
+	}
+	return d, nil
+}
+
 // Only the route and recipes are authored. Choose each mineral from
 // reachable observations on a walk with no edits. The verification walk
 // will require a second, fresh sighting before every dig.
 func prospect(d runtime.WorldData, season c.Tick, log io.Writer) error {
+	t, err := prospectTrip(d, season, log)
+	if err != nil {
+		return err
+	}
+	return t.prove(log)
+}
+
+func prospectTrip(d runtime.WorldData, season c.Tick, log io.Writer) (*trip, error) {
 	// The tor's coal, then a whole three-cell iron seam in the west hills
 	// (W2.2 island).
 	coal := walkTo(-20.25, 7, -30.75)
@@ -129,7 +145,7 @@ func prospect(d runtime.WorldData, season c.Tick, log io.Writer) error {
 		return fmt.Errorf("survey short by %d visible %s", n, mat)
 	})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	t := trip{data: d, actor: islandWalker, checkpoint: 3740, end: 11000 + season}
 	t.add(1, coal, nil)
@@ -155,26 +171,37 @@ func prospect(d runtime.WorldData, season c.Tick, log io.Writer) error {
 	t.add(8001, c.ActionParams{BuildBlockParams: &c.BuildBlockParams{Cell: at, ItemType: "block.iron_mosaic"}}, stock{"block.iron_mosaic": -1})
 	t.dig(8101, c.ObservedBlock{B: at, Material: "iron_mosaic"})
 	t.add(8301+season, iron, nil)
-	return t.prove(log)
+	return &t, nil
 }
 
 func gatherTrip(d runtime.WorldData, log io.Writer) error {
+	if err := islandGather(d).prove(log); err != nil {
+		return err
+	}
+	nodes, err := nodeGather(d.Manifest.Seed)
+	if err != nil {
+		return err
+	}
+	return nodes.prove(log)
+}
+
+func islandGather(d runtime.WorldData) *trip {
 	t := trip{data: d, actor: islandWalker, checkpoint: 1020, end: 2000}
 	t.add(1, walkTo(12.25, 3.5, 14.75), nil)
 	t.add(301, harvestEntity("ent_000010", "food.berry", 1), stock{"food.berry": 1})
 	t.add(401, walkTo(-10.25, 5.5, -11.25), nil)
 	t.add(1001, harvestEntity("ent_000011", "material.twig", 6), stock{"material.twig": 6})
 	t.add(1031, craftItem("recipe.twig_stool"), stock{"material.twig": -6, "furniture.stool": 1})
-	if err := t.prove(log); err != nil {
-		return err
-	}
+	return &t
+}
 
-	// Leave the island entirely before introducing an external supply.
+// Leave the island entirely before introducing an external supply.
+func nodeGather(seed int64) (*trip, error) {
 	l, err := fieldLayout("hollow")
 	if err != nil {
-		return err
+		return nil, err
 	}
-	l.manifest.Seed = d.Manifest.Seed
+	l.manifest.Seed = seed
 	l.manifest.ResourceSupplies = []c.ResourceSupply{{ItemType: "block.log", DurationMillis: 1000, Renewable: true}}
 	actor := l.seed[0]
 	actor.Transform.Position = l.feet(15, 4, 8)
@@ -188,14 +215,14 @@ func gatherTrip(d runtime.WorldData, log io.Writer) error {
 	l.entities = []c.Entity{actor, node("ent_driftwood", 18, 0, 0.5), node("ent_finite", 12, 1, 0)}
 	lab, err := l.build()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	nodes := trip{data: lab, actor: actor.ID, checkpoint: 36000, end: 288020}
 	finite := harvestEntity("ent_finite", "block.log", 1)
 	nodes.add(1, finite, stock{"block.log": 1})
 	nodes.add(216000, harvestEntity("ent_driftwood", "block.log", 2), stock{"block.log": 2})
 	nodes.add(288011, finite, nil)
-	return nodes.prove(log)
+	return &nodes, nil
 }
 
 func walkTo(x, y, z float64) c.ActionParams {
@@ -243,6 +270,10 @@ func (t *trip) material(pos c.BlockPos) c.BlockMaterialSlug {
 // through a harvest or fractional credit. Replay uses the same complete
 // schedule. Hash events as they arrive, including their original seqs.
 func (t *trip) prove(out io.Writer) error {
+	return t.proveWith(out, runtime.RunLabWithInputs)
+}
+
+func (t *trip) proveWith(out io.Writer, execute labExecutor) error {
 	log := &geologyLog{out: out}
 	var cp runtime.LabCheckpoint
 	in := t.inputs
@@ -257,7 +288,7 @@ func (t *trip) prove(out io.Writer) error {
 	run := func(resume bool) (out result, err error) {
 		h := sha256.New()
 		all := sha256.New()
-		_, err = runtime.RunLabWithInputs(t.data, t.end, vegetationNow, in, func(s *world.State, events []c.WorldEvent) error {
+		_, err = execute(t.data, t.end, vegetationNow, in, func(s *world.State, events []c.WorldEvent) error {
 			if log.err != nil {
 				return log.err
 			}

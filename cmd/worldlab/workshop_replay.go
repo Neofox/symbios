@@ -28,6 +28,10 @@ type workshopWindow struct {
 }
 
 func (r *workshopRun) run(record bool, log io.Writer) (a *workshopAudit, err error) {
+	return r.runWith(record, log, runtime.RunLabWithInputs)
+}
+
+func (r *workshopRun) runWith(record bool, log io.Writer, execute labExecutor) (a *workshopAudit, err error) {
 	var e workshopEvidence
 	defer func() { err = errors.Join(err, e.close()) }()
 	if err = e.open(r.dir, record); err != nil {
@@ -49,7 +53,7 @@ func (r *workshopRun) run(record bool, log io.Writer) (a *workshopAudit, err err
 	suffix := sha256.New()
 	whole := sha256.New()
 	index := 0
-	schedule, err := runtime.RunLabWithInputs(r.data, r.end, vegetationNow, in, func(s *world.State, events []c.WorldEvent) error {
+	schedule, err := execute(r.data, r.end, vegetationNow, in, func(s *world.State, events []c.WorldEvent) error {
 		for _, event := range events {
 			if err := e.contract("events", event); err != nil {
 				return err
