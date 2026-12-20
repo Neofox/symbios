@@ -9,6 +9,8 @@ export function fieldReadings(frame: LabFrame, founders?: ReadonlySet<string>) {
   const bed = p.status === "ok" ? p.sample.support : p.support;
   const location = `${bed.x}, ${bed.y}, ${bed.z}`;
   const fields: [string, string][] = [];
+  if (p.status !== "ok") return { location, status: p.status === "unknown" ? "No sampled surface" : "Outside map",
+    region: undefined, material: undefined, fields, plants: [] };
   const plants = frame.plants.filter(plant => sameSupport(bed, plant.support)).map(plant => ({
     // Soil allocates before the germination step. Age-zero recruits
     // have no opening sample, unlike the authored starting owners.
@@ -28,8 +30,6 @@ export function fieldReadings(frame: LabFrame, founders?: ReadonlySet<string>) {
     fields.push(["Seed bank", `${seeds} seed${seeds===1?"":"s"} · ${v.cohorts.length} cohort${v.cohorts.length===1?"":"s"}`],
       ["Litter", `${quantity(v.litterMass)} mass · ${quantity(v.litterNutrients)} N`]);
   }
-  if (p.status !== "ok") return { location, status: p.status === "unknown" ? "No sampled surface" : "Outside map",
-    region: undefined, material: undefined, fields, plants: [] };
   const s = p.sample, soil = s.soil;
   fields.push(["Moisture", soil ? percent(soil.moisturePermille) : "No root zone"],
     ["Soil heat", soil ? `${(soil.temperatureDeciC / 10).toFixed(1).replace("-", "−")} °C` : "—"],

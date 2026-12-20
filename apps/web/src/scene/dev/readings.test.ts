@@ -15,6 +15,16 @@ describe("private readings", () => {
   });
 });
 
+it("shows no seed or litter stock on a missing support, even when the probe includes vegetation", () => {
+  const frame = LabFrameFixtures.unknown!;
+  if (frame.probe.status !== "unknown") throw Error("expected a removed bed");
+  const vegetation = { support: frame.probe.support, cohorts: [], litterMass: 0, litterNutrients: 0 };
+  const r = fieldReadings({ ...frame, vegetation });
+  expect(r.status).toBe("No sampled surface");
+  expect(r.fields).toEqual([]);
+  expect(r.plants).toEqual([]);
+});
+
 it("reads snow water equivalent and frozen soil, and says so when there is none", () => {
   const f = LabFrameFixtures["dry-bank"]!;
   const probe = f.probe;

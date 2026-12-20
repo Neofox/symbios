@@ -1,10 +1,11 @@
+/// <reference types="vite/client" />
 import { parse, validate, type LabFrame, type LabStart } from "@symbios/contracts";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import { ObserverClient } from "../../observer.ts";
 import type { BlockSync } from "../blocks/sync.ts";
 import { fetchRecordedWorld, RECORDED_WORLD_PATH } from "../fixtures/recorded-blocks.ts";
 import { REPLAY_STREAMS, replaySession } from "../fixtures/replay-session.ts";
-import { BOOKMARKS } from "../render/camera.ts";
+import { BOOKMARKS, type CameraView } from "../render/camera.ts";
 import { IslandScene, type Quality } from "../render/island-scene.ts";
 import type { StreamDriver } from "../stream/driver.ts";
 import type { ReplayTransport } from "../stream/replay.ts";
@@ -12,6 +13,7 @@ import { liveSession, WsTransport } from "../stream/ws.ts";
 import { labSession, LabTransport } from "../stream/lab.ts";
 import { loadLabStart, resumeLab } from "../stream/field-session.ts";
 import { sampleView } from "../render/field-overlay.ts";
+import type { mountComparison } from "./comparison-panel.ts";
 import { Hud } from "./hud.ts";
 import { loadCharts } from "./vegetation-charts.ts";
 import { calendarLabel } from "./readings.ts";
@@ -34,7 +36,7 @@ const params = new URLSearchParams(location.search);
 const replayName = params.get("stream");
 
 declare const __LAB_VIEWER__: boolean;
-const labEnabled = typeof __LAB_VIEWER__ !== "undefined" && __LAB_VIEWER__;
+const labEnabled = import.meta.env.DEV && typeof __LAB_VIEWER__ !== "undefined" && __LAB_VIEWER__;
 const experiment = labEnabled && replayName === "lab";
 const live = replayName === null || (replayName === "lab" && !labEnabled);
 const streamName = live ? "live" : replayName;
@@ -81,15 +83,15 @@ async function main(): Promise<void> {
   const banner = statusBanner();
   banner(experiment ? "Starting World Lab…" : live ? `live ${LIVE_WORLD}: connecting to the runtime` : `replay ${replayName}: loading`, "info");
   let start: LabStart | undefined;
-  if (experiment) {
+  if (import.meta.env.DEV && experiment) {
     try {
-      start = await loadLabStart();
+      start = await loadLabStart(history.state?.recording);
     } catch (error) {
       banner(`World Lab: ${(error as Error).message}`, "error");
       const retry = document.createElement("button");
       retry.textContent = "Reconnect";
       retry.style.cssText = "position:fixed;left:12px;top:12px;padding:7px 12px";
-      retry.onclick = () => location.reload();
+      retry.onclick = () => { history.replaceState(null, ""); location.reload(); };
       document.body.append(retry);
       return;
     }
@@ -111,6 +113,7 @@ async function main(): Promise<void> {
   let transport: ReplayTransport | WsTransport | LabTransport;
   let lab: LabTransport | undefined;
   let replay: ReplayTransport | undefined;
+  let restoredView: CameraView | undefined;
   if (live) {
     // Same origin: the deployed page's own API, or the dev server's /v1 proxy to the runtime.
     const session = liveSession({
@@ -120,7 +123,7 @@ async function main(): Promise<void> {
       origin: location.origin,
     });
     ({ driver, sync, transport } = session);
-  } else if (start) {
+  } else if (import.meta.env.DEV && start) {
     const session = labSession(start);
     ({ driver, sync, transport } = session);
     lab = session.transport;
@@ -130,6 +133,9 @@ async function main(): Promise<void> {
       lab.seek(saved.tick);
       lab.probe(saved.support);
       lab.playing = saved.playing;
+      const view = history.state?.camera;
+      if (Array.isArray(view?.target) && view.target.length === 3 && typeof view.perspective === "boolean" &&
+          [view.height, view.pitch, view.yaw, ...view.target].every(Number.isFinite) && view.height > 0) restoredView = view;
     }
     history.replaceState(null, "");
   } else {
@@ -151,7 +157,7 @@ async function main(): Promise<void> {
   const requested = params.get("view");
   const initialView = requested ?? "island";
   const view = start ? sampleView(start) : Object.hasOwn(BOOKMARKS, initialView) ? BOOKMARKS[initialView]! : BOOKMARKS.island!;
-  scene.rig.go(view, true);
+  scene.rig.go(restoredView ?? view, true);
   const followCreature = () => {
     scene.rig.follow = {
       id: "ent_000001",
@@ -193,8 +199,16 @@ async function main(): Promise<void> {
   hud.addControl(select, true);
   if (labEnabled && !lab) hud.addButtons({ "World Lab": { onClick: () => switchSource("lab") } });
   let updateLabControls: (() => void) | undefined;
+  const saveLab = (tick?: number) => {
+    history.replaceState({
+      lab: lab!.resumeState(tick),
+      ...(start?.runs ? { recording: start.runDigest, camera: scene.rig.goal } : {}),
+    }, "");
+  };
+  let comparison: ReturnType<typeof mountComparison> | undefined;
+  let founders = new Set(start?.blocks.plants.map(p => p.ownerId));
   if (lab) {
-    const run = lab;
+    let run = lab;
     const toggle = document.createElement("button");
     const step = document.createElement("button");
     step.textContent = "Step";
@@ -218,7 +232,7 @@ async function main(): Promise<void> {
     seek.type = "submit"; seek.textContent = "Go";
     seekForm.append(target, seek);
     const reconnect = (tick?: number) => {
-      history.replaceState({ lab: run.resumeState(tick) }, "");
+      saveLab(tick);
       location.reload();
     };
     seekForm.onsubmit = event => {
@@ -244,7 +258,17 @@ async function main(): Promise<void> {
     reconnectButton.textContent = "Reconnect";
     reconnectButton.onclick = () => reconnect();
     const charts = document.createElement("section");
-    if (start?.runDigest && start.experiment.caseId !== "workshop") {
+    if (import.meta.env.DEV && labEnabled && start?.runs && start.capabilities?.includes("history")) {
+      const { mountComparison } = await import("./comparison-panel.ts");
+      comparison = mountComparison(hud.root, scene, { start, driver, sync, transport: run }, session => {
+        ({ start, driver, sync, transport } = session);
+        run = lab = session.transport;
+        founders = new Set(start.blocks.plants.map(p => p.ownerId));
+        target.max = String(run.end);
+        refresh();
+      });
+    } else if (import.meta.env.DEV && start?.runDigest && (start.capabilities?.includes("vegetation") ||
+        (!start.runs && !start.capabilities && start.experiment.caseId !== "workshop"))) {
       const panel = document.createElement("details");
       panel.className = "card ecology";
       panel.open = !matchMedia("(max-width: 760px)").matches;
@@ -271,6 +295,16 @@ async function main(): Promise<void> {
       layer.hidden = !nextLayer();
       speed.disabled = !!run.error;
     };
+    if (comparison) {
+      toggle.title = "Play or pause (Space)";
+      step.title += " (.)";
+      addEventListener("keydown", event => {
+        if (event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
+            (event.target instanceof HTMLElement && event.target.closest("input,select,button,summary,[contenteditable]"))) return;
+        if (event.key === " ") { event.preventDefault(); toggle.click(); }
+        if (event.key === ".") step.click();
+      });
+    }
     toggle.onclick = () => {
       if (run.playing || run.destination !== undefined) run.pause(); else run.playing = true;
       refresh();
@@ -345,7 +379,7 @@ async function main(): Promise<void> {
   });
   addEventListener("keydown", (e) => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === "Tab" && (e.target instanceof HTMLButtonElement || e.shiftKey)) return;
+    if (e.key === "Tab" && (comparison || e.target instanceof HTMLButtonElement || e.shiftKey)) return;
     const k = e.key.toLowerCase();
     if (k === "q") scene.rig.rotate(Math.PI / 4);
     else if (k === "e") scene.rig.rotate(-Math.PI / 4);
@@ -363,7 +397,8 @@ async function main(): Promise<void> {
       if (scene.rig.cinematic && !lab) followCreature();
     } else if (/^[1-9]$/.test(k)) {
       const name = Object.keys(BOOKMARKS)[Number(k) - 1]!;
-      go(name);
+      if (comparison) comparison.switchTo(Number(k) - 1);
+      else go(name);
     } else if (k === "w" || k === "arrowup") scene.rig.pan(0, 0.05);
     else if (k === "s" || k === "arrowdown") scene.rig.pan(0, -0.05);
     else if (k === "a" || k === "arrowleft") scene.rig.pan(-0.05, 0);
@@ -391,8 +426,7 @@ async function main(): Promise<void> {
   };
 
   // ---- loop
-  const founders = new Set(start?.blocks.plants.map(p => p.ownerId));
-  let framedSample = false;
+  let framedSample = !!restoredView;
   let hudFrame: LabFrame | undefined;
   let hudTimer = 0;
   let statusTimer = 0;
@@ -404,6 +438,7 @@ async function main(): Promise<void> {
         lab.stop(scene.error ?? (driver.info.phase === "fatal" ? driver.info.detail : sync.status.detail));
       }
       scene.showFields(lab.frame);
+      comparison?.update(now);
       if (!framedSample && start && scene.fieldFrame) {
         const { probe, tiles } = scene.fieldFrame;
         scene.rig.go(sampleView(start, tiles, probe.status === "ok" ? probe.sample.support : probe.support), true);
@@ -454,17 +489,18 @@ async function main(): Promise<void> {
   window.symbios = {
     mode: lab ? "lab" : live ? "live" : "replay",
     scene,
-    driver,
-    sync,
-    transport,
+    get driver() { return driver; },
+    get sync() { return sync; },
+    get transport() { return transport; },
     get ready() {
       return scene.ready;
     },
   };
   if (lab) {
     addEventListener("pagehide", event => {
-      if (event.persisted) history.replaceState({ lab: lab.resumeState() }, "");
-      lab.stop("Page closed");
+      if (event.persisted) saveLab();
+      comparison?.dispose();
+      lab!.stop("Page closed");
       scene.showFields(undefined);
       scene.dispose();
     }, { once: true });

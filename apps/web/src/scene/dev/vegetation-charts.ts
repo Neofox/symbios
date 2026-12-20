@@ -1,5 +1,5 @@
 import { DEFAULT_BLOCKS_TIMEOUT_MILLIS } from "../../observer.ts";
-import { parse, type LabStart, type LabVegetationPage, type LabVegetationSample } from "@symbios/contracts";
+import { parse, type LabRegionPopulation, type LabStart, type LabVegetationPage, type LabVegetationSample } from "@symbios/contracts";
 
 export function checkPage(page: LabVegetationPage, digest: string, cursor: number, last: number) {
   if (page.runDigest !== digest || page.cursor !== cursor || !page.samples.length ||
@@ -13,22 +13,24 @@ export function checkPage(page: LabVegetationPage, digest: string, cursor: numbe
 
 // Drop budgets, transfers and individual stage records as each page arrives.
 // The plot includes every sample but only live stages contribute to diversity.
+export function population(r: LabRegionPopulation) {
+  let mass = 0, count = 0, richness = 0;
+  const species = r.species.map(sp => {
+    let biomass = 0, abundance = 0;
+    for (const stage of sp.stages) if (stage.stage !== "seed" && stage.stage !== "withered") {
+      abundance += stage.count;
+      biomass += stage.biomass;
+    }
+    mass += biomass;
+    count += abundance;
+    if (abundance) richness++;
+    return { name: sp.species, biomass, abundance };
+  });
+  return { name: r.region, species, mass, count, richness };
+}
+
 function point(s: LabVegetationSample) {
-  return { tick: s.tick, regions: s.regions.map(r => {
-    let mass = 0, count = 0, richness = 0;
-    const species = r.species.map(sp => {
-      let biomass = 0, abundance = 0;
-      for (const stage of sp.stages) if (stage.stage !== "seed" && stage.stage !== "withered") {
-        abundance += stage.count;
-        biomass += stage.biomass;
-      }
-      mass += biomass;
-      count += abundance;
-      if (abundance) richness++;
-      return { name: sp.species, biomass, abundance };
-    });
-    return { name: r.region, species, mass, count, richness };
-  }) };
+  return { tick: s.tick, regions: s.regions.map(population) };
 }
 type Point = ReturnType<typeof point>;
 

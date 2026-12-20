@@ -232,7 +232,7 @@ export class Hud {
         const r = fieldReadings(args.sample, args.founders);
         body = `<div class="site">${esc(r.material ?? r.status ?? "")}${r.region ? " · " + esc(r.region) : ""}</div>
 <div class="bed">Block ${esc(r.location)}</div>`;
-        if (args.sample.vegetation && !r.plants.length) body += '<div class="plant"><strong>Empty bed</strong></div>';
+        if (!r.status && args.sample.vegetation && !r.plants.length) body += '<div class="plant"><strong>Empty bed</strong></div>';
         for (const p of r.plants) {
           const stock = args.plantStock?.(p.id);
           body += `<div class="plant"><strong>${esc(args.plantLabel?.(p.id) ?? p.name)} · ${esc(p.stage)}<span class="cond" title="Condition">${esc(p.condition)}</span></strong>
