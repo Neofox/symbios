@@ -125,7 +125,8 @@ export function measure(metric: Metric, select: Selection, sample?: LabHistorySa
   const tick = frame?.tick ?? sample?.tick;
   if (tick === undefined) return;
   const result = (value: number | undefined, unit = "mL", subject = "global") =>
-    value === undefined ? undefined : { value, tick, unit, metric, subject };
+    value === undefined ? undefined : { value, tick, unit, metric, subject,
+      region: metric === "abundance" || metric === "mass" || metric === "richness" || metric === "share" ? region : undefined };
 
   if (Object.hasOwn(groups.Site, metric)) {
     const pin = site && sample?.sites.find(s => s.name === site.name && sameSupport(s.support, bed));
@@ -198,8 +199,9 @@ export function measure(metric: Metric, select: Selection, sample?: LabHistorySa
 
 export type Reading = NonNullable<ReturnType<typeof measure>>;
 
-export function comparisonDelta(a: Reading | undefined, b: Reading | undefined) {
+export function comparisonDelta(a: Reading | undefined, b: Reading | undefined, matchedRegions: readonly string[] = []) {
   if (!a || !b || a.tick !== b.tick || a.unit !== b.unit || a.metric !== b.metric || a.subject !== b.subject) return;
+  if (a.region && a.region !== "global" && !matchedRegions.includes(a.region)) return;
   return b.value - a.value;
 }
 

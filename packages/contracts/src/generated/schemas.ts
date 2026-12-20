@@ -7222,6 +7222,15 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "$ref": "#/$defs/LabRunInfo"
         }
       },
+      "matchedRegions": {
+        "description": "Named population regions covering the same support cells on both sides. Global counts are always comparable.",
+        "type": "array",
+        "maxItems": 15,
+        "uniqueItems": true,
+        "items": {
+          "$ref": "common.schema.json#/$defs/Slug"
+        }
+      },
       "capabilities": {
         "type": "array",
         "maxItems": 4,

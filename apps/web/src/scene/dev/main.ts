@@ -114,6 +114,7 @@ async function main(): Promise<void> {
   let lab: LabTransport | undefined;
   let replay: ReplayTransport | undefined;
   let restoredView: CameraView | undefined;
+  let restoredComparison: unknown;
   if (live) {
     // Same origin: the deployed page's own API, or the dev server's /v1 proxy to the runtime.
     const session = liveSession({
@@ -133,6 +134,7 @@ async function main(): Promise<void> {
       lab.seek(saved.tick);
       lab.probe(saved.support);
       lab.playing = saved.playing;
+      restoredComparison = history.state?.comparison;
       const view = history.state?.camera;
       if (Array.isArray(view?.target) && view.target.length === 3 && typeof view.perspective === "boolean" &&
           [view.height, view.pitch, view.yaw, ...view.target].every(Number.isFinite) && view.height > 0) restoredView = view;
@@ -202,7 +204,7 @@ async function main(): Promise<void> {
   const saveLab = (tick?: number) => {
     history.replaceState({
       lab: lab!.resumeState(tick),
-      ...(start?.runs ? { recording: start.runDigest, camera: scene.rig.goal } : {}),
+      ...(start?.runs ? { recording: start.runDigest, camera: scene.rig.goal, comparison: comparison?.preferences() } : {}),
     }, "");
   };
   let comparison: ReturnType<typeof mountComparison> | undefined;
@@ -267,7 +269,7 @@ async function main(): Promise<void> {
         founders = new Set(start.blocks.plants.map(p => p.ownerId));
         target.max = String(run.end);
         switchStarted = performance.now();
-      });
+      }, restoredComparison);
     } else if (import.meta.env.DEV && start?.runDigest && (start.capabilities?.includes("vegetation") ||
         (!start.runs && !start.capabilities && start.experiment.caseId !== "workshop"))) {
       const panel = document.createElement("details");

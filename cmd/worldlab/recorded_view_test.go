@@ -196,3 +196,21 @@ func TestW7ViewIsolation(t *testing.T) {
 	}
 	get(path+"&cursor=2&count=1", 500)
 }
+
+func TestW7ViewMatchedRegions(t *testing.T) {
+	base := c.BlockPos{X: 9, Y: 4, Z: 9}
+	deck := c.BlockPos{X: 9, Y: 8, Z: 9}
+	left := []c.LabComparisonRegion{
+		{Region: "trial", Supports: []c.BlockPos{base}},
+		{Region: "both", Supports: []c.BlockPos{base, deck}},
+		{Region: "one", Supports: []c.BlockPos{base}},
+	}
+	right := []c.LabComparisonRegion{
+		{Region: "both", Supports: []c.BlockPos{deck, base}},
+		{Region: "trial", Supports: []c.BlockPos{deck}},
+		{Region: "one", Supports: []c.BlockPos{base, deck}},
+	}
+	if got := matchedRegions(left, right); !slices.Equal(got, []c.Slug{"both"}) {
+		t.Fatal("matched different heights, counts or names", got)
+	}
+}

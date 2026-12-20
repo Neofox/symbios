@@ -38,7 +38,7 @@ function button(label: string, click: () => void) {
   return el;
 }
 
-function mapControls(root: HTMLElement, scene: IslandScene, start: LabStart) {
+function mapControls(root: HTMLElement, scene: IslandScene, start: LabStart, saved: Record<string, unknown>) {
   const map = node("div", "card lab-map");
   const picker = select("Map layer");
   const mode = select("Surface mode");
@@ -54,6 +54,10 @@ function mapControls(root: HTMLElement, scene: IslandScene, start: LabStart) {
   height.min = "0";
   height.max = String(start.blocks.volume.size.y - 1);
   height.value = String(start.defaultSupport.y);
+  if (typeof saved.layer === "string" && LabLayerValues.some(k => k === saved.layer)) picker.value = saved.layer;
+  if (saved.mode === "slice") mode.value = "slice";
+  if (typeof saved.height === "number" && Number.isInteger(saved.height) &&
+      saved.height >= 0 && saved.height < start.blocks.volume.size.y) height.valueAsNumber = saved.height;
   height.setAttribute("aria-label", "Support height");
   for (const [key, title] of [["noSoil", "No soil"], ["unknown", "Unknown"], ["outside", "Outside"]] as const) {
     const box = node("i");
@@ -86,9 +90,12 @@ function mapControls(root: HTMLElement, scene: IslandScene, start: LabStart) {
   map.append(picker, mode, height, scale, legend, status);
   root.append(map);
   apply();
-  return { refresh() {
-    if (status.textContent !== scene.labLayerStatus) status.textContent = scene.labLayerStatus;
-  } };
+  return {
+    preferences: () => ({ layer: picker.value, mode: mode.value, height: height.valueAsNumber }),
+    refresh() {
+      if (status.textContent !== scene.labLayerStatus) status.textContent = scene.labLayerStatus;
+    },
+  };
 }
 
 /** Both sides have their own verified Go snapshot and block mirror. Only
@@ -202,8 +209,9 @@ function drawPlot(plot: HTMLElement, lines: (Reading | undefined)[][], ticks: nu
   };
 }
 
-export function mountComparison(root: HTMLElement, scene: IslandScene, initial: Session, activate: (session: Session) => void) {
+export function mountComparison(root: HTMLElement, scene: IslandScene, initial: Session, activate: (session: Session) => void, restored?: unknown) {
   const { start } = initial;
+  const saved = restored && typeof restored === "object" ? restored as Record<string, unknown> : {};
   const sides = start.runs!.map(info => new Recording(info));
   let active = sides.find(r => r.info.runDigest === start.runDigest)!;
   active.attach(initial);
@@ -211,10 +219,10 @@ export function mountComparison(root: HTMLElement, scene: IslandScene, initial: 
   const style = node("style", "", comparisonStyle);
   document.head.append(style);
   root.classList.add("recording");
-  const map = start.capabilities?.includes("layers") ? mapControls(root, scene, start) : undefined;
+  const map = start.capabilities?.includes("layers") ? mapControls(root, scene, start, saved) : undefined;
   const panel = node("details", "card comparison");
   panel.id = "lab-comparison";
-  panel.open = !matchMedia("(max-width: 820px)").matches;
+  panel.open = typeof saved.open === "boolean" ? saved.open : !matchMedia("(max-width: 820px)").matches;
   const summary = node("summary", "", sides.length > 1 ? "Compare runs" : "Run history");
   const heading = node("div", "lab-heading");
   const status = node("div", "lab-note");
@@ -264,6 +272,23 @@ export function mountComparison(root: HTMLElement, scene: IslandScene, initial: 
   let cells = new Map<Metric, HTMLTableCellElement[]>();
   let cursor: (tick: number) => void = () => {};
   let autoPlot = true;
+  if (typeof saved.group === "string" && Object.hasOwn(groups, saved.group) &&
+      typeof saved.metric === "string" && Object.hasOwn(groups[saved.group as Group], saved.metric)) {
+    group = saved.group as Group;
+    metric = saved.metric as Metric;
+    autoPlot = saved.autoPlot === true;
+  }
+  if (typeof saved.region === "string") selected.region = saved.region;
+  if (typeof saved.species === "string") selected.species = saved.species;
+  if (typeof saved.weather === "string" && WeatherRegionValues.some(k => k === saved.weather)) {
+    selected.weather = saved.weather as WeatherRegion;
+    weather.value = saved.weather;
+    weather.dataset.bed = coords(initial.transport.resumeState().support);
+  }
+  function preferences() {
+    return { open: panel.open, group, metric, autoPlot, region: selected.region, species: selected.species,
+      weather: selected.weather, ...map?.preferences() };
+  }
   let redraw = true;
   let dirty = true;
   const buttons = sides.map((s, i) => {
@@ -349,7 +374,8 @@ export function mountComparison(root: HTMLElement, scene: IslandScene, initial: 
   if (other) {
     void loadLabStart(other.info.runDigest).then(second => {
       if (disposed) return;
-      if (second.runDigest !== other.info.runDigest || JSON.stringify(second.runs) !== JSON.stringify(start.runs))
+      if (second.runDigest !== other.info.runDigest || JSON.stringify(second.runs) !== JSON.stringify(start.runs) ||
+          JSON.stringify(second.matchedRegions) !== JSON.stringify(start.matchedRegions))
         throw Error("Comparison recordings changed. Reconnect to reload.");
       other.attach({ ...labSession(second), start: second });
       refresh();
@@ -372,7 +398,7 @@ export function mountComparison(root: HTMLElement, scene: IslandScene, initial: 
     // A different authored world must rebuild its mesh and asset library.
     if (JSON.stringify(start.manifest) !== JSON.stringify(previous.start.manifest) ||
         JSON.stringify(start.assetManifest) !== JSON.stringify(previous.start.assetManifest)) {
-      history.replaceState({ lab: transport.resumeState(tick), recording: start.runDigest, camera: scene.rig.goal }, "");
+      history.replaceState({ lab: transport.resumeState(tick), recording: start.runDigest, camera: scene.rig.goal, comparison: preferences() }, "");
       location.reload();
       return;
     }
@@ -393,10 +419,14 @@ export function mountComparison(root: HTMLElement, scene: IslandScene, initial: 
       ? s.history.samples : []);
     const samples = visible.flat();
     const ticks = [...new Set(samples.map(s => s.tick))].sort((a, b) => a - b);
-    const regionsHere = samples.flatMap(s => s.regions);
-    selected.region = options(regions, ["global", ...regionsHere.map(r => r.region)], selected.region);
-    selected.species = options(species, regionsHere.filter(r => r.region === selected.region)
-      .flatMap(r => r.species.map(sp => sp.species)), selected.species);
+    // Every sample retains the region and species catalogue, including zeros.
+    // Keep the controls stable while a distant seek replaces the plot pages.
+    const catalogue = sides.flatMap(s => s.history.samples[0]?.regions ?? []);
+    if (catalogue.length && sides.every(s => s.history.samples.length || s.failed)) {
+      selected.region = options(regions, ["global", ...catalogue.map(r => r.region)], selected.region);
+      selected.species = options(species, catalogue.filter(r => r.region === selected.region)
+        .flatMap(r => r.species.map(sp => sp.species)), selected.species);
+    }
     const lines = visible.map((rows, index) => rows.map((row, i) =>
       measure(metric, selected, row, rows[i - 1] ?? sides[index]!.history.previous)));
     chart.setAttribute("aria-label", metric);
@@ -487,10 +517,12 @@ export function mountComparison(root: HTMLElement, scene: IslandScene, initial: 
       });
       if (sides.length === 2) {
         const unit = values[0]?.unit;
-        printCell(row[2]!, "delta", comparisonDelta(values[0], values[1]), unit === "%" ? "pp" : unit ?? "", false);
+        printCell(row[2]!, "delta", comparisonDelta(values[0], values[1], start.matchedRegions), unit === "%" ? "pp" : unit ?? "", false);
       }
     }
-    const description = group === "Plants" ? "Births and deaths span the previous sample interval." :
+    const unmatched = sides.length === 2 && selected.region !== "global" && !start.matchedRegions?.includes(selected.region);
+    const description = group === "Plants" ? (unmatched ? "Regional differences require the same ground in A and B." :
+      "Births and deaths span the previous sample interval.") :
       group === "Site" ? (pin ? "Root uptake is cumulative." : "This block has no recorded site history.") :
       group === "Water" ? "World stocks and cumulative transfers." : "Weather in the selected region.";
     const missing = group === "Site" ? frames.flatMap((f, i) => {
@@ -553,6 +585,7 @@ export function mountComparison(root: HTMLElement, scene: IslandScene, initial: 
       }
     },
     switchTo,
+    preferences,
     dispose() {
       disposed = true;
       for (const s of sides) {

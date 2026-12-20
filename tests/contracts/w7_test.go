@@ -74,6 +74,8 @@ func TestW7Contracts(t *testing.T) {
 	start := load("LabStart", "plot")
 	info := object{"key": run["key"], "runDigest": run["runDigest"], "durationTicks": 1, "sites": []any{}}
 	start["capabilities"] = []string{"history", "layers", "comparison"}
+	check("LabStart", with(start, "matchedRegions", []string{"trial"}), true)
+	check("LabStart", with(start, "matchedRegions", []string{"trial", "trial"}), false)
 	check("LabStart", with(start, "runs", []any{info, info}), true)
 	check("LabStart", with(start, "runs", []any{info, info, info}), false)
 }

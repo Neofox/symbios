@@ -18,6 +18,30 @@ import (
 	"symbios/internal/runtime"
 )
 
+// Names such as "trial" are reused across layouts. A regional difference
+// is meaningful only when both recordings count exactly the same faces.
+func matchedRegions(left, right []c.LabComparisonRegion) []c.Slug {
+	var names []c.Slug
+	for _, a := range left {
+		for _, b := range right {
+			if a.Region != b.Region || len(a.Supports) != len(b.Supports) {
+				continue
+			}
+			faces := make(map[c.BlockPos]struct{}, len(a.Supports))
+			for _, pos := range a.Supports {
+				faces[pos] = struct{}{}
+			}
+			for _, pos := range b.Supports {
+				delete(faces, pos)
+			}
+			if len(faces) == 0 {
+				names = append(names, a.Region)
+			}
+		}
+	}
+	return names
+}
+
 func recordedHandler(dir, compare string) (http.Handler, error) {
 	dirs := []string{dir}
 	capabilities := []c.LabCapability{"history", "layers"}
@@ -26,6 +50,8 @@ func recordedHandler(dir, compare string) (http.Handler, error) {
 		capabilities = append(capabilities, "comparison")
 	}
 	var runs []c.LabRunInfo
+	var first []c.LabComparisonRegion
+	var shared []c.Slug
 	var views []fieldRoute
 	for _, source := range dirs {
 		p, r, err := loadRun(source)
@@ -34,6 +60,11 @@ func recordedHandler(dir, compare string) (http.Handler, error) {
 		}
 		if len(runs) > 0 && runs[0].RunDigest == r.RunDigest {
 			return nil, errors.New("view -compare requires distinct run digests")
+		}
+		if len(runs) == 0 {
+			first = r.Regions
+		} else {
+			shared = matchedRegions(first, r.Regions)
 		}
 		var preferred []c.BlockPos
 		if r.Trace != nil {
@@ -71,6 +102,7 @@ func recordedHandler(dir, compare string) (http.Handler, error) {
 	}
 	for _, v := range views {
 		v.fields.start.Runs = runs
+		v.fields.start.MatchedRegions = shared
 	}
 	return serveViews(views)
 }

@@ -126,3 +126,18 @@ it("drops latest event labels on rewind and never calls a later flow the first a
   late.event({ ...message.event, tick: 500 });
   expect(late.at(500).some(mark => mark.label === "First flow")).toBe(false);
 });
+
+it("requires matching named supports for population deltas and keeps global counts independent", () => {
+  const sample = { ...observed, regions: [{ region: "trial", eligibleFaces: 1, canopyFaces: 0, species: [] }] };
+  const selected = { ...selection, region: "trial" };
+  for (const metric of ["abundance", "mass", "richness"] as const) {
+    const value = measure(metric, selected, sample);
+    expect(value?.value).toBe(0);
+    expect(comparisonDelta(value, value, [])).toBeUndefined();
+    expect(comparisonDelta(value, value, ["trial"])).toBe(0);
+  }
+  const worldwide = measure("mass", selection, sample);
+  expect(comparisonDelta(worldwide, worldwide, [])).toBe(0);
+  const born = measure("births", selected, sample, origin);
+  expect(comparisonDelta(born, born, [])).toBe(0);
+});

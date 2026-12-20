@@ -26,7 +26,10 @@ type LabStart struct {
 	AssetManifest   AssetManifest                `json:"assetManifest"`
 	Blocks          BlockWorld                   `json:"blocks"`
 	Runs            []LabRunInfo                 `json:"runs,omitzero"`
-	Capabilities    []LabCapability              `json:"capabilities,omitzero"`
+	// MatchedRegions: Named population regions covering the same support cells on
+	// both sides. Global counts are always comparable.
+	MatchedRegions []Slug          `json:"matchedRegions,omitzero"`
+	Capabilities   []LabCapability `json:"capabilities,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.

@@ -2201,6 +2201,11 @@ export interface LabStart {
   assetManifest: AssetManifest;
   blocks: BlockWorld;
   runs?: LabRunInfo[];
+  /**
+   * Named population regions covering the same support cells on both sides. Global counts are
+   * always comparable.
+   */
+  matchedRegions?: Slug[];
   capabilities?: LabCapability[];
 }
 
