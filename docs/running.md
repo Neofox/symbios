@@ -119,6 +119,27 @@ Use `"$lab" record -family hydrology -case cover -arm treatment -out "$out/bridg
 
 At a cut T, `-commands FILE` replaces commands submitted after T. An empty file clears that suffix. `-rain FILE` replaces precipitation overrides from T onward. Uncovered times use natural weather. Omit either flag to retain those original inputs. Supply one generated `LabCommand` or `LabRainInterval` from the [lab schema](../contracts/v1/lab-report.schema.json) per line. An edited run retains the original end tick. Both the original and child keep complete inputs and their own checkpoints.
 
+### Storage and full runs
+
+Run `"$lab" suite -profile full -workers 5 -out "$out/full"` to run up to five independent groups concurrently. The default is one. Choose 1–8 based on available CPU, memory and disk. Matched controls, multi-arm cases and seed repeats stay together. Logs can interleave. The number in brackets identifies the row in the dry run. Use `suite.json` for the final verdicts, since early arms wait for the last arm in the group. Heap measurements cover the process and can include other workers.
+
+The preflight history estimate describes the uncompressed samples at their opening size. Each recording writes `history.jsonl.gz` directly as a sequence of independently readable pages. The viewer can jump to a late tick without inflating all preceding pages. Use `gzip -dc "$dug/history.jsonl.gz"` to stream every sample. Hydrology recordings also store the four tables as `*.csv.gz`. Earlier development recordings with plain `history.jsonl` require their original executable. Record again to use the current viewer.
+
+The independent vegetation checks use original tables until every dependent comparison finishes. Budget temporary space for each concurrent group. The suite then compresses each of the six CSVs and `samples.jsonl`, verifies the unpacked bytes against the native report and removes the raw copy. This applies to scientific failures too. The viewer, replay and fork commands read the W7 directory directly.
+
+To rerun a standalone native verifier, expand only its tables in a new copy. This example uses the full suite directory created above.
+
+```sh
+scratch=$(mktemp -d)
+cp -R "$out/full/native/vegetation/geometry/20261208" "$scratch/geometry"
+for arm in "$scratch/geometry"/*; do
+  gzip -d "$arm"/*.csv.gz "$arm/samples.jsonl.gz"
+done
+"$lab" verify-vegetation -out "$scratch/geometry"
+```
+
+Keep the checkpoint files compressed. For seasons and island, also set aside any previous verifier output in the scratch copy before rerunning that verifier. Standalone recording commands retain their native table formats.
+
 ### Other private experiments
 
 To repeat the [crop walk](superpowers/evidence/2026-12-15-pre-w6/walk.md) from the repository root, run the headless trial. It checks each harvest against the plant’s stock and repeats the end of the walk from a save made during the first gather. Look for `resume=true checkpoint=610` and `verified end=2900 cursor=43`.

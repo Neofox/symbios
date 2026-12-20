@@ -144,6 +144,8 @@ Select a row to plot both traces on one scale. Switch to **Water** for world tot
 
 The quick suite also doubles the rain rate from 20 to 40 mm/h on paired loam beds. Each pulse lasts two hours, followed by two dry hours. Reducing drainage from 8 to 2 mm/h left an extra 2,875 mL and 2,750 mL respectively after drying. Both pairs retained the same amount at the end of the pulse. These are measurements of one small catchment.
 
+Recordings keep full measurements in compressed pages. Seek directly to a later season or rewind without unpacking the run. The full suite also compresses native vegetation tables after their checks finish.
+
 [Record a new branch or reproduce the failure](/source/docs/running.md.txt) · [W7 checks and limits](/source/docs/reviews/2026-12-20-world-lab.md.txt)
 
 ## Try it in 3D

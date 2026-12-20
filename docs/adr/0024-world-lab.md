@@ -43,7 +43,13 @@ Protocol 9.3.0 adds recording, comparison, suite, history and layer messages
 under [ADR 0012](0012-block-world.md). All three manifests and the W5 design
 fingerprint change. Use a fresh store and fresh recordings. Block format 3,
 checkpoint 19 and every scheduled law remain as in [ADR 0023](0023-island-redesign.md).
-Long runs require space for histories, native evidence and repeats. Hashes
+The recorder writes consecutive gzip members of up to 256 history rows, with
+only the last allowed to be short. The viewer indexes member boundaries and
+checks compressed bytes again on each seek. Hydrology evidence tables are
+also compressed. A fresh recording is required for the current disk layout.
+The suite compacts native vegetation tables only after their verifiers finish,
+with a read-back check against each recorded digest. Concurrent runs require
+temporary space for all active groups. Hashes
 catch inconsistent files from trusted local experiments. They do not establish authorship.
 
 ## Alternatives
