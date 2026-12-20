@@ -104,3 +104,27 @@ func TestW7IncompleteSuite(t *testing.T) {
 		t.Fatal(err, row)
 	}
 }
+
+func TestW7VerdictsNegativeReproduction(t *testing.T) {
+	want := c.LabFailure{Rule: "channel_cut", Tick: 72000, Observed: "no flow", Limit: "flow required"}
+	other := want
+	other.Tick++
+	for _, failures := range [][]c.LabFailure{nil, {other}, {want, other}} {
+		row := c.LabSuiteRow{Complete: true, Checks: []string{"repeat", "restore"}, Judgment: "passed",
+			Reproducibility: "passed", ExpectedFailure: &want}
+		for _, f := range failures {
+			failed(&row, f)
+		}
+		runner := suiteRunner{log: io.Discard}
+		if err := runner.finish(&row, c.LabRun{Complete: true}, nil); err != nil {
+			t.Fatal(err)
+		}
+		if row.Reproducibility != "failed" || suiteExit(c.LabSuite{Rows: []c.LabSuiteRow{row}}) != 1 {
+			t.Fatal("mismatched negative control must fail reproduction as a scientific result", row)
+		}
+		row.Error = new("invalid recording")
+		if suiteExit(c.LabSuite{Rows: []c.LabSuiteRow{row}}) != 2 {
+			t.Fatal("evidence error must take precedence")
+		}
+	}
+}

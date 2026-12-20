@@ -41,6 +41,11 @@ func quickChecks() []suiteCase {
 	return cases
 }
 
+func missedNegative(r c.LabSuiteRow) bool {
+	return r.ExpectedFailure != nil && (r.Judgment != "failed" || len(r.Failures) != 1 ||
+		!reflect.DeepEqual(r.Failures[0], *r.ExpectedFailure))
+}
+
 func suiteExit(s c.LabSuite) int {
 	if len(s.Rows) == 0 {
 		return 2
@@ -48,15 +53,16 @@ func suiteExit(s c.LabSuite) int {
 	code := 0
 	for _, r := range s.Rows {
 		requiredReplay := slices.Contains(r.Checks, "repeat") || slices.Contains(r.Checks, "restore")
-		if r.Error != nil || !r.Complete || r.Reproducibility == "failed" || r.Judgment == "unjudged" ||
-			requiredReplay && r.Reproducibility != "passed" {
+		if r.Error != nil || !r.Complete || r.Judgment == "unjudged" || requiredReplay && r.Reproducibility == "untested" {
 			return 2
 		}
-		if f := r.ExpectedFailure; f != nil {
-			if r.Judgment != "failed" || len(r.Failures) != 1 || !reflect.DeepEqual(r.Failures[0], *f) {
-				code = 1
-			}
-		} else if r.Judgment != "passed" || len(r.Failures) != 0 {
+		// A completed negative control can replay consistently yet fail to
+		// reproduce the specified observation. Replay errors have r.Error.
+		if missedNegative(r) {
+			code = 1
+		} else if r.Reproducibility == "failed" || requiredReplay && r.Reproducibility != "passed" {
+			return 2
+		} else if r.ExpectedFailure == nil && (r.Judgment != "passed" || len(r.Failures) != 0) {
 			code = 1
 		}
 	}
@@ -174,6 +180,9 @@ func (s *suiteRunner) finish(r *c.LabSuiteRow, index c.LabRun, err error) error 
 		r.Reproducibility = "failed"
 	} else if r.Judgment == "unjudged" && r.Key.Family != "vegetation" {
 		r.Judgment = "passed"
+	}
+	if r.Reproducibility == "passed" && missedNegative(*r) {
+		r.Reproducibility = "failed"
 	}
 	_, e := fmt.Fprintf(s.log, "%s judgment=%s reproducibility=%s failures=%v error=%v\n", r.Directory, r.Judgment, r.Reproducibility, r.Failures, err)
 	return e
