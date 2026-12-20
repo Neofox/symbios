@@ -131,17 +131,12 @@ func channelReplay(dir, out string) (*c.LabFailure, error) {
 	if a == nil {
 		return nil, errors.New("missing irrigation audit")
 	}
-	if v := a.report.FirstViolation; v != nil {
-		flow := "no flow"
-		if tick, ok := a.first["section_inundated"]; ok {
-			flow = fmt.Sprintf("first flow tick %d", tick)
-		}
-		f := c.LabFailure{Rule: v.Invariant, Tick: v.Tick, Observed: fmt.Sprintf("%d completed actions, %s", len(a.actions), flow), Limit: v.Detail}
-		raw, err := c.Encode(f)
+	if f := a.channelFailure; f != nil {
+		raw, err := c.Encode(*f)
 		if err != nil {
 			return nil, err
 		}
-		return &f, writeEvidence(filepath.Join(out, "failure.json"), append(raw, '\n'))
+		return f, writeEvidence(filepath.Join(out, "failure.json"), append(raw, '\n'))
 	}
 	return nil, nil
 }

@@ -76,7 +76,8 @@ func (a *runPass) resume() error {
 		a.trial.evaluate()
 		b.trial.evaluate()
 		if !maps.Equal(a.trial.actions, b.trial.actions) || !maps.Equal(a.trial.first, b.trial.first) ||
-			!reflect.DeepEqual(a.trial.report.FirstViolation, b.trial.report.FirstViolation) {
+			!reflect.DeepEqual(a.trial.report.FirstViolation, b.trial.report.FirstViolation) ||
+			!reflect.DeepEqual(a.trial.channelFailure, b.trial.channelFailure) {
 			return errors.New("checkpoint replay changed action, flow or judgment")
 		}
 	}

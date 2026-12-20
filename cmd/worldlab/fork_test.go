@@ -96,3 +96,63 @@ func TestW7DropDig(t *testing.T) {
 type tLogWriter struct{ t *testing.T }
 
 func (w tLogWriter) Write(b []byte) (int, error) { w.t.Log(string(b)); return len(b), nil }
+
+func TestW7ChannelCut(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		action c.ActionParams
+	}{
+		{"bank", c.ActionParams{DigParams: &c.DigParams{Cell: c.BlockPos{X: 15, Y: 4, Z: 7}}}},
+		{"other", c.ActionParams{DigParams: &c.DigParams{Cell: c.BlockPos{X: 13, Y: 4, Z: 10}}}},
+		{"build", c.ActionParams{BuildBlockParams: &c.BuildBlockParams{Cell: c.BlockPos{X: 16, Y: 6, Z: 7}, ItemType: "block.plank"}}},
+		{"rejected", c.ActionParams{DigParams: &c.DigParams{Cell: c.BlockPos{X: 31, Y: 4, Z: 31}}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := irrigationPlan(t, "treatment")
+			p.in.Commands[0].Command.Action = tc.action
+			if tc.name == "other" || tc.name == "build" {
+				// Rain inundates the section even though the bank remains intact.
+				for i := range p.in.Rain {
+					p.in.Rain[i].MmPerHour = 40
+				}
+			}
+			var a *trial
+			p.trial = &a
+			dir := t.TempDir()
+			recording := filepath.Join(dir, "recording")
+			if _, err := recordRun(p, recording); err != nil {
+				t.Fatal(err)
+			}
+			a.evaluate()
+			v := a.report.FirstViolation
+			switch tc.name {
+			case "bank":
+				if v != nil {
+					t.Fatal(v)
+				}
+			case "rejected":
+				if v == nil || v.Invariant != "action" {
+					t.Fatal(v)
+				}
+			default:
+				if a.actions["cmd_trial0000"] != 21 || a.first["section_inundated"] <= 21 {
+					t.Fatal("missing completed action or flooding", a.actions, a.first, v)
+				}
+				if v == nil || v.Invariant != "channel_cut" {
+					t.Error("native trial missed incorrect action", v)
+				}
+			}
+			f, err := channelReplay(recording, filepath.Join(dir, "replay"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.name == "bank" {
+				if f != nil {
+					t.Fatal(f)
+				}
+			} else if f == nil || f.Rule != "channel_cut" || f.Tick != 72000 || f.Observed == "0 completed actions, no flow" {
+				t.Fatal("expected a distinct channel diagnosis", f)
+			}
+		})
+	}
+}

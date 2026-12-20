@@ -35,6 +35,7 @@ type trial struct {
 	d                               design
 	dir                             string
 	report                          contracts.LabReport
+	channelFailure                  *contracts.LabFailure
 	checkpoints                     map[contracts.Tick]*runtime.LabCheckpoint
 	named                           map[contracts.Tick]bool
 	samples                         map[contracts.Tick]instant

@@ -218,6 +218,39 @@ func (a *trial) require(t contracts.Tick, ok bool, rule, detail string) {
 		a.fail(t, rule, "%s", detail)
 	}
 }
+
+// Check the command itself. Rain can flood the section even if another
+// action completed on schedule and the channel bank is still intact.
+func (a *trial) checkChannelCut() *contracts.LabFailure {
+	flow, flooded := a.first["section_inundated"]
+	commands := a.report.Commands
+	if len(commands) == 1 && len(a.actions) == 1 {
+		cmd := commands[0]
+		dig := cmd.Command.Action.DigParams
+		completed := a.actions[cmd.Command.CommandID]
+		if cmd.SubmitTick == 1 && dig != nil && dig.Cell == (contracts.BlockPos{X: 15, Y: 4, Z: 7}) &&
+			completed == 21 && flooded && flow > completed && flow <= a.d.duration {
+			return nil
+		}
+	}
+	water := "no flow"
+	if flooded {
+		water = fmt.Sprintf("first flow tick %d", flow)
+	}
+	observed := fmt.Sprintf("%d completed actions, %s", len(a.actions), water)
+	if len(commands) == 1 {
+		cmd := commands[0]
+		action := cmd.Command.Action.Kind()
+		if dig := cmd.Command.Action.DigParams; dig != nil {
+			action += fmt.Sprintf(" (%d,%d,%d)", dig.Cell.X, dig.Cell.Y, dig.Cell.Z)
+		}
+		observed += fmt.Sprintf(", %s submitted at tick %d", action, cmd.SubmitTick)
+	} else if len(commands) > 1 {
+		observed += fmt.Sprintf(", %d commands submitted", len(commands))
+	}
+	return &contracts.LabFailure{Rule: "channel_cut", Tick: a.d.duration, Observed: observed, Limit: "legal dig must precede downstream flow"}
+}
+
 func (a *trial) evaluate() {
 	end := a.d.duration
 	last, opening := a.samples[end], a.samples[0]
@@ -339,13 +372,12 @@ func (a *trial) evaluate() {
 		a.require(end, ok, "visible_choice", "selector did not observe the damp plot within reach")
 	case "irrigation":
 		if a.report.Experiment.Arm == "treatment" {
-			_, flow := a.first["section_inundated"]
-			a.require(end,
-				len(a.report.Commands) == 1 && len(a.actions) == 1 &&
-					a.actions[a.report.Commands[0].Command.CommandID] == 21 &&
-					flow &&
-					a.first["section_inundated"] >= 21,
-				"channel_cut", "legal dig must precede downstream flow")
+			// A rejected command may already be the trial's first violation.
+			// Keep the requested diagnostic independent of that ordering.
+			a.channelFailure = a.checkChannelCut()
+			if f := a.channelFailure; f != nil {
+				a.fail(f.Tick, f.Rule, "%s", f.Limit)
+			}
 		} else {
 			_, flow := a.first["section_inundated"]
 			a.require(end, len(a.actions) == 0 && !flow, "intact_bank", "the control must keep surface flow behind the bank")
