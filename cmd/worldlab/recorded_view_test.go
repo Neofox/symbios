@@ -139,6 +139,15 @@ func TestW7ViewIsolation(t *testing.T) {
 	}
 	get("start?runDigest="+bad, 409)
 	get(path+"&cursor=0", 200)
+	for _, query := range []string{"&tick=0&cursor=0", "&tick=2&tick=3", "&tick=72001", "&tick=-1"} {
+		get(path+query, 409)
+	}
+	for _, target := range []int{0, 21, 23, 68999, 72000} {
+		page, err := c.Decode[c.LabHistoryPage](get(path+"&tick="+strconv.Itoa(target)+"&count=4", 200))
+		if err != nil || len(page.Samples) != 4 || int(page.Samples[0].Tick) > target || int(page.Samples[3].Tick) < target || target > 0 && int(page.Samples[0].Tick) >= target {
+			t.Fatalf("seek to %d returned cursor %d: %v", target, page.Cursor, err)
+		}
+	}
 	get(path+"&cursor=0&path=../control", 409)
 	get("start?runDigest="+string(a.RunDigest)+"&runDigest="+string(b.RunDigest), 409)
 	get("start?runDigest="+string(b.RunDigest)+"&file=run.json", 409)

@@ -242,11 +242,25 @@ func verifyFiles(dir string, r c.LabRun) error {
 	return nil
 }
 
+// Both the verifier and the viewer enumerate the union of periodic samples
+// and explicitly requested ticks. The history file has already been verified
+// before the viewer builds its random-access index.
+func nextHistoryTick(r c.LabRun, t c.Tick, named int) (c.Tick, int) {
+	period := c.Tick(r.SampleEveryTicks)
+	next := (t/period + 1) * period
+	if named < len(r.ComparisonTicks) && t == r.ComparisonTicks[named] {
+		named++
+	}
+	if named < len(r.ComparisonTicks) {
+		next = min(next, r.ComparisonTicks[named])
+	}
+	return next, named
+}
+
 func verifyHistory(dir string, r c.LabRun) error {
 	var count int64
 	var cursor c.EventCursor
 	var next c.Tick
-	period := c.Tick(r.SampleEveryTicks)
 	named, cp := 0, 0
 	if err := walkHistory(dir, func(s c.LabHistorySample) error {
 		if s.Tick != next || s.Tick > r.DurationTicks || s.EventCursor < cursor || len(s.Sites) != len(r.Sites) {
@@ -265,13 +279,7 @@ func verifyHistory(dir string, r c.LabRun) error {
 		}
 		count++
 		cursor = s.EventCursor
-		next = (s.Tick/period + 1) * period
-		if named < len(r.ComparisonTicks) && s.Tick == r.ComparisonTicks[named] {
-			named++
-		}
-		if named < len(r.ComparisonTicks) {
-			next = min(next, r.ComparisonTicks[named])
-		}
+		next, named = nextHistoryTick(r, s.Tick, named)
 		return nil
 	}); err != nil {
 		return err

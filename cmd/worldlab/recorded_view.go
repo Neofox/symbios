@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 
 	c "symbios/generated/go/contracts"
@@ -71,12 +72,13 @@ func recordedHandler(dir, compare string) (http.Handler, error) {
 	return serveViews(views)
 }
 
-// loadRun validated the order, sites, and cursors. Index only byte offsets
+// loadRun validated the order, sites, and cursors. Index only ticks, byte offsets
 // and row hashes so a page is bounded and cannot include later file edits.
 type historyIndex struct {
 	path    string
 	run     c.LabDigest
 	offsets []int64
+	ticks   []c.Tick
 	hashes  [][sha256.Size]byte
 }
 
@@ -90,7 +92,11 @@ func indexHistory(dir string, r c.LabRun) (*historyIndex, error) {
 	h := sha256.New()
 	scanner := historyScanner(io.TeeReader(f, h))
 	var end int64
+	var tick c.Tick
+	named := 0
 	for scanner.Scan() {
+		ix.ticks = append(ix.ticks, tick)
+		tick, named = nextHistoryTick(r, tick, named)
 		end += int64(len(scanner.Bytes())) + 1
 		ix.offsets = append(ix.offsets, end)
 		ix.hashes = append(ix.hashes, sha256.Sum256(scanner.Bytes()))
@@ -105,16 +111,29 @@ func indexHistory(dir string, r c.LabRun) (*historyIndex, error) {
 }
 
 func (ix *historyIndex) servePage(w http.ResponseWriter, q url.Values) {
-	cursor, err := strconv.ParseUint(q.Get("cursor"), 10, 53)
+	key := "cursor"
+	if q.Has("tick") {
+		key = "tick"
+	}
+	cursor, err := strconv.ParseUint(q.Get(key), 10, 53)
 	count := uint64(256)
 	if err == nil && q.Has("count") {
 		count, err = strconv.ParseUint(q.Get("count"), 10, 16)
 	}
-	keys := 2 // runDigest and cursor
+	keys := 2 // runDigest and exactly one of cursor or tick
 	if q.Has("count") {
 		keys++
 	}
-	if err != nil || len(q) != keys || len(q["cursor"]) != 1 || len(q["count"]) > 1 ||
+	if key == "tick" {
+		// A late seek should not have to download every previous page.
+		i, _ := slices.BinarySearch(ix.ticks, c.Tick(cursor))
+		if i == len(ix.ticks) {
+			http.Error(w, "outside recorded history", http.StatusConflict)
+			return
+		}
+		cursor = uint64(max(0, min(i-int(count)/2, len(ix.ticks)-int(count))))
+	}
+	if err != nil || len(q) != keys || len(q[key]) != 1 || len(q["count"]) > 1 ||
 		count < 1 || count > 256 || cursor >= uint64(len(ix.hashes)) {
 		http.Error(w, "invalid history cursor or count", http.StatusConflict)
 		return
