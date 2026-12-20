@@ -35,8 +35,7 @@ const (
 // frame), and the viewer shows that the lab disconnected.
 const labIdleRead = 5 * time.Minute
 
-// The CLI selects the entire experiment. HTTP clients can only select a
-// target tick and inspect a supporting cell in their own cold run.
+// The CLI selects every experiment. Browsers may only inspect those runs.
 func view(args []string, progress io.Writer) error {
 	f := flag.NewFlagSet("view", flag.ContinueOnError)
 	f.SetOutput(progress)
@@ -45,15 +44,28 @@ func view(args []string, progress io.Writer) error {
 	arm := f.String("arm", "", "experiment arm")
 	seed := f.Uint64("seed", ^uint64(0), "vegetation seed")
 	dir := f.String("results", "", "recorded vegetation arm or workshop trial directory")
+	run := f.String("run", "", "complete World Lab recording")
+	compare := f.String("compare", "", "second recording to inspect alongside -run")
 	if err := f.Parse(args); err != nil {
 		return err
 	}
-	if f.NArg() != 0 || *port < 1 || *port > 65535 {
-		return errors.New("usage: worldlab view [-case NAME] [-arm ARM] [-seed N] [-results DIR] [-port 8091]")
+	set := map[string]bool{}
+	f.Visit(func(opt *flag.Flag) { set[opt.Name] = true })
+	legacy := set["case"] || set["arm"] || set["seed"] || set["results"]
+	if f.NArg() != 0 || *port < 1 || *port > 65535 ||
+		set["run"] && (legacy || *run == "") || set["compare"] && (*run == "" || *compare == "") {
+		return errors.New("usage: worldlab view [-run DIR [-compare DIR] | -case NAME [-arm ARM] [-seed N] [-results DIR]] [-port 8091]")
 	}
 	var handler http.Handler
 	var err error
-	if *name == "workshop" {
+	label := *name
+	if *run != "" {
+		label = "recording"
+		if *compare != "" {
+			label = "comparison"
+		}
+		handler, err = recordedHandler(*run, *compare)
+	} else if *name == "workshop" {
 		if *arm != "" || *seed != ^uint64(0) {
 			return errors.New("workshop view takes its arm and seed from -results")
 		}
@@ -71,7 +83,7 @@ func view(args []string, progress io.Writer) error {
 		return err
 	}
 	srv := &http.Server{Addr: fmt.Sprintf("127.0.0.1:%d", *port), Handler: handler, ReadHeaderTimeout: 5 * time.Second}
-	fmt.Fprintf(progress, "World Lab · http://%s/v1/lab/start · %s\n", srv.Addr, *name)
+	fmt.Fprintf(progress, "World Lab · http://%s/v1/lab/start · %s\n", srv.Addr, label)
 	return srv.ListenAndServe()
 }
 
@@ -91,6 +103,7 @@ func viewsVegetation(name, dir string, seed uint64) bool {
 type fieldView struct {
 	start      contracts.LabStart
 	inputs     runtime.LabInputs
+	now        func() time.Time
 	vegetation *vegetationView
 	workshop   *workshopRun
 	idleRead   time.Duration // 0 means labIdleRead; tests shorten it
@@ -136,35 +149,81 @@ func loadFieldView(name, arm string) (fieldView, runtime.WorldData, error) {
 }
 
 func (fields *fieldView) handler(data runtime.WorldData) (http.Handler, error) {
-	start := fields.start
-	raw, err := contracts.Encode(start)
-	if err != nil {
-		return nil, err
-	}
+	return serveViews([]fieldRoute{{fields: fields, data: data}})
+}
+
+type fieldRoute struct {
+	fields  *fieldView
+	data    runtime.WorldData
+	history *historyIndex
+	raw     []byte
+}
+
+// One origin policy and one four-socket limit cover both sides of a comparison.
+func serveViews(views []fieldRoute) (http.Handler, error) {
 	slots := make(chan struct{}, 4)
 	mux := http.NewServeMux()
-	if start.RunDigest != nil && fields.vegetation != nil {
-		mux.HandleFunc("GET /v1/lab/vegetation", fields.vegetation.servePage)
+	for i := range views {
+		v := &views[i]
+		if veg := v.fields.vegetation; veg != nil && veg.pages != nil {
+			v.fields.start.Capabilities = []contracts.LabCapability{"vegetation"}
+			mux.HandleFunc("GET /v1/lab/vegetation", veg.servePage)
+		}
+		raw, err := contracts.Encode(v.fields.start)
+		if err != nil {
+			return nil, err
+		}
+		v.raw = raw
+	}
+	selectView := func(q url.Values) *fieldRoute {
+		for i := range views {
+			id := views[i].fields.start.RunDigest
+			if id == nil && !q.Has("runDigest") || id != nil && len(q["runDigest"]) == 1 && q.Get("runDigest") == string(*id) {
+				return &views[i]
+			}
+		}
+		return nil
+	}
+	if views[0].history != nil {
+		mux.HandleFunc("GET /v1/lab/history", func(w http.ResponseWriter, r *http.Request) {
+			q, err := url.ParseQuery(r.URL.RawQuery)
+			v := selectView(q)
+			if err != nil || v == nil {
+				http.Error(w, "wrong recording", http.StatusConflict)
+				return
+			}
+			v.history.servePage(w, q)
+		})
 	}
 	mux.HandleFunc("GET /v1/lab/start", func(w http.ResponseWriter, r *http.Request) {
+		v := &views[0]
+		if r.URL.RawQuery != "" {
+			q, err := url.ParseQuery(r.URL.RawQuery)
+			v = selectView(q)
+			if err != nil || len(q) != 1 || !q.Has("runDigest") || v == nil {
+				http.Error(w, "wrong recording", http.StatusConflict)
+				return
+			}
+		}
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "application/json")
-		w.Write(raw)
+		w.Write(v.raw)
 	})
 	mux.HandleFunc("GET /v1/lab/fields", func(w http.ResponseWriter, r *http.Request) {
 		q, err := url.ParseQuery(r.URL.RawQuery)
-		keys := 3
-		if start.RunDigest != nil {
-			keys++
+		v := selectView(q)
+		if err != nil || v == nil {
+			http.Error(w, "lab start changed", http.StatusConflict)
+			return
 		}
-		if err != nil || len(q) != keys ||
-			start.RunDigest != nil && (len(q["runDigest"]) != 1 || q.Get("runDigest") != string(*start.RunDigest)) ||
-			len(q["bundleId"]) != 1 || len(q["caseId"]) != 1 || len(q["arm"]) != 1 ||
+		start := v.fields.start
+		q.Del("runDigest")
+		if len(q) != 3 || len(q["bundleId"]) != 1 || len(q["caseId"]) != 1 || len(q["arm"]) != 1 ||
 			q.Get("bundleId") != string(start.BundleID) || q.Get("caseId") != start.Experiment.CaseID || q.Get("arm") != start.Experiment.Arm {
 			http.Error(w, "lab start changed", http.StatusConflict)
 			return
 		}
-		fields.serveSocket(w, r, slots, data)
+		v.fields.serveSocket(w, r, slots, v.data)
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !localLabOrigin(r) {
@@ -308,7 +367,7 @@ func (v *fieldView) watchFields(ctx context.Context, c *websocket.Conn, data run
 			return err
 		}
 		req, err := contracts.Decode[contracts.LabRequest](raw)
-		if kind != websocket.MessageText || err != nil || req.CheckpointTick == nil || *req.CheckpointTick != req.TargetTick {
+		if kind != websocket.MessageText || err != nil || req.Layer != nil || req.CheckpointTick == nil || *req.CheckpointTick != req.TargetTick {
 			return errTarget
 		}
 		target = req.TargetTick
@@ -348,7 +407,7 @@ func (v *fieldView) watchFields(ctx context.Context, c *websocket.Conn, data run
 		f.Lineage = lineage
 		return f
 	}
-	_, err := runtime.RunLabWithInputs(data, limit, vegetationNow, inputs, func(s *world.State, events []contracts.WorldEvent) error {
+	_, err := runtime.RunLabWithInputs(data, limit, v.now, inputs, func(s *world.State, events []contracts.WorldEvent) error {
 		if inputs.Resume != nil {
 			if v.workshop != nil {
 				h, err := s.Hash()
@@ -383,6 +442,7 @@ func (v *fieldView) watchFields(ctx context.Context, c *websocket.Conn, data run
 			return err
 		}
 		previousCursor = s.DurableCursor()
+		var layers pausedLayers
 		for {
 			kind, raw, err := v.read(ctx, c)
 			if err != nil {
@@ -391,6 +451,16 @@ func (v *fieldView) watchFields(ctx context.Context, c *websocket.Conn, data run
 			req, err := contracts.Decode[contracts.LabRequest](raw)
 			if kind != websocket.MessageText || err != nil || req.CheckpointTick != nil || req.TargetTick < s.Tick || req.TargetTick > limit || req.TargetTick-s.Tick > labBatchTicks {
 				return errTarget
+			}
+			if req.Layer != nil {
+				page, err := v.layerPage(s, epoch, req, &layers)
+				if err != nil {
+					return err
+				}
+				if err := writeLab(ctx, c, page); err != nil {
+					return err
+				}
+				continue
 			}
 			if req.Support != nil {
 				bed = cellAt(*req.Support)

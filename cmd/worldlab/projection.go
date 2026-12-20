@@ -28,7 +28,7 @@ func surfaceAt(bed world.Cell, g world.LabGround) contracts.LabSurface {
 }
 
 func newFieldView(start contracts.LabStart, inputs runtime.LabInputs) fieldView {
-	return fieldView{start: start, inputs: inputs}
+	return fieldView{start: start, inputs: inputs, now: vegetationNow}
 }
 
 func (v *fieldView) sampleFrame(s *world.State, epoch contracts.Epoch, bed world.Cell) contracts.LabFrame {
