@@ -47,7 +47,9 @@ func suiteExit(s c.LabSuite) int {
 	}
 	code := 0
 	for _, r := range s.Rows {
-		if r.Error != nil || !r.Complete || r.Reproducibility == "failed" || r.Judgment == "unjudged" {
+		requiredReplay := slices.Contains(r.Checks, "repeat") || slices.Contains(r.Checks, "restore")
+		if r.Error != nil || !r.Complete || r.Reproducibility == "failed" || r.Judgment == "unjudged" ||
+			requiredReplay && r.Reproducibility != "passed" {
 			return 2
 		}
 		if f := r.ExpectedFailure; f != nil {

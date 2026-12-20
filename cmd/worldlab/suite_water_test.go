@@ -19,7 +19,8 @@ func TestW7WaterMatrix(t *testing.T) {
 			cases = append(cases, r.key.CaseID)
 		}
 	}
-	if len(cases) != 12 || rows[0].ticks != 51840000 {
+	if !slices.Equal(cases, []string{"pulse", "flood", "wetland", "heat", "materials", "cover", "irrigation", "sites", "building", "seams", "island", "basins"}) ||
+		rows[0].ticks != 51840000 || len(rows) != 20 {
 		t.Fatal(cases)
 	}
 	var k weatherCheck
@@ -97,5 +98,39 @@ func TestW7WaterMatchedCover(t *testing.T) {
 	r := s.result.Rows[0]
 	if r.Judgment != "failed" || len(r.Failures) != 1 || r.Failures[0].Rule != "deck" {
 		t.Fatal(r)
+	}
+}
+
+func TestW7WaterRegionalYears(t *testing.T) {
+	k := weatherCheck{storm: true}
+	for y := range k.seasons {
+		k.admitted[y] = true
+		for i := range k.seasons[y] {
+			k.clouds[y][i], k.rain[y][i] = true, true
+			for season := range k.seasons[y][i] {
+				k.seasons[y][i][season] = climateWindow{n: 2160, sun: 800, temp: 50}
+			}
+			k.seasons[y][i][1] = climateWindow{n: 2160, sun: 1200, temp: 100}
+		}
+	}
+	var r c.LabSuiteRow
+	k.judge(&r)
+	if len(r.Failures) > 0 {
+		t.Fatal(r.Failures)
+	}
+	for _, change := range []func(*weatherCheck){
+		func(v *weatherCheck) { v.seasons[1][3][2].n-- },
+		func(v *weatherCheck) { v.seasons[1][3][1] = v.seasons[1][3][3] },
+		func(v *weatherCheck) { v.clouds[1][3] = false },
+		func(v *weatherCheck) { v.rain[1][3] = false },
+		func(v *weatherCheck) { v.admitted[1] = false },
+	} {
+		var x c.LabSuiteRow
+		v := k
+		change(&v)
+		v.judge(&x)
+		if len(x.Failures) == 0 || x.Failures[0].Tick != 51840000 {
+			t.Fatal(x)
+		}
 	}
 }

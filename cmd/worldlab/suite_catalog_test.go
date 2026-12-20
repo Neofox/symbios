@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"slices"
 	"testing"
 
 	c "symbios/generated/go/contracts"
@@ -11,7 +12,11 @@ import (
 func TestW7FullMatrix(t *testing.T) {
 	all := fullChecks()
 	seen := map[string]bool{}
+	if len(all) != 179 {
+		t.Fatal("unexpected number of requested trajectories", len(all))
+	}
 	counts := map[string]int{}
+	seeds := map[string][]int64{}
 	for _, k := range all {
 		if seen[k.dir] || k.ticks == 0 || k.key.Seed == 20261231 {
 			t.Fatal(k)
@@ -20,12 +25,28 @@ func TestW7FullMatrix(t *testing.T) {
 		if _, err := c.Encode(k.key); err != nil {
 			t.Fatal(k.key, err)
 		}
-		counts[string(k.key.Family)+"/"+k.key.CaseID]++
+		group := string(k.key.Family) + "/" + k.key.CaseID
+		counts[group]++
+		seeds[group] = append(seeds[group], k.key.Seed)
 		if k.key.Family == "vegetation" && k.key.CaseID == "island" && k.ticks != 77652000 {
 			t.Fatal(k)
 		}
 	}
-	for family, n := range map[string]int{"vegetation/seasons": 6, "vegetation/island": 6, "vegetation/forest-basins": 3, "vegetation/forest-island": 3, "geology/gather": 2, "workshop/workshop": 1, "weather/island": 1, "vegetation/products": 105} {
+	for _, family := range []string{"vegetation/seasons", "vegetation/island"} {
+		if !slices.Equal(seeds[family], []int64{20261207, 20261207, 20261208, 20261211, 20261219, 20261220}) {
+			t.Fatal(family, seeds[family])
+		}
+	}
+	for _, family := range []string{"vegetation/forest-basins", "vegetation/forest-island"} {
+		if !slices.Equal(seeds[family], []int64{20261208, 20261208, 20261220}) {
+			t.Fatal(family, seeds[family])
+		}
+	}
+	for family, n := range map[string]int{
+		"vegetation/lineage": 4, "vegetation/competition": 9, "vegetation/grove": 5, "vegetation/geometry": 7, "vegetation/products": 105,
+		"geology/gather": 2, "geology/prospect": 1, "geology/crops": 1, "geology/scarcity": 1,
+		"workshop/workshop": 1, "weather/island": 1, "retention/loam": 4, "hydrology/irrigation": 3,
+	} {
 		if counts[family] != n {
 			t.Fatal(family, counts)
 		}
@@ -86,5 +107,16 @@ func TestW7BoundedMatrix(t *testing.T) {
 		if err := runSuite(args, &b); err == nil {
 			t.Fatal("accepted ambiguous bound", args)
 		}
+	}
+}
+
+func TestW7RequestedReplayCannotBeSkipped(t *testing.T) {
+	s := c.LabSuite{Rows: []c.LabSuiteRow{{Complete: true, Judgment: "passed", Reproducibility: "untested", Checks: []string{"repeat", "restore"}}}}
+	if suiteExit(s) != 2 {
+		t.Fatal("missing requested replay passed")
+	}
+	s.Rows[0].Checks = []string{"verify-vegetation"}
+	if suiteExit(s) != 0 {
+		t.Fatal("unrequested replay became mandatory")
 	}
 }
