@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/lab-suite.schema.json",
+  "title": "LabSuite",
+  "description": "Requested profile and independent judgments. Quick coverage is partial.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocolVersion", "profile", "partial", "rows"],
+  "properties": {
+    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion", "pattern": "^9\\.3\\.0$" },
+    "profile": { "$ref": "#/$defs/LabProfile" },
+    "partial": { "type": "boolean" },
+    "rows": { "type": "array", "minItems": 1, "maxItems": 4096, "items": { "$ref": "#/$defs/LabSuiteRow" } }
+  },
+  "$defs": {
+    "LabProfile": { "title": "LabProfile", "type": "string", "enum": ["quick", "full"] },
+    "LabSuiteRow": {
+      "title": "LabSuiteRow",
+      "description": "Execution, reproducibility and scientific judgment are independent. A reproduced negative control retains its actual failed judgment.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "durationTicks", "directory", "replay", "complete", "checks", "reproducibility", "judgment", "failures"],
+      "properties": {
+        "key": { "$ref": "lab-run.schema.json#/$defs/LabRunKey" },
+        "durationTicks": { "$ref": "common.schema.json#/$defs/Tick", "maximum": 90071992547409 },
+        "runDigest": { "$ref": "lab-start.schema.json#/$defs/LabDigest" },
+        "inputDigest": { "$ref": "lab-start.schema.json#/$defs/LabDigest" },
+        "directory": { "type": "string", "minLength": 1, "maxLength": 4096 },
+        "replay": { "type": "string", "minLength": 1, "maxLength": 8192 },
+        "complete": { "type": "boolean" },
+        "checks": { "type": "array", "maxItems": 1024, "items": { "type": "string", "minLength": 1, "maxLength": 256 } },
+        "reproducibility": { "$ref": "#/$defs/LabReproducibility" },
+        "judgment": { "$ref": "lab-run.schema.json#/$defs/LabJudgment" },
+        "failures": { "type": "array", "maxItems": 4096, "items": { "$ref": "#/$defs/LabFailure" } },
+        "error": { "type": "string", "minLength": 1, "maxLength": 16384 },
+        "expectedFailure": { "$ref": "#/$defs/LabFailure" }
+      }
+    },
+    "LabReproducibility": { "title": "LabReproducibility", "type": "string", "enum": ["untested", "passed", "failed"] },
+    "LabFailure": {
+      "title": "LabFailure",
+      "description": "Evaluation at tick or over the interval from startTick through tick. Include units in observed and limit.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule", "observed", "limit", "tick"],
+      "properties": {
+        "rule": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "observed": { "type": "string", "minLength": 1, "maxLength": 4096 },
+        "limit": { "type": "string", "minLength": 1, "maxLength": 4096 },
+        "tick": { "$ref": "common.schema.json#/$defs/Tick", "maximum": 90071992547409 },
+        "startTick": { "$ref": "common.schema.json#/$defs/Tick", "maximum": 90071992547409 }
+      }
+    }
+  }
+}

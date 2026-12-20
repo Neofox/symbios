@@ -1496,6 +1496,42 @@ export interface JournalEntry {
   provenance: Provenance;
 }
 
+// ---- lab-comparison.schema.json ----
+
+/**
+ * Input differences and the first divergent interval. The optional series file streams
+ * LabComparisonPoint rows.
+ */
+export interface LabComparison {
+  leftDigest: LabDigest;
+  rightDigest: LabDigest;
+  exact: boolean;
+  equal: boolean;
+  differences: string[];
+  firstDifference?: LabDifference;
+  series?: LabFileDigest;
+}
+
+export interface LabDifference {
+  startTick: Tick;
+  endTick: Tick;
+  component: string;
+}
+
+/**
+ * Both sides refer to the same tick, subject, support, metric and unit. Omit an unobserved
+ * side. Zero is a measurement.
+ */
+export interface LabComparisonPoint {
+  tick: Tick;
+  subject: string;
+  support?: BlockPos;
+  metric: string;
+  unit: string;
+  left?: number;
+  right?: number;
+}
+
 // ---- lab-frame.schema.json ----
 
 /**
@@ -1608,6 +1644,102 @@ export interface LabPlant {
   submergedTicks: Tick;
   limitingFactor: Slug;
 }
+
+// ---- lab-history-page.schema.json ----
+
+/**
+ * Consecutive samples from one run. Cursor counts samples from zero. Omit nextCursor on the
+ * final page.
+ */
+export interface LabHistoryPage {
+  runDigest: LabDigest;
+  cursor: number;
+  nextCursor?: number;
+  samples: LabHistorySample[];
+}
+
+/**
+ * One observation after admissions. Water volumes are whole mL with separate opening and
+ * stored remainders in µL. Births and deaths are cumulative. Abundance and biomass are
+ * current live stocks.
+ */
+export interface LabHistorySample {
+  tick: Tick;
+  eventCursor: EventCursor;
+  water: LabWaterBudget;
+  openingRemainderUl: number;
+  storedRemainderUl: number;
+  nutrients: LabNutrientBudget;
+  budget: LabVegetationBudget;
+  environments: Environment[];
+  regions: LabRegionPopulation[];
+  sites: LabHistorySite[];
+  births: number;
+  deaths: number;
+  abundance: number;
+  biomass: number;
+}
+
+/**
+ * The exact named support. Omit sample when absent, plant when unoccupied and uptakeMl when
+ * cumulative uptake was not measured.
+ */
+export interface LabHistorySite {
+  name: string;
+  support: BlockPos;
+  sample?: LabSurface;
+  plant?: LabPlant;
+  uptakeMl?: number;
+}
+
+// ---- lab-layer-page.schema.json ----
+
+/**
+ * One private layer reply. Match the entire request, including the paused frame identity and
+ * generation, before displaying any tile.
+ */
+export interface LabLayerPage {
+  type: "lab_layer";
+  request: LabLayerRequest;
+  tiles: LabLayerTile[];
+}
+
+/**
+ * Request up to 256 columns from (x,z) in z-major order, x fastest. Omit y for top surfaces
+ * or specify the exact support height.
+ */
+export interface LabLayerRequest {
+  runDigest: LabDigest;
+  epoch: Epoch;
+  tick: Tick;
+  eventCursor: EventCursor;
+  generation: number;
+  layer: LabLayer;
+  x: number;
+  z: number;
+  width: number;
+  depth: number;
+  y?: number;
+}
+
+export type LabLayer = "light" | "air_temperature" | "soil_temperature" | "precipitation" | "moisture" | "depth" | "film" | "groundwater" | "nutrients" | "vegetation";
+export const LabLayerValues = ["light", "air_temperature", "soil_temperature", "precipitation", "moisture", "depth", "film", "groundwater", "nutrients", "vegetation"] as const satisfies readonly LabLayer[];
+
+/**
+ * An ok tile has a surface and regional weather. Omitted ownerId on it means no stem. A dry
+ * surface has zero depth and may lack soil. Unknown and outside tiles have no readings.
+ */
+export interface LabLayerTile {
+  x: number;
+  z: number;
+  status: LabTileStatus;
+  sample?: LabSurface;
+  weather?: Environment;
+  ownerId?: PlantKey;
+}
+
+export type LabTileStatus = "ok" | "unknown" | "outside";
+export const LabTileStatusValues = ["ok", "unknown", "outside"] as const satisfies readonly LabTileStatus[];
 
 // ---- lab-report.schema.json ----
 
@@ -1964,7 +2096,91 @@ export interface LabRequest {
   targetTick: Tick;
   checkpointTick?: Tick;
   support?: BlockPos;
+  layer?: LabLayerRequest;
 }
+
+// ---- lab-run.schema.json ----
+
+/**
+ * One isolated trajectory. Checkpoint references and interval and cumulative digests share
+ * checkpointTicks order, including the opening. The completed evidence digest excludes
+ * machine metrics.
+ */
+export interface LabRun {
+  protocolVersion: ProtocolVersion;
+  checkpointVersion: number;
+  key: LabRunKey;
+  bundleId: LabDigest;
+  entitiesDigest: LabDigest;
+  clock: ClockRules;
+  schedule: LabLaw[];
+  eventTime: UnixMillis;
+  measureTransfers: boolean;
+  trace?: LabTraceSelection;
+  durationTicks: Tick;
+  sampleEveryTicks: number;
+  comparisonTicks: Tick[];
+  checkpointTicks: Tick[];
+  commands: LabCommand[];
+  rain: LabRainInterval[];
+  sites: LabSite[];
+  regions: LabComparisonRegion[];
+  fork?: LabFork;
+  inputDigest: LabDigest;
+  runDigest: LabDigest;
+  checkpoints: LabVegetationCheckpointRef[];
+  eventDigests: LabDigest[];
+  lineageDigests?: LabDigest[];
+  cumulativeEventDigests: LabDigest[];
+  cumulativeLineageDigests?: LabDigest[];
+  eventDigest: LabDigest;
+  lineageDigest?: LabDigest;
+  historyDigest: LabDigest;
+  historyCount: number;
+  files: LabFileDigest[];
+  evidenceDigest: LabDigest;
+  complete: boolean;
+  judgment: LabJudgment;
+  metrics: LabRunMetrics;
+}
+
+/**
+ * The family distinguishes scenarios sharing a case name. Each arm or trip identifies one
+ * kernel run.
+ */
+export interface LabRunKey {
+  family: LabFamily;
+  caseId: string;
+  arm: string;
+  seed: number;
+}
+
+export type LabFamily = "weather" | "hydrology" | "vegetation" | "geology" | "workshop" | "retention";
+export const LabFamilyValues = ["weather", "hydrology", "vegetation", "geology", "workshop", "retention"] as const satisfies readonly LabFamily[];
+
+/**
+ * Proof of agreement with the parent through cutTick, including admissions, events and any
+ * selected lineage.
+ */
+export interface LabFork {
+  parentDigest: LabDigest;
+  cutTick: Tick;
+  hash: LabDigest;
+  eventCursor: EventCursor;
+  eventDigest: LabDigest;
+  lineageDigest?: LabDigest;
+  edited: boolean;
+}
+
+/** Host measurements are excluded from comparisons. */
+export interface LabRunMetrics {
+  elapsedMillis: number;
+  peakHeapBytes: number;
+  bytes: number;
+}
+
+export type LabJudgment = "unjudged" | "passed" | "failed";
+export const LabJudgmentValues = ["unjudged", "passed", "failed"] as const satisfies readonly LabJudgment[];
 
 // ---- lab-start.schema.json ----
 
@@ -1984,7 +2200,20 @@ export interface LabStart {
   manifest: WorldManifest;
   assetManifest: AssetManifest;
   blocks: BlockWorld;
+  runs?: LabRunInfo[];
+  capabilities?: LabCapability[];
 }
+
+/** One CLI-selected recording. Request it by digest, never by path. */
+export interface LabRunInfo {
+  key: LabRunKey;
+  runDigest: LabDigest;
+  durationTicks: Tick;
+  sites: LabSite[];
+}
+
+export type LabCapability = "history" | "layers" | "vegetation" | "comparison";
+export const LabCapabilityValues = ["history", "layers", "vegetation", "comparison"] as const satisfies readonly LabCapability[];
 
 /** Zero-based viable seed ordinal within the named cohort. */
 export interface LabTraceSelection {
@@ -2001,6 +2230,54 @@ export interface LabExperiment {
   caseId: string;
   trace?: LabTraceSelection;
   arm: string;
+}
+
+// ---- lab-suite.schema.json ----
+
+/** Requested profile and independent judgments. Quick coverage is partial. */
+export interface LabSuite {
+  protocolVersion: ProtocolVersion;
+  profile: LabProfile;
+  partial: boolean;
+  rows: LabSuiteRow[];
+}
+
+export type LabProfile = "quick" | "full";
+export const LabProfileValues = ["quick", "full"] as const satisfies readonly LabProfile[];
+
+/**
+ * Execution, reproducibility and scientific judgment are independent. A reproduced negative
+ * control retains its actual failed judgment.
+ */
+export interface LabSuiteRow {
+  key: LabRunKey;
+  durationTicks: Tick;
+  runDigest?: LabDigest;
+  inputDigest?: LabDigest;
+  directory: string;
+  replay: string;
+  complete: boolean;
+  checks: string[];
+  reproducibility: LabReproducibility;
+  judgment: LabJudgment;
+  failures: LabFailure[];
+  error?: string;
+  expectedFailure?: LabFailure;
+}
+
+export type LabReproducibility = "untested" | "passed" | "failed";
+export const LabReproducibilityValues = ["untested", "passed", "failed"] as const satisfies readonly LabReproducibility[];
+
+/**
+ * Evaluation at tick or over the interval from startTick through tick. Include units in
+ * observed and limit.
+ */
+export interface LabFailure {
+  rule: string;
+  observed: string;
+  limit: string;
+  tick: Tick;
+  startTick?: Tick;
 }
 
 // ---- memory.schema.json ----

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/lab-history-page.schema.json",
+  "title": "LabHistoryPage",
+  "description": "Consecutive samples from one run. Cursor counts samples from zero. Omit nextCursor on the final page.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["runDigest", "cursor", "samples"],
+  "properties": {
+    "runDigest": { "$ref": "lab-start.schema.json#/$defs/LabDigest" },
+    "cursor": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+    "nextCursor": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+    "samples": { "type": "array", "minItems": 1, "maxItems": 256, "items": { "$ref": "#/$defs/LabHistorySample" } }
+  },
+  "$defs": {
+    "LabHistorySample": {
+      "title": "LabHistorySample",
+      "description": "One observation after admissions. Water volumes are whole mL with separate opening and stored remainders in µL. Births and deaths are cumulative. Abundance and biomass are current live stocks.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tick", "eventCursor", "water", "openingRemainderUl", "storedRemainderUl", "nutrients", "budget", "environments", "regions", "sites", "births", "deaths", "abundance", "biomass"],
+      "properties": {
+        "tick": { "$ref": "common.schema.json#/$defs/Tick", "maximum": 90071992547409 },
+        "eventCursor": { "$ref": "common.schema.json#/$defs/EventCursor" },
+        "water": { "$ref": "lab-report.schema.json#/$defs/LabWaterBudget" },
+        "openingRemainderUl": { "type": "integer", "minimum": 0, "maximum": 999 },
+        "storedRemainderUl": { "type": "integer", "minimum": 0, "maximum": 999 },
+        "nutrients": { "$ref": "lab-report.schema.json#/$defs/LabNutrientBudget" },
+        "budget": { "$ref": "lab-report.schema.json#/$defs/LabVegetationBudget" },
+        "environments": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "$ref": "environment.schema.json" } },
+        "regions": { "type": "array", "maxItems": 16, "items": { "$ref": "lab-report.schema.json#/$defs/LabRegionPopulation" } },
+        "sites": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/LabHistorySite" } },
+        "births": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "deaths": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "abundance": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "biomass": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+      }
+    },
+    "LabHistorySite": {
+      "title": "LabHistorySite",
+      "description": "The exact named support. Omit sample when absent, plant when unoccupied and uptakeMl when cumulative uptake was not measured.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "support"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "support": { "$ref": "common.schema.json#/$defs/BlockPos" },
+        "sample": { "$ref": "lab-frame.schema.json#/$defs/LabSurface" },
+        "plant": { "$ref": "lab-frame.schema.json#/$defs/LabPlant" },
+        "uptakeMl": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+      }
+    }
+  }
+}

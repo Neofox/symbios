@@ -1,0 +1,143 @@
+{
+  "description": "A fork must attest to its parent's ordered events through the cut.",
+  "expectPath": "/fork",
+  "data": {
+    "protocolVersion": "9.3.0",
+    "checkpointVersion": 19,
+    "key": {
+      "family": "hydrology",
+      "caseId": "irrigation",
+      "arm": "treatment",
+      "seed": 20261211
+    },
+    "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
+    "entitiesDigest": "2222222222222222222222222222222222222222222222222222222222222222",
+    "clock": {
+      "stepMillis": 100,
+      "bioStepMillis": 1000,
+      "dayLengthMillis": 86400000,
+      "startTimeOfDay": 0.25
+    },
+    "schedule": [
+      {
+        "name": "weather",
+        "version": 2,
+        "cadence": 3000,
+        "phase": 0
+      },
+      {
+        "name": "rain",
+        "version": 3,
+        "cadence": 5,
+        "phase": 0
+      },
+      {
+        "name": "soil",
+        "version": 6,
+        "cadence": 3000,
+        "phase": 0
+      },
+      {
+        "name": "liquids",
+        "version": 10,
+        "cadence": 5,
+        "phase": 0
+      },
+      {
+        "name": "vegetation",
+        "version": 5,
+        "cadence": 3000,
+        "phase": 0
+      },
+      {
+        "name": "resources",
+        "version": 1,
+        "cadence": 1,
+        "phase": 0
+      },
+      {
+        "name": "workshop",
+        "version": 1,
+        "cadence": 1,
+        "phase": 0
+      },
+      {
+        "name": "actions",
+        "version": 8,
+        "cadence": 1,
+        "phase": 0
+      }
+    ],
+    "eventTime": 0,
+    "measureTransfers": false,
+    "durationTicks": 1,
+    "sampleEveryTicks": 3000,
+    "comparisonTicks": [],
+    "checkpointTicks": [
+      0,
+      1
+    ],
+    "commands": [],
+    "rain": [],
+    "sites": [],
+    "regions": [],
+    "fork": {
+      "parentDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "cutTick": 0,
+      "hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "eventCursor": 1,
+      "edited": true
+    },
+    "inputDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "runDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "checkpoints": [
+      {
+        "tick": 0,
+        "eventCursor": 1,
+        "hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "file": "0.ckpt",
+        "fileDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "runDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "inputDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      {
+        "tick": 1,
+        "eventCursor": 1,
+        "hash": "1111111111111111111111111111111111111111111111111111111111111111",
+        "file": "1.ckpt",
+        "fileDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "runDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "inputDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    ],
+    "eventDigests": [
+      "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    ],
+    "cumulativeEventDigests": [
+      "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    "eventDigest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "historyDigest": "2222222222222222222222222222222222222222222222222222222222222222",
+    "historyCount": 2,
+    "files": [
+      {
+        "file": "commands.jsonl",
+        "digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      },
+      {
+        "file": "history.jsonl",
+        "digest": "2222222222222222222222222222222222222222222222222222222222222222"
+      }
+    ],
+    "evidenceDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+    "complete": true,
+    "judgment": "unjudged",
+    "metrics": {
+      "elapsedMillis": 1,
+      "peakHeapBytes": 123456,
+      "bytes": 123456
+    }
+  }
+}

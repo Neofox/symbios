@@ -25,6 +25,8 @@ type LabStart struct {
 	Manifest        WorldManifest                `json:"manifest"`
 	AssetManifest   AssetManifest                `json:"assetManifest"`
 	Blocks          BlockWorld                   `json:"blocks"`
+	Runs            []LabRunInfo                 `json:"runs,omitzero"`
+	Capabilities    []LabCapability              `json:"capabilities,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
@@ -36,6 +38,38 @@ func (v LabStart) MarshalJSONTo(enc *jsontext.Encoder) error {
 	p := plain(v)
 	p.Type = "lab_start"
 	return json.MarshalEncode(enc, p)
+}
+
+// LabRunInfo: One CLI-selected recording. Request it by digest, never by path.
+type LabRunInfo struct {
+	Key           LabRunKey `json:"key"`
+	RunDigest     LabDigest `json:"runDigest"`
+	DurationTicks Tick      `json:"durationTicks"`
+	Sites         []LabSite `json:"sites"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (LabRunInfo) SchemaName() string { return "LabRunInfo" }
+
+type LabCapability string
+
+const (
+	LabCapabilityHistory    LabCapability = "history"
+	LabCapabilityLayers     LabCapability = "layers"
+	LabCapabilityVegetation LabCapability = "vegetation"
+	LabCapabilityComparison LabCapability = "comparison"
+)
+
+// LabCapabilityValues lists every LabCapability in schema order.
+var LabCapabilityValues = []LabCapability{LabCapabilityHistory, LabCapabilityLayers, LabCapabilityVegetation, LabCapabilityComparison}
+
+// Valid reports whether v is a declared LabCapability.
+func (v LabCapability) Valid() bool {
+	switch v {
+	case LabCapabilityHistory, LabCapabilityLayers, LabCapabilityVegetation, LabCapabilityComparison:
+		return true
+	}
+	return false
 }
 
 // LabTraceSelection: Zero-based viable seed ordinal within the named cohort.

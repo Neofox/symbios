@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/lab-run.schema.json",
+  "title": "LabRun",
+  "description": "One isolated trajectory. Checkpoint references and interval and cumulative digests share checkpointTicks order, including the opening. The completed evidence digest excludes machine metrics.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocolVersion", "checkpointVersion", "key", "bundleId", "entitiesDigest", "clock", "schedule", "eventTime", "measureTransfers", "durationTicks", "sampleEveryTicks", "comparisonTicks", "checkpointTicks", "commands", "rain", "sites", "regions", "inputDigest", "runDigest", "checkpoints", "eventDigests", "cumulativeEventDigests", "eventDigest", "historyDigest", "historyCount", "files", "evidenceDigest", "complete", "judgment", "metrics"],
+  "properties": {
+    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion", "pattern": "^9\\.3\\.0$" },
+    "checkpointVersion": { "type": "integer", "minimum": 19, "maximum": 19 },
+    "key": { "$ref": "#/$defs/LabRunKey" },
+    "bundleId": { "$ref": "lab-start.schema.json#/$defs/LabDigest" },
+    "entitiesDigest": { "$ref": "lab-start.schema.json#/$defs/LabDigest" },
+    "clock": { "$ref": "world-manifest.schema.json#/$defs/ClockRules" },
+    "schedule": { "type": "array", "minItems": 1, "maxItems": 64, "items": { "$ref": "lab-report.schema.json#/$defs/LabLaw" } },
+    "eventTime": { "$ref": "common.schema.json#/$defs/UnixMillis" },
+    "measureTransfers": { "type": "boolean" },
+    "trace": { "$ref": "lab-start.schema.json#/$defs/LabTraceSelection" },
+    "durationTicks": { "$ref": "common.schema.json#/$defs/Tick", "maximum": 90071992547409 },
+    "sampleEveryTicks": { "type": "integer", "minimum": 1, "maximum": 90071992547409 },
+    "comparisonTicks": { "type": "array", "maxItems": 65536, "items": { "$ref": "common.schema.json#/$defs/Tick", "maximum": 90071992547409 } },
+    "checkpointTicks": { "type": "array", "minItems": 1, "maxItems": 4096, "items": { "$ref": "common.schema.json#/$defs/Tick", "maximum": 90071992547409 } },
+    "commands": { "type": "array", "maxItems": 4096, "items": { "$ref": "lab-report.schema.json#/$defs/LabCommand" } },
+    "rain": { "type": "array", "maxItems": 4096, "items": { "$ref": "lab-report.schema.json#/$defs/LabRainInterval" } },
+    "sites": { "type": "array", "maxItems": 256, "items": { "$ref": "lab-report.schema.json#/$defs/LabSite" } },
+    "regions": { "type": "array", "maxItems": 15, "items": { "$ref": "lab-report.schema.json#/$defs/LabComparisonRegion" } },
+    "fork": { "$ref": "#/$defs/LabFork" },
+    "inputDigest": { "$ref": "lab-start.schema.json#/$defs/LabDigest" },
+    "runDigest": { "$ref": "lab-start.schema.json#/$defs/LabDigest" },
+    "checkpoints": { "type": "array", "minItems": 1, "maxItems": 4096, "items": { "$ref": "lab-report.schema.json#/$defs/LabVegetationCheckpointRef" } },
+    "eventDigests": { "type": "array", "minItems": 1, "maxItems": 4096, "items": { "$ref": "lab-start.schema.json#/$defs/LabDigest" } },
+    "lineageDigests": { "type": "array", "minItems": 1, "maxItems": 4096, "items": { "$ref": "lab-start.schema.json#/$defs/LabDigest" } },
+    "cumulativeEventDigests": { "type": "array", "minItems": 1, "maxItems": 4096, "items": { "$ref": "lab-start.schema.json#/$defs/LabDigest" } },
+    "cumulativeLineageDigests": { "type": "array", "minItems": 1, "maxItems": 4096, "items": { "$ref": "lab-start.schema.json#/$defs/LabDigest" } },
+    "eventDigest": { "$ref": "lab-start.schema.json#/$defs/LabDigest" },
+    "lineageDigest": { "$ref": "lab-start.schema.json#/$defs/LabDigest" },
+    "historyDigest": { "$ref": "lab-start.schema.json#/$defs/LabDigest" },
+    "historyCount": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+    "files": { "type": "array", "minItems": 1, "maxItems": 256, "items": { "$ref": "lab-report.schema.json#/$defs/LabFileDigest" } },
+    "evidenceDigest": { "$ref": "lab-start.schema.json#/$defs/LabDigest" },
+    "complete": { "type": "boolean" },
+    "judgment": { "$ref": "#/$defs/LabJudgment" },
+    "metrics": { "$ref": "#/$defs/LabRunMetrics" }
+  },
+  "$defs": {
+    "LabRunKey": {
+      "title": "LabRunKey",
+      "description": "The family distinguishes scenarios sharing a case name. Each arm or trip identifies one kernel run.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["family", "caseId", "arm", "seed"],
+      "properties": {
+        "family": { "$ref": "#/$defs/LabFamily" },
+        "caseId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "arm": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "seed": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+      }
+    },
+    "LabFamily": { "title": "LabFamily", "type": "string", "enum": ["weather", "hydrology", "vegetation", "geology", "workshop", "retention"] },
+    "LabFork": {
+      "title": "LabFork",
+      "description": "Proof of agreement with the parent through cutTick, including admissions, events and any selected lineage.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["parentDigest", "cutTick", "hash", "eventCursor", "eventDigest", "edited"],
+      "properties": {
+        "parentDigest": { "$ref": "lab-start.schema.json#/$defs/LabDigest" },
+        "cutTick": { "$ref": "common.schema.json#/$defs/Tick", "maximum": 90071992547409 },
+        "hash": { "$ref": "lab-start.schema.json#/$defs/LabDigest" },
+        "eventCursor": { "$ref": "common.schema.json#/$defs/EventCursor" },
+        "eventDigest": { "$ref": "lab-start.schema.json#/$defs/LabDigest" },
+        "lineageDigest": { "$ref": "lab-start.schema.json#/$defs/LabDigest" },
+        "edited": { "type": "boolean" }
+      }
+    },
+    "LabRunMetrics": {
+      "title": "LabRunMetrics",
+      "description": "Host measurements are excluded from comparisons.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["elapsedMillis", "peakHeapBytes", "bytes"],
+      "properties": {
+        "elapsedMillis": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "peakHeapBytes": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "bytes": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+      }
+    },
+    "LabJudgment": { "title": "LabJudgment", "type": "string", "enum": ["unjudged", "passed", "failed"] }
+  }
+}

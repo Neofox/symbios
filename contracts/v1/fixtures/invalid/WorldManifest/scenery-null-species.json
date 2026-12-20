@@ -2,7 +2,7 @@
   "description": "canonical contracts omit an absent species; null is invalid",
   "expectPath": "/scenery/0/species",
   "data": {
-    "protocolVersion": "9.2.0",
+    "protocolVersion": "9.3.0",
     "worldId": "wld_island",
     "name": "Genesis Island",
     "seed": 20261207,

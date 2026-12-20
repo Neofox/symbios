@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/lab-comparison.schema.json",
+  "title": "LabComparison",
+  "description": "Input differences and the first divergent interval. The optional series file streams LabComparisonPoint rows.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["leftDigest", "rightDigest", "exact", "equal", "differences"],
+  "properties": {
+    "leftDigest": { "$ref": "lab-start.schema.json#/$defs/LabDigest" },
+    "rightDigest": { "$ref": "lab-start.schema.json#/$defs/LabDigest" },
+    "exact": { "type": "boolean" },
+    "equal": { "type": "boolean" },
+    "differences": { "type": "array", "maxItems": 4096, "items": { "type": "string", "minLength": 1, "maxLength": 1024 } },
+    "firstDifference": { "$ref": "#/$defs/LabDifference" },
+    "series": { "$ref": "lab-report.schema.json#/$defs/LabFileDigest" }
+  },
+  "$defs": {
+    "LabDifference": {
+      "title": "LabDifference",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["startTick", "endTick", "component"],
+      "properties": {
+        "startTick": { "$ref": "common.schema.json#/$defs/Tick", "maximum": 90071992547409 },
+        "endTick": { "$ref": "common.schema.json#/$defs/Tick", "maximum": 90071992547409 },
+        "component": { "type": "string", "minLength": 1, "maxLength": 256 }
+      }
+    },
+    "LabComparisonPoint": {
+      "title": "LabComparisonPoint",
+      "description": "Both sides refer to the same tick, subject, support, metric and unit. Omit an unobserved side. Zero is a measurement.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tick", "subject", "metric", "unit"],
+      "properties": {
+        "tick": { "$ref": "common.schema.json#/$defs/Tick", "maximum": 90071992547409 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "support": { "$ref": "common.schema.json#/$defs/BlockPos" },
+        "metric": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "left": { "type": "number", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+        "right": { "type": "number", "minimum": -9007199254740991, "maximum": 9007199254740991 }
+      }
+    }
+  }
+}

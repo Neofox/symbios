@@ -2,7 +2,7 @@
   "description": "a liquid steps every tick or slower",
   "expectPath": "/blocks/materials/2/liquid/stepTicks",
   "data": {
-    "protocolVersion": "9.2.0",
+    "protocolVersion": "9.3.0",
     "worldId": "wld_island",
     "name": "Genesis Island",
     "seed": 20261207,

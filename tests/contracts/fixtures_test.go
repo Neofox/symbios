@@ -29,6 +29,7 @@ var requiredContracts = []string{
 	"Goal", "Memory", "JournalEntry", "DecisionRequest", "DecisionProposal",
 	"SensorReading", "DeviceStatus", "EnvironmentMapping", "CapabilityDefinition",
 	"LabStart", "LabRequest", "LabFrame", "LabReport",
+	"LabRun", "LabComparison", "LabSuite", "LabHistoryPage", "LabLayerPage",
 }
 
 type invalidFixture struct {

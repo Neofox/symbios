@@ -23,8 +23,8 @@ func TestW5InstalledManifests(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if manifest.ProtocolVersion != "9.2.0" {
-			t.Errorf("%s protocol = %s, want 9.2.0", world, manifest.ProtocolVersion)
+		if manifest.ProtocolVersion != "9.3.0" {
+			t.Errorf("%s protocol = %s, want 9.3.0", world, manifest.ProtocolVersion)
 		}
 		var gather, clear contracts.ActionTargetKind
 		for _, action := range manifest.Actions {

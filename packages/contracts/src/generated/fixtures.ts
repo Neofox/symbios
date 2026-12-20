@@ -929,7 +929,7 @@ export const DecisionProposalFixtures: Readonly<Record<string, T.DecisionProposa
 export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>> = {
   "deliberation-with-budget": {
     "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
-    "protocolVersion": "9.2.0",
+    "protocolVersion": "9.3.0",
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "mode": "deliberation",
@@ -1206,7 +1206,7 @@ export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>
   },
   "rule-based-no-budget": {
     "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7j",
-    "protocolVersion": "9.2.0",
+    "protocolVersion": "9.3.0",
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "mode": "deliberation",
@@ -2126,6 +2126,37 @@ export const JournalEntryFixtures: Readonly<Record<string, T.JournalEntry>> = {
   },
 };
 
+export const LabComparisonFixtures: Readonly<Record<string, T.LabComparison>> = {
+  "treatment": {
+    "leftDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "rightDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "exact": false,
+    "equal": false,
+    "differences": [
+      "commands"
+    ],
+    "firstDifference": {
+      "startTick": 0,
+      "endTick": 21,
+      "component": "eventCursor"
+    },
+    "series": {
+      "file": "series.jsonl",
+      "digest": "1111111111111111111111111111111111111111111111111111111111111111"
+    }
+  },
+};
+
+export const LabComparisonPointFixtures: Readonly<Record<string, T.LabComparisonPoint>> = {
+  "gap": {
+    "tick": 20,
+    "subject": "plant",
+    "metric": "water",
+    "unit": "mL",
+    "left": 0
+  },
+};
+
 export const LabFrameFixtures: Readonly<Record<string, T.LabFrame>> = {
   "dry-bank": {
     "type": "lab_fields",
@@ -2265,9 +2296,260 @@ export const LabFrameFixtures: Readonly<Record<string, T.LabFrame>> = {
   },
 };
 
+export const LabHistoryPageFixtures: Readonly<Record<string, T.LabHistoryPage>> = {
+  "bank": {
+    "runDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "cursor": 1,
+    "nextCursor": 2,
+    "samples": [
+      {
+        "tick": 3000,
+        "eventCursor": 1,
+        "water": {
+          "openingCarriedMl": 0,
+          "carriedMl": 0,
+          "drawnMl": 0,
+          "consumedMl": 0,
+          "irrigatedMl": 0,
+          "openingMl": 5600000,
+          "finiteMl": 0,
+          "filmMl": 0,
+          "soilMl": 3216000,
+          "groundwaterMl": 2400000,
+          "transitMl": 0,
+          "creditedFractionsMl": 0,
+          "admittedRainMl": 16000,
+          "excludedRainMl": 0,
+          "admittedSnowMl": 0,
+          "excludedSnowMl": 0,
+          "meltMl": 0,
+          "snowMl": 0,
+          "otherInputsMl": 0,
+          "springOutMl": 0,
+          "seaOutMl": 0,
+          "liquidToSeaMl": 0,
+          "groundwaterToSeaMl": 0,
+          "groundwaterToBodyMl": 0,
+          "openEvaporationMl": 0,
+          "filmEvaporationMl": 0,
+          "soilEvaporationMl": 0,
+          "uptakeMl": 0,
+          "transpirationMl": 0,
+          "infiltrationMl": 16000,
+          "drainageMl": 0,
+          "groundwaterExchangeMl": 0,
+          "capillaryRiseMl": 0,
+          "seepageMl": 0,
+          "runoffMl": 0,
+          "fieldInMl": 0,
+          "fieldOutMl": 0,
+          "pendingMl": 0,
+          "maxWaitTicks": 0,
+          "capacityLimited": false,
+          "residualMl": 0
+        },
+        "openingRemainderUl": 0,
+        "storedRemainderUl": 0,
+        "nutrients": {
+          "opening": 25600,
+          "available": 25600,
+          "compost": 0,
+          "uptake": 0,
+          "returned": 0,
+          "excavationLoss": 0,
+          "residual": 0
+        },
+        "budget": {
+          "openingLiveNutrients": 0,
+          "openingSeedNutrients": 0,
+          "openingLitterNutrients": 0,
+          "liveNutrients": 0,
+          "seedNutrients": 1,
+          "litterNutrients": 0,
+          "returnedNutrients": 0,
+          "harvestedNutrients": 0,
+          "excavatedNutrients": 0,
+          "exportedSeedNutrients": 0,
+          "addedMass": 2,
+          "addedNutrients": 1,
+          "openingMass": 0,
+          "liveMass": 0,
+          "seedMass": 2,
+          "litterMass": 0,
+          "producedMass": 0,
+          "respiredMass": 0,
+          "harvestedMass": 0,
+          "decomposedMass": 0,
+          "excavatedMass": 0,
+          "exportedSeedMass": 0,
+          "nutrientResidual": 0,
+          "massResidual": 0,
+          "waterResidualMl": 0,
+          "waterResidualUl": 0,
+          "capacityDenials": 0,
+          "deniedExpansions": 0,
+          "lostViability": 0,
+          "offMapSeeds": 0,
+          "surplusSeeds": 0
+        },
+        "environments": [
+          {
+            "timeOfDay": 0.25,
+            "daylight": 0.4,
+            "region": "northwest",
+            "variables": [
+              {
+                "variable": "precipitation_rate",
+                "value": 12,
+                "unit": "millimeters_per_hour",
+                "source": "simulated",
+                "freshness": "fresh",
+                "updatedTick": 3000
+              }
+            ]
+          },
+          {
+            "timeOfDay": 0.25,
+            "daylight": 0.4,
+            "region": "northeast",
+            "variables": [
+              {
+                "variable": "precipitation_rate",
+                "value": 12,
+                "unit": "millimeters_per_hour",
+                "source": "simulated",
+                "freshness": "fresh",
+                "updatedTick": 3000
+              }
+            ]
+          },
+          {
+            "timeOfDay": 0.25,
+            "daylight": 0.4,
+            "region": "southwest",
+            "variables": [
+              {
+                "variable": "precipitation_rate",
+                "value": 12,
+                "unit": "millimeters_per_hour",
+                "source": "simulated",
+                "freshness": "fresh",
+                "updatedTick": 3000
+              }
+            ]
+          },
+          {
+            "timeOfDay": 0.25,
+            "daylight": 0.4,
+            "region": "southeast",
+            "variables": [
+              {
+                "variable": "precipitation_rate",
+                "value": 12,
+                "unit": "millimeters_per_hour",
+                "source": "simulated",
+                "freshness": "fresh",
+                "updatedTick": 3000
+              }
+            ]
+          }
+        ],
+        "regions": [],
+        "sites": [
+          {
+            "name": "bank",
+            "support": {
+              "x": 5,
+              "y": 1,
+              "z": 7
+            },
+            "sample": {
+              "support": {
+                "x": 5,
+                "y": 1,
+                "z": 7
+              },
+              "material": "stone",
+              "wet": false,
+              "groundwaterMl": 150000,
+              "lightPermille": 400,
+              "depthMm": 0,
+              "filmMl": 0,
+              "pendingDepthMm": 0,
+              "pendingMl": 0,
+              "waitTicks": 0
+            }
+          }
+        ],
+        "births": 0,
+        "deaths": 0,
+        "abundance": 0,
+        "biomass": 0
+      }
+    ]
+  },
+};
+
+export const LabLayerPageFixtures: Readonly<Record<string, T.LabLayerPage>> = {
+  "dry": {
+    "type": "lab_layer",
+    "request": {
+      "runDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "epoch": "ep_00000001",
+      "tick": 3000,
+      "eventCursor": 1,
+      "generation": 2,
+      "layer": "depth",
+      "x": 5,
+      "z": 7,
+      "width": 1,
+      "depth": 1,
+      "y": 1
+    },
+    "tiles": [
+      {
+        "x": 5,
+        "z": 7,
+        "status": "ok",
+        "sample": {
+          "support": {
+            "x": 5,
+            "y": 1,
+            "z": 7
+          },
+          "material": "stone",
+          "wet": false,
+          "groundwaterMl": 150000,
+          "lightPermille": 400,
+          "depthMm": 0,
+          "filmMl": 0,
+          "pendingDepthMm": 0,
+          "pendingMl": 0,
+          "waitTicks": 0
+        },
+        "weather": {
+          "timeOfDay": 0.25,
+          "daylight": 0.4,
+          "region": "northwest",
+          "variables": [
+            {
+              "variable": "precipitation_rate",
+              "value": 12,
+              "unit": "millimeters_per_hour",
+              "source": "simulated",
+              "freshness": "fresh",
+              "updatedTick": 3000
+            }
+          ]
+        }
+      }
+    ]
+  },
+};
+
 export const LabReportFixtures: Readonly<Record<string, T.LabReport>> = {
   "rain-pulse": {
-    "protocolVersion": "9.2.0",
+    "protocolVersion": "9.3.0",
     "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
     "experiment": {
       "caseId": "rain-pulse",
@@ -2406,6 +2688,22 @@ export const LabRequestFixtures: Readonly<Record<string, T.LabRequest>> = {
   "advance": {
     "targetTick": 6000
   },
+  "layer": {
+    "targetTick": 3000,
+    "layer": {
+      "runDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "epoch": "ep_00000001",
+      "tick": 3000,
+      "eventCursor": 1,
+      "generation": 2,
+      "layer": "depth",
+      "x": 5,
+      "z": 7,
+      "width": 1,
+      "depth": 1,
+      "y": 1
+    }
+  },
   "probe": {
     "targetTick": 3000,
     "support": {
@@ -2420,10 +2718,153 @@ export const LabRequestFixtures: Readonly<Record<string, T.LabRequest>> = {
   },
 };
 
+export const LabRunFixtures: Readonly<Record<string, T.LabRun>> = {
+  "fork": {
+    "protocolVersion": "9.3.0",
+    "checkpointVersion": 19,
+    "key": {
+      "family": "hydrology",
+      "caseId": "irrigation",
+      "arm": "treatment",
+      "seed": 20261211
+    },
+    "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
+    "entitiesDigest": "2222222222222222222222222222222222222222222222222222222222222222",
+    "clock": {
+      "stepMillis": 100,
+      "bioStepMillis": 1000,
+      "dayLengthMillis": 86400000,
+      "startTimeOfDay": 0.25
+    },
+    "schedule": [
+      {
+        "name": "weather",
+        "version": 2,
+        "cadence": 3000,
+        "phase": 0
+      },
+      {
+        "name": "rain",
+        "version": 3,
+        "cadence": 5,
+        "phase": 0
+      },
+      {
+        "name": "soil",
+        "version": 6,
+        "cadence": 3000,
+        "phase": 0
+      },
+      {
+        "name": "liquids",
+        "version": 10,
+        "cadence": 5,
+        "phase": 0
+      },
+      {
+        "name": "vegetation",
+        "version": 5,
+        "cadence": 3000,
+        "phase": 0
+      },
+      {
+        "name": "resources",
+        "version": 1,
+        "cadence": 1,
+        "phase": 0
+      },
+      {
+        "name": "workshop",
+        "version": 1,
+        "cadence": 1,
+        "phase": 0
+      },
+      {
+        "name": "actions",
+        "version": 8,
+        "cadence": 1,
+        "phase": 0
+      }
+    ],
+    "eventTime": 0,
+    "measureTransfers": false,
+    "durationTicks": 1,
+    "sampleEveryTicks": 3000,
+    "comparisonTicks": [],
+    "checkpointTicks": [
+      0,
+      1
+    ],
+    "commands": [],
+    "rain": [],
+    "sites": [],
+    "regions": [],
+    "fork": {
+      "parentDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "cutTick": 0,
+      "hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "eventCursor": 1,
+      "eventDigest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "edited": true
+    },
+    "inputDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "runDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "checkpoints": [
+      {
+        "tick": 0,
+        "eventCursor": 1,
+        "hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "file": "0.ckpt",
+        "fileDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "runDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "inputDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      {
+        "tick": 1,
+        "eventCursor": 1,
+        "hash": "1111111111111111111111111111111111111111111111111111111111111111",
+        "file": "1.ckpt",
+        "fileDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "runDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "inputDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    ],
+    "eventDigests": [
+      "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    ],
+    "cumulativeEventDigests": [
+      "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    "eventDigest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "historyDigest": "2222222222222222222222222222222222222222222222222222222222222222",
+    "historyCount": 2,
+    "files": [
+      {
+        "file": "commands.jsonl",
+        "digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      },
+      {
+        "file": "history.jsonl",
+        "digest": "2222222222222222222222222222222222222222222222222222222222222222"
+      }
+    ],
+    "evidenceDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+    "complete": true,
+    "judgment": "unjudged",
+    "metrics": {
+      "elapsedMillis": 1,
+      "peakHeapBytes": 123456,
+      "bytes": 123456
+    }
+  },
+};
+
 export const LabStartFixtures: Readonly<Record<string, T.LabStart>> = {
   "plot": {
     "type": "lab_start",
-    "protocolVersion": "9.2.0",
+    "protocolVersion": "9.3.0",
     "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
     "experiment": {
       "caseId": "rain-pulse",
@@ -2435,7 +2876,7 @@ export const LabStartFixtures: Readonly<Record<string, T.LabStart>> = {
       "z": 7
     },
     "manifest": {
-      "protocolVersion": "9.2.0",
+      "protocolVersion": "9.3.0",
       "worldId": "wld_test",
       "name": "Lab plot",
       "seed": 20261207,
@@ -2650,6 +3091,51 @@ export const LabStartFixtures: Readonly<Record<string, T.LabStart>> = {
       "scatterSeed": 42,
       "fingerprint": "22230ac73419e9c5"
     }
+  },
+};
+
+export const LabSuiteFixtures: Readonly<Record<string, T.LabSuite>> = {
+  "negative": {
+    "protocolVersion": "9.3.0",
+    "profile": "quick",
+    "partial": true,
+    "rows": [
+      {
+        "key": {
+          "family": "hydrology",
+          "caseId": "irrigation",
+          "arm": "treatment",
+          "seed": 20261211
+        },
+        "durationTicks": 72000,
+        "runDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "inputDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "directory": "hydrology/branch",
+        "replay": "lab replay -run hydrology/branch -check channel_cut -out fresh",
+        "complete": true,
+        "checks": [
+          "cold",
+          "resume",
+          "channel_cut"
+        ],
+        "reproducibility": "passed",
+        "judgment": "failed",
+        "failures": [
+          {
+            "rule": "channel_cut",
+            "observed": "no completed dig",
+            "limit": "completed dig",
+            "tick": 72000
+          }
+        ],
+        "expectedFailure": {
+          "rule": "channel_cut",
+          "observed": "no completed dig",
+          "limit": "completed dig",
+          "tick": 72000
+        }
+      }
+    ]
   },
 };
 
@@ -5045,7 +5531,7 @@ export const StreamMessageFixtures: Readonly<Record<string, T.StreamMessage>> = 
   },
   "hello": {
     "type": "hello",
-    "protocolVersion": "9.2.0",
+    "protocolVersion": "9.3.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "serverUnixMillis": 1796637600000,
@@ -5514,7 +6000,7 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
 
 export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = {
   "island": {
-    "protocolVersion": "9.2.0",
+    "protocolVersion": "9.3.0",
     "worldId": "wld_island",
     "name": "Genesis Island",
     "seed": 20261207,
@@ -14164,7 +14650,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
 
 export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = {
   "island-midmorning": {
-    "protocolVersion": "9.2.0",
+    "protocolVersion": "9.3.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "revision": 100,
@@ -14405,10 +14891,16 @@ export const validFixtures = {
   GeologyConfig: GeologyConfigFixtures,
   Goal: GoalFixtures,
   JournalEntry: JournalEntryFixtures,
+  LabComparison: LabComparisonFixtures,
+  LabComparisonPoint: LabComparisonPointFixtures,
   LabFrame: LabFrameFixtures,
+  LabHistoryPage: LabHistoryPageFixtures,
+  LabLayerPage: LabLayerPageFixtures,
   LabReport: LabReportFixtures,
   LabRequest: LabRequestFixtures,
+  LabRun: LabRunFixtures,
   LabStart: LabStartFixtures,
+  LabSuite: LabSuiteFixtures,
   LabTraceSelection: LabTraceSelectionFixtures,
   LabVegetationBudget: LabVegetationBudgetFixtures,
   LabVegetationPage: LabVegetationPageFixtures,
@@ -14435,7 +14927,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "breach-the-lake": [
     {
       "type": "hello",
-      "protocolVersion": "9.2.0",
+      "protocolVersion": "9.3.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -14446,7 +14938,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "9.2.0",
+        "protocolVersion": "9.3.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -15550,7 +16042,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "build-a-wall": [
     {
       "type": "hello",
-      "protocolVersion": "9.2.0",
+      "protocolVersion": "9.3.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -15561,7 +16053,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "9.2.0",
+        "protocolVersion": "9.3.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -16096,7 +16588,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "dig-a-hole": [
     {
       "type": "hello",
-      "protocolVersion": "9.2.0",
+      "protocolVersion": "9.3.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -16107,7 +16599,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "9.2.0",
+        "protocolVersion": "9.3.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -16642,7 +17134,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "epoch-change": [
     {
       "type": "hello",
-      "protocolVersion": "9.2.0",
+      "protocolVersion": "9.3.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -16653,7 +17145,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "9.2.0",
+        "protocolVersion": "9.3.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -16903,7 +17395,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     },
     {
       "type": "hello",
-      "protocolVersion": "9.2.0",
+      "protocolVersion": "9.3.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf9a0b1c2d3e4f5g6h7j8k9m",
       "serverUnixMillis": 1796637600000,
@@ -16948,7 +17440,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "island-walk": [
     {
       "type": "hello",
-      "protocolVersion": "9.2.0",
+      "protocolVersion": "9.3.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -16959,7 +17451,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "9.2.0",
+        "protocolVersion": "9.3.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -17445,7 +17937,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "revision-gap": [
     {
       "type": "hello",
-      "protocolVersion": "9.2.0",
+      "protocolVersion": "9.3.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -17456,7 +17948,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "9.2.0",
+        "protocolVersion": "9.3.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,

@@ -3,7 +3,7 @@
 
 import type * as T from "./types.ts";
 
-export const CURRENT_PROTOCOL_VERSION = "9.2.0";
+export const CURRENT_PROTOCOL_VERSION = "9.3.0";
 export const SCHEMA_BASE_URI = "https://symbios.invalid/contracts/v1/";
 
 /** Absolute schema location of every contract. */
@@ -183,6 +183,9 @@ export const schemaLocations = {
   ProvenanceSource: "https://symbios.invalid/contracts/v1/goal.schema.json#/$defs/ProvenanceSource",
   Provenance: "https://symbios.invalid/contracts/v1/goal.schema.json#/$defs/Provenance",
   JournalEntry: "https://symbios.invalid/contracts/v1/journal-entry.schema.json",
+  LabComparison: "https://symbios.invalid/contracts/v1/lab-comparison.schema.json",
+  LabDifference: "https://symbios.invalid/contracts/v1/lab-comparison.schema.json#/$defs/LabDifference",
+  LabComparisonPoint: "https://symbios.invalid/contracts/v1/lab-comparison.schema.json#/$defs/LabComparisonPoint",
   LabFrame: "https://symbios.invalid/contracts/v1/lab-frame.schema.json",
   LabSeedCohort: "https://symbios.invalid/contracts/v1/lab-frame.schema.json#/$defs/LabSeedCohort",
   LabVegetationProbe: "https://symbios.invalid/contracts/v1/lab-frame.schema.json#/$defs/LabVegetationProbe",
@@ -193,6 +196,14 @@ export const schemaLocations = {
   LabSurface: "https://symbios.invalid/contracts/v1/lab-frame.schema.json#/$defs/LabSurface",
   LabSoil: "https://symbios.invalid/contracts/v1/lab-frame.schema.json#/$defs/LabSoil",
   LabPlant: "https://symbios.invalid/contracts/v1/lab-frame.schema.json#/$defs/LabPlant",
+  LabHistoryPage: "https://symbios.invalid/contracts/v1/lab-history-page.schema.json",
+  LabHistorySample: "https://symbios.invalid/contracts/v1/lab-history-page.schema.json#/$defs/LabHistorySample",
+  LabHistorySite: "https://symbios.invalid/contracts/v1/lab-history-page.schema.json#/$defs/LabHistorySite",
+  LabLayerPage: "https://symbios.invalid/contracts/v1/lab-layer-page.schema.json",
+  LabLayerRequest: "https://symbios.invalid/contracts/v1/lab-layer-page.schema.json#/$defs/LabLayerRequest",
+  LabLayer: "https://symbios.invalid/contracts/v1/lab-layer-page.schema.json#/$defs/LabLayer",
+  LabLayerTile: "https://symbios.invalid/contracts/v1/lab-layer-page.schema.json#/$defs/LabLayerTile",
+  LabTileStatus: "https://symbios.invalid/contracts/v1/lab-layer-page.schema.json#/$defs/LabTileStatus",
   LabReport: "https://symbios.invalid/contracts/v1/lab-report.schema.json",
   LabHarvest: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabHarvest",
   LabVegetationTransfer: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabVegetationTransfer",
@@ -220,10 +231,23 @@ export const schemaLocations = {
   LabNutrientBudget: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabNutrientBudget",
   LabViolation: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabViolation",
   LabRequest: "https://symbios.invalid/contracts/v1/lab-request.schema.json",
+  LabRun: "https://symbios.invalid/contracts/v1/lab-run.schema.json",
+  LabRunKey: "https://symbios.invalid/contracts/v1/lab-run.schema.json#/$defs/LabRunKey",
+  LabFamily: "https://symbios.invalid/contracts/v1/lab-run.schema.json#/$defs/LabFamily",
+  LabFork: "https://symbios.invalid/contracts/v1/lab-run.schema.json#/$defs/LabFork",
+  LabRunMetrics: "https://symbios.invalid/contracts/v1/lab-run.schema.json#/$defs/LabRunMetrics",
+  LabJudgment: "https://symbios.invalid/contracts/v1/lab-run.schema.json#/$defs/LabJudgment",
   LabStart: "https://symbios.invalid/contracts/v1/lab-start.schema.json",
+  LabRunInfo: "https://symbios.invalid/contracts/v1/lab-start.schema.json#/$defs/LabRunInfo",
+  LabCapability: "https://symbios.invalid/contracts/v1/lab-start.schema.json#/$defs/LabCapability",
   LabTraceSelection: "https://symbios.invalid/contracts/v1/lab-start.schema.json#/$defs/LabTraceSelection",
   LabDigest: "https://symbios.invalid/contracts/v1/lab-start.schema.json#/$defs/LabDigest",
   LabExperiment: "https://symbios.invalid/contracts/v1/lab-start.schema.json#/$defs/LabExperiment",
+  LabSuite: "https://symbios.invalid/contracts/v1/lab-suite.schema.json",
+  LabProfile: "https://symbios.invalid/contracts/v1/lab-suite.schema.json#/$defs/LabProfile",
+  LabSuiteRow: "https://symbios.invalid/contracts/v1/lab-suite.schema.json#/$defs/LabSuiteRow",
+  LabReproducibility: "https://symbios.invalid/contracts/v1/lab-suite.schema.json#/$defs/LabReproducibility",
+  LabFailure: "https://symbios.invalid/contracts/v1/lab-suite.schema.json#/$defs/LabFailure",
   Memory: "https://symbios.invalid/contracts/v1/memory.schema.json",
   MemoryType: "https://symbios.invalid/contracts/v1/memory.schema.json#/$defs/MemoryType",
   EpistemicStatus: "https://symbios.invalid/contracts/v1/memory.schema.json#/$defs/EpistemicStatus",
@@ -524,6 +548,9 @@ export interface ContractTypes {
   ProvenanceSource: T.ProvenanceSource;
   Provenance: T.Provenance;
   JournalEntry: T.JournalEntry;
+  LabComparison: T.LabComparison;
+  LabDifference: T.LabDifference;
+  LabComparisonPoint: T.LabComparisonPoint;
   LabFrame: T.LabFrame;
   LabSeedCohort: T.LabSeedCohort;
   LabVegetationProbe: T.LabVegetationProbe;
@@ -534,6 +561,14 @@ export interface ContractTypes {
   LabSurface: T.LabSurface;
   LabSoil: T.LabSoil;
   LabPlant: T.LabPlant;
+  LabHistoryPage: T.LabHistoryPage;
+  LabHistorySample: T.LabHistorySample;
+  LabHistorySite: T.LabHistorySite;
+  LabLayerPage: T.LabLayerPage;
+  LabLayerRequest: T.LabLayerRequest;
+  LabLayer: T.LabLayer;
+  LabLayerTile: T.LabLayerTile;
+  LabTileStatus: T.LabTileStatus;
   LabReport: T.LabReport;
   LabHarvest: T.LabHarvest;
   LabVegetationTransfer: T.LabVegetationTransfer;
@@ -561,10 +596,23 @@ export interface ContractTypes {
   LabNutrientBudget: T.LabNutrientBudget;
   LabViolation: T.LabViolation;
   LabRequest: T.LabRequest;
+  LabRun: T.LabRun;
+  LabRunKey: T.LabRunKey;
+  LabFamily: T.LabFamily;
+  LabFork: T.LabFork;
+  LabRunMetrics: T.LabRunMetrics;
+  LabJudgment: T.LabJudgment;
   LabStart: T.LabStart;
+  LabRunInfo: T.LabRunInfo;
+  LabCapability: T.LabCapability;
   LabTraceSelection: T.LabTraceSelection;
   LabDigest: T.LabDigest;
   LabExperiment: T.LabExperiment;
+  LabSuite: T.LabSuite;
+  LabProfile: T.LabProfile;
+  LabSuiteRow: T.LabSuiteRow;
+  LabReproducibility: T.LabReproducibility;
+  LabFailure: T.LabFailure;
   Memory: T.Memory;
   MemoryType: T.MemoryType;
   EpistemicStatus: T.EpistemicStatus;

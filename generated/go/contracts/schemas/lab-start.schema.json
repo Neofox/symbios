@@ -8,7 +8,7 @@
   "required": ["type", "protocolVersion", "bundleId", "experiment", "defaultSupport", "manifest", "assetManifest", "blocks"],
   "properties": {
     "type": { "const": "lab_start" },
-    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion", "pattern": "^9\\.2\\.0$" },
+    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion", "pattern": "^9\\.3\\.0$" },
     "bundleId": { "$ref": "#/$defs/LabDigest" },
     "runDigest": { "$ref": "#/$defs/LabDigest" },
     "inputDigest": { "$ref": "#/$defs/LabDigest" },
@@ -17,9 +17,25 @@
     "defaultSupport": { "$ref": "common.schema.json#/$defs/BlockPos" },
     "manifest": { "$ref": "world-manifest.schema.json" },
     "assetManifest": { "$ref": "asset-manifest.schema.json" },
-    "blocks": { "$ref": "block-world.schema.json" }
+    "blocks": { "$ref": "block-world.schema.json" },
+    "runs": { "type": "array", "minItems": 1, "maxItems": 2, "items": { "$ref": "#/$defs/LabRunInfo" } },
+    "capabilities": { "type": "array", "maxItems": 4, "items": { "$ref": "#/$defs/LabCapability" }, "uniqueItems": true }
   },
   "$defs": {
+    "LabRunInfo": {
+      "title": "LabRunInfo",
+      "description": "One CLI-selected recording. Request it by digest, never by path.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "runDigest", "durationTicks", "sites"],
+      "properties": {
+        "key": { "$ref": "lab-run.schema.json#/$defs/LabRunKey" },
+        "runDigest": { "$ref": "#/$defs/LabDigest" },
+        "durationTicks": { "$ref": "common.schema.json#/$defs/Tick", "maximum": 90071992547409 },
+        "sites": { "type": "array", "maxItems": 256, "items": { "$ref": "lab-report.schema.json#/$defs/LabSite" } }
+      }
+    },
+    "LabCapability": { "title": "LabCapability", "type": "string", "enum": ["history", "layers", "vegetation", "comparison"] },
     "LabTraceSelection": {
       "title": "LabTraceSelection",
       "description": "Zero-based viable seed ordinal within the named cohort.",

@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["protocolVersion", "bundleId", "experiment", "seed", "clock", "schedule", "durationTicks", "commands", "rain", "sampleEveryTicks", "sites", "checkpoints", "water", "nutrients", "finalHash", "passed", "ticksPerSecond"],
   "properties": {
-    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion", "pattern": "^9\\.2\\.0$" },
+    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion", "pattern": "^9\\.3\\.0$" },
     "bundleId": { "$ref": "lab-start.schema.json#/$defs/LabDigest" },
     "experiment": { "$ref": "lab-start.schema.json#/$defs/LabExperiment" },
     "seed": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },

@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/lab-layer-page.schema.json",
+  "title": "LabLayerPage",
+  "description": "One private layer reply. Match the entire request, including the paused frame identity and generation, before displaying any tile.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "request", "tiles"],
+  "properties": {
+    "type": { "const": "lab_layer" },
+    "request": { "$ref": "#/$defs/LabLayerRequest" },
+    "tiles": { "type": "array", "minItems": 1, "maxItems": 256, "items": { "$ref": "#/$defs/LabLayerTile" } }
+  },
+  "$defs": {
+    "LabLayerRequest": {
+      "title": "LabLayerRequest",
+      "description": "Request up to 256 columns from (x,z) in z-major order, x fastest. Omit y for top surfaces or specify the exact support height.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runDigest", "epoch", "tick", "eventCursor", "generation", "layer", "x", "z", "width", "depth"],
+      "properties": {
+        "runDigest": { "$ref": "lab-start.schema.json#/$defs/LabDigest" },
+        "epoch": { "$ref": "common.schema.json#/$defs/Epoch" },
+        "tick": { "$ref": "common.schema.json#/$defs/Tick", "maximum": 90071992547409 },
+        "eventCursor": { "$ref": "common.schema.json#/$defs/EventCursor" },
+        "generation": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "layer": { "$ref": "#/$defs/LabLayer" },
+        "x": { "type": "integer", "minimum": -65535, "maximum": 65535 },
+        "z": { "type": "integer", "minimum": -65535, "maximum": 65535 },
+        "width": { "type": "integer", "minimum": 1, "maximum": 256 },
+        "depth": { "type": "integer", "minimum": 1, "maximum": 256 },
+        "y": { "type": "integer", "minimum": -65535, "maximum": 65535 }
+      }
+    },
+    "LabLayer": { "title": "LabLayer", "type": "string", "enum": ["light", "air_temperature", "soil_temperature", "precipitation", "moisture", "depth", "film", "groundwater", "nutrients", "vegetation"] },
+    "LabLayerTile": {
+      "title": "LabLayerTile",
+      "description": "An ok tile has a surface and regional weather. Omitted ownerId on it means no stem. A dry surface has zero depth and may lack soil. Unknown and outside tiles have no readings.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "z", "status"],
+      "properties": {
+        "x": { "type": "integer", "minimum": -65535, "maximum": 65535 },
+        "z": { "type": "integer", "minimum": -65535, "maximum": 65535 },
+        "status": { "$ref": "#/$defs/LabTileStatus" },
+        "sample": { "$ref": "lab-frame.schema.json#/$defs/LabSurface" },
+        "weather": { "$ref": "environment.schema.json" },
+        "ownerId": { "$ref": "vegetation.schema.json#/$defs/PlantKey" }
+      }
+    },
+    "LabTileStatus": { "title": "LabTileStatus", "type": "string", "enum": ["ok", "unknown", "outside"] }
+  }
+}

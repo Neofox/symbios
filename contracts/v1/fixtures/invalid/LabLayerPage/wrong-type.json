@@ -1,0 +1,58 @@
+{
+  "description": "A field frame and a layer response have distinct discriminators.",
+  "expectPath": "/type",
+  "data": {
+    "type": "lab_fields",
+    "request": {
+      "runDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "epoch": "ep_00000001",
+      "tick": 3000,
+      "eventCursor": 1,
+      "generation": 2,
+      "layer": "depth",
+      "x": 5,
+      "z": 7,
+      "width": 1,
+      "depth": 1,
+      "y": 1
+    },
+    "tiles": [
+      {
+        "x": 5,
+        "z": 7,
+        "status": "ok",
+        "sample": {
+          "support": {
+            "x": 5,
+            "y": 1,
+            "z": 7
+          },
+          "material": "stone",
+          "wet": false,
+          "groundwaterMl": 150000,
+          "lightPermille": 400,
+          "depthMm": 0,
+          "filmMl": 0,
+          "pendingDepthMm": 0,
+          "pendingMl": 0,
+          "waitTicks": 0
+        },
+        "weather": {
+          "timeOfDay": 0.25,
+          "daylight": 0.4,
+          "region": "northwest",
+          "variables": [
+            {
+              "variable": "precipitation_rate",
+              "value": 12,
+              "unit": "millimeters_per_hour",
+              "source": "simulated",
+              "freshness": "fresh",
+              "updatedTick": 3000
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

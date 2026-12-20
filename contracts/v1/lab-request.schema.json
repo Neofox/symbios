@@ -9,6 +9,7 @@
   "properties": {
     "targetTick": { "$ref": "common.schema.json#/$defs/Tick" },
     "checkpointTick": { "$ref": "common.schema.json#/$defs/Tick" },
-    "support": { "$ref": "common.schema.json#/$defs/BlockPos" }
+    "support": { "$ref": "common.schema.json#/$defs/BlockPos" },
+    "layer": { "$ref": "lab-layer-page.schema.json#/$defs/LabLayerRequest" }
   }
 }

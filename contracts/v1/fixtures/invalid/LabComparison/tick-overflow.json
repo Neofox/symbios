@@ -1,0 +1,22 @@
+{
+  "description": "A simulated time of 100 ms times the tick must be exactly representable.",
+  "expectPath": "/firstDifference/endTick",
+  "data": {
+    "leftDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "rightDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "exact": false,
+    "equal": false,
+    "differences": [
+      "commands"
+    ],
+    "firstDifference": {
+      "startTick": 0,
+      "endTick": 90071992547410,
+      "component": "eventCursor"
+    },
+    "series": {
+      "file": "series.jsonl",
+      "digest": "1111111111111111111111111111111111111111111111111111111111111111"
+    }
+  }
+}

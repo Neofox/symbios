@@ -1,0 +1,46 @@
+{
+  "description": "Completion does not constitute a scientific judgment.",
+  "expectPath": "/rows/0/judgment",
+  "data": {
+    "protocolVersion": "9.3.0",
+    "profile": "quick",
+    "partial": true,
+    "rows": [
+      {
+        "key": {
+          "family": "hydrology",
+          "caseId": "irrigation",
+          "arm": "treatment",
+          "seed": 20261211
+        },
+        "durationTicks": 72000,
+        "runDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "inputDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "directory": "hydrology/branch",
+        "replay": "lab replay -run hydrology/branch -check channel_cut -out fresh",
+        "complete": true,
+        "checks": [
+          "cold",
+          "resume",
+          "channel_cut"
+        ],
+        "reproducibility": "passed",
+        "judgment": "complete",
+        "failures": [
+          {
+            "rule": "channel_cut",
+            "observed": "no completed dig",
+            "limit": "completed dig",
+            "tick": 72000
+          }
+        ],
+        "expectedFailure": {
+          "rule": "channel_cut",
+          "observed": "no completed dig",
+          "limit": "completed dig",
+          "tick": 72000
+        }
+      }
+    ]
+  }
+}

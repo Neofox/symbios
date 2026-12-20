@@ -1,0 +1,191 @@
+{
+  "runDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "cursor": 1,
+  "nextCursor": 2,
+  "samples": [
+    {
+      "tick": 3000,
+      "eventCursor": 1,
+      "water": {
+        "openingCarriedMl": 0,
+        "carriedMl": 0,
+        "drawnMl": 0,
+        "consumedMl": 0,
+        "irrigatedMl": 0,
+        "openingMl": 5600000,
+        "finiteMl": 0,
+        "filmMl": 0,
+        "soilMl": 3216000,
+        "groundwaterMl": 2400000,
+        "transitMl": 0,
+        "creditedFractionsMl": 0,
+        "admittedRainMl": 16000,
+        "excludedRainMl": 0,
+        "admittedSnowMl": 0,
+        "excludedSnowMl": 0,
+        "meltMl": 0,
+        "snowMl": 0,
+        "otherInputsMl": 0,
+        "springOutMl": 0,
+        "seaOutMl": 0,
+        "liquidToSeaMl": 0,
+        "groundwaterToSeaMl": 0,
+        "groundwaterToBodyMl": 0,
+        "openEvaporationMl": 0,
+        "filmEvaporationMl": 0,
+        "soilEvaporationMl": 0,
+        "uptakeMl": 0,
+        "transpirationMl": 0,
+        "infiltrationMl": 16000,
+        "drainageMl": 0,
+        "groundwaterExchangeMl": 0,
+        "capillaryRiseMl": 0,
+        "seepageMl": 0,
+        "runoffMl": 0,
+        "fieldInMl": 0,
+        "fieldOutMl": 0,
+        "pendingMl": 0,
+        "maxWaitTicks": 0,
+        "capacityLimited": false,
+        "residualMl": 0
+      },
+      "openingRemainderUl": 0,
+      "storedRemainderUl": 0,
+      "nutrients": {
+        "opening": 25600,
+        "available": 25600,
+        "compost": 0,
+        "uptake": 0,
+        "returned": 0,
+        "excavationLoss": 0,
+        "residual": 0
+      },
+      "budget": {
+        "openingLiveNutrients": 0,
+        "openingSeedNutrients": 0,
+        "openingLitterNutrients": 0,
+        "liveNutrients": 0,
+        "seedNutrients": 1,
+        "litterNutrients": 0,
+        "returnedNutrients": 0,
+        "harvestedNutrients": 0,
+        "excavatedNutrients": 0,
+        "exportedSeedNutrients": 0,
+        "addedMass": 2,
+        "addedNutrients": 1,
+        "openingMass": 0,
+        "liveMass": 0,
+        "seedMass": 2,
+        "litterMass": 0,
+        "producedMass": 0,
+        "respiredMass": 0,
+        "harvestedMass": 0,
+        "decomposedMass": 0,
+        "excavatedMass": 0,
+        "exportedSeedMass": 0,
+        "nutrientResidual": 0,
+        "massResidual": 0,
+        "waterResidualMl": 0,
+        "waterResidualUl": 0,
+        "capacityDenials": 0,
+        "deniedExpansions": 0,
+        "lostViability": 0,
+        "offMapSeeds": 0,
+        "surplusSeeds": 0
+      },
+      "environments": [
+        {
+          "timeOfDay": 0.25,
+          "daylight": 0.4,
+          "region": "northwest",
+          "variables": [
+            {
+              "variable": "precipitation_rate",
+              "value": 12,
+              "unit": "millimeters_per_hour",
+              "source": "simulated",
+              "freshness": "fresh",
+              "updatedTick": 3000
+            }
+          ]
+        },
+        {
+          "timeOfDay": 0.25,
+          "daylight": 0.4,
+          "region": "northeast",
+          "variables": [
+            {
+              "variable": "precipitation_rate",
+              "value": 12,
+              "unit": "millimeters_per_hour",
+              "source": "simulated",
+              "freshness": "fresh",
+              "updatedTick": 3000
+            }
+          ]
+        },
+        {
+          "timeOfDay": 0.25,
+          "daylight": 0.4,
+          "region": "southwest",
+          "variables": [
+            {
+              "variable": "precipitation_rate",
+              "value": 12,
+              "unit": "millimeters_per_hour",
+              "source": "simulated",
+              "freshness": "fresh",
+              "updatedTick": 3000
+            }
+          ]
+        },
+        {
+          "timeOfDay": 0.25,
+          "daylight": 0.4,
+          "region": "southeast",
+          "variables": [
+            {
+              "variable": "precipitation_rate",
+              "value": 12,
+              "unit": "millimeters_per_hour",
+              "source": "simulated",
+              "freshness": "fresh",
+              "updatedTick": 3000
+            }
+          ]
+        }
+      ],
+      "regions": [],
+      "sites": [
+        {
+          "name": "bank",
+          "support": {
+            "x": 5,
+            "y": 1,
+            "z": 7
+          },
+          "sample": {
+            "support": {
+              "x": 5,
+              "y": 1,
+              "z": 7
+            },
+            "material": "stone",
+            "wet": false,
+            "groundwaterMl": 150000,
+            "lightPermille": 400,
+            "depthMm": 0,
+            "filmMl": 0,
+            "pendingDepthMm": 0,
+            "pendingMl": 0,
+            "waitTicks": 0
+          }
+        }
+      ],
+      "births": 0,
+      "deaths": 0,
+      "abundance": 0,
+      "biomass": 0
+    }
+  ]
+}

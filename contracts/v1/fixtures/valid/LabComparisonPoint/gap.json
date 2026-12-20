@@ -1,0 +1,7 @@
+{
+  "tick": 20,
+  "subject": "plant",
+  "metric": "water",
+  "unit": "mL",
+  "left": 0
+}
