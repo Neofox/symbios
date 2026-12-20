@@ -100,13 +100,15 @@ func compareRuns(left, right string, exact bool) (c.LabComparison, error) {
 	return compareEvidence(a, b, exact), nil
 }
 
-// Join by time, site and full support. A nil measurement keeps the gap
-// visible. Walk measurements in input order for stable output.
+// Join by time, site and full support. Condition follows a particular plant,
+// while cumulative uptake belongs to the bed. Preserve gaps and input order.
 func comparisonPoints(t c.Tick, a, b *c.LabHistorySample) []c.LabComparisonPoint {
 	type readingKey struct {
-		subject, metric string
-		hasSupport      bool
-		pos             c.BlockPos
+		subject, metric, unit string
+		hasSupport            bool
+		pos                   c.BlockPos
+		species               c.Slug
+		owner                 c.PlantKey
 	}
 	idx := map[readingKey]int{}
 	var rows []c.LabComparisonPoint
@@ -114,17 +116,21 @@ func comparisonPoints(t c.Tick, a, b *c.LabHistorySample) []c.LabComparisonPoint
 		if s == nil {
 			continue
 		}
-		put := func(sub string, pos *c.BlockPos, metric, unit string, v int64) {
-			k := readingKey{subject: sub, metric: metric}
-			if pos != nil {
-				k.hasSupport = true
-				k.pos = *pos
+		put := func(site *c.LabHistorySite, metric, unit string, v int64) {
+			k := readingKey{subject: "world", metric: metric, unit: unit}
+			var pos *c.BlockPos
+			if site != nil {
+				k.subject, k.hasSupport, k.pos = site.Name, true, site.Support
+				pos = &site.Support
+				if metric == "condition" {
+					k.species, k.owner = site.Plant.Species, site.Plant.OwnerID
+				}
 			}
 			i, ok := idx[k]
 			if !ok {
 				i = len(rows)
 				idx[k] = i
-				rows = append(rows, c.LabComparisonPoint{Tick: t, Subject: sub, Support: pos, Metric: metric, Unit: unit})
+				rows = append(rows, c.LabComparisonPoint{Tick: t, Subject: k.subject, Support: pos, Metric: metric, Unit: unit})
 			}
 			if side == 0 {
 				rows[i].Left = new(float64(v))
@@ -132,28 +138,28 @@ func comparisonPoints(t c.Tick, a, b *c.LabHistorySample) []c.LabComparisonPoint
 				rows[i].Right = new(float64(v))
 			}
 		}
-		put("world", nil, "soil", "mL", s.Water.SoilMl)
-		put("world", nil, "groundwater", "mL", s.Water.GroundwaterMl)
-		put("world", nil, "drainage", "mL", s.Water.DrainageMl)
-		put("world", nil, "infiltration", "mL", s.Water.InfiltrationMl)
-		put("world", nil, "biomass", "units", s.Biomass)
-		put("world", nil, "population", "plants", s.Abundance)
+		put(nil, "soil", "mL", s.Water.SoilMl)
+		put(nil, "groundwater", "mL", s.Water.GroundwaterMl)
+		put(nil, "drainage", "mL", s.Water.DrainageMl)
+		put(nil, "infiltration", "mL", s.Water.InfiltrationMl)
+		put(nil, "biomass", "units", s.Biomass)
+		put(nil, "population", "plants", s.Abundance)
 		for _, v := range s.Sites {
 			if v.Sample == nil {
 				continue
 			}
-			put(v.Name, &v.Support, "depth", "mm", v.Sample.DepthMm)
-			put(v.Name, &v.Support, "film", "mL", v.Sample.FilmMl)
+			put(&v, "depth", "mm", v.Sample.DepthMm)
+			put(&v, "film", "mL", v.Sample.FilmMl)
 			if soil := v.Sample.Soil; soil != nil {
-				put(v.Name, &v.Support, "water", "mL", soil.WaterMl)
-				put(v.Name, &v.Support, "moisture", "permille", soil.MoisturePermille)
-				put(v.Name, &v.Support, "nutrients", "units", soil.Nutrients)
+				put(&v, "water", "mL", soil.WaterMl)
+				put(&v, "moisture", "permille", soil.MoisturePermille)
+				put(&v, "nutrients", "units", soil.Nutrients)
 			}
 			if v.Plant != nil {
-				put(v.Name, &v.Support, "condition", "permille", v.Plant.ConditionPermille)
+				put(&v, "condition", "permille", v.Plant.ConditionPermille)
 			}
 			if v.UptakeMl != nil {
-				put(v.Name, &v.Support, "uptake", "mL", *v.UptakeMl)
+				put(&v, "uptake", "mL", *v.UptakeMl)
 			}
 		}
 	}
