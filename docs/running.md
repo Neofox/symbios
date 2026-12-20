@@ -35,7 +35,7 @@ Genesis Island (`worlds/island`) has 512 × 80 × 512 half-metre blocks and 40 m
 
 ## Storage
 
-**Use a fresh store** after a change to the bundle, schedule, protocol or checkpoint format. Keep old saves with their matching runtime and bundle. The current build uses [checkpoint 19](adr/0023-island-redesign.md#versions), block format 3 and protocol 9.2.0, with weather law 2, rain law 3, soil law 6, liquids law 10, vegetation law 5 and actions law 8. See the [compatibility policy](../contracts/README.md#compatibility-policy).
+**Use a fresh store** after a change to the bundle, schedule, protocol or checkpoint format. Keep old saves with their matching runtime and bundle. The current build uses [checkpoint 19](adr/0023-island-redesign.md#versions), block format 3 and protocol 9.3.0, with weather law 2, rain law 3, soil law 6, liquids law 10, vegetation law 5 and actions law 8. See the [compatibility policy](../contracts/README.md#compatibility-policy).
 
 To use local PostgreSQL, copy `.env.example` to a new `.env` if needed, configure the local password and start the database with `docker compose -f infra/compose.yaml --env-file .env up -d`. Set `SYMBIOS_DATABASE_URL` in the runtime shell to a fresh database before launching Go. Each running world uses one dedicated PostgreSQL writer connection in addition to the read pool. Keep credentials out of Git.
 
@@ -95,6 +95,31 @@ mise exec -- pnpm --filter @symbios/web dev --config src/scene/dev/lab.vite.ts -
 ## Private World Lab
 
 The [walkthrough](https://neofox.github.io/symbios/lab.html) covers the control run, an 8 L pond that dries out and refills, and a probe under a bridge. Switch between irrigation runs to compare the same bed at the same tick.
+
+### Record and fork an experiment
+
+From the repository root, build once and give every command a fresh output directory. These commands only use isolated worlds. No database or mind service is needed.
+
+```sh
+out=$(mktemp -d)
+mise exec -- go build -o "$out/worldlab" ./cmd/worldlab
+lab="$out/worldlab"
+"$lab" suite -profile quick -out "$out/quick"
+dug="$out/quick/irrigation/treatment"
+intact="$out/quick/irrigation/control"
+"$lab" fork -run "$dug" -at 0 -drop-command cmd_trial0000 -out "$out/fork"
+"$lab" compare -left "$intact" -right "$out/fork" -exact -out "$out/comparison"
+"$lab" replay -run "$out/fork" -out "$out/replay"
+"$lab" view -run "$dug" -compare "$intact"
+```
+
+Start Vite in another terminal using the command below, then [compare the two runs](wiki/lab.md#compare-two-recordings). Stop the lab with Ctrl+C. To reproduce the expected scientific failure, run `"$lab" replay -run "$out/fork" -check channel_cut -out "$out/failure"`. Expect exit 1 and a `failure.json` reporting no completed action and no flow at tick 72,000. The ordinary replay above must exit 0.
+
+Use `"$lab" record -family hydrology -case cover -arm treatment -out "$out/bridge"` to record another case. See `"$lab" suite -profile full -dry-run` for family, case, arm, seed and duration. Run `-preflight` in place of `-dry-run` to check the openings and estimate storage. Allow extra space for growth, CSV and native verification. Use `-profile full -max-ticks 4320000 -out "$out/short"` for complete cases up to ten simulated days each. Both that run and quick produce partial reports. Only `-profile full -out "$out/full"` requests every gate. Exit 2 means incomplete or invalid evidence. For commands in `suite.json`, set `SUITE_DIR` to the suite root and put the built `worldlab` on `PATH`.
+
+At a cut T, `-commands FILE` replaces commands submitted after T. An empty file clears that suffix. `-rain FILE` replaces precipitation overrides from T onward. Uncovered times use natural weather. Omit either flag to retain those original inputs. Supply one generated `LabCommand` or `LabRainInterval` from the [lab schema](../contracts/v1/lab-report.schema.json) per line. An edited run retains the original end tick. Both the original and child keep complete inputs and their own checkpoints.
+
+### Other private experiments
 
 To repeat the [crop walk](superpowers/evidence/2026-12-15-pre-w6/walk.md) from the repository root, run the headless trial. It checks each harvest against the plant’s stock and repeats the end of the walk from a save made during the first gather. Look for `resume=true checkpoint=610` and `verified end=2900 cursor=43`.
 
@@ -202,7 +227,7 @@ After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh 
 | `internal/budget` | LLM spend ledger, grants, settlement |
 | `apps/mind` | TypeScript cognition worker: OpenAI provider and rule-based fallback |
 | `apps/web` | Observer client: protocol client and Three.js voxel renderer |
-| `contracts/v1` | Versioned JSON Schemas, the single source of truth (protocol 9.2.0) |
+| `contracts/v1` | Versioned JSON Schemas, the single source of truth (protocol 9.3.0) |
 | `generated`, `packages/contracts` | Generated Go and TypeScript bindings, never hand-written |
 | `worlds/island`, `worlds/fieldlab`, `worlds/seasonlab` | Island, field experiment and four-season lab inputs |
 | `cmd/worldlab` | Private viewer, weather diagnostics, hydrology, vegetation and workshop trials |

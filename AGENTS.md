@@ -17,7 +17,7 @@ Read this file, `docs/architecture.md`, `docs/adr/` and `contracts/README.md` be
 
 ## Block world base (2026-12-08) and world-first phases
 
-The plans of the [block world roadmap](docs/superpowers/plans/2026-12-08-block-world-roadmap.md) and the phases of the [world-first plan](docs/superpowers/plans/2026-12-10-world-first.md) (W0–W7 and their execution plans; W1 through W6, W2.1 and W2.2 so far) are built by one executor, so the ownership table below and ground rule 1 ("Stay inside your paths", contract changes through the foundation owner) do not apply to them. Their contract changes are made in place under [ADR 0012](docs/adr/0012-block-world.md). Every other rule here still holds. The design is in the [block world spec](docs/superpowers/specs/2026-12-08-block-world-design.md).
+The plans of the [block world roadmap](docs/superpowers/plans/2026-12-08-block-world-roadmap.md) and the phases of the [world-first plan](docs/superpowers/plans/2026-12-10-world-first.md) (W0–W7 and their execution plans; W1 through W7, W2.1 and W2.2 so far) are built by one executor, so the ownership table below and ground rule 1 ("Stay inside your paths", contract changes through the foundation owner) do not apply to them. Their contract changes are made in place under [ADR 0012](docs/adr/0012-block-world.md). Every other rule here still holds. The design is in the [block world spec](docs/superpowers/specs/2026-12-08-block-world-design.md).
 
 ## Commands
 
@@ -44,6 +44,8 @@ Run once: `mise install && pnpm install --frozen-lockfile`
 | Watch the recorded workshop | `go run ./cmd/worldlab view -case workshop -results <dir>` with the private web viewer below. Seek to tick 71,539 for the [kiln cycle](docs/wiki/recipes.md) or 7,215,700 for torchlight. |
 | Run the mind | `SYMBIOS_MIND_TOKEN=… node apps/mind/src/main.ts` |
 | One Go package / one TS package | `go test ./internal/world/` / `pnpm --filter @symbios/mind test` |
+| Record and compare two experiments | `go run ./cmd/worldlab suite -profile quick -out <new dir>` then `go run ./cmd/worldlab view -run <dir>/irrigation/treatment -compare <dir>/irrigation/control`. Use the Vite command below. [Forks and replay](docs/running.md#record-and-fork-an-experiment) |
+| Inspect the W7 matrix | `go run ./cmd/worldlab suite -profile full -dry-run` or `-preflight`. Quick and `-max-ticks` runs are partial. [Checks and storage](docs/reviews/2026-12-20-world-lab.md) |
 | Private World Lab viewer | `go run ./cmd/worldlab view -case irrigation -arm treatment` (flags `-case`, default `island`; `-arm`; `-seed`; `-results DIR` for a recorded vegetation arm or workshop trial; `-port`, default 8091), then in another terminal `pnpm --filter @symbios/web dev --config src/scene/dev/lab.vite.ts --port 5174` and open `http://127.0.0.1:5174/?stream=lab&quality=balanced` |
 | Headless vegetation run and its independent check | `go run ./cmd/worldlab vegetation -case lineage -seed 20261208 -out <new dir>` (cases `lineage`, `competition`, `grove`, `geometry`, `products`, `scale`, `forest-island`, `forest-basins`, `seasons`, `island`, `island-seasons`; optional `-arm`, `-ticks`, `-sample-every`, `-inputs-only`), then `go run ./cmd/worldlab verify-vegetation -out <dir>` (add `-csv <new file>` for daily metrics). Only a zero exit counts. |
 | Headless geology and gathering | `go run ./cmd/worldlab geology -case prospect -seed 20261207` (also `gather` and `scarcity`). [Checks and viewer](docs/reviews/2026-12-14-geology.md) |
@@ -57,7 +59,7 @@ Run once: `mise install && pnpm install --frozen-lockfile`
 | Historical W4 Freeze 2 checker | `bash scripts/verify-vegetation.sh [--freeze \| --csv-dir <new dir>] <dir>`. It pins the Freeze 2 inputs; run it from checkout `1aa7485` as [Running Symbios](docs/running.md#private-world-lab) describes, not on current `main`. |
 | Build or preview the wiki | `sh docs/wiki/run.sh build` (or `sh docs/wiki/run.sh dev`) |
 
-**Use a fresh store for the [W2.2 island](docs/adr/0023-island-redesign.md).** Protocol 9.2.0, block format 3, checkpoint 19 (17 sections). Weather 2, rain 3, soil 6, liquids 10 and vegetation 5. Each 100 ms tick ends with resources 1 → workshop 1 → actions 8. The installed island has four seasons with winter on. Keep intermediate saves with their original binaries and data.
+**Use a fresh store for the [W7](docs/adr/0024-world-lab.md).** Protocol 9.3.0, block format 3, checkpoint 19 (17 sections). Weather 2, rain 3, soil 6, liquids 10 and vegetation 5. Each 100 ms tick ends with resources 1 → workshop 1 → actions 8. The installed island has four seasons with winter on. Keep intermediate saves with their original binaries and data.
 
 **A law bump needs a fresh store.** A durable world refuses another bundle, schedule or protocol. Every change to a system's law version or cadence, for example each liquid, soil or vegetation law bump, and every new island bundle therefore needs a fresh store (see "Start a world over"). `contracts/README.md` lists the current schedule.
 
