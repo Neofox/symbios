@@ -56,7 +56,7 @@ func TestW7ReplayIntegrity(t *testing.T) {
 			}
 		})
 	}
-	for _, name := range []string{checkpointName(100), "history.jsonl", "commands.jsonl", "sites.csv"} {
+	for _, name := range []string{checkpointName(100), historyFile, "commands.jsonl", "sites.csv.gz"} {
 		t.Run(name, func(t *testing.T) {
 			original := recordedBytes(t, dir, name)
 			original[len(original)/2] ^= 1
@@ -67,7 +67,7 @@ func TestW7ReplayIntegrity(t *testing.T) {
 		})
 	}
 	t.Run("missing", func(t *testing.T) {
-		path := filepath.Join(dir, "history.jsonl")
+		path := filepath.Join(dir, historyFile)
 		if err := os.Rename(path, path+".moved"); err != nil {
 			t.Fatal(err)
 		}

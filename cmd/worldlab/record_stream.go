@@ -8,8 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"hash"
-	"os"
-	"path/filepath"
 	"reflect"
 	goruntime "runtime"
 	"slices"
@@ -47,6 +45,7 @@ type runPass struct {
 	trial       *trial
 	resumeTrial *trial
 	tables      vegetationTables
+	historyOut  *historyWriter
 
 	source        *recordedRun
 	rows          *bufio.Scanner
@@ -78,7 +77,7 @@ func (a *runPass) run(end c.Tick) error {
 	p := &a.p
 	in := p.in
 	if a.source != nil {
-		f, err := os.Open(filepath.Join(a.source.dir, "history.jsonl"))
+		f, err := openHistory(a.source.dir)
 		if err != nil {
 			return err
 		}
@@ -229,8 +228,8 @@ func (a *runPass) history(s *world.State) error {
 	if a.rows != nil && (!a.rows.Scan() || !bytes.Equal(a.rows.Bytes(), raw)) {
 		return fmt.Errorf("interval %d..%d: history differs", a.previous, s.Tick)
 	}
-	if a.tables != nil {
-		if err := a.tables.write("history.jsonl", append(raw, '\n')); err != nil {
+	if a.historyOut != nil {
+		if err := a.historyOut.append(raw); err != nil {
 			return err
 		}
 	}

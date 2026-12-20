@@ -2846,7 +2846,7 @@ export const LabRunFixtures: Readonly<Record<string, T.LabRun>> = {
         "digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
       },
       {
-        "file": "history.jsonl",
+        "file": "history.jsonl.gz",
         "digest": "2222222222222222222222222222222222222222222222222222222222222222"
       }
     ],

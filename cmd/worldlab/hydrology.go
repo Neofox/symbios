@@ -1,6 +1,7 @@
 package main
 
 import (
+	"compress/gzip"
 	"encoding/csv"
 	"encoding/hex"
 	"errors"
@@ -123,12 +124,21 @@ func (a *trial) openTables() error {
 		header []string
 		dst    **csv.Writer
 	}{{"sites.csv", siteHeader, &a.sites}, {"regions.csv", regionHeader, &a.regions}, {"budget.csv", budgetHeader, &a.budgets}, {"bodies.csv", strings.Fields("tick body kind anchorX anchorY anchorZ levelMm finiteLiters"), &a.bodies}} {
+		if a.compressTables {
+			file.name += ".gz"
+		}
 		f, e := os.OpenFile(filepath.Join(a.dir, file.name), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
 		if e != nil {
 			return e
 		}
+		var out io.Writer = f
+		if a.compressTables {
+			z := gzip.NewWriter(f)
+			a.files = append(a.files, z) // close the gzip stream before its file
+			out = z
+		}
 		a.files = append(a.files, f)
-		*file.dst = csv.NewWriter(f)
+		*file.dst = csv.NewWriter(out)
 		if e = (*file.dst).Write(file.header); e != nil {
 			return e
 		}

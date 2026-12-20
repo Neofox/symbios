@@ -5,6 +5,7 @@ import { createReadStream, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
+import { createGunzip } from "node:zlib";
 import { parse, type LabHistorySample } from "@symbios/contracts";
 import { chromium } from "playwright-core";
 
@@ -19,13 +20,12 @@ assert.equal(start.runs?.length, 1);
 assert.equal(start.runDigest, index.runDigest);
 const samples = new Map<number, LabHistorySample>();
 const wanted = new Set(visits);
-const lines = createInterface({ input: createReadStream(join(run, "history.jsonl")), crlfDelay: Infinity });
+const lines = createInterface({ input: createReadStream(join(run, "history.jsonl.gz")).pipe(createGunzip()), crlfDelay: Infinity });
 for await (const line of lines) {
   const data: unknown = JSON.parse(line);
   if (!data || typeof data !== "object" || !("tick" in data) || typeof data.tick !== "number" || !wanted.has(data.tick)) continue;
   const sample = parse("LabHistorySample", data);
   samples.set(sample.tick, sample);
-  if (samples.size === wanted.size) break;
 }
 assert.equal(samples.size, wanted.size, "Each requested tick must be recorded");
 mkdirSync(out);

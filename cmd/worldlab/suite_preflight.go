@@ -87,10 +87,10 @@ func preflightSuite(items []suiteCase, log io.Writer) error {
 		}
 		total.history += e.history
 		total.checkpoints += e.checkpoints
-		if _, err = fmt.Fprintf(log, "[%d/%d] %s: history=%d checkpoints=%d bytes\n", i+1, len(items), item.dir, e.history, e.checkpoints); err != nil {
+		if _, err = fmt.Fprintf(log, "[%d/%d] %s: raw-history=%d checkpoints=%d bytes\n", i+1, len(items), item.dir, e.history, e.checkpoints); err != nil {
 			return err
 		}
 	}
-	_, err := fmt.Fprintf(log, "%d trajectories at opening sizes: %.2f GiB history, %.2f GiB checkpoints. Excludes native reports, native checkpoints, CSV and later growth. No phase judgments.\n", len(items), float64(total.history)/(1<<30), float64(total.checkpoints)/(1<<30))
+	_, err := fmt.Fprintf(log, "%d trajectories at opening sizes: %.2f GiB history before page compression, %.2f GiB compressed checkpoints. Excludes native reports, native checkpoints, CSV and later growth. No phase judgments.\n", len(items), float64(total.history)/(1<<30), float64(total.checkpoints)/(1<<30))
 	return err
 }

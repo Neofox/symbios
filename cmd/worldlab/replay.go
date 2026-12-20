@@ -118,7 +118,7 @@ func historyScanner(f io.Reader) *bufio.Scanner {
 }
 
 func walkHistory(dir string, visit func(c.LabHistorySample) error) error {
-	f, err := os.Open(filepath.Join(dir, "history.jsonl"))
+	f, err := openHistory(dir)
 	if err != nil {
 		return err
 	}
@@ -232,7 +232,7 @@ func verifyFiles(dir string, r c.LabRun) error {
 	}
 	for i, name := range files {
 		d := r.Files[i]
-		if d.File != name || name == "history.jsonl" && d.Digest != r.HistoryDigest ||
+		if d.File != name || name == historyFile && d.Digest != r.HistoryDigest ||
 			name == "lineage.jsonl" && (r.Trace == nil && d.Digest != digest(nil) || r.Trace != nil && d.Digest != *r.LineageDigest) {
 			return fmt.Errorf("invalid %s reference", name)
 		}
@@ -263,7 +263,7 @@ func verifyHistory(dir string, r c.LabRun) error {
 	var cursor c.EventCursor
 	var next c.Tick
 	named, cp := 0, 0
-	if err := walkHistory(dir, func(s c.LabHistorySample) error {
+	if err := walkHistoryPages(dir, r.HistoryCount, func(s c.LabHistorySample) error {
 		if s.Tick != next || s.Tick > r.DurationTicks || s.EventCursor < cursor || len(s.Sites) != len(r.Sites) {
 			return fmt.Errorf("invalid history at tick %d, expected %d", s.Tick, next)
 		}

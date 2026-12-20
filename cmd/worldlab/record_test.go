@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"compress/gzip"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -48,6 +50,12 @@ func TestW7RecordIrrigation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if _, err := os.Stat(filepath.Join(dir, "history.jsonl")); !os.IsNotExist(err) {
+				t.Fatal("uncompressed duplicate history")
+			}
+			if _, err := os.Stat(filepath.Join(dir, "history.jsonl.gz")); err != nil {
+				t.Fatal(err)
+			}
 			if !index.Complete || index.Judgment != "unjudged" || index.Key.Seed != 20261211 || index.DurationTicks != 72000 ||
 				!slices.Contains(index.ComparisonTicks, c.Tick(20)) || !slices.Contains(index.CheckpointTicks, c.Tick(100)) {
 				t.Fatalf("wrong trial identity or timeline: %+v", index)
@@ -60,7 +68,15 @@ func TestW7RecordIrrigation(t *testing.T) {
 				t.Fatalf("missing cut or inundation: %v %v", got.actions, got.first)
 			}
 			for _, name := range []string{"sites.csv", "regions.csv", "budget.csv", "bodies.csv"} {
-				if !bytes.Equal(recordedBytes(t, dir, name), recordedBytes(t, native.dir, name)) {
+				r, err := gzip.NewReader(bytes.NewReader(recordedBytes(t, dir, name+".gz")))
+				if err != nil {
+					t.Fatal(err)
+				}
+				data, err := io.ReadAll(r)
+				if err != nil || r.Close() != nil {
+					t.Fatalf("invalid compressed %s: %v", name, err)
+				}
+				if !bytes.Equal(data, recordedBytes(t, native.dir, name)) {
 					t.Errorf("different %s", name)
 				}
 			}

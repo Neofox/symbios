@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { gunzipSync } from "node:zlib";
 import { LabLayerValues, parse } from "@symbios/contracts";
 import { chromium } from "playwright-core";
 
@@ -18,7 +19,7 @@ const sites = [left, right].map((dir, i) => {
   assert.equal(run.runDigest, start.runs?.[i]?.runDigest);
   assert.equal(run.key.caseId, "irrigation");
   assert.equal(run.key.arm, i ? "control" : "treatment");
-  const lines = readFileSync(join(dir, "history.jsonl"), "utf8").trim().split("\n");
+  const lines = gunzipSync(readFileSync(join(dir, "history.jsonl.gz"))).toString("utf8").trim().split("\n");
   return new Map(lines.map(line => {
     const sample = parse("LabHistorySample", JSON.parse(line));
     const site = sample.sites.find(s => s.name === "plant");

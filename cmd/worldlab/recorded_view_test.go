@@ -191,7 +191,7 @@ func TestW7ViewIsolation(t *testing.T) {
 		t.Fatal("recordings did not share four slots", err)
 	}
 	// Replacing a recording in place cannot substitute another run's sample.
-	if err := os.WriteFile(filepath.Join(root, "treatment", "history.jsonl"), recordedBytes(t, filepath.Join(root, "control"), "history.jsonl"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "treatment", historyFile), recordedBytes(t, filepath.Join(root, "control"), historyFile), 0600); err != nil {
 		t.Fatal(err)
 	}
 	get(path+"&cursor=2&count=1", 500)

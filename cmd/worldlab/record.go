@@ -139,9 +139,9 @@ func runCheckpoints(p runPlan, dir string, r c.LabRun) *vegetationRun {
 }
 
 func runFiles(family c.LabFamily) []string {
-	names := []string{"commands.jsonl", "history.jsonl", "lineage.jsonl"}
+	names := []string{"commands.jsonl", historyFile, "lineage.jsonl"}
 	if family == "hydrology" {
-		names = append(names, "sites.csv", "regions.csv", "budget.csv", "bodies.csv")
+		names = append(names, "sites.csv.gz", "regions.csv.gz", "budget.csv.gz", "bodies.csv.gz")
 	}
 	return names
 }
@@ -185,7 +185,7 @@ func writeRun(p runPlan, dir string, source *recordedRun) (c.LabRun, error) {
 		if err != nil {
 			return c.LabRun{}, err
 		}
-		if name == "history.jsonl" {
+		if name == historyFile {
 			r.HistoryDigest = sum
 		}
 		r.Files = append(r.Files, c.LabFileDigest{File: name, Digest: sum})
@@ -228,7 +228,13 @@ func writeRun(p runPlan, dir string, source *recordedRun) (c.LabRun, error) {
 func (a *runPass) record(dir string) (err error) {
 	a.tables = vegetationTables{}
 	defer func() { err = errors.Join(err, a.tables.close()) }()
-	for _, name := range []string{"commands.jsonl", "history.jsonl", "lineage.jsonl"} {
+	history, err := os.OpenFile(filepath.Join(dir, historyFile), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	a.historyOut = &historyWriter{out: history}
+	defer func() { err = errors.Join(err, a.historyOut.close(), history.Close()) }()
+	for _, name := range []string{"commands.jsonl", "lineage.jsonl"} {
 		f, err := os.OpenFile(filepath.Join(dir, name), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 		if err != nil {
 			return err
@@ -247,6 +253,7 @@ func (a *runPass) record(dir string) (err error) {
 			return e
 		}
 		a.trial = newTrial(d, p.key.Arm, p.data, p.in, p.end, p.period, dir)
+		a.trial.compressTables = true
 		if a.source != nil && p.trial != nil {
 			a.resumeTrial = diagnosticTrial(p, d)
 		}

@@ -193,6 +193,7 @@ func checkSampling(p runPlan, a *trial, index c.LabRun, dir string) error {
 		return err
 	}
 	alt := newTrial(d, p.key.Arm, p.data, p.in, p.end, 6000, dir)
+	alt.compressTables = true
 	if err = os.Mkdir(alt.dir, 0700); err != nil {
 		return err
 	}

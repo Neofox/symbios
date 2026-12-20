@@ -1,6 +1,9 @@
 package main
 
 import (
+	"bufio"
+	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"errors"
 	"io"
@@ -72,39 +75,101 @@ func recordedHandler(dir, compare string) (http.Handler, error) {
 	return serveViews(views)
 }
 
-// loadRun validated the order, sites, and cursors. Index only ticks, byte offsets
-// and row hashes so a page is bounded and cannot include later file edits.
+// Read exactly one gzip member, including the checksum. Multistream(false)
+// leaves the next header in r even if the decoder read ahead. A row may
+// never straddle members or omit its terminator.
+func scanHistoryMember(r *bufio.Reader, expectedRows int64, visit func(int64, []byte) error) error {
+	z, err := gzip.NewReader(r)
+	if err != nil {
+		return err
+	}
+	defer z.Close()
+	z.Multistream(false)
+	scanner := historyScanner(z)
+	scanner.Split(func(data []byte, atEOF bool) (int, []byte, error) {
+		if i := bytes.IndexByte(data, '\n'); i >= 0 {
+			if i == 0 || data[i-1] == '\r' {
+				return 0, nil, errors.New("invalid history line")
+			}
+			return i + 1, data[:i], nil
+		}
+		if atEOF && len(data) > 0 {
+			return 0, nil, errors.New("unterminated history line")
+		}
+		return 0, nil, nil
+	})
+	var rows int64
+	for scanner.Scan() {
+		if rows >= expectedRows || rows >= historyPageRows {
+			return errors.New("oversized history page")
+		}
+		if visit != nil {
+			if err := visit(rows, scanner.Bytes()); err != nil {
+				return err
+			}
+		}
+		rows++
+	}
+	if err := scanner.Err(); err != nil {
+		return err
+	}
+	if rows == 0 || rows != expectedRows {
+		return errors.New("incomplete history page")
+	}
+	return nil
+}
+
+// loadRun already verified the samples. Track only member boundaries,
+// compressed hashes and sample ticks. An arbitrary 256-row window intersects
+// at most two gzip members, including when seeking near the end of a run.
 type historyIndex struct {
 	path    string
 	run     c.LabDigest
-	offsets []int64
 	ticks   []c.Tick
-	hashes  [][sha256.Size]byte
+	members []historyMember
+}
+
+type historyMember struct {
+	start, size int64
+	digest      c.LabDigest
 }
 
 func indexHistory(dir string, r c.LabRun) (*historyIndex, error) {
-	ix := &historyIndex{path: filepath.Join(dir, "history.jsonl"), run: r.RunDigest, offsets: []int64{0}}
+	ix := &historyIndex{path: filepath.Join(dir, historyFile), run: r.RunDigest}
 	f, err := os.Open(ix.path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	h := sha256.New()
-	scanner := historyScanner(io.TeeReader(f, h))
-	var end int64
+	reader := bufio.NewReader(f)
+	all := sha256.New()
+	var start int64
 	var tick c.Tick
 	named := 0
-	for scanner.Scan() {
-		ix.ticks = append(ix.ticks, tick)
-		tick, named = nextHistoryTick(r, tick, named)
-		end += int64(len(scanner.Bytes())) + 1
-		ix.offsets = append(ix.offsets, end)
-		ix.hashes = append(ix.hashes, sha256.Sum256(scanner.Bytes()))
+	for remaining := r.HistoryCount; remaining > 0; remaining -= historyPageRows {
+		n := min(remaining, historyPageRows)
+		if err := scanHistoryMember(reader, n, nil); err != nil {
+			return nil, err
+		}
+		pos, err := f.Seek(0, io.SeekCurrent)
+		if err != nil {
+			return nil, err
+		}
+		end := pos - int64(reader.Buffered())
+		// ReadAt via SectionReader leaves the scanner position unchanged.
+		// Hash exactly the compressed bytes which a later seek will read.
+		h := sha256.New()
+		if _, err := io.CopyN(io.MultiWriter(all, h), io.NewSectionReader(f, start, end-start), end-start); err != nil {
+			return nil, err
+		}
+		ix.members = append(ix.members, historyMember{start, end - start, hashDigest(h)})
+		start = end
+		for range n {
+			ix.ticks = append(ix.ticks, tick)
+			tick, named = nextHistoryTick(r, tick, named)
+		}
 	}
-	if err := scanner.Err(); err != nil {
-		return nil, err
-	}
-	if int64(len(ix.hashes)) != r.HistoryCount || hashDigest(h) != r.HistoryDigest {
+	if _, err := reader.Peek(1); err != io.EOF || len(ix.members) == 0 || hashDigest(all) != r.HistoryDigest {
 		return nil, errors.New("history changed while indexing")
 	}
 	return ix, nil
@@ -116,7 +181,7 @@ func (ix *historyIndex) servePage(w http.ResponseWriter, q url.Values) {
 		key = "tick"
 	}
 	cursor, err := strconv.ParseUint(q.Get(key), 10, 53)
-	count := uint64(256)
+	count := uint64(historyPageRows)
 	if err == nil && q.Has("count") {
 		count, err = strconv.ParseUint(q.Get("count"), 10, 16)
 	}
@@ -134,7 +199,7 @@ func (ix *historyIndex) servePage(w http.ResponseWriter, q url.Values) {
 		cursor = uint64(max(0, min(i-int(count)/2, len(ix.ticks)-int(count))))
 	}
 	if err != nil || len(q) != keys || len(q[key]) != 1 || len(q["count"]) > 1 ||
-		count < 1 || count > 256 || cursor >= uint64(len(ix.hashes)) {
+		count < 1 || count > historyPageRows || cursor >= uint64(len(ix.ticks)) {
 		http.Error(w, "invalid history cursor or count", http.StatusConflict)
 		return
 	}
@@ -154,26 +219,34 @@ func (ix *historyIndex) page(cursor, count int64) ([]byte, error) {
 		return nil, err
 	}
 	defer f.Close()
-	last := min(cursor+count, int64(len(ix.hashes)))
+	last := min(cursor+count, int64(len(ix.ticks)))
 	page := c.LabHistoryPage{RunDigest: ix.run, Cursor: cursor}
-	if last < int64(len(ix.hashes)) {
+	if last < int64(len(ix.ticks)) {
 		page.NextCursor = &last
 	}
-	var buf []byte
-	for i := cursor; i < last; i++ {
-		size := ix.offsets[i+1] - ix.offsets[i]
-		if int64(cap(buf)) < size {
-			buf = make([]byte, size)
-		}
-		line := buf[:size]
-		if _, err := f.ReadAt(line, ix.offsets[i]); err != nil || line[size-1] != '\n' || sha256.Sum256(line[:size-1]) != ix.hashes[i] {
-			return nil, errors.New("recorded sample changed")
-		}
-		row, err := c.Decode[c.LabHistorySample](line)
+	for member := cursor / historyPageRows; member*historyPageRows < last; member++ {
+		m := ix.members[member]
+		h := sha256.New()
+		reader := bufio.NewReader(io.TeeReader(io.NewSectionReader(f, m.start, m.size), h))
+		base := member * historyPageRows
+		rows := min(int64(len(ix.ticks))-base, historyPageRows)
+		err := scanHistoryMember(reader, rows, func(i int64, line []byte) error {
+			if base+i < cursor || base+i >= last {
+				return nil
+			}
+			row, err := c.Decode[c.LabHistorySample](line)
+			if err != nil {
+				return err
+			}
+			page.Samples = append(page.Samples, row)
+			return nil
+		})
 		if err != nil {
 			return nil, err
 		}
-		page.Samples = append(page.Samples, row)
+		if hashDigest(h) != m.digest {
+			return nil, errors.New("recorded history page changed")
+		}
 	}
 	return c.Encode(page)
 }

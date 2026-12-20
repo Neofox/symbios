@@ -44,7 +44,8 @@ type trial struct {
 	stats                           map[string]int64
 	events                          hash.Hash
 	actions                         map[contracts.CommandID]contracts.Tick
-	files                           []*os.File
+	files                           []io.Closer
+	compressTables                  bool
 	sites, regions, budgets, bodies *csv.Writer
 	previous                        world.LabTickReading
 	lastRead                        contracts.Tick
