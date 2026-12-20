@@ -146,8 +146,9 @@ type vegetationRun struct {
 
 	// calendar runs keep calendar days (the island case): a day ends at each
 	// midnight, and tick 0 falls start ticks into day 0.
-	calendar bool
-	start    c.Tick
+	calendar      bool
+	start         c.Tick
+	maxDayWorkers int // Per-suite-worker cap on nested checkpoint replay. Zero uses GOMAXPROCS.
 }
 
 // dailyTick reports whether the per-plant tables hold rows at tick t, a

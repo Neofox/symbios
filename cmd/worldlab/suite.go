@@ -64,15 +64,17 @@ func suiteExit(s c.LabSuite) int {
 }
 
 type suiteRunner struct {
-	root   string
-	log    io.Writer
-	result c.LabSuite
+	root          string
+	log           io.Writer
+	result        c.LabSuite
+	maxDayWorkers int
 }
 
 func runSuite(args []string, log io.Writer) error {
 	f := flag.NewFlagSet("suite", flag.ContinueOnError)
 	f.SetOutput(log)
 	profile := f.String("profile", "quick", "quick or full")
+	workers := f.Int("workers", 1, "concurrent independent groups in the full suite (1 to 8)")
 	maxTicks := f.Int64("max-ticks", 0, "full profile only: select whole cases at or below this duration (partial evidence)")
 	preflight := f.Bool("preflight", false, "build each opening and estimate history and checkpoint sizes without advancing time")
 	dry := f.Bool("dry-run", false, "list the exact matrix without running or writing")
@@ -82,6 +84,9 @@ func runSuite(args []string, log io.Writer) error {
 	}
 	if f.NArg() != 0 || !c.LabProfile(*profile).Valid() || !*dry && !*preflight && *out == "" || *dry && *preflight {
 		return errors.New("suite requires -profile quick|full and -out DIR or -dry-run or -preflight")
+	}
+	if *workers < 1 || *workers > 8 || (*workers > 1 && *profile != "full") {
+		return errors.New("-workers requires 1 to 8 and multiple workers require -profile full")
 	}
 	cases := quickChecks()
 	if *profile == "full" {
@@ -133,7 +138,7 @@ func runSuite(args []string, log io.Writer) error {
 	}
 	runErr := s.quick()
 	if runErr == nil && *profile == "full" {
-		runErr = s.full()
+		runErr = s.full(*workers)
 	}
 	if runErr != nil || suiteExit(s.result) == 2 {
 		s.result.Partial = true

@@ -106,13 +106,13 @@ func seasonalJudgment(name string, verdicts []seasonVerdict, err error) error {
 	return judgeError(name, err)
 }
 
-func (s *suiteRunner) full() error {
+func (s *suiteRunner) runBatch(first, total int) error {
 	var prior controlTrial
 	rows := s.result.Rows
-	for i := len(quickChecks()); i < len(rows); i++ {
+	for i := range rows {
 		row := &rows[i]
 		dir := s.path(row)
-		if _, err := fmt.Fprintf(s.log, "[%d/%d] %s\n", i+1, len(rows), row.Directory); err != nil {
+		if _, err := fmt.Fprintf(s.log, "[%d/%d] %s\n", first+i+1, total, row.Directory); err != nil {
 			return err
 		}
 		if err := os.MkdirAll(filepath.Dir(dir), 0700); err != nil {
@@ -196,9 +196,9 @@ func (s *suiteRunner) native(row *c.LabSuiteRow) (c.LabRun, error) {
 				twin = group
 			}
 			if name == "seasons" {
-				err = checkSeasons(base, twin, s.log)
+				err = checkSeasons(base, twin, s.log, s.maxDayWorkers)
 			} else {
-				err = checkIsland(base, twin, s.log)
+				err = checkIsland(base, twin, s.log, s.maxDayWorkers)
 			}
 			if err == nil || hasJudgment(err) {
 				row.Reproducibility = "passed"
@@ -227,7 +227,7 @@ func (s *suiteRunner) native(row *c.LabSuiteRow) (c.LabRun, error) {
 				member.Reproducibility = "passed"
 			}
 		}
-		return index, nil
+		return index, s.compactNative(row)
 	}
 	return index, err
 }

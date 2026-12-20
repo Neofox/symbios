@@ -34,7 +34,7 @@ import (
 
 // verifySeasons checks the seasons recording in dir. With repeat, a second
 // recording of the same seed must have the same checkpoints.
-func verifySeasons(dir, repeat string) error { return checkSeasons(dir, repeat, io.Discard) }
+func verifySeasons(dir, repeat string) error { return checkSeasons(dir, repeat, io.Discard, 0) }
 
 // runVerifySeasons is `worldlab verify-seasons -out DIR [-repeat DIR2]`.
 func runVerifySeasons(args []string, progress io.Writer) error {
@@ -48,14 +48,15 @@ func runVerifySeasons(args []string, progress io.Writer) error {
 	if *dir == "" || f.NArg() != 0 {
 		return errors.New("verify-seasons requires -out DIR [-repeat DIR2]")
 	}
-	return checkSeasons(*dir, *repeat, progress)
+	return checkSeasons(*dir, *repeat, progress, 0)
 }
 
-func checkSeasons(dir, repeat string, progress io.Writer) error {
+func checkSeasons(dir, repeat string, progress io.Writer, maxDayWorkers int) error {
 	run, refs, err := openSeasonsRun(dir)
 	if err != nil {
 		return err
 	}
+	run.maxDayWorkers = maxDayWorkers
 	out := filepath.Join(run.dir, "seasons-verify")
 	if err := checkSummaryPath(out); err != nil {
 		return err
@@ -214,7 +215,11 @@ func forEachDay(run *vegetationRun, n int, work func(a *vegetationRun, i int) er
 	errs := make([]error, n)
 	jobs := make(chan int)
 	var wg sync.WaitGroup
-	for range min(goruntime.GOMAXPROCS(0), n) {
+	workers := min(goruntime.GOMAXPROCS(0), n)
+	if run.maxDayWorkers > 0 {
+		workers = min(workers, run.maxDayWorkers)
+	}
+	for range workers {
 		wg.Go(func() {
 			a, err := run.rebuild()
 			for i := range jobs {
@@ -342,6 +347,7 @@ func repeatCheckpoints(run *vegetationRun, dir string, open func(string) (*veget
 	if err := requireOtherRecording(run.dir, twin.dir); err != nil {
 		return nil, err
 	}
+	twin.maxDayWorkers = run.maxDayWorkers
 	if err := forEachDay(twin, len(refs), func(a *vegetationRun, i int) error {
 		_, err := a.loadCheckpoint(a.dir, refs[i])
 		return err

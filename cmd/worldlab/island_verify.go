@@ -42,14 +42,15 @@ func runVerifyIsland(args []string, progress io.Writer) error {
 	if *dir == "" || f.NArg() != 0 {
 		return errors.New("verify-island requires -out DIR [-repeat DIR2]")
 	}
-	return checkIsland(*dir, *repeat, progress)
+	return checkIsland(*dir, *repeat, progress, 0)
 }
 
-func checkIsland(dir, repeat string, progress io.Writer) error {
+func checkIsland(dir, repeat string, progress io.Writer, maxDayWorkers int) error {
 	run, refs, err := openIslandRun(dir)
 	if err != nil {
 		return err
 	}
+	run.maxDayWorkers = maxDayWorkers
 	out := filepath.Join(dir, "island-verify")
 	if err := checkSummaryPath(out); err != nil {
 		return err
