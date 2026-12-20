@@ -41,11 +41,12 @@ type recordedRun struct {
 // The same visitor writes a recording, checks a prefix, and checks a
 // checkpoint continuation. Only the writer has a store and output tables.
 type runPass struct {
-	p      runPlan
-	index  *c.LabRun
-	store  *vegetationRun
-	trial  *trial
-	tables vegetationTables
+	p           runPlan
+	index       *c.LabRun
+	store       *vegetationRun
+	trial       *trial
+	resumeTrial *trial
+	tables      vegetationTables
 
 	source        *recordedRun
 	rows          *bufio.Scanner
@@ -170,6 +171,11 @@ func (a *runPass) visit(s *world.State, events []c.WorldEvent, cp *runtime.LabCh
 	}
 	if a.trial != nil {
 		if err := a.trial.observe(s, events); err != nil {
+			return err
+		}
+	}
+	if a.resumeTrial != nil && t <= a.index.CheckpointTicks[a.restore] {
+		if err := a.resumeTrial.observe(s, events); err != nil {
 			return err
 		}
 	}

@@ -85,6 +85,18 @@ func TestW7ReplayIntegrity(t *testing.T) {
 			t.Fatal("accepted a different roster under the same bundle")
 		}
 	})
+	t.Run("cut inside divergent interval", func(t *testing.T) {
+		bad := index
+		bad.EventDigests = append([]c.LabDigest(nil), index.EventDigests...)
+		for i, tick := range bad.CheckpointTicks {
+			if tick == 25 {
+				bad.EventDigests[i] = digest([]byte("different order"))
+			}
+		}
+		if _, err := verifiedPrefix(p, dir, bad, 23); err == nil || !strings.Contains(err.Error(), "21..25") {
+			t.Fatalf("unauthenticated prefix at 23: %v", err)
+		}
+	})
 	t.Run("event order", func(t *testing.T) {
 		rewrite(t, func(r *c.LabRun) {
 			r.EventDigests[1] = digest([]byte("different order"))

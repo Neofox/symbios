@@ -2,9 +2,11 @@ package main
 
 import (
 	"bufio"
+	"encoding/csv"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -25,6 +27,15 @@ func replayPhysical(dir, out string, result **trial) error {
 	p.trial = result
 	_, err = writeRun(p, out, &recordedRun{dir, r})
 	return err
+}
+
+// For an explicit scientific replay, collect the prefix once in a separate
+// observer. Only the resumed kernel contributes its suffix. No duplicate CSV.
+func diagnosticTrial(p runPlan, d design) *trial {
+	t := newTrial(d, p.key.Arm, p.data, p.in, p.end, p.period, "")
+	discard := csv.NewWriter(io.Discard)
+	t.sites, t.regions, t.budgets, t.bodies = discard, discard, discard, discard
+	return t
 }
 
 // A cold prefix supplies the observer's cumulative counters. The kernel
@@ -57,7 +68,19 @@ func (a *runPass) resume() error {
 	b := newPass(p, &r, a.source)
 	b.previous, b.next, b.skipRows = ref.Tick, a.restore+1, a.skipRows
 	b.sample, _ = slices.BinarySearch(p.samples, ref.Tick+1)
-	return b.run(p.end)
+	b.trial = a.resumeTrial
+	if err := b.run(p.end); err != nil {
+		return err
+	}
+	if b.trial != nil {
+		a.trial.evaluate()
+		b.trial.evaluate()
+		if !maps.Equal(a.trial.actions, b.trial.actions) || !maps.Equal(a.trial.first, b.trial.first) ||
+			!reflect.DeepEqual(a.trial.report.FirstViolation, b.trial.report.FirstViolation) {
+			return errors.New("checkpoint replay changed action, flow or judgment")
+		}
+	}
+	return nil
 }
 
 // Verify the original run through the cut. The child starts cold with its
@@ -75,7 +98,13 @@ func verifiedPrefix(p runPlan, dir string, index c.LabRun, at c.Tick) (*c.LabFor
 	}
 	a := newPass(p, &r, &recordedRun{dir, index})
 	a.proof = &c.LabFork{CutTick: at}
-	if err := a.run(at); err != nil {
+	// Capture the proof at T, then authenticate the complete interval
+	// containing T against its recorded state, cursor and event digest.
+	i, _ := slices.BinarySearch(index.CheckpointTicks, at)
+	if i == len(index.CheckpointTicks) {
+		return nil, errors.New("no recorded checkpoint covering the cut")
+	}
+	if err := a.run(index.CheckpointTicks[i]); err != nil {
 		return nil, err
 	}
 	return a.proof, nil

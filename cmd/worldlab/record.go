@@ -202,6 +202,18 @@ func writeRun(p runPlan, dir string, source *recordedRun) (c.LabRun, error) {
 		if err := a.resume(); err != nil {
 			return c.LabRun{}, fmt.Errorf("checkpoint replay: %w", err)
 		}
+	} else if p.parent != nil {
+		// A valid prefix alone says nothing about the edited future. Check
+		// the child's own inputs and checkpoints before marking it complete.
+		counters := r
+		counters.HistoryCount = 0
+		check := newPass(p, &counters, &recordedRun{dir, r})
+		if err := check.run(p.end); err != nil {
+			return c.LabRun{}, fmt.Errorf("fork cold replay: %w", err)
+		}
+		if err := check.resume(); err != nil {
+			return c.LabRun{}, fmt.Errorf("fork checkpoint replay: %w", err)
+		}
 	}
 	r.Metrics.ElapsedMillis = time.Since(start).Milliseconds()
 	if err := publishRun(dir, &r); err != nil {
@@ -235,6 +247,9 @@ func (a *runPass) record(dir string) (err error) {
 			return e
 		}
 		a.trial = newTrial(d, p.key.Arm, p.data, p.in, p.end, p.period, dir)
+		if a.source != nil && p.trial != nil {
+			a.resumeTrial = diagnosticTrial(p, d)
+		}
 		defer func() { err = errors.Join(err, a.trial.closeTables()) }()
 		if err := a.trial.openTables(); err != nil {
 			return err
