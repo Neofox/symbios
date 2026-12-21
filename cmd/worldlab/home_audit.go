@@ -226,7 +226,11 @@ func (a *homeAudit) completed(s *world.State, entry c.LabCommand, x workshopTran
 		if m == len(homeMilestones) {
 			return nil
 		}
-		return judgeError("home_trip", fmt.Errorf("milestone %d (%s) not done before a step of milestone %d (%s) at tick %d", m+1, homeMilestones[m], step+1, homeMilestones[step], s.Tick))
+		why := ""
+		if m == 4 {
+			why = fmt.Sprintf("; the trip's tower ladders were climbed to y %d", a.Rung)
+		}
+		return judgeError("home_trip", fmt.Errorf("milestone %d (%s) not done before a step of milestone %d (%s) at tick %d%s", m+1, homeMilestones[m], step+1, homeMilestones[step], s.Tick, why))
 	}
 	fail := func(format string, args ...any) error {
 		return judgeError("home_trip", fmt.Errorf("milestone %d (%s): %s", m+1, homeMilestones[m], fmt.Sprintf(format, args...)))
@@ -252,9 +256,11 @@ func (a *homeAudit) completed(s *world.State, entry c.LabCommand, x workshopTran
 	case 3:
 		done = true
 	case 4:
-		// Arrival on the top counts after a climb of the trip's own tower
-		// ladders, the feet on the top course.
-		done = p.MoveToParams != nil && a.Rung > 0
+		// Arrival on the top course counts only once the trip's own line
+		// of tower ladders has been climbed to that course: a rung level
+		// with the top blocks, one step below the arrival. Reaching the top
+		// any other way, with the line stopping short, does not.
+		done = p.MoveToParams != nil && a.Rung >= feet.Y-1
 	case 5, 7:
 		if m == 7 && !a.up(feet, "cottage") {
 			return fail("edit at %v made from %v, not from up a cottage ladder", edit.B, feet)

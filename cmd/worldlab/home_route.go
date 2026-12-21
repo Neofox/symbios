@@ -35,6 +35,12 @@ const (
 )
 
 func surveyHome(data runtime.WorldData, seed uint64, out io.Writer) error {
+	return surveyHomeRoute(data, seed, out, (*homeScout).tower)
+}
+
+// surveyHomeRoute scouts the trip with the given watchtower leg. Tests use
+// it to drive negative controls along other routes the kernel accepts.
+func surveyHomeRoute(data runtime.WorldData, seed uint64, out io.Writer, tower func(*homeScout)) error {
 	if seed != workshopSeed || data.Manifest.Seed != int64(seed) || data.Manifest.Clock.StepMillis != 100 {
 		return fmt.Errorf("unexpected home seed or clock")
 	}
@@ -55,7 +61,7 @@ func surveyHome(data runtime.WorldData, seed uint64, out io.Writer) error {
 	r.salvage()
 	r.materials()
 	r.ladders()
-	r.tower()
+	tower(r)
 	r.wall()
 	r.table()
 	r.eave()

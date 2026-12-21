@@ -51,6 +51,25 @@ func auditHome(t *testing.T, commands []c.LabCommand) (*homeAudit, error) {
 	return a, a.finish()
 }
 
+// surveyHomeVariant scouts the trip with another watchtower leg and
+// returns its commands, each completed by the kernel.
+func surveyHomeVariant(t *testing.T, tower func(*homeScout)) []c.LabCommand {
+	t.Helper()
+	d, err := loadLayout("island")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := surveyHomeRoute(d, workshopSeed, &out, tower); err != nil {
+		t.Fatal(err)
+	}
+	commands, err := workshopCommands(&out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return commands
+}
+
 // homeIndex is the index of the first command that match accepts.
 func homeIndex(t *testing.T, commands []c.LabCommand, match func(c.ActionParams) bool) int {
 	t.Helper()
@@ -150,6 +169,23 @@ func TestHomeAuditRejects(t *testing.T) {
 			p.Position = &goal
 			cmds[top].Command.Action.MoveToParams = &p
 			return cmds
+		}},
+		{"short tower ladders, top reached on the walls", homeMilestones[4], func([]c.LabCommand) []c.LabCommand {
+			// A route the kernel accepts: two tower ladders up the rubble
+			// onto the broken south wall, then a walk up the stepped wall
+			// tops to the top course. The trip's ladders stop eleven rungs
+			// below it.
+			return surveyHomeVariant(t, func(r *homeScout) {
+				r.stand(161, 41, 116)
+				for y := 41; y <= 43; y++ {
+					r.ladder(160, y, 116, 1)
+				}
+				r.stand(155, 45, 123)
+				r.ladder(155, 45, 123, 0)
+				r.ladder(155, 46, 123, 0)
+				r.stand(149, 58, 115)
+				r.wait(50)
+			})
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
