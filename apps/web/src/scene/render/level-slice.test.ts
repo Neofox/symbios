@@ -1,0 +1,206 @@
+// The level-slice cutaway (plan 6): the cottage's own template on a test floor, and the island's stamped
+// cottage, ladder line and trees.
+import { parse, type BlockWorld, type Entity } from "@symbios/contracts";
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+import { type Material, Mesh, ShaderLib, Vector3, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
+import { describe, expect, it } from "vitest";
+import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
+import islandSeed from "../../../../../worlds/island/entities.json" with { type: "json" };
+import { COTTAGE, cottage } from "../../../../../assets/source/terrain/templates/cottage.ts";
+import { compileLooks } from "../blocks/mesher.ts";
+import { Ground } from "../blocks/ground.ts";
+import { BlockStore } from "../blocks/store.ts";
+import { COTTAGE_AT, cottageFixture } from "../blocks/test-fixture.ts";
+import { inSlice, LevelSliceControl, levelSlice } from "./level-slice.ts";
+import { voxelMaterial } from "./materials.ts";
+import { BlockTerrain } from "./terrain-lod.ts";
+
+const t = cottage();
+const { w: W, d: D } = COTTAGE;
+const ROOF = "clay_tile";
+/** The eave over the front wall that the home trip's ladder reaches: local (1, 9, −1) (Task 7). */
+const LADDER = { x: 1, z: -1 };
+const eave = t.cells.find((c) => c.material === ROOF && c.x === LADDER.x && c.z === LADDER.z && !t.cells.some((o) => o.x === c.x && o.z === c.z && o.y === c.y - 1))!;
+/** The ladder's rungs: from the ground to the highest cell with four clear body cells under the eave. */
+const RUNG_TOP = eave.y - 4;
+
+const f = cottageFixture((set) => {
+  // A 3 × 3 block canopy, as wide as a small crown, four blocks above the open floor at x 25–27, z 4–6.
+  for (let x = 25; x <= 27; x++) for (let z = 4; z <= 6; z++) set(x, 9, z, "plank");
+});
+const { origin, blockMeters: bm } = f.store.volume;
+/** The feet on block (bx, by, bz): the centre of its floor, in world metres. */
+const feetAt = (bx: number, by: number, bz: number) => new Vector3(origin.x + (bx + 0.5) * bm, origin.y + by * bm, origin.z + (bz + 0.5) * bm);
+/** The feet on the cottage's local cell (x, y, z). */
+const local = (x: number, y: number, z: number) => feetAt(COTTAGE_AT.x + x, COTTAGE_AT.y + y, COTTAGE_AT.z + z);
+/** The centre of the cottage's local cell (x, y, z), in world metres. */
+const cellCentre = (x: number, y: number, z: number) => local(x, y, z).add(new Vector3(0, bm / 2, 0));
+const inFootprint = (x: number, z: number) => x >= 0 && x < W && z >= 0 && z < D;
+const interior: [number, number][] = [];
+for (let z = 1; z < D - 1; z++) for (let x = 1; x < W - 1; x++) interior.push([x, z]);
+
+// The island export and its stamped cottage, found from the door's anchor (the door is the template's first object).
+const islandRules = parse("WorldManifest", islandManifest).blocks;
+const island = (() => {
+  const raw = gunzipSync(readFileSync(new URL("../../../../../assets/runtime/world/island.blocks.json.gz", import.meta.url))).toString("utf8");
+  const store = BlockStore.fromFull(parse("BlockWorld", JSON.parse(raw)) as BlockWorld, islandRules);
+  return Ground.fromStore(store, islandRules);
+})();
+const seed = islandSeed.entities.map((e) => parse("Entity", e) as Entity);
+const door = seed.find((e) => e.assetId === "furniture.door")!.construction!.anchor;
+const at = { x: door.x - t.objects[0]!.x, y: door.y - t.objects[0]!.y, z: door.z - t.objects[0]!.z };
+const iv = island.store.volume;
+const islandLocal = (x: number, y: number, z: number) =>
+  new Vector3(iv.origin.x + (at.x + x + 0.5) * iv.blockMeters, iv.origin.y + (at.y + y) * iv.blockMeters, iv.origin.z + (at.z + z + 0.5) * iv.blockMeters);
+
+describe("level slice", () => {
+  it("slices above the head inside the cottage", () => {
+    expect(t.objects[0]!.itemType).toBe("furniture.door");
+    const roof = t.cells.filter((c) => c.material === ROOF);
+    const below = t.cells.filter((c) => c.y < 5);
+    for (const [x, z] of interior) {
+      const feet = local(x, 1, z);
+      const s = levelSlice(f.ground, feet);
+      expect(s, `inside ${x},${z}`).toEqual({ x: feet.x, y: feet.y + 4 * bm, z: feet.z, radius: 6 });
+      // The whole roof is cut from anywhere inside; nothing below the head is.
+      for (const c of roof) expect(inSlice(s!, cellCentre(c.x, c.y, c.z)), `roof ${c.x},${c.y},${c.z} from ${x},${z}`).toBe(true);
+      for (const c of below) expect(inSlice(s!, cellCentre(c.x, c.y, c.z)), `wall ${c.x},${c.y},${c.z} from ${x},${z}`).toBe(false);
+    }
+    // Twelve blocks (6 m) away the cut stops.
+    const s = levelSlice(f.ground, local(3, 1, 4))!;
+    expect(inSlice(s, new Vector3(s.x + 5.9, s.y + 1, s.z))).toBe(true);
+    expect(inSlice(s, new Vector3(s.x + 6.1, s.y + 1, s.z))).toBe(false);
+
+    // The island's cottage, stamped where the cabin stood: the bed's floor and the table's.
+    for (const [x, z] of [[5, 6], [2, 2], [6, 8]] as const) {
+      const feet = islandLocal(x, 1, z);
+      expect(levelSlice(island, feet), `island ${x},${z}`).toEqual({ x: feet.x, y: feet.y + 2, z: feet.z, radius: 6 });
+    }
+  });
+
+  it("does not slice in open air or under a tree", () => {
+    expect(levelSlice(f.ground, feetAt(3, 4, 3))).toBeUndefined();
+    // Beside the cottage, past its eaves.
+    expect(levelSlice(f.ground, local(-2, 0, 4))).toBeUndefined();
+    expect(levelSlice(f.ground, local(3, 0, -2))).toBeUndefined();
+    // Under the 3 × 3 canopy: covered overhead and one block out, open two blocks out.
+    for (let x = 25; x <= 27; x++) for (let z = 4; z <= 6; z++) expect(levelSlice(f.ground, feetAt(x, 4, z)), `canopy ${x},${z}`).toBeUndefined();
+
+    // On the island: spawn, and under the crowns of the trees nearest it (props, not blocks).
+    const spawn = seed.find((e) => e.kind === "creature")!.transform.position;
+    expect(levelSlice(island, new Vector3(spawn.x, spawn.y, spawn.z))).toBeUndefined();
+    const trees = island.store.props.filter((p) => p.assetId.startsWith("flora.tree.")).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)).slice(0, 5);
+    expect(trees).toHaveLength(5);
+    for (const tree of trees)
+      for (const [dx, dz] of [[0.75, 0], [-0.75, 0], [0, 0.75], [0, -0.75]] as const) {
+        const top = island.supportBelow(tree.x + dx, tree.y + 1, tree.z + dz)!.topY;
+        expect(levelSlice(island, new Vector3(tree.x + dx, top, tree.z + dz)), `${tree.id} ${dx},${dz}`).toBeUndefined();
+      }
+  });
+
+  it("does not slice under the eave or on the cottage ladder", () => {
+    // Every column of the overhang ring, at the ground.
+    let ring = 0;
+    for (let z = -1; z <= D; z++)
+      for (let x = -1; x <= W; x++) {
+        if (inFootprint(x, z)) continue;
+        ring++;
+        expect(levelSlice(f.ground, local(x, 0, z)), `eave ${x},${z}`).toBeUndefined();
+      }
+    expect(ring).toBe(2 * (W + 2) + 2 * D);
+    // The doorway.
+    for (const x of [3, 4]) expect(levelSlice(f.ground, local(x, 1, 0)), `door ${x}`).toBeUndefined();
+    // Each rung of the ladder line, up to the top one under the eave, where the roof repair is done.
+    expect(RUNG_TOP).toBe(5);
+    for (let y = 0; y <= RUNG_TOP; y++) expect(levelSlice(f.ground, local(LADDER.x, y, LADDER.z)), `rung ${y}`).toBeUndefined();
+    // Overhead the eave is there: the outward column alone keeps the roof drawn.
+    expect(f.ground.exterior(local(LADDER.x, 0, LADDER.z).x, local(LADDER.x, 0, LADDER.z).z)!.topY).toBeGreaterThan(local(LADDER.x, RUNG_TOP, LADDER.z).y + 4 * bm);
+
+    // The island's ladder line, from the ground under the eave to the top rung.
+    const top = islandLocal(LADDER.x, RUNG_TOP, LADDER.z);
+    const ground = island.supportBelow(top.x, top.y, top.z)!.topY;
+    // The ground under the eave is level with the cottage's plinth, so the line has six rungs.
+    expect(ground).toBe(islandLocal(LADDER.x, 0, LADDER.z).y);
+    for (let y = 0; y <= RUNG_TOP; y++) expect(levelSlice(island, islandLocal(LADDER.x, y, LADDER.z)), `island rung ${y}`).toBeUndefined();
+    for (const [x, z] of [[-1, 4], [8, 4], [3, 10], [-1, -1]] as const) {
+      const p = islandLocal(x, 0, z);
+      const feet = island.supportBelow(p.x, p.y + 2, p.z)!.topY;
+      expect(levelSlice(island, new Vector3(p.x, feet, p.z)), `island eave ${x},${z}`).toBeUndefined();
+    }
+  });
+
+  it("the manual toggle forces and clears the slice", () => {
+    const control = new LevelSliceControl();
+    const outside = feetAt(3, 4, 3);
+    const inside = local(3, 1, 4);
+    expect(control.mode).toBe("auto");
+    expect(control.update(f.ground, outside, outside)).toBeUndefined();
+    expect(control.update(f.ground, inside, inside)).toEqual(levelSlice(f.ground, inside));
+    expect(control.drawn).toEqual(levelSlice(f.ground, inside));
+
+    // A drawn slice: the toggle clears it, enclosed or not.
+    control.toggle();
+    expect(control.mode).toBe("cleared");
+    expect(control.update(f.ground, inside, inside)).toBeUndefined();
+    expect(control.drawn).toBeUndefined();
+    // No slice drawn: the toggle forces one at the feet, in open air too.
+    control.toggle();
+    expect(control.mode).toBe("forced");
+    expect(control.update(f.ground, outside, outside)).toEqual({ x: outside.x, y: outside.y + 4 * bm, z: outside.z, radius: 6 });
+    // Forced without a focus (the camera far off), it centres on the orbit target's feet.
+    expect(control.update(f.ground, undefined, inside)).toEqual({ x: inside.x, y: inside.y + 4 * bm, z: inside.z, radius: 6 });
+    expect(control.update(undefined, inside, inside)).toBeUndefined();
+    control.toggle();
+    expect(control.mode).toBe("forced");
+    expect(control.update(f.ground, inside, inside)).toBeDefined();
+    control.toggle();
+    expect(control.mode).toBe("cleared");
+    // Without a focus, auto draws nothing.
+    expect(new LevelSliceControl().update(f.ground, undefined, inside)).toBeUndefined();
+  });
+
+  it("cuts the terrain's own view material, so props keep theirs and shadows keep the roof", () => {
+    const base = voxelMaterial({ fx: false });
+    const terrain = new BlockTerrain(compileLooks(f.rules.materials), base);
+    terrain.publish({ kind: "baseline", store: f.store, previous: undefined, changedChunks: [], changedBodies: [], changedCells: undefined, cellBodies: undefined, changedScenery: [] });
+    terrain.process(Infinity);
+    const meshes = terrain.group.children as Mesh[];
+    expect(meshes.length).toBeGreaterThan(0);
+    const material = meshes[0]!.material as Material;
+    for (const m of meshes) {
+      expect(m.material).toBe(material);
+      // The shadow pass draws the default depth material, which no slice reaches.
+      expect(m.customDepthMaterial).toBeUndefined();
+    }
+    expect(material).not.toBe(base);
+    expect(material.customProgramCacheKey()).not.toBe(base.customProgramCacheKey());
+    expect(meshes.filter((m) => m.name.endsWith("_coarse")).every((m) => m.castShadow)).toBe(true);
+
+    const compile = () => {
+      const shader = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader } as unknown as WebGLProgramParametersWithUniforms;
+      material.onBeforeCompile(shader, undefined as unknown as WebGLRenderer);
+      return shader;
+    };
+    const shader = compile();
+    // The base material's own hooks still run (the moonlit grade), then the cut.
+    expect(shader.fragmentShader).toContain("uNight");
+    expect(shader.fragmentShader).toMatch(/discard/);
+    const uniform = shader.uniforms.uSlice as { value: { toArray(): number[] } };
+    expect(uniform.value.toArray()).toEqual([0, 0, 0, 0]);
+    const s = levelSlice(f.ground, local(3, 1, 4))!;
+    terrain.setSlice(s);
+    expect(terrain.slice).toEqual(s);
+    expect(uniform.value.toArray()).toEqual([s.x, s.y, s.z, s.radius]);
+    // A program compiled later shares the same slice.
+    expect((compile().uniforms.uSlice as typeof uniform).value).toBe(uniform.value);
+    terrain.setSlice(undefined);
+    expect(terrain.slice).toBeUndefined();
+    expect(uniform.value.toArray()[3]).toBe(0);
+    // The base voxel material is untouched.
+    const plain = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader } as unknown as WebGLProgramParametersWithUniforms;
+    base.onBeforeCompile(plain, undefined as unknown as WebGLRenderer);
+    expect(plain.fragmentShader).not.toMatch(/uSlice/);
+    terrain.dispose();
+  });
+});

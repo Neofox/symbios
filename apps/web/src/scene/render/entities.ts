@@ -25,7 +25,8 @@ export function stationVariant(entity: Entity): "idle" | "working" | "ready" {
 }
 
 interface Hints {
-  cutaway?: string;
+  /** The part rides on its entity's water body surface (lily pads). */
+  float?: true;
   variant?: { station?: ReturnType<typeof stationVariant>; growthStage?: GrowthStage; fill?: "full" | "partial" | "empty" };
   light?: { color: string; intensity: number; distance: number };
 }
@@ -42,11 +43,10 @@ interface Visual {
   creature: CreatureController | undefined;
   variantKey: string;
   variants: { node: Object3D; hints: Hints }[];
-  cutaways: Object3D[];
-  cutawayMeshes: Mesh[];
-  interior?: Box3;
+  /** Parts on a water surface: the node, its authored height and its lowest point below its joint, in metres. */
+  floats: { node: Object3D; rest: number; base: number }[];
   canopy?: { material: Material; mesh: Mesh };
-  occlusion?: { line?: FollowSightline; revision: number; matrix: Matrix4; blocksCanopy: boolean; blocksCottage: boolean };
+  occlusion?: { line?: FollowSightline; revision: number; matrix: Matrix4; blocksCanopy: boolean };
   lights: { light: PointLight; base: number }[];
   placementWarned: boolean;
   plantParts?: { node: Object3D; roll: number; height: number }[];
@@ -79,9 +79,8 @@ export class EntityRegistry {
   volume: BlockVolumeSpec;
   workshop: WorkshopRules | undefined;
   readonly #conditions = new Map<string, number>();
-  #cutaway = false;
   shadowRevision = 0;
-  readonly #localTarget = new Vector3();
+  readonly #surface = new Vector3();
   readonly warnings: string[] = [];
 
   constructor(lib: AssetLibrary, volume: BlockVolumeSpec) {
@@ -133,17 +132,8 @@ export class EntityRegistry {
     return this.#visuals.get(id)?.creature;
   }
 
-  /** Roof and upper-wall groups hidden (roof cutaway). */
-  setCutaway(on: boolean): void {
-    this.#cutaway = on;
-    for (const v of this.#visuals.values()) this.#showCutaway(v, on);
-  }
-
-  get cutaway(): boolean {
-    return this.#cutaway;
-  }
-
-  updateOcclusion(sightline: FollowSightline | undefined, dt: number, autoCutaway: boolean): void {
+  /** Fades a canopy that stands between the camera and the sightline's target. */
+  updateOcclusion(sightline: FollowSightline | undefined, dt: number): void {
     for (const v of this.#visuals.values()) {
       const state = v.occlusion;
       if (!state) continue;
@@ -156,27 +146,11 @@ export class EntityRegistry {
           v.canopy.mesh.updateWorldMatrix(true, false);
           state.blocksCanopy = sightline.hits(v.canopy.mesh.geometry, v.canopy.mesh.matrixWorld);
         }
-        if (v.cutaways.length) {
-          const inside = v.interior?.containsPoint(v.root.worldToLocal(this.#localTarget.copy(sightline.target)));
-          state.blocksCottage = !!inside || v.cutawayMeshes.some((m) => {
-            m.updateWorldMatrix(true, false);
-            return sightline.hits(m.geometry, m.matrixWorld);
-          });
-        }
       }
       if (v.canopy) {
         const mat = v.canopy.material;
         mat.opacity = approachCoverage(mat.opacity, !!sightline && state.blocksCanopy, dt);
       }
-      this.#showCutaway(v, this.#cutaway || (autoCutaway && !!sightline && state.blocksCottage));
-    }
-  }
-
-  #showCutaway(v: Visual, cut: boolean): void {
-    for (const node of v.cutaways) {
-      if (node.visible === !cut) continue;
-      node.visible = !cut;
-      this.shadowRevision++;
     }
   }
 
@@ -184,7 +158,7 @@ export class EntityRegistry {
     const seen = new Set<string>();
     for (const id of store.sortedIds()) {
       const e = store.entities.get(id)!;
-      // The committed plant owns this pivot, including its picking and cutaway.
+      // The committed plant owns this pivot, including its picking and canopy fade.
       if (this.ground?.store.plant(id)) continue;
       seen.add(id);
       let v = this.#visuals.get(id);
@@ -200,6 +174,7 @@ export class EntityRegistry {
       const yaw = v.root.rotation.y;
       this.#place(v, e);
       if (e.kind !== "creature" && (x !== v.root.position.x || y !== v.root.position.y || z !== v.root.position.z || yaw !== v.root.rotation.y)) this.shadowRevision++;
+      this.#float(v);
       this.#applyAppearance(v);
       if (v.creature) {
         if (v.pose) v.creature.update(dt, e, v.pose, this.#targetYaw(store, interp, v.pose));
@@ -213,7 +188,7 @@ export class EntityRegistry {
     const root = new Group();
     root.name = `entity_${e.id}`;
     root.userData.entityId = e.id;
-    const v: Visual = { id: e.id, entity: e, pose: undefined, lampStrength: 0, root, model: undefined, creature: undefined, variantKey: "", variants: [], cutaways: [], cutawayMeshes: [], lights: [], placementWarned: false, held: undefined };
+    const v: Visual = { id: e.id, entity: e, pose: undefined, lampStrength: 0, root, model: undefined, creature: undefined, variantKey: "", variants: [], floats: [], lights: [], placementWarned: false, held: undefined };
     this.#visuals.set(e.id, v);
     this.group.add(root);
     void this.#lib.get(e.assetId).then((t) => this.#attach(v, t));
@@ -235,13 +210,7 @@ export class EntityRegistry {
       const h = (o.userData as { symbios?: Hints }).symbios;
       if (!h) return;
       if (h.variant) v.variants.push({ node: o, hints: h });
-      if (h.cutaway) {
-        v.cutaways.push(o);
-        o.traverse((child) => {
-          if (child instanceof Mesh) v.cutawayMeshes.push(child);
-        });
-        o.visible = !this.#cutaway;
-      }
+      if (h.float) v.floats.push(floatingPart(o));
       if (h.light) v.lights.push(addAuthoredLight(o, h.light));
     });
     if (v.entity.kind === "flora") {
@@ -249,15 +218,8 @@ export class EntityRegistry {
       v.plantParts = (stages.length ? stages : [model]).map(node => ({ node, roll: node.rotation.z, height: node.scale.y }));
       this.#posePlant(v);
     }
-    if (v.cutaways.length || v.canopy) {
-      v.occlusion = { revision: -1, matrix: new Matrix4(), blocksCanopy: false, blocksCottage: false };
-    }
-    if (v.cutaways.length && t.def) {
-      const half = this.volume.blockMeters / 2;
-      const x = t.def.footprint.width * half;
-      const z = t.def.footprint.depth * half;
-      v.interior = new Box3(new Vector3(-x, t.def.boundsMeters.min.y, -z), new Vector3(x, t.def.boundsMeters.max.y, z));
-    }
+    if (v.canopy) v.occlusion = { revision: -1, matrix: new Matrix4(), blocksCanopy: false };
+    this.#float(v);
     if (t.def?.category === "creature" || t.clips.length) v.creature = new CreatureController(model, t.clips);
     this.#applyAppearance(v);
     if (v.creature) this.#applyHeld(v);
@@ -292,6 +254,30 @@ export class EntityRegistry {
       const p = e.transform.position;
       v.root.position.set(p.x, p.y, p.z);
       v.root.rotation.y = e.transform.yaw;
+    }
+  }
+
+  /**
+   * Sets each floating part on the surface of its entity's water body (`levelMm / 1000`), so its lowest
+   * point lies on the drawn water as the level moves. Without a verified ground, a body ID or that body,
+   * the part keeps its authored height. The asset pivot turns only about y, so this moves the part up or
+   * down and nothing else.
+   */
+  #float(v: Visual): void {
+    if (v.floats.length === 0) return;
+    const id = v.entity.waterBodyId;
+    const body = id === undefined ? undefined : this.ground?.store.waterBody(id);
+    for (const f of v.floats) {
+      let y = f.rest;
+      const parent = f.node.parent;
+      if (body !== undefined && parent !== null) {
+        parent.updateWorldMatrix(true, false);
+        f.node.getWorldPosition(this.#surface).y = body.levelMm / 1000 - f.base;
+        y = parent.worldToLocal(this.#surface).y;
+      }
+      if (f.node.position.y === y) continue;
+      f.node.position.y = y;
+      this.shadowRevision++;
     }
   }
 
@@ -387,6 +373,13 @@ export class EntityRegistry {
     v.creature?.mixer.stopAllAction();
     this.#visuals.delete(v.id);
   }
+}
+
+/** A floating part as authored: its height, and its lowest point below its joint in world metres. */
+function floatingPart(node: Object3D): Visual["floats"][number] {
+  node.updateWorldMatrix(true, true);
+  const base = new Box3().setFromObject(node).min.y - node.getWorldPosition(new Vector3()).y;
+  return { node, rest: node.position.y, base };
 }
 
 // Raycaster intersects hidden geometry too. A parent can hide even the entity root.

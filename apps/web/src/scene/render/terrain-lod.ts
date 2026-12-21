@@ -1,7 +1,8 @@
 import { CHUNK_SIZE } from "@symbios/contracts";
-import { Box3, BufferAttribute, BufferGeometry, type Camera, Frustum, Group, Matrix4, Mesh, type Material, type OrthographicCamera, type PerspectiveCamera, Sphere, Vector3 } from "three";
+import { Box3, BufferAttribute, BufferGeometry, type Camera, Frustum, Group, Matrix4, Mesh, type Material, type OrthographicCamera, type PerspectiveCamera, Sphere, Vector3, Vector4 } from "three";
 import { BlockRegions, chunkOrigin, quadIndices, type BlockLooks, type BlockMesh, type BlockRegionsOptions, type RegionBatch, type RegionStats } from "../blocks/mesher.ts";
 import type { BlockPublication } from "../blocks/sync.ts";
+import { ON_CUT_METERS, type LevelSlice } from "./level-slice.ts";
 
 /**
  * Terrain drawn at two colour levels with identical geometry, so switching never pops the
@@ -14,6 +15,10 @@ import type { BlockPublication } from "../blocks/sync.ts";
  *   visible level.
  *
  * The source is the verified block world: block regions (BlockTerrain, blocks/mesher.ts).
+ *
+ * Both levels draw with the terrain's own copy of the voxel material, which a level slice cuts
+ * (level-slice.ts). The shadow pass draws the coarse mesh with three's depth material instead, so
+ * a sliced roof still shades the room below it.
  */
 
 export const SHADOW_LAYER = 1;
@@ -57,6 +62,32 @@ class View {
   ppm(box: Box3): number {
     return this.#persp ? this.#k / Math.max(0.1, box.distanceToPoint(this.eye)) : this.#orthoPpm;
   }
+}
+
+/**
+ * The terrain's copy of `base`: its shader, then a discard of every fragment the level slice in `slice`
+ * (x, y, z, radius; radius 0 for none) cuts, as level-slice.ts `inSlice` says. The slice is a uniform, so
+ * setting or clearing it compiles nothing; only the view pass runs this program.
+ */
+function slicedMaterial(base: Material, slice: { value: Vector4 }): Material {
+  const m = base.clone();
+  m.name = `${base.name}_terrain`;
+  m.customProgramCacheKey = () => `${base.customProgramCacheKey()}_slice`;
+  m.onBeforeCompile = (shader, renderer) => {
+    base.onBeforeCompile(shader, renderer);
+    shader.uniforms.uSlice = slice;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vSliceWorld;")
+      .replace("#include <project_vertex>", "#include <project_vertex>\nvSliceWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform vec4 uSlice;\nvarying vec3 vSliceWorld;")
+      .replace(
+        "#include <clipping_planes_fragment>",
+        `#include <clipping_planes_fragment>
+if (uSlice.w > 0.0 && vSliceWorld.y > uSlice.y + ${ON_CUT_METERS.toFixed(3)} && distance(vSliceWorld.xz, uSlice.xz) < uSlice.w) discard;`,
+      );
+  };
+  return m;
 }
 
 /** Shows the fine or the coarse mesh of a piece. Returns the drawn triangle count when visible. */
@@ -126,6 +157,9 @@ export class BlockTerrain {
   readonly group = new Group();
   readonly #regions: BlockRegions;
   readonly #material: Material;
+  /** The level slice as the shader reads it: x, y, z and radius (0 for none). */
+  readonly #sliceUniform = { value: new Vector4(0, 0, 0, 0) };
+  #slice: LevelSlice | undefined;
   readonly #shown = new Map<number, Region>();
   /** A replacement being built aside (region -> its geometry, or null when it has none). */
   #staged: Map<number, Region | null> | undefined;
@@ -140,7 +174,19 @@ export class BlockTerrain {
   constructor(looks: BlockLooks, material: Material, options?: BlockRegionsOptions) {
     this.group.name = "blocks";
     this.#regions = new BlockRegions(looks, options);
-    this.#material = material;
+    this.#material = slicedMaterial(material, this.#sliceUniform);
+  }
+
+  /** The level slice the terrain is cut by, if any. */
+  get slice(): LevelSlice | undefined {
+    return this.#slice;
+  }
+
+  /** Cuts the drawn terrain above the slice within its radius (level-slice.ts), or nothing. Shadows keep it all. */
+  setSlice(s: LevelSlice | undefined): void {
+    this.#slice = s;
+    if (s === undefined) this.#sliceUniform.value.set(0, 0, 0, 0);
+    else this.#sliceUniform.value.set(s.x, s.y, s.z, s.radius);
   }
 
   /** True once a store is published and every pending chunk is meshed, uploaded and drawn. */
@@ -222,11 +268,12 @@ export class BlockTerrain {
     };
   }
 
-  /** Removes every region, disposes its buffers and drops the store. */
+  /** Removes every region, disposes its buffers and the terrain's material, and drops the store. */
   dispose(): void {
     this.#dropStaged();
     this.#clear();
     this.#regions.clear();
+    this.#material.dispose();
   }
 
   #dropStaged(): void {

@@ -30,7 +30,6 @@ export interface PartDef {
   sway?: { fromY: number; ramp: number };
   /**
    * Renderer hints stored in glTF node extras under "symbios":
-   * - cutaway: "roof" | "upper" (hidden when the camera looks inside)
    * - variant: { growthStage?: GrowthStage; fill?: "full" | "partial" | "empty" }
    * - light: { color: hex, intensity, distance } (point light at the joint, night only)
    * - float: true (the part rides on its entity's water body surface, e.g. lily pads)

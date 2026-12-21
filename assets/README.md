@@ -51,9 +51,9 @@ A source's default export `satisfies AssetSource` (`apps/web/src/scene/voxel/ass
 | Field | Meaning |
 | - | - |
 | `sway` | `{fromY, ramp}`: wind weight ramp in grid voxels |
-| `hints.cutaway` | `"roof"` or `"upper"`: hidden when the observer looks inside |
 | `hints.variant` | `{growthStage}` (the highest authored stage not beyond the current one is shown) or `{fill: "full" \| "partial" \| "empty"}` (from the entity's resource) |
 | `hints.light` | `{color, intensity, distance}`: point light at the joint, scaled through twilight |
+| `hints.float` | `true`: the part's lowest point rides on its entity's water body surface (`levelMm / 1000`), as the pond's lily pads do |
 
 A source may also return **clips** (keyframed Euler degrees or voxel offsets per part, normalised time) and **attachments** (named points in voxels, e.g. `hand_r`, `door`, `bed`).
 

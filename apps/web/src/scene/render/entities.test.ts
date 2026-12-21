@@ -1,9 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { parse, type Entity } from "@symbios/contracts";
 import { EntityFixtures, WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
-import { PointLight, Raycaster, Vector3 } from "three";
+import { Box3, PointLight, Raycaster, Vector3 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
+import { body, DEFAULT_ORIGIN, DEFAULT_SIZE, fixture, floor, rulesFor } from "../blocks/test-fixture.ts";
 import { PoseInterpolator } from "../stream/interpolation.ts";
 import { WorldStore } from "../stream/world-store.ts";
 import { AssetLibrary } from "./assets.ts";
@@ -206,5 +207,40 @@ describe("authoritative workshop models", () => {
     delete actor.creature!.heldItem;
     draw(actor);
     expect(hand.children).toHaveLength(0);
+  });
+});
+
+describe("floating parts", () => {
+  /** A 2 × 2 pool, wb_pond, filled from the stone floor (layer 4) up to `levelMm`. */
+  function pond(levelMm: number) {
+    const { origin, blockMeters } = rulesFor(DEFAULT_SIZE, DEFAULT_ORIGIN).volume;
+    const top = Math.floor((levelMm / 1000 - origin.y) / blockMeters);
+    return fixture((set) => {
+      floor(set);
+      for (let y = 4; y <= top; y++) for (const [x, z] of [[4, 4], [5, 4], [4, 5], [5, 5]] as const) set(x, y, z, "water");
+    }, [body("wb_pond", { x: 4, y: 4, z: 4 }, levelMm)]).ground;
+  }
+
+  it("lily pads follow the pond level", async () => {
+    const { lib, registry, draw } = await viewer();
+    const entity = WorldSnapshotFixtures["island-midmorning"]!.entities.find((e) => e.assetId === "water.pond.small")!;
+    expect(entity.waterBodyId).toBe("wb_pond");
+    draw(entity);
+    await lib.get(entity.assetId);
+    const root = draw(entity);
+    const pads = root.getObjectByName("lily_pads")!;
+    const base = () => {
+      root.updateWorldMatrix(true, true);
+      return new Box3().setFromObject(pads).min.y;
+    };
+    // Without a verified ground the pads keep their authored height, 0.125 m under the pivot.
+    expect(base()).toBeCloseTo(entity.transform.position.y - 0.125, 6);
+    for (const levelMm of [2625, 2255]) {
+      registry.ground = pond(levelMm);
+      draw(entity);
+      expect(Math.abs(base() - levelMm / 1000), `${levelMm} mm`).toBeLessThan(0.001);
+      // The reeds and bank stones stay where they were authored.
+      expect(root.getObjectByName("bank_stones")!.position.y).toBe(0);
+    }
   });
 });

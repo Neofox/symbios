@@ -46,6 +46,7 @@ import { lampStrength, lightStaticProps, setLampStrength } from "./lamplight.ts"
 import { GroundContacts } from "./contact-shadows.ts";
 import { PublicationFeed } from "./publication-gate.ts";
 import { FollowSightline, sightlineFocus } from "./follow-occlusion.ts";
+import { drawnHit, LevelSliceControl } from "./level-slice.ts";
 import { ShadowRefresh } from "./shadow-refresh.ts";
 import { blockShadowGround, fitSunShadow, type ShadowGround } from "./sun-shadow.ts";
 
@@ -151,8 +152,11 @@ export class IslandScene {
   lighting: LightingState;
   timeOfDay = 0.42;
   daylight = 0.8;
-  /** Roofs and canopies between the camera and its subject (followed creature, or orbit target when close) are cut away. */
-  autoCutaway = true;
+  /**
+   * The level-slice cutaway (level-slice.ts): the terrain above the head of the followed creature, or of the
+   * orbit target once the camera is close, is not drawn near it while it is enclosed. `toggle` forces or clears it.
+   */
+  readonly levelSlice = new LevelSliceControl();
   selected: string | undefined;
   readonly quality: Quality;
   #dpr: number;
@@ -165,6 +169,7 @@ export class IslandScene {
   readonly #screen = new Vector3();
   readonly #creatureRoots: Object3D[] = [];
   readonly #focus = new Vector3();
+  readonly #orbitFeet = new Vector3();
   #casterRevision = -1;
   #contacts: GroundContacts | undefined;
   #propLights: ReturnType<typeof lightStaticProps> = [];
@@ -594,8 +599,13 @@ export class IslandScene {
     // Match page extents to this frame's eased camera, including while paused.
     if (lab && this.#layerRun) this.#fields?.updateLayer(this.#layerRun, cam);
     const followed = this.rig.follow && this.entities.object(this.rig.follow.id);
-    const sightline = this.#sightline.update(cam, sightlineFocus(this.rig.cur, followed?.position, this.#focus));
-    this.entities.updateOcclusion(sightline, dt, this.autoCutaway);
+    const focus = sightlineFocus(this.rig.cur, followed?.position, this.#focus);
+    const sightline = this.#sightline.update(cam, focus);
+    this.entities.updateOcclusion(sightline, dt);
+    // A creature's root is its feet; an orbit target stands on the support below it.
+    const t = this.rig.cur.target;
+    const centre = followed ? followed.position : this.#standing(this.#orbitFeet.set(t[0], t[1], t[2]));
+    this.#terrain?.setSlice(this.levelSlice.update(this.ground, focus && centre, centre));
     this.water?.sky.position.copy(cam.position);
     this.#processTerrain();
     this.#terrain?.update(cam, this.renderer.domElement.height);
@@ -629,6 +639,13 @@ export class IslandScene {
     const cpu = performance.now() - t0;
     this.metrics.endFrame(cpu);
     this.#adapt(dt, cpu);
+  }
+
+  /** Drops `p` onto the block support at or below it, when there is one. */
+  #standing(p: Vector3): Vector3 {
+    const top = this.ground?.supportBelow(p.x, p.y, p.z)?.topY;
+    if (top !== undefined) p.y = top;
+    return p;
   }
 
   /** Points the sun and fits its shadow box to everything the camera sees (sun-shadow.ts). */
@@ -696,7 +713,8 @@ export class IslandScene {
   pick(x: number, y: number): string | undefined {
     this.#setPickRay(x, y);
     const terrain = this.#terrain?.group.children.filter(mesh => mesh.visible) ?? [];
-    const ground = this.#ray.intersectObjects(terrain, false)[0]?.distance;
+    // A pick passes through terrain the level slice does not draw.
+    const ground = drawnHit(this.#ray.intersectObjects(terrain, false), this.#terrain?.slice)?.distance;
     const hit = this.entities.pickHit(this.#ray, ground);
     return this.vegetation?.pick(this.#ray, hit?.distance ?? ground) ?? hit?.id;
   }
@@ -706,7 +724,7 @@ export class IslandScene {
     if (!this.#fields || !this.ready || !this.#terrain || this.#terrain.busy) return undefined;
     this.#setPickRay(x, y);
     if (this.#fields.sliceY !== undefined) return this.#fields.sliceSupport(this.#ray.ray);
-    const hit = this.#ray.intersectObjects(this.#terrain.group.children.filter(mesh => mesh.visible), false)[0];
+    const hit = drawnHit(this.#ray.intersectObjects(this.#terrain.group.children.filter(mesh => mesh.visible), false), this.#terrain.slice);
     const owner = this.vegetation?.pick(this.#ray, hit?.distance);
     if (owner) return this.ground?.store.plant(owner)?.support;
     return hit?.face ? this.ground?.supportAtFace(hit.point, hit.face.normal) : undefined;
