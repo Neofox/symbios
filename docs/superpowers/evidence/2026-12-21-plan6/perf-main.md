@@ -5,7 +5,7 @@ Recorded on 21 December 2026 (02:31–02:43 UTC) before any plan 6 code landed. 
 ## Source and machine
 
 - **Commit:** `571a476` (`block-world-6` was equal to `main`) plus this commit's `soak.ts` edit, which leaves Go untouched. The task brief named `main` `4d231fe`. `git diff --stat 4d231fe 571a476` shows only the plan and the design document changed (2 files, 639 insertions, 1 deletion), so the code is the same.
-- **Machine:** `sysctl -n machdep.cpu.brand_string hw.memsize` printed `Apple M1 Max` and `34359738368` (32 GiB). The machine has 10 cores and runs macOS 27.0.1 (26A434). The display runs at 120 Hz.
+- **Machine:** `sysctl -n machdep.cpu.brand_string hw.memsize` printed `Apple M1 Max` and `34359738368` (32 GiB). The machine has 10 cores and runs macOS 27.0.1 (26A434). The display's refresh rate was not queried, but the soak's interval p50 of 8.3 ms points to 120 Hz.
 - **Toolchain:** Go 1.27.4 darwin/arm64, Node 26.14.0, pnpm 12.27.0, Vite 8.4.1, playwright-core 1.65.2 and Chrome 159.0.8154.112.
 - **Load:** the machine was not idle. A browser (Dia, about 27–34 % CPU across its helpers), the cmux terminal (7–10 %) and the Claude CLI (8–12 %) kept running. The 1-minute load average was 2.1–3.9 during the runs (2.79 before the runtime benchmarks, 3.77 before the world benchmarks, 3.54 / 2.72 / 2.50 before the three worldlab runs, 2.08 before the soak). Nothing else was benchmarked at the same time, and every measurement ran on its own.
 
@@ -39,9 +39,13 @@ The B/op and allocs/op columns show the first run's values. Benchmarks that do n
 
 ### `IslandLiquidStep/rest` fails on `main`
 
-The world command exits 1. On all six counts, `BenchmarkIslandLiquidStep/rest` stops with `water_test.go:519: the island moved at rest`, so it reports no timing. The other world benchmarks completed all six counts.
+The world command exits 1. `BenchmarkIslandLiquidStep/rest` failed with `water_test.go:519: the island moved at rest` and reports no timing. The file has a single `FAIL` line for it, so it failed on its first count and the other five did not run. The other world benchmarks completed all six counts.
 
-The cause is in the benchmark, and nothing changed it here. The benchmark steps the same island state over and over at a fixed `Tick = 5`, and after tens of thousands of steps the liquid step writes. The command `go test -run '^$' -bench 'IslandLiquidStep/rest' -benchtime Nx -count 1 ./internal/world` passes for N = 1, 100, 1,000, 3,000, 10,000 and 30,000, and fails for N = 45,000 and 60,000. The default 1 s benchtime at about 16 µs per step needs about 60,000 steps.
+**What I observed.** The benchmark steps the same island state over and over at a fixed `Tick = 5`, and checks only after the loop that nothing was written. The command `go test -run '^$' -bench 'IslandLiquidStep/rest' -benchtime Nx -count 1 ./internal/world` passes for N = 1, 100, 1,000, 3,000, 10,000 and 30,000, and fails for N = 45,000 and 60,000. The default 1 s benchtime at about 16 µs per step needs about 60,000 steps.
+
+**What I did not investigate.** I did not look for the root cause, and I did not read `LiquidSystem.Step`. The failure could be in the benchmark (repeated steps at one tick) or could be real drift in the liquid law at rest.
+
+**It used to pass.** [World 2](../../plans/2026-12-11-world-2-weather.md) recorded the benchmark passing at `-benchtime=1s -count=3` on `f6897c5`. Its rest timings were 15,570 / 15,620 / 15,511 ns and its spill timings 22,560–23,316 ns. So the failure is a regression at default benchtime since then.
 
 To have a baseline for the rest case anyway, I ran this supplementary command (exit 0) and saved its output to [`perf-main-world-liquid-rest.txt`](perf-main-world-liquid-rest.txt):
 
@@ -115,7 +119,7 @@ How to read the fields:
 | 4 | 6 | 28,754 | 8.30 / 9.90 / 10.30 | 0.70 / 3.40 / 4.70 | 4.44 / 8.15 | 85 | 974,950 | 424 | 107.0 | 1 | 40,801 |
 | 5 | 9 | 35,950 | 8.30 / 10.00 / 10.20 | 1.10 / 4.10 / 4.90 | 5.10 / 8.41 | 243 | 1,102,894 | 425 | 110.8 | 1 | 41,991 |
 
-The bookmarks are 1 island, 3 creature, 4 cabin, 6 spine and 9 map. Each row's bookmark was the view held during the minute before its sample. The frame rate stayed at the display's 120 Hz (the interval p50 was 8.3 ms) in every view.
+The bookmarks are 1 island, 3 creature, 4 cabin, 6 spine and 9 map. Each row's bookmark was the view held during the minute before its sample. The interval p50 was 8.3 ms (about 120 fps, apparently the display's refresh rate) in every view.
 
 ## The `soak.ts` change
 
