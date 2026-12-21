@@ -245,6 +245,28 @@ var pickUpRefusals = []pickUpRefusalRow{
 	{"ready_kiln", c.ActionReasonCodeJobPending, true, func(t *testing.T, s *State) c.EntityID {
 		return pendingKiln(t, s, c.StationJobStateReady)
 	}},
+	// The table is ordered: a kiln with a batch that is also out of reach, or
+	// that would not fit the pack, gets the earlier code.
+	{"running_kiln_out_of_reach", c.ActionReasonCodeTargetOutOfRange, true, func(t *testing.T, s *State) c.EntityID {
+		id := pendingKiln(t, s, c.StationJobStateRunning)
+		placeCreature(t, s, pickUpActor, Cell{265, 29, 261})
+		actor, kiln := s.Entity(pickUpActor), s.Entity(id)
+		box, _ := s.bundle.entityBox(*kiln)
+		if !slices.ContainsFunc(mustObserve(t, s, pickUpActor).VisibleEntities, func(v c.ObservedEntity) bool { return v.EntityID == id }) ||
+			s.inHarvestReach(actor.Transform.Position, c.ActionKindPickUp, box) {
+			t.Fatal("the kiln is hidden or within reach")
+		}
+		return id
+	}},
+	{"running_kiln_full_pack", c.ActionReasonCodeInventoryFull, true, func(t *testing.T, s *State) c.EntityID {
+		id := pendingKiln(t, s, c.StationJobStateRunning)
+		full := make([]c.ItemStack, 16)
+		for i := range full {
+			full[i] = stack("block.stone", s.bundle.manifest.Inventory.MaxStack)
+		}
+		setItems(t, s, pickUpActor, full...)
+		return id
+	}},
 	{"resting_creature", c.ActionReasonCodeInUse, false, func(t *testing.T, s *State) c.EntityID {
 		e := placeAt(t, s, "cmd_place0001", "furniture.stool", pickUpStool, 0)
 		addCreature(t, s, pickUpSecond, Cell{261, 29, 261})
@@ -331,18 +353,41 @@ func TestPickUpRefusals(t *testing.T) {
 			t.Fatal("a failed pick-up took the stool")
 		}
 	})
-	// The actor's own reservation does not hold the object against it: a
-	// pick-up that supersedes its own rest on the stool is admitted.
-	t.Run("own_rest", func(t *testing.T) {
+	// The actor's own cursor does not hold the object against it: a pick-up
+	// that supersedes its own rest on the stool, or its own craft at the
+	// workbench, is admitted. Acceptance replaces that cursor, so State.Remove
+	// finds no reservation at completion and the object comes back.
+	ownCursor := func(t *testing.T, item c.Slug, at Cell, turn c.QuarterTurns, prior func(s *State, id c.EntityID) c.ActionCommand) {
 		s := islandState(t)
-		e := placeAt(t, s, "cmd_place0001", "furniture.stool", pickUpStool, 0)
-		rest := workCommand(s, "cmd_rest0001", c.ActionParams{RestParams: &c.RestParams{DurationMillis: 60000, TargetEntityID: &e.ID}})
-		requireOutcome(t, s.SubmitAction(rest, &StepOutput{}), c.ActionStatusAccepted, "")
+		setItems(t, s, pickUpActor)
+		e := placeAt(t, s, "cmd_place0001", item, at, turn)
+		first := prior(s, e.ID)
+		requireOutcome(t, s.SubmitAction(first, &StepOutput{}), c.ActionStatusAccepted, "")
 		stepActions(t, s)
+		requireOutcome(t, outcomeOf(t, s, first.CommandID), c.ActionStatusRunning, "")
 		pick := workCommand(s, "cmd_pickup001", pickUpAction(e.ID))
-		pick.SupersedesCommandID = &rest.CommandID
-		requireOutcome(t, s.SubmitAction(pick, &StepOutput{}), c.ActionStatusAccepted, "")
-		requireOutcome(t, outcomeOf(t, s, rest.CommandID), c.ActionStatusCancelled, c.ActionReasonCodeSuperseded)
+		pick.SupersedesCommandID = &first.CommandID
+		o, _ := finishWork(t, s, pick)
+		requireOutcome(t, outcomeOf(t, s, first.CommandID), c.ActionStatusCancelled, c.ActionReasonCodeSuperseded)
+		requireOutcome(t, o, c.ActionStatusCompleted, "")
+		if s.Entity(e.ID) != nil || itemCount(s.Entity(pickUpActor).Inventory, item) != 1 {
+			t.Fatalf("after pick-up: entity %v, pack %v", s.Entity(e.ID), items(s, pickUpActor))
+		}
+		requireRestores(t, s, "picked up after "+string(first.CommandID))
+	}
+	t.Run("own_rest", func(t *testing.T) {
+		ownCursor(t, "furniture.stool", pickUpStool, 0, func(s *State, id c.EntityID) c.ActionCommand {
+			return workCommand(s, "cmd_rest0001", c.ActionParams{RestParams: &c.RestParams{DurationMillis: 60000, TargetEntityID: &id}})
+		})
+	})
+	t.Run("own_craft", func(t *testing.T) {
+		ownCursor(t, "station.workbench", Cell{258, 29, 260}, 1, func(s *State, id c.EntityID) c.ActionCommand {
+			setItems(t, s, pickUpActor, stack("block.plank", 4), stack("material.twig", 2))
+			if s.Entity(id).Job != nil {
+				t.Fatal("the workbench holds a job")
+			}
+			return workCommand(s, "cmd_craft001", c.ActionParams{CraftParams: &c.CraftParams{RecipeID: "recipe.stool", StationEntityID: &id}})
+		})
 	})
 }
 

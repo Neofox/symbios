@@ -384,7 +384,7 @@ Wave 0B added `assets/` and `apps/web/src/scene/`. Firmware belongs to Wave 1F a
   - `AssetManifest`;
   - `BudgetStatus`;
   - `Environment` and related telemetry types.
-- Wave 0A froze exact-match protocol version `1.0.0`. The current runtime, mind and observer require `9.3.0`. [Compatibility policy](../contracts/README.md#compatibility-policy)
+- Wave 0A froze exact-match protocol version `1.0.0`. The current runtime, mind and observer require `9.4.0`. [Compatibility policy](../contracts/README.md#compatibility-policy)
 - **Cursor model (ADR 0005):**
   - `epoch` is the process instance;
   - `revision` is the transient projection version, valid within an epoch;
