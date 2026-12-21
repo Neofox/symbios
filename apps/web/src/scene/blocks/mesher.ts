@@ -23,6 +23,10 @@ import type { BlockPublication } from "./sync.ts";
 // - Each chunk is meshed from its cells plus a one-cell halo from its 26 neighbours, so faces, AO
 //   and the grass lip are continuous across chunk and region boundaries.
 // - Coplanar faces merge greedily (voxel/mesher.ts rules) only where tone, lip, AO and wetness allow.
+// - A brushed building material (looks.ts, plan 6) draws its world-anchored brush on every near face
+//   and its first tone far; an edge role (edgeRole: corner, top, eave, ridge) draws the edge's tone at
+//   both levels instead. Brushes and roles only choose the tone id in the face key's low ten bits, so
+//   they merge like any other tone and every other bit keeps its meaning.
 // - Every drawn face of a wet cell (ChunkView.wet, plan 5, V4) is WET_SHADE of its dry colour. The
 //   face key's bit 28 carries the bit, so wet and dry faces never merge; tones are unchanged.
 // - A top face is tinted by its 4 x 4 column patch's snow cover (W2.1): half way to white at level
@@ -65,6 +69,14 @@ const SNOW_SHIFT = 30; // a top face key's bits 30 and 31: the snow cover level 
 /** How far toward white a top face is mixed, by snow level. */
 const SNOW_TINT = [0, 0.5, 1] as const;
 
+/** Edge roles in BlockLooks.edge order; a face with none of its material's roles is "field". */
+export const EDGE_ROLES = ["corner", "top", "eave", "ridge"] as const;
+export type EdgeRole = (typeof EDGE_ROLES)[number] | "field";
+const FIELD = -1;
+/** Brush tones per brush and its width and height in blocks (looks.ts). */
+const BRUSH_TONES = [2, 4] as const;
+const BRUSH_PERIOD = [3, 8] as const;
+
 // ---------------------------------------------------------------------------------------------
 // Looks
 
@@ -94,6 +106,21 @@ export interface BlockLooks {
   readonly pattern: Uint8Array;
   /** Patch seed per material. */
   readonly seed: Int32Array;
+  /** 1 for a building material, by material index; one extra entry, 0, for below the floor. */
+  readonly building: Uint8Array;
+  /** 1 for a roof material (one with an eave or ridge tone), by material index; one extra entry, 0. */
+  readonly roof: Uint8Array;
+  /** 1 for a material with a brush or edges, by material index; one extra entry, 0. */
+  readonly styled: Uint8Array;
+  /** Edge tone ids, four per material in EDGE_ROLES order, 0 where the material has no such edge. */
+  readonly edge: Uint16Array;
+  /** Brush width and height in blocks per material, 0 without a brush. */
+  readonly brushW: Uint8Array;
+  readonly brushH: Uint8Array;
+  /** Where each brushed material's tone ids start in `brush`. */
+  readonly brushAt: Int32Array;
+  /** Brush tone ids, brushW per row, rows[0] first, material after material. */
+  readonly brush: Uint16Array;
 }
 
 /**
@@ -130,8 +157,17 @@ export function compileLooks(
   const farTop = new Uint16Array(n);
   const pattern = new Uint8Array(n);
   const seed = new Int32Array(n);
+  const building = new Uint8Array(n + 1);
+  const roof = new Uint8Array(n + 1);
+  const styled = new Uint8Array(n + 1);
+  const edge = new Uint16Array(n * 4);
+  const brushW = new Uint8Array(n);
+  const brushH = new Uint8Array(n);
+  const brushAt = new Int32Array(n);
+  const brush: number[] = [];
   solid[n] = 1; // below the floor
   materials.forEach((m, i) => {
+    if (m.category === "building") building[i] = 1;
     const look = Object.hasOwn(source, m.slug) ? source[m.slug] : undefined;
     if (m.category === "air" || m.category === "fluid") {
       if (m.category === "fluid") fluid[i] = 1;
@@ -152,8 +188,35 @@ export function compileLooks(
     farTop[i] = look.farTop === undefined ? 0 : tone(look.farTop);
     pattern[i] = look.top.length === 1 ? 0 : look.pattern === "rows" ? 2 : 1;
     seed[i] = look.patchSeed ?? 0;
+    if (look.brush === undefined && look.edges === undefined) return;
+    if (m.category !== "building" || look.diamond !== undefined || look.lip !== undefined) {
+      throw new Error(`block looks: "${m.slug}" has a brush or edges, which only a building material without a diamond or a lip may have`);
+    }
+    styled[i] = 1;
+    if (look.brush !== undefined) {
+      const { tones: names, rows } = look.brush;
+      const w = rows[0]?.length ?? 0;
+      const fits = (v: number, [lo, hi]: readonly [number, number]) => v >= lo && v <= hi;
+      if (!fits(names.length, BRUSH_TONES) || !fits(rows.length, BRUSH_PERIOD) || !fits(w, BRUSH_PERIOD) ||
+          rows.some((r) => r.length !== w || [...r].some((c) => !/^\d$/.test(c) || Number(c) >= names.length))) {
+        throw new Error(`block looks: "${m.slug}" needs a brush of 2–4 tones and 3–8 rows of 3–8 tone indices`);
+      }
+      const ids = names.map(tone);
+      brushW[i] = w;
+      brushH[i] = rows.length;
+      brushAt[i] = brush.length;
+      for (const r of rows) for (const c of r) brush.push(ids[Number(c)]!);
+    }
+    EDGE_ROLES.forEach((role, r) => {
+      const name = look.edges?.[role];
+      if (name !== undefined) edge[i * 4 + r] = tone(name);
+    });
+    if (look.edges?.eave !== undefined || look.edges?.ridge !== undefined) roof[i] = 1;
   });
-  return { materials: materials.map((m) => m.slug), solid, fluid, tones, toneLinear: new Float32Array(linear), top, side, lip, diamond, farTop, pattern, seed };
+  return {
+    materials: materials.map((m) => m.slug), solid, fluid, tones, toneLinear: new Float32Array(linear), top, side, lip, diamond, farTop, pattern, seed,
+    building, roof, styled, edge, brushW, brushH, brushAt, brush: Uint16Array.from(brush),
+  };
 }
 
 /** Top tone id of material `m` at block column (bx, bz); `far` for the far level. */
@@ -173,9 +236,73 @@ export function topTone(looks: BlockLooks, m: number, bx: number, bz: number, fa
   }
 }
 
-/** Side tone id of material `m` at block layer `by`: level bands of BAND_LAYERS layers. */
-export function sideTone(looks: BlockLooks, m: number, by: number): number {
+/** Side and underside tone id of material `m` at block layer `by`: level bands of BAND_LAYERS layers. */
+function bandTone(looks: BlockLooks, m: number, by: number): number {
   return looks.side[m * 2 + (Math.floor(by / BAND_LAYERS) & 1)]!;
+}
+
+/**
+ * Near tone id of material `m` on a face of block (bx, by, bz) across `axis` (FACE_AXIS: 0 x, 1 y,
+ * 2 z), edges apart. A brushed material draws rows[by mod h][u mod w] of its brush, u = bz on ±X faces
+ * and bx on the others, so the pattern is anchored to world blocks; any other material its level band.
+ */
+export function sideTone(looks: BlockLooks, m: number, bx: number, by: number, bz: number, axis: number): number {
+  const w = looks.brushW[m]!;
+  if (w === 0) return bandTone(looks, m, by);
+  const h = looks.brushH[m]!;
+  const u = axis === 0 ? bz : bx;
+  return looks.brush[looks.brushAt[m]! + (((by % h) + h) % h) * w + (((u % w) + w) % w)]!;
+}
+
+/**
+ * The nine-grid edge role of face `face` of the block at index `p` of `mats`, a chunk's materials padded
+ * by its one-cell halo (CHUNK_SIZE + 2 cells a side; strides 1 along x, (CHUNK_SIZE + 2)² along y and
+ * CHUNK_SIZE + 2 along z), among the edges its material has, first match first:
+ * - corner: a side face whose neighbour along the wall (±z for a ±X face, ±x for a ±Z face) is not a
+ *   building block on either side: the end of a wall or the jamb of an opening;
+ * - top: no building block directly above;
+ * - eave: air directly below;
+ * - ridge: no roof block one layer up among the block's four horizontal neighbours.
+ * Every cell it reads is within one block, inside the halo, so dirtyChunks covers its changes.
+ */
+export function edgeRole(looks: BlockLooks, mats: Uint16Array, p: number, face: number): EdgeRole {
+  const r = roleOf(looks, mats, p, face);
+  return r === FIELD ? "field" : EDGE_ROLES[r]!;
+}
+
+/**
+ * Near and far tone ids of face `face` of the brushed or edged block at padded index `p` of padMat, world
+ * block (bx, by, bz), packed as near | far << 16: its edge role's tone at both levels, else its brush
+ * near and its plain tones far.
+ */
+function styledTones(looks: BlockLooks, p: number, face: number, bx: number, by: number, bz: number): number {
+  const m = padMat[p]!;
+  const role = roleOf(looks, padMat, p, face);
+  if (role !== FIELD) return looks.edge[m * 4 + role]! * 0x10001;
+  const far = face === TOP ? topTone(looks, m, bx, bz, true) : bandTone(looks, m, by);
+  return sideTone(looks, m, bx, by, bz, FACE_AXIS[face]!) | (far << 16);
+}
+
+/** edgeRole as an index into EDGE_ROLES, FIELD for none. */
+function roleOf(looks: BlockLooks, mats: Uint16Array, p: number, face: number): number {
+  const e = looks.edge;
+  const at = mats[p]! * 4;
+  const building = looks.building;
+  if (e[at] !== 0 && face !== TOP && face !== BOTTOM) {
+    const t = FACE_AXIS[face] === 0 ? PS[2] : PS[0];
+    if (building[mats[p - t]!] === 0 || building[mats[p + t]!] === 0) return 0;
+  }
+  const up = p + PS[1];
+  if (e[at + 1] !== 0 && building[mats[up]!] === 0) return 1;
+  if (e[at + 2] !== 0) {
+    const below = mats[p - PS[1]]!;
+    if (looks.solid[below] === 0 && looks.fluid[below] === 0) return 2;
+  }
+  if (e[at + 3] !== 0) {
+    const roof = looks.roof;
+    if (roof[mats[up - PS[0]]!] === 0 && roof[mats[up + PS[0]]!] === 0 && roof[mats[up - PS[2]]!] === 0 && roof[mats[up + PS[2]]!] === 0) return 3;
+  }
+  return FIELD;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -394,6 +521,7 @@ export function meshChunk(store: BlockStore, index: number, looks: BlockLooks): 
   coarseQuads.reset();
   columnTops.fill(COLUMN_UNKNOWN);
   const lin = looks.toneLinear;
+  const styled = looks.styled;
 
   for (let f = 0; f < 6; f++) {
     const d = FACE_AXIS[f]!, u = FACE_U[f]!, w = FACE_V[f]!;
@@ -418,13 +546,18 @@ export function meshChunk(store: BlockStore, index: number, looks: BlockLooks): 
           let fineTone: number;
           let coarseTone: number;
           let lip = 0;
-          if (f === TOP) {
+          if (styled[mat] !== 0) {
+            // The face's block in world blocks: i runs along d, j along u and k along v.
+            const both = styledTones(looks, p, f, bx0 + (d === 0 ? i : u === 0 ? j : k), by0 + (d === 1 ? i : u === 1 ? j : k), bz0 + (d === 2 ? i : u === 2 ? j : k));
+            fineTone = both & 0xffff;
+            coarseTone = both >>> 16;
+          } else if (f === TOP) {
             // +y: u is z, v is x.
             fineTone = topTone(looks, mat, bx0 + k, bz0 + j, false);
             coarseTone = topTone(looks, mat, bx0 + k, bz0 + j, true);
           } else {
             const by = by0 + (side ? (yOnU ? j : k) : i);
-            fineTone = coarseTone = sideTone(looks, mat, by);
+            fineTone = coarseTone = bandTone(looks, mat, by);
             if (side && looks.lip[mat] !== 0 && padSolid[p + PS[1]] === 0) lip = looks.lip[mat]!;
           }
           const q = p + off;
