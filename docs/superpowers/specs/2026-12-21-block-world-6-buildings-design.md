@@ -154,6 +154,31 @@ These are the builder's calls, to be flagged in the plan:
 - **The bed, table and lantern** are workshop objects with placed item types, so the work-light rule and the placement checks apply to them unchanged.
 - **Gate 8 measures and reports; it does not block.** Performance is low priority for now (Jérôme), so the results are reported with the machine named. A regression worse than 20% is flagged for a decision, not silently accepted.
 
+## Found while planning (21 December 2026)
+
+The code contradicts five lines above. These are my calls unless Jérôme overrides them, and the [execution plan](../plans/2026-12-21-block-world-6-buildings.md) follows them.
+
+- **"The mind does not change."** Adding `pick_up` to the action kinds forces three mechanical edits, with no new logic:
+  - a case in the mind's exhaustive `toAction` switch (`apps/mind/src/openai/draft.ts`);
+  - the word `pick_up` in its action list (`apps/mind/src/openai/prompt.ts`, which a test requires to name every kind);
+  - a clip case in the viewer's `clipForActivity`.
+- **Walk-through objects.** `TestW6IslandPlacements` and the asset authoring check require every workshop object to block walking and to stand on solid ground. They now apply to blocking objects only. The door is walk-through. Ladders keep their own support rule:
+  - a solid block behind each ladder cell;
+  - a solid block or another ladder below it.
+
+  A non-blocking object may overlap a creature's body; every other obstacle check is unchanged. Digging a ladder's mount block is refused (`would_unsupport`), so a checkpoint can never hold an unsupported ladder.
+- **Objects without recipes.** The W6 catalog audit calls the door, bed, table and lantern dead ends. It now counts an opening placed object as a source through `pick_up`, and the door keeps no recipe.
+- **Scarcity.** W5's scarcity trip runs on a synthetic plot, so it cannot measure the ruins' extra stone. It is still re-run, because the bundle changed. Separately, an island stone census reports the stone the creature can obtain before and after, by distance from home. That is a report, not a criterion.
+- **Suite size.** The home trip joins the full W7 suite as one row, so the suite has 177 runs. The `_close-w4` evidence overlay becomes historical: it runs from checkout `49da723`, because a re-scouted workshop trip moves its end tick.
+- **Further calls:**
+  - **Entity IDs:**
+    - The opening objects take `ent_000032` upward, in a fixed order, so the first placement is still `ent_000002`.
+    - `pick_up` of an entity whose ID is above the allocation counter moves the counter past that ID, so no ID is issued twice in a world.
+  - **Geology:** the converted props stay in the build until geology has run, then they are dropped. Geology outside the template cells is therefore unchanged.
+  - **Catalog:** the converted props' assets and `structure.cabin.small` stay in the catalog. The props are build-time keys, and the World Lab hydrology `cover` case uses the cabin. No island instance of either ships.
+  - **Ladder recipe:** a hand recipe, 2 planks and 1 rope for 4 ladders. A creature needs ladders before it has a workbench.
+  - **Lily pads:** the pond asset's change lands with the other asset changes, before the island bundle is frozen.
+
 ## Risks
 
 - **The workshop trip's route.** It runs past the yard and may need re-scouting, as in W2.2.
