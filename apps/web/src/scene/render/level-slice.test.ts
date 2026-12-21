@@ -12,7 +12,7 @@ import { compileLooks } from "../blocks/mesher.ts";
 import { Ground } from "../blocks/ground.ts";
 import { BlockStore } from "../blocks/store.ts";
 import { COTTAGE_AT, cottageFixture } from "../blocks/test-fixture.ts";
-import { inSlice, LevelSliceControl, levelSlice } from "./level-slice.ts";
+import { inSlice, LevelSliceControl, levelSlice, orbitFeet } from "./level-slice.ts";
 import { voxelMaterial } from "./materials.ts";
 import { BlockTerrain } from "./terrain-lod.ts";
 
@@ -28,6 +28,8 @@ const RUNG_TOP = eave.y - 4;
 const f = cottageFixture((set) => {
   // A 3 × 3 block canopy, as wide as a small crown, four blocks above the open floor at x 25–27, z 4–6.
   for (let x = 25; x <= 27; x++) for (let z = 4; z <= 6; z++) set(x, 9, z, "plank");
+  // A stone hill, its top at block 13 (4.5 m), at x 22–30, z 22–30.
+  for (let x = 22; x <= 30; x++) for (let z = 22; z <= 30; z++) for (let y = 4; y <= 12; y++) set(x, y, z, "stone");
 });
 const { origin, blockMeters: bm } = f.store.volume;
 /** The feet on block (bx, by, bz): the centre of its floor, in world metres. */
@@ -158,6 +160,26 @@ describe("level slice", () => {
     expect(control.mode).toBe("cleared");
     // Without a focus, auto draws nothing.
     expect(new LevelSliceControl().update(f.ground, undefined, inside)).toBeUndefined();
+  });
+
+  it("stands an orbit target on the floor below it, or on top of the hill a pan buried it in", () => {
+    const out = new Vector3();
+    // In the cottage's air: its floor, where the close camera's slice is drawn.
+    const inside = local(3, 1, 4);
+    expect(orbitFeet(f.ground, new Vector3(inside.x, inside.y + 1.3, inside.z), out)).toEqual(inside);
+    expect(levelSlice(f.ground, out)).toBeDefined();
+    // A pan keeps the target's height, so it can end up inside a hill. Taken as feet there, it would cut
+    // a 6 m hole in the hillside; it stands on the hill's top instead, under open sky.
+    const buried = feetAt(26, 6, 26).add(new Vector3(0, 0.25, 0));
+    expect(levelSlice(f.ground, buried)).toBeDefined();
+    expect(orbitFeet(f.ground, buried, out)).toEqual(feetAt(26, 13, 26));
+    expect(levelSlice(f.ground, out)).toBeUndefined();
+    // Over the open floor, and in place (the scene reuses one vector).
+    const air = feetAt(3, 9, 3);
+    expect(orbitFeet(f.ground, air, air)).toEqual(feetAt(3, 4, 3));
+    // Off the volume there is no support: the target is kept.
+    const off = new Vector3(origin.x - 3, 1, origin.z - 3);
+    expect(orbitFeet(f.ground, off, out)).toEqual(off);
   });
 
   it("cuts the terrain's own view material, so props keep theirs and shadows keep the roof", () => {

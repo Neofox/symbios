@@ -60,6 +60,24 @@ export function levelSlice(ground: Ground, feet: Point): LevelSlice | undefined 
   return s;
 }
 
+/**
+ * The feet of an orbit target, written into `out` (which may be `target`). A pan keeps the target's height,
+ * so it may end up inside terrain:
+ * - in air, it stands on the support below it, as a creature would;
+ * - inside a solid block, it stands on the top of its column, so a hillside is never cut open around it;
+ * - without either (off the volume), it is kept as it is.
+ */
+export function orbitFeet<P extends { x: number; y: number; z: number }>(ground: Ground, target: Point, out: P): P {
+  const { origin, blockMeters: bm } = ground.store.volume;
+  const { x, y, z } = target;
+  const cell = { x: Math.floor((x - origin.x) / bm), y: Math.floor((y - origin.y) / bm), z: Math.floor((z - origin.z) / bm) };
+  const top = (ground.solidAt(cell) ? ground.exterior(x, z) : ground.supportBelow(x, y, z))?.topY;
+  out.x = x;
+  out.y = top ?? y;
+  out.z = z;
+  return out;
+}
+
 /** Whether the slice cuts `point`: above its level and within its radius. The terrain shader keeps this rule. */
 export function inSlice(s: LevelSlice, point: Point): boolean {
   return point.y > s.y + ON_CUT_METERS && Math.hypot(point.x - s.x, point.z - s.z) < s.radius;

@@ -46,7 +46,7 @@ import { lampStrength, lightStaticProps, setLampStrength } from "./lamplight.ts"
 import { GroundContacts } from "./contact-shadows.ts";
 import { PublicationFeed } from "./publication-gate.ts";
 import { FollowSightline, sightlineFocus } from "./follow-occlusion.ts";
-import { drawnHit, LevelSliceControl } from "./level-slice.ts";
+import { drawnHit, LevelSliceControl, orbitFeet } from "./level-slice.ts";
 import { ShadowRefresh } from "./shadow-refresh.ts";
 import { blockShadowGround, fitSunShadow, type ShadowGround } from "./sun-shadow.ts";
 
@@ -602,9 +602,10 @@ export class IslandScene {
     const focus = sightlineFocus(this.rig.cur, followed?.position, this.#focus);
     const sightline = this.#sightline.update(cam, focus);
     this.entities.updateOcclusion(sightline, dt);
-    // A creature's root is its feet; an orbit target stands on the support below it.
+    // A creature's root is its feet; an orbit target stands on the ground below it, or on the hill it is in.
     const t = this.rig.cur.target;
-    const centre = followed ? followed.position : this.#standing(this.#orbitFeet.set(t[0], t[1], t[2]));
+    const orbit = this.#orbitFeet.set(t[0], t[1], t[2]);
+    const centre = followed ? followed.position : this.ground ? orbitFeet(this.ground, orbit, orbit) : orbit;
     this.#terrain?.setSlice(this.levelSlice.update(this.ground, focus && centre, centre));
     this.water?.sky.position.copy(cam.position);
     this.#processTerrain();
@@ -639,13 +640,6 @@ export class IslandScene {
     const cpu = performance.now() - t0;
     this.metrics.endFrame(cpu);
     this.#adapt(dt, cpu);
-  }
-
-  /** Drops `p` onto the block support at or below it, when there is one. */
-  #standing(p: Vector3): Vector3 {
-    const top = this.ground?.supportBelow(p.x, p.y, p.z)?.topY;
-    if (top !== undefined) p.y = top;
-    return p;
   }
 
   /** Points the sun and fits its shadow box to everything the camera sees (sun-shadow.ts). */

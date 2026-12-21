@@ -77,7 +77,7 @@ describe("shadow map refresh", () => {
     expect(cache.shouldRefresh(5, view, key, false)).toBe(false);
   });
 
-  it("coalesces upstream geometry, viewport or cutaway invalidations into one pass", () => {
+  it("coalesces upstream geometry, viewport or caster invalidations into one pass", () => {
     const cache = new ShadowRefresh();
     const view = islandView();
     expect(cache.shouldRefresh(0, view, sun, false)).toBe(true);
