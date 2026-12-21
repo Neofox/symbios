@@ -8,7 +8,7 @@ import { withBase } from 'vitepress'
 
 # Roadmap
 
-<p class="lede">The creature can now build a workshop and grow its own supplies. The island has been reshaped for four real seasons and passed its three-year check. The world phases are complete: forests replace lost trees on the island, and the flooded test basins no longer count. The creature’s own plans and memories come next.</p>
+<p class="lede">The creature can now build a workshop and grow its own supplies. The island has been reshaped for four real seasons and passed its three-year check. The world phases are complete: forests replace lost trees on the island, and the test basins no longer count. The creature’s own plans and memories come next, in a phase still being scoped.</p>
 
 ## Where things stand
 
@@ -85,7 +85,7 @@ Draining the valleys and widening the map, in separate experiment plots, kept th
 | Area | Today | Next proof |
 | --- | --- | --- |
 | Climate | Four seasons with snow, ice, frozen ground, dormancy and bare trees pass their [three-year check](/lab#a-year-of-seasons) in World Lab (W2.1) and on the [redesigned island](/lab#a-year-on-the-island). | None pending. Jérôme approved the island’s look, gate and merge on 19 December. |
-| Ecology | Plants live on their own. On the redesigned island every species survives each year, and flooding stays under 0.01% of the ground. W4 closed on the island; the flooded test basins [no longer count](#why-the-basins-no-longer-count). | None in the world phase. |
+| Ecology | Plants live on their own. On the redesigned island every species survives each year, and flooding stays under 0.01% of the ground. W4 closed on the island; the test basins [no longer count](#why-the-basins-no-longer-count). | None in the world phase. |
 | Crafting | All fourteen chains passed on one fresh island. [W6 review and checks](/source/docs/reviews/2026-12-15-workshop.md.txt) | In the creature phase, see whether it returns to a project of its own choosing. |
 | Persistence | PostgreSQL and the file store use [checkpoint 19](/architecture#what-survives-a-restart) to preserve pending actions and station jobs. The redesigned island's checkpoint is about 125 KB at tick 51,000 and 192 KB at tick 420,000. | A recoverable seven-day run on the host machine. |
 | World Lab | [Compare two recordings](/lab#compare-two-recordings), edit future inputs in a fork and inspect ten map layers. All [179 W2–W6 trajectories](/lab#full-suite-results) finished; the suite now runs 176 without the basins. | Use the suite as the regression check for the creature phase. |

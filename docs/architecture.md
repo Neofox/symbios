@@ -339,7 +339,7 @@ After automated tests and a short supervised run, let the creature live for seve
 
 # 12. Roadmap and open decisions
 
-**World-first sequence.** [The phase ledger](superpowers/plans/2026-12-10-world-first.md#8-ledger) records W0–W7, complete on 21 December 2026. W4 closed with its gate narrowed to the installed island. The creature and mind phase comes next. Creature reproduction and the broader evolution work remain deferred. The longer-term goals and original bootstrap questions follow.
+**World-first sequence.** [The phase ledger](superpowers/plans/2026-12-10-world-first.md#8-ledger) records W0–W7, complete on 21 December 2026. W4 closed with its gate narrowed to the installed island. The creature and mind phase follows; its scope is not decided yet. Creature reproduction and the broader evolution work remain deferred. The longer-term goals and original bootstrap questions follow.
 
 Genesis: single creature, beautiful island, persistence, cognition, journal, observation and read-only telemetry. Discovery: richer flora/fauna, new locations, more construction and experiments. Invention: sandboxed programming, workshop repo, tool creation and approved capability promotion. Symbiosis: safe physical actuation, real plants and distributed devices. Society: multiple minds and shared knowledge. Evolution: independent ecological and genetic processes and additional worlds.
 
