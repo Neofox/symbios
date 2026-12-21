@@ -167,9 +167,12 @@ export function validateTerrainAssets(t: TerrainData, world: WorldManifest, cata
       }
     }
   }
+  // Stations block walking. Every other placed object follows its asset (a door or ladder is walk-through).
+  const stationAssets = new Set(world.workshop.stations.map(s => s.assetId));
   for (const { assetId, kind } of world.workshop.objects) {
     const a = assets.get(assetId);
-    if (!a?.runtime || a.category !== kind || !a.blocksNavigation) throw new Error(`terrain: expected solid ${kind} asset ${assetId}`);
+    if (!a?.runtime || a.category !== kind) throw new Error(`terrain: expected ${kind} asset ${assetId}`);
+    if (stationAssets.has(assetId) && !a.blocksNavigation) throw new Error(`terrain: expected solid station asset ${assetId}`);
     const { min, max } = a.boundsMeters;
     const half = world.blocks.volume.blockMeters / 2;
     if (min.y !== 0 || max.y <= 0 ||

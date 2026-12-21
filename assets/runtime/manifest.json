@@ -1745,6 +1745,92 @@
       }
     },
     {
+      "assetId": "furniture.bed",
+      "version": 1,
+      "category": "furniture",
+      "source": {
+        "path": "assets/source/props/furniture.bed.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/furniture.bed.glb",
+        "sizeBytes": 19408,
+        "triangles": 392
+      },
+      "dimensionsVoxels": {
+        "x": 14,
+        "y": 10,
+        "z": 20
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.4375,
+          "y": 0,
+          "z": -0.625
+        },
+        "max": {
+          "x": 0.4375,
+          "y": 0.625,
+          "z": 0.625
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 3
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "furniture.door",
+      "version": 1,
+      "category": "furniture",
+      "source": {
+        "path": "assets/source/props/furniture.door.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/furniture.door.glb",
+        "sizeBytes": 17224,
+        "triangles": 326
+      },
+      "dimensionsVoxels": {
+        "x": 16,
+        "y": 45,
+        "z": 8
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.5,
+          "y": 0,
+          "z": -0.25
+        },
+        "max": {
+          "x": 0.5,
+          "y": 2.8125,
+          "z": 0.25
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 1
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
       "assetId": "furniture.hanging",
       "version": 1,
       "category": "furniture",
@@ -1776,6 +1862,92 @@
       },
       "footprint": {
         "width": 2,
+        "depth": 1
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "furniture.ladder",
+      "version": 1,
+      "category": "furniture",
+      "source": {
+        "path": "assets/source/props/furniture.ladder.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/furniture.ladder.glb",
+        "sizeBytes": 9844,
+        "triangles": 184
+      },
+      "dimensionsVoxels": {
+        "x": 8,
+        "y": 8,
+        "z": 4
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.25,
+          "y": 0,
+          "z": -0.25
+        },
+        "max": {
+          "x": 0.25,
+          "y": 0.5,
+          "z": 0
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "furniture.lantern",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/props/furniture.lantern.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/furniture.lantern.glb",
+        "sizeBytes": 10520,
+        "triangles": 196
+      },
+      "dimensionsVoxels": {
+        "x": 8,
+        "y": 10,
+        "z": 8
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.25,
+          "y": 0,
+          "z": -0.25
+        },
+        "max": {
+          "x": 0.25,
+          "y": 0.625,
+          "z": 0.25
+        }
+      },
+      "footprint": {
+        "width": 1,
         "depth": 1
       },
       "blocksNavigation": true,
@@ -1863,6 +2035,49 @@
       "footprint": {
         "width": 1,
         "depth": 1
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "furniture.table",
+      "version": 1,
+      "category": "furniture",
+      "source": {
+        "path": "assets/source/props/furniture.table.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/furniture.table.glb",
+        "sizeBytes": 18680,
+        "triangles": 376
+      },
+      "dimensionsVoxels": {
+        "x": 20,
+        "y": 12,
+        "z": 20
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.625,
+          "y": 0,
+          "z": -0.625
+        },
+        "max": {
+          "x": 0.625,
+          "y": 0.75,
+          "z": 0.625
+        }
+      },
+      "footprint": {
+        "width": 3,
+        "depth": 3
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -3744,7 +3959,7 @@
     },
     {
       "assetId": "water.pond.small",
-      "version": 2,
+      "version": 3,
       "category": "water",
       "source": {
         "path": "assets/source/water/water.pond.small.asset.ts",
@@ -3752,7 +3967,7 @@
       },
       "runtime": {
         "path": "assets/runtime/water/water.pond.small.glb",
-        "sizeBytes": 116920,
+        "sizeBytes": 116956,
         "triangles": 2474
       },
       "dimensionsVoxels": {

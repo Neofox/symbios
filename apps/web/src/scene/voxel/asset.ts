@@ -33,8 +33,9 @@ export interface PartDef {
    * - cutaway: "roof" | "upper" (hidden when the camera looks inside)
    * - variant: { growthStage?: GrowthStage; fill?: "full" | "partial" | "empty" }
    * - light: { color: hex, intensity, distance } (point light at the joint, night only)
+   * - float: true (the part rides on its entity's water body surface, e.g. lily pads)
    */
-  hints?: Record<string, unknown>;
+  hints?: { float?: true; [hint: string]: unknown };
   children?: PartDef[];
 }
 

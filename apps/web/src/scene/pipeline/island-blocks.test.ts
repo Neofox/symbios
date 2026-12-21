@@ -667,16 +667,16 @@ describe("island authoring", () => {
     }
   });
 
-  it("requires solid workshop objects and nonblocking held models", () => {
+  it("requires solid stations, workshop object models and nonblocking held models", () => {
     const check = (id: string, remove = false) => {
       const assets = assetManifest.assets.flatMap(a =>
         a.assetId !== id ? [a] : remove ? [] : [{ ...a, blocksNavigation: !a.blocksNavigation }]);
       return () => validateTerrainAssets(t, manifest, { ...assetManifest, assets });
     };
-    for (const id of ["station.still", "furniture.hanging", "item.tool.knife"]) {
-      expect(check(id, true)).toThrow(id);
-      expect(check(id)).toThrow(id);
-    }
+    for (const id of ["station.still", "furniture.hanging", "item.tool.knife"]) expect(check(id, true)).toThrow(id);
+    for (const id of ["station.still", "item.tool.knife"]) expect(check(id)).toThrow(id);
+    // Other placed objects follow their asset: a walk-through door or ladder is valid.
+    expect(check("furniture.hanging")).not.toThrow();
     const objects = manifest.workshop.objects.map(o =>
       o.assetId === "furniture.window" ? { ...o, assetId: "flora.oak_tree.large" } : o);
     expect(() => validateTerrainAssets(t, { ...manifest, workshop: { ...manifest.workshop, objects } }, assetManifest))
