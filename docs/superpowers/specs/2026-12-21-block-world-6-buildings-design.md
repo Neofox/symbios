@@ -18,6 +18,7 @@ The world phases are closed. Before the creature phase starts, the creature need
 7. Performance is measured on this machine and labelled so. The M2 host checks it later, at low priority.
 8. **A ladder is a place to stand.** The creature can stop at any height on a ladder and act from there: place the next ladder above itself, dig, build or repair a roof.
 9. **Placed objects can be picked up.** A new `pick_up` action returns a placed object to the creature's inventory: bed, table, lantern, stool, window, door, station or ladder. That frees the cells under it for digging, so no part of the home is protected in practice.
+10. **No legacy assets (21 December, while planning).** The cabin model and the six converted prop models (ruin wall, watchtower ruin, ruined arch, stone altar, boulder, sea stack) are deleted, not kept. Nothing needs them; they were decoration.
 
 ## Goals
 
@@ -174,8 +175,17 @@ The code contradicts five lines above. These are my calls unless Jérôme overri
   - **Entity IDs:**
     - The opening objects take `ent_000032` upward, in a fixed order, so the first placement is still `ent_000002`.
     - `pick_up` of an entity whose ID is above the allocation counter moves the counter past that ID, so no ID is issued twice in a world.
-  - **Geology:** the converted props stay in the build until geology has run, then they are dropped. Geology outside the template cells is therefore unchanged.
-  - **Catalog:** the converted props' assets and `structure.cabin.small` stay in the catalog. The props are build-time keys, and the World Lab hydrology `cover` case uses the cabin. No island instance of either ships.
+  - **Deleted with their uses (Jérôme's decision 10):**
+    - the cabin asset and the six converted prop assets;
+    - their manifest scenery entries: the `scenery.boulder` kind goes, and the others leave the landmark and decor lists;
+    - the viewer's per-asset roof cutaway, which only the cabin used;
+    - the decorative shelter entity in the World Lab hydrology `cover` case.
+
+    The `structure` entity kind stays as a contract category.
+  - **Placement and geology without the old props:**
+    - The terrain source keeps computing the old positions and footprints, with each footprint held in its template module, and emits stamps instead of props. The forest, founders and plants therefore do not move.
+    - `tools/island-sync.ts` writes one `geology.protected` box per rock stamp, from bedrock to the stamp's top. Geology leaves those columns as it does under today's props.
+    - The ruins and the cottage have building-material tops, which geology already skips.
   - **Ladder recipe:** a hand recipe, 2 planks and 1 rope for 4 ladders. A creature needs ladders before it has a workbench.
   - **Lily pads:** the pond asset's change lands with the other asset changes, before the island bundle is frozen.
   - **Doorway width:** 2 blocks, the creature's footprint, so the creature does not clip the frame. The spec's minimum was 1 block.

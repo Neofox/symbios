@@ -86,9 +86,16 @@
 
   A Go helper builds them with the kernel's own placement shape.
 - **Build pipeline:**
-  1. `convertIsland(terrain, manifest, seed, stamps)` stamps template cells after the columns phase and before the water phases.
-  2. `applyGeology` runs with the converted props still present.
-  3. `dropConverted(world, convertedAssetIds)` removes those props and recomputes the fingerprints with `worldFingerprint`.
+  1. `island.terrain.ts` keeps every clearance and `taken` registration of the old ruins, boulders and sea stacks, and emits a `Stamp` for each in place of the prop. Each template module holds its old asset's footprint.
+  2. `convertIsland(terrain, manifest, seed, stamps)` stamps template cells after the columns phase and before the water phases.
+  3. `tools/island-sync.ts` writes one `manifest.geology.protected` box per boulder and sea stack stamp, spanning bedrock to the stamp's top. `applyGeology` then leaves those columns alone, as the old props did.
+- **Deleted (Jérôme, 21 December):**
+  - `structure.cabin.small` and `prop.{ruin_wall,watchtower_ruin,ruined_arch,stone_altar,boulder,sea_stack}`: sources, GLBs and catalog entries;
+  - their manifest scenery entries (the `scenery.boulder` kind goes);
+  - the viewer's per-asset cutaway (`hints.cutaway`, `setCutaway`, `blocksCottage`, `interior`);
+  - the `cover` case's shelter entity.
+
+  The `structure` entity kind stays.
 - **Order around the look:** Jérôme sees the cottage (Task 13) before the workshop re-scout and the long gates. His approval freezes the bundle.
 - **Templates:**
   - The ruins use `cut_stone`, `stone_wall` and `cobble`. The rocks use `stone`.
@@ -334,8 +341,7 @@
   export function ruinedArch(seed: number): BlockTemplate; export function stoneAltar(seed: number): BlockTemplate;
   export function boulder(seed: number): BlockTemplate;    export function seaStack(seed: number): BlockTemplate;
   ```
-  - Each template's footprint equals its prop's catalog footprint.
-  - Its height is `ceil(bounds max Y / 0.5)`. The sea stack's height is measured from the seabed.
+  - Each template module holds its old asset's footprint and height as constants, copied from today's catalog, because Task 8 deletes those assets. The footprint equals the catalog footprint; the height is `ceil(bounds max Y / 0.5)`, with the sea stack's measured from the seabed.
   - `foundation` fills each stamped column down to the terrain surface, so nothing floats.
 
 - [ ] **Step 1: Write the failing tests** (gate 1, for ruins and rocks):
@@ -383,14 +389,24 @@
 
 **Files:**
 - Create:
-  - `apps/web/src/scene/pipeline/island-stamps.ts`: `islandStamps(props, plan)` returns the cottage stamp at the cabin anchor and one stamp per converted prop (`prop.ruin_wall`, `prop.watchtower_ruin`, `prop.ruined_arch`, `prop.stone_altar`, `prop.boulder`, `prop.sea_stack`), plus the converted asset set.
+  - `apps/web/src/scene/pipeline/island-stamps.ts`: `islandStamps(terrain: TerrainData): Stamp[]` returns the cottage stamp at the cabin anchor and the ruin, boulder and sea stack stamps that the terrain source now emits.
   - `apps/web/src/scene/pipeline/stone-census.ts`: prints stone obtainable by material and distance band from the cottage door, before and after.
   - `cmd/islandobjects/main.go`: reads the manifest, the catalog and `[{entityId, itemType, cell, rotation}]` as JSON lines, and prints `Bundle.PlacedObject` entities.
   - `docs/superpowers/evidence/2026-12-21-plan6/_confine/confine_test.go`: an overlay test, like `_close-w4`.
-- Keep: `structure.cabin.small` and the six converted prop assets stay in the catalog. They are build-time keys, and the lab `cover` case uses the cabin.
+- Delete:
+  - `assets/source/structures/structure.cabin.small.asset.ts`, `assets/source/ruins/prop.{ruin_wall,watchtower_ruin,ruined_arch,stone_altar}.asset.ts`, `assets/source/props/prop.boulder.asset.ts`, `assets/source/coast/prop.sea_stack.asset.ts`, with their GLBs and catalog entries;
+  - their manifest scenery entries;
+  - the `ent_shelter` entity in `cmd/worldlab/experiments.go` (`cover` case).
+
+  Update `assets/README.md`, `assets/voxel-study-audit.md` and the invalid `WorldManifest` fixtures that copy the manifest.
 - Modify:
-  - `island-blocks.ts` (`convertIsland(…, stamps)`, `dropConverted`), `build-assets.ts` (pipeline order per the Fixed decisions);
-  - `tools/island-sync.ts`: drop the cabin and its `"anchor"` regex; place the opening objects through `cmd/islandobjects`; sorted IDs; a second run must be a no-op;
+  - `assets/source/terrain/island.terrain.ts`: `landmarks()` and `forest()` emit stamps for the six old kinds, keeping their clearance buckets and `taken` claims;
+  - `island-blocks.ts` (`convertIsland(…, stamps)`), `build-assets.ts` (pipeline order per the Fixed decisions);
+  - `tools/island-sync.ts`:
+    - drop the cabin and its `"anchor"` regex;
+    - write the rock stamps' `geology.protected` boxes;
+    - place the opening objects through `cmd/islandobjects`, in sorted ID order;
+    - a second run must be a no-op;
   - `worlds/island/manifest.json`: objects and items for the door, bed, table and lantern, then copy to the fixture;
   - `worlds/island/entities.json`.
 - Re-pin the tests the recon listed:
@@ -485,7 +501,7 @@ This is the W2.2 recipe from `.superpowers/sdd/2026-12-17-island-redesign/task-3
 - Create: `apps/web/src/scene/render/level-slice.ts`, `level-slice.test.ts`.
 - Modify:
   - `apps/web/src/scene/blocks/terrain-lod.ts`: a terrain-only material clone with `setSlice`. Shadows keep the roof.
-  - `render/island-scene.ts`, `render/entities.ts` (floating parts), `render/follow-occlusion.test.ts` (the cabin cases become cottage slice cases), `dev/main.ts` (the `c` toggle drives the slice).
+  - `render/island-scene.ts`, `render/entities.ts` (floating parts; delete the per-asset cutaway), `render/follow-occlusion.test.ts` (the cabin cases become cottage slice cases), `dev/main.ts` (the `c` toggle drives the slice).
 
 **Interfaces:**
 - Produces:
