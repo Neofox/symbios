@@ -88,7 +88,7 @@
 - **Build pipeline:**
   1. `island.terrain.ts` keeps every clearance and `taken` registration of the old ruins, boulders and sea stacks, and emits a `Stamp` for each in place of the prop. Each template module holds its old asset's footprint.
   2. `convertIsland(terrain, manifest, seed, stamps)` stamps template cells after the columns phase and before the water phases.
-  3. `tools/island-sync.ts` writes one `manifest.geology.protected` box per boulder and sea stack stamp, spanning bedrock to the stamp's top. `applyGeology` then leaves those columns alone, as the old props did.
+  3. `tools/island-sync.ts` writes one `manifest.geology.protected` box per converted-prop stamp (ruins, boulders and sea stacks), spanning bedrock to the stamp's top. `applyGeology` then leaves those columns alone, as the old props did. *(Amended 21 December during Task 8: the old ruin props protected their whole footprints too, and 112 ruin footprint columns hold no template cell. The stamper also leaves out any template cell that would cover the open face of ground outside its box, so vein exposure outside the boxes is unchanged.)*
 - **Deleted (Jérôme, 21 December):**
   - `structure.cabin.small` and `prop.{ruin_wall,watchtower_ruin,ruined_arch,stone_altar,boulder,sea_stack}`: sources, GLBs and catalog entries;
   - their manifest scenery entries (the `scenery.boulder` kind goes);
@@ -404,7 +404,7 @@
   - `island-blocks.ts` (`convertIsland(…, stamps)`), `build-assets.ts` (pipeline order per the Fixed decisions);
   - `tools/island-sync.ts`:
     - drop the cabin and its `"anchor"` regex;
-    - write the rock stamps' `geology.protected` boxes;
+    - write every converted-prop stamp's `geology.protected` box (amended in Task 8);
     - place the opening objects through `cmd/islandobjects`, in sorted ID order;
     - a second run must be a no-op;
   - `worlds/island/manifest.json`: objects and items for the door, bed, table and lantern, then copy to the fixture;

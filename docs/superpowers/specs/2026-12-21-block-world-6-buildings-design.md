@@ -184,7 +184,7 @@ The code contradicts five lines above. These are my calls unless Jérôme overri
     The `structure` entity kind stays as a contract category.
   - **Placement and geology without the old props:**
     - The terrain source keeps computing the old positions and footprints, with each footprint held in its template module, and emits stamps instead of props. The forest, founders and plants therefore do not move.
-    - `tools/island-sync.ts` writes one `geology.protected` box per rock stamp, from bedrock to the stamp's top. Geology leaves those columns as it does under today's props.
+    - `tools/island-sync.ts` writes one `geology.protected` box per converted-prop stamp (ruins, boulders and sea stacks), from bedrock to the stamp's top. Geology leaves those columns as it does under today's props. *(Amended 21 December while building: the ruins need the box too, and a stamp leaves out any cell that would cover the open face of ground outside its box, so ore veins elsewhere stay where they were.)*
     - The ruins and the cottage have building-material tops, which geology already skips.
   - **Ladder recipe:** a hand recipe, 2 planks and 1 rope for 4 ladders. A creature needs ladders before it has a workbench.
   - **Lily pads:** the pond asset's change lands with the other asset changes, before the island bundle is frozen.
