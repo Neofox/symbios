@@ -2,9 +2,10 @@
 // cottage, ladder line and trees.
 import { parse, type BlockWorld, type Entity } from "@symbios/contracts";
 import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
-import { type Material, Mesh, ShaderLib, Vector3, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
-import { describe, expect, it } from "vitest";
+import { Box3, type Material, Mesh, type Object3D, Raycaster, ShaderLib, Vector3, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import islandSeed from "../../../../../worlds/island/entities.json" with { type: "json" };
 import { COTTAGE, cottage } from "../../../../../assets/source/terrain/templates/cottage.ts";
@@ -12,6 +13,10 @@ import { compileLooks } from "../blocks/mesher.ts";
 import { Ground } from "../blocks/ground.ts";
 import { BlockStore } from "../blocks/store.ts";
 import { COTTAGE_AT, cottageFixture } from "../blocks/test-fixture.ts";
+import { PoseInterpolator } from "../stream/interpolation.ts";
+import { WorldStore } from "../stream/world-store.ts";
+import { AssetLibrary } from "./assets.ts";
+import { EntityRegistry } from "./entities.ts";
 import { inSlice, LevelSliceControl, levelSlice, orbitFeet } from "./level-slice.ts";
 import { voxelMaterial } from "./materials.ts";
 import { BlockTerrain } from "./terrain-lod.ts";
@@ -224,5 +229,147 @@ describe("level slice", () => {
     base.onBeforeCompile(plain, undefined as unknown as WebGLRenderer);
     expect(plain.fragmentShader).not.toMatch(/uSlice/);
     terrain.dispose();
+  });
+});
+
+describe("level slice on entities", () => {
+  const base = "https://fixture.invalid/";
+  const lib = new AssetLibrary(base);
+  beforeAll(async () => {
+    vi.stubGlobal("ProgressEvent", Event); // GLTFLoader reports fetch progress through this browser event.
+    vi.stubGlobal("fetch", async (request: Request | string) => {
+      const path = (typeof request === "string" ? request : request.url).slice(base.length);
+      return new Response(new Uint8Array(await readFile(new URL("../../../../../assets/runtime/" + path, import.meta.url))));
+    });
+    await lib.loadManifest();
+  });
+  afterAll(() => vi.unstubAllGlobals());
+
+  const seedDoor = seed.find((e) => e.assetId === "furniture.door")!;
+  const seedBed = seed.find((e) => e.assetId === "furniture.bed")!;
+  const seedCreature = seed.find((e) => e.kind === "creature")!;
+  /** A placed object of the seed moved to block `anchor` of the fixture, its transform at its footprint's centre. */
+  function placed(e: Entity, id: string, anchor: { x: number; y: number; z: number }, rotation: number): Entity {
+    const { width, depth } = e.construction!.footprint;
+    const [w, d] = rotation % 2 ? [depth, width] : [width, depth];
+    const position = { x: origin.x + (anchor.x + w / 2) * bm, y: origin.y + anchor.y * bm, z: origin.z + (anchor.z + d / 2) * bm };
+    return { ...structuredClone(e), id, transform: { position, yaw: (rotation * Math.PI) / 2 }, construction: { ...e.construction!, anchor, rotation } };
+  }
+  const doorway = t.objects[0]!;
+  const bedPlace = t.objects.find((o) => o.itemType === "furniture.bed")!;
+  /** The cottage's door, and the same door at the same height but 9 m from the slice's centre. */
+  const inner = placed(seedDoor, "ent_000101", { x: COTTAGE_AT.x + doorway.x, y: COTTAGE_AT.y + doorway.y, z: COTTAGE_AT.z + doorway.z }, doorway.rotation);
+  const outer = placed(seedDoor, "ent_000102", { x: 2, y: COTTAGE_AT.y + doorway.y, z: 28 }, doorway.rotation);
+  const bed = placed(seedBed, "ent_000103", { x: COTTAGE_AT.x + bedPlace.x, y: COTTAGE_AT.y + bedPlace.y, z: COTTAGE_AT.z + bedPlace.z }, bedPlace.rotation);
+  const feet = local(3, 1, 4);
+  const standing: Entity = { ...structuredClone(seedCreature), id: "ent_000104", transform: { position: { x: feet.x, y: feet.y, z: feet.z }, yaw: 0 } };
+  const bedTop = lib.definition("furniture.bed")?.boundsMeters.max.y ?? 0.625;
+  const lying: Entity = { ...structuredClone(seedCreature), id: "ent_000105", transform: { position: { ...bed.transform.position, y: bed.transform.position.y + bedTop }, yaw: 0 } };
+
+  async function scene() {
+    const store = new WorldStore();
+    for (const e of [inner, outer, bed, standing, lying]) store.entities.set(e.id, e);
+    const registry = new EntityRegistry(lib, f.store.volume);
+    registry.ground = f.ground;
+    const interp = new PoseInterpolator();
+    registry.sync(store, interp, 0, 0);
+    await Promise.all([inner, bed, standing].map((e) => lib.get(e.assetId)));
+    registry.sync(store, interp, 0, 0);
+    registry.group.updateMatrixWorld(true);
+    expect(registry.warnings).toEqual([]);
+    return registry;
+  }
+  const meshes = (root: Object3D) => {
+    const out: Mesh[] = [];
+    root.traverse((o) => {
+      if (o instanceof Mesh) out.push(o);
+    });
+    expect(out.length).toBeGreaterThan(0);
+    return out;
+  };
+  /** The materials each mesh draws with, as a snapshot. */
+  const drawn = (root: Object3D) => meshes(root).map((m) => m.material);
+  /** Whether a mesh's view material is cut by a slice: its program reads the slice uniform. */
+  const sliced = (m: Mesh) => {
+    const shader = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader } as unknown as WebGLProgramParametersWithUniforms;
+    (m.material as Material).onBeforeCompile(shader, undefined as unknown as WebGLRenderer);
+    return (shader.uniforms.uSlice as { value: { toArray(): number[] } } | undefined)?.value.toArray();
+  };
+
+  it("cuts a door that spans the plane inside the radius, and not the same door outside it, shadows whole", async () => {
+    const registry = await scene();
+    const s = levelSlice(f.ground, feet)!;
+    const door = registry.object(inner.id)!;
+    const far = registry.object(outer.id)!;
+    // The door spans the plane: its top is 0.8 m above it, its foot below it.
+    const box = new Box3().setFromObject(door);
+    expect(box.min.y).toBeLessThan(s.y);
+    expect(box.max.y).toBeGreaterThan(s.y + 0.5);
+    const before = { door: drawn(door), far: drawn(far) };
+
+    registry.setSlice(s);
+    for (const m of meshes(door)) {
+      expect(sliced(m), m.name).toEqual([s.x, s.y, s.z, s.radius]);
+      expect(m.castShadow).toBe(true);
+      expect(m.customDepthMaterial).toBeUndefined();
+    }
+    expect(drawn(far)).toEqual(before.far);
+    for (const m of meshes(far)) expect(sliced(m), m.name).toBeUndefined();
+    // Only the part above the plane goes: the fragment rule is the terrain's.
+    expect(inSlice(s, new Vector3(box.getCenter(new Vector3()).x, box.max.y - 0.1, box.max.z))).toBe(true);
+    expect(inSlice(s, new Vector3(box.getCenter(new Vector3()).x, s.y - 0.1, box.max.z))).toBe(false);
+
+    // A pick passes through the cut part, and still meets the part below the plane.
+    const across = (y: number) => new Raycaster(new Vector3(box.getCenter(new Vector3()).x, y, box.min.z - 2), new Vector3(0, 0, 1));
+    expect(registry.pick(across(s.y + 0.4))).toBeUndefined();
+    expect(registry.pick(across(s.y - 0.4))).toBe(inner.id);
+    registry.setSlice(undefined);
+    expect(registry.pick(across(s.y + 0.4))).toBe(inner.id);
+  });
+
+  it("never cuts a creature, standing at the slice's centre or lying on the bed", async () => {
+    const registry = await scene();
+    const s = levelSlice(f.ground, feet)!;
+    const up = registry.object(standing.id)!;
+    const abed = registry.object(lying.id)!;
+    // The standing creature's head reaches the plane by construction (2.06 m of body, 2 m of headroom).
+    expect(new Box3().setFromObject(up).max.y).toBeGreaterThan(s.y);
+    const before = { up: drawn(up), abed: drawn(abed), bed: drawn(registry.object(bed.id)!) };
+    registry.setSlice(s);
+    expect(drawn(up)).toEqual(before.up);
+    expect(drawn(abed)).toEqual(before.abed);
+    for (const m of [...meshes(up), ...meshes(abed)]) expect(sliced(m), m.name).toBeUndefined();
+    // The bed lies wholly below the plane, so it is not cut either.
+    expect(drawn(registry.object(bed.id)!)).toEqual(before.bed);
+    // A pick at the standing creature's head still finds it.
+    const head = new Box3().setFromObject(up);
+    const ray = new Raycaster(new Vector3(feet.x, head.max.y + 1, feet.z), new Vector3(0, -1, 0));
+    expect(registry.pick(ray)).toBe(standing.id);
+  });
+
+  it("restores every entity when the slice clears or the toggle clears it", async () => {
+    const registry = await scene();
+    const ids = [inner, outer, bed, standing, lying].map((e) => e.id);
+    const snapshot = () => ids.map((id) => drawn(registry.object(id)!));
+    const before = snapshot();
+    const s = levelSlice(f.ground, feet)!;
+    registry.setSlice(s);
+    expect(snapshot()).not.toEqual(before);
+    registry.setSlice(undefined);
+    expect(snapshot()).toEqual(before);
+
+    // Through the `c` toggle: auto slices inside, the toggle clears it, and forces it again.
+    const control = new LevelSliceControl();
+    registry.setSlice(control.update(f.ground, feet, feet));
+    expect(sliced(meshes(registry.object(inner.id)!)[0]!)).toBeDefined();
+    control.toggle();
+    registry.setSlice(control.update(f.ground, feet, feet));
+    expect(snapshot()).toEqual(before);
+    control.toggle();
+    registry.setSlice(control.update(f.ground, feet, feet));
+    expect(sliced(meshes(registry.object(inner.id)!)[0]!)).toEqual([s.x, s.y, s.z, s.radius]);
+    // The slice moving away from the door restores it as well.
+    registry.setSlice(levelSlice(f.ground, feetAt(3, 4, 3)) ?? { x: origin.x + 1, y: 0.5, z: origin.z + 1, radius: 6 });
+    expect(drawn(registry.object(inner.id)!)).toEqual(before[0]);
   });
 });

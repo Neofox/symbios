@@ -606,7 +606,9 @@ export class IslandScene {
     const t = this.rig.cur.target;
     const orbit = this.#orbitFeet.set(t[0], t[1], t[2]);
     const centre = followed ? followed.position : this.ground ? orbitFeet(this.ground, orbit, orbit) : orbit;
-    this.#terrain?.setSlice(this.levelSlice.update(this.ground, focus && centre, centre));
+    const slice = this.levelSlice.update(this.ground, focus && centre, centre);
+    this.#terrain?.setSlice(slice);
+    this.entities.setSlice(slice);
     this.water?.sky.position.copy(cam.position);
     this.#processTerrain();
     this.#terrain?.update(cam, this.renderer.domElement.height);

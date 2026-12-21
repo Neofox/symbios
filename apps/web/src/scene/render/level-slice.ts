@@ -1,3 +1,4 @@
+import { type Material, Vector4 } from "three";
 import type { Ground } from "../blocks/ground.ts";
 
 /**
@@ -10,8 +11,9 @@ import type { Ground } from "../blocks/ground.ts";
  * ±x and ±z. Under a one-block eave, or on a ladder against an outer wall, the outward column is open, so
  * the roof stays drawn while the creature repairs it from outside.
  *
- * The cut is cosmetic and drawn only: the terrain's view material discards it (terrain-lod.ts), the shadow
- * pass keeps the roof, and a pick passes through what is not drawn (`drawnHit`).
+ * The cut is cosmetic and drawn only: the view materials of the terrain (terrain-lod.ts) and of the
+ * entities that reach above the cut (entities.ts, never a creature) discard it, the shadow pass keeps it
+ * all, and a pick passes through what is not drawn (`drawnHit`).
  */
 export interface LevelSlice {
   /** Centre of the cut, world metres: the target's feet. */
@@ -86,6 +88,47 @@ export function inSlice(s: LevelSlice, point: Point): boolean {
 /** The nearest of `hits` (nearest first) that the slice leaves drawn: a pick passes through the cut. */
 export function drawnHit<H extends { readonly point: Point }>(hits: readonly H[], s: LevelSlice | undefined): H | undefined {
   return s === undefined ? hits[0] : hits.find((h) => !inSlice(s, h.point));
+}
+
+/** The slice as a shader reads it: x, y, z and radius, with radius 0 for none. Shared by every program it cuts. */
+export interface SliceUniform {
+  readonly value: Vector4;
+}
+
+export function sliceUniform(): SliceUniform {
+  return { value: new Vector4(0, 0, 0, 0) };
+}
+
+/** Writes `s` (or no slice) into the uniform: compiles nothing. */
+export function writeSlice(u: SliceUniform, s: LevelSlice | undefined): void {
+  if (s === undefined) u.value.set(0, 0, 0, 0);
+  else u.value.set(s.x, s.y, s.z, s.radius);
+}
+
+/**
+ * A copy of `base` that the slice in `u` cuts: `base`'s own shader, then a discard of every fragment
+ * `inSlice` cuts. Only the view pass runs it: the shadow pass draws three's depth material, so what is cut
+ * still casts its shadow.
+ */
+export function slicedMaterial<M extends Material>(base: M, u: SliceUniform): M {
+  const m = base.clone() as M;
+  m.name = `${base.name}_sliced`;
+  m.customProgramCacheKey = () => `${base.customProgramCacheKey()}_slice`;
+  m.onBeforeCompile = (shader, renderer) => {
+    base.onBeforeCompile(shader, renderer);
+    shader.uniforms.uSlice = u;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vSliceWorld;")
+      .replace("#include <project_vertex>", "#include <project_vertex>\nvSliceWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform vec4 uSlice;\nvarying vec3 vSliceWorld;")
+      .replace(
+        "#include <clipping_planes_fragment>",
+        `#include <clipping_planes_fragment>
+if (uSlice.w > 0.0 && vSliceWorld.y > uSlice.y + ${ON_CUT_METERS.toFixed(3)} && distance(vSliceWorld.xz, uSlice.xz) < uSlice.w) discard;`,
+      );
+  };
+  return m;
 }
 
 /**

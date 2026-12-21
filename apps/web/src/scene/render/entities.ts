@@ -6,6 +6,7 @@ import type { Ground } from "../blocks/ground.ts";
 import { AssetLibrary, type AssetTemplate } from "./assets.ts";
 import { approachCoverage, canopyMaterial, type FollowSightline, isCanopy } from "./follow-occlusion.ts";
 import { addAuthoredLight, setLampStrength } from "./lamplight.ts";
+import { inSlice, ON_CUT_METERS, slicedMaterial, sliceUniform, writeSlice, type LevelSlice } from "./level-slice.ts";
 import { CreatureController } from "./creature.ts";
 import { wrapAngle } from "../stream/interpolation.ts";
 
@@ -52,6 +53,8 @@ interface Visual {
   plantParts?: { node: Object3D; roll: number; height: number }[];
   /** Held item slug and its visual, parented to the right paw. */
   held: { slug: string; obj: Object3D | undefined } | undefined;
+  /** While the level slice cuts this visual: each of its meshes and the material it drew with before. */
+  cut: Map<Mesh, Material | Material[]> | undefined;
 }
 
 /** Paw position in the arm_r joint frame (metres): just in front of the paw. */
@@ -81,6 +84,12 @@ export class EntityRegistry {
   readonly #conditions = new Map<string, number>();
   shadowRevision = 0;
   readonly #surface = new Vector3();
+  /** The level slice (level-slice.ts) as the sliced materials read it. */
+  readonly #sliceUniform = sliceUniform();
+  #slice: LevelSlice | undefined;
+  /** Each view material a cut visual drew with, and its sliced copy. */
+  readonly #slicedMaterials = new Map<Material, Material>();
+  readonly #box = new Box3();
   readonly warnings: string[] = [];
 
   constructor(lib: AssetLibrary, volume: BlockVolumeSpec) {
@@ -123,9 +132,68 @@ export class EntityRegistry {
     for (const hit of ray.intersectObject(this.group, true)) {
       if (hit.distance > maxDistance) break;
       const id = visibleEntityId(hit.object);
-      if (id !== undefined) return { id, distance: hit.distance };
+      if (id === undefined) continue;
+      // A pick passes through the part of a cut visual that the slice does not draw.
+      if (this.#slice !== undefined && this.#visuals.get(id)?.cut !== undefined && inSlice(this.#slice, hit.point)) continue;
+      return { id, distance: hit.distance };
     }
     return undefined;
+  }
+
+  /** The level slice the entities are cut by, if any. */
+  get slice(): LevelSlice | undefined {
+    return this.#slice;
+  }
+
+  /**
+   * Cuts the entities as the terrain is cut (level-slice.ts): a visual with a part above the slice's level
+   * within its radius draws its meshes with sliced copies of their materials, so a door spanning the plane
+   * shows only its lower part. It draws its own materials again once the slice clears or leaves it. A
+   * creature is never cut, followed or not: its head is at the plane by construction. The shadow pass
+   * draws every entity whole.
+   */
+  setSlice(s: LevelSlice | undefined): void {
+    this.#slice = s;
+    writeSlice(this.#sliceUniform, s);
+    for (const v of this.#visuals.values()) this.#applySlice(v);
+  }
+
+  #applySlice(v: Visual): void {
+    const cut = this.#slice !== undefined && this.#reaches(v, this.#slice);
+    if (cut === (v.cut !== undefined)) return;
+    if (!cut) {
+      for (const [mesh, material] of v.cut!) mesh.material = material;
+      v.cut = undefined;
+      return;
+    }
+    const was = new Map<Mesh, Material | Material[]>();
+    v.model!.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      const m = o.material as Material | Material[];
+      was.set(o, m);
+      o.material = Array.isArray(m) ? m.map((x) => this.#sliced(x)) : this.#sliced(m);
+    });
+    v.cut = was;
+  }
+
+  /** Whether a part of the visual's model stands above the slice's level within its radius. */
+  #reaches(v: Visual, s: LevelSlice): boolean {
+    if (v.model === undefined || v.creature !== undefined || v.entity.kind === "creature") return false;
+    v.root.updateWorldMatrix(true, true);
+    const b = this.#box.setFromObject(v.model);
+    if (b.isEmpty() || b.max.y <= s.y + ON_CUT_METERS) return false;
+    const dx = Math.max(b.min.x - s.x, 0, s.x - b.max.x);
+    const dz = Math.max(b.min.z - s.z, 0, s.z - b.max.z);
+    return Math.hypot(dx, dz) < s.radius;
+  }
+
+  #sliced(m: Material): Material {
+    let copy = this.#slicedMaterials.get(m);
+    if (copy === undefined) {
+      copy = slicedMaterial(m, this.#sliceUniform);
+      this.#slicedMaterials.set(m, copy);
+    }
+    return copy;
   }
 
   creature(id: string): CreatureController | undefined {
@@ -150,6 +218,9 @@ export class EntityRegistry {
       if (v.canopy) {
         const mat = v.canopy.material;
         mat.opacity = approachCoverage(mat.opacity, !!sightline && state.blocksCanopy, dt);
+        // A canopy the level slice cuts draws with its sliced copy.
+        const copy = this.#slicedMaterials.get(mat);
+        if (copy !== undefined) copy.opacity = mat.opacity;
       }
     }
   }
@@ -188,7 +259,7 @@ export class EntityRegistry {
     const root = new Group();
     root.name = `entity_${e.id}`;
     root.userData.entityId = e.id;
-    const v: Visual = { id: e.id, entity: e, pose: undefined, lampStrength: 0, root, model: undefined, creature: undefined, variantKey: "", variants: [], floats: [], lights: [], placementWarned: false, held: undefined };
+    const v: Visual = { id: e.id, entity: e, pose: undefined, lampStrength: 0, root, model: undefined, creature: undefined, variantKey: "", variants: [], floats: [], lights: [], placementWarned: false, held: undefined, cut: undefined };
     this.#visuals.set(e.id, v);
     this.group.add(root);
     void this.#lib.get(e.assetId).then((t) => this.#attach(v, t));
@@ -223,6 +294,7 @@ export class EntityRegistry {
     if (t.def?.category === "creature" || t.clips.length) v.creature = new CreatureController(model, t.clips);
     this.#applyAppearance(v);
     if (v.creature) this.#applyHeld(v);
+    this.#applySlice(v);
   }
 
   #place(v: Visual, e: Entity): void {
@@ -369,7 +441,11 @@ export class EntityRegistry {
   #remove(v: Visual): void {
     this.group.remove(v.root);
     if (v.model) this.shadowRevision++;
-    v.canopy?.material.dispose();
+    if (v.canopy) {
+      v.canopy.material.dispose();
+      this.#slicedMaterials.get(v.canopy.material)?.dispose();
+      this.#slicedMaterials.delete(v.canopy.material);
+    }
     v.creature?.mixer.stopAllAction();
     this.#visuals.delete(v.id);
   }
