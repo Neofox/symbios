@@ -27,7 +27,12 @@ export interface TemplateObject {
   rotation: Rotation;
 }
 
-/** Cells in (y, z, x) order. `size` bounds them: w across x, h up y, d along z. */
+/**
+ * Cells in (y, z, x) order. `size` is the footprint a stamp anchors and turns, w across x and d along z,
+ * and the height h up y. It bounds the cells, except a roof's overhang, which may reach one block past
+ * the footprint on each side (the cottage's eaves, at x −1 and w, z −1 and d); a stamp turns those about
+ * the footprint's centre like any other cell.
+ */
 export interface BlockTemplate {
   id: string;
   size: { w: number; h: number; d: number };
