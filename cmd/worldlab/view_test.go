@@ -501,12 +501,12 @@ func TestW3FieldSocketLocalOrigin(t *testing.T) {
 func TestW3FieldSocketInstalledNatural(t *testing.T) {
 	t.Setenv("SYMBIOS_DATABASE_URL", "unusable")
 	server, start := fieldServer(t, "island", "")
-	if start.Experiment != (contracts.LabExperiment{CaseID: "island", Arm: "single"}) || start.Blocks.Fingerprint != "98ad73bf18b58032" {
+	if start.Experiment != (contracts.LabExperiment{CaseID: "island", Arm: "single"}) || start.Blocks.Fingerprint != "066625d21cbeeda4" {
 		t.Fatal("wrong installed lab start", start.Experiment, start.Blocks.Fingerprint)
 	}
 	a := openFields(t, server, start)
 	f, s, _ := a.batch(0)
-	if f.Probe.LabProbeReading == nil || f.Probe.LabProbeReading.Sample.Support != start.DefaultSupport || len(s.Entities) != 5 {
+	if f.Probe.LabProbeReading == nil || f.Probe.LabProbeReading.Sample.Support != start.DefaultSupport || len(s.Entities) != 11 {
 		t.Fatal("missing installed probe or seed entities", start.DefaultSupport, len(s.Entities))
 	}
 	for _, e := range s.Entities {

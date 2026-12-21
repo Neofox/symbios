@@ -254,7 +254,6 @@ func experimentFor(name, arm string) (data runtime.WorldData, in runtime.LabInpu
 		storm(3000, 147000, 20)
 	case "cover", "heat":
 		if name == "cover" {
-			l.entities = append(l.entities, contracts.Entity{Kind: contracts.EntityKindStructure, ID: "ent_shelter", AssetID: "structure.cabin.small", Transform: contracts.Transform{Position: l.feet(24, 5, 24)}})
 			dig(1, 15, 4, 7)
 			build(21, 16, 6, 7, "block.plank")
 			storm(6000, 36000, 36)

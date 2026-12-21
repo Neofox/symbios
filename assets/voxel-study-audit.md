@@ -20,6 +20,8 @@ The [gallery comparison](captures/model-gallery/comparison.jpg) pairs the models
 
 The six over-budget prop palettes, counted before baked shading, are `prop.beehive_tree` (12), `prop.cave_mouth` (13), `prop.ore_vein` (13), `prop.sea_stack` (15), `prop.shipwreck` (14) and `prop.watchtower_ruin` (12). The sprout uses 15 roles across its body, clothing and features. The composite cottage uses 36 across its exterior, furniture and lights.
 
+Plan 6 (December 2026) changed three findings above. It deleted `prop.sea_stack`, `prop.watchtower_ruin` and the composite cottage (`structure.cabin.small`): the sea stacks and the tower are block templates now, and the cottage is a template of ordinary blocks whose door, windows, bed, table and lantern are separate placed objects. Four over-budget prop palettes remain.
+
 ## Rendering and terrain
 
 - **Surface scale.** The island separates detailed furniture and characters from half-metre landscape steps. Turf has broad colour blocks. Furrows and stairs retain quarter-metre treads. The grass lip is two fine voxels high. Stone courses vary and some surfaces retain hashed flecks. The brief specifies a one-voxel grass lip, three-voxel stone bands and flat block tops. The existing distance LOD also serves a different purpose from the tuning note's optional one-metre terrain comparison.

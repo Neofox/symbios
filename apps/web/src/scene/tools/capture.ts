@@ -63,12 +63,12 @@ const SHOTS: Shot[] = [
   { name: "day-home", query: "stream=day&seek=118&view=home&hud=0", settleMs: 6000 },
   // The eat perform runs 87.8–92.4 s into the day stream, facing the camera.
   { name: "day-creature-closeup", query: "stream=day&seek=86&view=creature&hud=0", settleMs: 3500, shotFirst: true },
-  { name: "dawn-cabin-cutaway", query: "stream=day&seek=20&view=cabin&hud=0", settleMs: 6000, act: "cutaway" },
-  { name: "day-cabin", query: "stream=day&seek=200&view=cabin&hud=0", settleMs: 6000 },
+  { name: "dawn-cottage", query: "stream=day&seek=20&view=cottage&hud=0", settleMs: 6000 },
+  { name: "day-cottage", query: "stream=day&seek=200&view=cottage&hud=0", settleMs: 6000 },
   { name: "day-garden", query: "stream=day&seek=60&view=garden&hud=0", settleMs: 6000 },
   { name: "dusk-pond", query: "stream=day&seek=395&view=pond&hud=0", settleMs: 7000 },
   { name: "night-island", query: "stream=day&seek=470&hud=0", settleMs: 7000 },
-  { name: "night-cabin", query: "stream=day&seek=560&view=cabin&hud=0", settleMs: 7000 },
+  { name: "night-cottage", query: "stream=day&seek=560&view=cottage&hud=0", settleMs: 7000 },
   { name: "map-ortho", query: "stream=day&seek=118&view=map&hud=0", settleMs: 6000 },
   // Points of interest on the 256 m island.
   { name: "day-stones", query: "stream=day&seek=118&view=stones&hud=0", settleMs: 6000 },

@@ -35,7 +35,7 @@ Without `stream`, the page observes `wld_island` over the same-origin WebSocket 
 | `stream` | `lab` | Isolated Go experiment with the lab dev server |
 | `stream` | absent (live), `day`, `island-walk`, `revision-gap`, `epoch-change`, `dig-a-hole`, `build-a-wall`, `breach-the-lake` | Live runtime, synthetic day, or a contract fixture from `@symbios/contracts/fixtures`. `dig-a-hole` and `build-a-wall` replay four recorded block edits near the `home` bookmark. `breach-the-lake` replays plan 5's lake breach from Go: the dig, the new fall and two level drops (watch it at `view=breach`, `rate=10`) |
 | `seek` | seconds | Start the day stream mid-day (server snapshot at that time) |
-| `view` | `island`, `home`, `creature`, `cabin`, `lake`, `spine`, `cove`, `birch`, `map`, `pond`, `bank`, `garden`, `glade`, `stones`, `falls`, `spring`, `quarry`, `tower`, `cave`, `headland`, `wreck`, `breach` | Camera bookmark (keys `1`–`9` are the first nine) |
+| `view` | `island`, `home`, `creature`, `cottage`, `lake`, `spine`, `cove`, `birch`, `map`, `pond`, `bank`, `garden`, `glade`, `stones`, `falls`, `spring`, `quarry`, `tower`, `cave`, `headland`, `wreck`, `breach` | Camera bookmark (keys `1`–`9` are the first nine) |
 | `rate` | number | Replay speed |
 | `quality` | `high`, `balanced`, `low` | DPR cap and shadow map size |
 | `dpr` | number | Fixed pixel ratio (benchmarks) |
@@ -119,7 +119,7 @@ For desktop and mobile Chrome checks use the [five-arm procedure](../../../../do
 ## Rules this code keeps
 
 - **No simulation in the renderer.** A held pose plays idle, never a walk. Gaze, blink, droop and sway are cosmetic. A visual never completes an action. The renderer's only randomness is blink timing.
-- **Construction anchors win.** Grid-placed entities are positioned from `construction.anchor`, `footprint` and `rotation`. When `transform` disagrees, the registry warns once. The island cabin's block anchor (232, 18, 272) places its centre at (−10, 1, 10.5) metres.
+- **Construction anchors win.** Grid-placed entities are positioned from `construction.anchor`, `footprint` and `rotation`. When `transform` disagrees, the registry warns once. The cottage bed's block anchor (237, 30, 278), a 2 × 3 footprint at a half turn, places its centre at (−9, 7, 11.75) metres.
 - **Determinism where it matters.** Assets, terrain and scatter are pure functions of their sources and seeds, and `assets:check` fails on drift.
 - **Missing art is visible.** The asset library supplies a translucent magenta box for missing models. The vegetation layer rejects a missing plant template because it needs the authored stage geometry.
 
@@ -148,7 +148,7 @@ The look pass (December 2026, `assets/captures/look-pass/`) calmed the ground an
 | `node src/scene/tools/terrain-map.ts [--step 4]` | ASCII map of the block export's exterior tops, materials and water |
 | `pnpm --filter @symbios/web exec node src/scene/tools/soak.ts http://127.0.0.1:5173/` | A 30-minute Chrome run at 1920 × 1080 on high quality. Prints a JSON record each minute with frame times, heap, GPU object counts, warnings and stream progress. |
 
-The stability run keeps one page and one stream driver open. It plays the ten-minute fixture at one-third speed and cycles through the island, creature, cabin, spine and map views once every five minutes. It samples retained JavaScript heap after a diagnostic garbage collection at startup and every ten minutes. The frame interval and CPU percentiles cover the most recent 1,800 frames. Frame and stall counts cover the full run.
+The stability run keeps one page and one stream driver open. It plays the ten-minute fixture at one-third speed and cycles through the island, creature, cottage, spine and map views once every five minutes. It samples retained JavaScript heap after a diagnostic garbage collection at startup and every ten minutes. The frame interval and CPU percentiles cover the most recent 1,800 frames. Frame and stall counts cover the full run.
 
 ### M2 Pro desktop check, 7 December 2026
 

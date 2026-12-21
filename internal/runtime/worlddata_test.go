@@ -97,7 +97,7 @@ func TestInstalledWorldRejectsInvalidInputs(t *testing.T) {
 		{"mismatched catalog version", "catalog", `"2.0.0"`, `"9.9.9"`},
 		{"incompatible protocol", "manifest", `"protocolVersion": "` + string(contracts.CurrentProtocolVersion) + `"`, `"protocolVersion": "9.9.9"`},
 		{"missing seed", "seed", "", ""},
-		{"unregistered seed asset", "seed", `"structure.cabin.small"`, `"structure.cabin.missing"`},
+		{"unregistered seed asset", "seed", `"furniture.bed"`, `"furniture.missing"`},
 		{"invalid seed envelope", "seed", `"entities"`, `"entites"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -56,10 +56,10 @@ func (jitter) Step(s *State, out *StepOutput) {
 	}
 	if s.Rand.IntN(10) == 0 {
 		id := s.NewEntityID()
-		_ = s.Insert(contracts.Entity{ID: id, Kind: contracts.EntityKindItem, AssetID: "prop.boulder",
+		_ = s.Insert(contracts.Entity{ID: id, Kind: contracts.EntityKindItem, AssetID: "prop.boulder_small",
 			Transform: contracts.Transform{Position: contracts.Vec3{X: float64(s.Rand.IntN(20)), Y: 1, Z: float64(s.Rand.IntN(20))}}})
 		out.Emit(EventDraft{SubjectIDs: []contracts.EntityID{id}, Payload: contracts.WorldEventPayload{EntityCreatedEvent: &contracts.EntityCreatedEvent{
-			EntityID: id, Kind: contracts.EntityKindItem, AssetID: "prop.boulder"}}})
+			EntityID: id, Kind: contracts.EntityKindItem, AssetID: "prop.boulder_small"}}})
 	}
 }
 

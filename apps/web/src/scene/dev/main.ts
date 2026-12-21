@@ -26,7 +26,7 @@ import { bindCameraInput } from "./input.ts";
  * World Lab experiment through the lab dev server. Other streams replay a recording with the runtime
  * stopped: the synthetic day stream or a contract fixture, with the committed block export as the
  * recording's block download. URL parameters (all optional):
- *   stream=lab|day|island-walk|revision-gap|epoch-change|dig-a-hole|build-a-wall|breach-the-lake   view=island|home|creature|cabin|pond|garden|breach
+ *   stream=lab|day|island-walk|revision-gap|epoch-change|dig-a-hole|build-a-wall|breach-the-lake   view=island|home|creature|cottage|pond|garden|breach
  *   seek=<sim seconds into the day stream>  rate=<replay speed>  quality=high|balanced|low
  *   dpr=<fixed pixel ratio>  hud=0  follow=1  cinematic=1  bench=<seconds>
  *   inspection=0 (Lab only, hide field markers and use normal lighting)

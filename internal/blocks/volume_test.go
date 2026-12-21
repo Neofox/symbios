@@ -37,7 +37,7 @@ func small(t *testing.T) *blocks.Volume {
 func TestIslandVolumeRoundTrip(t *testing.T) {
 	v, w := island(t)
 	got, err := v.Chunks(nil)
-	if fp := v.Fingerprint(); fp != "dbb9ea8d2ab9d722" {
+	if fp := v.Fingerprint(); fp != "c5ae96faeba5fc10" {
 		t.Fatalf("island terrain fingerprint = %s", fp)
 	}
 	if err != nil || !reflect.DeepEqual(got, w.Chunks) || !reflect.DeepEqual(v.Water(), w.Water) {

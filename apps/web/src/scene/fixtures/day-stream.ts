@@ -43,7 +43,7 @@ const CREATURE = "ent_000001";
 const BUSH = "ent_000010";
 const OAK = "ent_000011";
 const POND = "ent_000014";
-const CABIN = "ent_000020";
+const BED_ENTITY = "ent_000036";
 const CARROT = "ent_000031";
 const NEW_CARROT = "ent_000032";
 
@@ -66,29 +66,30 @@ interface Step {
   start?: (w: Script) => void;
 }
 
-// Key places (world metres). The cabin interior matches the cabin asset's
-// "bed" and "door" attachment points at rotation 2 (see assets/source/structures/cabin_small.asset.ts).
-// The yard around the cabin and the spawn pad is flat at 6.5 m.
-const BED: XYZ = [-10.9, 6.5, 11.7];
-const DOOR_IN: XYZ = [-10, 6.5, 8.7];
-const PORCH: XYZ = [-10, 6.5, 7.4];
+// Key places (world metres). The cottage (plan 6) stands on the yard with its door in the south
+// (−Z) wall, x −10.5 to −9.5 at z 8 to 8.5; its plank floor is half a block above the yard, at 7 m.
+// The creature sleeps on the floor beside the bed, at the cell the kernel's walk to the bed ends on.
+// The yard around the cottage and the spawn pad is flat at 6.5 m.
+const BED: XYZ = [-9.75, 7, 11.75];
 const YARD: XYZ = [-10.5, 6.5, 6.5];
 
-const OUT_OF_CABIN: XYZ[] = [BED, [-10.4, 6.5, 10.4], DOOR_IN, PORCH, YARD];
+// Down the aisle to the doorway, then out onto the yard: the floor's edge is z 8.
+const OUT_OF_COTTAGE: XYZ[] = [BED, [-9.75, 7, 8.25], [-10.25, 7, 8.25], [-10.25, 6.5, 7.998], YARD];
+const INTO_COTTAGE: XYZ[] = [YARD, [-10.25, 7, 8.002], [-9.75, 7, 8.25], BED];
 /** The kitchen garden's crown, where the carrot seed goes in. */
 const SEED_BED: XYZ = [5.25, 5.5, 10.25];
 
-// The legs between the cabin and the places below follow the kernel's walk planner on the W2.2
+// The legs between the cottage and the places below follow the kernel's walk planner on the W2.2
 // island (internal/world/walk_path.go), its turns merged where a straight line stays on one
 // height. The terraces east of the yard fall half a block a metre to the kitchen garden and the
 // pond.
 function script(): Step[] {
   return [
-    { action: "sleep", target: CABIN, perform: 36, face: Math.PI, done: (w) => w.wake() },
+    { action: "sleep", target: BED_ENTITY, perform: 36, face: Math.PI / 2, done: (w) => w.wake() },
     { action: "wait", perform: 4 },
     {
       // Down the terraces to the garden's south edge, below the carrot's crown.
-      path: [...OUT_OF_CABIN, [-1.998, 6, 6.75], [-0.998, 5.5, 6.75], [0.002, 5, 6.75], [1.002, 4.5, 6.75], [3.25, 4.5, 6.75], [3.25, 5, 7.002], [3.25, 5, 7.95]],
+      path: [...OUT_OF_COTTAGE, [-1.998, 6, 6.75], [-0.998, 5.5, 6.75], [0.002, 5, 6.75], [1.002, 4.5, 6.75], [3.25, 4.5, 6.75], [3.25, 5, 7.002], [3.25, 5, 7.95]],
       action: "water",
       target: CARROT,
       perform: 7,
@@ -163,11 +164,11 @@ function script(): Step[] {
       start: (w) => w.growStage(NEW_CARROT, "sprout"),
     },
     {
-      path: [[3.25, 4.5, 14.25], [0.998, 5, 13.25], [-0.002, 5.5, 13.25], [-1.002, 6, 13.25], [-1.75, 6, 6.75], [-2.002, 6.5, 6.75], YARD, PORCH, DOOR_IN, [-10.4, 6.5, 10.4], BED],
+      path: [[3.25, 4.5, 14.25], [0.998, 5, 13.25], [-0.002, 5.5, 13.25], [-1.002, 6, 13.25], [-1.75, 6, 6.75], [-2.002, 6.5, 6.75], ...INTO_COTTAGE],
       action: "sleep",
-      target: CABIN,
+      target: BED_ENTITY,
       perform: 600,
-      face: Math.PI,
+      face: Math.PI / 2,
       start: (w) => w.sleep(),
     },
   ];

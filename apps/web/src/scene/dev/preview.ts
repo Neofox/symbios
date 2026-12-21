@@ -5,7 +5,7 @@ import manifest from "../../../../../worlds/island/manifest.json" with { type: "
 // views (front-right and back-left). No build step and no manifest change, so
 // authors iterate on a source and look at it immediately.
 //
-//   /src/scene/dev/preview.html?assets=prop.standing_stone,prop.boulder
+//   /src/scene/dev/preview.html?assets=prop.standing_stone,prop.boulder_small
 //     &lod=1|2|4|all   level of detail to show (all: one row per level)
 //     &time=0.42       time of day (0.25 sunrise, 0.5 noon, 0.75 sunset, 0.95 night)
 //     &scale=0         hide the creature

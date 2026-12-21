@@ -183,6 +183,11 @@ func auditIslandUses(t *testing.T, m c.WorldManifest, opening c.BlockWorld) {
 				raw[x.ItemType] = true
 			}
 		}
+		// An opening object (the cottage's door, windows, bed, table and
+		// lantern) is a raw source of its item: pick_up returns it to the pack.
+		if e.PlacedItemType != nil && slices.ContainsFunc(m.Actions, func(a c.ActionDefinition) bool { return a.Kind == c.ActionKindPickUp }) {
+			raw[*e.PlacedItemType] = true
+		}
 		if e.WaterBodyID != nil && *e.WaterBodyID == "wb_pond" && slices.Contains(e.Affordances, c.ActionKindDrink) {
 			for _, w := range opening.Water {
 				if w.ID == *e.WaterBodyID && w.Kind == "pool" && w.VolumeLiters != nil && *w.VolumeLiters > 0 &&

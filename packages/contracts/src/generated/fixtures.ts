@@ -6355,6 +6355,474 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "y": 79,
             "z": 135
           }
+        },
+        {
+          "min": {
+            "x": 416,
+            "y": 0,
+            "z": 242
+          },
+          "max": {
+            "x": 419,
+            "y": 29,
+            "z": 243
+          }
+        },
+        {
+          "min": {
+            "x": 148,
+            "y": 0,
+            "z": 114
+          },
+          "max": {
+            "x": 157,
+            "y": 57,
+            "z": 123
+          }
+        },
+        {
+          "min": {
+            "x": 138,
+            "y": 0,
+            "z": 118
+          },
+          "max": {
+            "x": 139,
+            "y": 40,
+            "z": 123
+          }
+        },
+        {
+          "min": {
+            "x": 158,
+            "y": 0,
+            "z": 110
+          },
+          "max": {
+            "x": 159,
+            "y": 47,
+            "z": 115
+          }
+        },
+        {
+          "min": {
+            "x": 144,
+            "y": 0,
+            "z": 134
+          },
+          "max": {
+            "x": 149,
+            "y": 39,
+            "z": 135
+          }
+        },
+        {
+          "min": {
+            "x": 224,
+            "y": 0,
+            "z": 158
+          },
+          "max": {
+            "x": 229,
+            "y": 34,
+            "z": 159
+          }
+        },
+        {
+          "min": {
+            "x": 306,
+            "y": 0,
+            "z": 114
+          },
+          "max": {
+            "x": 307,
+            "y": 32,
+            "z": 119
+          }
+        },
+        {
+          "min": {
+            "x": 180,
+            "y": 0,
+            "z": 174
+          },
+          "max": {
+            "x": 185,
+            "y": 37,
+            "z": 175
+          }
+        },
+        {
+          "min": {
+            "x": 448,
+            "y": 0,
+            "z": 384
+          },
+          "max": {
+            "x": 451,
+            "y": 34,
+            "z": 395
+          }
+        },
+        {
+          "min": {
+            "x": 472,
+            "y": 0,
+            "z": 380
+          },
+          "max": {
+            "x": 477,
+            "y": 29,
+            "z": 385
+          }
+        },
+        {
+          "min": {
+            "x": 484,
+            "y": 0,
+            "z": 402
+          },
+          "max": {
+            "x": 489,
+            "y": 29,
+            "z": 407
+          }
+        },
+        {
+          "min": {
+            "x": 460,
+            "y": 0,
+            "z": 418
+          },
+          "max": {
+            "x": 465,
+            "y": 29,
+            "z": 423
+          }
+        },
+        {
+          "min": {
+            "x": 176,
+            "y": 0,
+            "z": 38
+          },
+          "max": {
+            "x": 177,
+            "y": 29,
+            "z": 39
+          }
+        },
+        {
+          "min": {
+            "x": 200,
+            "y": 0,
+            "z": 40
+          },
+          "max": {
+            "x": 201,
+            "y": 36,
+            "z": 41
+          }
+        },
+        {
+          "min": {
+            "x": 288,
+            "y": 0,
+            "z": 48
+          },
+          "max": {
+            "x": 289,
+            "y": 48,
+            "z": 49
+          }
+        },
+        {
+          "min": {
+            "x": 190,
+            "y": 0,
+            "z": 52
+          },
+          "max": {
+            "x": 191,
+            "y": 48,
+            "z": 53
+          }
+        },
+        {
+          "min": {
+            "x": 276,
+            "y": 0,
+            "z": 58
+          },
+          "max": {
+            "x": 277,
+            "y": 51,
+            "z": 59
+          }
+        },
+        {
+          "min": {
+            "x": 182,
+            "y": 0,
+            "z": 60
+          },
+          "max": {
+            "x": 183,
+            "y": 48,
+            "z": 61
+          }
+        },
+        {
+          "min": {
+            "x": 314,
+            "y": 0,
+            "z": 62
+          },
+          "max": {
+            "x": 315,
+            "y": 60,
+            "z": 63
+          }
+        },
+        {
+          "min": {
+            "x": 194,
+            "y": 0,
+            "z": 66
+          },
+          "max": {
+            "x": 195,
+            "y": 57,
+            "z": 67
+          }
+        },
+        {
+          "min": {
+            "x": 316,
+            "y": 0,
+            "z": 70
+          },
+          "max": {
+            "x": 317,
+            "y": 60,
+            "z": 71
+          }
+        },
+        {
+          "min": {
+            "x": 118,
+            "y": 0,
+            "z": 72
+          },
+          "max": {
+            "x": 119,
+            "y": 54,
+            "z": 73
+          }
+        },
+        {
+          "min": {
+            "x": 248,
+            "y": 0,
+            "z": 74
+          },
+          "max": {
+            "x": 249,
+            "y": 60,
+            "z": 75
+          }
+        },
+        {
+          "min": {
+            "x": 138,
+            "y": 0,
+            "z": 76
+          },
+          "max": {
+            "x": 139,
+            "y": 60,
+            "z": 77
+          }
+        },
+        {
+          "min": {
+            "x": 266,
+            "y": 0,
+            "z": 76
+          },
+          "max": {
+            "x": 267,
+            "y": 60,
+            "z": 77
+          }
+        },
+        {
+          "min": {
+            "x": 162,
+            "y": 0,
+            "z": 82
+          },
+          "max": {
+            "x": 163,
+            "y": 57,
+            "z": 83
+          }
+        },
+        {
+          "min": {
+            "x": 116,
+            "y": 0,
+            "z": 84
+          },
+          "max": {
+            "x": 117,
+            "y": 60,
+            "z": 85
+          }
+        },
+        {
+          "min": {
+            "x": 336,
+            "y": 0,
+            "z": 86
+          },
+          "max": {
+            "x": 337,
+            "y": 48,
+            "z": 87
+          }
+        },
+        {
+          "min": {
+            "x": 144,
+            "y": 0,
+            "z": 88
+          },
+          "max": {
+            "x": 145,
+            "y": 63,
+            "z": 89
+          }
+        },
+        {
+          "min": {
+            "x": 182,
+            "y": 0,
+            "z": 89
+          },
+          "max": {
+            "x": 183,
+            "y": 57,
+            "z": 90
+          }
+        },
+        {
+          "min": {
+            "x": 126,
+            "y": 0,
+            "z": 92
+          },
+          "max": {
+            "x": 127,
+            "y": 63,
+            "z": 93
+          }
+        },
+        {
+          "min": {
+            "x": 132,
+            "y": 0,
+            "z": 92
+          },
+          "max": {
+            "x": 133,
+            "y": 60,
+            "z": 93
+          }
+        },
+        {
+          "min": {
+            "x": 272,
+            "y": 0,
+            "z": 94
+          },
+          "max": {
+            "x": 273,
+            "y": 51,
+            "z": 95
+          }
+        },
+        {
+          "min": {
+            "x": 102,
+            "y": 0,
+            "z": 98
+          },
+          "max": {
+            "x": 103,
+            "y": 51,
+            "z": 99
+          }
+        },
+        {
+          "min": {
+            "x": 119,
+            "y": 0,
+            "z": 98
+          },
+          "max": {
+            "x": 120,
+            "y": 54,
+            "z": 99
+          }
+        },
+        {
+          "min": {
+            "x": 92,
+            "y": 0,
+            "z": 101
+          },
+          "max": {
+            "x": 93,
+            "y": 54,
+            "z": 102
+          }
+        },
+        {
+          "min": {
+            "x": 116,
+            "y": 0,
+            "z": 104
+          },
+          "max": {
+            "x": 117,
+            "y": 48,
+            "z": 105
+          }
+        },
+        {
+          "min": {
+            "x": 406,
+            "y": 0,
+            "z": 206
+          },
+          "max": {
+            "x": 407,
+            "y": 27,
+            "z": 207
+          }
+        },
+        {
+          "min": {
+            "x": 446,
+            "y": 0,
+            "z": 372
+          },
+          "max": {
+            "x": 447,
+            "y": 27,
+            "z": 373
+          }
         }
       ]
     },
@@ -11901,24 +12369,6 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         "species": "flora.apple"
       },
       {
-        "kind": "scenery.boulder",
-        "assetIds": [
-          "prop.boulder"
-        ],
-        "blocksWalking": true,
-        "blocksBuilding": true,
-        "support": "ground",
-        "clear": {
-          "durationMillis": 6000,
-          "yields": [
-            {
-              "itemType": "block.stone",
-              "quantity": 4
-            }
-          ]
-        }
-      },
-      {
         "kind": "scenery.boulder_small",
         "assetIds": [
           "prop.boulder_small"
@@ -12017,14 +12467,10 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "flora.giant_mushroom",
           "prop.standing_stone",
           "prop.standing_stone.fallen",
-          "prop.sea_stack",
           "prop.crystal_cluster",
-          "prop.ruin_wall",
-          "prop.watchtower_ruin",
           "prop.signpost",
           "prop.shipwreck",
           "prop.lantern_post",
-          "prop.stone_altar",
           "prop.cave_mouth",
           "prop.beehive_tree",
           "prop.crate_stack",
@@ -12039,8 +12485,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         "kind": "scenery.decor",
         "assetIds": [
           "prop.potting_bench",
-          "prop.flower_bank",
-          "prop.ruined_arch"
+          "prop.flower_bank"
         ],
         "blocksWalking": false,
         "blocksBuilding": true,
@@ -12655,12 +13100,39 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "edible": true
         },
         {
+          "itemType": "furniture.bed",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 2,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.door",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 2,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
           "itemType": "furniture.ladder",
           "nutrition": 0,
           "fuel": 0,
           "heat": 0,
           "hardness": 2,
           "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.lantern",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 0,
           "edible": false
         },
         {
@@ -12674,6 +13146,15 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         },
         {
           "itemType": "furniture.stool",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 2,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.table",
           "nutrition": 0,
           "fuel": 0,
           "heat": 0,
@@ -13461,6 +13942,42 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "inspect"
           ],
           "transmissionPermille": 500
+        },
+        {
+          "itemType": "furniture.door",
+          "assetId": "furniture.door",
+          "kind": "furniture",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "furniture.bed",
+          "assetId": "furniture.bed",
+          "kind": "furniture",
+          "affordances": [
+            "inspect",
+            "sleep",
+            "rest"
+          ]
+        },
+        {
+          "itemType": "furniture.table",
+          "assetId": "furniture.table",
+          "kind": "furniture",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "furniture.lantern",
+          "assetId": "furniture.lantern",
+          "kind": "prop",
+          "affordances": [
+            "inspect"
+          ],
+          "lightPermille": 300,
+          "lightRadiusMm": 3000
         },
         {
           "itemType": "material.torch",

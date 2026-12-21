@@ -274,9 +274,10 @@ func TestCheckpointMidStepAcrossLevel(t *testing.T) {
 
 func TestConstructionGoalUsesAuthoritativeAnchor(t *testing.T) {
 	s := islandState(t)
-	cabin := s.Entity("ent_000020")
-	cabin.Transform.Position.X = -999
-	target, r, why := s.walkTarget(&c.MoveToParams{TargetEntityID: &cabin.ID})
+	// The cottage's bed, reached through the door.
+	bed := s.Entity("ent_000036")
+	bed.Transform.Position.X = -999
+	target, r, why := s.walkTarget(&c.MoveToParams{TargetEntityID: &bed.ID})
 	if why != "" {
 		t.Fatal(why)
 	}

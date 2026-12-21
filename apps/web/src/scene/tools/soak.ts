@@ -35,7 +35,7 @@ try {
   const coldLoadMs = Math.round(performance.now() - loadStart);
   await page.evaluate(() => window.symbios!.scene.metrics.reset());
   const start = performance.now();
-  const bookmarks = ["1", "3", "4", "6", "9"]; // island, creature, cabin, spine, map
+  const bookmarks = ["1", "3", "4", "6", "9"]; // island, creature, cottage, spine, map
   console.log(JSON.stringify({ coldLoadMs, browser: browser.version(), url: url.href, started: new Date().toISOString() }));
   let lastFrame = -1;
   let lastTick = -1;

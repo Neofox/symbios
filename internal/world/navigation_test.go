@@ -71,25 +71,26 @@ func flatWorkshop(blocks contracts.BlockRules) contracts.WorkshopRules {
 func TestDynamicFootprintsFollowEntityChanges(t *testing.T) {
 	s := islandState(t)
 	before := blockNav(t, s)
-	cabin := s.Entity("ent_000020")
-	old, err := s.bundle.entityBox(*cabin)
+	// The cottage's bed: 2 blocks wide and 3 deep at a half turn.
+	bed := s.Entity("ent_000036")
+	old, err := s.bundle.entityBox(*bed)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if old.min != (Cell{232, 29, 272}) || old.max.X-old.min.X+1 != 8 || old.max.Z-old.min.Z+1 != 10 {
+	if old.min != (Cell{237, 30, 278}) || old.max.X-old.min.X+1 != 2 || old.max.Z-old.min.Z+1 != 3 {
 		t.Fatal(old)
 	}
-	cabin.Construction.Anchor.X += 40
-	cabin.Construction.Rotation = 1
-	moved, err := s.bundle.entityBox(*cabin)
+	bed.Construction.Anchor.X += 40
+	bed.Construction.Rotation = 1
+	moved, err := s.bundle.entityBox(*bed)
 	if err != nil {
 		t.Fatal(err)
 	}
 	after := blockNav(t, s)
-	if moved.min.X != old.min.X+40 || moved.max.X-moved.min.X+1 != 10 || !before.overlapsEntity(old) || after.overlapsEntity(old) || !after.overlapsEntity(moved) {
+	if moved.min.X != old.min.X+40 || moved.max.X-moved.min.X+1 != 3 || !before.overlapsEntity(old) || after.overlapsEntity(old) || !after.overlapsEntity(moved) {
 		t.Fatal("rotated occupancy did not move")
 	}
-	s.Remove(cabin.ID)
+	s.Remove(bed.ID)
 	decor := s.Entity("ent_000031")
 	box, err := s.bundle.entityBox(*decor)
 	if err != nil {
