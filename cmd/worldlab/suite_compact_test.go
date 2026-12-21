@@ -24,7 +24,6 @@ func TestW7CompactGroups(t *testing.T) {
 		{"vegetation/island/20261207-repeat/single", 2},
 		{"vegetation/island/20261219/single", 1},
 		{"vegetation/forest-island/20261208-repeat/single", 1},
-		{"vegetation/forest-basins/20261208/single", 1},
 		{"vegetation/geometry/20261208/bare", 7},
 		{"vegetation/geometry/20261208/base", 0},
 		{"weather/island", 0},

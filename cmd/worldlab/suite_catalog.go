@@ -36,11 +36,12 @@ func fullChecks() []suiteCase {
 	for _, name := range []string{"lineage", "competition", "grove", "geometry", "products"} {
 		add(name, 20261208, false)
 	}
-	for _, name := range []string{"forest-island", "forest-basins"} {
-		add(name, 20261208, false)
-		add(name, 20261208, true)
-		add(name, 20261220, false)
-	}
+	// The W4 forest gate runs on the installed island only. The basins map
+	// floods its own valley floors, so forest-basins stays a standalone
+	// experiment outside the matrix (Jérôme, 21 December 2026).
+	add("forest-island", 20261208, false)
+	add("forest-island", 20261208, true)
+	add("forest-island", 20261220, false)
 	for _, name := range []string{"seasons", "island"} {
 		for _, seed := range []int64{20261207, 20261208, 20261211, 20261219, 20261220} {
 			add(name, seed, false)

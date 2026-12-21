@@ -14,7 +14,7 @@ import (
 func TestW7FullMatrix(t *testing.T) {
 	all := fullChecks()
 	seen := map[string]bool{}
-	if len(all) != 179 {
+	if len(all) != 176 {
 		t.Fatal("unexpected number of requested trajectories", len(all))
 	}
 	counts := map[string]int{}
@@ -39,10 +39,11 @@ func TestW7FullMatrix(t *testing.T) {
 			t.Fatal(family, seeds[family])
 		}
 	}
-	for _, family := range []string{"vegetation/forest-basins", "vegetation/forest-island"} {
-		if !slices.Equal(seeds[family], []int64{20261208, 20261208, 20261220}) {
-			t.Fatal(family, seeds[family])
-		}
+	if !slices.Equal(seeds["vegetation/forest-island"], []int64{20261208, 20261208, 20261220}) {
+		t.Fatal(seeds["vegetation/forest-island"])
+	}
+	if n := counts["vegetation/forest-basins"]; n != 0 {
+		t.Fatal("the basins forest is outside the gate matrix", n)
 	}
 	for family, n := range map[string]int{
 		"vegetation/lineage": 4, "vegetation/competition": 9, "vegetation/grove": 5, "vegetation/geometry": 7, "vegetation/products": 105,
@@ -76,7 +77,7 @@ func TestW7Preflight(t *testing.T) {
 
 func TestW7ForestFailuresAreIndependent(t *testing.T) {
 	r := c.LabSuiteRow{DurationTicks: 77760000}
-	err := judgeError("forest-basins", (&armProof{}).forest())
+	err := judgeError("forest-island", (&armProof{}).forest())
 	if applyJudgment(&r, err) != nil || len(r.Failures) != 2 || r.Failures[0].Rule != "succession" || r.Failures[1].Rule != "establishment" {
 		t.Fatal(r)
 	}
