@@ -8,7 +8,7 @@ import { withBase } from 'vitepress'
 
 # Roadmap
 
-<p class="lede">The creature can now build a workshop and grow its own supplies. The island has been reshaped for four real seasons and passed its three-year check. The basin trials still need to show that forests can replace lost trees. The creature’s own plans and memories come later.</p>
+<p class="lede">The creature can now build a workshop and grow its own supplies. The island has been reshaped for four real seasons and passed its three-year check. The world phases are complete: forests replace lost trees on the island, and the flooded test basins no longer count. The creature’s own plans and memories come next.</p>
 
 ## Where things stand
 
@@ -18,11 +18,11 @@ import { withBase } from 'vitepress'
   <div class="done"><strong>W2</strong><span>Weather</span></div>
   <div class="done"><strong>W2.1</strong><span>Four seasons · in World Lab</span></div>
   <div class="done"><strong>W3</strong><span>Soil and hydrology</span></div>
-  <div class="open"><strong>W4</strong><span>Vegetation · gate open</span></div>
+  <div class="done"><strong>W4</strong><span>Vegetation · closed on the island</span></div>
   <div class="done"><strong>W5</strong><span>Geology · effects measured</span></div>
   <div class="done"><strong>W6</strong><span>Workshop · 14 chains verified</span></div>
   <div class="done"><strong>W2.2</strong><span>Island redesign · four seasons</span></div>
-  <div class="done"><strong>W7</strong><span>World Lab · 179 runs complete</span></div>
+  <div class="done"><strong>W7</strong><span>World Lab · 176-run suite</span></div>
 </div>
 
 **Four real seasons, in World Lab.** The year keeps its 60 days, with four 15-day seasons: spring, a dry and hot summer, a wet autumn, and a cold, snowy winter. Snow piles up and melts in spring. Ponds and the ground freeze, broadleaf trees go bare while pines stay green, and perennials sleep through the frost. A small lab world passed its independent check over three years on five climates, and on a sixth held back until the end. Jérôme approved the look in the viewer, the final review is closed, and a last cleanup made frozen ponds show their snow and creatures step off thawing ice onto the shore. [Watch a year](/lab#a-year-of-seasons) · [W2.1 review](/source/docs/reviews/2026-12-17-four-seasons.md.txt) · [ADR 0022](/source/docs/adr/0022-four-seasons.md.txt)
@@ -47,9 +47,9 @@ By tick **2,831**, the creature held all six items. The [harvest record](/source
 go run ./cmd/worldlab geology -case crops -seed 20261207
 ```
 
-## Why the gate is still open
+## Why the basins no longer count
 
-**The W4 vegetation gate stays open.** In [five climates](/lab#what-changed-after-one-dig), only one of ten cuts led to a clearing that met the succession criteria. None of the 30 runs passed the full forest check.
+**W4 closed on 21 December, on the island.** The forest check passes on the redesigned island, where trees take over a cleared gap and several species raise offspring. It never passed in the test basins: in [five climates](/lab#what-changed-after-one-dig), only one of ten cuts led to a clearing that met the succession criteria, and none of the 30 runs passed the full forest check. Jérôme ruled that the basin map cannot work, so it stays in World Lab as an experiment outside the gate.
 
 <GateStatus />
 
@@ -76,7 +76,7 @@ The same thing happened on low, flat ground across the island before its redesig
 
 **Few clearings can work.** Every eligible clearing sits on the same flood-prone terrace, and few seeds reach it in time.
 
-Draining the valleys and widening the map, in separate experiment plots, kept the uplands stocked. It did not guarantee a tree in the gap. The release rules stay as written, so a changed test terrain cannot count as a pass.
+Draining the valleys and widening the map, in separate experiment plots, kept the uplands stocked. It did not guarantee a tree in the gap. A changed test terrain could not count as a pass, so the basins were dropped from the gate instead. That leaves the forest proven only on the island it was tuned on.
 
 <DrainageTrial />
 
@@ -85,10 +85,10 @@ Draining the valleys and widening the map, in separate experiment plots, kept th
 | Area | Today | Next proof |
 | --- | --- | --- |
 | Climate | Four seasons with snow, ice, frozen ground, dormancy and bare trees pass their [three-year check](/lab#a-year-of-seasons) in World Lab (W2.1) and on the [redesigned island](/lab#a-year-on-the-island). | None pending. Jérôme approved the island’s look, gate and merge on 19 December. |
-| Ecology | Plants live on their own. On the redesigned island every species survives each year, and flooding stays under 0.01% of the ground. The basin gate is open. | Forests replace lost trees in the test basins. |
+| Ecology | Plants live on their own. On the redesigned island every species survives each year, and flooding stays under 0.01% of the ground. W4 closed on the island; the flooded test basins [no longer count](#why-the-basins-no-longer-count). | None in the world phase. |
 | Crafting | All fourteen chains passed on one fresh island. [W6 review and checks](/source/docs/reviews/2026-12-15-workshop.md.txt) | In the creature phase, see whether it returns to a project of its own choosing. |
 | Persistence | PostgreSQL and the file store use [checkpoint 19](/architecture#what-survives-a-restart) to preserve pending actions and station jobs. The redesigned island's checkpoint is about 125 KB at tick 51,000 and 192 KB at tick 420,000. | A recoverable seven-day run on the host machine. |
-| World Lab | [Compare two recordings](/lab#compare-two-recordings), edit future inputs in a fork and inspect ten map layers. All [179 W2–W6 trajectories](/lab#full-suite-results) finished. | Use the recordings to investigate why trees failed to return in the W4 basins. |
+| World Lab | [Compare two recordings](/lab#compare-two-recordings), edit future inputs in a fork and inspect ten map layers. All [179 W2–W6 trajectories](/lab#full-suite-results) finished; the suite now runs 176 without the basins. | Use the suite as the regression check for the creature phase. |
 | Creature | Sees local cues and runs scripted actions. A standalone Mind can propose plans. | A self-chosen goal that survives a restart and guides another action. |
 | Observer | The island and creature render live from the stream. | Show what happened since a visit, and the creature’s intentions and journal. |
 | Sensors | Telemetry contracts exist. | Real sensor input with a smooth fallback when it goes stale. |

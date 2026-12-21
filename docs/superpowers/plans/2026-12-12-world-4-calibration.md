@@ -1,5 +1,7 @@
 # W4 vegetation calibration and validation commitments
 
+> **21 December 2026.** Jérôme closed W4 with the gate narrowed to the installed island. The basin commitments below were never met and no longer count. [World-first record](2026-12-10-world-first.md#w4--vegetation-lifecycle-one-species-first).
+
 This record accompanies [Task 21 and the validation procedure](2026-12-12-world-4-vegetation.md). The pilot used **20261211 only**. The validation design uses **20261207** for each short case and for two fresh, independent runs on each reference layout, then **20261219** once on each layout. Only opening data for the validation seeds was constructed. No validation clock advanced during calibration.
 
 **Candidate** — profiles and measured build `0f559c3`, browser proof `09aff0a` and `353a974`, observations and case definitions `bb8a3d2`, generated fixture `9d23aa9`, independent verifier `c19a8e0`, `ba482b2` and review corrections `4c7b824`, `2c658ed`, `2f43b40`, basin opening `32fb34f` and external grove stands `e935e90`. The plan ledger names the commit containing this document. Validation may start only after the independent freeze review and both records agree.

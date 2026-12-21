@@ -19,7 +19,7 @@ const cards = [
   ['Water', '/water', 'media/cards/water.jpg', 'Rain soaks in, runs off, pools and spills to the sea.'],
   ['Soil and plants', '/plants', 'media/cards/plants.jpg', `${island.vegetation.species.length} species grow, seed, compete and decay.`],
   ['World Lab', '/lab', 'media/cards/lab.jpg', 'Private experiments on the same Go systems.'],
-  ['Roadmap', '/roadmap', 'media/cards/roadmap.jpg', 'Why the W4 gate is still open, and what comes next.']
+  ['Roadmap', '/roadmap', 'media/cards/roadmap.jpg', 'How the world phases closed, and what comes next.']
 ]
 const places = [['birch', 'Autumn maples in the west'], ['glade', 'The mushroom glade'], ['lake', 'The lake'],
   ['falls', 'The lake’s outlet falls'], ['headland', 'Sea stacks off the headland'], ['cove', 'The wreck in the cove'],
@@ -59,7 +59,7 @@ Recorded on day 10 in World Lab with the observer’s renderer, on the island be
 
 ## Where things stand
 
-Plants now live, seed and die without help, and the island keeps its mix of species. Since its [redesign](/roadmap) the island has four seasons, and all 14 species come back every year with very little flooding. The **W4 vegetation gate is still open**: in the test basins, trees survive but rarely retake a cleared gap in time, and low ground floods every wet season. The creature can now mine a finite iron seam and turn ore into a mosaic. In [paired basin trials](/lab#what-changed-after-one-dig), a single dig extended local ponding by 19–29 days over three years. [Read the roadmap](/roadmap).
+Plants now live, seed and die without help, and the island keeps its mix of species. Since its [redesign](/roadmap) the island has four seasons, and all 14 species come back every year with very little flooding. **W4 closed on 21 December, on the island**: trees retake a cleared gap there, while the flooded test basins no longer count. The creature can now mine a finite iron seam and turn ore into a mosaic. In [paired basin trials](/lab#what-changed-after-one-dig), a single dig extended local ponding by 19–29 days over three years. [Read the roadmap](/roadmap).
 
 ## Look things up
 

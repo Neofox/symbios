@@ -71,3 +71,7 @@ The [release review](../reviews/2026-12-20-world-lab.md#release-review)
 accepted the W7 lab after all 179 trajectories completed and the reviewers
 checked the fixes. Both basin seeds failed succession. W4 remains open
 and the creature mind waits.
+
+Later on 21 December Jérôme closed W4 with its gate narrowed to the
+installed island. The full profile drops the three basin runs and now
+has 176 trajectories. The basins forest stays a standalone experiment.

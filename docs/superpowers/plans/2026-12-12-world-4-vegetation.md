@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+**Closed · 21 December 2026.** Jérôme narrowed the release gate to the installed island and closed W4. The basins forest never passed and no longer counts, so the goal's "succession on unrelated terrain" was not shown. [World-first record](2026-12-10-world-first.md#w4--vegetation-lifecycle-one-species-first).
+
 **Status · 13 December 2026.** The strict W4 release gate remains open. The implementation and checker are on the review branch. [Read the decision and preserved results](#release-decision).
 
 **Goal:** Demonstrate a living, moving forest whose future depends on seed supply, light, space, water and nutrients, from one carrot lineage through verified multi-year succession on unrelated terrain.

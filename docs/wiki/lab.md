@@ -154,7 +154,7 @@ Recordings keep full measurements in compressed pages. Seek directly to a later 
 
 All 179 runs finished with valid recordings. Of these, 175 met their criteria. The gardener who never dug the channel failed the irrigation test exactly as predicted. Three other runs failed in the forest basins.
 
-On both basin seeds the trees never took over from the pioneer plants. Seed 20261208 also had too few established species. Repeating that seed reproduced both problems. Both forest-island seeds passed. W4 remains open.
+On both basin seeds the trees never took over from the pioneer plants. Seed 20261208 also had too few established species. Repeating that seed reproduced both problems. Both forest-island seeds passed. On 21 December Jérôme closed W4 on the island, and the suite now runs 176 trajectories without the basins.
 
 All 47 requested reproduction checks passed. The remaining 132 runs had no separate replay verdict. The [review](/source/docs/reviews/2026-12-20-world-lab.md.txt) explains the independent checks and records the storage measurements.
 
@@ -192,7 +192,7 @@ mise exec -- go run ./cmd/worldlab geology -case scarcity -seed 20261207
 
 ## What changed after one dig?
 
-Across five climates, changing 5,746 buried blocks left water and plant measurements unchanged while the grass stayed intact. Removing one grass block added 19–29 days of standing water at that spot over three years. In one peat trial a birch survived long enough to seed the clearing. The clearing met the succession criteria, but too few offspring established across the forest. The W4 gate stays open.
+Across five climates, changing 5,746 buried blocks left water and plant measurements unchanged while the grass stayed intact. Removing one grass block added 19–29 days of standing water at that spot over three years. In one peat trial a birch survived long enough to seed the clearing. The clearing met the succession criteria, but too few offspring established across the forest. That gate stayed open until Jérôme narrowed it to the island on 21 December.
 
 To repeat that climate, allow about 5 GB. Each of the six runs must report `repeat=exact`. Check `forest` separately for the ecological result. The [comparison report](/source/docs/reviews/2026-12-14-ground-comparison.md.txt) traces the birch and lists all five seeds.
 
@@ -211,7 +211,7 @@ mise exec -- go run ./cmd/worldlab geology -case ecology -seed 20261219 -out "$o
 | [One wet season, before the redesign](/water#one-wet-season-before-the-redesign) | `island` | The old island through its first year. |
 | [A day on the island](/weather#a-day-on-the-island) | `island` | Dawn to dawn, before the redesign. |
 | [A cleared grove grows back](/plants#a-cleared-grove-grows-back) | `grove` | Seedlings fill a clearing beside two oaks. |
-| [Why the gate is still open](/roadmap#why-the-gate-is-still-open) | `forest-basins` | Two closed valleys fill in the wet half. |
+| [Why the basins no longer count](/roadmap#why-the-basins-no-longer-count) | `forest-basins` | Two closed valleys fill in the wet half. |
 
 ## Follow a carrot lineage
 
@@ -223,7 +223,7 @@ Five test basins start with the same mix: birches, pines, shrubs and carrots. Ea
 
 <BasinHistory />
 
-Trees hold on in every basin. Shrubs do not last. The [roadmap](/roadmap#why-the-gate-is-still-open) explains why that is not yet a pass.
+Trees hold on in every basin. Shrubs do not last. The [roadmap](/roadmap#why-the-basins-no-longer-count) explains why the basins no longer count.
 
 ## Why did the old flats stay wet?
 

@@ -46,7 +46,7 @@ Plants in the same root zone share its water and nutrients. Each soil step, ever
 
 <NutrientCycle />
 
-The cycle is local: a nutrient unit stays on its bed unless a seed carries it away. On sloping ground, more seeds fall downhill than uphill, and some leave the map. Over many years high ground loses nutrients. The [roadmap](/roadmap#why-the-gate-is-still-open) shows how much.
+The cycle is local: a nutrient unit stays on its bed unless a seed carries it away. On sloping ground, more seeds fall downhill than uphill, and some leave the map. Over many years high ground loses nutrients. The [roadmap](/roadmap#why-the-basins-no-longer-count) shows how much.
 
 ## Winter
 
