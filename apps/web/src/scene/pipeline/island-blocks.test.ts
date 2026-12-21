@@ -9,7 +9,7 @@ import island from "../../../../../assets/source/terrain/island.terrain.ts";
 import { WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
 import { cellHeight, cellSurface, RAMP_DELTA, SURFACES, validateTerrain, validateTerrainAssets, worldToCell, type RampDir, type Surface, type TerrainData } from "./island-authoring.ts";
 import { applyGeology } from "./geology.ts";
-import { convertIsland, SEA_LEVEL_MM, SURFACE_MATERIAL } from "./island-blocks.ts";
+import { buildColumns, convertIsland, mergeBodies, SEA_LEVEL_MM, SURFACE_MATERIAL } from "./island-blocks.ts";
 
 // Every check below reads the converted world back through the contract codec, and derives what
 // it expects from the terrain itself, not from the converter's internals.
@@ -536,6 +536,59 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     for (const c of row(100).slice(128)) flat.heights[c] = 4;
     for (const c of row(101).slice(128)) flat.heights[c] = 4;
     expect(convertIsland(flat, manifest, entities).water.find((b) => b.id === "wb_upper")!.falls.length).toBe(256);
+  });
+
+  // Bodies that touch at the same level merge. Each case below lays rows of eight cells on flat
+  // land at 2 m and reads, for every body before the merge, the id and kind of its merged group.
+  const flatIsland = (): TerrainData => {
+    const flat: TerrainData = structuredClone(t);
+    flat.heights = flat.heights.map(() => 4);
+    flat.ramps = [];
+    flat.bridges = [];
+    flat.props = [];
+    flat.ponds = [];
+    return flat;
+  };
+  const row = (z: number) => Array.from({ length: 8 }, (_, i) => z * t.gridWidth + 10 + i);
+  const merged = (terrain: TerrainData) => {
+    const columns = buildColumns(terrain, manifest);
+    const { group } = mergeBodies(columns);
+    return Object.fromEntries(columns.bodies.map((b, i) => [b.id, [group(i).id, group(i).kind]]));
+  };
+
+  it("the sea absorbs a body at sea level", () => {
+    // A cove at the sea's 375 mm beside the open sea, both on ground at 0 m. The cove's id sorts
+    // before the sea's, so only the sea's precedence keeps the sea's name.
+    const flat = flatIsland();
+    for (const c of [...row(0), ...row(1)]) flat.heights[c] = 0;
+    flat.ponds = [{ id: "cove", levelMeters: 0.375, cells: row(1) }];
+    expect(merged(flat)).toEqual({ wb_sea: ["wb_sea", "sea"], wb_cove: ["wb_sea", "sea"] });
+  });
+
+  it("a later, smaller id survives a same-level merge", () => {
+    // Two place names at 875 mm side by side: the byte-smaller id names the body, first or not.
+    const flat = flatIsland();
+    for (const c of [...row(100), ...row(101)]) flat.heights[c] = 1;
+    flat.ponds = [
+      { id: "zeta", levelMeters: 0.875, cells: row(100) },
+      { id: "alpha", levelMeters: 0.875, cells: row(101) },
+    ];
+    const want = { wb_sea: ["wb_sea", "sea"], wb_zeta: ["wb_alpha", "pool"], wb_alpha: ["wb_alpha", "pool"] };
+    expect(merged(flat)).toEqual(want);
+    flat.ponds.reverse();
+    expect(merged(flat)).toEqual(want);
+  });
+
+  it("a merged spring promotes the group's kind", () => {
+    // The only river pond is the spring. It joins the lake at the lake's level, after it: the
+    // body keeps the lake's place name and becomes the spring.
+    const flat = flatIsland();
+    for (const c of [...row(100), ...row(101)]) flat.heights[c] = 1;
+    flat.ponds = [
+      { id: "lake", levelMeters: 0.875, cells: row(100) },
+      { id: "river_03", levelMeters: 0.875, cells: row(101) },
+    ];
+    expect(merged(flat)).toEqual({ wb_sea: ["wb_sea", "sea"], wb_lake: ["wb_lake", "spring"], wb_river_03: ["wb_lake", "spring"] });
   });
 
   it("puts the island sea at 375 mm, in the converter and in the committed export", () => {

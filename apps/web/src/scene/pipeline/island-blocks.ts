@@ -14,6 +14,7 @@ import {
   levelOf,
   worldFingerprint,
   type BlockChunk,
+  type BlockVolumeSpec,
   type Entity,
   type WorldManifest,
   type BlockWorld,
@@ -95,12 +96,12 @@ function compareBytes(a: string, b: string): number {
   return x.length - y.length;
 }
 
-interface Body {
+export interface Body {
   id: string;
   levelMm: number;
 }
 
-interface Group {
+export interface Group {
   id: string;
   kind: WaterBody["kind"];
   levelMm: number;
@@ -116,9 +117,97 @@ interface Group {
   layers: Int32Array;
 }
 
-/** Converts the island heightfield to its starting block world of the given world, at event cursor 0 and revision 0. */
+/**
+ * The block volume under construction. buildColumns creates it; the later phases read it, and
+ * write blocks and wet bits into it.
+ */
+export interface IslandBuild {
+  volume: BlockVolumeSpec;
+  X: number;
+  Y: number;
+  Z: number;
+  /** World y of the bottom face of block layer y, in millimetres. */
+  bottomMm: (y: number) => number;
+  /** The rules' material slugs; a block holds its material's index. */
+  slugs: string[];
+  WATER: number;
+  /** By material index: neither air nor fluid. */
+  solid: boolean[];
+  /** By material index: wettable. */
+  wettable: boolean[];
+  /** Block values and wet bits by chunk index; null until the chunk gets a block or a wet bit. */
+  values: (Uint16Array | null)[];
+  wetBits: (Uint8Array | null)[];
+  chunkOf: (x: number, y: number, z: number) => number;
+  cellOf: (x: number, y: number, z: number) => number;
+  inVolume: (x: number, y: number, z: number) => boolean;
+  get: (x: number, y: number, z: number) => number;
+  set: (x: number, y: number, z: number, m: number) => void;
+  /** The sea, then one body per pond, before merging. */
+  bodies: Body[];
+  /** The body index of the spring, or -1. */
+  spring: number;
+  /** By block column x + X·z: the highest ground block. */
+  top: Int16Array;
+  /** By block column: the highest water block, or -1. */
+  waterTop: Int16Array;
+  /** By block column: the body index before merging, or -1. */
+  bodyOf: Int16Array;
+  /** By block column: the bridge plank block, or -1. */
+  plankTop: Int16Array;
+}
+
+/** The groups of bodies that touch at the same level. */
+export interface Merged {
+  /** Indexed by root body index, the group's smallest body index; undefined for any other index. */
+  groups: (Group | undefined)[];
+  /** The group of a body index. */
+  group: (body: number) => Group;
+}
+
+const AIR = 0;
+
+/**
+ * Converts the island heightfield to its starting block world of the given world, at event cursor
+ * 0 and revision 0. The phases below run in this order and share one IslandBuild.
+ */
 export function convertIsland(t: TerrainData, manifest: WorldManifest, entities: Entity[]): BlockWorld {
-  const { blocks: rules, worldId } = manifest;
+  const island = buildColumns(t, manifest);
+  const merged = mergeBodies(island);
+  const water = fallsAndVolumes(island, merged);
+  settleAtRest(island, merged, water);
+  floodRegions(island, merged);
+  markWet(island);
+  const { chunks, fingerprints } = encodeChunks(island);
+  const props = emitProps(t, island);
+  const plants = openingPlants(manifest, props, entities);
+  const v = island.volume;
+  return {
+    format: 3, plants,
+    worldId: manifest.worldId,
+    eventCursor: 0,
+    volume: {
+      origin: { x: v.origin.x, y: v.origin.y, z: v.origin.z },
+      blockMeters: v.blockMeters,
+      size: { x: island.X, y: island.Y, z: island.Z },
+      chunkSize: v.chunkSize,
+    },
+    materials: island.slugs,
+    chunks,
+    water,
+    props,
+    scatterSeed: t.scatterSeed,
+    fingerprint: worldFingerprint(fingerprints, water, props, plants),
+  };
+}
+
+/**
+ * Checks that the terrain covers the volume, then lays every column: bedrock, the base, three
+ * subsoil blocks and the surface block, the water of its body (the sea, a pond or none) up to the
+ * body's level, and a bridge plank.
+ */
+export function buildColumns(t: TerrainData, manifest: WorldManifest): IslandBuild {
+  const rules = manifest.blocks;
   const v = rules.volume;
   const X = v.size.x, Y = v.size.y, Z = v.size.z;
   const bm = v.blockMeters;
@@ -145,7 +234,6 @@ export function convertIsland(t: TerrainData, manifest: WorldManifest, entities:
     return i;
   };
   if (rules.materials[0]?.category !== "air") throw new Error("island blocks: material 0 must be air");
-  const AIR = 0;
   const WATER = material("water");
   const BEDROCK = material("bedrock");
   const PLANK = material("plank");
@@ -251,7 +339,15 @@ export function convertIsland(t: TerrainData, manifest: WorldManifest, entities:
     }
   }
 
-  // ---- merge bodies that touch at the same level ----
+  return {
+    volume: v, X, Y, Z, bottomMm, slugs, WATER, solid, wettable, values, wetBits,
+    chunkOf, cellOf, inVolume, get, set, bodies, spring, top, waterTop, bodyOf, plankTop,
+  };
+}
+
+/** Merges bodies that touch at the same level into groups, and names each group and its kind. */
+export function mergeBodies(island: IslandBuild): Merged {
+  const { X, Y, Z, bodies, spring, bodyOf } = island;
   const parent = bodies.map((_, i) => i);
   const find = (i: number): number => {
     while (parent[i] !== i) i = parent[i] = parent[parent[i]!]!;
@@ -292,8 +388,16 @@ export function convertIsland(t: TerrainData, manifest: WorldManifest, entities:
     if (kind === "sea" || (kind === "spring" && g.kind === "pool")) g.kind = kind;
   });
   const group = (body: number) => groups[groupOf[body]!]!;
+  return { groups, group };
+}
 
-  // ---- volumes and falls ----
+/**
+ * Sums each group's water, anchor and layers, finds its falls to lower groups, and returns the
+ * water bodies in id order. A pool's authored level must be the level its volume gives.
+ */
+export function fallsAndVolumes(island: IslandBuild, merged: Merged): WaterBody[] {
+  const { volume: v, X, Z, bottomMm, top, waterTop, bodyOf } = island;
+  const { groups, group } = merged;
   for (let z = 0; z < Z; z++) {
     for (let x = 0; x < X; x++) {
       const col = x + X * z;
@@ -321,7 +425,7 @@ export function convertIsland(t: TerrainData, manifest: WorldManifest, entities:
 
   // A group without water (a terrain with no ground below the sea) is no body: spec section 6
   // removes a body that drains to nothing.
-  const water: WaterBody[] = groups
+  return groups
     .filter((g): g is Group => g !== undefined && g.cells > 0)
     .sort((a, b) => compareBytes(a.id, b.id))
     .map((g) => {
@@ -345,10 +449,14 @@ export function convertIsland(t: TerrainData, manifest: WorldManifest, entities:
       if (g.kind === "spring") body.inflowLitersPerTick = SPRING_INFLOW_LITERS_PER_TICK;
       return body;
     });
+}
+
+/** Refuses a world in which pool or spring water would move on the first tick. */
+export function settleAtRest(island: IslandBuild, merged: Merged, water: WaterBody[]): void {
+  const { X, Z, WATER, solid, inVolume, get, top, waterTop, bodyOf } = island;
+  const { group } = merged;
   const byId = new Map(water.map((b) => [b.id, b]));
   const fallKeys = new Set(water.flatMap((b) => b.falls.map((f) => `${b.id} ${f.at.x},${f.at.y},${f.at.z} ${f.to}`)));
-
-  // ---- at rest: no pool or spring water may move on the first tick ----
   const restless: string[] = [];
   const unrest = (s: string) => restless.push(s);
   for (let z = 0; z < Z; z++) {
@@ -389,11 +497,18 @@ export function convertIsland(t: TerrainData, manifest: WorldManifest, entities:
   if (restless.length > 0) {
     throw new Error(`island blocks: the world is not at rest at ${restless.length} cell(s):\n  ${restless.slice(0, 40).join("\n  ")}${restless.length > 40 ? "\n  ..." : ""}`);
   }
+}
 
-  // ---- regions: each body's water is the one 6-connected component of its anchor ----
-  // The fill from each anchor must count exactly the body's cells. Fewer means water of the body
-  // lies outside the component, such as an inland sea; more means the fill reached another body's
-  // water. The at-rest check above already refuses contact, but this check does not rely on it.
+/**
+ * Refuses a group whose water is not the one 6-connected component of its anchor.
+ *
+ * The fill from each anchor must count exactly the body's cells. Fewer means water of the body
+ * lies outside the component, such as an inland sea; more means the fill reached another body's
+ * water. settleAtRest already refuses contact, but this check does not rely on it.
+ */
+export function floodRegions(island: IslandBuild, merged: Merged): void {
+  const { X, Y, Z, WATER, inVolume, get, top, waterTop, bodyOf } = island;
+  const { groups, group } = merged;
   const seen = new Uint32Array(Math.ceil((X * Y * Z) / 32));
   const isSeen = (i: number) => (seen[i >>> 5]! & (1 << (i & 31))) !== 0;
   const queue: number[] = [];
@@ -430,9 +545,12 @@ export function convertIsland(t: TerrainData, manifest: WorldManifest, entities:
     // Every cell of the body is in the region, so the fill reached water of another body.
     throw new Error(`island blocks: ${g.id} region from its anchor ${ax},${ay},${az} holds ${queue.length} water cells, but the body has ${g.cells}`);
   }
+}
 
-  // ---- wet: every wettable solid block 6-adjacent to water ----
-  const markWet = (x: number, y: number, z: number) => {
+/** Marks every wettable solid block 6-adjacent to a column's water wet. */
+export function markWet(island: IslandBuild): void {
+  const { X, Z, solid, wettable, wetBits, chunkOf, cellOf, inVolume, get, top, waterTop } = island;
+  const mark = (x: number, y: number, z: number) => {
     if (!inVolume(x, y, z)) return;
     const m = get(x, y, z);
     if (!solid[m] || !wettable[m]) return;
@@ -443,20 +561,23 @@ export function convertIsland(t: TerrainData, manifest: WorldManifest, entities:
     for (let x = 0; x < X; x++) {
       const col = x + X * z;
       for (let y = top[col]! + 1; y <= waterTop[col]!; y++) {
-        markWet(x - 1, y, z);
-        markWet(x + 1, y, z);
-        markWet(x, y - 1, z);
-        markWet(x, y + 1, z);
-        markWet(x, y, z - 1);
-        markWet(x, y, z + 1);
+        mark(x - 1, y, z);
+        mark(x + 1, y, z);
+        mark(x, y - 1, z);
+        mark(x, y + 1, z);
+        mark(x, y, z - 1);
+        mark(x, y, z + 1);
       }
     }
   }
+}
 
-  // ---- encode: omit only all-air, dry chunks ----
+/** Encodes every chunk but the all-air, dry ones, with each chunk's fingerprint ("" if omitted). */
+export function encodeChunks(island: IslandBuild): { chunks: BlockChunk[]; fingerprints: string[] } {
+  const { values, wetBits } = island;
   const chunks: BlockChunk[] = [];
   const fingerprints: string[] = [];
-  for (let i = 0; i < chunkCount; i++) {
+  for (let i = 0; i < values.length; i++) {
     const vals = values[i];
     const wet = wetBits[i] ?? null;
     if ((!vals || vals.every((m) => m === AIR)) && !wet) {
@@ -470,11 +591,19 @@ export function convertIsland(t: TerrainData, manifest: WorldManifest, entities:
     chunks.push(chunk);
     fingerprints.push(fingerprint);
   }
+  return { chunks, fingerprints };
+}
 
-  // ---- props: the bridge spans become the plank deck ----
-  // Each kept prop gets a persistent scenery id in output order. A later
-  // re-export must keep these ids, keyed by (assetId, x, z), and number new
-  // props above the maximum.
+/**
+ * Places the terrain's props, without the bridge spans, which became the plank deck. A prop
+ * without a height stands on its column's top face: the plank, or else the ground.
+ *
+ * Each kept prop gets a persistent scenery id in output order. A later re-export must keep these
+ * ids, keyed by (assetId, x, z), and number new props above the maximum.
+ */
+export function emitProps(t: TerrainData, island: IslandBuild): StaticProp[] {
+  const { volume: v, X, Z, top, plankTop } = island;
+  const bm = v.blockMeters;
   const props: StaticProp[] = [];
   for (const p of t.props) {
     if (p.assetId === "prop.bridge_span") continue;
@@ -488,23 +617,5 @@ export function convertIsland(t: TerrainData, manifest: WorldManifest, entities:
     }
     props.push({ id: sceneryId(props.length + 1), assetId: p.assetId, x: p.x, y, z: p.z, rotation: p.rotation });
   }
-
-  const plants = openingPlants(manifest, props, entities);
-  return {
-    format: 3, plants,
-    worldId,
-    eventCursor: 0,
-    volume: {
-      origin: { x: v.origin.x, y: v.origin.y, z: v.origin.z },
-      blockMeters: bm,
-      size: { x: X, y: Y, z: Z },
-      chunkSize: v.chunkSize,
-    },
-    materials: slugs,
-    chunks,
-    water,
-    props,
-    scatterSeed: t.scatterSeed,
-    fingerprint: worldFingerprint(fingerprints, water, props, plants),
-  };
+  return props;
 }
