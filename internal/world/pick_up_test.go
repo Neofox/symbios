@@ -278,6 +278,21 @@ var pickUpRefusals = []pickUpRefusalRow{
 		pickUpReady(t, s, e)
 		return e.ID
 	}},
+	// The cottage's bed, with a second creature asleep in it.
+	{"sleeping_creature", c.ActionReasonCodeInUse, false, func(t *testing.T, s *State) c.EntityID {
+		bed := cottageBed
+		placeCreature(t, s, pickUpActor, Cell{236, 30, 276})
+		addCreature(t, s, pickUpSecond, Cell{236, 30, 279})
+		sleep := commandFor(s, "cmd_sleep0001", pickUpSecond, c.ActionParams{SleepParams: &c.SleepParams{TargetEntityID: &bed}})
+		requireOutcome(t, s.SubmitAction(sleep, &StepOutput{}), c.ActionStatusAccepted, "")
+		stepActions(t, s)
+		requireOutcome(t, outcomeOf(t, s, sleep.CommandID), c.ActionStatusRunning, "")
+		if !s.Entity(pickUpSecond).Creature.Asleep {
+			t.Fatal("the second creature is awake")
+		}
+		pickUpReady(t, s, s.Entity(bed))
+		return bed
+	}},
 	{"reserved_workbench", c.ActionReasonCodeInUse, true, func(t *testing.T, s *State) c.EntityID {
 		e := placeAt(t, s, "cmd_place0001", "station.workbench", Cell{258, 29, 260}, 1)
 		addCreature(t, s, pickUpSecond, Cell{260, 29, 261})

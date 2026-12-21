@@ -1,24 +1,30 @@
 // Syncs the installed island's data with its terrain source: the home
-// entities' positions (worlds/island/entities.json), their founders' supports,
-// the seed lots and the geology's protected boxes (worlds/island/manifest.json,
-// copied to the WorldManifest contract fixture). It refuses, before writing
-// anything, a plant stage whose box differs from its asset's and a founder or
-// stand that does not stand clear on full support.
+// entities' positions and the cottage's opening objects
+// (worlds/island/entities.json), their founders' supports, the seed lots and
+// the geology's protected boxes (worlds/island/manifest.json, copied to the
+// WorldManifest contract fixture). It refuses, before writing anything, a
+// plant stage whose box differs from its asset's and a founder or stand that
+// does not stand clear on full support.
 //
 //   node tools/island-sync.ts
 //
-// Edits are textual, so the files keep their hand formatting. Run the world
-// export afterwards.
+// Edits are textual, so the files keep their hand formatting; a second run
+// changes nothing. Run the world export afterwards.
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import terrain, { islandPlan } from "../assets/source/terrain/island.terrain.ts";
+import { stampObjects } from "../assets/source/terrain/templates/template.ts";
+import { islandStamps, rockProtection, ROCK_TEMPLATES } from "../apps/web/src/scene/pipeline/island-stamps.ts";
 
 const repo = fileURLToPath(new URL("..", import.meta.url));
 const manifestPath = `${repo}worlds/island/manifest.json`;
 const entitiesPath = `${repo}worlds/island/entities.json`;
 const fixturePath = `${repo}contracts/v1/fixtures/valid/WorldManifest/island.json`;
 
+const t = terrain.build();
 const plan = islandPlan();
+const stamps = islandStamps(t);
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
 const { origin, blockMeters } = manifest.blocks.volume as { origin: { x: number; y: number; z: number }; blockMeters: number };
 const W = 256;
@@ -53,7 +59,6 @@ for (const sp of manifest.vegetation.species as { slug: string; stages: { stage:
 // all blocks under its footprint on one cell height, dry, off the ramps, and
 // no two plants share a block.
 {
-  const t = terrain.build();
   const wet = new Set(t.ponds.flatMap((p) => p.cells));
   const ramps = new Set(t.ramps.map((r) => r.z * W + r.x));
   const plantAssets = new Set((manifest.scenery as { species?: string; assetIds: string[] }[]).filter((k) => k.species).flatMap((k) => k.assetIds));
@@ -99,13 +104,26 @@ place("ent_000001", plan.spawn[0], plan.spawn[1], ground(...plan.spawn));
 place("ent_000010", plan.berry[0], plan.berry[1], ground(...plan.berry));
 place("ent_000011", plan.oak[0], plan.oak[1], ground(...plan.oak));
 place("ent_000014", plan.pond[0], plan.pond[1], plan.pondBank * 0.5);
-place("ent_000020", plan.cabin[0], plan.cabin[1], ground(...plan.cabin));
 place("ent_000031", plan.carrot[0], plan.carrot[1], ground(...plan.carrot));
-// The cabin's anchor: its footprint's north-west block, one above the ground.
+
+// The cottage's opening objects, numbered from ent_000032 in a fixed order:
+// the door, the windows by x then z, the bed, the table and the lantern. The
+// kernel builds each entity with its own placement shape (cmd/islandobjects);
+// they replace every entity from ent_000032 on, the last in the file.
 {
-  const cabinH = cellH(...plan.cabin);
-  const re = /("anchor": \{\s*"x": )(-?\d+)(,\s*"y": )(-?\d+)(,\s*"z": )(-?\d+)/;
-  entities = entities.replace(re, (_m, a, x, b, _y, c, z) => `${a}${x}${b}${16 + cabinH}${c}${z}`);
+  const cottages = stamps.filter((s) => s.template.id === "cottage");
+  if (cottages.length !== 1) throw new Error(`island sync: ${cottages.length} cottages`);
+  const rank = ["furniture.door", "furniture.window", "furniture.bed", "furniture.table", "furniture.lantern"];
+  const objects = stampObjects(cottages[0]!);
+  for (const o of objects) if (!rank.includes(o.itemType)) throw new Error(`island sync: the cottage holds an unnumbered ${o.itemType}`);
+  objects.sort((a, b) => rank.indexOf(a.itemType) - rank.indexOf(b.itemType) || a.x - b.x || a.z - b.z);
+  const lines = objects.map((o, i) => JSON.stringify({ entityId: `ent_${String(32 + i).padStart(6, "0")}`, itemType: o.itemType, cell: { x: o.x, y: o.y, z: o.z }, rotation: o.rotation }));
+  const out = execFileSync("go", ["run", "./cmd/islandobjects", "-manifest", manifestPath, "-catalog", `${repo}assets/runtime/manifest.json`], { cwd: repo, input: `${lines.join("\n")}\n`, encoding: "utf8" });
+  const placed = out.trim().split("\n").map((l) => `    ${JSON.stringify(JSON.parse(l), null, 2).replaceAll("\n", "\n    ")}`);
+  const first = entities.search(/,\n    \{\n      "id": "ent_0000(3[2-9]|[4-9]\d)"/);
+  const head = first < 0 ? entities.replace(/\n  \]\n\}\n$/, "") : entities.slice(0, first);
+  if (head === entities) throw new Error("island sync: entities.json does not end its entity list as expected");
+  entities = `${head},\n${placed.join(",\n")}\n  ]\n}\n`;
 }
 writeFileSync(entitiesPath, entities);
 
@@ -130,17 +148,37 @@ const lots = plan.lots.map((l) => {
 });
 text = text.replace(/"seedLots": \[\]|"seedLots": \[\n[\s\S]*?\n    \]/, `"seedLots": [\n${lots.join(",\n")}\n    ]`);
 
-// Geology keeps the pipeline's subsoil at home and in the quarry.
-const boxes = [
+// Geology keeps the pipeline's subsoil at home and in the quarry, and leaves
+// each boulder's and sea stack's columns alone, from bedrock to its top, as it
+// left their props' footprints before plan 6. A rock inside home or the
+// quarry is already kept.
+type Box = { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } };
+const areas: Box[] = [
   [-22, -14, 14, 22],
   [-22, -86, -2, -60],
 ].map(([x0, z0, x1, z1]) => {
   const a = block(x0!, 0, z0!);
   const b = block(x1! - 0.01, 0, z1! - 0.01);
-  return `      {\n        "min": {\n          "x": ${a.x},\n          "y": 1,\n          "z": ${a.z}\n        },\n        "max": {\n          "x": ${b.x},\n          "y": 79,\n          "z": ${b.z}\n        }\n      }`;
+  return { min: { x: a.x, y: 1, z: a.z }, max: { x: b.x, y: 79, z: b.z } };
 });
+const meets = (a: Box, b: Box) => a.min.x <= b.max.x && b.min.x <= a.max.x && a.min.z <= b.max.z && b.min.z <= a.max.z;
+const within = (a: Box, b: Box) => a.min.x >= b.min.x && a.max.x <= b.max.x && a.min.z >= b.min.z && a.max.z <= b.max.z && a.max.y <= b.max.y;
+const rocks: Box[] = [];
+let kept = 0;
+for (const s of stamps.filter((s) => ROCK_TEMPLATES.includes(s.template.id))) {
+  const box = rockProtection(s);
+  const area = areas.find((a) => meets(a, box));
+  if (area && within(box, area)) {
+    kept++;
+    continue;
+  }
+  if (area) throw new Error(`island sync: the ${s.template.id} at ${box.min.x},${box.min.z} straddles a protected area's edge`);
+  rocks.push(box);
+}
+const pos = (p: Box["min"]) => `{"x": ${p.x}, "y": ${p.y}, "z": ${p.z}}`;
+const boxes = [...areas, ...rocks].map((b) => `      {"min": ${pos(b.min)}, "max": ${pos(b.max)}}`);
 text = text.replace(/"protected": \[[\s\S]*?\n    \]/, `"protected": [\n${boxes.join(",\n")}\n    ]`);
 JSON.parse(text);
 writeFileSync(manifestPath, text);
 writeFileSync(fixturePath, text);
-console.log(`synced: ${plan.lots.length} seed lots; spawn at ${num(ground(...plan.spawn))} m; ${plan.log.length} terrain notes`);
+console.log(`synced: ${plan.lots.length} seed lots; ${rocks.length} rocks protected (${kept} inside home or the quarry); spawn at ${num(ground(...plan.spawn))} m; ${plan.log.length} terrain notes`);

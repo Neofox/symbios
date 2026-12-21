@@ -22,8 +22,10 @@ import {
   type WaterBody,
   type WaterFall,
 } from "@symbios/contracts";
+import { stampCells, type Stamp } from "../../../../../assets/source/terrain/templates/template.ts";
 import { openingPlants } from "./plant-founders.ts";
 import { RAMP_DELTA, SURFACES, type Surface, type TerrainData } from "./island-authoring.ts";
+import { stampBox } from "./island-stamps.ts";
 import { assignSceneryIds, type SceneryLedger } from "./scenery-ids.ts";
 
 /** The block material of each terrain surface; the column's top block. */
@@ -166,11 +168,12 @@ const AIR = 0;
  * Converts the island heightfield to its starting block world of the given world, at event cursor
  * 0 and revision 0. The phases below run in this order and share one IslandBuild.
  *
- * The props take their scenery ids from `ledger` (scenery-ids.ts); the empty default numbers them
- * from 1 in source order.
+ * The props take their scenery ids from `ledger` (scenery-ids.ts). `stamps` (island-stamps.ts) are
+ * block templates written into the ground before the water is measured.
  */
-export function convertIsland(t: TerrainData, manifest: WorldManifest, entities: Entity[], ledger: SceneryLedger = { next: 1, ids: {} }): BlockWorld {
+export function convertIsland(t: TerrainData, manifest: WorldManifest, entities: Entity[], ledger: SceneryLedger, stamps: Stamp[]): BlockWorld {
   const island = buildColumns(t, manifest);
+  stampTemplates(island, stamps);
   const merged = mergeBodies(island);
   const water = fallsAndVolumes(island, merged);
   settleAtRest(island, merged, water);
@@ -341,6 +344,66 @@ export function buildColumns(t: TerrainData, manifest: WorldManifest): IslandBui
     volume: v, X, Y, Z, bottomMm, slugs, WATER, solid, wettable, values, wetBits,
     chunkOf, cellOf, inVolume, get, set, bodies, spring, top, waterTop, bodyOf, plankTop,
   };
+}
+
+/**
+ * Writes each stamp's cells into the columns, and its foundation under every column that holds a cell
+ * of the template's base layer, from the ground up to that layer, so nothing floats where the ground
+ * falls away. Cells overwrite the ground they meet; nothing is written into an opening above the base
+ * layer. A stamp in a body's water displaces it from the bottom up: the column's ground top rises to
+ * the stamped run, and a column filled to its water's top leaves the body.
+ *
+ * Refuses two stamps over the same columns, a stamp on a bridge, a cell outside the volume, an unknown
+ * material, and water left under a stamped block.
+ */
+export function stampTemplates(island: IslandBuild, stamps: Stamp[]): void {
+  const { X, slugs, WATER, inVolume, get, set, top, waterTop, bodyOf, plankTop } = island;
+  const boxes = stamps.map(stampBox);
+  boxes.forEach((a, i) => {
+    boxes.forEach((b, j) => {
+      if (j <= i || a.max.x < b.min.x || b.max.x < a.min.x || a.max.z < b.min.z || b.max.z < a.min.z) return;
+      throw new Error(`island blocks: stamps ${stamps[i]!.template.id} at ${a.min.x},${a.min.z} and ${stamps[j]!.template.id} at ${b.min.x},${b.min.z} share columns`);
+    });
+  });
+  const material = (slug: string, what: string) => {
+    const i = slugs.indexOf(slug);
+    if (i < 0) throw new Error(`island blocks: ${what} material "${slug}" is not in the rules`);
+    return i;
+  };
+  for (const s of stamps) {
+    const what = `stamp ${s.template.id} at ${s.anchor.x},${s.anchor.y},${s.anchor.z}`;
+    const cells = stampCells(s);
+    const columns = new Set<number>();
+    for (const c of cells) {
+      if (!inVolume(c.x, c.y, c.z)) throw new Error(`island blocks: ${what} cell ${c.x},${c.y},${c.z} is outside the volume`);
+      const col = c.x + X * c.z;
+      if (plankTop[col]! >= 0) throw new Error(`island blocks: ${what} stands on a bridge at ${c.x},${c.z}`);
+      columns.add(col);
+    }
+    if (s.foundation !== undefined) {
+      const foundation = material(s.foundation, `${what} foundation`);
+      for (const c of cells) {
+        if (c.y !== s.anchor.y) continue;
+        for (let y = top[c.x + X * c.z]! + 1; y < c.y; y++) set(c.x, y, c.z, foundation);
+      }
+    }
+    for (const c of cells) set(c.x, c.y, c.z, material(c.material, what));
+    // The columns in ascending order, so the first refusal is always the same one.
+    for (const col of [...columns].sort((a, b) => a - b)) {
+      if (bodyOf[col]! < 0) continue;
+      const x = col % X, z = Math.floor(col / X);
+      let ground = top[col]!;
+      while (ground < waterTop[col]! && get(x, ground + 1, z) !== WATER) ground++;
+      for (let y = ground + 1; y <= waterTop[col]!; y++) {
+        if (get(x, y, z) !== WATER) throw new Error(`island blocks: ${what} leaves water under its block ${x},${y},${z}`);
+      }
+      top[col] = ground;
+      if (ground >= waterTop[col]!) {
+        bodyOf[col] = -1;
+        waterTop[col] = -1;
+      }
+    }
+  }
 }
 
 /** Merges bodies that touch at the same level into groups, and names each group and its kind. */

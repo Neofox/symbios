@@ -24,6 +24,7 @@ import { compileAsset } from "./compile.ts";
 import { type TerrainSource, validateTerrain, validateTerrainAssets } from "./island-authoring.ts";
 import { applyGeology } from "./geology.ts";
 import { convertIsland } from "./island-blocks.ts";
+import { islandStamps } from "./island-stamps.ts";
 import { assignSceneryIds, formatSceneryLedger, parseSceneryLedger } from "./scenery-ids.ts";
 
 export const MANIFEST_VERSION = "2.0.0";
@@ -122,7 +123,7 @@ for (const file of walk(sourceRoot, ".terrain.ts")) {
   // One ledger numbers the props of one terrain.
   if (outputs.has(sceneryLedger)) throw new Error(`${sceneryLedger} serves one terrain source, and there are several`);
   const ledger = parseSceneryLedger(readFileSync(join(repo, sceneryLedger), "utf8"));
-  const blocks = applyGeology(convertIsland(terrain, world, seed, ledger), world, manifest, seed);
+  const blocks = applyGeology(convertIsland(terrain, world, seed, ledger, islandStamps(terrain)), world, manifest, seed);
   const ms = performance.now() - t0;
   const json = text(JSON.stringify(blocks));
   const gz = gzip(json);
