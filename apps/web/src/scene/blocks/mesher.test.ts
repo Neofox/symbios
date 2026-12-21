@@ -434,8 +434,10 @@ describe("building brushes and nine-grid edges (plan 6)", () => {
         expect(p, slug).toBeGreaterThanOrEqual(3);
         expect(p, slug).toBeLessThanOrEqual(8);
       }
-      // Walls draw corner posts and a top plate; roofs draw eaves and a ridge.
+      // Walls draw corner posts and a top plate; roofs draw eaves and a ridge. With its edges, a
+      // building pattern still has 2–4 colours.
       expect(Object.keys(edges ?? {}).sort(), slug).toEqual(slug === ROOF ? ["eave", "ridge"] : ["corner", "top"]);
+      expect(new Set([...tones, ...Object.values(edges ?? {})]).size, slug).toBeLessThanOrEqual(4);
     }
   });
 
@@ -824,7 +826,7 @@ describe("block mesh look", () => {
     expect([...seen].map((m) => SLUGS[m]).sort()).toEqual(TEMPLATE_BUILDING);
   });
 
-  it("uses at most two top tones and two side tones per material at each level, lip and edges apart, and 2–4 for a brushed material", () => {
+  it("uses at most two top tones and two side tones per material at each level, lip apart, and up to four, edges included, for a brushed material", () => {
     for (const cov of [fineCov, coarseCov]) {
       const top = new Map<number, Set<number>>();
       const side = new Map<number, Set<number>>();
@@ -835,8 +837,7 @@ describe("block mesh look", () => {
         const bucket = Number(face) === TOP ? top : side;
         let s = bucket.get(m);
         if (!s) bucket.set(m, (s = new Set()));
-        const edges = brushed(m) ? edgeIds(m) : [];
-        for (const t of tones) if (t !== LOOKS.lip[m] && !edges.includes(t)) s.add(t);
+        for (const t of tones) if (t !== LOOKS.lip[m]) s.add(t);
       }
       expect([...side.keys()].filter(brushed).length).toBe(TEMPLATE_BUILDING.length);
       for (const [m, s] of top) expect(s.size, SLUGS[m]).toBeLessThanOrEqual(brushed(m) ? 4 : 2);

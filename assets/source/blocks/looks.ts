@@ -14,7 +14,7 @@
  *
  * Building brushes and nine-grid edges (Plan 6), for the building materials of the island's templates
  * (the cottage and the ruins; the rocks are natural stone and keep its strata, like the terrain):
- * - a brush is a tile of 2–4 tones that repeats every 3–8 blocks, anchored to world block coordinates
+ * - a brush is a tile of 2–4 tones (edges included) that repeats every 3–8 blocks, anchored to world block coordinates
  *   so it runs on across blocks, chunks and regions: rows[by mod h][u mod w], rows[0] the layer where
  *   by mod h is 0, u = bx on ±Z, +Y and −Y faces and bz on ±X faces. Wall brushes are 8 × 7 and roof
  *   brushes 6 × 3, as in the voxel-look study (source/INDEX.csv);
@@ -168,16 +168,16 @@ const CUT_STONE = brushed(
 
 /**
  * Ruin walling: coursed blue-grey rubble with darker and brown-grey stones. A broken wall one block
- * thick has a corner at every step of its top, so its ends stay close to the field, a shade darker,
- * and its lit broken top carries the outline.
+ * thick has a corner at every step of its top, so its ends draw the brush's own darker blue-grey,
+ * close to the field, and its lit broken top carries the outline; four tones in all.
  */
 const STONE_WALL = brushed(
   {
     tones: ["study_stone_5", "study_stone_4", "study_stone_11"], // #676d74, #575e67, #69534a
     rows: ["11100000", "00000222", "00110000", "20000011", "00022200", "11000000", "00001100"],
   },
-  { corner: "study_stone_2", top: "study_rock_4" }, // #4e555c, #918d86
-  ["study_rock_4", "study_stone_2"],
+  { corner: "study_stone_4", top: "study_rock_4" }, // #575e67, #918d86
+  ["study_rock_4", "study_stone_11"],
 );
 
 /**
