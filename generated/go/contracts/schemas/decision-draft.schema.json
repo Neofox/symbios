@@ -24,7 +24,7 @@
       "title": "DraftActionKind",
       "description": "Mirror of ActionKind (checked by tests).",
       "type": "string",
-      "enum": ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait", "dig", "build_block", "clear"]
+      "enum": ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait", "dig", "build_block", "clear", "pick_up"]
     },
     "DraftPosition": {
       "title": "DraftPosition",

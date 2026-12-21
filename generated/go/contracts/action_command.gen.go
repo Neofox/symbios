@@ -81,6 +81,7 @@ type ActionParams struct {
 	DigParams        *DigParams
 	BuildBlockParams *BuildBlockParams
 	ClearParams      *ClearParams
+	PickUpParams     *PickUpParams
 }
 
 // SchemaName returns the contract name used for validation.
@@ -119,6 +120,8 @@ func (u ActionParams) Kind() string {
 		return "build_block"
 	case u.ClearParams != nil:
 		return "clear"
+	case u.PickUpParams != nil:
+		return "pick_up"
 	}
 	return ""
 }
@@ -171,6 +174,9 @@ func (u ActionParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 	}
 	if u.ClearParams != nil {
 		v, n = u.ClearParams, n+1
+	}
+	if u.PickUpParams != nil {
+		v, n = u.PickUpParams, n+1
 	}
 	if n != 1 {
 		return fmt.Errorf("contracts: ActionParams needs exactly one variant, got %d", n)
@@ -237,6 +243,9 @@ func (u *ActionParams) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "clear":
 		u.ClearParams = new(ClearParams)
 		return json.Unmarshal(raw, u.ClearParams, json.RejectUnknownMembers(true))
+	case "pick_up":
+		u.PickUpParams = new(PickUpParams)
+		return json.Unmarshal(raw, u.PickUpParams, json.RejectUnknownMembers(true))
 	}
 	return fmt.Errorf("contracts: ActionParams: unknown kind %q", probe.D)
 }
@@ -556,5 +565,23 @@ func (v ClearParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain ClearParams
 	p := plain(v)
 	p.Kind = "clear"
+	return json.MarshalEncode(enc, p)
+}
+
+// PickUpParams: Return one visible placed object to the inventory as its item.
+// The object's entity is removed.
+type PickUpParams struct {
+	Kind           string   `json:"kind"`
+	TargetEntityID EntityID `json:"targetEntityId"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (PickUpParams) SchemaName() string { return "PickUpParams" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v PickUpParams) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain PickUpParams
+	p := plain(v)
+	p.Kind = "pick_up"
 	return json.MarshalEncode(enc, p)
 }

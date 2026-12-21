@@ -55,6 +55,9 @@ func (b *Bundle) compileWorkshop() error {
 	if def, ok := b.manifestDefinition(c.ActionKindWater); ok && (def.Target != c.ActionTargetKindEntityOrCell && def.Target != c.ActionTargetKindEntity || def.MaxDurationMillis < gardenMillis) {
 		return fmt.Errorf("world: invalid water target or duration")
 	}
+	if def, ok := b.manifestDefinition(c.ActionKindPickUp); ok && (def.Target != c.ActionTargetKindEntity || def.MaxDurationMillis < pickUpMillis) {
+		return fmt.Errorf("world: invalid pick_up target or duration")
+	}
 	rules := b.manifest.Workshop
 	if rules.Items == nil || rules.Tools == nil || rules.Stations == nil || rules.Objects == nil {
 		return fmt.Errorf("world: explicit workshop arrays required")

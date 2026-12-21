@@ -42,6 +42,7 @@ export function toAction(d: DraftAction): ActionParams {
     case "inspect":
     case "drink":
     case "water":
+    case "pick_up":
       return { kind: k, targetEntityId: need(d.targetEntityId, "targetEntityId", k) };
     case "gather":
       one(d.targetEntityId, d.sceneryId, "targetEntityId/sceneryId", k);

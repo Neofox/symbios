@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
+	"strings"
 
 	"symbios/generated/go/contracts"
 	"symbios/internal/blocks"
@@ -288,6 +290,19 @@ func (s *State) freeEntityID() (contracts.EntityID, uint64) {
 		}
 	}
 	return "", s.nextEntity
+}
+
+// retireEntityID keeps the counter from issuing a removed ID again.
+// freeEntityID skips only live IDs, so an object numbered above the counter,
+// such as an opening object, would come back once picked up. If the removed
+// ordinal is above the counter, the counter becomes that ordinal. Only
+// pick_up calls it: other removals keep their law's counter.
+func (s *State) retireEntityID(id contracts.EntityID) {
+	digits, ok := strings.CutPrefix(string(id), "ent_")
+	n, err := strconv.ParseUint(digits, 10, 64)
+	if ok && err == nil && fmt.Sprintf("ent_%06d", n) == string(id) && n > s.nextEntity {
+		s.nextEntity = n
+	}
 }
 
 // Remove preserves carried water, paid batches and active reservations.

@@ -3,7 +3,7 @@
 
 import type * as T from "./types.ts";
 
-export const CURRENT_PROTOCOL_VERSION = "9.3.0";
+export const CURRENT_PROTOCOL_VERSION = "9.4.0";
 export const SCHEMA_BASE_URI = "https://symbios.invalid/contracts/v1/";
 
 /** Absolute schema location of every contract. */
@@ -27,6 +27,7 @@ export const schemaLocations = {
   DigParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/DigParams",
   BuildBlockParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/BuildBlockParams",
   ClearParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/ClearParams",
+  PickUpParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PickUpParams",
   ActionDefinition: "https://symbios.invalid/contracts/v1/action-definition.schema.json",
   ActionKind: "https://symbios.invalid/contracts/v1/action-definition.schema.json#/$defs/ActionKind",
   ActionTargetKind: "https://symbios.invalid/contracts/v1/action-definition.schema.json#/$defs/ActionTargetKind",
@@ -392,6 +393,7 @@ export interface ContractTypes {
   DigParams: T.DigParams;
   BuildBlockParams: T.BuildBlockParams;
   ClearParams: T.ClearParams;
+  PickUpParams: T.PickUpParams;
   ActionDefinition: T.ActionDefinition;
   ActionKind: T.ActionKind;
   ActionTargetKind: T.ActionTargetKind;

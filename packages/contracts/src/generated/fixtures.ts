@@ -147,6 +147,19 @@ export const ActionCommandFixtures: Readonly<Record<string, T.ActionCommand>> = 
       "arriveWithinMeters": 0.75
     }
   },
+  "pick-up": {
+    "commandId": "cmd_01jf8z7a0000000000000000e1",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "mind",
+    "observedTick": 36010,
+    "expiresAtTick": 36310,
+    "issuedAtUnixMillis": 1796637601000,
+    "action": {
+      "kind": "pick_up",
+      "targetEntityId": "ent_000040"
+    }
+  },
   "place-rotated": {
     "commandId": "cmd_01jf8z7a0000000000000000a1",
     "worldId": "wld_island",
@@ -929,7 +942,7 @@ export const DecisionProposalFixtures: Readonly<Record<string, T.DecisionProposa
 export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>> = {
   "deliberation-with-budget": {
     "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
-    "protocolVersion": "9.3.0",
+    "protocolVersion": "9.4.0",
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "mode": "deliberation",
@@ -1206,7 +1219,7 @@ export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>
   },
   "rule-based-no-budget": {
     "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7j",
-    "protocolVersion": "9.3.0",
+    "protocolVersion": "9.4.0",
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "mode": "deliberation",
@@ -2549,7 +2562,7 @@ export const LabLayerPageFixtures: Readonly<Record<string, T.LabLayerPage>> = {
 
 export const LabReportFixtures: Readonly<Record<string, T.LabReport>> = {
   "rain-pulse": {
-    "protocolVersion": "9.3.0",
+    "protocolVersion": "9.4.0",
     "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
     "experiment": {
       "caseId": "rain-pulse",
@@ -2720,7 +2733,7 @@ export const LabRequestFixtures: Readonly<Record<string, T.LabRequest>> = {
 
 export const LabRunFixtures: Readonly<Record<string, T.LabRun>> = {
   "fork": {
-    "protocolVersion": "9.3.0",
+    "protocolVersion": "9.4.0",
     "checkpointVersion": 19,
     "key": {
       "family": "hydrology",
@@ -2864,7 +2877,7 @@ export const LabRunFixtures: Readonly<Record<string, T.LabRun>> = {
 export const LabStartFixtures: Readonly<Record<string, T.LabStart>> = {
   "plot": {
     "type": "lab_start",
-    "protocolVersion": "9.3.0",
+    "protocolVersion": "9.4.0",
     "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
     "experiment": {
       "caseId": "rain-pulse",
@@ -2876,7 +2889,7 @@ export const LabStartFixtures: Readonly<Record<string, T.LabStart>> = {
       "z": 7
     },
     "manifest": {
-      "protocolVersion": "9.3.0",
+      "protocolVersion": "9.4.0",
       "worldId": "wld_test",
       "name": "Lab plot",
       "seed": 20261207,
@@ -3096,7 +3109,7 @@ export const LabStartFixtures: Readonly<Record<string, T.LabStart>> = {
 
 export const LabSuiteFixtures: Readonly<Record<string, T.LabSuite>> = {
   "negative": {
-    "protocolVersion": "9.3.0",
+    "protocolVersion": "9.4.0",
     "profile": "quick",
     "partial": true,
     "rows": [
@@ -5531,7 +5544,7 @@ export const StreamMessageFixtures: Readonly<Record<string, T.StreamMessage>> = 
   },
   "hello": {
     "type": "hello",
-    "protocolVersion": "9.3.0",
+    "protocolVersion": "9.4.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "serverUnixMillis": 1796637600000,
@@ -5852,6 +5865,24 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
       }
     }
   },
+  "entity-removed-picked-up": {
+    "seq": 121,
+    "worldId": "wld_island",
+    "tick": 36040,
+    "simMillis": 3604000,
+    "wallUnixMillis": 1796637604000,
+    "actorId": "ent_000001",
+    "subjectIds": [
+      "ent_000001",
+      "ent_000040"
+    ],
+    "correlationId": "cmd_01jf8z7a0000000000000000e1",
+    "payload": {
+      "type": "entity_removed",
+      "entityId": "ent_000040",
+      "reason": "picked_up"
+    }
+  },
   "inspection": {
     "seq": 125,
     "worldId": "wld_island",
@@ -6000,7 +6031,7 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
 
 export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = {
   "island": {
-    "protocolVersion": "9.3.0",
+    "protocolVersion": "9.4.0",
     "worldId": "wld_island",
     "name": "Genesis Island",
     "seed": 20261207,
@@ -12245,6 +12276,16 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         "interruptible": true,
         "exclusive": true,
         "rangeMeters": 2.5
+      },
+      {
+        "kind": "pick_up",
+        "description": "Return a placed object within reach to the inventory.",
+        "target": "entity",
+        "paramsContract": "PickUpParams",
+        "maxDurationMillis": 30000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 2
       }
     ],
     "workshop": {
@@ -14650,7 +14691,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
 
 export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = {
   "island-midmorning": {
-    "protocolVersion": "9.3.0",
+    "protocolVersion": "9.4.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "revision": 100,
@@ -14927,7 +14968,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "breach-the-lake": [
     {
       "type": "hello",
-      "protocolVersion": "9.3.0",
+      "protocolVersion": "9.4.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -14938,7 +14979,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "9.3.0",
+        "protocolVersion": "9.4.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -16042,7 +16083,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "build-a-wall": [
     {
       "type": "hello",
-      "protocolVersion": "9.3.0",
+      "protocolVersion": "9.4.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -16053,7 +16094,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "9.3.0",
+        "protocolVersion": "9.4.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -16588,7 +16629,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "dig-a-hole": [
     {
       "type": "hello",
-      "protocolVersion": "9.3.0",
+      "protocolVersion": "9.4.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -16599,7 +16640,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "9.3.0",
+        "protocolVersion": "9.4.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -17134,7 +17175,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "epoch-change": [
     {
       "type": "hello",
-      "protocolVersion": "9.3.0",
+      "protocolVersion": "9.4.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -17145,7 +17186,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "9.3.0",
+        "protocolVersion": "9.4.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -17395,7 +17436,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     },
     {
       "type": "hello",
-      "protocolVersion": "9.3.0",
+      "protocolVersion": "9.4.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf9a0b1c2d3e4f5g6h7j8k9m",
       "serverUnixMillis": 1796637600000,
@@ -17440,7 +17481,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "island-walk": [
     {
       "type": "hello",
-      "protocolVersion": "9.3.0",
+      "protocolVersion": "9.4.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -17451,7 +17492,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "9.3.0",
+        "protocolVersion": "9.4.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -17937,7 +17978,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "revision-gap": [
     {
       "type": "hello",
-      "protocolVersion": "9.3.0",
+      "protocolVersion": "9.4.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -17948,7 +17989,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "9.3.0",
+        "protocolVersion": "9.4.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,

@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "9.3.0",
+  "protocolVersion": "9.4.0",
   "worldId": "wld_island",
   "name": "Genesis Island",
   "seed": 20261207,
@@ -3168,6 +3168,16 @@
       "interruptible": true,
       "exclusive": true,
       "rangeMeters": 2.5
+    },
+    {
+      "kind": "pick_up",
+      "description": "Return a placed object within reach to the inventory.",
+      "target": "entity",
+      "paramsContract": "PickUpParams",
+      "maxDurationMillis": 30000,
+      "interruptible": true,
+      "exclusive": true,
+      "rangeMeters": 2
     }
   ],
   "workshop": {

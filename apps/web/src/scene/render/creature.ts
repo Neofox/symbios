@@ -38,6 +38,7 @@ export function clipForActivity(activity: Activity | undefined, visualSpeed: num
     case "craft":
       return activity.kind;
     case "place":
+    case "pick_up":
     case "dig":
     case "build_block":
     case "clear":

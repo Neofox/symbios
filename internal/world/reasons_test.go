@@ -55,7 +55,7 @@ func submitScenario(name string, action contracts.ActionParams, setup func(t *te
 
 // The generic checks, today's move and lifecycle cases, and every kind's
 // refusals (TestDigRefusals, TestBuildRefusals, TestClearAndGatherRefusals,
-// TestGatherTakesOneUse and TestCraftRefusals).
+// TestGatherTakesOneUse, TestCraftRefusals and TestPickUpRefusals).
 var reasonScenarios = map[contracts.ActionReasonCode]reasonScenario{
 	contracts.ActionReasonCodeInvalidParams: submitScenario("wrong world", digAction(9, 2, 7), func(_ *testing.T, _ *State, c *contracts.ActionCommand) {
 		c.WorldID = "wld_other"
@@ -129,6 +129,9 @@ var reasonScenarios = map[contracts.ActionReasonCode]reasonScenario{
 		}
 		c.ObservedTick, c.ExpiresAtTick = s.Tick, s.Tick+10
 	}),
+	contracts.ActionReasonCodeNotPickable: pickUpScenario("oak"),
+	contracts.ActionReasonCodeJobPending:  pickUpScenario("running_kiln"),
+	contracts.ActionReasonCodeInUse:       pickUpScenario("resting_creature"),
 }
 
 // Every ActionReasonCode is reached by a named scenario, except the three

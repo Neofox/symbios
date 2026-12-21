@@ -549,6 +549,9 @@ func (s *State) availableActions(actor *contracts.Entity, obs *contracts.Observa
 		switch kind {
 		case contracts.ActionKindPlace:
 			usable = len(obs.Workshop.Objects) > 0
+		case contracts.ActionKindPickUp:
+			targets = s.pickUpTargets(actor, visible)
+			usable = len(targets) > 0
 		case contracts.ActionKindCraft:
 			targets = stations
 			usable = hand || len(targets) > 0

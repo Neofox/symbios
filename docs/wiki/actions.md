@@ -43,6 +43,7 @@ The pickup takes one second. It names the original load so a late request cannot
 
 - Select one carried `toolItemType` explicitly. The knife is required for sap and the workbench. It halves reed gathering time. The spade halves soft-ground digging, the pick halves rock and ore digging time, and the axe halves tree clearing. Tools stay in the pack.
 - Use `place` for objects and stations. Each cell of the rotated box must be visible and within 2 m. The base needs solid support, and the entire space must be clear. Placement takes three seconds. Use `build_block` for [walls and roofing](/materials).
+- Use `pick_up` to return a placed object to the pack. Name a visible object within 2 m of its box. It takes three seconds and needs room for the item. A station with a running or ready batch stays put, and so does an object another creature rests or sleeps on or has reserved for a craft. The object's entity ID is never issued again.
 - Each `plant`, `water`, `eat` or `drink` takes two seconds. A [draw from a pool](/water#one-litre-at-a-time) also takes two seconds. Inspecting an entity takes one second and returns only its public appearance.
 - Rest for 1 second to 1 hour, sleep for 1 minute to 12 hours (default 1 hour), or wait for 0.1 to 600 seconds. World time keeps running. The four needs stay fixed.
 

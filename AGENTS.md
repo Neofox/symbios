@@ -59,7 +59,7 @@ Run once: `mise install && pnpm install --frozen-lockfile`
 | Historical W4 Freeze 2 checker | `bash scripts/verify-vegetation.sh [--freeze \| --csv-dir <new dir>] <dir>`. It pins the Freeze 2 inputs; run it from checkout `1aa7485` as [Running Symbios](docs/running.md#private-world-lab) describes, not on current `main`. |
 | Build or preview the wiki | `sh docs/wiki/run.sh build` (or `sh docs/wiki/run.sh dev`) |
 
-**Use a fresh store for the [W7](docs/adr/0024-world-lab.md).** Protocol 9.3.0, block format 3, checkpoint 19 (17 sections). Weather 2, rain 3, soil 6, liquids 10 and vegetation 5. Each 100 ms tick ends with resources 1 → workshop 1 → actions 8. The installed island has four seasons with winter on. Keep intermediate saves with their original binaries and data.
+**Use a fresh store for block world plan 6** ([W7](docs/adr/0024-world-lab.md) used protocol 9.3.0 and actions 8). Protocol 9.4.0, block format 3, checkpoint 19 (17 sections). Weather 2, rain 3, soil 6, liquids 10 and vegetation 5. Each 100 ms tick ends with resources 1 → workshop 1 → actions 9 (`pick_up`). The installed island has four seasons with winter on. Keep intermediate saves with their original binaries and data.
 
 **A law bump needs a fresh store.** A durable world refuses another bundle, schedule or protocol. Every change to a system's law version or cadence, for example each liquid, soil or vegetation law bump, and every new island bundle therefore needs a fresh store (see "Start a world over"). `contracts/README.md` lists the current schedule.
 

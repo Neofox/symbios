@@ -391,6 +391,7 @@ func TestIslandPlan4Data(t *testing.T) {
 		"rest":        {"optional_entity", "RestParams", 2, 3600000},
 		"sleep":       {"optional_entity", "SleepParams", 2, 43200000},
 		"place":       {"cell", "PlaceParams", 2, 30000},
+		"pick_up":     {"entity", "PickUpParams", 2, 30000},
 	} {
 		i := slices.IndexFunc(m.Actions, func(a contracts.ActionDefinition) bool { return a.Kind == kind })
 		if i < 0 {

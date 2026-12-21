@@ -117,6 +117,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           {
             "$ref": "#/$defs/ClearParams"
+          },
+          {
+            "$ref": "#/$defs/PickUpParams"
           }
         ]
       },
@@ -552,6 +555,24 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "$ref": "common.schema.json#/$defs/SceneryId"
           }
         }
+      },
+      "PickUpParams": {
+        "title": "PickUpParams",
+        "description": "Return one visible placed object to the inventory as its item. The object's entity is removed.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "targetEntityId"
+        ],
+        "properties": {
+          "kind": {
+            "const": "pick_up"
+          },
+          "targetEntityId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          }
+        }
       }
     }
   },
@@ -626,7 +647,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "wait",
           "dig",
           "build_block",
-          "clear"
+          "clear",
+          "pick_up"
         ]
       },
       "ActionTargetKind": {
@@ -776,7 +798,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "not_clearable",
           "already_cleared",
           "not_gatherable",
-          "depleted"
+          "depleted",
+          "not_pickable",
+          "in_use",
+          "job_pending"
         ]
       }
     }
@@ -2242,7 +2267,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "wait",
           "dig",
           "build_block",
-          "clear"
+          "clear",
+          "pick_up"
         ]
       },
       "DraftPosition": {
@@ -5440,7 +5466,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.3\\.0$"
+        "pattern": "^9\\.4\\.0$"
       },
       "bundleId": {
         "$ref": "lab-start.schema.json#/$defs/LabDigest"
@@ -6862,7 +6888,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.3\\.0$"
+        "pattern": "^9\\.4\\.0$"
       },
       "checkpointVersion": {
         "type": "integer",
@@ -7181,7 +7207,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.3\\.0$"
+        "pattern": "^9\\.4\\.0$"
       },
       "bundleId": {
         "$ref": "#/$defs/LabDigest"
@@ -7358,7 +7384,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.3\\.0$"
+        "pattern": "^9\\.4\\.0$"
       },
       "profile": {
         "$ref": "#/$defs/LabProfile"
@@ -9807,7 +9833,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "consumed",
           "decayed",
           "replaced",
-          "admin"
+          "admin",
+          "picked_up"
         ]
       },
       "EntityRemovedEvent": {
@@ -10346,7 +10373,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.3\\.0$"
+        "pattern": "^9\\.4\\.0$"
       },
       "worldId": {
         "$ref": "common.schema.json#/$defs/WorldId"
