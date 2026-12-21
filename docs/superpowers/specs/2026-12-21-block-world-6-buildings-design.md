@@ -1,6 +1,6 @@
 # Block-world plan 6 · Buildings and nature
 
-**Date:** 21 December 2026 · **Status:** approved by Jérôme on 21 December 2026; amended the same day by planning (see Found while planning), awaiting his confirmation of the amendments · **Base:** `main` at `49da723`
+**Date:** 21 December 2026 · **Status:** approved by Jérôme on 21 December 2026; amended the same day by planning (see Found while planning), and the amendments confirmed by him · **Base:** `main` at `49da723`
 **Roadmap:** [block-world plan 6](../plans/2026-12-08-block-world-roadmap.md) · **Style source:** the voxel-look study at `~/Documents/deepseek-harness/default-workspace/voxel-look-reference`
 
 ## Why
