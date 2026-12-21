@@ -2862,7 +2862,8 @@ export interface StationRule {
 
 /**
  * Placement binds an item type to a visible object. Light and transmission affect work at
- * the actor's position.
+ * the actor's position. A climbable object is a ladder: a walk-through one-block object
+ * mounted on the solid block behind it, which a creature can stand on and climb.
  */
 export interface ObjectRule {
   itemType: Slug;
@@ -2872,6 +2873,7 @@ export interface ObjectRule {
   lightPermille?: number;
   lightRadiusMm?: number;
   transmissionPermille?: number;
+  climbable?: boolean;
 }
 
 export type StationJobState = "running" | "ready";

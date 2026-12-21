@@ -57,23 +57,47 @@ func planWalk(n *Navigation, from contracts.Vec3, g walkTarget, r float64) ([]co
 	if !ok || !n.Standable(start) {
 		return nil, contracts.ActionReasonCodePathNotFound
 	}
-	if g.reached(from, n.ContactHeight(start), r) {
+	if n.arrived(g, r, from, start) {
 		return nil, ""
 	}
 	var end contracts.Vec3
-	route := n.routeToAny(start, func(p Cell) bool { var ok bool; end, ok = n.goalPoint(p, g, r); return ok })
+	var route []Cell
+	ladder, exact := n.ladderGoal(g)
+	if exact {
+		route, end = n.routeToAny(start, func(p Cell) bool { return p == ladder }), n.Centre(ladder)
+	} else {
+		route = n.routeToAny(start, func(p Cell) bool { var ok bool; end, ok = n.goalPoint(p, g, r); return ok })
+	}
 	if len(route) == 0 {
 		return nil, contracts.ActionReasonCodePathNotFound
 	}
-	path := make([]contracts.Vec3, 0, len(route))
+	path := make([]contracts.Vec3, 0, len(route)+2)
+	// Climbs run centre to centre along Y: see climbStart.
+	for _, p := range n.climbStart(from, route) {
+		path = append(path, p)
+		from = p
+	}
 	for i := 1; i < len(route)-1; i++ {
 		p := n.Centre(route[i])
 		path = append(path, p)
 		from = p
 	}
+	goal := route[len(route)-1]
+	// An exact ladder goal ends at its cell's centre, unclipped.
+	if exact {
+		if from == end {
+			return path, ""
+		}
+		return append(path, end), ""
+	}
+	// A route that climbs into its last cell reaches the centre first.
+	if last := len(route) - 2; last >= 0 && route[last].X == goal.X && route[last].Z == goal.Z {
+		p := n.Centre(goal)
+		path = append(path, p)
+		from = p
+	}
 	// Clip the final segment at the first contact with the arrival radius on
 	// the selected floor. Evaluating the column also handles vertical steps.
-	goal := route[len(route)-1]
 	if r > 0 {
 		lo, hi := 0., 1.
 		best := end
@@ -155,6 +179,23 @@ func advanceWalk(n *Navigation, pos contracts.Vec3, yaw float64, remaining []con
 			return pos, yaw, remaining, consumed, true
 		}
 		dx, dz := at.X-pos.X, at.Z-pos.Z
+		// A climb moves along Y alone at walking speed, interpolated and
+		// never snapped, and keeps the heading.
+		if dx == 0 && dz == 0 && at.Y != pos.Y && n.Ladder(dest) {
+			length := math.Abs(at.Y - pos.Y)
+			travel := min(length, budget)
+			if travel < length {
+				at.Y = walkLerp(pos.Y, at.Y, travel/length)
+			}
+			pos = at
+			consumed += travel
+			budget -= travel
+			if travel == length {
+				remaining = remaining[1:]
+				c, _ = n.CellAt(pos)
+			}
+			continue
+		}
 		length := math.Hypot(dx, dz)
 		if length == 0 {
 			remaining = remaining[1:]

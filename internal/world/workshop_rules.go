@@ -236,6 +236,9 @@ func (b *Bundle) compileObjects(rules c.WorkshopRules) error {
 		if (obj.LightPermille == nil) != (obj.LightRadiusMm == nil) {
 			return fmt.Errorf("world: incomplete light for %s", obj.ItemType)
 		}
+		if !b.checkClimbable(obj, asset) {
+			return fmt.Errorf("world: climbable object %s needs a walk-through asset of exactly one block", obj.ItemType)
+		}
 		w.objects[obj.ItemType] = obj
 	}
 	w.stations = make(map[c.Slug]c.StationRule, len(rules.Stations))

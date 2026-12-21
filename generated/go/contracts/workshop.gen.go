@@ -91,7 +91,9 @@ type StationRule struct {
 func (StationRule) SchemaName() string { return "StationRule" }
 
 // ObjectRule: Placement binds an item type to a visible object. Light and
-// transmission affect work at the actor's position.
+// transmission affect work at the actor's position. A climbable object is a
+// ladder: a walk-through one-block object mounted on the solid block behind
+// it, which a creature can stand on and climb.
 type ObjectRule struct {
 	ItemType             Slug         `json:"itemType"`
 	AssetID              Slug         `json:"assetId"`
@@ -100,6 +102,7 @@ type ObjectRule struct {
 	LightPermille        *int64       `json:"lightPermille,omitzero"`
 	LightRadiusMm        *int64       `json:"lightRadiusMm,omitzero"`
 	TransmissionPermille *int64       `json:"transmissionPermille,omitzero"`
+	Climbable            *bool        `json:"climbable,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.

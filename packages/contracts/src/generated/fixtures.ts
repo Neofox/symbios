@@ -12655,6 +12655,15 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "edible": true
         },
         {
+          "itemType": "furniture.ladder",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 2,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
           "itemType": "furniture.print",
           "nutrition": 0,
           "fuel": 0,
@@ -13436,6 +13445,15 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           ]
         },
         {
+          "itemType": "furniture.ladder",
+          "assetId": "furniture.ladder",
+          "kind": "furniture",
+          "affordances": [
+            "inspect"
+          ],
+          "climbable": true
+        },
+        {
           "itemType": "furniture.window",
           "assetId": "furniture.window",
           "kind": "furniture",
@@ -13844,6 +13862,26 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         ],
         "durationMillis": 2000,
         "stationAssetId": "station.workbench"
+      },
+      {
+        "recipeId": "recipe.ladder",
+        "inputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.rope",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.ladder",
+            "quantity": 4
+          }
+        ],
+        "durationMillis": 4000
       },
       {
         "recipeId": "recipe.wet_clay",

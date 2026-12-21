@@ -78,17 +78,26 @@ func (s *State) planPlacement(actor *c.Entity, p c.PlaceParams) (c.Entity, c.Act
 	}
 	// The visible box decides emptiness first. The support test then reads
 	// the cell below each base cell, so its top face must be visible too,
-	// as for sowing.
+	// as for sowing. A ladder's support test reads its mount instead, so the
+	// mount's face toward the ladder cell must be visible, and not the cell
+	// below.
 	if !box.every(func(at Cell) bool { return s.at(at) == air }) {
 		return c.Entity{}, c.ActionReasonCodeCellNotEmpty
 	}
 	eye := s.eyePosition(actor.Transform.Position)
-	base := box
-	base.max.Y = box.min.Y
-	if box.min.Y > 0 && !base.every(func(at Cell) bool { return s.sightRay(eye, Cell{at.X, at.Y - 1, at.Z}, Cell{Y: 1}) }) {
-		return c.Entity{}, c.ActionReasonCodeUnknownTarget
+	if s.bundle.climbable(p.ItemType) {
+		mount := ladderMount(box.min, p.Rotation)
+		if !s.sightRay(eye, mount, Cell{box.min.X - mount.X, 0, box.min.Z - mount.Z}) {
+			return c.Entity{}, c.ActionReasonCodeUnknownTarget
+		}
+	} else {
+		base := box
+		base.max.Y = box.min.Y
+		if box.min.Y > 0 && !base.every(func(at Cell) bool { return s.sightRay(eye, Cell{at.X, at.Y - 1, at.Z}, Cell{Y: 1}) }) {
+			return c.Entity{}, c.ActionReasonCodeUnknownTarget
+		}
 	}
-	if why = s.placementSpace(box, ""); why != "" {
+	if why = s.placementSpace(p, box, ""); why != "" {
 		return c.Entity{}, why
 	}
 	if !s.roomForObject(p.ItemType, s.stationCount()) {
@@ -103,21 +112,35 @@ func (s *State) planPlacement(actor *c.Entity, p c.PlaceParams) (c.Entity, c.Act
 
 // New objects require air. A restored object can have flooded since it was
 // placed, but neither a solid nor another construction can enter its box.
-func (s *State) placementSpace(box blockBox, existing c.EntityID) c.ActionReasonCode {
+// Every base cell stands on a solid, except a ladder's, which has its own
+// support rule (ladderSupported). A non-blocking object may share a
+// creature's body cells: a creature on a ladder places the next one into its
+// own body.
+func (s *State) placementSpace(p c.PlaceParams, box blockBox, existing c.EntityID) c.ActionReasonCode {
 	if existing == "" && !box.every(func(at Cell) bool { return s.at(at) == air }) {
 		return c.ActionReasonCodeCellNotEmpty
 	}
-	base := box
-	base.max.Y = box.min.Y
-	if base.min.Y == 0 || !base.every(func(at Cell) bool {
-		return s.solid(s.volume.At(at.X, at.Y-1, at.Z))
-	}) {
-		return c.ActionReasonCodeNoSupport
+	if s.bundle.climbable(p.ItemType) {
+		if !s.ladderSupported(box.min, p.Rotation) {
+			return c.ActionReasonCodeNoSupport
+		}
+	} else {
+		base := box
+		base.max.Y = box.min.Y
+		if base.min.Y == 0 || !base.every(func(at Cell) bool {
+			return s.solid(s.volume.At(at.X, at.Y-1, at.Z))
+		}) {
+			return c.ActionReasonCodeNoSupport
+		}
 	}
-	return s.checkObstacles(box, existing)
+	return s.checkObstacles(box, existing, existing != "" || !box.blocking)
 }
 
-func (s *State) checkObstacles(box blockBox, existing c.EntityID) c.ActionReasonCode {
+// checkObstacles refuses a box that a solid, a standing plant, blocking
+// scenery or another entity holds. sharesBodies lets a creature's body
+// overlap the box: a restored object's, or a new non-blocking object's. A new
+// stem and a new blocking object must clear every creature.
+func (s *State) checkObstacles(box blockBox, existing c.EntityID, sharesBodies bool) c.ActionReasonCode {
 	// A new stem and a construction exclude the same solids, standing
 	// plants and blocking scenery. Compare dynamic boxes once per entity.
 	if !s.growthClear(growthIntent{box: box}, nil) {
@@ -129,7 +152,7 @@ func (s *State) checkObstacles(box blockBox, existing c.EntityID) c.ActionReason
 			continue
 		}
 		other, creature, err := s.obstacleBox(e)
-		if err != nil || box.excludes(other, creature && existing != "") {
+		if err != nil || box.excludes(other, creature && sharesBodies) {
 			return c.ActionReasonCodePlacementBlocked
 		}
 	}
@@ -203,10 +226,22 @@ func (s *State) checkPlaced(e c.Entity) error {
 	if s.entities[e.ID] != nil {
 		existing = e.ID
 	}
-	if why = s.placementSpace(box, existing); why != "" {
+	if why = s.placementSpace(p, box, existing); why != "" {
 		return fmt.Errorf("world: invalid placement for %s: %s", e.ID, why)
 	}
 	return nil
+}
+
+// PlacedObject is the entity, with id, that placing p creates: the kernel's
+// own placement shape. It checks only the catalog and the placement bounds;
+// State.Insert and restore check the site.
+func (b *Bundle) PlacedObject(id c.EntityID, p c.PlaceParams) (c.Entity, error) {
+	e, _, why := b.placementShape(p)
+	if why != "" {
+		return c.Entity{}, fmt.Errorf("world: cannot place %s at %v: %s", p.ItemType, p.Cell, why)
+	}
+	e.ID = id
+	return e, nil
 }
 
 // Check after all entities and plant owners are known, irrespective of ID order.

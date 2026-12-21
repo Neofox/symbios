@@ -48,6 +48,7 @@ func islandPrices() []c.Recipe {
 	add("plank", "", planks, log)
 	add("stool", bench, one("furniture.stool"), planks, twigs)
 	add("glued_stool", bench, one("furniture.stool"), planks, glue)
+	add("ladder", "", stack("furniture.ladder", 4), stack("block.plank", 2), rope).DurationMillis = 4000
 	add("wet_clay", "", one("material.wet_clay"), clay, water)
 	add("brick_wall", "", one("block.brick_wall"), stack("block.brick", 4), mortar)
 	add("mortar", "", mortar, sand, clay, water)
@@ -429,6 +430,11 @@ func TestW6IslandPlacements(t *testing.T) {
 		t.Fatal("illegal spawn", feet)
 	}
 	for _, obj := range s.bundle.manifest.Workshop.Objects {
+		// Blocking objects only: a walk-through object such as the ladder
+		// has its own support rule (ladder_test.go).
+		if !s.bundle.assets[obj.AssetID].blocks {
+			continue
+		}
 		t.Run(string(obj.ItemType), func(t *testing.T) {
 			// Isolate geometry from inventory. The scripted trip separately
 			// pays for each object. Here the real starting position must work.

@@ -12,11 +12,10 @@ import (
 
 func putWorkshopObject(t testing.TB, s *State, id c.EntityID, item c.Slug, at Cell, turns c.QuarterTurns) {
 	t.Helper()
-	e, _, why := s.bundle.placementShape(c.PlaceParams{ItemType: item, Cell: posOf(at), Rotation: turns})
-	if why != "" {
-		t.Fatal(why)
+	e, err := s.bundle.PlacedObject(id, c.PlaceParams{ItemType: item, Cell: posOf(at), Rotation: turns})
+	if err != nil {
+		t.Fatal(err)
 	}
-	e.ID = id
 	if err := s.Insert(e); err != nil {
 		t.Fatal(err)
 	}

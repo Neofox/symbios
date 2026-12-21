@@ -11,14 +11,21 @@ import (
 const pickUpMillis = 3000
 
 // pickUpRefusal is the shared check on a placed object, after sight, reach
-// and room. It refuses everything State.Remove refuses for a placed object,
-// so a completing pick-up never reaches a refused Remove:
+// and room, in table order:
 //   - job_pending: a station holds a running or ready batch;
 //   - in_use: another creature's cursor holds the object, accepted or
-//     running: a rest or sleep on it, or a craft that reserves it.
+//     running: a rest or sleep on it, or a craft that reserves it;
+//   - for a ladder, in_use when any creature stands on it or on a ladder
+//     above it in its run, then would_unsupport when a ladder rests on it.
 //
 // The actor's own cursors do not hold it. Only a pick-up that supersedes
-// them can meet them, and its acceptance cancels them.
+// them can meet them, and its acceptance cancels them. The actor's own feet
+// do hold a ladder.
+//
+// A completing pick-up never reaches a refused State.Remove: job_pending
+// and the cursor rows cover its paid-batch and reservation refusals, and its
+// carried-water refusal cannot apply because a placed object never holds an
+// inventory (checkPlaced in place.go refuses one at insertion and restore).
 func (s *State) pickUpRefusal(actor c.EntityID, e *c.Entity) c.ActionReasonCode {
 	if e.Job != nil {
 		return c.ActionReasonCodeJobPending
@@ -27,6 +34,9 @@ func (s *State) pickUpRefusal(actor c.EntityID, e *c.Entity) c.ActionReasonCode 
 		if a.CreatureID != actor && s.cursorHolds(a, e.ID) {
 			return c.ActionReasonCodeInUse
 		}
+	}
+	if cell, _, ok := s.bundle.ladderOf(e); ok {
+		return s.ladderRefusal(cell)
 	}
 	return ""
 }

@@ -9408,7 +9408,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "ObjectRule": {
         "title": "ObjectRule",
-        "description": "Placement binds an item type to a visible object. Light and transmission affect work at the actor's position.",
+        "description": "Placement binds an item type to a visible object. Light and transmission affect work at the actor's position. A climbable object is a ladder: a walk-through one-block object mounted on the solid block behind it, which a creature can stand on and climb.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -9449,6 +9449,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "type": "integer",
             "minimum": 1,
             "maximum": 1000
+          },
+          "climbable": {
+            "type": "boolean"
           }
         }
       },

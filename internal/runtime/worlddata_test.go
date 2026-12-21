@@ -280,6 +280,15 @@ func TestInstalledBundleIDUsesExactFileBytes(t *testing.T) {
 	}
 }
 
+// The navigation rules version enters every bundle ID. Plan 6's ladders
+// (climbable objects as standing positions, vertical edges between them)
+// moved it to v3, so a durable world from v2 needs a fresh store.
+func TestNavigationRulesVersionPinned(t *testing.T) {
+	if world.NavigationRulesVersion != "symbios-navigation-v3" {
+		t.Fatalf("navigation rules %s, pinned symbios-navigation-v3", world.NavigationRulesVersion)
+	}
+}
+
 func TestBundleIDFraming(t *testing.T) {
 	id := bundleID("symbios-navigation-v2", []byte("ab"), []byte("c"), []byte("d"))
 	if id != "e2717f99b1276213a1a12a4554d6156dabe24418f82680512c6a1926d6bb0817" {

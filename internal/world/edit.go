@@ -93,12 +93,12 @@ func (s *State) neighbourIs(c Cell, categories ...contracts.BlockCategory) bool 
 
 // wouldUnsupport reports whether the cell above p is a creature's feet cell,
 // inside another entity's box, or inside the box of uncleared scenery that
-// stands on the ground.
+// stands on the ground, or whether p is the block a ladder is mounted on.
 func (s *State) wouldUnsupport(p contracts.BlockPos) bool {
 	above := Cell{int(p.X), int(p.Y) + 1, int(p.Z)}
 	return s.volume.Inside(above.X, above.Y, above.Z) && s.occupied(above, 0, func(k *contracts.SceneryKind) bool {
 		return k.Support == contracts.ScenerySupportGround
-	})
+	}) || s.mountsLadder(cellOf(p))
 }
 
 // placementBlocked reports whether p is a creature's body cell (its feet cell

@@ -3222,6 +3222,7 @@
       {"itemType": "food.nut", "nutrition": 200, "fuel": 0, "heat": 0, "hardness": 0, "buoyancy": 0, "edible": true},
       {"itemType": "food.plum", "nutrition": 140, "fuel": 0, "heat": 0, "hardness": 0, "buoyancy": 0, "edible": true},
       {"itemType": "food.salted_nut", "nutrition": 200, "fuel": 0, "heat": 0, "hardness": 0, "buoyancy": 0, "edible": true},
+      {"itemType": "furniture.ladder", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 2, "buoyancy": 500, "edible": false},
       {"itemType": "furniture.print", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 1, "buoyancy": 500, "edible": false},
       {"itemType": "furniture.stool", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 2, "buoyancy": 500, "edible": false},
       {"itemType": "furniture.window", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 2, "buoyancy": 0, "edible": false},
@@ -3344,6 +3345,7 @@
       {"itemType": "station.mill", "assetId": "station.mill", "kind": "furniture", "affordances": ["inspect", "craft"]},
       {"itemType": "station.still", "assetId": "station.still", "kind": "furniture", "affordances": ["inspect", "craft"]},
       {"itemType": "furniture.stool", "assetId": "furniture.stool", "kind": "furniture", "affordances": ["inspect", "rest"]},
+      {"itemType": "furniture.ladder", "assetId": "furniture.ladder", "kind": "furniture", "affordances": ["inspect"], "climbable": true},
       {"itemType": "furniture.window", "assetId": "furniture.window", "kind": "furniture", "affordances": ["inspect"], "transmissionPermille": 500},
       {"itemType": "material.torch", "assetId": "material.torch", "kind": "prop", "affordances": ["inspect"], "lightPermille": 300, "lightRadiusMm": 3000},
       {"itemType": "material.candle", "assetId": "material.candle", "kind": "prop", "affordances": ["inspect"], "lightPermille": 150, "lightRadiusMm": 1500},
@@ -3559,6 +3561,12 @@
       "outputs": [{"itemType": "furniture.stool", "quantity": 1}],
       "durationMillis": 2000,
       "stationAssetId": "station.workbench"
+    },
+    {
+      "recipeId": "recipe.ladder",
+      "inputs": [{"itemType": "block.plank", "quantity": 2}, {"itemType": "material.rope", "quantity": 1}],
+      "outputs": [{"itemType": "furniture.ladder", "quantity": 4}],
+      "durationMillis": 4000
     },
     {
       "recipeId": "recipe.wet_clay",
