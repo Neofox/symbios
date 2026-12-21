@@ -247,11 +247,13 @@ func TestLadderRotations(t *testing.T) {
 			at := Cell{pillar.X - back.X, pillar.Y, pillar.Z - back.Z}
 			placeCreature(t, s, pickUpActor, Cell{at.X - back.X, at.Y, at.Z - back.Z})
 			giveItem(t, s, pickUpActor, ladderItem, 1)
-			// The side turns face open air. (The opposite turn's mount is
-			// the creature's own cell, whose face it cannot see.)
+			// The side turns face open air. The opposite turn's mount is the
+			// creature's own cell: placement sight looks for the mount's
+			// face toward the ladder, which no ray from inside it can see.
 			for _, side := range []c.QuarterTurns{(turn + 1) % 4, (turn + 3) % 4} {
-				requireRejected(t, s, "cmd_place0001", placeLadder(at, side), c.ActionReasonCodeNoSupport)
+				requireRejected(t, s, fmt.Sprintf("cmd_place000%d", side+3), placeLadder(at, side), c.ActionReasonCodeNoSupport)
 			}
+			requireRejected(t, s, "cmd_place0001", placeLadder(at, (turn+2)%4), c.ActionReasonCodeUnknownTarget)
 			e := submitPlace(t, s, "cmd_place0002", *placeLadder(at, turn).PlaceParams)
 			if cell, r, ok := s.bundle.ladderOf(e); !ok || cell != at || r != turn || ladderMount(cell, r) != pillar {
 				t.Fatalf("ladder %v turn %d, want %v mounted on %v", cell, r, at, pillar)
@@ -261,31 +263,33 @@ func TestLadderRotations(t *testing.T) {
 	}
 }
 
-// The actor climbs from the ground to the bottom rung, then to the fourth,
-// where it stops at the cell's base. A climb takes walking time for its
-// vertical distance.
+// One move_to takes the actor from the ground up to the fourth rung, where it
+// stops at the cell's base. A climb takes walking time for its vertical
+// distance, and the route enters the run at its bottom rung: the neighbour
+// search offers the bottom rung before the step up onto the second.
 func TestLadderClimbAndStop(t *testing.T) {
 	s := islandState(t)
 	ladderWall(t, s, 40)
 	putRun(t, s, 29, 34)
 	placeCreature(t, s, pickUpActor, Cell{ladderX, 29, 261}) // the spawn cell's centre
-	// One metre on the ground to the bottom rung.
-	if o := climbTo(t, s, "cmd_climb0001", rung(29)); elapsed(o) != walkTicks(s, 1.0) {
-		t.Fatalf("reached the bottom rung in %d ticks, want %d", elapsed(o), walkTicks(s, 1.0))
+	if r := blockNav(t, s).Route(Cell{ladderX, 29, 261}, rung(32)); !slices.Equal(r, []Cell{{ladderX, 29, 261}, {ladderX, 29, 260}, rung(29), rung(30), rung(31), rung(32)}) {
+		t.Fatalf("route %v", r)
 	}
-	// Three rungs up, 1.5 m: 12.5 ticks at 0.12 m a tick, so 13.
-	if o := climbTo(t, s, "cmd_climb0002", rung(32)); elapsed(o) != walkTicks(s, 1.5) || walkTicks(s, 1.5) != 13 {
-		t.Fatalf("climbed 1.5 m in %d ticks, want %d", elapsed(o), walkTicks(s, 1.5))
+	// 1.0 m on the ground and 1.5 m up: 20.8 ticks at 0.12 m a tick, so 21.
+	o := climbTo(t, s, "cmd_climb0001", rung(32))
+	if elapsed(o) != walkTicks(s, 1.0+1.5) || walkTicks(s, 1.0+1.5) != 21 {
+		t.Fatalf("reached the fourth rung in %d ticks, want 21", elapsed(o))
 	}
-	if o := outcomeOf(t, s, "cmd_climb0002"); o.Progress != 1 {
+	if o.Progress != 1 {
 		t.Fatalf("progress %v at the fourth rung", o.Progress)
 	}
+	s = requireRestores(t, s, "on the fourth rung")
 	// An off-centre goal on the sixth rung is the cell: the climb ends at its
 	// centre, after 1 m of climbing alone.
 	goal := cellCentre(s, rung(34))
 	goal.X += 0.2
 	goal.Z -= 0.1
-	o := walkTo(t, s, "cmd_climb0003", pickUpActor, goal)
+	o = walkTo(t, s, "cmd_climb0003", pickUpActor, goal)
 	requireOutcome(t, o, c.ActionStatusCompleted, "")
 	requireAt(t, s, pickUpActor, rung(34))
 	if elapsed(o) != walkTicks(s, 1.0) {
@@ -389,6 +393,8 @@ func TestLadderDigAndBuildFrom(t *testing.T) {
 	s := islandState(t)
 	ladderWall(t, s, 40)
 	putRun(t, s, 29, 33)
+	// From the ground: the floor under the bottom rung carries the run.
+	requireRejected(t, s, "cmd_dig00000", digAction(ladderX, 28, ladderZ), c.ActionReasonCodeWouldUnsupport)
 	// From the third of five rungs: dig the wall block in front of the eyes,
 	// just above the run's mounts, and build it back, both within 2.5 m. (A
 	// hole dug diagonally beside the run would hide its inside from the eyes.)
@@ -477,6 +483,7 @@ func TestLadderInterruptedClimb(t *testing.T) {
 	// Down the run to the ground.
 	down := s.Clone()
 	climbTo(t, down, "cmd_climb0004", Cell{ladderX, 29, 261})
+	requireRestores(t, down, "back on the ground")
 	// Sideways onto the ledge: first down to the second rung's base, along Y.
 	side := s.Clone()
 	ledge := Cell{258, 31, 259}
@@ -498,6 +505,7 @@ func TestLadderInterruptedClimb(t *testing.T) {
 	if o := climbTo(t, settle, "cmd_climb0006", rung(30)); elapsed(o) != walkTicks(settle, stopped.Y-centre.Y) {
 		t.Fatalf("settled onto the second rung in %d ticks", elapsed(o))
 	}
+	requireRestores(t, settle, "settled on the second rung")
 	// A usual goal already in reach completes where the creature is: Y
 	// snaps only off a ladder.
 	still := s.Clone()
@@ -507,6 +515,7 @@ func TestLadderInterruptedClimb(t *testing.T) {
 	if p := still.Entity(pickUpActor).Transform.Position; p != stopped {
 		t.Fatalf("finished at %+v, want %+v unsnapped", p, stopped)
 	}
+	requireRestores(t, still, "still between rungs")
 }
 
 // A run from y 30 to y 35 crosses the chunk boundary at y 32, and the chunk
