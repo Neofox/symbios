@@ -1,0 +1,12 @@
+goos: darwin
+goarch: arm64
+pkg: symbios/internal/world
+cpu: Apple M1 Max
+BenchmarkIslandLiquidStep/rest-10         	   10000	     15552 ns/op
+BenchmarkIslandLiquidStep/rest-10         	   10000	     15732 ns/op
+BenchmarkIslandLiquidStep/rest-10         	   10000	     15711 ns/op
+BenchmarkIslandLiquidStep/rest-10         	   10000	     15766 ns/op
+BenchmarkIslandLiquidStep/rest-10         	   10000	     15704 ns/op
+BenchmarkIslandLiquidStep/rest-10         	   10000	     15613 ns/op
+PASS
+ok  	symbios/internal/world	2.777s

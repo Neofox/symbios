@@ -1,10 +1,16 @@
 // Emit one JSON record per minute during an uninterrupted 1080p Chrome run.
+// Usage: node soak.ts [url] [--minutes N] (default 30). The first record carries
+// coldLoadMs: from just before page.goto until the creature's first current frame.
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright-core";
 import { DAY_SECONDS } from "../fixtures/day-stream.ts";
 
-const url = new URL(process.argv[2] ?? "http://127.0.0.1:5173/");
-const minutes = 30;
+const args = process.argv.slice(2);
+const minutesAt = args.indexOf("--minutes");
+const minutesArg = minutesAt < 0 ? "30" : args.splice(minutesAt, 2)[1];
+if (!minutesArg || !/^[1-9]\d*$/.test(minutesArg)) throw new Error("--minutes needs a positive whole number");
+const minutes = Number(minutesArg);
+const url = new URL(args[0] ?? "http://127.0.0.1:5173/");
 const minuteMs = 60_000;
 url.search = new URLSearchParams({
   stream: "day", rate: String(DAY_SECONDS / (minutes * 60)), view: "island", hud: "0", quality: "high", dpr: "1",
@@ -23,12 +29,14 @@ try {
   await page.addInitScript(() => {
     document.addEventListener("webglcontextlost", () => console.error("WebGL context lost"), true);
   });
+  const loadStart = performance.now();
   await page.goto(url.href);
   await page.waitForFunction(() => window.symbios?.scene.entities.creature("ent_000001")?.current);
+  const coldLoadMs = Math.round(performance.now() - loadStart);
   await page.evaluate(() => window.symbios!.scene.metrics.reset());
   const start = performance.now();
   const bookmarks = ["1", "3", "4", "6", "9"]; // island, creature, cabin, spine, map
-  console.log(JSON.stringify({ browser: browser.version(), url: url.href, started: new Date().toISOString() }));
+  console.log(JSON.stringify({ coldLoadMs, browser: browser.version(), url: url.href, started: new Date().toISOString() }));
   let lastFrame = -1;
   let lastTick = -1;
   for (let minute = 0; minute <= minutes; minute++) {
