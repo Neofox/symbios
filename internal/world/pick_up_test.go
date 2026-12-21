@@ -3,6 +3,7 @@ package world
 import (
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	c "symbios/generated/go/contracts"
@@ -415,6 +416,8 @@ func TestPickUpNeverReissuesIDs(t *testing.T) {
 	if s.Entity("ent_000040") != nil || s.nextEntity != 40 {
 		t.Fatalf("counter %d after picking up ent_000040", s.nextEntity)
 	}
+	// The checkpoint carries the moved counter.
+	s = requireRestores(t, s, "picked up ent_000040")
 	first := submitPlace(t, s, "cmd_place0001", c.PlaceParams{ItemType: "furniture.stool", Cell: posOf(pickUpStool)})
 	second := submitPlace(t, s, "cmd_place0002", c.PlaceParams{ItemType: "furniture.stool", Cell: posOf(Cell{259, 29, 259})})
 	if first.ID != "ent_000041" || second.ID != "ent_000042" {
@@ -488,5 +491,52 @@ func TestPickUpBundleDuration(t *testing.T) {
 	m.Actions[i].MaxDurationMillis = pickUpMillis - 1
 	if _, err := NewBundle(m, cat, w, testBundleID); err == nil {
 		t.Fatalf("a %d ms pick_up definition was accepted", pickUpMillis-1)
+	}
+}
+
+func TestPickUpBundleTarget(t *testing.T) {
+	m, w := bt.Island(t)
+	cat := readWorldJSON[c.AssetManifest](t, "../../assets/runtime/manifest.json")
+	i := slices.IndexFunc(m.Actions, func(a c.ActionDefinition) bool { return a.Kind == c.ActionKindPickUp })
+	if i < 0 || m.Actions[i].MaxDurationMillis < pickUpMillis {
+		t.Fatal("the island's pick_up definition")
+	}
+	m.Actions[i].Target = c.ActionTargetKindCell
+	// compileWorkshop's own refusal, not an earlier one.
+	if _, err := NewBundle(m, cat, w, testBundleID); err == nil || !strings.Contains(err.Error(), "invalid pick_up target or duration") {
+		t.Fatalf("a pick_up definition targeting a cell: %v", err)
+	}
+}
+
+// Two creatures pick up the same stool. The first takes it; the second,
+// admitted while it stood, fails at completion because the stool is gone,
+// across a checkpoint taken in between.
+func TestPickUpSameStoolTwice(t *testing.T) {
+	s := islandState(t)
+	stool := placeAt(t, s, "cmd_place0001", "furniture.stool", pickUpStool, 0)
+	addCreature(t, s, pickUpSecond, Cell{261, 29, 261})
+	setItems(t, s, pickUpSecond)
+	first := workCommand(s, "cmd_pickup001", pickUpAction(stool.ID))
+	requireOutcome(t, s.SubmitAction(first, &StepOutput{}), c.ActionStatusAccepted, "")
+	for range 5 {
+		stepActions(t, s)
+	}
+	second := commandFor(s, "cmd_pickup002", pickUpSecond, pickUpAction(stool.ID))
+	requireOutcome(t, s.SubmitAction(second, &StepOutput{}), c.ActionStatusAccepted, "")
+	for !Terminal(outcomeOf(t, s, first.CommandID).Status) {
+		stepActions(t, s)
+	}
+	requireOutcome(t, outcomeOf(t, s, first.CommandID), c.ActionStatusCompleted, "")
+	requireOutcome(t, outcomeOf(t, s, second.CommandID), c.ActionStatusRunning, "")
+	if s.Entity(stool.ID) != nil || itemCount(s.Entity(pickUpActor).Inventory, "furniture.stool") != 1 {
+		t.Fatal("the first pick-up did not take the stool")
+	}
+	s = requireRestores(t, s, "between the two pick-ups")
+	for range 40 {
+		stepActions(t, s)
+	}
+	requireOutcome(t, outcomeOf(t, s, second.CommandID), c.ActionStatusFailed, c.ActionReasonCodeUnknownTarget)
+	if len(items(s, pickUpSecond)) != 0 {
+		t.Fatal("the second creature took a stool")
 	}
 }
