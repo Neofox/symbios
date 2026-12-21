@@ -23,7 +23,7 @@ import { islandPalette } from "../voxel/palette.ts";
 import { compileAsset } from "./compile.ts";
 import { type TerrainSource, validateTerrain, validateTerrainAssets } from "./island-authoring.ts";
 import { applyGeology } from "./geology.ts";
-import { convertIsland } from "./island-blocks.ts";
+import { convertIsland, type StampWrites } from "./island-blocks.ts";
 import { islandStamps } from "./island-stamps.ts";
 import { assignSceneryIds, formatSceneryLedger, parseSceneryLedger } from "./scenery-ids.ts";
 
@@ -123,7 +123,9 @@ for (const file of walk(sourceRoot, ".terrain.ts")) {
   // One ledger numbers the props of one terrain.
   if (outputs.has(sceneryLedger)) throw new Error(`${sceneryLedger} serves one terrain source, and there are several`);
   const ledger = parseSceneryLedger(readFileSync(join(repo, sceneryLedger), "utf8"));
-  const blocks = applyGeology(convertIsland(terrain, world, seed, ledger, islandStamps(terrain)), world, manifest, seed);
+  const stamps = islandStamps(terrain);
+  let writes: StampWrites[] = [];
+  const blocks = applyGeology(convertIsland(terrain, world, seed, ledger, stamps, (w) => (writes = w)), world, manifest, seed);
   const ms = performance.now() - t0;
   const json = text(JSON.stringify(blocks));
   const gz = gzip(json);
@@ -140,6 +142,13 @@ for (const file of walk(sourceRoot, ".terrain.ts")) {
   rows.push(
     `${`world ${blocks.worldId}`.padEnd(28)} ${`${blocks.chunks.length} chunks`.padEnd(12)} ${omitted} omitted, ${wet} wet, ${blocks.water.length} bodies, ${blocks.plants.length} plants, ${json.byteLength} B json, ${gz.byteLength} B gz, ${ms.toFixed(0)} ms`,
   );
+  // The blocks the cover rule left out of each stamp (stampTemplates), for the look to check.
+  stamps.forEach((s, i) => {
+    const { kept, left } = writes[i]!;
+    if (left.length === 0) return;
+    const at = `${s.anchor.x},${s.anchor.y},${s.anchor.z}`;
+    rows.push(`  cover rule: ${s.template.id} r${s.rotation} at ${at} leaves out ${left.length} of ${kept.length + left.length} blocks: ${left.map((w) => `${w.x},${w.y},${w.z}`).join(" ")}`);
+  });
 }
 
 let drift = 0;

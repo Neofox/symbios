@@ -9,7 +9,6 @@ import island from "../../../../../assets/source/terrain/island.terrain.ts";
 import { cellHeight, cellSurface, RAMP_DELTA, SURFACES, validateTerrain, validateTerrainAssets, worldToCell, type RampDir, type Surface, type TerrainData } from "./island-authoring.ts";
 import { applyGeology } from "./geology.ts";
 import { buildColumns, convertIsland, emitProps, mergeBodies, SEA_LEVEL_MM, SURFACE_MATERIAL } from "./island-blocks.ts";
-import { stampCells } from "../../../../../assets/source/terrain/templates/template.ts";
 import { footprintBox, islandStamps } from "./island-stamps.ts";
 import { assignSceneryIds, formatSceneryLedger, parseSceneryLedger } from "./scenery-ids.ts";
 
@@ -29,13 +28,17 @@ let converted: BlockWorld | undefined;
 // The island's stamps, as build-assets.ts passes them; the synthetic water cases below pass none, so a
 // refusal they expect comes from their water, not from a stamp on their changed ground.
 const stamps = islandStamps(t);
-// The columns that hold a template cell hold its blocks (and its foundation), not the heightfield's ground:
+// The columns a stamp wrote a block into hold its blocks (and its foundation), not the heightfield's ground:
 // the checks below that derive a column from the heightfield skip them, and only them. A footprint column
-// without a cell keeps its ground. The confinement overlay (docs/superpowers/evidence/2026-12-21-plan6/
-// _confine) checks that stamping changes no cell outside the stamps' boxes.
-const stampColumns = new Set(stamps.flatMap((s) => stampCells(s).map((c) => `${c.x},${c.z}`)));
+// without a cell, and a column whose every block the cover rule left out, keep their ground. The
+// confinement overlay (docs/superpowers/evidence/2026-12-21-plan6/_confine) checks that stamping changes
+// no cell outside the stamps' boxes. world() fills the set; every check that reads it decodes world() first.
+const stampColumns = new Set<string>();
 const stamped = (x: number, z: number) => stampColumns.has(`${x},${z}`);
-const world = (): BlockWorld => (converted ??= convertIsland(t, manifest, entities, committedLedger(), stamps));
+const world = (): BlockWorld =>
+  (converted ??= convertIsland(t, manifest, entities, committedLedger(), stamps, (writes) => {
+    for (const { kept } of writes) for (const w of kept) stampColumns.add(`${w.x},${w.z}`);
+  }));
 
 const X = 512;
 const Y = 80;

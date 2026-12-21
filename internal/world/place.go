@@ -203,7 +203,8 @@ func (s *State) roomForObject(item c.Slug, stations int) bool {
 }
 
 // checkPlaced verifies the persisted item identity and all its derived
-// geometry. Opening structures such as the cabin have no workshop item.
+// geometry. An entity with a construction and no placed item is an opening
+// structure, which has no workshop item.
 func (s *State) checkPlaced(e c.Entity) error {
 	if e.PlacedItemType == nil {
 		if e.Job != nil || e.Construction != nil && slices.ContainsFunc(s.bundle.manifest.Workshop.Objects, func(obj c.ObjectRule) bool { return obj.AssetID == e.AssetID }) {

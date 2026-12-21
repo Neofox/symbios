@@ -173,9 +173,12 @@ const AIR = 0;
  * The props take their scenery ids from `ledger` (scenery-ids.ts). `stamps` (island-stamps.ts) are
  * block templates written into the ground before the water is measured.
  */
-export function convertIsland(t: TerrainData, manifest: WorldManifest, entities: Entity[], ledger: SceneryLedger, stamps: Stamp[]): BlockWorld {
+export function convertIsland(
+  t: TerrainData, manifest: WorldManifest, entities: Entity[], ledger: SceneryLedger, stamps: Stamp[], stamped?: (writes: StampWrites[]) => void,
+): BlockWorld {
   const island = buildColumns(t, manifest);
-  stampTemplates(island, stamps);
+  const writes = stampTemplates(island, stamps);
+  stamped?.(writes);
   const merged = mergeBodies(island);
   const water = fallsAndVolumes(island, merged);
   settleAtRest(island, merged, water);
@@ -360,6 +363,12 @@ export interface StampWrite {
   material: string;
 }
 
+/** One stamp's blocks: those it wrote, and those the cover rule left out (stampTemplates). */
+export interface StampWrites {
+  kept: StampWrite[];
+  left: StampWrite[];
+}
+
 /**
  * Writes each stamp's cells into the columns, and its foundation under every column that holds a cell
  * of the template's base layer, from the ground up to that layer, so nothing floats where the ground
@@ -375,9 +384,10 @@ export interface StampWrite {
  * The rule reads the volume before any stamp, so the result does not depend on the stamps' order.
  *
  * Refuses two stamps over the same columns, a stamp on a bridge, a cell outside the volume, an unknown
- * material, and water left under a stamped block. Returns, by stamp, the blocks the rule left out.
+ * material, and water left under a stamped block. Returns, by stamp, the blocks it wrote and those the
+ * rule left out.
  */
-export function stampTemplates(island: StampTarget, stamps: Stamp[]): StampWrite[][] {
+export function stampTemplates(island: StampTarget, stamps: Stamp[]): StampWrites[] {
   const { X, slugs, WATER, solid, ground, inVolume, get, set, top, waterTop, bodyOf, plankTop } = island;
   const boxes = stamps.map(stampBox);
   boxes.forEach((a, i) => {
@@ -452,7 +462,7 @@ export function stampTemplates(island: StampTarget, stamps: Stamp[]): StampWrite
       }
     }
   }
-  return plans.map((p) => p.left);
+  return plans.map(({ kept, left }) => ({ kept, left }));
 }
 
 /** Merges bodies that touch at the same level into groups, and names each group and its kind. */

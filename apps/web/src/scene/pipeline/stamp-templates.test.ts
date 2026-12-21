@@ -2,7 +2,7 @@
 // water, and the rule that a stamp never covers an open face of a ground block outside its columns.
 import { describe, expect, it } from "vitest";
 import type { BlockTemplate, Stamp, TemplateCell } from "../../../../../assets/source/terrain/templates/template.ts";
-import { stampTemplates, type StampTarget } from "./island-blocks.ts";
+import { stampTemplates, type StampTarget, type StampWrites } from "./island-blocks.ts";
 
 const slugs = ["air", "water", "stone", "dirt", "cobble"];
 const [AIR, WATER, STONE, DIRT, COBBLE] = [0, 1, 2, 3, 4];
@@ -71,7 +71,7 @@ describe("stampTemplates", () => {
   it("stamps on flat ground in full, with no foundation", () => {
     const v = volume();
     const s: Stamp = { template: block(2, 2, 2), anchor: { x: 3, y: 4, z: 3 }, rotation: 0, foundation: "stone" };
-    expect(stampTemplates(v, [s])).toEqual([[]]);
+    expect(stampTemplates(v, [s]).map((w) => w.left)).toEqual([[]]);
     for (const [x, z] of [[3, 3], [4, 3], [3, 4], [4, 4]] as const) expect([v.get(x, 4, z), v.get(x, 5, z), v.get(x, 6, z)]).toEqual([COBBLE, COBBLE, AIR]);
   });
 
@@ -80,12 +80,12 @@ describe("stampTemplates", () => {
     const step: Record<number, number> = {};
     for (let z = 0; z < Z; z++) for (let x = 4; x < X; x++) step[col(x, z)] = 1;
     const v = volume(step);
-    expect(stampTemplates(v, [{ template: block(2, 1, 1), anchor: { x: 3, y: 4, z: 3 }, rotation: 0, foundation: "stone" }])).toEqual([[]]);
+    expect(stampTemplates(v, [{ template: block(2, 1, 1), anchor: { x: 3, y: 4, z: 3 }, rotation: 0, foundation: "stone" }]).map((w) => w.left)).toEqual([[]]);
     expect([2, 3, 4].map((y) => v.get(4, y, 3))).toEqual([STONE, STONE, COBBLE]);
     expect([4, 5].map((y) => v.get(3, y, 3))).toEqual([COBBLE, AIR]);
     // A pit under the middle of a 3 × 3 stamp is filled: its sides are the stamp's own columns.
     const pit = volume({ [col(3, 3)]: 1 });
-    expect(stampTemplates(pit, [{ template: block(3, 1, 3), anchor: { x: 2, y: 4, z: 2 }, rotation: 0, foundation: "stone" }])).toEqual([[]]);
+    expect(stampTemplates(pit, [{ template: block(3, 1, 3), anchor: { x: 2, y: 4, z: 2 }, rotation: 0, foundation: "stone" }]).map((w) => w.left)).toEqual([[]]);
     expect([2, 3, 4].map((y) => pit.get(3, y, 3))).toEqual([STONE, STONE, COBBLE]);
   });
 
@@ -93,8 +93,9 @@ describe("stampTemplates", () => {
     // Ground of layer 4 west of the stamp, at x 2: its block at layer 4 has an open east face at (3, 4, 3).
     const v = volume({ [col(2, 3)]: 4, [col(2, 4)]: 4 });
     const before = openFaces(v, 3, 4, 3, 4);
-    const left = stampTemplates(v, [{ template: block(2, 3, 2), anchor: { x: 3, y: 4, z: 3 }, rotation: 0, foundation: "stone" }]);
-    expect(left[0]!.map((w) => `${w.x},${w.y},${w.z}`).sort()).toEqual(["3,4,3", "3,4,4", "3,5,3", "3,5,4", "3,6,3", "3,6,4"]);
+    const [{ kept, left }] = stampTemplates(v, [{ template: block(2, 3, 2), anchor: { x: 3, y: 4, z: 3 }, rotation: 0, foundation: "stone" }]) as [StampWrites];
+    expect(left.map((w) => `${w.x},${w.y},${w.z}`).sort()).toEqual(["3,4,3", "3,4,4", "3,5,3", "3,5,4", "3,6,3", "3,6,4"]);
+    expect(kept.map((w) => `${w.x},${w.y},${w.z}`).sort()).toEqual(["4,4,3", "4,4,4", "4,5,3", "4,5,4", "4,6,3", "4,6,4"]);
     expect([4, 5, 6].map((y) => v.get(3, y, 3))).toEqual([AIR, AIR, AIR]);
     expect([4, 5, 6].map((y) => v.get(4, y, 3))).toEqual([COBBLE, COBBLE, COBBLE]);
     expect(openFaces(v, 3, 4, 3, 4)).toEqual(before);
@@ -104,8 +105,8 @@ describe("stampTemplates", () => {
     // The stamp's east column falls to layer 1; ground east of it, at x 5, stands at 3.
     const v = volume({ [col(4, 3)]: 1 });
     const before = openFaces(v, 3, 4, 3, 3);
-    const left = stampTemplates(v, [{ template: block(2, 2, 1), anchor: { x: 3, y: 4, z: 3 }, rotation: 0, foundation: "stone" }]);
-    expect(left[0]!.map((w) => `${w.x},${w.y},${w.z}`).sort()).toEqual(["4,2,3", "4,3,3", "4,4,3", "4,5,3"]);
+    const [{ left }] = stampTemplates(v, [{ template: block(2, 2, 1), anchor: { x: 3, y: 4, z: 3 }, rotation: 0, foundation: "stone" }]) as [StampWrites];
+    expect(left.map((w) => `${w.x},${w.y},${w.z}`).sort()).toEqual(["4,2,3", "4,3,3", "4,4,3", "4,5,3"]);
     expect([2, 3, 4, 5].map((y) => v.get(4, y, 3))).toEqual([AIR, AIR, AIR, AIR]);
     expect(openFaces(v, 3, 4, 3, 3)).toEqual(before);
   });
@@ -121,9 +122,9 @@ describe("stampTemplates", () => {
       }
     const v = volume(tops, sea);
     const before = openFaces(v, 3, 4, 3, 3);
-    const left = stampTemplates(v, [{ template: block(2, 5, 1), anchor: { x: 3, y: 2, z: 3 }, rotation: 0, foundation: "stone" }]);
+    const [{ left }] = stampTemplates(v, [{ template: block(2, 5, 1), anchor: { x: 3, y: 2, z: 3 }, rotation: 0, foundation: "stone" }]) as [StampWrites];
     // (3, 2, 3) would cover the shelf's east face; its whole column stays sea.
-    expect(left[0]!.every((w) => w.x === 3)).toBe(true);
+    expect(left.every((w) => w.x === 3)).toBe(true);
     expect([2, 3, 4].map((y) => v.get(3, y, 3))).toEqual([WATER, WATER, WATER]);
     expect([v.top[col(3, 3)], v.bodyOf[col(3, 3)]]).toEqual([1, 0]);
     // The east column fills from the ground through the water's top and leaves the body.

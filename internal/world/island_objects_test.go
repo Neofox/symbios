@@ -1,6 +1,7 @@
 package world
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 
@@ -124,6 +125,42 @@ func TestIslandOpeningObjects(t *testing.T) {
 			t.Fatalf("asleep %t, activity %+v", a.Creature.Asleep, a.Activity)
 		}
 		requireRestores(t, s, "asleep in the bed")
+	})
+
+	// Review Focus 4: the creature picks up the bed, an opening object
+	// numbered above the counter, then places objects, before and after a
+	// checkpoint. No entity ID is issued twice in that world: none is an ID
+	// the opening held (the bed's included) or an earlier placement's.
+	t.Run("ids_after_picking_up_the_bed", func(t *testing.T) {
+		s := islandState(t)
+		issued := map[c.EntityID]bool{}
+		for _, id := range s.order {
+			issued[id] = true
+		}
+		setItems(t, s, pickUpActor)
+		placeCreature(t, s, pickUpActor, Cell{236, 30, 279})
+		pickUpReady(t, s, s.Entity(cottageBed))
+		o, _ := finishWork(t, s, workCommand(s, "cmd_pickup001", pickUpAction(cottageBed)))
+		requireOutcome(t, o, c.ActionStatusCompleted, "")
+		var got []c.EntityID
+		place := func(i int, item c.Slug) {
+			e := placeNearSpawn(t, s, fmt.Sprintf("cmd_place%04d", i), item)
+			got = append(got, e.ID)
+			if issued[e.ID] {
+				t.Fatalf("placement %d issued %s again (placed so far %v)", i, e.ID, got)
+			}
+			issued[e.ID] = true
+		}
+		place(1, "furniture.stool")
+		place(2, "furniture.window")
+		place(3, "furniture.stool")
+		s = requireRestores(t, s, "picked up the bed and placed three objects")
+		place(4, "furniture.stool")
+		place(5, "furniture.window")
+		place(6, "furniture.stool")
+		if !slices.Equal(got, []c.EntityID{"ent_000039", "ent_000040", "ent_000041", "ent_000042", "ent_000043", "ent_000044"}) {
+			t.Fatalf("placed %v, want ent_000039 to ent_000044: the counter moves past the bed's ID and skips the live table and lantern", got)
+		}
 	})
 
 	// Each kind of opening object can be picked up, which frees the floor cell
