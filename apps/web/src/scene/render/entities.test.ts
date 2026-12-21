@@ -46,7 +46,7 @@ describe("authoritative workshop models", () => {
   it("uses only the job, never the deadline, to select a variant", () => {
     expect(stationVariant(placed)).toBe("ready");
     expect(stationVariant({ ...placed, job: { ...placed.job!, state: "running" } })).toBe("working");
-    expect(stationVariant(EntityFixtures["cabin-rotated"]!)).toBe("idle");
+    expect(stationVariant(EntityFixtures.bed!)).toBe("idle");
   });
 
   it.each(["station.kiln", "station.still"])("loads %s after readiness and switches back on collection and reload", async assetId => {

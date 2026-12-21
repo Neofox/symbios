@@ -45,7 +45,10 @@ const OAK = "ent_000011";
 const POND = "ent_000014";
 const BED_ENTITY = "ent_000036";
 const CARROT = "ent_000031";
-const NEW_CARROT = "ent_000032";
+/** The first ID the kernel issues on the installed island: its counter starts at 0 and skips the
+ * creature, ent_000001 (internal/world/state.go, freeEntityID). The opening objects hold
+ * ent_000032 to ent_000038. */
+const NEW_CARROT = "ent_000002";
 
 /** World metres: x, y (top of the supporting block), z. */
 type XYZ = [number, number, number];

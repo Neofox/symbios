@@ -51,21 +51,16 @@ it("keeps the cottage's bed at its place across startup, recordings and known pl
   const home = { x: -9, y: 7, z: 11.75 };
   expect(bed.placedItemType).toBe("furniture.bed");
   expect(bed.transform.position).toEqual(home);
-  for (const entity of Object.values(EntityFixtures).filter((e) => e.id === bed.id)) {
-    expect(entity.transform.position).toEqual(home);
-  }
-  for (const snapshot of snapshots) {
-    for (const entity of snapshot.entities.filter((e) => e.id === bed.id)) {
-      expect(entity.transform.position).toEqual(home);
-    }
-  }
   const observations = [
     ...Object.values(ObservationFixtures),
     ...Object.values(DecisionRequestFixtures).map((r) => r.observation),
   ];
-  for (const observation of observations.filter((o) => o.worldId === worldId)) {
-    for (const place of observation.knownPlaces.filter((p) => p.entityId === bed.id)) {
-      expect(place.position).toEqual(home);
-    }
-  }
+  const fixtures = Object.values(EntityFixtures).filter((e) => e.id === bed.id);
+  const recorded = snapshots.flatMap((s) => s.entities.filter((e) => e.id === bed.id));
+  const places = observations.filter((o) => o.worldId === worldId).flatMap((o) => o.knownPlaces.filter((p) => p.entityId === bed.id));
+  // Each check below must compare something: the Entity fixture, the island snapshots and the
+  // mind's known places all hold the bed.
+  expect({ fixtures: fixtures.length > 0, recorded: recorded.length > 0, places: places.length > 0 }).toEqual({ fixtures: true, recorded: true, places: true });
+  for (const entity of [...fixtures, ...recorded]) expect(entity.transform.position).toEqual(home);
+  for (const place of places) expect(place.position).toEqual(home);
 });

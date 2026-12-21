@@ -110,13 +110,13 @@
       ],
       "knownPlaces": [
         {
-          "label": "cabin",
+          "label": "bed",
           "position": {
-            "x": -10.0,
-            "y": 1.0,
-            "z": 10.5
+            "x": -9.0,
+            "y": 7.0,
+            "z": 11.75
           },
-          "entityId": "ent_000020",
+          "entityId": "ent_000036",
           "lastVisitedTick": 30000
         }
       ],
@@ -157,7 +157,7 @@
           "targetEntityIds": [
             "ent_000010",
             "ent_000014",
-            "ent_000020"
+            "ent_000036"
           ]
         },
         {

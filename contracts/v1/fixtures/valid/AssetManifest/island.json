@@ -5,7 +5,7 @@
   "assets": [
     {
       "assetId": "creature.prototype",
-      "version": 3,
+      "version": 4,
       "category": "creature",
       "source": {
         "path": "assets/source/creatures/creature.prototype.asset.ts",
@@ -13,24 +13,24 @@
       },
       "runtime": {
         "path": "assets/runtime/creatures/creature.prototype.glb",
-        "sizeBytes": 98136,
-        "triangles": 956
+        "sizeBytes": 120516,
+        "triangles": 1442
       },
       "dimensionsVoxels": {
-        "x": 17,
-        "y": 30,
-        "z": 13
+        "x": 19,
+        "y": 33,
+        "z": 15
       },
       "boundsMeters": {
         "min": {
-          "x": -0.5,
+          "x": -0.5625,
           "y": 0,
           "z": -0.4375
         },
         "max": {
-          "x": 0.5625,
-          "y": 1.875,
-          "z": 0.375
+          "x": 0.625,
+          "y": 2.0625,
+          "z": 0.5
         }
       },
       "footprint": {
@@ -109,7 +109,7 @@
         {
           "name": "hand_r",
           "position": {
-            "x": -0.375,
+            "x": -0.4375,
             "y": 0.375,
             "z": 0.1875
           },
@@ -118,9 +118,9 @@
         {
           "name": "head",
           "position": {
-            "x": -0.0625,
-            "y": 1.625,
-            "z": -0.0625
+            "x": -0.125,
+            "y": 1.8125,
+            "z": -0.125
           },
           "yaw": 0
         }
@@ -133,75 +133,46 @@
       }
     },
     {
-      "assetId": "structure.cabin.small",
-      "version": 2,
-      "category": "structure",
+      "assetId": "furniture.bed",
+      "version": 1,
+      "category": "furniture",
       "source": {
-        "path": "assets/source/structures/structure.cabin.small.asset.ts",
+        "path": "assets/source/props/furniture.bed.asset.ts",
         "format": "procedural"
       },
       "runtime": {
-        "path": "assets/runtime/structures/structure.cabin.small.glb",
-        "sizeBytes": 563688,
-        "triangles": 12160
+        "path": "assets/runtime/props/furniture.bed.glb",
+        "sizeBytes": 19408,
+        "triangles": 392
       },
       "dimensionsVoxels": {
-        "x": 76,
-        "y": 74,
-        "z": 98
+        "x": 14,
+        "y": 10,
+        "z": 20
       },
       "boundsMeters": {
         "min": {
-          "x": -2.375,
-          "y": -0.03125,
-          "z": -2.875
+          "x": -0.4375,
+          "y": 0,
+          "z": -0.625
         },
         "max": {
-          "x": 2.375,
-          "y": 4.59375,
-          "z": 3.25
+          "x": 0.4375,
+          "y": 0.625,
+          "z": 0.625
         }
       },
       "footprint": {
-        "width": 8,
-        "depth": 10
+        "width": 2,
+        "depth": 3
       },
       "blocksNavigation": true,
       "animationClips": [],
-      "attachmentPoints": [
-        {
-          "name": "door",
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 2.5
-          },
-          "yaw": 0
-        },
-        {
-          "name": "bed",
-          "position": {
-            "x": 0.90625,
-            "y": 0.1875,
-            "z": -1.375
-          },
-          "yaw": 3.141592653589793
-        },
-        {
-          "name": "hearth",
-          "position": {
-            "x": 1.1875,
-            "y": 0,
-            "z": -0.09375
-          },
-          "yaw": -1.5707963267948966
-        }
-      ],
+      "attachmentPoints": [],
       "provenance": {
-        "author": "symbios-3d-lead",
+        "author": "symbios",
         "tool": "symbios-voxel-pipeline",
-        "license": "LicenseRef-Symbios-Original",
-        "notes": "Original modular cottage. Door +Z; cutaway groups walls_upper and roof."
+        "license": "LicenseRef-Symbios-Original"
       }
     }
   ]

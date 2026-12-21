@@ -83,63 +83,20 @@ describe("follow sightline", () => {
     expect(active.material).not.toBe(fadedMaterial);
   });
 
-  it("cuts away the entered or blocking cottage and keeps the global manual toggle independent", async () => {
+  it("picks the cottage's bed from above, and nothing once the entities are hidden", async () => {
+    // Plan 6: the cottage is blocks, not an entity, so a ray down through its roof picks the bed.
+    // The cabin's per-asset roof cutaway had its cases here; the level slices replace it (Task 11).
+    const bed = WorldSnapshotFixtures["island-midmorning"]!.entities.find((e) => e.assetId === "furniture.bed")!;
     const store = new WorldStore();
-    const orig = WorldSnapshotFixtures["island-midmorning"]!.entities.find((e) => e.construction)!;
-    const other = structuredClone(orig);
-    other.id = "ent_000099";
-    other.construction!.anchor.x += 24;
-    other.transform.position.x += 12;
-    for (const e of [orig, other]) store.entities.set(e.id, e);
+    store.entities.set(bed.id, bed);
     const registry = new EntityRegistry(lib, manifest.blocks.volume);
     registry.sync(store, new PoseInterpolator(), 0, 0);
-    await lib.get(orig.assetId);
-    const cottage = registry.object(orig.id)!;
-    const roof = cottage.getObjectByName("roof")!;
-    const neighbor = registry.object(other.id)!.getObjectByName("roof")!;
-    const line = new FollowSightline();
-    const feet = cottage.position.clone();
-    const cam = cameraAt(feet.clone().add(new Vector3(0, 4, 7)), feet);
-    const update = () => registry.updateOcclusion(line.update(cam, feet), 0.1, true);
-    update();
-    expect([roof.visible, neighbor.visible]).toEqual([false, true]);
-    feet.z -= 6;
-    update(); // Behind the cottage, above the lower wall.
-    expect([roof.visible, neighbor.visible]).toEqual([false, true]);
-    feet.z += 12;
-    update(); // Both cottage and neighbor are beyond the target.
-    expect([roof.visible, neighbor.visible]).toEqual([true, true]);
-    const revision = registry.shadowRevision;
-    update();
-    expect(registry.shadowRevision).toBe(revision);
-    registry.setCutaway(true);
-    registry.updateOcclusion(undefined, 0.1, false);
-    expect([roof.visible, neighbor.visible]).toEqual([false, false]);
-    registry.setCutaway(false);
-    expect([roof.visible, neighbor.visible]).toEqual([true, true]);
-  });
-
-  it.each([
-    { surface: "roof", direction: new Vector3(0, -1, 0) },
-    { surface: "upper wall", direction: new Vector3(0, -0.3, -1).normalize() },
-  ])("picks the sprout through the cutaway cottage $surface", async ({ direction }) => {
-    const entities = WorldSnapshotFixtures["island-midmorning"]!.entities;
-    const cabin = entities.find((e) => e.construction)!;
-    const sprout = structuredClone(entities.find((e) => e.creature)!);
-    sprout.transform.position = { ...cabin.transform.position };
-    const store = new WorldStore();
-    for (const e of [cabin, sprout]) store.entities.set(e.id, e);
-    const registry = new EntityRegistry(lib, manifest.blocks.volume);
-    registry.sync(store, new PoseInterpolator(), 0, 0);
-    await Promise.all([lib.get(cabin.assetId), lib.get(sprout.assetId)]);
+    await lib.get(bed.assetId);
     registry.group.updateMatrixWorld(true);
 
-    const muzzle = registry.object(sprout.id)!.getObjectByName("muzzle")!;
-    const origin = muzzle.getWorldPosition(new Vector3()).addScaledVector(direction, -10);
-    const ray = new Raycaster(origin, direction);
-    expect(registry.pick(ray)).toBe(cabin.id);
-    registry.setCutaway(true);
-    expect(registry.pick(ray)).toBe(sprout.id);
+    const { x, y, z } = bed.transform.position;
+    const ray = new Raycaster(new Vector3(x, y + 10, z), new Vector3(0, -1, 0));
+    expect(registry.pick(ray)).toBe(bed.id);
     registry.group.visible = false;
     expect(registry.pick(ray)).toBeUndefined();
   });

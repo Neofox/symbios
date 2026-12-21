@@ -208,7 +208,7 @@ export const ActionCommandFixtures: Readonly<Record<string, T.ActionCommand>> = 
     "supersedesCommandId": "cmd_01jf8z6v2k9q4m7t3x5b8n0c2d",
     "action": {
       "kind": "sleep",
-      "targetEntityId": "ent_000020"
+      "targetEntityId": "ent_000036"
     }
   },
 };
@@ -275,7 +275,7 @@ export const AssetManifestFixtures: Readonly<Record<string, T.AssetManifest>> = 
     "assets": [
       {
         "assetId": "creature.prototype",
-        "version": 3,
+        "version": 4,
         "category": "creature",
         "source": {
           "path": "assets/source/creatures/creature.prototype.asset.ts",
@@ -283,24 +283,24 @@ export const AssetManifestFixtures: Readonly<Record<string, T.AssetManifest>> = 
         },
         "runtime": {
           "path": "assets/runtime/creatures/creature.prototype.glb",
-          "sizeBytes": 98136,
-          "triangles": 956
+          "sizeBytes": 120516,
+          "triangles": 1442
         },
         "dimensionsVoxels": {
-          "x": 17,
-          "y": 30,
-          "z": 13
+          "x": 19,
+          "y": 33,
+          "z": 15
         },
         "boundsMeters": {
           "min": {
-            "x": -0.5,
+            "x": -0.5625,
             "y": 0,
             "z": -0.4375
           },
           "max": {
-            "x": 0.5625,
-            "y": 1.875,
-            "z": 0.375
+            "x": 0.625,
+            "y": 2.0625,
+            "z": 0.5
           }
         },
         "footprint": {
@@ -379,7 +379,7 @@ export const AssetManifestFixtures: Readonly<Record<string, T.AssetManifest>> = 
           {
             "name": "hand_r",
             "position": {
-              "x": -0.375,
+              "x": -0.4375,
               "y": 0.375,
               "z": 0.1875
             },
@@ -388,9 +388,9 @@ export const AssetManifestFixtures: Readonly<Record<string, T.AssetManifest>> = 
           {
             "name": "head",
             "position": {
-              "x": -0.0625,
-              "y": 1.625,
-              "z": -0.0625
+              "x": -0.125,
+              "y": 1.8125,
+              "z": -0.125
             },
             "yaw": 0
           }
@@ -403,75 +403,46 @@ export const AssetManifestFixtures: Readonly<Record<string, T.AssetManifest>> = 
         }
       },
       {
-        "assetId": "structure.cabin.small",
-        "version": 2,
-        "category": "structure",
+        "assetId": "furniture.bed",
+        "version": 1,
+        "category": "furniture",
         "source": {
-          "path": "assets/source/structures/structure.cabin.small.asset.ts",
+          "path": "assets/source/props/furniture.bed.asset.ts",
           "format": "procedural"
         },
         "runtime": {
-          "path": "assets/runtime/structures/structure.cabin.small.glb",
-          "sizeBytes": 563688,
-          "triangles": 12160
+          "path": "assets/runtime/props/furniture.bed.glb",
+          "sizeBytes": 19408,
+          "triangles": 392
         },
         "dimensionsVoxels": {
-          "x": 76,
-          "y": 74,
-          "z": 98
+          "x": 14,
+          "y": 10,
+          "z": 20
         },
         "boundsMeters": {
           "min": {
-            "x": -2.375,
-            "y": -0.03125,
-            "z": -2.875
+            "x": -0.4375,
+            "y": 0,
+            "z": -0.625
           },
           "max": {
-            "x": 2.375,
-            "y": 4.59375,
-            "z": 3.25
+            "x": 0.4375,
+            "y": 0.625,
+            "z": 0.625
           }
         },
         "footprint": {
-          "width": 8,
-          "depth": 10
+          "width": 2,
+          "depth": 3
         },
         "blocksNavigation": true,
         "animationClips": [],
-        "attachmentPoints": [
-          {
-            "name": "door",
-            "position": {
-              "x": 0,
-              "y": 0,
-              "z": 2.5
-            },
-            "yaw": 0
-          },
-          {
-            "name": "bed",
-            "position": {
-              "x": 0.90625,
-              "y": 0.1875,
-              "z": -1.375
-            },
-            "yaw": 3.141592653589793
-          },
-          {
-            "name": "hearth",
-            "position": {
-              "x": 1.1875,
-              "y": 0,
-              "z": -0.09375
-            },
-            "yaw": -1.5707963267948966
-          }
-        ],
+        "attachmentPoints": [],
         "provenance": {
-          "author": "symbios-3d-lead",
+          "author": "symbios",
           "tool": "symbios-voxel-pipeline",
-          "license": "LicenseRef-Symbios-Original",
-          "notes": "Original modular cottage. Door +Z; cutaway groups walls_upper and roof."
+          "license": "LicenseRef-Symbios-Original"
         }
       }
     ]
@@ -746,7 +717,7 @@ export const CreatureBodyFixtures: Readonly<Record<string, T.CreatureBody>> = {
     "maxSpeedMetersPerSecond": 1.4,
     "carryCapacity": 16,
     "asleep": true,
-    "gazeTargetId": "ent_000020"
+    "gazeTargetId": "ent_000036"
   },
   "awake": {
     "species": "creature.prototype",
@@ -1049,13 +1020,13 @@ export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>
       ],
       "knownPlaces": [
         {
-          "label": "cabin",
+          "label": "bed",
           "position": {
-            "x": -10.0,
-            "y": 6.5,
-            "z": 10.5
+            "x": -9.0,
+            "y": 7.0,
+            "z": 11.75
           },
-          "entityId": "ent_000020",
+          "entityId": "ent_000036",
           "lastVisitedTick": 30000
         }
       ],
@@ -1096,7 +1067,7 @@ export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>
           "targetEntityIds": [
             "ent_000010",
             "ent_000014",
-            "ent_000020"
+            "ent_000036"
           ]
         },
         {
@@ -1326,13 +1297,13 @@ export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>
       ],
       "knownPlaces": [
         {
-          "label": "cabin",
+          "label": "bed",
           "position": {
-            "x": -10.0,
-            "y": 6.5,
-            "z": 10.5
+            "x": -9.0,
+            "y": 7.0,
+            "z": 11.75
           },
-          "entityId": "ent_000020",
+          "entityId": "ent_000036",
           "lastVisitedTick": 30000
         }
       ],
@@ -1373,7 +1344,7 @@ export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>
           "targetEntityIds": [
             "ent_000010",
             "ent_000014",
-            "ent_000020"
+            "ent_000036"
           ]
         },
         {
@@ -1623,6 +1594,39 @@ export const DeviceStatusFixtures: Readonly<Record<string, T.DeviceStatus>> = {
 };
 
 export const EntityFixtures: Readonly<Record<string, T.Entity>> = {
+  "bed": {
+    "id": "ent_000036",
+    "kind": "furniture",
+    "assetId": "furniture.bed",
+    "transform": {
+      "position": {
+        "x": -9,
+        "y": 7,
+        "z": 11.75
+      },
+      "yaw": 3.141592653589793
+    },
+    "affordances": [
+      "inspect",
+      "sleep",
+      "rest"
+    ],
+    "construction": {
+      "anchor": {
+        "x": 237,
+        "y": 30,
+        "z": 278
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 3
+      },
+      "rotation": 2,
+      "state": "complete",
+      "progress": 1
+    },
+    "placedItemType": "furniture.bed"
+  },
   "berry-bush": {
     "id": "ent_000010",
     "kind": "flora",
@@ -1650,39 +1654,6 @@ export const EntityFixtures: Readonly<Record<string, T.Entity>> = {
     "growth": {
       "stage": "fruiting",
       "progress": 0.4
-    }
-  },
-  "cabin-rotated": {
-    "id": "ent_000020",
-    "kind": "structure",
-    "assetId": "structure.cabin.small",
-    "transform": {
-      "position": {
-        "x": -10.0,
-        "y": 6.5,
-        "z": 10.5
-      },
-      "yaw": 3.1415926
-    },
-    "label": "cabin",
-    "affordances": [
-      "inspect",
-      "sleep",
-      "rest"
-    ],
-    "construction": {
-      "anchor": {
-        "x": 232,
-        "y": 29,
-        "z": 272
-      },
-      "footprint": {
-        "width": 8,
-        "depth": 10
-      },
-      "rotation": 2,
-      "state": "complete",
-      "progress": 1
     }
   },
   "creature-walking": {
@@ -4377,13 +4348,13 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
     ],
     "knownPlaces": [
       {
-        "label": "cabin",
+        "label": "bed",
         "position": {
-          "x": -10.0,
-          "y": 6.5,
-          "z": 10.5
+          "x": -9.0,
+          "y": 7.0,
+          "z": 11.75
         },
-        "entityId": "ent_000020",
+        "entityId": "ent_000036",
         "lastVisitedTick": 30000
       }
     ],
@@ -4424,7 +4395,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         "targetEntityIds": [
           "ent_000010",
           "ent_000014",
-          "ent_000020"
+          "ent_000036"
         ]
       },
       {
@@ -5533,7 +5504,7 @@ export const StreamMessageFixtures: Readonly<Record<string, T.StreamMessage>> = 
   "heartbeat": {
     "blocks": {
       "revision": 0,
-      "fingerprint": "98ad73bf18b58032"
+      "fingerprint": "066625d21cbeeda4"
     },
     "type": "heartbeat",
     "serverUnixMillis": 1796637602000,
@@ -15256,7 +15227,7 @@ export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = 
     "eventCursor": 41,
     "blocks": {
       "revision": 0,
-      "fingerprint": "98ad73bf18b58032"
+      "fingerprint": "066625d21cbeeda4"
     },
     "entities": [
       {
@@ -15374,39 +15345,6 @@ export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = 
         ]
       },
       {
-        "id": "ent_000020",
-        "kind": "structure",
-        "assetId": "structure.cabin.small",
-        "transform": {
-          "position": {
-            "x": -10.0,
-            "y": 6.5,
-            "z": 10.5
-          },
-          "yaw": 3.1415926
-        },
-        "label": "cabin",
-        "affordances": [
-          "inspect",
-          "sleep",
-          "rest"
-        ],
-        "construction": {
-          "anchor": {
-            "x": 232,
-            "y": 29,
-            "z": 272
-          },
-          "footprint": {
-            "width": 8,
-            "depth": 10
-          },
-          "rotation": 2,
-          "state": "complete",
-          "progress": 1
-        }
-      },
-      {
         "id": "ent_000031",
         "kind": "flora",
         "assetId": "flora.carrot",
@@ -15428,6 +15366,225 @@ export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = 
           "progress": 0.25,
           "plantedTick": 0
         }
+      },
+      {
+        "id": "ent_000032",
+        "kind": "furniture",
+        "assetId": "furniture.door",
+        "transform": {
+          "position": {
+            "x": -10,
+            "y": 7,
+            "z": 8.25
+          },
+          "yaw": 3.141592653589793
+        },
+        "affordances": [
+          "inspect"
+        ],
+        "construction": {
+          "anchor": {
+            "x": 235,
+            "y": 30,
+            "z": 272
+          },
+          "footprint": {
+            "width": 2,
+            "depth": 1
+          },
+          "rotation": 2,
+          "state": "complete",
+          "progress": 1
+        },
+        "placedItemType": "furniture.door"
+      },
+      {
+        "id": "ent_000033",
+        "kind": "furniture",
+        "assetId": "furniture.window",
+        "transform": {
+          "position": {
+            "x": -11.75,
+            "y": 8,
+            "z": 10.5
+          },
+          "yaw": -1.5707963267948966
+        },
+        "affordances": [
+          "inspect"
+        ],
+        "construction": {
+          "anchor": {
+            "x": 232,
+            "y": 32,
+            "z": 276
+          },
+          "footprint": {
+            "width": 2,
+            "depth": 1
+          },
+          "rotation": 3,
+          "state": "complete",
+          "progress": 1
+        },
+        "placedItemType": "furniture.window"
+      },
+      {
+        "id": "ent_000034",
+        "kind": "furniture",
+        "assetId": "furniture.window",
+        "transform": {
+          "position": {
+            "x": -10,
+            "y": 8,
+            "z": 12.75
+          },
+          "yaw": 0
+        },
+        "affordances": [
+          "inspect"
+        ],
+        "construction": {
+          "anchor": {
+            "x": 235,
+            "y": 32,
+            "z": 281
+          },
+          "footprint": {
+            "width": 2,
+            "depth": 1
+          },
+          "rotation": 0,
+          "state": "complete",
+          "progress": 1
+        },
+        "placedItemType": "furniture.window"
+      },
+      {
+        "id": "ent_000035",
+        "kind": "furniture",
+        "assetId": "furniture.window",
+        "transform": {
+          "position": {
+            "x": -8.25,
+            "y": 8,
+            "z": 10.5
+          },
+          "yaw": 1.5707963267948966
+        },
+        "affordances": [
+          "inspect"
+        ],
+        "construction": {
+          "anchor": {
+            "x": 239,
+            "y": 32,
+            "z": 276
+          },
+          "footprint": {
+            "width": 2,
+            "depth": 1
+          },
+          "rotation": 1,
+          "state": "complete",
+          "progress": 1
+        },
+        "placedItemType": "furniture.window"
+      },
+      {
+        "id": "ent_000036",
+        "kind": "furniture",
+        "assetId": "furniture.bed",
+        "transform": {
+          "position": {
+            "x": -9,
+            "y": 7,
+            "z": 11.75
+          },
+          "yaw": 3.141592653589793
+        },
+        "affordances": [
+          "inspect",
+          "sleep",
+          "rest"
+        ],
+        "construction": {
+          "anchor": {
+            "x": 237,
+            "y": 30,
+            "z": 278
+          },
+          "footprint": {
+            "width": 2,
+            "depth": 3
+          },
+          "rotation": 2,
+          "state": "complete",
+          "progress": 1
+        },
+        "placedItemType": "furniture.bed"
+      },
+      {
+        "id": "ent_000037",
+        "kind": "furniture",
+        "assetId": "furniture.table",
+        "transform": {
+          "position": {
+            "x": -10.75,
+            "y": 7,
+            "z": 10.25
+          },
+          "yaw": 0
+        },
+        "affordances": [
+          "inspect"
+        ],
+        "construction": {
+          "anchor": {
+            "x": 233,
+            "y": 30,
+            "z": 275
+          },
+          "footprint": {
+            "width": 3,
+            "depth": 3
+          },
+          "rotation": 0,
+          "state": "complete",
+          "progress": 1
+        },
+        "placedItemType": "furniture.table"
+      },
+      {
+        "id": "ent_000038",
+        "kind": "prop",
+        "assetId": "furniture.lantern",
+        "transform": {
+          "position": {
+            "x": -11.25,
+            "y": 7,
+            "z": 12.25
+          },
+          "yaw": 0
+        },
+        "affordances": [
+          "inspect"
+        ],
+        "construction": {
+          "anchor": {
+            "x": 233,
+            "y": 30,
+            "z": 280
+          },
+          "footprint": {
+            "width": 1,
+            "depth": 1
+          },
+          "rotation": 0,
+          "state": "complete",
+          "progress": 1
+        },
+        "placedItemType": "furniture.lantern"
       }
     ],
     "environment": {
@@ -15658,39 +15815,6 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "waterBodyId": "wb_pond"
           },
           {
-            "id": "ent_000020",
-            "kind": "structure",
-            "assetId": "structure.cabin.small",
-            "transform": {
-              "position": {
-                "x": -10.0,
-                "y": 6.5,
-                "z": 10.5
-              },
-              "yaw": 3.1415926
-            },
-            "label": "cabin",
-            "affordances": [
-              "inspect",
-              "sleep",
-              "rest"
-            ],
-            "construction": {
-              "anchor": {
-                "x": 232,
-                "y": 29,
-                "z": 272
-              },
-              "footprint": {
-                "width": 8,
-                "depth": 10
-              },
-              "rotation": 2,
-              "state": "complete",
-              "progress": 1
-            }
-          },
-          {
             "id": "ent_000031",
             "kind": "flora",
             "assetId": "flora.carrot",
@@ -15712,6 +15836,225 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
               "progress": 0.25,
               "plantedTick": 0
             }
+          },
+          {
+            "id": "ent_000032",
+            "kind": "furniture",
+            "assetId": "furniture.door",
+            "transform": {
+              "position": {
+                "x": -10,
+                "y": 7,
+                "z": 8.25
+              },
+              "yaw": 3.141592653589793
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 235,
+                "y": 30,
+                "z": 272
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 1
+              },
+              "rotation": 2,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.door"
+          },
+          {
+            "id": "ent_000033",
+            "kind": "furniture",
+            "assetId": "furniture.window",
+            "transform": {
+              "position": {
+                "x": -11.75,
+                "y": 8,
+                "z": 10.5
+              },
+              "yaw": -1.5707963267948966
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 232,
+                "y": 32,
+                "z": 276
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 1
+              },
+              "rotation": 3,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.window"
+          },
+          {
+            "id": "ent_000034",
+            "kind": "furniture",
+            "assetId": "furniture.window",
+            "transform": {
+              "position": {
+                "x": -10,
+                "y": 8,
+                "z": 12.75
+              },
+              "yaw": 0
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 235,
+                "y": 32,
+                "z": 281
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 1
+              },
+              "rotation": 0,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.window"
+          },
+          {
+            "id": "ent_000035",
+            "kind": "furniture",
+            "assetId": "furniture.window",
+            "transform": {
+              "position": {
+                "x": -8.25,
+                "y": 8,
+                "z": 10.5
+              },
+              "yaw": 1.5707963267948966
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 239,
+                "y": 32,
+                "z": 276
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 1
+              },
+              "rotation": 1,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.window"
+          },
+          {
+            "id": "ent_000036",
+            "kind": "furniture",
+            "assetId": "furniture.bed",
+            "transform": {
+              "position": {
+                "x": -9,
+                "y": 7,
+                "z": 11.75
+              },
+              "yaw": 3.141592653589793
+            },
+            "affordances": [
+              "inspect",
+              "sleep",
+              "rest"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 237,
+                "y": 30,
+                "z": 278
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 3
+              },
+              "rotation": 2,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.bed"
+          },
+          {
+            "id": "ent_000037",
+            "kind": "furniture",
+            "assetId": "furniture.table",
+            "transform": {
+              "position": {
+                "x": -10.75,
+                "y": 7,
+                "z": 10.25
+              },
+              "yaw": 0
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 233,
+                "y": 30,
+                "z": 275
+              },
+              "footprint": {
+                "width": 3,
+                "depth": 3
+              },
+              "rotation": 0,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.table"
+          },
+          {
+            "id": "ent_000038",
+            "kind": "prop",
+            "assetId": "furniture.lantern",
+            "transform": {
+              "position": {
+                "x": -11.25,
+                "y": 7,
+                "z": 12.25
+              },
+              "yaw": 0
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 233,
+                "y": 30,
+                "z": 280
+              },
+              "footprint": {
+                "width": 1,
+                "depth": 1
+              },
+              "rotation": 0,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.lantern"
           }
         ],
         "environment": {
@@ -15745,7 +16088,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "98ad73bf18b58032"
+          "fingerprint": "066625d21cbeeda4"
         }
       }
     },
@@ -15758,7 +16101,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -15770,7 +16113,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -15782,7 +16125,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -15794,7 +16137,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -15806,7 +16149,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -15818,7 +16161,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -15830,7 +16173,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -15842,7 +16185,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -15854,7 +16197,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -15866,7 +16209,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -15878,7 +16221,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -15890,7 +16233,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -15902,7 +16245,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -15914,7 +16257,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -15926,7 +16269,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -15938,7 +16281,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -15950,7 +16293,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -15962,7 +16305,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -15974,7 +16317,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -15986,7 +16329,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -15998,7 +16341,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -16010,7 +16353,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -16022,7 +16365,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -16034,7 +16377,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -16046,7 +16389,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -16058,7 +16401,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -16070,7 +16413,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -16082,7 +16425,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -16094,7 +16437,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -16128,7 +16471,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 42,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -16248,7 +16591,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 46,
       "blocks": {
         "revision": 44,
-        "fingerprint": "40f4b867d0a82fed"
+        "fingerprint": "04f6313a8f19e7b4"
       }
     },
     {
@@ -16631,7 +16974,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 49,
-        "fingerprint": "c7a58712125361e5"
+        "fingerprint": "c928aaa759458cd9"
       }
     },
   ],
@@ -16773,39 +17116,6 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "waterBodyId": "wb_pond"
           },
           {
-            "id": "ent_000020",
-            "kind": "structure",
-            "assetId": "structure.cabin.small",
-            "transform": {
-              "position": {
-                "x": -10.0,
-                "y": 6.5,
-                "z": 10.5
-              },
-              "yaw": 3.1415926
-            },
-            "label": "cabin",
-            "affordances": [
-              "inspect",
-              "sleep",
-              "rest"
-            ],
-            "construction": {
-              "anchor": {
-                "x": 232,
-                "y": 29,
-                "z": 272
-              },
-              "footprint": {
-                "width": 8,
-                "depth": 10
-              },
-              "rotation": 2,
-              "state": "complete",
-              "progress": 1
-            }
-          },
-          {
             "id": "ent_000031",
             "kind": "flora",
             "assetId": "flora.carrot",
@@ -16827,6 +17137,225 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
               "progress": 0.25,
               "plantedTick": 0
             }
+          },
+          {
+            "id": "ent_000032",
+            "kind": "furniture",
+            "assetId": "furniture.door",
+            "transform": {
+              "position": {
+                "x": -10,
+                "y": 7,
+                "z": 8.25
+              },
+              "yaw": 3.141592653589793
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 235,
+                "y": 30,
+                "z": 272
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 1
+              },
+              "rotation": 2,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.door"
+          },
+          {
+            "id": "ent_000033",
+            "kind": "furniture",
+            "assetId": "furniture.window",
+            "transform": {
+              "position": {
+                "x": -11.75,
+                "y": 8,
+                "z": 10.5
+              },
+              "yaw": -1.5707963267948966
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 232,
+                "y": 32,
+                "z": 276
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 1
+              },
+              "rotation": 3,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.window"
+          },
+          {
+            "id": "ent_000034",
+            "kind": "furniture",
+            "assetId": "furniture.window",
+            "transform": {
+              "position": {
+                "x": -10,
+                "y": 8,
+                "z": 12.75
+              },
+              "yaw": 0
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 235,
+                "y": 32,
+                "z": 281
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 1
+              },
+              "rotation": 0,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.window"
+          },
+          {
+            "id": "ent_000035",
+            "kind": "furniture",
+            "assetId": "furniture.window",
+            "transform": {
+              "position": {
+                "x": -8.25,
+                "y": 8,
+                "z": 10.5
+              },
+              "yaw": 1.5707963267948966
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 239,
+                "y": 32,
+                "z": 276
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 1
+              },
+              "rotation": 1,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.window"
+          },
+          {
+            "id": "ent_000036",
+            "kind": "furniture",
+            "assetId": "furniture.bed",
+            "transform": {
+              "position": {
+                "x": -9,
+                "y": 7,
+                "z": 11.75
+              },
+              "yaw": 3.141592653589793
+            },
+            "affordances": [
+              "inspect",
+              "sleep",
+              "rest"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 237,
+                "y": 30,
+                "z": 278
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 3
+              },
+              "rotation": 2,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.bed"
+          },
+          {
+            "id": "ent_000037",
+            "kind": "furniture",
+            "assetId": "furniture.table",
+            "transform": {
+              "position": {
+                "x": -10.75,
+                "y": 7,
+                "z": 10.25
+              },
+              "yaw": 0
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 233,
+                "y": 30,
+                "z": 275
+              },
+              "footprint": {
+                "width": 3,
+                "depth": 3
+              },
+              "rotation": 0,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.table"
+          },
+          {
+            "id": "ent_000038",
+            "kind": "prop",
+            "assetId": "furniture.lantern",
+            "transform": {
+              "position": {
+                "x": -11.25,
+                "y": 7,
+                "z": 12.25
+              },
+              "yaw": 0
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 233,
+                "y": 30,
+                "z": 280
+              },
+              "footprint": {
+                "width": 1,
+                "depth": 1
+              },
+              "rotation": 0,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.lantern"
           }
         ],
         "environment": {
@@ -16860,7 +17389,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "98ad73bf18b58032"
+          "fingerprint": "066625d21cbeeda4"
         }
       }
     },
@@ -16873,7 +17402,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -16885,7 +17414,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -17025,7 +17554,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 45,
       "blocks": {
         "revision": 44,
-        "fingerprint": "67333d42d0f95a7c"
+        "fingerprint": "75366738f89a96ca"
       }
     },
     {
@@ -17165,7 +17694,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "db3a1a5ae6e644d4"
+        "fingerprint": "3cc27af1027039d6"
       }
     },
     {
@@ -17177,7 +17706,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "db3a1a5ae6e644d4"
+        "fingerprint": "3cc27af1027039d6"
       }
     },
   ],
@@ -17319,39 +17848,6 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "waterBodyId": "wb_pond"
           },
           {
-            "id": "ent_000020",
-            "kind": "structure",
-            "assetId": "structure.cabin.small",
-            "transform": {
-              "position": {
-                "x": -10.0,
-                "y": 6.5,
-                "z": 10.5
-              },
-              "yaw": 3.1415926
-            },
-            "label": "cabin",
-            "affordances": [
-              "inspect",
-              "sleep",
-              "rest"
-            ],
-            "construction": {
-              "anchor": {
-                "x": 232,
-                "y": 29,
-                "z": 272
-              },
-              "footprint": {
-                "width": 8,
-                "depth": 10
-              },
-              "rotation": 2,
-              "state": "complete",
-              "progress": 1
-            }
-          },
-          {
             "id": "ent_000031",
             "kind": "flora",
             "assetId": "flora.carrot",
@@ -17373,6 +17869,225 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
               "progress": 0.25,
               "plantedTick": 0
             }
+          },
+          {
+            "id": "ent_000032",
+            "kind": "furniture",
+            "assetId": "furniture.door",
+            "transform": {
+              "position": {
+                "x": -10,
+                "y": 7,
+                "z": 8.25
+              },
+              "yaw": 3.141592653589793
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 235,
+                "y": 30,
+                "z": 272
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 1
+              },
+              "rotation": 2,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.door"
+          },
+          {
+            "id": "ent_000033",
+            "kind": "furniture",
+            "assetId": "furniture.window",
+            "transform": {
+              "position": {
+                "x": -11.75,
+                "y": 8,
+                "z": 10.5
+              },
+              "yaw": -1.5707963267948966
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 232,
+                "y": 32,
+                "z": 276
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 1
+              },
+              "rotation": 3,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.window"
+          },
+          {
+            "id": "ent_000034",
+            "kind": "furniture",
+            "assetId": "furniture.window",
+            "transform": {
+              "position": {
+                "x": -10,
+                "y": 8,
+                "z": 12.75
+              },
+              "yaw": 0
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 235,
+                "y": 32,
+                "z": 281
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 1
+              },
+              "rotation": 0,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.window"
+          },
+          {
+            "id": "ent_000035",
+            "kind": "furniture",
+            "assetId": "furniture.window",
+            "transform": {
+              "position": {
+                "x": -8.25,
+                "y": 8,
+                "z": 10.5
+              },
+              "yaw": 1.5707963267948966
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 239,
+                "y": 32,
+                "z": 276
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 1
+              },
+              "rotation": 1,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.window"
+          },
+          {
+            "id": "ent_000036",
+            "kind": "furniture",
+            "assetId": "furniture.bed",
+            "transform": {
+              "position": {
+                "x": -9,
+                "y": 7,
+                "z": 11.75
+              },
+              "yaw": 3.141592653589793
+            },
+            "affordances": [
+              "inspect",
+              "sleep",
+              "rest"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 237,
+                "y": 30,
+                "z": 278
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 3
+              },
+              "rotation": 2,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.bed"
+          },
+          {
+            "id": "ent_000037",
+            "kind": "furniture",
+            "assetId": "furniture.table",
+            "transform": {
+              "position": {
+                "x": -10.75,
+                "y": 7,
+                "z": 10.25
+              },
+              "yaw": 0
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 233,
+                "y": 30,
+                "z": 275
+              },
+              "footprint": {
+                "width": 3,
+                "depth": 3
+              },
+              "rotation": 0,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.table"
+          },
+          {
+            "id": "ent_000038",
+            "kind": "prop",
+            "assetId": "furniture.lantern",
+            "transform": {
+              "position": {
+                "x": -11.25,
+                "y": 7,
+                "z": 12.25
+              },
+              "yaw": 0
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 233,
+                "y": 30,
+                "z": 280
+              },
+              "footprint": {
+                "width": 1,
+                "depth": 1
+              },
+              "rotation": 0,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.lantern"
           }
         ],
         "environment": {
@@ -17406,7 +18121,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "98ad73bf18b58032"
+          "fingerprint": "066625d21cbeeda4"
         }
       }
     },
@@ -17419,7 +18134,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -17431,7 +18146,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -17571,7 +18286,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 45,
       "blocks": {
         "revision": 44,
-        "fingerprint": "3ecc9fbde101b200"
+        "fingerprint": "d98c5fa8ee8f2c6e"
       }
     },
     {
@@ -17711,7 +18426,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "5d52fb824454910a"
+        "fingerprint": "f2cced07b712a9c8"
       }
     },
     {
@@ -17723,7 +18438,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "5d52fb824454910a"
+        "fingerprint": "f2cced07b712a9c8"
       }
     },
   ],
@@ -17865,39 +18580,6 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "waterBodyId": "wb_pond"
           },
           {
-            "id": "ent_000020",
-            "kind": "structure",
-            "assetId": "structure.cabin.small",
-            "transform": {
-              "position": {
-                "x": -10.0,
-                "y": 6.5,
-                "z": 10.5
-              },
-              "yaw": 3.1415926
-            },
-            "label": "cabin",
-            "affordances": [
-              "inspect",
-              "sleep",
-              "rest"
-            ],
-            "construction": {
-              "anchor": {
-                "x": 232,
-                "y": 29,
-                "z": 272
-              },
-              "footprint": {
-                "width": 8,
-                "depth": 10
-              },
-              "rotation": 2,
-              "state": "complete",
-              "progress": 1
-            }
-          },
-          {
             "id": "ent_000031",
             "kind": "flora",
             "assetId": "flora.carrot",
@@ -17919,6 +18601,225 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
               "progress": 0.25,
               "plantedTick": 0
             }
+          },
+          {
+            "id": "ent_000032",
+            "kind": "furniture",
+            "assetId": "furniture.door",
+            "transform": {
+              "position": {
+                "x": -10,
+                "y": 7,
+                "z": 8.25
+              },
+              "yaw": 3.141592653589793
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 235,
+                "y": 30,
+                "z": 272
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 1
+              },
+              "rotation": 2,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.door"
+          },
+          {
+            "id": "ent_000033",
+            "kind": "furniture",
+            "assetId": "furniture.window",
+            "transform": {
+              "position": {
+                "x": -11.75,
+                "y": 8,
+                "z": 10.5
+              },
+              "yaw": -1.5707963267948966
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 232,
+                "y": 32,
+                "z": 276
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 1
+              },
+              "rotation": 3,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.window"
+          },
+          {
+            "id": "ent_000034",
+            "kind": "furniture",
+            "assetId": "furniture.window",
+            "transform": {
+              "position": {
+                "x": -10,
+                "y": 8,
+                "z": 12.75
+              },
+              "yaw": 0
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 235,
+                "y": 32,
+                "z": 281
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 1
+              },
+              "rotation": 0,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.window"
+          },
+          {
+            "id": "ent_000035",
+            "kind": "furniture",
+            "assetId": "furniture.window",
+            "transform": {
+              "position": {
+                "x": -8.25,
+                "y": 8,
+                "z": 10.5
+              },
+              "yaw": 1.5707963267948966
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 239,
+                "y": 32,
+                "z": 276
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 1
+              },
+              "rotation": 1,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.window"
+          },
+          {
+            "id": "ent_000036",
+            "kind": "furniture",
+            "assetId": "furniture.bed",
+            "transform": {
+              "position": {
+                "x": -9,
+                "y": 7,
+                "z": 11.75
+              },
+              "yaw": 3.141592653589793
+            },
+            "affordances": [
+              "inspect",
+              "sleep",
+              "rest"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 237,
+                "y": 30,
+                "z": 278
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 3
+              },
+              "rotation": 2,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.bed"
+          },
+          {
+            "id": "ent_000037",
+            "kind": "furniture",
+            "assetId": "furniture.table",
+            "transform": {
+              "position": {
+                "x": -10.75,
+                "y": 7,
+                "z": 10.25
+              },
+              "yaw": 0
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 233,
+                "y": 30,
+                "z": 275
+              },
+              "footprint": {
+                "width": 3,
+                "depth": 3
+              },
+              "rotation": 0,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.table"
+          },
+          {
+            "id": "ent_000038",
+            "kind": "prop",
+            "assetId": "furniture.lantern",
+            "transform": {
+              "position": {
+                "x": -11.25,
+                "y": 7,
+                "z": 12.25
+              },
+              "yaw": 0
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 233,
+                "y": 30,
+                "z": 280
+              },
+              "footprint": {
+                "width": 1,
+                "depth": 1
+              },
+              "rotation": 0,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.lantern"
           }
         ],
         "environment": {
@@ -17952,7 +18853,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "98ad73bf18b58032"
+          "fingerprint": "066625d21cbeeda4"
         }
       }
     },
@@ -18171,39 +19072,6 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "waterBodyId": "wb_pond"
           },
           {
-            "id": "ent_000020",
-            "kind": "structure",
-            "assetId": "structure.cabin.small",
-            "transform": {
-              "position": {
-                "x": -10.0,
-                "y": 6.5,
-                "z": 10.5
-              },
-              "yaw": 3.1415926
-            },
-            "label": "cabin",
-            "affordances": [
-              "inspect",
-              "sleep",
-              "rest"
-            ],
-            "construction": {
-              "anchor": {
-                "x": 232,
-                "y": 29,
-                "z": 272
-              },
-              "footprint": {
-                "width": 8,
-                "depth": 10
-              },
-              "rotation": 2,
-              "state": "complete",
-              "progress": 1
-            }
-          },
-          {
             "id": "ent_000031",
             "kind": "flora",
             "assetId": "flora.carrot",
@@ -18225,6 +19093,225 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
               "progress": 0.25,
               "plantedTick": 0
             }
+          },
+          {
+            "id": "ent_000032",
+            "kind": "furniture",
+            "assetId": "furniture.door",
+            "transform": {
+              "position": {
+                "x": -10,
+                "y": 7,
+                "z": 8.25
+              },
+              "yaw": 3.141592653589793
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 235,
+                "y": 30,
+                "z": 272
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 1
+              },
+              "rotation": 2,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.door"
+          },
+          {
+            "id": "ent_000033",
+            "kind": "furniture",
+            "assetId": "furniture.window",
+            "transform": {
+              "position": {
+                "x": -11.75,
+                "y": 8,
+                "z": 10.5
+              },
+              "yaw": -1.5707963267948966
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 232,
+                "y": 32,
+                "z": 276
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 1
+              },
+              "rotation": 3,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.window"
+          },
+          {
+            "id": "ent_000034",
+            "kind": "furniture",
+            "assetId": "furniture.window",
+            "transform": {
+              "position": {
+                "x": -10,
+                "y": 8,
+                "z": 12.75
+              },
+              "yaw": 0
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 235,
+                "y": 32,
+                "z": 281
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 1
+              },
+              "rotation": 0,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.window"
+          },
+          {
+            "id": "ent_000035",
+            "kind": "furniture",
+            "assetId": "furniture.window",
+            "transform": {
+              "position": {
+                "x": -8.25,
+                "y": 8,
+                "z": 10.5
+              },
+              "yaw": 1.5707963267948966
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 239,
+                "y": 32,
+                "z": 276
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 1
+              },
+              "rotation": 1,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.window"
+          },
+          {
+            "id": "ent_000036",
+            "kind": "furniture",
+            "assetId": "furniture.bed",
+            "transform": {
+              "position": {
+                "x": -9,
+                "y": 7,
+                "z": 11.75
+              },
+              "yaw": 3.141592653589793
+            },
+            "affordances": [
+              "inspect",
+              "sleep",
+              "rest"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 237,
+                "y": 30,
+                "z": 278
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 3
+              },
+              "rotation": 2,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.bed"
+          },
+          {
+            "id": "ent_000037",
+            "kind": "furniture",
+            "assetId": "furniture.table",
+            "transform": {
+              "position": {
+                "x": -10.75,
+                "y": 7,
+                "z": 10.25
+              },
+              "yaw": 0
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 233,
+                "y": 30,
+                "z": 275
+              },
+              "footprint": {
+                "width": 3,
+                "depth": 3
+              },
+              "rotation": 0,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.table"
+          },
+          {
+            "id": "ent_000038",
+            "kind": "prop",
+            "assetId": "furniture.lantern",
+            "transform": {
+              "position": {
+                "x": -11.25,
+                "y": 7,
+                "z": 12.25
+              },
+              "yaw": 0
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 233,
+                "y": 30,
+                "z": 280
+              },
+              "footprint": {
+                "width": 1,
+                "depth": 1
+              },
+              "rotation": 0,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.lantern"
           }
         ],
         "environment": {
@@ -18258,7 +19345,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "98ad73bf18b58032"
+          "fingerprint": "066625d21cbeeda4"
         }
       }
     },
@@ -18426,7 +19513,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 42,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
     {
@@ -18526,7 +19613,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 43,
       "blocks": {
         "revision": 0,
-        "fingerprint": "98ad73bf18b58032"
+        "fingerprint": "066625d21cbeeda4"
       }
     },
   ],
@@ -18668,39 +19755,6 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "waterBodyId": "wb_pond"
           },
           {
-            "id": "ent_000020",
-            "kind": "structure",
-            "assetId": "structure.cabin.small",
-            "transform": {
-              "position": {
-                "x": -10.0,
-                "y": 6.5,
-                "z": 10.5
-              },
-              "yaw": 3.1415926
-            },
-            "label": "cabin",
-            "affordances": [
-              "inspect",
-              "sleep",
-              "rest"
-            ],
-            "construction": {
-              "anchor": {
-                "x": 232,
-                "y": 29,
-                "z": 272
-              },
-              "footprint": {
-                "width": 8,
-                "depth": 10
-              },
-              "rotation": 2,
-              "state": "complete",
-              "progress": 1
-            }
-          },
-          {
             "id": "ent_000031",
             "kind": "flora",
             "assetId": "flora.carrot",
@@ -18722,6 +19776,225 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
               "progress": 0.25,
               "plantedTick": 0
             }
+          },
+          {
+            "id": "ent_000032",
+            "kind": "furniture",
+            "assetId": "furniture.door",
+            "transform": {
+              "position": {
+                "x": -10,
+                "y": 7,
+                "z": 8.25
+              },
+              "yaw": 3.141592653589793
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 235,
+                "y": 30,
+                "z": 272
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 1
+              },
+              "rotation": 2,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.door"
+          },
+          {
+            "id": "ent_000033",
+            "kind": "furniture",
+            "assetId": "furniture.window",
+            "transform": {
+              "position": {
+                "x": -11.75,
+                "y": 8,
+                "z": 10.5
+              },
+              "yaw": -1.5707963267948966
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 232,
+                "y": 32,
+                "z": 276
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 1
+              },
+              "rotation": 3,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.window"
+          },
+          {
+            "id": "ent_000034",
+            "kind": "furniture",
+            "assetId": "furniture.window",
+            "transform": {
+              "position": {
+                "x": -10,
+                "y": 8,
+                "z": 12.75
+              },
+              "yaw": 0
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 235,
+                "y": 32,
+                "z": 281
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 1
+              },
+              "rotation": 0,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.window"
+          },
+          {
+            "id": "ent_000035",
+            "kind": "furniture",
+            "assetId": "furniture.window",
+            "transform": {
+              "position": {
+                "x": -8.25,
+                "y": 8,
+                "z": 10.5
+              },
+              "yaw": 1.5707963267948966
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 239,
+                "y": 32,
+                "z": 276
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 1
+              },
+              "rotation": 1,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.window"
+          },
+          {
+            "id": "ent_000036",
+            "kind": "furniture",
+            "assetId": "furniture.bed",
+            "transform": {
+              "position": {
+                "x": -9,
+                "y": 7,
+                "z": 11.75
+              },
+              "yaw": 3.141592653589793
+            },
+            "affordances": [
+              "inspect",
+              "sleep",
+              "rest"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 237,
+                "y": 30,
+                "z": 278
+              },
+              "footprint": {
+                "width": 2,
+                "depth": 3
+              },
+              "rotation": 2,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.bed"
+          },
+          {
+            "id": "ent_000037",
+            "kind": "furniture",
+            "assetId": "furniture.table",
+            "transform": {
+              "position": {
+                "x": -10.75,
+                "y": 7,
+                "z": 10.25
+              },
+              "yaw": 0
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 233,
+                "y": 30,
+                "z": 275
+              },
+              "footprint": {
+                "width": 3,
+                "depth": 3
+              },
+              "rotation": 0,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.table"
+          },
+          {
+            "id": "ent_000038",
+            "kind": "prop",
+            "assetId": "furniture.lantern",
+            "transform": {
+              "position": {
+                "x": -11.25,
+                "y": 7,
+                "z": 12.25
+              },
+              "yaw": 0
+            },
+            "affordances": [
+              "inspect"
+            ],
+            "construction": {
+              "anchor": {
+                "x": 233,
+                "y": 30,
+                "z": 280
+              },
+              "footprint": {
+                "width": 1,
+                "depth": 1
+              },
+              "rotation": 0,
+              "state": "complete",
+              "progress": 1
+            },
+            "placedItemType": "furniture.lantern"
           }
         ],
         "environment": {
@@ -18755,7 +20028,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "98ad73bf18b58032"
+          "fingerprint": "066625d21cbeeda4"
         }
       }
     },
