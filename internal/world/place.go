@@ -160,8 +160,8 @@ func (s *State) checkObstacles(box blockBox, existing c.EntityID, sharesBodies b
 }
 
 func (s *State) obstacleBox(e *c.Entity) (blockBox, bool, error) {
-	if feet, ok := s.feetOf(e); ok {
-		return blockBox{min: feet, max: Cell{feet.X, feet.Y + 3, feet.Z}}, true, nil
+	if body, ok := s.bodyOf(e); ok {
+		return body, true, nil
 	}
 	box, err := s.bundle.entityBox(*e)
 	return box, false, err

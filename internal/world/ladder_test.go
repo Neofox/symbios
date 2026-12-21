@@ -518,6 +518,80 @@ func TestLadderInterruptedClimb(t *testing.T) {
 	requireRestores(t, still, "still between rungs")
 }
 
+// stopClimb starts the actor's climb to p and supersedes it after ticks with
+// a short wait, leaving the actor between layers.
+func stopClimb(t *testing.T, s *State, p Cell, ticks int) {
+	t.Helper()
+	climb := workCommand(s, "cmd_stop0001", moveToward(cellCentre(s, p)))
+	requireOutcome(t, s.SubmitAction(climb, &StepOutput{}), c.ActionStatusAccepted, "")
+	for range ticks {
+		stepActions(t, s)
+	}
+	wait := workCommand(s, "cmd_stop0002", c.ActionParams{WaitParams: &c.WaitParams{DurationMillis: 100}})
+	wait.SupersedesCommandID = &climb.CommandID
+	requireOutcome(t, s.SubmitAction(wait, &StepOutput{}), c.ActionStatusAccepted, "")
+	for !Terminal(outcomeOf(t, s, wait.CommandID).Status) {
+		stepActions(t, s)
+	}
+}
+
+// A creature stopped between layers on a run holds every layer its body
+// crosses, floor(Y) to ceil(Y) + 3: one more than its rounded feet cell and
+// the three above. Building, placing, plant growth and liquids all keep out
+// of it.
+func TestLadderBodyBetweenLayers(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		ticks  int
+		feet   int // the rounded feet cell's layer
+		lo, hi int // the body's layers
+	}{
+		// 0.72 m above the bottom rung's base: Y is layer 30.44, and the head
+		// reaches into layer 34, which only this rule protects.
+		{"above_its_feet_cell", 6, 30, 30, 34},
+		// 0.48 m above it: Y is layer 29.96, rounded up to 30, and the feet
+		// still cross layer 29.
+		{"below_its_feet_cell", 4, 30, 29, 33},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := islandState(t)
+			ladderWall(t, s, 40)
+			putRun(t, s, 29, 31)
+			climbTo(t, s, "cmd_climb0001", rung(29))
+			stopClimb(t, s, rung(31), tc.ticks)
+			e := s.Entity(pickUpActor)
+			if feet, _ := s.feetOf(e); feet != rung(tc.feet) || e.Transform.Position.Y == cellCentre(s, rung(tc.feet)).Y {
+				t.Fatalf("stopped at %+v, feet %v: not between layers", e.Transform.Position, feet)
+			}
+			// The climber builds into its own head and under its feet.
+			giveItem(t, s, pickUpActor, "block.stone", 2)
+			requireRejected(t, s, "cmd_build0001", buildAction("block.stone", ladderX, int64(tc.hi), ladderZ), c.ActionReasonCodePlacementBlocked)
+			requireRejected(t, s, "cmd_build0002", buildAction("block.stone", ladderX, int64(tc.lo), ladderZ), c.ActionReasonCodePlacementBlocked)
+			for y := tc.lo; y <= tc.hi; y++ {
+				if !s.placementBlocked(posOf(rung(y))) {
+					t.Fatalf("layer %d is open to building", y)
+				}
+			}
+			// The liquid check counts creatures alone: it reaches the body's
+			// own layers, not a ladder's.
+			for y := tc.lo - 1; y <= tc.hi+1; y++ {
+				if got, want := s.creatureCell(rung(y)), y >= tc.lo && y <= tc.hi; got != want {
+					t.Fatalf("liquids count layer %d as body: %v, want %v", y, got, want)
+				}
+			}
+			// Object placement and plant growth reserve the same box.
+			body, ok := s.bodyOf(e)
+			if want := (blockBox{min: rung(tc.lo), max: rung(tc.hi)}); !ok || body != want {
+				t.Fatalf("body %+v, want %+v", body, want)
+			}
+			if other, creature, err := s.obstacleBox(e); err != nil || !creature || other != body {
+				t.Fatalf("obstacle box %+v (%v), want the body", other, err)
+			}
+			requireRestores(t, s, "between layers")
+		})
+	}
+}
+
 // A run from y 30 to y 35 crosses the chunk boundary at y 32, and the chunk
 // above has no standing page until the overlay allocates one.
 func TestLadderAcrossChunkBoundary(t *testing.T) {
@@ -609,7 +683,54 @@ func TestLadderPickUp(t *testing.T) {
 			t.Fatalf("observation offers %s", id)
 		}
 		requireRejected(t, s, "cmd_pickup001", pickUpAction(id), why)
+		requireRestores(t, s, "after a refused pick_up")
 	}
+	// finish steps until the actor's pick_up ends and requires its refusal at
+	// completion: pick_up re-runs its refusals when its three seconds end.
+	finish := func(t *testing.T, s *State, pick c.ActionCommand, id c.EntityID, why c.ActionReasonCode) {
+		t.Helper()
+		for range 40 {
+			if Terminal(outcomeOf(t, s, pick.CommandID).Status) {
+				break
+			}
+			stepActions(t, s)
+		}
+		o := outcomeOf(t, s, pick.CommandID)
+		requireOutcome(t, o, c.ActionStatusFailed, why)
+		if elapsed(o) != pickUpMillis/s.StepMillis {
+			t.Fatalf("refused after %d ticks, want at completion", elapsed(o))
+		}
+		if s.Entity(id) == nil || itemCount(s.Entity(pickUpActor).Inventory, ladderItem) != 0 {
+			t.Fatal("the refused pick_up took the ladder")
+		}
+		requireRestores(t, s, "after a pick_up refused at completion")
+	}
+	t.Run("at_completion/creature_climbs_on", func(t *testing.T) {
+		s, _, top := setup(t)
+		addCreature(t, s, pickUpSecond, Cell{258, 29, 260})
+		pick := workCommand(s, "cmd_pickup001", pickUpAction(top))
+		requireOutcome(t, s.SubmitAction(pick, &StepOutput{}), c.ActionStatusAccepted, "")
+		climb := commandFor(s, "cmd_climb0001", pickUpSecond, moveToward(cellCentre(s, rung(30))))
+		requireOutcome(t, s.SubmitAction(climb, &StepOutput{}), c.ActionStatusAccepted, "")
+		finish(t, s, pick, top, c.ActionReasonCodeInUse)
+		requireOutcome(t, outcomeOf(t, s, climb.CommandID), c.ActionStatusCompleted, "")
+		requireAt(t, s, pickUpSecond, rung(30))
+	})
+	t.Run("at_completion/ladder_placed_above", func(t *testing.T) {
+		s, _, top := setup(t)
+		addCreature(t, s, pickUpSecond, Cell{258, 29, 260})
+		giveItem(t, s, pickUpSecond, ladderItem, 1)
+		// Placing takes three seconds too: it starts a tick earlier, so it
+		// ends first.
+		place := commandFor(s, "cmd_place0001", pickUpSecond, placeLadder(rung(31), 0))
+		requireOutcome(t, s.SubmitAction(place, &StepOutput{}), c.ActionStatusAccepted, "")
+		stepActions(t, s)
+		pick := workCommand(s, "cmd_pickup001", pickUpAction(top))
+		requireOutcome(t, s.SubmitAction(pick, &StepOutput{}), c.ActionStatusAccepted, "")
+		finish(t, s, pick, top, c.ActionReasonCodeWouldUnsupport)
+		requireOutcome(t, outcomeOf(t, s, place.CommandID), c.ActionStatusCompleted, "")
+		ladderAt(t, s, rung(31))
+	})
 	t.Run("would_unsupport/ladder_above", func(t *testing.T) {
 		s, bottom, _ := setup(t)
 		refuse(t, s, bottom, c.ActionReasonCodeWouldUnsupport)
