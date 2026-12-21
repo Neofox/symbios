@@ -61,6 +61,8 @@
   - Mount cell: the neighbour behind the ladder. At rotation 0 it is `(x, y, z−1)`; other rotations follow `constructionTransform`'s quarter-turn convention.
   - Support: the mount cell is solid, and the cell below is solid or holds a climbable placed object. Otherwise the placement is refused with `no_support`.
   - Every ladder cell with four clear body cells is a standing position.
+  - A goal on a ladder column is an exact cell: a `move_to` whose goal cell is a ladder cell is reached only at that cell, not within the usual ±1 m.
+  - Placement sight for a climbable object: the ladder cell and the mount block's face toward it must be visible, and the support-face check below the base is skipped. The ladder cell may lie inside the placing creature's body.
   - Vertical edges join stacked ladder cells at cost 2. On a pure vertical segment the walker moves along Y at walking speed with Y interpolated, and route length adds that vertical distance. Y snaps only when the destination is not a ladder cell. Every non-ladder walk is unchanged, and `oakWalkDigest` is the guard.
 - **Ladder recipe:** `recipe.ladder`, a hand recipe: 2 `block.plank` + 1 `material.rope` → 4 `furniture.ladder`, `durationMillis` 4000.
 - **New objects:**
@@ -68,7 +70,7 @@
   | Object | Kind | Affordances | Blocking | Notes |
   | - | - | - | - | - |
   | `furniture.ladder` | furniture | `inspect` | no | climbable |
-  | `furniture.door` | furniture | `inspect` | no | no recipe |
+  | `furniture.door` | furniture | `inspect` | no | no recipe; its doorway is 2 blocks wide (the creature's footprint) and 6 high |
   | `furniture.bed` | furniture | `inspect`, `sleep`, `rest` | yes | |
   | `furniture.table` | furniture | `inspect` | yes | |
   | `furniture.lantern` | prop | `inspect` | yes | `lightPermille` 300, `lightRadiusMm` 3000, like the torch |
@@ -87,11 +89,12 @@
   1. `convertIsland(terrain, manifest, seed, stamps)` stamps template cells after the columns phase and before the water phases.
   2. `applyGeology` runs with the converted props still present.
   3. `dropConverted(world, convertedAssetIds)` removes those props and recomputes the fingerprints with `worldFingerprint`.
+- **Order around the look:** Jérôme sees the cottage (Task 13) before the workshop re-scout and the long gates. His approval freezes the bundle.
 - **Templates:**
   - The ruins use `cut_stone`, `stone_wall` and `cobble`. The rocks use `stone`.
   - The cottage's materials are the builder's call among the existing building materials. A new material only if a part cannot be drawn otherwise, and it is flagged.
 - **Home trip:**
-  - World Lab case `home`, seed 20261207. Its scouted commands are frozen in `docs/superpowers/evidence/2026-12-21-plan6/home-commands.jsonl`.
+  - World Lab family `workshop` (no new `LabFamily`), case `home`, arm `single`, seed 20261207. Its scouted commands are frozen in `docs/superpowers/evidence/2026-12-21-plan6/home-commands.jsonl`.
   - It is one row of the full suite, which makes the suite 177 runs.
 
 ---
@@ -191,7 +194,7 @@
     | `target_out_of_range` | an object 3 m away |
     | `inventory_full` | 16 filled slots |
     | `job_pending` | a running kiln, and a ready kiln |
-    | `in_use` | a second test creature resting on the stool, and a workbench reserved by an accepted craft |
+    | `in_use` | a second creature (added as `workshop_observe_test.go` adds one) resting on the stool, and a workbench reserved by that creature's accepted craft |
 
     Each row asserts admission refuses with that code and `State.Remove` is never called.
   - `TestPickUpNeverReissuesIDs`: insert an opening-style stool at `ent_000040`, pick it up, then place two stools. Their IDs are `ent_000041` and `ent_000042`.
@@ -365,7 +368,7 @@
   - corner posts run the full wall height at all four corners;
   - a top plate runs the whole perimeter at wall top;
   - walls are at least 7 blocks;
-  - the doorway gap is 1 wide, 6 high and clear (air) from floor to lintel;
+  - the doorway gap is 2 wide (the creature's footprint width), 6 high, and clear (air) from floor to lintel;
   - the door's height ÷ the creature's height is in [1.2, 1.4];
   - wall panels between posts are at most 8 wide; roof runs are in rows of 3;
   - window gaps match the window's box, with a solid sill;
@@ -376,7 +379,7 @@
 - [ ] **Step 4:** Run them. Expected: PASS.
 - [ ] **Step 5:** Commit "Plan 6: cottage template" and push.
 
-### Task 8: Stamp the island (bundle freeze)
+### Task 8: Stamp the island
 
 **Files:**
 - Create:
@@ -430,7 +433,7 @@
   - `node apps/web/src/scene/pipeline/stone-census.ts > docs/superpowers/evidence/2026-12-21-plan6/stone-census.json`.
 
   Expected: everything passes, except tests that read the contract fixtures and streams, which Task 9 regenerates. List those by name in the commit message.
-- [ ] **Step 5:** Commit "Plan 6: stamp the cottage, ruins and rocks into the island" and push. From here on nothing may change the manifest, the export, the catalog or the navigation version without re-running Tasks 9–10.
+- [ ] **Step 5:** Commit "Plan 6: stamp the cottage, ruins and rocks into the island" and push. Until Jérôme approves the look (Task 13), a template or asset change means re-running Task 8 Steps 3–4, Task 9 and the home survey (Task 12).
 
 ### Task 9: Re-pin fixtures and streams to the new island
 
@@ -440,29 +443,12 @@ This is the W2.2 recipe from `.superpowers/sdd/2026-12-17-island-redesign/task-3
 - [ ] **Step 2:** Run `node apps/web/src/scene/tools/edit-streams.ts --write`.
 - [ ] **Step 3:** Run `SYMBIOS_WRITE_FIXTURES=1 go test -count=1 -run '^TestBreachTheLakeStream$' ./internal/runtime`, then `SYMBIOS_WRITE_FIXTURES=1 go test -count=1 -run 'TestStagedEditEventFixtures|TestDigAndBuildObservationFixture' ./internal/runtime/`.
 - [ ] **Step 4:** Run `make gen`. Then `SYMBIOS_WRITE_FIXTURES=1 pnpm --filter @symbios/mind exec vitest run test/dig-build.test.ts`, then `make gen` again.
-- [ ] **Step 5:** Run `pnpm --filter @symbios/web run fixtures:check`, `make check-gen` and `make test` without the write flags. Expected: PASS, except the workshop and crops trip tests if Task 10 must re-scout. Name them.
+- [ ] **Step 5:** Run `pnpm --filter @symbios/web run fixtures:check`, `make check-gen` and `make test` without the write flags. Expected: PASS, except the workshop and crops trip tests if Task 14 must re-scout. Name them.
 - [ ] **Step 6:** Commit "Plan 6: re-pin fixtures and streams" and push.
-
-### Task 10: Workshop trip and crops walk on the new island
-
-- [ ] **Step 1:** Run `go test -count=1 -run 'TestW6Survey|TestWorkshopScript|TestCropIngredientWalk' ./cmd/worldlab ./cmd/runtime`. If they pass, skip to Step 4 and record "no re-scout needed".
-- [ ] **Step 2:** Re-scout per `docs/superpowers/evidence/2026-12-15-w6/trip.md` ("Reproduce and verify"), with `GOMAXPROCS=1`:
-  1. survey;
-  2. copy `commands.jsonl`;
-  3. record and `verify-workshop` (exit 0);
-  4. rebuild `chains.csv`.
-
-  Then update:
-  - `scripts/examples/workshop.json` and `tools/smokecheck`;
-  - the end tick in `suite_catalog.go:62`, `run_plan_test.go`, the `TestW6*` pins, and the identity table in `trip.md`;
-  - the crops walk (`docs/superpowers/evidence/2026-12-15-pre-w6/walk.jsonl`).
-- [ ] **Step 3:** Mark `_close-w4` historical. Its header and the review's command say to run it from checkout `49da723`.
-- [ ] **Step 4:** Run `make test` and `make smoke`. Expected: exit 0.
-- [ ] **Step 5:** Commit "Plan 6: workshop trip and crops walk on the new island" and push.
 
 ## Phase D · Viewer
 
-### Task 11: Brushes and nine-grid edges
+### Task 10: Brushes and nine-grid edges
 
 **Files:**
 - Modify: `assets/source/blocks/looks.ts`, `apps/web/src/scene/blocks/mesher.ts`, `apps/web/src/scene/blocks/mesher.test.ts`.
@@ -493,7 +479,7 @@ This is the W2.2 recipe from `.superpowers/sdd/2026-12-17-island-redesign/task-3
 - [ ] **Step 4:** Run the web tests, including "island blocks" (fine triangles < 400,000). Expected: PASS.
 - [ ] **Step 5:** Commit "Plan 6: building brushes and nine-grid edges" and push.
 
-### Task 12: Level-slice cutaway and floating lily pads
+### Task 11: Level-slice cutaway and floating lily pads
 
 **Files:**
 - Create: `apps/web/src/scene/render/level-slice.ts`, `level-slice.test.ts`.
@@ -503,12 +489,13 @@ This is the W2.2 recipe from `.superpowers/sdd/2026-12-17-island-redesign/task-3
 
 **Interfaces:**
 - Produces:
-  - `levelSlice(ground: Ground, feet: Vector3): { y: number; x: number; z: number; radius: number } | undefined`: defined when `ground.exterior(feet.x, feet.z)` is above the head (feet + 4 blocks). Then `y` = feet + 4 blocks and `radius` = 6 m.
+  - `levelSlice(ground: Ground, feet: Vector3): { y: number; x: number; z: number; radius: number } | undefined`: defined only when the target is enclosed, that is, when `ground.exterior` is above the head (feet + 4 blocks) in the target's column and in the four columns two blocks away along ±x and ±z. Then `y` = feet + 4 blocks and `radius` = 6 m. Under a one-block eave or on a ladder outside a wall the outward column is open, so the roof stays drawn during a roof repair.
   - `BlockTerrain.setSlice(s | undefined)`.
   - Floating parts sit on their entity's water body surface (`levelMm / 1000`).
 
 - [ ] **Step 1: Write the failing tests:**
   - `"slices above the head inside the cottage"`; `"does not slice in open air or under a tree"`;
+  - `"does not slice under the eave or on the cottage ladder"`;
   - `"the manual toggle forces and clears the slice"`;
   - `"lily pads follow the pond level"`: at levels 2625 and 2255 mm, the pads' base is within 1 mm of the surface.
 - [ ] **Step 2:** Run them. Expected: FAIL.
@@ -516,9 +503,9 @@ This is the W2.2 recipe from `.superpowers/sdd/2026-12-17-island-redesign/task-3
 - [ ] **Step 4:** Run `pnpm --filter @symbios/web test`. Expected: PASS.
 - [ ] **Step 5:** Commit "Plan 6: level-slice cutaway, floating lily pads" and push.
 
-## Phase E · Trips, gates and records
+## Phase E · Home trip, look, trips and gates
 
-### Task 13: The home trip (gate 4)
+### Task 12: The home trip (gate 4)
 
 **Files:**
 - Create:
@@ -531,8 +518,8 @@ This is the W2.2 recipe from `.superpowers/sdd/2026-12-17-island-redesign/task-3
   - `cmd/worldlab/home_test.go`.
   - `docs/superpowers/evidence/2026-12-21-plan6/home-commands.jsonl` and `home.md`.
 - Modify:
-  - `main.go` (usage); `run_plan.go` (`buildRun` case `home` reads the committed commands, alongside `workshop`);
-  - `suite_catalog.go` (one `home` row, checks `{"trip audit","repeat","restore"}`), `suite_catalog_test.go` (177 rows and the family count);
+  - `main.go` (usage); `run_plan.go` (`buildRun` accepts case `home` in family `workshop` and reads the committed commands, as it does for `workshop`);
+  - `suite_catalog.go` (one row `{Family: "workshop", CaseID: "home", Arm: "single", Seed: 20261207}`, checks `{"verify-home","trip audit"}`, and its replay branch keyed on `CaseID`), `suite_catalog_test.go` (177 rows and the workshop family count);
   - `run_plan_test.go`.
 
 **Interfaces:**
@@ -552,7 +539,31 @@ This is the W2.2 recipe from `.superpowers/sdd/2026-12-17-island-redesign/task-3
 - [ ] **Step 4:** Run `go test -count=1 -run 'TestHome|TestW7' ./cmd/worldlab`, then `worldlab record`, `replay` and `view` on the home case. Expected: PASS, and the replay matches.
 - [ ] **Step 5:** Commit "Plan 6: home trip" and push.
 
-### Task 14: Gates, performance, look and records
+### Task 13: Look check with Jérôme (bundle freeze)
+
+- [ ] **Step 1:** Run the dev server (`pnpm --filter @symbios/web dev`) and capture island, home, cottage by day, the cottage inside (with the slice) and the watchtower with `pnpm --filter @symbios/web run capture`, into `docs/superpowers/evidence/2026-12-21-plan6/captures/look-1/`.
+- [ ] **Step 2:** Give Jérôme the captures and the viewer command. Ask him to approve the look of the cottage, ruins, rocks, furniture, brushes and slice, and to confirm the flora density (ADR 0015, not reopened). Record his answer in `docs/superpowers/evidence/2026-12-21-plan6/look.md`.
+- [ ] **Step 3:** If he asks for changes, apply them to the templates, assets or looks. Then re-run Task 8 Steps 3–4, Task 9 and the home survey, and return to Step 1.
+- [ ] **Step 4:** Once he approves, commit and push. From here on nothing changes the manifest, the export, the catalog or the navigation version.
+
+### Task 14: Workshop trip and crops walk on the new island
+
+- [ ] **Step 1:** Run `go test -count=1 -run 'TestW6Survey|TestWorkshopScript|TestCropIngredientWalk' ./cmd/worldlab ./cmd/runtime`. If they pass, skip Step 2 and record "no re-scout needed".
+- [ ] **Step 2:** Re-scout per `docs/superpowers/evidence/2026-12-15-w6/trip.md` ("Reproduce and verify"), with `GOMAXPROCS=1`:
+  1. survey;
+  2. copy `commands.jsonl`;
+  3. record and `verify-workshop` (exit 0);
+  4. rebuild `chains.csv`.
+
+  Then update:
+  - `scripts/examples/workshop.json` and `tools/smokecheck`;
+  - the end tick in `suite_catalog.go:62`, `run_plan_test.go`, the `TestW6*` pins, and the identity table in `trip.md`;
+  - the crops walk (`docs/superpowers/evidence/2026-12-15-pre-w6/walk.jsonl`).
+- [ ] **Step 3:** Mark `_close-w4` historical. Its header and the review's command say to run it from checkout `49da723`.
+- [ ] **Step 4:** Whether or not it was re-scouted, record and verify the committed log with `GOMAXPROCS=1`: `worldlab workshop -seed 20261207 -commands docs/superpowers/evidence/2026-12-15-w6/commands.jsonl -out <new>`, then `worldlab verify-workshop -out <dir>`. Expected: exit 0 and "verified 14 chains". Then run `make test` and `make smoke`. Expected: exit 0.
+- [ ] **Step 5:** Commit "Plan 6: workshop trip and crops walk on the new island" and push.
+
+### Task 15: Gates, performance, look and records
 
 - [ ] **Step 1 (cheap screen):**
   - `go run ./cmd/worldlab suite -profile full -max-ticks 4320000 -workers 3 -out <new>`, which must exit 0;
@@ -561,10 +572,11 @@ This is the W2.2 recipe from `.superpowers/sdd/2026-12-17-island-redesign/task-3
   - Six island recordings in parallel (seeds 20261207 ×2, 20261208, 20261211, 20261219, 20261220), each checked with `worldlab verify-island -out <dir>` (and `-repeat` for the two 20261207 runs). All must exit 0.
   - Scarcity twice: `go run ./cmd/worldlab geology -case scarcity -seed 20261207`, the two logs compared with `cmp`.
   - The full suite: `go run ./cmd/worldlab suite -profile full -workers 5 -out <new>`, 177 runs, exit 0.
+  - The workshop verification from Task 14 Step 4 counts toward this gate.
   - Report failures as found.
 - [ ] **Step 3 (gate 6):** `make test`, `make smoke`, `make race`, and `SYMBIOS_TEST_DATABASE_URL=… SYMBIOS_TEST_DATABASE_REQUIRED=1 make db-test` against local Postgres.
 - [ ] **Step 4 (gate 8):** Repeat Task 0's commands on the branch and write `perf-branch.md` with the deltas. Flag any regression above 20%.
-- [ ] **Step 5 (gate 7):** Capture island, home, cottage (day), the cottage inside, and the watchtower with `pnpm --filter @symbios/web run capture`, into `docs/superpowers/evidence/2026-12-21-plan6/captures/`. Open the viewer session and check the bookmarks and the slice. Show Jérôme the flora density for confirmation (ADR 0015, not reopened).
+- [ ] **Step 5 (gate 7):** Re-capture the Task 13 shots on the final branch into `docs/superpowers/evidence/2026-12-21-plan6/captures/final/`, and check that they match the approved look. Open the viewer session for Jérôme's final look.
 - [ ] **Step 6 (records):**
   - write `docs/adr/0025-buildings-ladders-pick-up.md`, the review record `docs/reviews/2026-12-21-buildings.md` (with viewer seek points), and `docs/superpowers/evidence/2026-12-21-plan6/gate.md`;
   - update the wiki (actions, roadmap, architecture, a home page), the block-world roadmap's plan 6 row, the `AGENTS.md` commands table (home trip and verify) and `docs/running.md`;

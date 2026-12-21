@@ -1,6 +1,6 @@
 # Block-world plan 6 · Buildings and nature
 
-**Date:** 21 December 2026 · **Status:** approved by Jérôme on 21 December 2026 · **Base:** `main` at `49da723`
+**Date:** 21 December 2026 · **Status:** approved by Jérôme on 21 December 2026; amended the same day by planning (see Found while planning), awaiting his confirmation of the amendments · **Base:** `main` at `49da723`
 **Roadmap:** [block-world plan 6](../plans/2026-12-08-block-world-roadmap.md) · **Style source:** the voxel-look study at `~/Documents/deepseek-harness/default-workspace/voxel-look-reference`
 
 ## Why
@@ -178,6 +178,9 @@ The code contradicts five lines above. These are my calls unless Jérôme overri
   - **Catalog:** the converted props' assets and `structure.cabin.small` stay in the catalog. The props are build-time keys, and the World Lab hydrology `cover` case uses the cabin. No island instance of either ships.
   - **Ladder recipe:** a hand recipe, 2 planks and 1 rope for 4 ladders. A creature needs ladders before it has a workbench.
   - **Lily pads:** the pond asset's change lands with the other asset changes, before the island bundle is frozen.
+  - **Doorway width:** 2 blocks, the creature's footprint, so the creature does not clip the frame. The spec's minimum was 1 block.
+  - **A look check comes before the long gates.** Jérôme sees the cottage, ruins, rocks and brushes after the island is stamped and before the workshop re-scout and the hour-long gates. His approval freezes the island bundle.
+  - **The level-slice cutaway** applies only when the target is enclosed, so the roof stays drawn under an eave or on a ladder during a roof repair.
 
 ## Risks
 
