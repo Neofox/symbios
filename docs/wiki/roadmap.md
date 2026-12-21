@@ -84,7 +84,7 @@ Draining the valleys and widening the map, in separate experiment plots, kept th
 
 | Area | Today | Next proof |
 | --- | --- | --- |
-| Climate | Four seasons with snow, ice, frozen ground, dormancy and bare trees pass their [three-year check](/lab#a-year-of-seasons) in World Lab (W2.1) and on the [redesigned island](/lab#a-year-on-the-island). | Jérôme approves the island’s look, gate and merge. |
+| Climate | Four seasons with snow, ice, frozen ground, dormancy and bare trees pass their [three-year check](/lab#a-year-of-seasons) in World Lab (W2.1) and on the [redesigned island](/lab#a-year-on-the-island). | None pending. Jérôme approved the island’s look, gate and merge on 19 December. |
 | Ecology | Plants live on their own. On the redesigned island every species survives each year, and flooding stays under 0.01% of the ground. The basin gate is open. | Forests replace lost trees in the test basins. |
 | Crafting | All fourteen chains passed on one fresh island. [W6 review and checks](/source/docs/reviews/2026-12-15-workshop.md.txt) | In the creature phase, see whether it returns to a project of its own choosing. |
 | Persistence | PostgreSQL and the file store use [checkpoint 19](/architecture#what-survives-a-restart) to preserve pending actions and station jobs. The redesigned island's checkpoint is about 125 KB at tick 51,000 and 192 KB at tick 420,000. | A recoverable seven-day run on the host machine. |
