@@ -1,0 +1,246 @@
+package main
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"fmt"
+	"hash"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	c "symbios/generated/go/contracts"
+	"symbios/internal/runtime"
+	"symbios/internal/world"
+)
+
+// frozenHome reads the committed home commands.
+func frozenHome(t *testing.T) []c.LabCommand {
+	t.Helper()
+	f, err := os.Open(labPath(tripCommands["home"]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	commands, err := workshopCommands(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return commands
+}
+
+// auditHome runs the home audit cold over commands from the installed
+// island, without writing a trial.
+func auditHome(t *testing.T, commands []c.LabCommand) (*homeAudit, error) {
+	t.Helper()
+	r, err := prepareTripCommands("home", commands, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	audit, err := r.newAudit(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := audit.(*homeAudit)
+	if _, err = runtime.RunLabWithInputs(r.data, r.end, vegetationNow, r.in, a.visit); err != nil {
+		return a, err
+	}
+	return a, a.finish()
+}
+
+// homeIndex is the index of the first command that match accepts.
+func homeIndex(t *testing.T, commands []c.LabCommand, match func(c.ActionParams) bool) int {
+	t.Helper()
+	i := slices.IndexFunc(commands, func(e c.LabCommand) bool { return match(e.Command.Action) })
+	if i < 0 {
+		t.Fatal("no such command in the home trip")
+	}
+	return i
+}
+
+func TestHomeTrip(t *testing.T) {
+	path := labPath(tripCommands["home"])
+	commands := frozenHome(t)
+	dir := filepath.Join(t.TempDir(), "trip")
+	if err := run([]string{"home", "-seed", "20261207", "-commands", path, "-out", dir}, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	var log bytes.Buffer
+	if err := run([]string{"verify-home", "-out", dir}, &log); err != nil || !strings.Contains(log.String(), fmt.Sprintf("verified %d home milestones from spawn", len(homeMilestones))) {
+		t.Fatal(err, log.String())
+	}
+	if err := run([]string{"verify-workshop", "-out", dir}, io.Discard); err == nil {
+		t.Fatal("the workshop verifier accepted a home trial")
+	}
+	if homeEnd != commands[len(commands)-1].SubmitTick+10 {
+		t.Fatal("suite row end differs from the frozen commands", homeEnd)
+	}
+
+	a, err := auditHome(t, commands)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Every milestone holds, each completed after the one before.
+	if len(a.Reached) != len(homeMilestones) {
+		t.Fatal("milestones", a.Reached)
+	}
+	for i := 1; i < len(a.Reached); i++ {
+		if a.Reached[i] <= a.Reached[i-1] {
+			t.Fatal("milestones out of order", a.Reached)
+		}
+	}
+	// The end state equals the opening cottage blocks, plus the ladders left
+	// in place on the watchtower and on the cottage.
+	end := a.Closing
+	tower, cottage := 0, 0
+	for _, l := range a.Ladders {
+		switch l.On {
+		case "tower":
+			tower++
+		case "cottage":
+			cottage++
+		}
+	}
+	if end.Tick != a.run.end || end.Cells == 0 || len(end.Diff) != 0 || end.Ladders != len(a.Ladders) || tower == 0 || cottage == 0 || end.Table == "" {
+		t.Fatalf("closing %+v, %d tower and %d cottage ladders", end, tower, cottage)
+	}
+	t.Logf("milestones at %v; %d cottage cells equal the opening; %d tower and %d cottage ladders stand; table %s", a.Reached, end.Cells, tower, cottage, end.Table)
+}
+
+// Each negative control keeps the kernel's log valid up to the point it
+// changes, and must fail the audit there, naming its milestone.
+func TestHomeAuditRejects(t *testing.T) {
+	commands := frozenHome(t)
+	sleep := homeIndex(t, commands, func(p c.ActionParams) bool { return p.SleepParams != nil })
+	wall := homeIndex(t, commands, func(p c.ActionParams) bool {
+		return p.BuildBlockParams != nil && p.BuildBlockParams.ItemType == "block.wattle_wall"
+	})
+	table := homeIndex(t, commands, func(p c.ActionParams) bool {
+		return p.PlaceParams != nil && p.PlaceParams.ItemType == "furniture.table"
+	})
+	// The arrival on the tower top is the trip's highest walk.
+	top := 0
+	for i, e := range commands {
+		if m := e.Command.Action.MoveToParams; m != nil && m.Position != nil && m.Position.Y > commands[top].Command.Action.MoveToParams.Position.Y {
+			top = i
+		}
+	}
+	for _, tc := range []struct {
+		name, milestone string
+		edit            func([]c.LabCommand) []c.LabCommand
+	}{
+		{"sleep removed", homeMilestones[0], func(cmds []c.LabCommand) []c.LabCommand { return slices.Delete(cmds, sleep, sleep+1) }},
+		{"wall rebuilt in another material", homeMilestones[5], func(cmds []c.LabCommand) []c.LabCommand {
+			p := *cmds[wall].Command.Action.BuildBlockParams
+			p.ItemType = "block.plank"
+			cmds[wall].Command.Action.BuildBlockParams = &p
+			return cmds
+		}},
+		{"table not put back", homeMilestones[6], func(cmds []c.LabCommand) []c.LabCommand { return slices.Delete(cmds, table, table+1) }},
+		{"climb stops below the tower top", homeMilestones[4], func(cmds []c.LabCommand) []c.LabCommand {
+			// Stop on the ladder's top rung, the cell beside the top and
+			// one block below it.
+			p := *cmds[top].Command.Action.MoveToParams
+			goal := *p.Position
+			goal.Y -= 0.5
+			goal.Z -= 0.5
+			p.Position = &goal
+			cmds[top].Command.Action.MoveToParams = &p
+			return cmds
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := auditHome(t, tc.edit(slices.Clone(commands)))
+			if err == nil || !hasJudgment(err) || !strings.Contains(err.Error(), tc.milestone) {
+				t.Fatalf("want a judgment on %q, got %v", tc.milestone, err)
+			}
+			t.Log(err)
+		})
+	}
+}
+
+// A cold run and a run resumed from a mid checkpoint reach the same
+// cursor, ordered events and closing state. The checkpoints fall mid-climb
+// on the tower's ladder run, across the y 48 chunk boundary, and between
+// the table's pick-up and its re-placement.
+func TestHomeReplay(t *testing.T) {
+	commands := frozenHome(t)
+	r, err := prepareTripCommands("home", commands, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec := r.data.Manifest.Blocks.Volume
+	var climb, lifted c.Tick
+	for i, e := range commands {
+		p := e.Command.Action
+		if m := p.MoveToParams; climb == 0 && m != nil && m.Position != nil && i > 0 {
+			before := commands[i-1].Command.Action.PlaceParams
+			if before != nil && before.ItemType == "furniture.ladder" && (m.Position.Y-spec.Origin.Y)/spec.BlockMeters >= 48 {
+				climb = e.SubmitTick + 5
+			}
+		}
+		if p.PickUpParams != nil {
+			lifted = e.SubmitTick + 31
+		}
+	}
+	if climb == 0 || lifted == 0 {
+		t.Fatal("no climb or pick-up in the home trip")
+	}
+	type final struct {
+		cursor c.EventCursor
+		hash   string
+		events [2]string
+	}
+	mids := []c.Tick{climb, lifted}
+	replay := func(resume *runtime.LabCheckpoint, checkpoints map[c.Tick]*runtime.LabCheckpoint) final {
+		in := r.in
+		in.Resume, in.Checkpoints = resume, checkpoints
+		hashers := [2]hash.Hash{sha256.New(), sha256.New()}
+		var f final
+		_, err := runtime.RunLabWithInputs(r.data, r.end, vegetationNow, in, func(s *world.State, events []c.WorldEvent) error {
+			if s.Tick == climb {
+				walker := s.Entity(islandWalker)
+				y := (walker.Transform.Position.Y - spec.Origin.Y) / spec.BlockMeters
+				// Past the chunk boundary, short of the rung it climbs to.
+				if y <= 48 || y >= 50 || y == float64(int(y)) {
+					return fmt.Errorf("not mid-climb past y 48 at %d: y %v", s.Tick, y)
+				}
+			}
+			for i, mid := range mids {
+				if s.Tick <= mid {
+					continue
+				}
+				for _, e := range events {
+					if err := digestEvent(hashers[i], e); err != nil {
+						return err
+					}
+				}
+			}
+			if s.Tick == r.end {
+				h, err := s.Hash()
+				f.hash, f.cursor = h, s.DurableCursor()
+				return err
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := range mids {
+			f.events[i] = fmt.Sprintf("%x", hashers[i].Sum(nil))
+		}
+		return f
+	}
+	saved := map[c.Tick]*runtime.LabCheckpoint{climb: new(runtime.LabCheckpoint), lifted: new(runtime.LabCheckpoint)}
+	cold := replay(nil, saved)
+	for i, mid := range mids {
+		resumed := replay(saved[mid], nil)
+		if resumed.cursor != cold.cursor || resumed.hash != cold.hash || resumed.events[i] != cold.events[i] {
+			t.Fatalf("resume from %d: %+v, cold %+v", mid, resumed, cold)
+		}
+	}
+	t.Logf("climb %d, lifted %d: cursor %d hash %s", climb, lifted, cold.cursor, cold.hash)
+}

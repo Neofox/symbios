@@ -14,7 +14,7 @@ import (
 func TestW7FullMatrix(t *testing.T) {
 	all := fullChecks()
 	seen := map[string]bool{}
-	if len(all) != 176 {
+	if len(all) != 177 {
 		t.Fatal("unexpected number of requested trajectories", len(all))
 	}
 	counts := map[string]int{}
@@ -33,6 +33,9 @@ func TestW7FullMatrix(t *testing.T) {
 		if k.key.Family == "vegetation" && k.key.CaseID == "island" && k.ticks != 77652000 {
 			t.Fatal(k)
 		}
+		if k.key.Family == "workshop" && k.key.CaseID == "home" && (k.ticks != homeEnd || k.key.Arm != "single" || k.key.Seed != workshopSeed || !slices.Equal(k.checks, []string{"verify-home", "trip audit"})) {
+			t.Fatal(k)
+		}
 	}
 	for _, family := range []string{"vegetation/seasons", "vegetation/island"} {
 		if !slices.Equal(seeds[family], []int64{20261207, 20261207, 20261208, 20261211, 20261219, 20261220}) {
@@ -48,7 +51,7 @@ func TestW7FullMatrix(t *testing.T) {
 	for family, n := range map[string]int{
 		"vegetation/lineage": 4, "vegetation/competition": 9, "vegetation/grove": 5, "vegetation/geometry": 7, "vegetation/products": 105,
 		"geology/gather": 2, "geology/prospect": 1, "geology/crops": 1, "geology/scarcity": 1,
-		"workshop/workshop": 1, "weather/island": 1, "retention/loam": 4, "hydrology/irrigation": 3,
+		"workshop/workshop": 1, "workshop/home": 1, "weather/island": 1, "retention/loam": 4, "hydrology/irrigation": 3,
 	} {
 		if counts[family] != n {
 			t.Fatal(family, counts)
@@ -138,7 +141,8 @@ func TestW7BoundedMatrix(t *testing.T) {
 	if err := runSuite([]string{"-profile", "full", "-max-ticks", "4320000", "-dry-run"}, &b); err != nil {
 		t.Fatal(err)
 	}
-	if bytes.Count(b.Bytes(), []byte("\n")) != 144 || !bytes.Contains(b.Bytes(), []byte("vegetation/geometry/deck")) || bytes.Contains(b.Bytes(), []byte("vegetation/lineage")) {
+	// 144 W7 rows and the home trip (plan 6) fit the bound.
+	if bytes.Count(b.Bytes(), []byte("\n")) != 145 || !bytes.Contains(b.Bytes(), []byte("vegetation/geometry/deck")) || !bytes.Contains(b.Bytes(), []byte("workshop/home/single")) || bytes.Contains(b.Bytes(), []byte("vegetation/lineage")) {
 		t.Fatal("incomplete bounded matrix")
 	}
 	for _, args := range [][]string{{"-profile", "full", "-max-ticks", "72000", "-dry-run"}, {"-max-ticks", "144000", "-dry-run"}} {

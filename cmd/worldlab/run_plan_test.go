@@ -61,7 +61,7 @@ func checkW7Opening(t *testing.T, p runPlan, d runtime.WorldData, in runtime.Lab
 		_, err := runtime.RunLabWithInputs(d, until, now, in, func(s *world.State, events []c.WorldEvent) error {
 			r.events = append(r.events, events...)
 			if s.Tick == until {
-				if p.key.Family == "workshop" {
+				if p.key.Family == "workshop" && p.key.CaseID == "workshop" {
 					kiln := s.Entity("ent_000005")
 					if kiln == nil || kiln.Job == nil || kiln.Job.State != "running" || kiln.Job.DueTick != 72160 {
 						t.Fatal("kiln is not processing the recorded batch")
@@ -178,10 +178,30 @@ func TestW7PlanParityFamilies(t *testing.T) {
 			t.Fatal("lost explicit empty fork", err)
 		}
 	})
+	t.Run("home", func(t *testing.T) {
+		r, err := prepareTrip("home", labPath(tripCommands["home"]), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := w7Plan(t, c.LabRunKey{Family: "workshop", CaseID: "home", Arm: "single", Seed: workshopSeed})
+		if p.key.CaseID != "home" || p.end != r.end || p.end != homeEnd || !slices.Equal(p.checkpoints, r.ticks) || p.workshop.input != r.input {
+			t.Fatal("home plan drifts from the native trip", p.key, p.end, p.checkpoints)
+		}
+		forked, err := buildTripRun("home", r.in.Commands)
+		if err != nil || forked.key != p.key || forked.workshop.input != r.input {
+			t.Fatal("home fork drifts", err, forked.key)
+		}
+		// The two cases bind different identities over the same commands.
+		other, err := buildTripRun("workshop", r.in.Commands)
+		if err != nil || other.workshop.input == r.input {
+			t.Fatal("home and workshop identities collide", err)
+		}
+		checkW7Opening(t, p, r.data, r.in, vegetationNow, r.ticks[1])
+	})
 }
 
 func TestW7PlanRejectUnknown(t *testing.T) {
-	for _, k := range []c.LabRunKey{{CaseID: "island"}, {Family: "weather", CaseID: "traps"}, {Family: "hydrology", CaseID: "irrigation"}, {Family: "hydrology", CaseID: "irrigation", Arm: "control", Seed: 1}, {Family: "vegetation", CaseID: "grove", Arm: "invalid"}, {Family: "geology", CaseID: "gather", Arm: "both"}, {Family: "workshop", CaseID: "workshop", Seed: 2}} {
+	for _, k := range []c.LabRunKey{{CaseID: "island"}, {Family: "weather", CaseID: "traps"}, {Family: "hydrology", CaseID: "irrigation"}, {Family: "hydrology", CaseID: "irrigation", Arm: "control", Seed: 1}, {Family: "vegetation", CaseID: "grove", Arm: "invalid"}, {Family: "geology", CaseID: "gather", Arm: "both"}, {Family: "workshop", CaseID: "workshop", Seed: 2}, {Family: "workshop", CaseID: "home", Arm: "pair"}, {Family: "workshop", CaseID: "cottage", Arm: "single"}} {
 		if _, err := buildRun(k); err == nil {
 			t.Fatalf("accepted %v", k)
 		}
@@ -245,6 +265,27 @@ func TestW7PlanNative(t *testing.T) {
 			t.Fatal("different closing workshop state")
 		}
 		if _, err := r.resume(1); err != nil {
+			t.Fatal(err)
+		}
+	})
+	// The suite's home row: the W7 recording drives the native home trial,
+	// which then verifies cold as the suite does.
+	t.Run("home", func(t *testing.T) {
+		dir := t.TempDir()
+		p := w7Plan(t, c.LabRunKey{Family: "workshop", CaseID: "home", Arm: "single", Seed: workshopSeed})
+		p.nativeDir = filepath.Join(dir, "native")
+		index, err := recordRun(p, filepath.Join(dir, "recording"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var proof bytes.Buffer
+		if err := runTrip(p.key.CaseID, []string{"verify-" + p.key.CaseID, "-out", p.nativeDir}, &proof); err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Contains(proof.Bytes(), []byte("verified 8 home milestones")) || !bytes.Contains(proof.Bytes(), []byte(index.Checkpoints[len(index.Checkpoints)-1].Hash)) {
+			t.Fatal("native home verifier drift", proof.String())
+		}
+		if err := replayRun(filepath.Join(dir, "recording"), filepath.Join(dir, "replay")); err != nil {
 			t.Fatal(err)
 		}
 	})

@@ -145,6 +145,31 @@ func (a *workshopAudit) place(s *world.State, p c.PlaceParams, creation *c.Entit
 	return nil
 }
 
+// A pick-up removes one placed object, the trip's own or an opening one,
+// and credits exactly its item.
+func (a *workshopAudit) pickUp(s *world.State, p c.PickUpParams, removed *c.EntityRemovedEvent, delta stock) error {
+	id := p.TargetEntityID
+	item := a.Placed[id]
+	if item == "" {
+		for _, e := range a.run.data.Entities {
+			if e.ID == id && e.PlacedItemType != nil && !slices.Contains(a.Lifted, id) {
+				item = *e.PlacedItemType
+			}
+		}
+	}
+	if item == "" || removed.EntityID != id || removed.Reason != c.EntityRemovalReasonPickedUp || s.Entity(id) != nil {
+		return errors.New("wrong pick-up")
+	}
+	if a.Placed[id] != "" {
+		delete(a.Placed, id)
+	} else {
+		a.Lifted = append(a.Lifted, id)
+	}
+	delta[item] = 1
+	a.Facts["pick_up."+string(item)]++
+	return nil
+}
+
 func workshopCell(pos c.BlockPos) world.Cell {
 	return world.Cell{X: int(pos.X), Y: int(pos.Y), Z: int(pos.Z)}
 }
@@ -242,7 +267,7 @@ func (a *workshopAudit) complete(s *world.State, entry c.LabCommand, x workshopT
 	kind := c.ActionKind(p.Kind())
 	draw := p.GatherParams != nil && p.GatherParams.Source != nil || p.DrinkParams != nil && p.DrinkParams.ItemType == nil
 	harvest := p.GatherParams != nil && !draw || p.ClearParams != nil || p.EatParams != nil && p.EatParams.TargetEntityID != nil
-	if (x.created != nil) != (p.PlaceParams != nil) || (x.inspected != nil) != (p.InspectParams != nil) || (x.water != nil) != (draw || p.WaterParams != nil) || (x.sow != nil || x.added.Count > 0) != (p.PlantParams != nil) ||
+	if (x.created != nil) != (p.PlaceParams != nil) || (x.removed != nil) != (p.PickUpParams != nil) || (x.inspected != nil) != (p.InspectParams != nil) || (x.water != nil) != (draw || p.WaterParams != nil) || (x.sow != nil || x.added.Count > 0) != (p.PlantParams != nil) ||
 		x.job != nil && p.CraftParams == nil || x.harvest.Count > 0 && !harvest || x.edit != nil && !harvest && !draw && p.DigParams == nil && p.BuildBlockParams == nil {
 		return errors.New("unrelated action effects")
 	}
@@ -273,6 +298,8 @@ func (a *workshopAudit) complete(s *world.State, entry c.LabCommand, x workshopT
 		created = x.created.EntityID
 		err = a.place(s, *p.PlaceParams, x.created)
 		delta[p.PlaceParams.ItemType] = -1
+	case p.PickUpParams != nil:
+		err = a.pickUp(s, *p.PickUpParams, x.removed, delta)
 	case p.DigParams != nil || p.BuildBlockParams != nil:
 		err = a.block(s, entry, x, delta)
 	case p.PlantParams != nil:

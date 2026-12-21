@@ -65,11 +65,11 @@ func view(args []string, progress io.Writer) error {
 			label = "comparison"
 		}
 		handler, err = recordedHandler(*run, *compare)
-	} else if *name == "workshop" {
+	} else if *name == "workshop" || *name == "home" {
 		if *arm != "" || *seed != ^uint64(0) {
-			return errors.New("workshop view takes its arm and seed from -results")
+			return fmt.Errorf("%s view takes its arm and seed from -results", *name)
 		}
-		fields, data, loadErr := workshopView(*dir)
+		fields, data, loadErr := tripView(*name, *dir)
 		if loadErr != nil {
 			return loadErr
 		}

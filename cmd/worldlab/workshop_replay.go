@@ -27,11 +27,45 @@ type workshopWindow struct {
 	hash, events, checkpoint, audit c.LabDigest
 }
 
-func (r *workshopRun) run(record bool, log io.Writer) (a *workshopAudit, err error) {
+// tripAudit is one case's independent audit. The workshop audit keeps the
+// shared ledger of actions, payments and budgets; a case may add its own
+// proof on top and checkpoint both.
+type tripAudit interface {
+	visit(*world.State, []c.WorldEvent) error
+	boundary(*world.State, [32]byte) (workshopWindow, []byte, error)
+	inventory(*world.State) error
+	verdicts() []workshopVerdict
+	finish() error
+	ledger() *workshopLedger
+}
+
+// newAudit starts a cold audit that writes its tables to out.
+func (r *workshopRun) newAudit(out *workshopEvidence) (tripAudit, error) {
+	base := &workshopAudit{run: r, out: out}
+	base.headers()
+	if r.trip == "home" {
+		return newHomeAudit(base)
+	}
+	return base, nil
+}
+
+// restoreAudit resumes the audit from a checkpoint's ledger bytes.
+func (r *workshopRun) restoreAudit(raw []byte) (tripAudit, error) {
+	base := &workshopAudit{run: r}
+	if r.trip == "home" {
+		return restoreHomeAudit(base, raw)
+	}
+	if err := json.Unmarshal(raw, &base.workshopLedger, json.RejectUnknownMembers(true)); err != nil {
+		return nil, err
+	}
+	return base, nil
+}
+
+func (r *workshopRun) run(record bool, log io.Writer) (a tripAudit, err error) {
 	return r.runWith(record, log, runtime.RunLabWithInputs)
 }
 
-func (r *workshopRun) runWith(record bool, log io.Writer, execute labExecutor) (a *workshopAudit, err error) {
+func (r *workshopRun) runWith(record bool, log io.Writer, execute labExecutor) (a tripAudit, err error) {
 	var e workshopEvidence
 	defer func() { err = errors.Join(err, e.close()) }()
 	if err = e.open(r.dir, record); err != nil {
@@ -47,8 +81,10 @@ func (r *workshopRun) runWith(record bool, log io.Writer, execute labExecutor) (
 	for _, t := range r.ticks {
 		in.Checkpoints[t] = new(runtime.LabCheckpoint)
 	}
-	a = &workshopAudit{run: r, out: &e}
-	a.headers()
+	a, err = r.newAudit(&e)
+	if err != nil {
+		return nil, err
+	}
 	e.csv("windows", "tick", "cursor", "hash", "events", "checkpoint", "audit", "input", "run")
 	suffix := sha256.New()
 	whole := sha256.New()
@@ -66,7 +102,7 @@ func (r *workshopRun) runWith(record bool, log io.Writer, execute labExecutor) (
 			}
 		}
 		if err := a.visit(s, events); err != nil {
-			return fmt.Errorf("workshop at %d, command %d: %w", s.Tick, a.Next+1, err)
+			return fmt.Errorf("%s at %d, command %d: %w", r.trip, s.Tick, a.ledger().Next+1, err)
 		}
 		if cp := in.Checkpoints[s.Tick]; cp != nil {
 			w, raw, err := a.boundary(s, cp.Digest)
@@ -85,7 +121,7 @@ func (r *workshopRun) runWith(record bool, log io.Writer, execute labExecutor) (
 			}
 			delete(in.Checkpoints, s.Tick)
 			index++
-			if _, err := fmt.Fprintf(log, "tick=%d window=%d cursor=%d commands=%d\n", s.Tick, index-1, w.cursor, a.Next); err != nil {
+			if _, err := fmt.Fprintf(log, "tick=%d window=%d cursor=%d commands=%d\n", s.Tick, index-1, w.cursor, a.ledger().Next); err != nil {
 				return err
 			}
 		}
@@ -94,11 +130,12 @@ func (r *workshopRun) runWith(record bool, log io.Writer, execute labExecutor) (
 	if err != nil {
 		return nil, err
 	}
-	if index != len(r.ticks) || a.Next != len(in.Commands) || !slices.Equal(schedule, r.schedule) {
-		return nil, errors.New("incomplete workshop replay")
+	l := a.ledger()
+	if index != len(r.ticks) || l.Next != len(in.Commands) || !slices.Equal(schedule, r.schedule) {
+		return nil, fmt.Errorf("incomplete %s replay", r.trip)
 	}
 	e.csv("trial", "protocol", "checkpoint", "seed", "bundle", "schedule", "input", "run", "end", "cursor", "events", "stock", "peakBeforeBag", "peak", "drawnMl", "irrigatedMl", "consumedMl")
-	e.csv("trial", r.data.Manifest.ProtocolVersion, world.CheckpointVersion, workshopSeed, r.data.Bundle.ID(), schedule, r.input, in.RunDigest, r.end, a.Cursor, hex.EncodeToString(whole.Sum(nil)), a.Stock, a.PeakBefore, a.Peak, a.Drawn, a.Irrigated, a.Consumed)
+	e.csv("trial", r.data.Manifest.ProtocolVersion, world.CheckpointVersion, workshopSeed, r.data.Bundle.ID(), schedule, r.input, in.RunDigest, r.end, l.Cursor, hex.EncodeToString(whole.Sum(nil)), l.Stock, l.PeakBefore, l.Peak, l.Drawn, l.Irrigated, l.Consumed)
 	e.csv("chains", "chain", "requirement", "observed")
 	for i, verdict := range a.verdicts() {
 		e.csv("chains", i+1, verdict.name, verdict.ok)
@@ -114,9 +151,15 @@ func (r *workshopRun) runWith(record bool, log io.Writer, execute labExecutor) (
 	return a, err
 }
 
+func (a *workshopAudit) ledger() *workshopLedger { return &a.workshopLedger }
+
+func (a *workshopAudit) boundary(s *world.State, binding [32]byte) (workshopWindow, []byte, error) {
+	return a.window(s, binding, a.workshopLedger)
+}
+
 // The audit snapshot is a private cache, bound to the runtime's exact
 // checkpoint and complete input identity. Never use it for the cold audit.
-func (a *workshopAudit) boundary(s *world.State, binding [32]byte) (workshopWindow, []byte, error) {
+func (a *workshopAudit) window(s *world.State, binding [32]byte, ledger any) (workshopWindow, []byte, error) {
 	var w workshopWindow
 	if s.DurableCursor() != a.Cursor {
 		return w, nil, errors.New("workshop cursor mismatch")
@@ -131,7 +174,7 @@ func (a *workshopAudit) boundary(s *world.State, binding [32]byte) (workshopWind
 	if err != nil {
 		return w, nil, err
 	}
-	raw, err := json.Marshal(a.workshopLedger, json.Deterministic(true))
+	raw, err := json.Marshal(ledger, json.Deterministic(true))
 	if err != nil {
 		return w, nil, err
 	}
@@ -165,17 +208,19 @@ func writeWorkshopCheckpoint(dir string, t c.Tick, cp *runtime.LabCheckpoint, au
 
 // Only use a validated index and a derived filename. RunLabWithInputs
 // verifies the runtime digest before restoring or invoking the visitor.
-func (r *workshopRun) checkpoint(i int) (*runtime.LabCheckpoint, workshopLedger, error) {
+func (r *workshopRun) checkpoint(i int) (*runtime.LabCheckpoint, []byte, error) {
 	file, err := os.Open(filepath.Join(r.dir, checkpointName(r.windows[i].tick)))
 	if err != nil {
-		return nil, workshopLedger{}, err
+		return nil, nil, err
 	}
 	defer file.Close()
 	return r.decodeCheckpoint(i, file)
 }
 
-func (r *workshopRun) decodeCheckpoint(i int, reader io.Reader) (*runtime.LabCheckpoint, workshopLedger, error) {
-	var ledger workshopLedger
+// decodeCheckpoint returns the runtime checkpoint and the audit ledger's
+// bytes, both authenticated by the window's digests.
+func (r *workshopRun) decodeCheckpoint(i int, reader io.Reader) (*runtime.LabCheckpoint, []byte, error) {
+	var ledger []byte
 	w := r.windows[i]
 	gz, err := gzip.NewReader(io.LimitReader(reader, checkpointLimit))
 	if err != nil {
@@ -195,13 +240,12 @@ func (r *workshopRun) decodeCheckpoint(i int, reader io.Reader) (*runtime.LabChe
 	if count, err := hex.Decode(cp.Digest[:], []byte(w.checkpoint)); err != nil || count != 32 || digest(append(cp.Digest[:], audit...)) != w.audit {
 		return nil, ledger, errors.New("audit checkpoint mismatch")
 	}
-	if err = json.Unmarshal(audit, &ledger, json.RejectUnknownMembers(true)); err != nil {
-		return nil, ledger, err
-	}
-	return cp, ledger, nil
+	return cp, audit, nil
 }
 
-func readWorkshop(dir string) (*workshopRun, error) {
+func readWorkshop(dir string) (*workshopRun, error) { return readTrip("workshop", dir) }
+
+func readTrip(trip, dir string) (*workshopRun, error) {
 	var e workshopEvidence
 	if err := e.open(dir, false); err != nil {
 		return nil, err
@@ -219,7 +263,7 @@ func readWorkshop(dir string) (*workshopRun, error) {
 	if err := checkWorkshopFiles(dir, &e); err != nil {
 		return nil, err
 	}
-	r, err := prepareWorkshop(filepath.Join(dir, "commands.jsonl"), dir)
+	r, err := prepareTrip(trip, filepath.Join(dir, "commands.jsonl"), dir)
 	if err != nil {
 		return nil, err
 	}
@@ -264,7 +308,10 @@ func (r *workshopRun) resume(index int) (c.LabDigest, error) {
 	if err != nil {
 		return "", err
 	}
-	a := &workshopAudit{run: r, workshopLedger: ledger}
+	a, err := r.restoreAudit(ledger)
+	if err != nil {
+		return "", err
+	}
 	in := r.in
 	in.Resume = cp
 	closing := new(runtime.LabCheckpoint)
@@ -312,8 +359,11 @@ func (r *workshopRun) resume(index int) (c.LabDigest, error) {
 	}
 	// The last checkpoint never starts another window. Its stored
 	// bytes must still match the independently generated closing state.
-	stored, _, err := r.checkpoint(index)
+	stored, raw, err := r.checkpoint(index)
 	if err != nil {
+		return "", err
+	}
+	if _, err = r.restoreAudit(raw); err != nil {
 		return "", err
 	}
 	if stored.Digest != closing.Digest || !bytes.Equal(stored.State, closing.State) {

@@ -60,6 +60,8 @@ func fullChecks() []suiteCase {
 		rows = append(rows, suiteCase{c.LabRunKey{Family: "geology", CaseID: trip.name, Arm: trip.arm, Seed: workshopSeed}, trip.end, "geology/" + trip.name + "/" + trip.arm, []string{"trip audit", "repeat", "restore"}})
 	}
 	rows = append(rows, suiteCase{c.LabRunKey{Family: "workshop", CaseID: "workshop", Arm: "single", Seed: workshopSeed}, 7215708, "workshop", []string{"verify-workshop", "all 14 chains"}})
+	// Plan 6 gate 4: the home trip, the second case of the workshop family.
+	rows = append(rows, suiteCase{c.LabRunKey{Family: "workshop", CaseID: "home", Arm: "single", Seed: workshopSeed}, homeEnd, "home", []string{"verify-home", "trip audit"}})
 	return rows
 }
 
@@ -160,7 +162,8 @@ func (s *suiteRunner) native(row *c.LabSuiteRow) (c.LabRun, error) {
 			err = p.replayGeology(row, dir, repeat)
 		}
 	case "workshop":
-		err = runWorkshop([]string{"verify-workshop", "-out", p.nativeDir}, s.log)
+		// Each case has its own verifier: verify-workshop or verify-home.
+		err = runTrip(p.key.CaseID, []string{"verify-" + p.key.CaseID, "-out", p.nativeDir}, s.log)
 		if err == nil || hasJudgment(err) {
 			row.Reproducibility = "passed"
 			err = applyJudgment(row, err)

@@ -22,11 +22,23 @@ import (
 
 const workshopSeed = 20261207
 
-func runWorkshop(args []string, log io.Writer) error {
+// The scripted trials of the workshop family, by case: the W6 workshop and
+// the plan 6 home trip. Each case has its own frozen commands, scout and
+// audit, and shares the recorder, checkpoints and verifier below.
+var tripCommands = map[string]string{
+	"workshop": "docs/superpowers/evidence/2026-12-15-w6/commands.jsonl",
+	"home":     "docs/superpowers/evidence/2026-12-21-plan6/home-commands.jsonl",
+}
+
+func runWorkshop(args []string, log io.Writer) error { return runTrip("workshop", args, log) }
+
+// runTrip serves one case's three forms: TRIP -survey, TRIP -commands and
+// verify-TRIP.
+func runTrip(trip string, args []string, log io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("missing workshop subcommand")
+		return fmt.Errorf("missing %s subcommand", trip)
 	}
-	verify := args[0] == "verify-workshop"
+	verify := args[0] == "verify-"+trip
 	f := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	f.SetOutput(log)
 	var dir, path string
@@ -45,7 +57,7 @@ func runWorkshop(args []string, log io.Writer) error {
 		return err
 	}
 	if f.NArg() != 0 || dir == "" {
-		return errors.New("workshop requires -out DIR")
+		return fmt.Errorf("%s requires -out DIR", trip)
 	}
 	if verify {
 		partial := false
@@ -57,7 +69,7 @@ func runWorkshop(args []string, log io.Writer) error {
 		if partial && window < 1 {
 			return errors.New("window number must be positive")
 		}
-		r, err := readWorkshop(dir)
+		r, err := readTrip(trip, dir)
 		if err != nil {
 			return err
 		}
@@ -81,7 +93,11 @@ func runWorkshop(args []string, log io.Writer) error {
 		if err := a.finish(); err != nil {
 			return err
 		}
-		_, err = fmt.Fprintf(log, "verified 14 chains from spawn, %d windows, cursor=%d hash=%s\n", len(r.windows)-1, a.Cursor, r.windows[len(r.windows)-1].hash)
+		proof := "14 chains"
+		if trip == "home" {
+			proof = fmt.Sprintf("%d home milestones", len(homeMilestones))
+		}
+		_, err = fmt.Fprintf(log, "verified %s from spawn, %d windows, cursor=%d hash=%s\n", proof, len(r.windows)-1, a.ledger().Cursor, r.windows[len(r.windows)-1].hash)
 		return err
 	}
 	if survey {
@@ -100,10 +116,14 @@ func runWorkshop(args []string, log io.Writer) error {
 		if err != nil {
 			return err
 		}
-		if err = errors.Join(surveyWorkshop(d, seed, file), file.Close()); err != nil {
+		survey := surveyWorkshop
+		if trip == "home" {
+			survey = surveyHome
+		}
+		if err = errors.Join(survey(d, seed, file), file.Close()); err != nil {
 			return err
 		}
-		r, err := prepareWorkshop(path, dir)
+		r, err := prepareTrip(trip, path, dir)
 		if err != nil {
 			return err
 		}
@@ -118,9 +138,9 @@ func runWorkshop(args []string, log io.Writer) error {
 		return err
 	}
 	if seed != workshopSeed || path == "" {
-		return errors.New("workshop requires -seed 20261207 -commands FILE")
+		return fmt.Errorf("%s requires -seed 20261207 -commands FILE", trip)
 	}
-	r, err := prepareWorkshop(path, dir)
+	r, err := prepareTrip(trip, path, dir)
 	if err != nil {
 		return err
 	}
@@ -174,6 +194,8 @@ func validateWorkshopLog(commands []c.LabCommand) error {
 }
 
 type workshopRun struct {
+	trip     string       // the case: workshop or home
+	home     *homeOpening // the home audit's opening, derived once
 	data     runtime.WorldData
 	dir      string
 	in       runtime.LabInputs
@@ -185,6 +207,10 @@ type workshopRun struct {
 }
 
 func prepareWorkshop(path, dir string) (*workshopRun, error) {
+	return prepareTrip("workshop", path, dir)
+}
+
+func prepareTrip(trip, path, dir string) (*workshopRun, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -193,12 +219,15 @@ func prepareWorkshop(path, dir string) (*workshopRun, error) {
 	if err = errors.Join(err, file.Close()); err != nil {
 		return nil, err
 	}
-	return prepareWorkshopCommands(commands, dir)
+	return prepareTripCommands(trip, commands, dir)
 }
 
 // A W7 fork can remove the entire suffix. The native workshop CLI still
 // requires a nonempty script. Replay pins the parent's original end tick.
-func prepareWorkshopCommands(commands []c.LabCommand, dir string) (*workshopRun, error) {
+func prepareTripCommands(trip string, commands []c.LabCommand, dir string) (*workshopRun, error) {
+	if _, ok := tripCommands[trip]; !ok {
+		return nil, fmt.Errorf("unknown workshop case %q", trip)
+	}
 	d, err := loadLayout("island")
 	if err != nil {
 		return nil, err
@@ -210,16 +239,25 @@ func prepareWorkshopCommands(commands []c.LabCommand, dir string) (*workshopRun,
 	if d.Manifest.Seed != workshopSeed || d.Manifest.Clock.StepMillis != 100 || last > labTickLimit(d.Manifest.Clock)-10 {
 		return nil, errors.New("invalid workshop seed, clock or end tick")
 	}
-	r := &workshopRun{data: d, dir: dir, end: last + 10}
+	r := &workshopRun{trip: trip, data: d, dir: dir, end: last + 10}
 	r.in = runtime.LabInputs{Commands: commands, MeasureTransfers: true}
 	r.schedule, err = runtime.RunLab(d, 0, vegetationNow, func(*world.State, []c.WorldEvent) error { return nil })
 	if err != nil {
 		return nil, err
 	}
-	r.ticks = workshopBoundaries(commands, d.Manifest, r.end)
+	identity := []any{d.Bundle.ID(), d.Manifest.Seed, d.Manifest.Clock, r.schedule, r.end, nil, commands, r.in.Rain, r.in.MeasureTransfers}
+	if trip == "home" {
+		r.ticks = homeBoundaries(commands, r.end)
+		// A home trial also binds its case, so neither verifier accepts
+		// the other's directory.
+		identity = append(identity, trip)
+	} else {
+		r.ticks = workshopBoundaries(commands, d.Manifest, r.end)
+	}
+	identity[5] = r.ticks
 	// Measurement sites are the commanded cells, sow supports and object
 	// anchors. Bind the complete ordered commands, even beyond a replay cut.
-	raw, err := json.Marshal([]any{d.Bundle.ID(), d.Manifest.Seed, d.Manifest.Clock, r.schedule, r.end, r.ticks, commands, r.in.Rain, r.in.MeasureTransfers}, json.Deterministic(true))
+	raw, err := json.Marshal(identity, json.Deterministic(true))
 	if err != nil {
 		return nil, err
 	}
