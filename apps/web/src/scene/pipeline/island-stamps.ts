@@ -1,6 +1,6 @@
 // The island's block templates (plan 6): the cottage on the yard and the ruins and large rocks the terrain
 // places where their props stood. islandStamps turns the terrain's stamp placements into world stamps;
-// convertIsland stamps them, and tools/island-sync.ts protects the rocks' columns and places the
+// convertIsland stamps them, and tools/island-sync.ts protects their footprints and places the
 // cottage's furniture from the same list.
 import manifestFile from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import { cottage } from "../../../../../assets/source/terrain/templates/cottage.ts";
@@ -33,9 +33,6 @@ const FOUNDATION: Readonly<Record<StampTemplate, string>> = {
   boulder: "stone",
   sea_stack: "stone",
 };
-
-/** The rocks: natural stone whose columns geology must leave alone (manifest geology.protected). */
-export const ROCK_TEMPLATES: readonly string[] = ["boulder", "sea_stack"];
 
 /** The volume of the island's block world. */
 const volume = manifestFile.blocks.volume;
@@ -72,14 +69,15 @@ export interface StampBox {
 }
 
 /**
- * The columns a stamp writes, from the volume's floor to its highest cell: the x and z extent of its cells
- * (the cottage's eaves overhang its footprint), which holds every foundation block too.
+ * The columns a stamp owns, from the volume's floor to its highest cell: its turned footprint and the x and
+ * z extent of its cells (the cottage's eaves overhang its footprint), which holds every foundation block too.
  */
 export function stampBox(s: Stamp): StampBox {
   const cells = stampCells(s);
   if (cells.length === 0) throw new Error(`island stamps: template ${s.template.id} has no cells`);
-  const min = { x: Infinity, y: 0, z: Infinity };
-  const max = { x: -Infinity, y: -Infinity, z: -Infinity };
+  const f = footprintBox(s);
+  const min = { x: f.min.x, y: 0, z: f.min.z };
+  const max = { x: f.max.x, y: -Infinity, z: f.max.z };
   for (const c of cells) {
     min.x = Math.min(min.x, c.x);
     min.z = Math.min(min.z, c.z);
@@ -91,10 +89,10 @@ export function stampBox(s: Stamp): StampBox {
 }
 
 /**
- * A rock's geology.protected box: its whole turned footprint, from bedrock to its top layer, as its prop's
- * footprint kept geology off those columns before.
+ * A stamp's turned footprint, from bedrock to its top layer: its geology.protected box, which keeps
+ * geology off those columns as the prop it replaces kept it off with its footprint.
  */
-export function rockProtection(s: Stamp): StampBox {
+export function footprintBox(s: Stamp): StampBox {
   const [fw, fd] = s.rotation % 2 ? [s.template.size.d, s.template.size.w] : [s.template.size.w, s.template.size.d];
   return {
     min: { x: s.anchor.x, y: 0, z: s.anchor.z },

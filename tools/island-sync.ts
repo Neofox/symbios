@@ -15,7 +15,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import terrain, { islandPlan } from "../assets/source/terrain/island.terrain.ts";
 import { stampObjects } from "../assets/source/terrain/templates/template.ts";
-import { islandStamps, rockProtection, ROCK_TEMPLATES } from "../apps/web/src/scene/pipeline/island-stamps.ts";
+import { footprintBox, islandStamps } from "../apps/web/src/scene/pipeline/island-stamps.ts";
 
 const repo = fileURLToPath(new URL("..", import.meta.url));
 const manifestPath = `${repo}worlds/island/manifest.json`;
@@ -149,9 +149,9 @@ const lots = plan.lots.map((l) => {
 text = text.replace(/"seedLots": \[\]|"seedLots": \[\n[\s\S]*?\n    \]/, `"seedLots": [\n${lots.join(",\n")}\n    ]`);
 
 // Geology keeps the pipeline's subsoil at home and in the quarry, and leaves
-// each boulder's and sea stack's columns alone, from bedrock to its top, as it
-// left their props' footprints before plan 6. A rock inside home or the
-// quarry is already kept.
+// each stamp's footprint alone, from bedrock to its top, as it left the
+// footprints of the props the ruins and rocks replace. A stamp inside home or
+// the quarry (the cottage, one boulder) is already kept.
 type Box = { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } };
 const areas: Box[] = [
   [-22, -14, 14, 22],
@@ -163,22 +163,22 @@ const areas: Box[] = [
 });
 const meets = (a: Box, b: Box) => a.min.x <= b.max.x && b.min.x <= a.max.x && a.min.z <= b.max.z && b.min.z <= a.max.z;
 const within = (a: Box, b: Box) => a.min.x >= b.min.x && a.max.x <= b.max.x && a.min.z >= b.min.z && a.max.z <= b.max.z && a.max.y <= b.max.y;
-const rocks: Box[] = [];
-let kept = 0;
-for (const s of stamps.filter((s) => ROCK_TEMPLATES.includes(s.template.id))) {
-  const box = rockProtection(s);
+const kept: Box[] = [];
+let inside = 0;
+for (const s of stamps) {
+  const box = footprintBox(s);
   const area = areas.find((a) => meets(a, box));
   if (area && within(box, area)) {
-    kept++;
+    inside++;
     continue;
   }
   if (area) throw new Error(`island sync: the ${s.template.id} at ${box.min.x},${box.min.z} straddles a protected area's edge`);
-  rocks.push(box);
+  kept.push(box);
 }
 const pos = (p: Box["min"]) => `{"x": ${p.x}, "y": ${p.y}, "z": ${p.z}}`;
-const boxes = [...areas, ...rocks].map((b) => `      {"min": ${pos(b.min)}, "max": ${pos(b.max)}}`);
+const boxes = [...areas, ...kept].map((b) => `      {"min": ${pos(b.min)}, "max": ${pos(b.max)}}`);
 text = text.replace(/"protected": \[[\s\S]*?\n    \]/, `"protected": [\n${boxes.join(",\n")}\n    ]`);
 JSON.parse(text);
 writeFileSync(manifestPath, text);
 writeFileSync(fixturePath, text);
-console.log(`synced: ${plan.lots.length} seed lots; ${rocks.length} rocks protected (${kept} inside home or the quarry); spawn at ${num(ground(...plan.spawn))} m; ${plan.log.length} terrain notes`);
+console.log(`synced: ${plan.lots.length} seed lots; ${kept.length} stamps protected (${inside} inside home or the quarry); spawn at ${num(ground(...plan.spawn))} m; ${plan.log.length} terrain notes`);

@@ -132,6 +132,8 @@ export interface IslandBuild {
   solid: boolean[];
   /** By material index: wettable. */
   wettable: boolean[];
+  /** By material index: in the ground category, which geology layers and hosts veins in. */
+  ground: boolean[];
   /** Block values and wet bits by chunk index; null until the chunk gets a block or a wet bit. */
   values: (Uint16Array | null)[];
   wetBits: (Uint8Array | null)[];
@@ -240,6 +242,7 @@ export function buildColumns(t: TerrainData, manifest: WorldManifest): IslandBui
   const PLANK = material("plank");
   const solid = rules.materials.map((m) => m.category !== "air" && m.category !== "fluid");
   const wettable = rules.materials.map((m) => m.wettable);
+  const ground = rules.materials.map((m) => m.category === "ground");
   const layers = SURFACES.map((s) => ({ top: material(SURFACE_MATERIAL[s]), under: material(SUBSOIL[s].under), base: material(SUBSOIL[s].base) }));
 
   // ---- chunks ----
@@ -341,9 +344,20 @@ export function buildColumns(t: TerrainData, manifest: WorldManifest): IslandBui
   }
 
   return {
-    volume: v, X, Y, Z, bottomMm, slugs, WATER, solid, wettable, values, wetBits,
+    volume: v, X, Y, Z, bottomMm, slugs, WATER, solid, wettable, ground, values, wetBits,
     chunkOf, cellOf, inVolume, get, set, bodies, spring, top, waterTop, bodyOf, plankTop,
   };
+}
+
+/** What the stamp phase reads and writes of an IslandBuild. */
+export type StampTarget = Pick<IslandBuild, "X" | "slugs" | "WATER" | "solid" | "ground" | "inVolume" | "get" | "set" | "top" | "waterTop" | "bodyOf" | "plankTop">;
+
+/** A block a stamp would write: a template cell or a foundation block under one. */
+export interface StampWrite {
+  x: number;
+  y: number;
+  z: number;
+  material: string;
 }
 
 /**
@@ -353,11 +367,18 @@ export function buildColumns(t: TerrainData, manifest: WorldManifest): IslandBui
  * layer. A stamp in a body's water displaces it from the bottom up: the column's ground top rises to
  * the stamped run, and a column filled to its water's top leaves the body.
  *
+ * A stamp never covers the open face of a ground block outside its columns (stampBox): a block that
+ * would fill an open cell beside such a ground block is left out, with every block the stamp would
+ * write above it in its column, so nothing stands on the gap. Geology (geology.ts) classifies each
+ * ground block it may host a vein in as exposed or buried by its open faces, and picks veins across
+ * the whole island from those lists, so covering one face outside a stamp would move veins everywhere.
+ * The rule reads the volume before any stamp, so the result does not depend on the stamps' order.
+ *
  * Refuses two stamps over the same columns, a stamp on a bridge, a cell outside the volume, an unknown
- * material, and water left under a stamped block.
+ * material, and water left under a stamped block. Returns, by stamp, the blocks the rule left out.
  */
-export function stampTemplates(island: IslandBuild, stamps: Stamp[]): void {
-  const { X, slugs, WATER, inVolume, get, set, top, waterTop, bodyOf, plankTop } = island;
+export function stampTemplates(island: StampTarget, stamps: Stamp[]): StampWrite[][] {
+  const { X, slugs, WATER, solid, ground, inVolume, get, set, top, waterTop, bodyOf, plankTop } = island;
   const boxes = stamps.map(stampBox);
   boxes.forEach((a, i) => {
     boxes.forEach((b, j) => {
@@ -370,40 +391,68 @@ export function stampTemplates(island: IslandBuild, stamps: Stamp[]): void {
     if (i < 0) throw new Error(`island blocks: ${what} material "${slug}" is not in the rules`);
     return i;
   };
-  for (const s of stamps) {
+
+  // ---- what each stamp writes, and what the rule leaves out, on the volume before any stamp ----
+  const plans = stamps.map((s, i) => {
     const what = `stamp ${s.template.id} at ${s.anchor.x},${s.anchor.y},${s.anchor.z}`;
+    const box = boxes[i]!;
     const cells = stampCells(s);
-    const columns = new Set<number>();
+    const writes: StampWrite[] = [];
     for (const c of cells) {
       if (!inVolume(c.x, c.y, c.z)) throw new Error(`island blocks: ${what} cell ${c.x},${c.y},${c.z} is outside the volume`);
-      const col = c.x + X * c.z;
-      if (plankTop[col]! >= 0) throw new Error(`island blocks: ${what} stands on a bridge at ${c.x},${c.z}`);
-      columns.add(col);
+      if (plankTop[c.x + X * c.z]! >= 0) throw new Error(`island blocks: ${what} stands on a bridge at ${c.x},${c.z}`);
+      material(c.material, what);
     }
     if (s.foundation !== undefined) {
-      const foundation = material(s.foundation, `${what} foundation`);
+      material(s.foundation, `${what} foundation`);
       for (const c of cells) {
         if (c.y !== s.anchor.y) continue;
-        for (let y = top[c.x + X * c.z]! + 1; y < c.y; y++) set(c.x, y, c.z, foundation);
+        for (let y = top[c.x + X * c.z]! + 1; y < c.y; y++) writes.push({ x: c.x, y, z: c.z, material: s.foundation });
       }
     }
-    for (const c of cells) set(c.x, c.y, c.z, material(c.material, what));
+    writes.push(...cells);
+    const outside = (x: number, z: number) => x < box.min.x || x > box.max.x || z < box.min.z || z > box.max.z;
+    const covers = (w: StampWrite) =>
+      !solid[get(w.x, w.y, w.z)] &&
+      NEIGHBOURS.some(([dx, dz]) => {
+        const nx = w.x + dx, nz = w.z + dz;
+        return outside(nx, nz) && inVolume(nx, w.y, nz) && ground[get(nx, w.y, nz)]!;
+      });
+    // By column, the lowest block left out; every write at or above it is left out too.
+    const gap = new Map<number, number>();
+    for (const w of writes) {
+      const col = w.x + X * w.z;
+      if (covers(w) && w.y < (gap.get(col) ?? Infinity)) gap.set(col, w.y);
+    }
+    const kept: StampWrite[] = [];
+    const left: StampWrite[] = [];
+    for (const w of writes) (w.y >= (gap.get(w.x + X * w.z) ?? Infinity) ? left : kept).push(w);
+    return { what, kept, left };
+  });
+
+  for (const { what, kept } of plans) {
+    const columns = new Set<number>();
+    for (const w of kept) {
+      set(w.x, w.y, w.z, material(w.material, what));
+      columns.add(w.x + X * w.z);
+    }
     // The columns in ascending order, so the first refusal is always the same one.
     for (const col of [...columns].sort((a, b) => a - b)) {
       if (bodyOf[col]! < 0) continue;
       const x = col % X, z = Math.floor(col / X);
-      let ground = top[col]!;
-      while (ground < waterTop[col]! && get(x, ground + 1, z) !== WATER) ground++;
-      for (let y = ground + 1; y <= waterTop[col]!; y++) {
+      let floor = top[col]!;
+      while (floor < waterTop[col]! && get(x, floor + 1, z) !== WATER) floor++;
+      for (let y = floor + 1; y <= waterTop[col]!; y++) {
         if (get(x, y, z) !== WATER) throw new Error(`island blocks: ${what} leaves water under its block ${x},${y},${z}`);
       }
-      top[col] = ground;
-      if (ground >= waterTop[col]!) {
+      top[col] = floor;
+      if (floor >= waterTop[col]!) {
         bodyOf[col] = -1;
         waterTop[col] = -1;
       }
     }
   }
+  return plans.map((p) => p.left);
 }
 
 /** Merges bodies that touch at the same level into groups, and names each group and its kind. */
