@@ -1797,8 +1797,8 @@
       },
       "runtime": {
         "path": "assets/runtime/props/furniture.door.glb",
-        "sizeBytes": 17224,
-        "triangles": 326
+        "sizeBytes": 17316,
+        "triangles": 328
       },
       "dimensionsVoxels": {
         "x": 16,
@@ -1883,13 +1883,13 @@
       },
       "runtime": {
         "path": "assets/runtime/props/furniture.ladder.glb",
-        "sizeBytes": 9844,
-        "triangles": 184
+        "sizeBytes": 9476,
+        "triangles": 176
       },
       "dimensionsVoxels": {
         "x": 8,
         "y": 8,
-        "z": 4
+        "z": 3
       },
       "boundsMeters": {
         "min": {
@@ -1900,7 +1900,7 @@
         "max": {
           "x": 0.25,
           "y": 0.5,
-          "z": 0
+          "z": -0.0625
         }
       },
       "footprint": {
@@ -1926,8 +1926,8 @@
       },
       "runtime": {
         "path": "assets/runtime/props/furniture.lantern.glb",
-        "sizeBytes": 10520,
-        "triangles": 196
+        "sizeBytes": 13740,
+        "triangles": 266
       },
       "dimensionsVoxels": {
         "x": 8,
