@@ -268,24 +268,28 @@ func TestW7PlanNative(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	// The suite's home row: the W7 recording drives the native home trial,
-	// which then verifies cold as the suite does.
+	// The suite's home row, through the runner's own path: the W7 recording
+	// drives the native home trial, which verify-home then judges.
 	t.Run("home", func(t *testing.T) {
-		dir := t.TempDir()
-		p := w7Plan(t, c.LabRunKey{Family: "workshop", CaseID: "home", Arm: "single", Seed: workshopSeed})
-		p.nativeDir = filepath.Join(dir, "native")
-		index, err := recordRun(p, filepath.Join(dir, "recording"))
-		if err != nil {
+		i := slices.IndexFunc(fullChecks(), func(v suiteCase) bool { return v.key.Family == "workshop" && v.key.CaseID == "home" })
+		if i < 0 {
+			t.Fatal("no home row")
+		}
+		v := fullChecks()[i]
+		row := c.LabSuiteRow{Key: v.key, DurationTicks: v.ticks, Directory: v.dir, Checks: v.checks, Reproducibility: "untested", Judgment: "unjudged", Failures: []c.LabFailure{}}
+		var proof bytes.Buffer
+		s := &suiteRunner{root: t.TempDir(), log: &proof}
+		index, err := s.native(&row)
+		if err := s.finish(&row, index, err); err != nil {
 			t.Fatal(err)
 		}
-		var proof bytes.Buffer
-		if err := runTrip(p.key.CaseID, []string{"verify-" + p.key.CaseID, "-out", p.nativeDir}, &proof); err != nil {
-			t.Fatal(err)
+		if row.Error != nil || !row.Complete || row.Judgment != "passed" || row.Reproducibility != "passed" || suiteExit(c.LabSuite{Rows: []c.LabSuiteRow{row}}) != 0 {
+			t.Fatal("home row failed", row, proof.String())
 		}
 		if !bytes.Contains(proof.Bytes(), []byte("verified 8 home milestones")) || !bytes.Contains(proof.Bytes(), []byte(index.Checkpoints[len(index.Checkpoints)-1].Hash)) {
 			t.Fatal("native home verifier drift", proof.String())
 		}
-		if err := replayRun(filepath.Join(dir, "recording"), filepath.Join(dir, "replay")); err != nil {
+		if err := replayRun(s.path(&row), filepath.Join(t.TempDir(), "replay")); err != nil {
 			t.Fatal(err)
 		}
 	})
