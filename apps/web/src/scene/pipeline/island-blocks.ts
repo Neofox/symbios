@@ -2,7 +2,7 @@
 // water bodies at flat levels with falls between them, and wet cells. build-assets.ts exports the
 // result as assets/runtime/world/island.blocks.json.gz.
 //
-// Pure: the same terrain and rules always give a deep-equal, byte-equal BlockWorld. Every loop runs
+// Pure: the same terrain, rules and scenery ledger always give a deep-equal, byte-equal BlockWorld. Every loop runs
 // in ascending index order; nothing depends on Map or Set insertion order of computed keys.
 import {
   CHUNK_SIZE,
@@ -24,6 +24,7 @@ import {
 } from "@symbios/contracts";
 import { openingPlants } from "./plant-founders.ts";
 import { RAMP_DELTA, SURFACES, type Surface, type TerrainData } from "./island-authoring.ts";
+import { assignSceneryIds, type SceneryLedger } from "./scenery-ids.ts";
 
 /** The block material of each terrain surface; the column's top block. */
 export const SURFACE_MATERIAL: Record<Surface, string> = {
@@ -81,12 +82,6 @@ const NEIGHBOURS = [[-1, 0], [1, 0], [0, -1], [0, 1]] as const;
 const STEPS = [[-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1]] as const;
 
 // Byte-wise order of UTF-8, as ADR 0012 sorts ids.
-/** The scenery id of the n-th exported prop, counting from 1 (ADR 0012). */
-export function sceneryId(n: number): string {
-  if (!Number.isInteger(n) || n < 1 || n > 999_999) throw new Error(`island blocks: no scenery id for prop ${n}`);
-  return `scn_${String(n).padStart(6, "0")}`;
-}
-
 const utf8 = new TextEncoder();
 function compareBytes(a: string, b: string): number {
   const x = utf8.encode(a);
@@ -170,8 +165,11 @@ const AIR = 0;
 /**
  * Converts the island heightfield to its starting block world of the given world, at event cursor
  * 0 and revision 0. The phases below run in this order and share one IslandBuild.
+ *
+ * The props take their scenery ids from `ledger` (scenery-ids.ts); the empty default numbers them
+ * from 1 in source order.
  */
-export function convertIsland(t: TerrainData, manifest: WorldManifest, entities: Entity[]): BlockWorld {
+export function convertIsland(t: TerrainData, manifest: WorldManifest, entities: Entity[], ledger: SceneryLedger = { next: 1, ids: {} }): BlockWorld {
   const island = buildColumns(t, manifest);
   const merged = mergeBodies(island);
   const water = fallsAndVolumes(island, merged);
@@ -179,7 +177,7 @@ export function convertIsland(t: TerrainData, manifest: WorldManifest, entities:
   floodRegions(island, merged);
   markWet(island);
   const { chunks, fingerprints } = encodeChunks(island);
-  const props = emitProps(t, island);
+  const props = emitProps(t, island, ledger);
   const plants = openingPlants(manifest, props, entities);
   const v = island.volume;
   return {
@@ -598,13 +596,14 @@ export function encodeChunks(island: IslandBuild): { chunks: BlockChunk[]; finge
  * Places the terrain's props, without the bridge spans, which became the plank deck. A prop
  * without a height stands on its column's top face: the plank, or else the ground.
  *
- * Each kept prop gets a persistent scenery id in output order. A later re-export must keep these
- * ids, keyed by (assetId, x, z), and number new props above the maximum.
+ * Each kept prop takes its persistent scenery id from the ledger, keyed by (assetId, x, z), so a
+ * re-export keeps every other prop's id; a new key takes the ledger's next number. The props are
+ * returned in id order.
  */
-export function emitProps(t: TerrainData, island: IslandBuild): StaticProp[] {
+export function emitProps(t: TerrainData, island: IslandBuild, ledger: SceneryLedger): StaticProp[] {
   const { volume: v, X, Z, top, plankTop } = island;
   const bm = v.blockMeters;
-  const props: StaticProp[] = [];
+  const placed: Omit<StaticProp, "id">[] = [];
   for (const p of t.props) {
     if (p.assetId === "prop.bridge_span") continue;
     let y = p.y;
@@ -615,7 +614,10 @@ export function emitProps(t: TerrainData, island: IslandBuild): StaticProp[] {
       const face = plankTop[col]! >= 0 ? plankTop[col]! : top[col]!;
       y = v.origin.y + (face + 1) * bm;
     }
-    props.push({ id: sceneryId(props.length + 1), assetId: p.assetId, x: p.x, y, z: p.z, rotation: p.rotation });
+    placed.push({ assetId: p.assetId, x: p.x, y, z: p.z, rotation: p.rotation });
   }
-  return props;
+  const { ids } = assignSceneryIds(placed, ledger);
+  // Scenery ids compare by their numeric suffix (contracts/README.md).
+  const n = (id: string) => Number(id.slice("scn_".length));
+  return placed.map((p, i) => ({ id: ids[i]!, ...p })).sort((a, b) => n(a.id) - n(b.id));
 }

@@ -1,6 +1,10 @@
 // Asset pipeline: assets/source/** (editable, procedural voxel sources) →
 // assets/runtime/** (optimized GLB, AssetManifest, the starting block world).
 //
+// The block world export also reads and extends the scenery id ledger,
+// assets/source/terrain/scenery-ids.json (scenery-ids.ts): a build writes it back, and --check
+// fails if the export would change it, like any other drift.
+//
 //   pnpm --filter @symbios/web assets          rebuild everything
 //   pnpm --filter @symbios/web assets:check    fail if runtime exports drift from sources
 //   ... assets -- --only world                   the block world export only (world/*.blocks.json.gz)
@@ -20,12 +24,14 @@ import { compileAsset } from "./compile.ts";
 import { type TerrainSource, validateTerrain, validateTerrainAssets } from "./island-authoring.ts";
 import { applyGeology } from "./geology.ts";
 import { convertIsland } from "./island-blocks.ts";
+import { assignSceneryIds, formatSceneryLedger, parseSceneryLedger } from "./scenery-ids.ts";
 
 export const MANIFEST_VERSION = "2.0.0";
 
 const repo = fileURLToPath(new URL("../../../../../", import.meta.url));
 const sourceRoot = join(repo, "assets/source");
 const runtimeRoot = join(repo, "assets/runtime");
+const sceneryLedger = "assets/source/terrain/scenery-ids.json";
 const check = process.argv.includes("--check");
 const only = process.argv.includes("--only") ? process.argv[process.argv.indexOf("--only") + 1] : undefined;
 // --only world rebuilds the block world export without compiling the asset catalog.
@@ -113,11 +119,19 @@ for (const file of walk(sourceRoot, ".terrain.ts")) {
   const t0 = performance.now();
   const { entities } = JSON.parse(readFileSync(join(repo, "worlds/island/entities.json"), "utf8"));
   const seed = entities.map((e: unknown) => parse("Entity", e));
-  const blocks = applyGeology(convertIsland(terrain, world, seed), world, manifest, seed);
+  // One ledger numbers the props of one terrain.
+  if (outputs.has(sceneryLedger)) throw new Error(`${sceneryLedger} serves one terrain source, and there are several`);
+  const ledger = parseSceneryLedger(readFileSync(join(repo, sceneryLedger), "utf8"));
+  const blocks = applyGeology(convertIsland(terrain, world, seed, ledger), world, manifest, seed);
   const ms = performance.now() - t0;
   const json = text(JSON.stringify(blocks));
   const gz = gzip(json);
   emit(out, gz, json);
+  // The ledger this export leaves: assigning over the exported props, in id order, gives each its
+  // id again, and adds the keys new in this export.
+  const issued = assignSceneryIds(blocks.props, ledger);
+  if (issued.ids.some((id, i) => id !== blocks.props[i]!.id)) throw new Error(`${out}: the props' scenery ids disagree with ${sceneryLedger}`);
+  emit(sceneryLedger, text(formatSceneryLedger(issued.ledger)));
   let wet = 0;
   for (const c of blocks.chunks) if (c.wet !== undefined) for (let b of decodeWet(c.wet)) for (; b; b &= b - 1) wet++;
   const { size, chunkSize } = blocks.volume;
@@ -159,8 +173,8 @@ for (const [rel, bytes] of outputs) {
 console.log(rows.join("\n"));
 if (check) {
   if (drift) {
-    console.error(`${drift} runtime file(s) drift from assets/source; remove orphaned exports and run: pnpm --filter @symbios/web assets`);
+    console.error(`${drift} file(s) drift from assets/source; remove orphaned exports and run: pnpm --filter @symbios/web assets`);
     process.exit(1);
   }
-  console.log(`assets: ${outputs.size} runtime files match their sources`);
-} else console.log(`assets: wrote ${outputs.size} files under assets/runtime`);
+  console.log(`assets: ${outputs.size} files match their sources`);
+} else console.log(`assets: wrote ${outputs.size} files`);

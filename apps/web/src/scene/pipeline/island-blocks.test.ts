@@ -9,7 +9,8 @@ import island from "../../../../../assets/source/terrain/island.terrain.ts";
 import { WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
 import { cellHeight, cellSurface, RAMP_DELTA, SURFACES, validateTerrain, validateTerrainAssets, worldToCell, type RampDir, type Surface, type TerrainData } from "./island-authoring.ts";
 import { applyGeology } from "./geology.ts";
-import { buildColumns, convertIsland, mergeBodies, SEA_LEVEL_MM, SURFACE_MATERIAL } from "./island-blocks.ts";
+import { buildColumns, convertIsland, emitProps, mergeBodies, SEA_LEVEL_MM, SURFACE_MATERIAL } from "./island-blocks.ts";
+import { assignSceneryIds, formatSceneryLedger, parseSceneryLedger } from "./scenery-ids.ts";
 
 // Every check below reads the converted world back through the contract codec, and derives what
 // it expects from the terrain itself, not from the converter's internals.
@@ -20,8 +21,11 @@ const entities = seed.entities.map(e => parse("Entity", e));
 const rules = manifest.blocks;
 const worldId = manifest.worldId;
 const assetManifest = parse("AssetManifest", catalogFile);
+const ledgerFile = new URL("../../../../../assets/source/terrain/scenery-ids.json", import.meta.url);
+// The island's scenery ids come from its committed ledger, as in build-assets.ts.
+const committedLedger = () => parseSceneryLedger(readFileSync(ledgerFile, "utf8"));
 let converted: BlockWorld | undefined;
-const world = (): BlockWorld => (converted ??= convertIsland(t, manifest, entities));
+const world = (): BlockWorld => (converted ??= convertIsland(t, manifest, entities, committedLedger()));
 
 const X = 512;
 const Y = 80;
@@ -473,6 +477,28 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     expect(world().props.filter((p) => "cleared" in p || "gathersLeft" in p)).toEqual([]);
   });
 
+  it("keeps every other scenery id when a re-export moves or removes one prop", () => {
+    const columns = buildColumns(t, manifest);
+    const ledger = committedLedger();
+    const before = emitProps(t, columns, ledger);
+    expect(before).toEqual(world().props);
+    // A boulder is removed and an oak moves by 1/16 m.
+    const gone = before.find((p) => p.assetId === "prop.boulder")!;
+    const moved = before.find((p) => p.assetId === "flora.oak_tree.large")!;
+    const at = (p: { assetId: string; x: number; z: number }, q: typeof p) => p.assetId === q.assetId && p.x === q.x && p.z === q.z;
+    const edited = { ...t, props: t.props.filter((p) => !at(p, gone)).map((p) => (at(p, moved) ? { ...p, x: p.x + 0.0625 } : p)) };
+    const after = emitProps(edited, columns, ledger);
+    // Every other prop keeps its id, in id order; the moved oak takes the next id, last.
+    expect(after.slice(0, -1)).toEqual(before.filter((p) => p !== gone && p !== moved));
+    expect(after.at(-1)).toEqual({ ...moved, id: "scn_001364", x: moved.x + 0.0625 });
+    // The next ledger keeps the removed boulder's and the oak's old keys, retired.
+    const next = assignSceneryIds(after, ledger);
+    expect(next.ids).toEqual(after.map((p) => p.id));
+    expect(next.ledger.next).toBe(1365);
+    expect(next.ledger.ids[`prop.boulder@${gone.x},${gone.z}`]).toBe(Number(gone.id.slice(4)));
+    expect(next.ledger.ids[`flora.oak_tree.large@${moved.x},${moved.z}`]).toBe(Number(moved.id.slice(4)));
+  });
+
   it("refuses a pool that is open to dry land", () => {
     const leaky: TerrainData = structuredClone(t);
     const lake = leaky.ponds.find((p) => p.id === "lake")!;
@@ -601,7 +627,7 @@ describe("convertIsland", { timeout: 60_000 }, () => {
   });
 
   it("converts deterministically", () => {
-    const again = convertIsland(t, manifest, entities);
+    const again = convertIsland(t, manifest, entities, committedLedger());
     expect(again).toEqual(world());
     expect(JSON.stringify(again)).toBe(JSON.stringify(world()));
   });
@@ -609,7 +635,8 @@ describe("convertIsland", { timeout: 60_000 }, () => {
   // gz bytes depend on the deflate implementation, so the committed export is compared as text.
   it("layers two fresh builds identically and matches the committed export", () => {
     expect(manifest.geology).toBeDefined();
-    const build = () => applyGeology(convertIsland(t, manifest, entities), manifest, assetManifest, entities);
+    const ledger = committedLedger();
+    const build = () => applyGeology(convertIsland(t, manifest, entities, ledger), manifest, assetManifest, entities);
     const layered = build();
     const plain = JSON.stringify(layered);
     expect(JSON.stringify(build()) === plain).toBe(true);
@@ -664,6 +691,8 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     }
     const committed = gunzipSync(readFileSync(new URL("../../../../../assets/runtime/world/island.blocks.json.gz", import.meta.url))).toString("utf8");
     expect(committed === plain).toBe(true);
+    // The committed ledger is the one this export leaves.
+    expect(formatSceneryLedger(assignSceneryIds(layered.props, ledger).ledger)).toBe(readFileSync(ledgerFile, "utf8"));
   });
 });
 
