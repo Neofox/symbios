@@ -161,7 +161,7 @@ func (s *State) validHarvestTiming(cost harvestTiming, p c.ActionParams) bool {
 		founder := s.bundle.founders[c.PlantKey(id)]
 		if founder == nil {
 			return cost.Species == "" && s.bundle.supplies[cost.Target].DurationMillis == cost.BaseMillis &&
-				(e == nil || e.Kind == c.EntityKindResourceNode && e.Resource != nil && e.Resource.ResourceType == cost.Target)
+				(e == nil || holdsResource(e) && e.Resource.ResourceType == cost.Target)
 		}
 		if founder.Species != cost.Species || e != nil && e.Kind != c.EntityKindFlora {
 			return false

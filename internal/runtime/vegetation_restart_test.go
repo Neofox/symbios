@@ -316,7 +316,7 @@ func TestW5GatherAfterRefill(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data.Manifest.ResourceSupplies = []c.ResourceSupply{{ItemType: "block.log", Renewable: true, DurationMillis: 1250}}
+	data.Manifest.ResourceSupplies = append(data.Manifest.ResourceSupplies, c.ResourceSupply{ItemType: "block.log", Renewable: true, DurationMillis: 1250})
 	const id = "ent_000099"
 	nodes := append(s.Entities(), c.Entity{
 		ID: id, Kind: "resource_node", AssetID: "flora.carrot",

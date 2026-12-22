@@ -205,13 +205,13 @@ func TestEnvelopeBundleBounds(t *testing.T) {
 	if err != nil || len(b) > 64<<10 {
 		t.Fatalf("expected a compact test stream, got %d bytes: %v", len(b), err)
 	}
-	if _, _, err := decodeEnvelopeForBundle(b, small); err == nil || !strings.Contains(err.Error(), "section 16 length") {
+	if _, _, err := decodeEnvelopeForBundle(b, small); err == nil || !strings.Contains(err.Error(), "section 17 length") {
 		t.Fatalf("field expansion beyond the installed geometry: %v", err)
 	}
 	if n := bytesPerOp(3, func() { _, _, _ = decodeEnvelopeForBundle(b, small) }); n >= 1<<20 {
 		t.Fatalf("read an oversized section before rejection: %d bytes allocated", n)
 	}
-	if _, err := encodeEnvelopeForBundle(h, sections, small); err == nil || !strings.Contains(err.Error(), "section 16 length") {
+	if _, err := encodeEnvelopeForBundle(h, sections, small); err == nil || !strings.Contains(err.Error(), "section 17 length") {
 		t.Fatalf("writer accepted out-of-bounds field expansion: %v", err)
 	}
 	if saved, err := encodeEnvelopeForBundle(h, sections, large); err != nil || !bytes.Equal(saved, b) {

@@ -500,7 +500,7 @@ func (s *State) visibleEntities(self contracts.Entity) []contracts.ObservedEntit
 		if root, ok := s.RootAt(r.entity.EntityID); ok {
 			r.entity.PlantCondition = new(plantCondition(root.ConditionPermille))
 		}
-		if r.entity.Kind == contracts.EntityKindFlora || r.entity.Kind == contracts.EntityKindResourceNode {
+		if r.entity.Kind == contracts.EntityKindFlora || holdsResource(s.entities[r.entity.EntityID]) {
 			usable := false
 			if o, why := s.gatherOwner(&contracts.GatherParams{TargetEntityID: &r.entity.EntityID}); why == "" {
 				r.entity.Products, usable = s.observeGather(&self, o)

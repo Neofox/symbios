@@ -183,6 +183,12 @@ func (ResourceSystem) Step(s *State, out *StepOutput) {
 	}
 }
 
+// holdsResource reports whether e is a node or an animal with something of
+// its own to take. A plant's products belong to the plant owner.
+func holdsResource(e *c.Entity) bool {
+	return (e.Kind == c.EntityKindResourceNode || e.Kind == c.EntityKindAnimal) && e.Resource != nil
+}
+
 // resourceOffer quotes one operation without reserving or consuming its stock.
 func (s *State) resourceOffer(id c.EntityID, item c.Slug, limit int64) (c.ItemStack, int64, c.ActionReasonCode) {
 	var empty c.ItemStack
@@ -194,7 +200,7 @@ func (s *State) resourceOffer(id c.EntityID, item c.Slug, limit int64) (c.ItemSt
 		return empty, 0, c.ActionReasonCodeInvalidParams
 	}
 	r := e.Resource
-	if e.Kind != c.EntityKindResourceNode && e.Kind != c.EntityKindAnimal || r == nil || !slices.Contains(e.Affordances, c.ActionKindGather) || item != "" && item != r.ResourceType {
+	if !holdsResource(e) || !slices.Contains(e.Affordances, c.ActionKindGather) || item != "" && item != r.ResourceType {
 		return empty, 0, c.ActionReasonCodeNotGatherable
 	}
 	if r.Quantity == 0 {

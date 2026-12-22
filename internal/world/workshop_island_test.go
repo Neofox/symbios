@@ -106,6 +106,7 @@ func islandPrices() []c.Recipe {
 	add("thatch", "", one("block.thatch"), stack("material.reed", 2))
 	add("thatch_roof", "", one("block.thatch_roof"), stack("block.thatch", 4), rope)
 	add("thread", loom, thread, fibre)
+	add("yarn", loom, stack("material.thread", 2), one("material.wool"))
 	add("cloth", loom, cloth, thread).MinLightPermille = ptr(int64(100))
 	add("bag", loom, one("item.bag"), stack("material.cloth", 2), rope)
 	add("flax_rope", "", rope, stack("material.flax_fibre", 3))
@@ -201,6 +202,9 @@ func auditIslandUses(t *testing.T, m c.WorldManifest, opening c.BlockWorld) {
 		// lantern) is a raw source of its item: pick_up returns it to the pack.
 		if e.PlacedItemType != nil && slices.ContainsFunc(m.Actions, func(a c.ActionDefinition) bool { return a.Kind == c.ActionKindPickUp }) {
 			raw[*e.PlacedItemType] = true
+		}
+		if e.Animal != nil && e.Resource != nil && slices.Contains(e.Affordances, c.ActionKindGather) {
+			raw[e.Resource.ResourceType] = true
 		}
 		if e.WaterBodyID != nil && *e.WaterBodyID == "wb_pond" && slices.Contains(e.Affordances, c.ActionKindDrink) {
 			for _, w := range opening.Water {

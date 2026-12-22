@@ -4092,6 +4092,24 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
     ],
     "visibleEntities": [
       {
+        "entityId": "ent_000115",
+        "kind": "animal",
+        "label": "rabbit",
+        "position": {
+          "x": 28.25,
+          "y": 4.5,
+          "z": -0.25
+        },
+        "distanceMeters": 13.89,
+        "affordances": [
+          "inspect"
+        ],
+        "animal": {
+          "species": "animal.rabbit",
+          "mode": "graze"
+        }
+      },
+      {
         "entityId": "ent_000014",
         "kind": "water",
         "label": "pond",
@@ -4105,6 +4123,24 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
           "inspect",
           "drink"
         ]
+      },
+      {
+        "entityId": "ent_000114",
+        "kind": "animal",
+        "label": "rabbit",
+        "position": {
+          "x": 31.25,
+          "y": 5,
+          "z": -4.25
+        },
+        "distanceMeters": 15.31,
+        "affordances": [
+          "inspect"
+        ],
+        "animal": {
+          "species": "animal.rabbit",
+          "mode": "graze"
+        }
       }
     ],
     "knownPlaces": [],
@@ -4169,7 +4205,9 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
       {
         "kind": "move_to",
         "targetEntityIds": [
-          "ent_000014"
+          "ent_000115",
+          "ent_000014",
+          "ent_000114"
         ]
       },
       {
@@ -5301,6 +5339,24 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
     ],
     "visibleEntities": [
       {
+        "entityId": "ent_000115",
+        "kind": "animal",
+        "label": "rabbit",
+        "position": {
+          "x": 28.25,
+          "y": 4.5,
+          "z": -0.25
+        },
+        "distanceMeters": 13.89,
+        "affordances": [
+          "inspect"
+        ],
+        "animal": {
+          "species": "animal.rabbit",
+          "mode": "graze"
+        }
+      },
+      {
         "entityId": "ent_000014",
         "kind": "water",
         "label": "pond",
@@ -5314,6 +5370,24 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
           "inspect",
           "drink"
         ]
+      },
+      {
+        "entityId": "ent_000114",
+        "kind": "animal",
+        "label": "rabbit",
+        "position": {
+          "x": 31.25,
+          "y": 5,
+          "z": -4.25
+        },
+        "distanceMeters": 15.31,
+        "affordances": [
+          "inspect"
+        ],
+        "animal": {
+          "species": "animal.rabbit",
+          "mode": "graze"
+        }
       }
     ],
     "knownPlaces": [],
@@ -5378,7 +5452,9 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
       {
         "kind": "move_to",
         "targetEntityIds": [
-          "ent_000014"
+          "ent_000115",
+          "ent_000014",
+          "ent_000114"
         ]
       },
       {
@@ -15020,7 +15096,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "quantity": 2
           }
         ],
-        "durationMillis": 3000,
+        "durationMillis": 2000,
         "stationAssetId": "station.loom"
       },
       {

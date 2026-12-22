@@ -134,7 +134,7 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 	}
 	wantJSON := []map[string]any{
 		{"name": "liquids", "version": 10.0, "cadence": 5.0, "phase": 0.0},
-		{"name": "actions", "version": 9.0, "cadence": 1.0, "phase": 0.0},
+		{"name": "actions", "version": 10.0, "cadence": 1.0, "phase": 0.0},
 	}
 	if !reflect.DeepEqual(schedule, wantJSON) {
 		t.Fatalf("saved schedule %v, want %v", schedule, wantJSON)
@@ -511,6 +511,10 @@ func TestRestoreGatherDuration(t *testing.T) {
 // its members hidden from the hash, ticks 0 and 3001 give the
 // baseflow-only pins. Check the persisted values separately, ignoring ownership tokens,
 // derived geometry and transient work.
+//
+// These pins leave the animals out (withoutAnimals) and are the ones the
+// island had before it held any: animals law 1 changes no weather, water,
+// soil, plant or creature. The rest of the test covers the whole state.
 func TestCheckpoint20Island(t *testing.T) {
 	s := islandState(t)
 	k, err := NewKernel(s, productionTestSystems())
@@ -538,9 +542,10 @@ func TestCheckpoint20Island(t *testing.T) {
 			q.commit(t, s, out)
 			s.SetDurableCursor(contracts.EventCursor(q.last))
 		}
-		if got := mustHash(t, s); got != tc.hash {
+		if got := mustHash(t, withoutAnimals(s)); got != tc.hash {
 			t.Fatalf("tick %d: hash %s, want %s", tc.tick, got, tc.hash)
 		}
+		whole := mustHash(t, s)
 		b, err := s.MarshalCheckpoint()
 		if err != nil {
 			t.Fatal(err)
@@ -575,7 +580,7 @@ func TestCheckpoint20Island(t *testing.T) {
 		for _, body := range sections {
 			raw += 1 + len(binary.AppendUvarint(nil, uint64(len(body)))) + len(body)
 		}
-		t.Logf("tick %d: hash %s, raw %d, stored %d", s.Tick, tc.hash, raw, len(b))
+		t.Logf("tick %d: hash %s, raw %d, stored %d", s.Tick, whole, raw, len(b))
 		// The ceilings are a tripwire for encoding regressions (ADR 0021), not
 		// a cap on island size; MaxCheckpointBytes is the limit. The W2.2
 		// island (ADR 0023) measures 1,040,091 bytes raw and 127,229 stored at
@@ -590,11 +595,22 @@ func TestCheckpoint20Island(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if mustHash(t, r) != tc.hash || !reflect.DeepEqual(persisted(t, s.savedFields()), persisted(t, r.savedFields())) ||
+		if mustHash(t, r) != whole || !reflect.DeepEqual(persisted(t, s.savedFields()), persisted(t, r.savedFields())) ||
 			!reflect.DeepEqual(persisted(t, s.plants), persisted(t, r.plants)) {
 			t.Fatalf("tick %d: restored state differs", s.Tick)
 		}
 	}
+}
+
+// withoutAnimals is s with its animals, and the wool on them, taken out.
+func withoutAnimals(s *State) *State {
+	out := s.Clone()
+	for _, id := range s.order {
+		if s.entities[id].Kind == contracts.EntityKindAnimal {
+			out.Remove(id)
+		}
+	}
+	return out
 }
 
 // Project through the independent JSON shape that defines the hash. Preserve

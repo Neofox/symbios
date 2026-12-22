@@ -3753,7 +3753,7 @@
       "recipeId": "recipe.yarn",
       "inputs": [{"itemType": "material.wool", "quantity": 1}],
       "outputs": [{"itemType": "material.thread", "quantity": 2}],
-      "durationMillis": 3000,
+      "durationMillis": 2000,
       "stationAssetId": "station.loom"
     },
     {

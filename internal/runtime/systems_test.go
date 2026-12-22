@@ -185,7 +185,7 @@ func TestW5ResourceOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data.Manifest.ResourceSupplies = []contracts.ResourceSupply{{ItemType: "block.log", Renewable: true, DurationMillis: 1250}}
+	data.Manifest.ResourceSupplies = append(data.Manifest.ResourceSupplies, contracts.ResourceSupply{ItemType: "block.log", Renewable: true, DurationMillis: 1250})
 	const id = "ent_000099"
 	nodes := append(s.Entities(), contracts.Entity{
 		ID: id, Kind: contracts.EntityKindResourceNode, AssetID: "flora.carrot",
