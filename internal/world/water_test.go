@@ -507,13 +507,22 @@ func TestSpillCheckpointWithACreatureOnALipContinues(t *testing.T) {
 // BenchmarkIslandLiquidStep times one water step on the island: at rest (the
 // spring's 200 L down the chain, nothing written), and the first step of the
 // lake's 10,000 L spill from a clone (the clone, about 4 µs, included).
+// The island opens in freezing air, and its pools freeze after six hours of
+// it, 43,200 steps. So the rest case opens the island again well before that.
 func BenchmarkIslandLiquidStep(b *testing.B) {
 	b.Run("rest", func(b *testing.B) {
+		const reopen = 40000
 		s := islandState(b)
 		s.Tick = 5
 		var out StepOutput
-		for b.Loop() {
+		for n := 1; b.Loop(); n++ {
 			LiquidSystem{}.Step(s, &out)
+			if n%reopen == 0 && len(out.Events) == 0 && s.waterWrites == 0 {
+				b.StopTimer()
+				s = islandState(b)
+				s.Tick = 5
+				b.StartTimer()
+			}
 		}
 		if len(out.Events) > 0 || s.waterWrites > 0 {
 			b.Fatal("the island moved at rest")

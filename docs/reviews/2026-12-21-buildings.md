@@ -211,9 +211,10 @@ to you as a question. Each has its cost if it is wrong.
     compared the shipped voxels with the references and judged the shapes
     original: about 95% sure for the door, ladder, table and bed, and 90% for
     the lantern. Their tones follow the reference models' colours.
-15. **A liquid benchmark fails on `main`,** outside this plan:
-    `BenchmarkIslandLiquidStep/rest` reports that the island moved at rest
-    after 45,000 steps or more. The cause is unknown.
+15. **A liquid benchmark fails on `main`,** and is fixed here:
+    `BenchmarkIslandLiquidStep/rest` reported that the island moved at rest.
+    After six hours of cold its pools freeze, as the ice law says. The
+    benchmark now stays short of that point.
 
 ## 5. Sign-off for Jérôme
 
