@@ -22,7 +22,11 @@ describe("clipForActivity", () => {
     }
   });
 
-  it("strikes ahead at a block above its feet, and down at any other", () => {
+  it("strikes and builds ahead at a block above its feet, and down at any other", () => {
+    for (const kind of ["build_block", "place"] as const) {
+      expect(clipForActivity(performing(kind), 0, false, { ahead: true }), kind).toBe("build_ahead");
+      expect(clipForActivity(performing(kind), 0, false, { ahead: false }), kind).toBe("build");
+    }
     expect(clipForActivity(performing("dig"), 0, false, { ahead: true })).toBe("dig_ahead");
     expect(clipForActivity(performing("dig"), 0, false, { ahead: false })).toBe("dig");
   });
@@ -186,8 +190,8 @@ describe("CreatureController", () => {
   });
 
   it("falls back to the older clips of an asset without the new ones", async () => {
-    const r = await rig(["climb", "cling", "ladder_work", "dig", "dig_ahead", "build", "pick_up", "sit", "wake", "tired"]);
-    const want = { climb: "walk", cling: "idle", ladder_work: "work", dig: "work", dig_ahead: "work", build: "work", pick_up: "work", sit: "rest", wake: "idle", tired: "idle" } as const;
+    const r = await rig(["climb", "cling", "ladder_work", "dig", "dig_ahead", "build", "build_ahead", "pick_up", "sit", "wake", "tired"]);
+    const want = { climb: "walk", cling: "idle", ladder_work: "work", dig: "work", dig_ahead: "work", build: "work", build_ahead: "work", pick_up: "work", sit: "rest", wake: "idle", tired: "idle" } as const;
     for (const [clip, older] of Object.entries(want)) expect(r.c.resolve(clip as keyof typeof want), clip).toBe(older);
     for (let i = 0; i < 30; i++) r.frame(true);
     r.frame(false);

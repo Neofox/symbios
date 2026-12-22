@@ -283,7 +283,7 @@ export const AssetManifestFixtures: Readonly<Record<string, T.AssetManifest>> = 
         },
         "runtime": {
           "path": "assets/runtime/creatures/creature.prototype.glb",
-          "sizeBytes": 167892,
+          "sizeBytes": 172372,
           "triangles": 1442
         },
         "dimensionsVoxels": {
@@ -401,6 +401,11 @@ export const AssetManifestFixtures: Readonly<Record<string, T.AssetManifest>> = 
           },
           {
             "name": "build",
+            "loop": true,
+            "durationMillis": 1500
+          },
+          {
+            "name": "build_ahead",
             "loop": true,
             "durationMillis": 1500
           },

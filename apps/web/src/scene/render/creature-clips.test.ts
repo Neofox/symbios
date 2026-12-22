@@ -7,6 +7,7 @@ import sprout from "../../../../../assets/source/creatures/creature.prototype.as
 import bedSource from "../../../../../assets/source/props/furniture.bed.asset.ts";
 import ladderSource from "../../../../../assets/source/props/furniture.ladder.asset.ts";
 import stoolSource from "../../../../../assets/source/props/furniture.stool.asset.ts";
+import tableSource from "../../../../../assets/source/props/furniture.table.asset.ts";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import { buildContext, compileAsset } from "../pipeline/compile.ts";
 import type { AssetSource, PartDef } from "../voxel/asset.ts";
@@ -156,8 +157,37 @@ describe("on a ladder", () => {
   });
 });
 
+it("takes hold of the edge of a table in the next cell, with its head over the top", () => {
+  // The table is 3 cells deep, so it stands 14 voxels from the middle of the cell before it. Every object that can
+  // be picked up is at least as high as the stool.
+  const solid = inObject(tableSource), at = { z: -14 * V };
+  // Its coat already touches the edge where it stands.
+  let coat = 0, held = 0;
+  sample("idle", at, (cells) => { coat = Math.max(coat, cells("body").filter(solid).length); });
+  sample("pick_up", at, (cells, t) => {
+    for (const part of ["head", "leg_l", "leg_r"]) expect(cells(part).filter(solid).length, `${part} at ${t}`).toBe(0);
+    expect(cells("body").filter(solid).length, `body at ${t}`).toBeLessThanOrEqual(coat);
+    if (["arm_l", "arm_r"].every((arm) => cells(arm).some(solid))) held++;
+    for (const arm of ["arm_l", "arm_r"]) expect(Math.min(...cells(arm).map((c) => c.y)), `${arm} at ${t}`).toBeGreaterThan(4 * V);
+  });
+  expect(held).toBeGreaterThan(8);
+});
+
+it.each(["dig_ahead", "build_ahead"])("%s works on a wall in the next cell without putting its face in it", (name) => {
+  // The wall starts 4 voxels ahead. The nose already touches it when the creature stands before one.
+  const faceOf = (clip: string): number => {
+    let front = -Infinity;
+    sample(clip, {}, (cells) => { front = Math.max(front, ...cells("head").map((c) => c.z)); });
+    return front;
+  };
+  expect(faceOf(name)).toBeLessThanOrEqual(faceOf("idle") + 0.1 * V);
+  let front = -Infinity;
+  sample(name, {}, (cells) => { front = Math.max(front, ...cells("arm_r").map((c) => c.z)); });
+  expect(front).toBeGreaterThan(6 * V);
+});
+
 describe("on the ground", () => {
-  it.each(["dig", "dig_ahead", "build", "pick_up", "wake", "tired"])("%s keeps its boots on it and everything else over it", (name) => {
+  it.each(["dig", "dig_ahead", "build", "build_ahead", "pick_up", "wake", "tired"])("%s keeps its boots on it and everything else over it", (name) => {
     sample(name, {}, (cells, t) => {
       expect(Math.min(...all(cells).map((c) => c.y)), `t ${t}`).toBeGreaterThan(-0.8 * V);
       for (const leg of ["leg_l", "leg_r"]) expect(Math.min(...cells(leg).map((c) => c.y)), `${leg} at ${t}`).toBeLessThan(1.6 * V);
@@ -172,7 +202,7 @@ describe("on the ground", () => {
     });
   });
 
-  it("strikes and grips low, and builds and digs ahead in front of its chest", () => {
+  it("strikes low, and builds and digs ahead in front of its chest", () => {
     const reach = (name: string) => {
       let low = Infinity, front = -Infinity;
       sample(name, {}, (cells) => {
@@ -184,9 +214,9 @@ describe("on the ground", () => {
       return { low: low / V, front: front / V };
     };
     expect(reach("dig").low).toBeLessThan(3);
-    expect(reach("pick_up").low).toBeLessThan(2);
     expect(reach("dig_ahead").low).toBeGreaterThan(4);
-    for (const name of ["dig", "dig_ahead", "build", "pick_up"]) expect(reach(name).front, name).toBeGreaterThan(9);
+    expect(reach("build_ahead").low).toBeGreaterThan(4);
+    for (const name of ["dig", "build"]) expect(reach(name).front, name).toBeGreaterThan(9);
   });
 });
 

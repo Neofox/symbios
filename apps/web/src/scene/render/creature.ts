@@ -16,7 +16,7 @@ import type { Perch, Stance } from "./perch.ts";
  */
 
 export type ClipName = "idle" | "walk" | "run" | "gather" | "eat" | "drink" | "sleep" | "rest" | "plant" | "water" | "craft" | "work" | "inspect"
-  | "climb" | "cling" | "ladder_work" | "dig" | "dig_ahead" | "build" | "pick_up" | "sit" | "wake" | "tired";
+  | "climb" | "cling" | "ladder_work" | "dig" | "dig_ahead" | "build" | "build_ahead" | "pick_up" | "sit" | "wake" | "tired";
 
 /** What the clip depends on besides the activity itself. */
 export interface Around {
@@ -83,7 +83,7 @@ function performClip(activity: Activity, around: Around): ClipName {
       return around.ahead ? "dig_ahead" : "dig";
     case "place":
     case "build_block":
-      return "build";
+      return around.ahead ? "build_ahead" : "build";
     case "pick_up":
       return "pick_up";
     case "clear":
@@ -97,7 +97,7 @@ function performClip(activity: Activity, around: Around): ClipName {
 }
 
 /** The clips that turn the body toward the action's target. */
-const AIMED: ReadonlySet<ClipName> = new Set(["work", "craft", "gather", "plant", "water", "dig", "dig_ahead", "build", "pick_up"]);
+const AIMED: ReadonlySet<ClipName> = new Set(["work", "craft", "gather", "plant", "water", "dig", "dig_ahead", "build", "build_ahead", "pick_up"]);
 
 /** Falls back gracefully when an asset lacks a clip. */
 const FALLBACK: Record<ClipName, ClipName[]> = {
@@ -120,6 +120,7 @@ const FALLBACK: Record<ClipName, ClipName[]> = {
   dig: ["work", "gather", "idle"],
   dig_ahead: ["dig", "work", "gather", "idle"],
   build: ["work", "gather", "idle"],
+  build_ahead: ["build", "work", "gather", "idle"],
   pick_up: ["work", "gather", "idle"],
   sit: ["rest", "idle"],
   wake: ["idle"],
