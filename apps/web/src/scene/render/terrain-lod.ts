@@ -2,7 +2,7 @@ import { CHUNK_SIZE } from "@symbios/contracts";
 import { Box3, BufferAttribute, BufferGeometry, type Camera, Frustum, Group, Matrix4, Mesh, type Material, type OrthographicCamera, type PerspectiveCamera, Sphere, Vector3 } from "three";
 import { BlockRegions, chunkOrigin, quadIndices, type BlockLooks, type BlockMesh, type BlockRegionsOptions, type RegionBatch, type RegionStats } from "../blocks/mesher.ts";
 import type { BlockPublication } from "../blocks/sync.ts";
-import { slicedMaterial, sliceUniform, writeSlice, type LevelSlice } from "./level-slice.ts";
+import { bubbledMaterial, bubbleUniform, writeBubble, type SightBubble } from "./sight-bubble.ts";
 
 /**
  * Terrain drawn at two colour levels with identical geometry, so switching never pops the
@@ -16,9 +16,9 @@ import { slicedMaterial, sliceUniform, writeSlice, type LevelSlice } from "./lev
  *
  * The source is the verified block world: block regions (BlockTerrain, blocks/mesher.ts).
  *
- * Both levels draw with the terrain's own copy of the voxel material, which a level slice cuts
- * (level-slice.ts). The shadow pass draws the coarse mesh with three's depth material instead, so
- * a sliced roof still shades the room below it.
+ * Both levels draw with the terrain's own copy of the voxel material, which the see-through
+ * bubble cuts (sight-bubble.ts). The shadow pass draws the coarse mesh with three's depth material instead, so
+ * a roof with a hole in it still shades the room below it.
  */
 
 export const SHADOW_LAYER = 1;
@@ -131,9 +131,9 @@ export class BlockTerrain {
   readonly group = new Group();
   readonly #regions: BlockRegions;
   readonly #material: Material;
-  /** The level slice as the shader reads it: x, y, z and radius (0 for none). */
-  readonly #sliceUniform = sliceUniform();
-  #slice: LevelSlice | undefined;
+  /** The see-through bubble as the shader reads it. */
+  readonly #bubbleUniform = bubbleUniform();
+  #bubble: SightBubble | undefined;
   readonly #shown = new Map<number, Region>();
   /** A replacement being built aside (region -> its geometry, or null when it has none). */
   #staged: Map<number, Region | null> | undefined;
@@ -148,18 +148,18 @@ export class BlockTerrain {
   constructor(looks: BlockLooks, material: Material, options?: BlockRegionsOptions) {
     this.group.name = "blocks";
     this.#regions = new BlockRegions(looks, options);
-    this.#material = slicedMaterial(material, this.#sliceUniform);
+    this.#material = bubbledMaterial(material, this.#bubbleUniform);
   }
 
-  /** The level slice the terrain is cut by, if any. */
-  get slice(): LevelSlice | undefined {
-    return this.#slice;
+  /** The bubble the terrain is seen through, if any. */
+  get bubble(): SightBubble | undefined {
+    return this.#bubble;
   }
 
-  /** Cuts the drawn terrain above the slice within its radius (level-slice.ts), or nothing. Shadows keep it all. */
-  setSlice(s: LevelSlice | undefined): void {
-    this.#slice = s;
-    writeSlice(this.#sliceUniform, s);
+  /** Opens the bubble in the drawn terrain (sight-bubble.ts), or draws it whole. Shadows keep it all. */
+  setBubble(s: SightBubble | undefined): void {
+    this.#bubble = s;
+    writeBubble(this.#bubbleUniform, s);
   }
 
   /** True once a store is published and every pending chunk is meshed, uploaded and drawn. */

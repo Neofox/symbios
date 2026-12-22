@@ -12,7 +12,7 @@ import { WorldStore } from "../stream/world-store.ts";
 import { AssetLibrary } from "./assets.ts";
 import { EntityRegistry } from "./entities.ts";
 import { FollowSightline, isCanopy, sightlineFocus } from "./follow-occlusion.ts";
-import { drawnHit, levelSlice } from "./level-slice.ts";
+import { bubbleAt, drawnHit, viewFrom } from "./sight-bubble.ts";
 import { voxelMaterial } from "./materials.ts";
 import { buildProps } from "./props.ts";
 import { BlockTerrain } from "./terrain-lod.ts";
@@ -89,9 +89,9 @@ describe("follow sightline", () => {
     expect(active.material).not.toBe(fadedMaterial);
   });
 
-  it("picks the cottage's bed from above through the level slice, and nothing once the entities are hidden", async () => {
+  it("picks the cottage's bed from above through the bubble, and nothing once the entities are hidden", async () => {
     // Plan 6: the cottage is blocks, not an entity with a roof cutaway. A ray down through it meets the roof
-    // first, which caps the entity pick; the level slice leaves the roof undrawn, so the pick reaches the bed.
+    // first, which caps the entity pick; the bubble leaves the roof undrawn, so the pick reaches the bed.
     const f = cottageFixture();
     const v = f.store.volume;
     const terrain = new BlockTerrain(compileLooks(f.rules.materials), voxelMaterial({ fx: false }));
@@ -115,13 +115,16 @@ describe("follow sightline", () => {
 
     const ray = new Raycaster(new Vector3(centre.x, centre.y + 10, centre.z), new Vector3(0, -1, 0));
     const hits = ray.intersectObjects(terrain.group.children.filter((m) => m.visible), false);
-    // Without a slice the nearest drawn terrain is the roof, and the bed lies beyond it.
+    // Without a bubble the nearest drawn terrain is the roof, and the bed lies beyond it.
     const roof = drawnHit(hits, undefined)!;
     expect(roof.point.y).toBeGreaterThan(centre.y + 4);
     expect(registry.pick(ray, roof.distance)).toBeUndefined();
-    // Sliced at the head of a creature beside the bed, the nearest drawn terrain is the floor under it.
-    const slice = levelSlice(f.ground, new Vector3(centre.x - w * v.blockMeters, centre.y, centre.z))!;
-    const floor = drawnHit(hits, slice)!;
+    // Seen through the bubble of a creature beside the bed, the nearest drawn terrain is the floor under it.
+    const feet = new Vector3(centre.x - w * v.blockMeters, centre.y, centre.z);
+    const overhead = cameraAt(ray.ray.origin, feet);
+    overhead.updateMatrixWorld();
+    const bubble = bubbleAt(f.ground, feet, viewFrom(overhead));
+    const floor = drawnHit(hits, bubble)!;
     expect(floor.point.y).toBeCloseTo(centre.y, 6);
     expect(registry.pick(ray, floor.distance)).toBe(bed.id);
     registry.group.visible = false;

@@ -342,10 +342,10 @@ async function main(): Promise<void> {
       active: () => !!scene.rig.follow,
     },
     perspective: { onClick: () => scene.rig.togglePerspective(), active: () => scene.rig.goal.perspective },
-    // The level slice: clears a drawn slice, or forces one at the creature or orbit target.
+    // The see-through bubble: closes an open one, or forces one at the creature or orbit target.
     cutaway: {
-      onClick: () => scene.levelSlice.toggle(),
-      active: () => scene.levelSlice.drawn !== undefined,
+      onClick: () => scene.bubble.toggle(),
+      active: () => scene.bubble.open,
     },
     cinematic: {
       onClick: () => {
@@ -386,7 +386,7 @@ async function main(): Promise<void> {
     else if (k === "e") scene.rig.rotate(-Math.PI / 4);
     else if (k === "f" && !lab) scene.rig.follow ? (scene.rig.follow = undefined) : followCreature();
     else if (k === "p") scene.rig.togglePerspective();
-    else if (k === "c") scene.levelSlice.toggle();
+    else if (k === "c") scene.bubble.toggle();
     else if (k === "h") hud.visible = !hud.visible;
     else if (k === "g") void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
     else if (k === "tab") {

@@ -1,12 +1,12 @@
 import type { BlockVolumeSpec, Entity, GrowthStage, LabPlant, WorkshopRules } from "@symbios/contracts";
-import { Box3, Group, type Material, Matrix4, Mesh, type Object3D, type PointLight, type Raycaster, Vector3 } from "three";
+import { Box3, Group, type Material, Matrix4, Mesh, type Object3D, type PointLight, Ray, type Raycaster, Vector3 } from "three";
 import type { PoseInterpolator, VisualPose } from "../stream/interpolation.ts";
 import type { WorldStore } from "../stream/world-store.ts";
 import type { Ground } from "../blocks/ground.ts";
 import { AssetLibrary, type AssetTemplate } from "./assets.ts";
 import { approachCoverage, canopyMaterial, type FollowSightline, isCanopy } from "./follow-occlusion.ts";
 import { addAuthoredLight, setLampStrength } from "./lamplight.ts";
-import { inSlice, ON_CUT_METERS, slicedMaterial, sliceUniform, writeSlice, type LevelSlice } from "./level-slice.ts";
+import { bubbledMaterial, bubbleUniform, inBubble, writeBubble, type SightBubble } from "./sight-bubble.ts";
 import { CreatureController } from "./creature.ts";
 import { wrapAngle } from "../stream/interpolation.ts";
 
@@ -53,9 +53,12 @@ interface Visual {
   plantParts?: { node: Object3D; roll: number; height: number }[];
   /** Held item slug and its visual, parented to the right paw. */
   held: { slug: string; obj: Object3D | undefined } | undefined;
-  /** While the level slice cuts this visual: each of its meshes and the material it drew with before. */
+  /** While the see-through bubble may cut this visual: each of its meshes and the material it drew with before. */
   cut: Map<Mesh, Material | Material[]> | undefined;
 }
+
+/** Furniture this close to the line from the camera to the body hides the creature. */
+const IN_THE_WAY_METERS = 0.2;
 
 /** Paw position in the arm_r joint frame (metres): just in front of the paw. */
 const HAND_OFFSET: [number, number, number] = [0, -4 / 16, 1.2 / 16];
@@ -84,11 +87,15 @@ export class EntityRegistry {
   readonly #conditions = new Map<string, number>();
   shadowRevision = 0;
   readonly #surface = new Vector3();
-  /** The level slice (level-slice.ts) as the sliced materials read it. */
-  readonly #sliceUniform = sliceUniform();
-  #slice: LevelSlice | undefined;
-  /** Each view material a cut visual drew with, and its sliced copy. */
-  readonly #slicedMaterials = new Map<Material, Material>();
+  /** The see-through bubble (sight-bubble.ts) as the bubbled materials read it. */
+  readonly #bubbleUniform = bubbleUniform();
+  #bubble: SightBubble | undefined;
+  readonly #axis = new Vector3();
+  readonly #centre = new Vector3();
+  readonly #body = new Vector3();
+  readonly #sight = new Ray();
+  /** Each view material a cut visual drew with, and its bubbled copy. */
+  readonly #bubbledMaterials = new Map<Material, Material>();
   readonly #box = new Box3();
   readonly warnings: string[] = [];
 
@@ -133,33 +140,31 @@ export class EntityRegistry {
       if (hit.distance > maxDistance) break;
       const id = visibleEntityId(hit.object);
       if (id === undefined) continue;
-      // A pick passes through the part of a cut visual that the slice does not draw.
-      if (this.#slice !== undefined && this.#visuals.get(id)?.cut !== undefined && inSlice(this.#slice, hit.point)) continue;
+      // A pick passes through the part of a cut visual that the bubble does not draw.
+      if (this.#bubble !== undefined && this.#visuals.get(id)?.cut !== undefined && inBubble(this.#bubble, hit.point)) continue;
       return { id, distance: hit.distance };
     }
     return undefined;
   }
 
-  /** The level slice the entities are cut by, if any. */
-  get slice(): LevelSlice | undefined {
-    return this.#slice;
+  /** The bubble the entities are seen through, if any. */
+  get bubble(): SightBubble | undefined {
+    return this.#bubble;
   }
 
   /**
-   * Cuts the entities as the terrain is cut (level-slice.ts): a visual with a part above the slice's level
-   * within its radius draws its meshes with sliced copies of their materials, so a door spanning the plane
-   * shows only its lower part. It draws its own materials again once the slice clears or leaves it. A
-   * creature is never cut, followed or not: its head is at the plane by construction. The shadow pass
-   * draws every entity whole.
+   * Cuts the entities as the terrain is cut (sight-bubble.ts): a visual the hole may reach draws its meshes
+   * with bubbled copies of their materials, and its own materials again once the bubble closes or leaves
+   * it. A creature is never cut, followed or not. The shadow pass draws every entity whole.
    */
-  setSlice(s: LevelSlice | undefined): void {
-    this.#slice = s;
-    writeSlice(this.#sliceUniform, s);
-    for (const v of this.#visuals.values()) this.#applySlice(v);
+  setBubble(s: SightBubble | undefined): void {
+    this.#bubble = s;
+    writeBubble(this.#bubbleUniform, s);
+    for (const v of this.#visuals.values()) this.#applyBubble(v);
   }
 
-  #applySlice(v: Visual): void {
-    const cut = this.#slice !== undefined && this.#reaches(v, this.#slice);
+  #applyBubble(v: Visual): void {
+    const cut = this.#bubble !== undefined && this.#reaches(v, this.#bubble);
     if (cut === (v.cut !== undefined)) return;
     if (!cut) {
       for (const [mesh, material] of v.cut!) mesh.material = material;
@@ -171,27 +176,42 @@ export class EntityRegistry {
       if (!(o instanceof Mesh)) return;
       const m = o.material as Material | Material[];
       was.set(o, m);
-      o.material = Array.isArray(m) ? m.map((x) => this.#sliced(x)) : this.#sliced(m);
+      o.material = Array.isArray(m) ? m.map((x) => this.#bubbled(x)) : this.#bubbled(m);
     });
     v.cut = was;
   }
 
-  /** Whether a part of the visual's model stands above the slice's level within its radius. */
-  #reaches(v: Visual, s: LevelSlice): boolean {
+  /**
+   * Whether the visual may be cut: its bounding sphere meets the sight lines to the hole. Furniture standing
+   * in the creature's room must be on the line to the body itself, so a table beside it is not cut in half,
+   * nor a bed, which is lower than that line. The
+   * shader then decides per fragment.
+   */
+  #reaches(v: Visual, s: SightBubble): boolean {
     if (v.model === undefined || v.creature !== undefined || v.entity.kind === "creature") return false;
     v.root.updateWorldMatrix(true, true);
     const b = this.#box.setFromObject(v.model);
-    if (b.isEmpty() || b.max.y <= s.y + ON_CUT_METERS) return false;
-    const dx = Math.max(b.min.x - s.x, 0, s.x - b.max.x);
-    const dz = Math.max(b.min.z - s.z, 0, s.z - b.max.z);
-    return Math.hypot(dx, dz) < s.radius;
+    if (b.isEmpty()) return false;
+    const { x, y, z, w } = s.view;
+    const { min, max } = s.room;
+    const axis = this.#axis.set(s.body.x * w - x, s.body.y * w - y, s.body.z * w - z).normalize();
+    const centre = b.getCenter(this.#centre);
+    const size = b.min.distanceTo(b.max) / 2;
+    if (centre.x > min.x && centre.x < max.x && centre.z > min.z && centre.z < max.z && centre.y > min.y && centre.y < max.y) {
+      const back = this.#sight.set(this.#body.set(s.body.x, s.body.y, s.body.z), axis.negate());
+      return back.intersectsBox(b.expandByScalar(IN_THE_WAY_METERS));
+    }
+    centre.set(centre.x - s.body.x, centre.y - s.body.y, centre.z - s.body.z);
+    const beyond = centre.dot(axis);
+    // Nothing past the creature is in the way, and up to it the hole is at most its radius wide.
+    return beyond < size && centre.addScaledVector(axis, -beyond).length() < size + s.radius;
   }
 
-  #sliced(m: Material): Material {
-    let copy = this.#slicedMaterials.get(m);
+  #bubbled(m: Material): Material {
+    let copy = this.#bubbledMaterials.get(m);
     if (copy === undefined) {
-      copy = slicedMaterial(m, this.#sliceUniform);
-      this.#slicedMaterials.set(m, copy);
+      copy = bubbledMaterial(m, this.#bubbleUniform);
+      this.#bubbledMaterials.set(m, copy);
     }
     return copy;
   }
@@ -218,8 +238,8 @@ export class EntityRegistry {
       if (v.canopy) {
         const mat = v.canopy.material;
         mat.opacity = approachCoverage(mat.opacity, !!sightline && state.blocksCanopy, dt);
-        // A canopy the level slice cuts draws with its sliced copy.
-        const copy = this.#slicedMaterials.get(mat);
+        // A canopy the bubble cuts draws with its bubbled copy.
+        const copy = this.#bubbledMaterials.get(mat);
         if (copy !== undefined) copy.opacity = mat.opacity;
       }
     }
@@ -294,7 +314,7 @@ export class EntityRegistry {
     if (t.def?.category === "creature" || t.clips.length) v.creature = new CreatureController(model, t.clips);
     this.#applyAppearance(v);
     if (v.creature) this.#applyHeld(v);
-    this.#applySlice(v);
+    this.#applyBubble(v);
   }
 
   #place(v: Visual, e: Entity): void {
@@ -443,8 +463,8 @@ export class EntityRegistry {
     if (v.model) this.shadowRevision++;
     if (v.canopy) {
       v.canopy.material.dispose();
-      this.#slicedMaterials.get(v.canopy.material)?.dispose();
-      this.#slicedMaterials.delete(v.canopy.material);
+      this.#bubbledMaterials.get(v.canopy.material)?.dispose();
+      this.#bubbledMaterials.delete(v.canopy.material);
     }
     v.creature?.mixer.stopAllAction();
     this.#visuals.delete(v.id);
