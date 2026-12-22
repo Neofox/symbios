@@ -8,7 +8,7 @@ import { withBase } from 'vitepress'
 
 # Roadmap
 
-<p class="lede">The creature can now build a workshop and grow its own supplies. The island has been reshaped for four real seasons and passed its three-year check. The world phases are complete: forests replace lost trees on the island, and the test basins no longer count. The creature now has a [home made of blocks](/home), with ladders to climb. Its own plans and memories come next, in a phase still being scoped.</p>
+<p class="lede">The creature can now build a workshop and grow its own supplies. The island has been reshaped for four real seasons and passed its three-year check. The world phases are complete: forests replace lost trees on the island, and the test basins no longer count. The creature now has a [home made of blocks](/home), with ladders to climb, a lamp that lights the room at dusk, and [sheep and rabbits](/animals) for neighbours. Its own plans and memories come next, in a phase still being scoped.</p>
 
 ## Where things stand
 
@@ -24,7 +24,15 @@ import { withBase } from 'vitepress'
   <div class="done"><strong>W2.2</strong><span>Island redesign · four seasons</span></div>
   <div class="done"><strong>W7</strong><span>World Lab · 177-run suite</span></div>
   <div class="done"><strong>Home</strong><span>Cottage and ladders</span></div>
+  <div class="done"><strong>Light</strong><span>Clouds, dusk and lamps</span></div>
+  <div class="done"><strong>Animals</strong><span>Sheep and rabbits</span></div>
 </div>
+
+**The island has company.** Five sheep and six rabbits live by the sun, watch the creature and give wool. They change nothing else: the island ran for ten days with and without them, and the rest of it stayed the same. [Sheep and rabbits](/animals) · [ADR 0027](/source/docs/adr/0027-animals.md.txt)
+
+**Light and sky.** Cloud shadows drift with the world's own weather, dusk is warm, and the lantern really lights the cottage: its light falls through the panes and the open door, and never through a wall. [Record](/source/docs/superpowers/evidence/2026-12-23-plan7/look.md.txt) · [ADR 0026](/source/docs/adr/0026-light-and-sky.md.txt)
+
+**More to make.** The creature can furnish a home and cook: a [bed](/recipes#bed), a [table](/recipes#table), a [door](/recipes#door), a [lantern](/recipes#lantern), soup, tea and pies.
 
 **A home made of blocks.** The cabin is gone. In its place stands a cottage the creature can live in, take apart and repair. The ruins and large rocks are blocks too. The creature can make ladders, stand on them and work from them, and it can pick up what it placed. A [recorded trip](/lab#a-trip-from-the-cottage) does all of this and passes its check. The long checks on the changed island are in the [gate record](/source/docs/superpowers/evidence/2026-12-21-plan6/gate.md.txt). [The creature’s home](/home) · [Review](/source/docs/reviews/2026-12-21-buildings.md.txt) · [ADR 0025](/source/docs/adr/0025-buildings-ladders-pick-up.md.txt)
 

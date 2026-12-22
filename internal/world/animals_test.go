@@ -2,7 +2,9 @@ package world
 
 import (
 	"math"
+	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -99,6 +101,53 @@ func TestAnimalsKeepToGoodGround(t *testing.T) {
 	if s.Entity("ent_000001").Transform.Position != creature {
 		t.Error("an animal moved the creature")
 	}
+}
+
+// TestAnimalsChangeNothingElse: the island with animals and the one without
+// them have the same weather, water, soil, plants and creature. Six hours by
+// default. SYMBIOS_ANIMAL_DAYS=10 makes it ten days.
+func TestAnimalsChangeNothingElse(t *testing.T) {
+	days := 0.25
+	if v := os.Getenv("SYMBIOS_ANIMAL_DAYS"); v != "" {
+		var err error
+		if days, err = strconv.ParseFloat(v, 64); err != nil {
+			t.Fatal(err)
+		}
+	}
+	full := islandState(t)
+	bare := withoutAnimals(full)
+	kernels := [2]*Kernel{}
+	for i, s := range []*State{full, bare} {
+		k, err := NewKernel(s, productionTestSystems())
+		if err != nil {
+			t.Fatal(err)
+		}
+		kernels[i] = k
+	}
+	quarter := int(full.Clock.DayLengthMillis / full.StepMillis / 4)
+	for n := 1; n <= int(4*days); n++ {
+		var group [2]error
+		done := make(chan struct{})
+		for i, s := range []*State{full, bare} {
+			go func() {
+				for range quarter {
+					if _, group[i] = kernels[i].Step(s); group[i] != nil {
+						break
+					}
+				}
+				done <- struct{}{}
+			}()
+		}
+		<-done
+		<-done
+		if group[0] != nil || group[1] != nil {
+			t.Fatal(group)
+		}
+		if mustHash(t, withoutAnimals(full)) != mustHash(t, bare) {
+			t.Fatalf("animals changed the island by quarter day %d", n)
+		}
+	}
+	t.Logf("%d ticks, %d animals: the rest of the world is the same", full.Tick, len(full.animals))
 }
 
 // TestAnimalsRepeatAndRestore: the same world gives the same day, a clone

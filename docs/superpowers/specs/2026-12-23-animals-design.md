@@ -25,21 +25,21 @@ the first step it left for later, and it stays a small one.
 | A4 | They walk on the creature's own ground, one block at a time, by the same step rule: at most half a metre up or down, never into deep water. They stay out from under roofs and off ladders, and near where they opened. | One rule for what can be walked on. |
 | A5 | They give way. No animal ever blocks the creature's path, water or a growing plant. Only a block or an object cannot be put where one stands (`placement_blocked`, as today). | A sheep in the door must not trap the creature. |
 | A6 | Sheep are out by day, rabbits around sunrise and sunset. Both rest in between and sleep at night. | Two clocks make the island look different at every hour. |
-| A7 | Rabbits run from a creature within 6 m, at 3 m/s. Sheep only step aside within 1 m. A sheep that is being shorn stands still. | A rabbit should be hard to reach and a sheep easy. |
-| A8 | A sheep carries up to 3 `material.wool`, taken with `gather` and a knife. It grows back in four days. | The world's rules for resources that grow back already do this. |
+| A7 | Rabbits run from a creature within 6 m, at 3 m/s. Sheep only step aside within 0.9 m. Both watch a creature that walks near, start no walk while one is close, and a sheep that is being shorn stands still. | A rabbit should be hard to reach and a sheep easy. |
+| A8 | A sheep carries up to 3 `material.wool`, taken with `gather` and a knife. A bare sheep is woolly again in four days. | The world's rules for resources that grow back already do this. |
 | A9 | One wool spins into 2 thread at the loom. | Thread was only flax. Wool gives cloth, a bag or a bed without a field. |
 | A10 | Every animal has its own random stream, seeded from the world's seed and its ID, and saved with it. | The same world gives the same day, also after a restart, and one animal more changes no other. |
 
 ## In the kernel
 
-A new system, `animals` 1, runs every tick after the actions, so an animal
-reacts to where the creature is now. For each animal, in ID order:
+A new system, `animals` 1, runs every tick before the actions, so a gather
+finds its sheep where the tick shows it. For each animal, in ID order:
 
 1. If the ground under it is gone or flooded, it drops or moves to the
    nearest place to stand.
 2. A creature within its alarm distance makes it flee, away from it.
-3. Walking, it moves toward the middle of the next block. There it picks the
-   next one, toward its goal, or stops.
+3. Walking, it moves in a straight line toward its goal, checking each block it
+   enters, and stops where one is no longer good ground.
 4. Standing, when its time is up, it picks what to do next from the hour and
    its own random stream: graze, rest, walk somewhere near home, or sleep.
 
@@ -50,9 +50,9 @@ a creature's steps. Shearing is an ordinary `resource_changed`.
 
 - `animal.schema.json`: the species rules in the manifest, the state on an
   entity, and what an observation shows of it. Protocol 9.5.0.
-- Checkpoint 20 adds the section `animals`: each animal's home, the block it
+- Checkpoint 20 adds the section `animals`: each animal's home, the place it
   walks to, how long it goes on, and its random stream.
-- Schedule: … → workshop 1 → actions 9 → animals 1.
+- Schedule: … → workshop 1 → animals 1 → actions 10.
 - A new bundle, so a fresh store.
 
 ## In the viewer

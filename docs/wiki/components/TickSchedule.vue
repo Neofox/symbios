@@ -10,7 +10,7 @@ const fast = systems.filter(s => s.cadence > 0 && s.cadence <= 20)
 const slow = systems.filter(s => s.cadence > 20)
 const slowCadence = Math.max(...slow.map(s => s.cadence))
 const FAST_SPAN = 20, SLOW_SPAN = slowCadence * 3
-const colors = { actions: '#a6542b', rain: '#2f6fb5', liquids: '#2f6fb5', weather: '#7a6a2e', soil: '#8a5a3a', vegetation: '#2a8a5a' }
+const colors = { actions: '#a6542b', rain: '#2f6fb5', liquids: '#2f6fb5', weather: '#7a6a2e', soil: '#8a5a3a', vegetation: '#2a8a5a', animals: '#8f6f9e' }
 const color = s => colors[s.name] ?? '#50604e'
 const every = s => {
   const ms = s.cadence * step
