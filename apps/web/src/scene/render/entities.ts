@@ -1,4 +1,4 @@
-import type { BlockVolumeSpec, Entity, GrowthStage, LabPlant, WorkshopRules } from "@symbios/contracts";
+import type { BlockVolumeSpec, Entity, GrowthStage, LabPlant, Vec3, WorkshopRules } from "@symbios/contracts";
 import { Box3, Group, type Material, Matrix4, Mesh, type Object3D, type PointLight, Ray, type Raycaster, Vector3 } from "three";
 import type { PoseInterpolator, VisualPose } from "../stream/interpolation.ts";
 import type { WorldStore } from "../stream/world-store.ts";
@@ -8,6 +8,7 @@ import { approachCoverage, canopyMaterial, type FollowSightline, isCanopy } from
 import { addAuthoredLight, setLampStrength } from "./lamplight.ts";
 import { bubbledMaterial, bubbleUniform, inBubble, writeBubble, type SightBubble } from "./sight-bubble.ts";
 import { CreatureController } from "./creature.ts";
+import { ladderAt, objectStance, perchFor, type Surroundings } from "./perch.ts";
 import { wrapAngle } from "../stream/interpolation.ts";
 
 /**
@@ -245,8 +246,20 @@ export class EntityRegistry {
     }
   }
 
+  /** After a seek or on a new stream: draw every creature in place, with no ease onto a bed, a seat or a ladder. */
+  settle(): void {
+    for (const v of this.#visuals.values()) v.creature?.settle();
+  }
+
   sync(store: WorldStore, interp: PoseInterpolator, dt: number, lamplight: number): void {
     const seen = new Set<string>();
+    const around: Surroundings = {
+      volume: this.volume,
+      entities: store.entities,
+      objects: this.workshop?.objects ?? [],
+      height: (assetId) => this.#lib.definition(assetId)?.boundsMeters.max.y,
+      support: (x, y, z) => this.ground?.supportBelow(x, y + this.volume.blockMeters, z)?.topY,
+    };
     for (const id of store.sortedIds()) {
       const e = store.entities.get(id)!;
       // The committed plant owns this pivot, including its picking and canopy fade.
@@ -263,12 +276,15 @@ export class EntityRegistry {
       v.lampStrength = lamplight;
       const { x, y, z } = v.root.position;
       const yaw = v.root.rotation.y;
-      this.#place(v, e);
+      this.#place(v, e, around);
       if (e.kind !== "creature" && (x !== v.root.position.x || y !== v.root.position.y || z !== v.root.position.z || yaw !== v.root.rotation.y)) this.shadowRevision++;
       this.#float(v);
       this.#applyAppearance(v);
       if (v.creature) {
-        if (v.pose) v.creature.update(dt, e, v.pose, this.#targetYaw(store, interp, v.pose));
+        if (v.pose) {
+          const target = v.pose.activity && store.targetPosition(v.pose.activity, interp.visuals);
+          v.creature.update(dt, e, v.pose, targetYaw(target, v.pose), perchFor(v.pose, e.creature?.asleep, around), target ? target.y - v.root.position.y : 0);
+        }
         this.#applyHeld(v);
       }
     }
@@ -317,29 +333,24 @@ export class EntityRegistry {
     this.#applyBubble(v);
   }
 
-  #place(v: Visual, e: Entity): void {
+  #place(v: Visual, e: Entity, around: Surroundings): void {
     const c = e.construction;
     if (c) {
       // Grid-placed: the integer anchor is authoritative (ADR 0012); the pivot is the footprint centre.
-      const odd = c.rotation % 2 === 1;
-      const w = odd ? c.footprint.depth : c.footprint.width;
-      const d = odd ? c.footprint.width : c.footprint.depth;
-      const cs = this.volume.blockMeters;
-      const x = this.volume.origin.x + (c.anchor.x + w / 2) * cs;
-      const z = this.volume.origin.z + (c.anchor.z + d / 2) * cs;
-      const y = this.volume.origin.y + c.anchor.y * cs;
+      const { x, y, z, yaw } = objectStance(c, this.volume);
       const p = e.transform.position;
       if (!v.placementWarned && (Math.abs(p.x - x) > 0.01 || Math.abs(p.y - y) > 0.01 || Math.abs(p.z - z) > 0.01)) {
         v.placementWarned = true;
         this.warnings.push(`${e.id} ${e.assetId}: transform (${p.x}, ${p.z}) disagrees with construction footprint centre (${x}, ${z}); using the footprint`);
       }
       v.root.position.set(x, y, z);
-      v.root.rotation.y = (c.rotation * Math.PI) / 2;
+      v.root.rotation.y = yaw;
       return;
     }
     const pose = v.pose;
     if (pose) {
-      const y = e.kind === "creature" ? footY(this.ground, pose.x, pose.y, pose.z) : pose.y;
+      // On a ladder the rungs hold the creature, not the floor under them.
+      const y = e.kind === "creature" && !ladderAt(pose, around) ? footY(this.ground, pose.x, pose.y, pose.z) : pose.y;
       v.root.position.set(pose.x, y, pose.z);
       v.root.rotation.y = pose.yaw;
     } else {
@@ -411,15 +422,6 @@ export class EntityRegistry {
     }
   }
 
-  #targetYaw(store: WorldStore, interp: PoseInterpolator, me: VisualPose): number | undefined {
-    if (!me.activity) return undefined;
-    const target = store.targetPosition(me.activity, interp.visuals);
-    if (!target) return undefined;
-    const { x: tx, z: tz } = target;
-    if (Math.hypot(tx - me.x, tz - me.z) < 0.05) return undefined;
-    return wrapAngle(Math.atan2(tx - me.x, tz - me.z) - me.yaw);
-  }
-
   /** Shows the held item (asset `item.<slug>`) in the right paw; nothing when the item has no asset. */
   #applyHeld(v: Visual): void {
     const slug = v.pose ? v.pose.heldItem : v.entity.creature?.heldItem;
@@ -469,6 +471,12 @@ export class EntityRegistry {
     v.creature?.mixer.stopAllAction();
     this.#visuals.delete(v.id);
   }
+}
+
+/** The yaw from the creature's own to its target, or undefined without one to turn to. */
+function targetYaw(target: Vec3 | undefined, me: VisualPose): number | undefined {
+  if (!target || Math.hypot(target.x - me.x, target.z - me.z) < 0.05) return undefined;
+  return wrapAngle(Math.atan2(target.x - me.x, target.z - me.z) - me.yaw);
 }
 
 /** A floating part as authored: its height, and its lowest point below its joint in world metres. */

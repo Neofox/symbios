@@ -275,7 +275,7 @@ export const AssetManifestFixtures: Readonly<Record<string, T.AssetManifest>> = 
     "assets": [
       {
         "assetId": "creature.prototype",
-        "version": 4,
+        "version": 5,
         "category": "creature",
         "source": {
           "path": "assets/source/creatures/creature.prototype.asset.ts",
@@ -283,7 +283,7 @@ export const AssetManifestFixtures: Readonly<Record<string, T.AssetManifest>> = 
         },
         "runtime": {
           "path": "assets/runtime/creatures/creature.prototype.glb",
-          "sizeBytes": 120516,
+          "sizeBytes": 167892,
           "triangles": 1442
         },
         "dimensionsVoxels": {
@@ -347,7 +347,7 @@ export const AssetManifestFixtures: Readonly<Record<string, T.AssetManifest>> = 
           {
             "name": "sleep",
             "loop": true,
-            "durationMillis": 4200
+            "durationMillis": 5200
           },
           {
             "name": "plant",
@@ -373,6 +373,56 @@ export const AssetManifestFixtures: Readonly<Record<string, T.AssetManifest>> = 
             "name": "inspect",
             "loop": true,
             "durationMillis": 2600
+          },
+          {
+            "name": "climb",
+            "loop": true,
+            "durationMillis": 420
+          },
+          {
+            "name": "cling",
+            "loop": true,
+            "durationMillis": 3600
+          },
+          {
+            "name": "ladder_work",
+            "loop": true,
+            "durationMillis": 1000
+          },
+          {
+            "name": "dig",
+            "loop": true,
+            "durationMillis": 1000
+          },
+          {
+            "name": "dig_ahead",
+            "loop": true,
+            "durationMillis": 1000
+          },
+          {
+            "name": "build",
+            "loop": true,
+            "durationMillis": 1500
+          },
+          {
+            "name": "pick_up",
+            "loop": true,
+            "durationMillis": 3000
+          },
+          {
+            "name": "sit",
+            "loop": true,
+            "durationMillis": 4000
+          },
+          {
+            "name": "wake",
+            "loop": false,
+            "durationMillis": 2600
+          },
+          {
+            "name": "tired",
+            "loop": true,
+            "durationMillis": 9000
           }
         ],
         "attachmentPoints": [

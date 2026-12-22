@@ -9,6 +9,7 @@ import { PoseInterpolator } from "../stream/interpolation.ts";
 import { WorldStore } from "../stream/world-store.ts";
 import { AssetLibrary } from "./assets.ts";
 import { EntityRegistry, stationVariant } from "./entities.ts";
+import { objectStance } from "./perch.ts";
 
 const world = parse("WorldManifest", islandManifest);
 const placed = EntityFixtures["ready-kiln"]!;
@@ -125,6 +126,68 @@ describe("authoritative workshop models", () => {
     interp.visuals.set(actor.id, { ...pose, activity: undefined });
     for (let i = 0; i < 30; i++) draw(actor);
     expect(registry.creature(actor.id)!.root.rotation.y).toBeCloseTo(0, 2);
+  });
+
+  it.each([0, 1, 2, 3] as const)("draws a sleeper in the bed turned %i quarters and leaves its entity where the server has it", async (rotation) => {
+    const { lib, registry, draw, interp } = await viewer();
+    const bed: Entity = structuredClone(EntityFixtures.bed!);
+    bed.construction!.rotation = rotation;
+    const at = objectStance(bed.construction!, registry.volume);
+    bed.transform = { position: { x: at.x, y: at.y, z: at.z }, yaw: at.yaw };
+    const actor = structuredClone(EntityFixtures["creature-with-inventory"]!);
+    actor.creature!.asleep = true;
+    const beside = { x: at.x - 0.75 * Math.cos(at.yaw), y: at.y, z: at.z + 0.75 * Math.sin(at.yaw) };
+    const pose = { ...beside, yaw: 0.4, speed: 0, visualSpeed: 0, catchingUp: false, heldItem: undefined, activity: undefined };
+    interp.visuals.set(actor.id, { ...pose, activity: { commandId: "cmd_sleep001", startedTick: 1, kind: "sleep", phase: "perform", progress: 0.1, targetEntityId: bed.id } });
+    draw(bed);
+    draw(actor);
+    await Promise.all([lib.get(actor.assetId), lib.get(bed.assetId)]);
+    const root = draw(actor);
+    const drawn = () => {
+      registry.group.updateMatrixWorld(true);
+      return { body: root.getObjectByName("body")!.getWorldPosition(new Vector3()), head: root.getObjectByName("sprout")!.getWorldPosition(new Vector3()) };
+    };
+    // Seen asleep the first time: in bed at once, its crown toward the headboard (the bed's −Z side).
+    expect(registry.creature(actor.id)!.current).toBe("sleep");
+    const { body, head } = drawn();
+    expect(body.y).toBeGreaterThan(at.y + 0.4);
+    const toHead = new Vector3(-Math.sin(at.yaw), 0, -Math.cos(at.yaw));
+    expect(head.clone().sub(body).normalize().dot(toHead)).toBeGreaterThan(0.8);
+    expect(Math.hypot(body.x - at.x, body.z - at.z)).toBeLessThan(0.8);
+    expect(root.position.toArray()).toEqual([beside.x, beside.y, beside.z]);
+    expect(root.rotation.y).toBe(0.4);
+    // Awake: back on its feet at the server's position.
+    actor.creature!.asleep = false;
+    interp.visuals.set(actor.id, pose);
+    for (let i = 0; i < 90; i++) draw(actor);
+    const up = registry.creature(actor.id)!.root;
+    expect(up.position.length()).toBeLessThan(1e-6);
+    expect(up.rotation.y).toBeCloseTo(0, 6);
+  });
+
+  it("keeps a climber at its own height on the rungs, not on the floor under them", async () => {
+    const { lib, registry, draw, interp } = await viewer();
+    const { ground } = fixture((set) => floor(set), []);
+    registry.ground = ground;
+    registry.volume = ground.store.volume;
+    const { origin, blockMeters } = registry.volume;
+    const ladder: Entity = { ...structuredClone(EntityFixtures.bed!), id: "ent_000060", assetId: "furniture.ladder", placedItemType: "furniture.ladder", affordances: ["inspect"],
+      construction: { anchor: { x: 6, y: 4, z: 6 }, footprint: { width: 1, depth: 1 }, rotation: 1, state: "complete", progress: 1 } };
+    const at = objectStance(ladder.construction!, registry.volume);
+    ladder.transform = { position: { x: at.x, y: at.y, z: at.z }, yaw: at.yaw };
+    expect(ground.supportBelow(at.x, at.y + blockMeters, at.z)!.topY).toBe(origin.y + 4 * blockMeters);
+    const actor = structuredClone(EntityFixtures["creature-with-inventory"]!);
+    const pose = { x: at.x, y: at.y + 0.3, z: at.z, yaw: 0, speed: 0, visualSpeed: 0, catchingUp: false, heldItem: undefined, activity: undefined };
+    interp.visuals.set(actor.id, pose);
+    draw(ladder);
+    draw(actor);
+    await lib.get(actor.assetId);
+    const root = draw(actor);
+    expect(root.position.y).toBe(pose.y);
+    expect(registry.creature(actor.id)!.current).toBe("cling");
+    // Off the rungs again, the floor holds it.
+    interp.visuals.set(actor.id, { ...pose, x: at.x + 1 });
+    expect(draw(actor).position.y).toBe(at.y);
   });
 
   it("keeps the displayed dig and its tool together even if the creature loads during the next dig", async () => {
