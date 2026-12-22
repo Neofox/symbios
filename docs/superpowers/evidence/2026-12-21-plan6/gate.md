@@ -166,9 +166,9 @@ in every region, at 6.4% to 19.5%.
 | Command | On the final commit | Last recorded run |
 | - | - | - |
 | `make test` | PENDING-GATE | Exit 0 at `9b4b89b`, before the bubble and the animations. Its parts passed again at `5f922d1` |
-| `make smoke` | PENDING-GATE | Exit 0 at `3c27721` |
-| `make race` | PENDING-GATE | Not run in this plan |
-| `make db-test` with `SYMBIOS_TEST_DATABASE_REQUIRED=1` | PENDING-GATE | Not run in this plan. Every earlier run skipped the Postgres tests |
+| `make smoke` | Exit 0 at `41e2b8b` | Exit 0 at `3c27721` |
+| `make race` | Exit 0 at `41e2b8b`, its Postgres cases skipped | None before |
+| `make db-test` with `SYMBIOS_TEST_DATABASE_REQUIRED=1` | Exit 0 at `41e2b8b`, against a local Postgres, nothing skipped | None before. Every earlier run skipped the Postgres tests |
 
 ## Gate 7: the look
 
