@@ -328,6 +328,7 @@ export class IslandScene {
     if (this.driver === driver && this.sync === sync) return;
     if (this.#catalog === undefined) throw new Error("IslandScene: init before attach");
     for (const id of this.interp.visuals.keys()) this.entities.creature(id)?.resetWaterContact();
+    this.entities.settle();
     if (this.driver && this.#fields) {
       this.#layerRun = undefined;
       this.showFields(undefined);
@@ -342,6 +343,7 @@ export class IslandScene {
     this.#detachStream = driver.addListener({
       hello: () => this.interp.onHello(),
       snapshot: (s, w) => {
+        if (this.interp.jumpsTo(s.simMillis)) this.entities.settle();
         this.interp.onSnapshot(s, w);
         this.#shadows.invalidate();
       },

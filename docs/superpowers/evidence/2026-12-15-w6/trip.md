@@ -8,6 +8,12 @@ event numbers and the hashes changed. In the [action index](chains.csv) the
 event numbers first differ during the sleep **0081** (ticks 9,098–71,098),
 and the trip closes at cursor 14,759 instead of 14,575.
 
+It was recorded and verified once more the same day, after the creature's
+asset gained new clips. The commands, the ticks, the events and the action
+index came out byte for byte the same. The bundle names the asset catalog, so
+the bundle, the inputs, the run, the windows and the closing state have new
+hashes, given [below](#reproduce-and-verify).
+
 **The 184 extra events are all water flow.** The same commands recorded from
 `main` (`571a476`) close at 14,575. The two trips have the same 894 action
 events and the same 37 flowing or pooled bodies at the same anchors, with none
@@ -199,14 +205,14 @@ recording used Go 1.27.4 on darwin/arm64 with `GOMAXPROCS=1`.
 
 | Identity | Value |
 | --- | --- |
-| Bundle | `f57e1a1d05beaf07f522a1f4226d351e9af02f999cc96458ca3f7bd203dcf4c9` |
+| Bundle | `3c1a27ee48b9bf6b15f97a07ceafa28f4f06fe1baa1d1a131ba341235fd27035` |
 | Commands SHA-256 | `4df341851f5650ddc69d8a821ebc236677e7b725202496ef54fe9eb8fda1b2da` |
-| Inputs and boundaries | `f172823acde3018864bf52b595d797103a88ae7ceaa0f6ccd27788a60dc8048c` |
-| Run including opening entities | `a6eff43a08e00c188febd047eab518a00575317e7ef077bbc00ece9a10179640` |
+| Inputs and boundaries | `6e98b6ee3bd7d30d121a321b40da2ea86cee8069cf6ad6005096cd3b709ed24b` |
+| Run including opening entities | `28b941b954eef08081bbe88c92d2504b7fe3f6fe5ada0cea8cffa7d73bd4915b` |
 | Ordered event digest | `2e12071719de1c5f1e7201aeaeb29f63b3f2a73b46ac047603264b7e13e8cb61` |
 | Events JSONL SHA-256 | `f0ebe31e323aa73e61990ff57bf191cf69f45287fb67c207009510a0f05b693a` |
-| Windows CSV SHA-256 | `b639ce1d5b0cc725ed6c90a3800eb4f98f314a42f13741b6ff92932b7a020e1d` |
-| Closing state at tick 7,215,708, cursor 14,759 | `d4ad23ea99159f0e08764faf98b49e337720c471e23c77a11f048921d9f681a1` |
+| Windows CSV SHA-256 | `48071ad722078a071a48ff750b45e60042e9b1d76035f966fbcc704d0aad6298` |
+| Closing state at tick 7,215,708, cursor 14,759 | `0f584edefc16a3df9cd94f18dde96ff3e35f992c17fc29a9ae8de4fc3b6dfdad` |
 
 ## Pre-W2.2 record · 16 December 2026
 

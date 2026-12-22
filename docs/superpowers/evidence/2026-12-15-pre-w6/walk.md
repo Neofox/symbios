@@ -2,7 +2,9 @@
 
 **Re-recorded on the island of block world plan 6, 22 December 2026.** The
 walk of 19 December still holds: the same commands, owners, ticks and events.
-Only the bundle, the opening fingerprint and the final state changed. At tick
+Only the bundle, the opening fingerprint and the final state changed. A second
+recording that day, after the creature's asset gained new clips, changed the
+bundle and the final state again and nothing else. At tick
 **2,831** the island creature held all six ingredients. The walk started
 at spawn (0.5, 6.5, 2.5) with three berries and two carrot seeds. Both
 stacks remained intact. This checks the opening harvest on seed
@@ -54,12 +56,12 @@ inventory and state.
 
 | Record | Value |
 | --- | --- |
-| Bundle | `f57e1a1d05beaf07f522a1f4226d351e9af02f999cc96458ca3f7bd203dcf4c9` |
+| Bundle | `3c1a27ee48b9bf6b15f97a07ceafa28f4f06fe1baa1d1a131ba341235fd27035` |
 | Opening block fingerprint | `0a934a588af3a329` |
 | Command log SHA-256 | `c4964effe50d4402294fa5b037c00f0e11f7441fc829ef8be62cc29753d389ff` |
 | All events | `e21f30846b878278799ee3b1555dbce43a324acd5fab40ecde1ef7028c8c219d` |
 | Events after checkpoint | `dc4d82ef4a1f0df77ce2a741afa0d5f17b4cab0b27146c5a3668714b3a8986be` |
-| Final state | `76ed27c043b7994d6f41f83e5e82f47742bbfc47fc47574fd8c3400b22ac908e` |
+| Final state | `ead67d567b883a44dfaab717578ba4bd7b644221da8936d68e60b85d2a0891df` |
 
 ## Pre-W2.2 record · 15 December 2026
 
