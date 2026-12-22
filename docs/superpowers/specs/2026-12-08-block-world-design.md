@@ -350,7 +350,7 @@ Blocks are never entities and never get entity IDs. 1A and 1C settle the exact s
 - Soft cloud shadows drifting over the island (a multiplied cloud map, as in the study).
 
 **Cutaways**
-- A see-through bubble: a round, soft-edged hole about the creature in whatever stands between it and the camera (22 December 2026; it replaced the level slice first built in plan 6). This replaces per-asset roof cutaways.
+- A see-through bubble: a round hole about the creature in whatever stands between it and the camera (22 December 2026; it replaced the level slice first built in plan 6). This replaces per-asset roof cutaways.
 
 **Structures**
 - The cottage and the ruins (stone circle, watchtower, walls, arch, quarry blocks) are authored as block templates in `assets/source/structures/`, using a roof brush helper (slope, gradient, maximum height, nine-grid) in the asset pipeline. The island build stamps them into the starting world.

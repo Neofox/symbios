@@ -69,3 +69,28 @@ The level slice is gone. While the creature is indoors, a round, soft-edged hole
 | ![](captures/look-3/inside-walking-day.png) | Walking in, `seek=325`. The replay is only indoors at dawn, dusk and night, so the page's clock was set to mid-morning for this capture. |
 | ![](captures/look-3/cottage-other-yaw-day.png) | The same moment and clock from the door side, yaw −2.49. |
 | ![](captures/look-3/cottage-other-yaw-night.png) | Asleep at night, `seek=5`, from the door side. |
+
+## The bubble, second version (Task 13d, 22 December 2026)
+
+Jérôme on the first bubble: "not working very well". His screenshot shows the view after a drag: the hole stayed at the screen centre with the creature at its rim, the table was sliced open, the rim was a grid of dots, and the room was nearly black.
+
+| Point | Now |
+| - | - |
+| **Centre** | The hole belongs to the creature. It opens round its drawn body while it is indoors, followed or not, wherever the camera looks. |
+| **Furniture** | Never partly cut. It stays whole, and fades as a whole only when it covers most of the creature. Only walls, roof, door and windows get the round hole. |
+| **Rim** | One clean, antialiased edge instead of a dotted band. |
+| **Light** | What is seen through the hole into a room is lit a little more. Nothing outside the hole changes. |
+| **Doorway** | The hole opens on the doorstep and stays open until the house no longer hides the creature. |
+
+`captures/look-4/` was taken in Ardia on the `day` replay held at 0.02× speed, at twice the pixel density, then scaled to 1600 px wide. The sweep is a contact sheet, and the crop is not scaled.
+
+| Capture | What it shows |
+| - | - |
+| ![](captures/look-4/dragged-before.png) | The reported view on the first version: `seek=5`, `rig.orbit(2.6, -0.05)`, `rig.pan(-0.12, 0)`. |
+| ![](captures/look-4/dragged-after.png) | The same view now. |
+| ![](captures/look-4/inside-follow-night.png) | Asleep at night, `seek=5`, follow camera. Compare [look-3](captures/look-3/inside-follow-night.png). |
+| ![](captures/look-4/inside-follow-morning.png) | Awake by its bed early in the morning, `seek=38`. |
+| ![](captures/look-4/inside-follow-day.png) | The same moment with the page's clock set to midday, since the replay is only indoors at dawn, dusk and night. |
+| ![](captures/look-4/doorstep-from-behind.png) | Walking out, `seek=43.9`, seen from behind the house, which hides the doorway. |
+| ![](captures/look-4/orbit-sweep-night.png) | A full turn in steps of 30° at pitch 0.25 (first two rows) and 1.0, following, `seek=5`. The creature is in the hole in all 24, and in the 24 of the same turn after the drag above. |
+| ![](captures/look-4/rim-dpr2-crop.png) | The rim at device pixels, pixel ratio 2. |
