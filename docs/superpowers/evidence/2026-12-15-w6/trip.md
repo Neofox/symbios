@@ -8,6 +8,14 @@ event numbers and the hashes changed. In the [action index](chains.csv) the
 event numbers first differ during the sleep **0081** (ticks 9,098–71,098),
 and the trip closes at cursor 14,759 instead of 14,575.
 
+**The 184 extra events are all water flow.** The same commands recorded from
+`main` (`571a476`) close at 14,575. The two trips have the same 894 action
+events and the same 37 flowing or pooled bodies at the same anchors, with none
+added. Only the number of `flow` updates differs, 12,745 against 12,561, most
+of it in `wb_brook_05` (+95), `wb_rim_18` (+51) and `wb_creek_07` (+34). The
+likely cause is that the buildings, ruins and rocks are now blocks that shed
+rain onto the ground beside them; this was not tested on its own.
+
 The route itself dates from 19 December. The [island
 redesign](../../../adr/0023-island-redesign.md) (W2.2) moved every source,
 so the route was re-scouted and the trip recorded again from spawn. The
