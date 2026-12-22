@@ -27,6 +27,6 @@
 | [0023](0023-island-redesign.md) | Island redesign: the four-season island, baseflow (soil 6), transpiration (vegetation 5), land sheets (liquids 10), the island gate and checkpoint 19 | Accepted 2026-12-19 |
 | [0024](0024-world-lab.md) | World Lab recordings, deterministic forks and private comparisons | Accepted 2026-12-21 |
 | [0025](0025-buildings-ladders-pick-up.md) | A home of blocks: stamped templates, ladders, `pick_up`, no cutaway; protocol 9.4.0, actions law 9 and navigation v3 | Accepted 2026-12-23 |
-| [0026](0026-light-and-sky.md) | Clouds from the world's weather as a pure function of time, and lamps with a fixed light budget that never shine through walls | Proposed 2026-12-23, awaiting Jérôme |
+| [0026](0026-light-and-sky.md) | Clouds from the world's weather as a pure function of time, and lamps with a fixed light budget that never shine through walls | Merged 2026-12-23, look not yet approved |
 
 New ADRs: copy the structure of an existing one (Context, Decision, Consequences, Alternatives, Open). Number sequentially. Never rewrite an accepted decision; supersede it with a new ADR. Resolving one of an ADR's open items is the exception: append a dated `Decided` section to that ADR.
