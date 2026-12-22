@@ -69,3 +69,32 @@ The level slice is gone. While the creature is indoors, a round, soft-edged hole
 | ![](captures/look-3/inside-walking-day.png) | Walking in, `seek=325`. The replay is only indoors at dawn, dusk and night, so the page's clock was set to mid-morning for this capture. |
 | ![](captures/look-3/cottage-other-yaw-day.png) | The same moment and clock from the door side, yaw −2.49. |
 | ![](captures/look-3/cottage-other-yaw-night.png) | Asleep at night, `seek=5`, from the door side. |
+
+## Animations (Task 13e, 22 December 2026)
+
+The creature slept standing beside its bed. It now lies in it, and most actions have their own clip. Everything is drawn from the state the server already sends. The creature's own position, and picking it, stay on the server's.
+
+- **Bed and seats:** asleep, the drawn body eases onto the bed its sleep names, in line with it, and back on waking. If the target is unknown, it uses the bed it stands beside. With no bed, it lies on the ground. A rest on a stool or a bed sits on it; a rest on the ground is unchanged.
+- **Ladders:** one loop of `climb` is one block of rungs, so paws and boots keep their rungs at any speed, up or down. Between moves it clings, and it digs, builds and lifts from a rung with one paw.
+- **Waking:** `wake` plays once, and any order cuts it short. In the home trip the next command comes two ticks after waking, so only its start shows.
+- **Tired:** below 0.3 energy the idle pose slumps. Neither recorded trip gets that low.
+
+`captures/animations/` was taken in Ardia at twice the pixel density, then scaled to 1600 px wide. The home and workshop trips were paused in the lab viewer, and most clips were then held at a telling moment of their loop. `sleep-night.png` and `wake.png` come from the `day` replay.
+
+| Capture | What it shows |
+| - | - |
+| ![](captures/animations/sleep-day.png) | `sleep`, by day. Home trip, tick 30,000. |
+| ![](captures/animations/sleep-night.png) | `sleep`, by night. `day` replay, `seek=5`. |
+| ![](captures/animations/wake.png) | `wake`, the stretch beside the bed at dawn. `day` replay. |
+| ![](captures/animations/climb.png) | `climb` on the watchtower's ladders. Home trip, tick 38,885. |
+| ![](captures/animations/cling.png) | `cling`, still on a rung. Home trip, tick 40,892. |
+| ![](captures/animations/ladder-work.png) | `ladder_work`, digging the eave from the ladder. Home trip, tick 40,905. |
+| ![](captures/animations/dig.png) | `dig`, a strike at the floor. Home trip, tick 40,577. |
+| ![](captures/animations/dig-ahead.png) | `dig_ahead`, for a block more than half a metre over its feet: a step back and a swing from the shoulder. Home trip, tick 40,465. |
+| ![](captures/animations/build.png) | `build`, pressing a floor block home. Home trip, tick 40,600. |
+| ![](captures/animations/build-ahead.png) | `build_ahead`, the same into the wall. Home trip, tick 40,490. |
+| ![](captures/animations/pick-up.png) | `pick_up`, both paws on the table's edge. Home trip, tick 40,550. |
+| ![](captures/animations/sit.png) | `sit`, on the stool at the workbench. Workshop trip, tick 71,321. |
+| ![](captures/animations/tired.png) | `tired`. Workshop trip, tick 9,000, with the page's energy set to 0.2 for this capture (the trip has 0.74). |
+
+The new clips change the asset catalog, so the bundle and every hash that includes it moved. The commands, ticks, cursors and events of the [home trip](home.md), the [workshop trip](../2026-12-15-w6/trip.md) and the [crops walk](../2026-12-15-pre-w6/walk.md) did not.
