@@ -35,7 +35,7 @@ the first record below: `go run ./cmd/worldlab view -case workshop
 The recording uses the [committed commands](commands.jsonl), seed
 20261207, through tick 7,215,708, its last checkpoint. Its run digest is
 `96225189142bbef19b08233ee848de735a72a723c6ff3876c9c4a13a8492d7ac`, the
-same as the trip's.
+same as the trip's of 19 December.
 
 ## One batch, five shots
 
