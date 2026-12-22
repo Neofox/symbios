@@ -1,7 +1,7 @@
 # Block world plan 8 — Acceptance
 
-**Date:** 23 December 2026 · **Status:** built on `block-world-8`, waits for
-Jérôme · **Spec:** [Acceptance](../specs/2026-12-08-block-world-design.md#acceptance)
+**Date:** 23 December 2026 · **Status:** built and merged; two measurements
+on the M2 host are open · **Spec:** [Acceptance](../specs/2026-12-08-block-world-design.md#acceptance)
 
 Plan 8 adds nothing to the world. It proves the block world as a whole. Most
 of the spec's list was proven while plans 1 to 6 were built, so this plan
