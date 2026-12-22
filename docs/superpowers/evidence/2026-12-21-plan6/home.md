@@ -107,13 +107,14 @@ asset gained its new clips (Task 13e, [look](look.md#animations-task-13e-22-dece
 Both times the survey wrote the same 92 commands and the ordered events were
 the same. On 23 December it was recorded once more, on
 [plan 7](../2026-12-23-plan7/look.md)'s window and lantern, and again with the
-[14 new recipes](../../../wiki/recipes.md): commands, actions and all 540
-events are byte-identical. The bundle names the asset catalog, so it changed, and with it the
+[14 new recipes](../../../wiki/recipes.md), then with
+[sheep and rabbits](../2026-12-23-animals/record.md) on the island: commands,
+actions and all 540 events are byte-identical. The bundle names the asset catalog, so it changed, and with it the
 trial input, the run digests and the state hashes.
 
 | | |
 | - | - |
-| Protocol, checkpoint format | 9.4.0, 19 |
+| Protocol, checkpoint format | 9.5.0, 20 |
 | Bundle | `7c0debf39584288541b4ac93af02caecbb38f0e8676037906e3c3e37e91141b1` |
 | Frozen commands (SHA-256) | `441a4d543f8e5473b61263af41f56ced120e4c1591d942846a7448ae04ad70d6` |
 | Trial input | `483523a0b8c02b74efda3220ba41c27d1b7d18598a97715433c01a9f4a0a73d8` |

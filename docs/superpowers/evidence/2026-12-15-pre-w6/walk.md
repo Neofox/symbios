@@ -46,7 +46,8 @@ grep '^{' .data/pre-w6/walk.log | cmp - docs/superpowers/evidence/2026-12-15-pre
 
 On 22 December the command lines of one run matched
 [walk.jsonl](walk.jsonl) byte for byte, with protocol 9.4.0, actions law 9
-and checkpoint 19. Restoring during the first gather at tick 610 (cursor
+and checkpoint 19. On 23 December it did again with protocol 9.5.0, actions
+law 10 and checkpoint 20. Restoring during the first gather at tick 610 (cursor
 6) reproduced the remaining events and the final state at tick 2,900
 (cursor 43). Look for `resume=true checkpoint=610 cursor=6` and
 `verified end=2900 cursor=43`.

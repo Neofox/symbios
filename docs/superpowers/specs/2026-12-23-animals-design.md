@@ -1,6 +1,7 @@
 # Animals — sheep and rabbits
 
-**Date:** 23 December 2026 · **Status:** written and built in one night at
+**Date:** 23 December 2026 · **Status:** built ([ADR 0027](../../adr/0027-animals.md),
+[record](../evidence/2026-12-23-animals/record.md)), written and built in one night at
 Jérôme's word ("bunnies? Sheep? Idk ... I want the world to be READY for the
 creature"). Every decision below is open to his veto.
 
@@ -23,7 +24,7 @@ the first step it left for later, and it stays a small one.
 | A2 | **Animals change nothing but themselves.** They graze without using up grass, and never touch plants, soil, water or blocks. | The five-climate island runs stay valid. An animal that eats plants needs new ecological limits and new three-year runs. |
 | A3 | Their number is fixed. No births, no deaths, no hunting. | A population needs food, breeding and death to be in balance. That is its own plan. |
 | A4 | They walk on the creature's own ground, one block at a time, by the same step rule: at most half a metre up or down, never into deep water. They stay out from under roofs and off ladders, and near where they opened. | One rule for what can be walked on. |
-| A5 | They give way. No animal ever blocks the creature's path, water or a growing plant. Only a block or an object cannot be put where one stands (`placement_blocked`, as today). | A sheep in the door must not trap the creature. |
+| A5 | They give way. No animal ever blocks the creature's path, water, a growing or sown plant, or a dig under its feet. Only a block or a blocking object cannot be put where one stands (`placement_blocked`, as today). | A sheep in the door must not trap the creature. |
 | A6 | Sheep are out by day, rabbits around sunrise and sunset. Both rest in between and sleep at night. | Two clocks make the island look different at every hour. |
 | A7 | Rabbits run from a creature within 6 m, at 3 m/s. Sheep only step aside within 0.9 m. Both watch a creature that walks near, start no walk while one is close, and a sheep that is being shorn stands still. | A rabbit should be hard to reach and a sheep easy. |
 | A8 | A sheep carries up to 3 `material.wool`, taken with `gather` and a knife. A bare sheep is woolly again in four days. | The world's rules for resources that grow back already do this. |

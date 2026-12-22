@@ -23,7 +23,7 @@ SYMBIOS_ANIMAL_DAYS=10 go test -count=1 -v -timeout 40m -run TestAnimalsChangeNo
 
 ## What they cost
 
-- All eleven take 2.6 µs of a tick on average (`BenchmarkAnimals`), against a
+- All eleven take about 3 µs of a tick on average (`BenchmarkAnimals`), against a
   limit of 100 µs.
 - A whole idle tick takes about 19 µs, and took 16 µs before
   (`BenchmarkIdleTick`, no checkpoint, three alternating runs). With a
@@ -31,6 +31,26 @@ SYMBIOS_ANIMAL_DAYS=10 go test -count=1 -v -timeout 40m -run TestAnimalsChangeNo
 - Drawing them changes no view by more than 5% of its GPU time against
   [light and sky](../2026-12-23-plan7/look.md), and every view holds 120 frames
   a second (two page loads a side, alternating).
+
+## Review
+
+An independent review (Opus) ran the branch and broke its rules one at a time.
+It found no fault in determinism, cloning or restoring: 24 checkpoints taken
+during a chase all continued to the same hash. It did find ten things, all
+fixed:
+
+- World Lab could not record any run, because its contract still asked for
+  checkpoint 19.
+- A sheep kept the block under it from being dug and the bed under it from
+  being sown.
+- On a slope two animals could still stand in each other.
+- An animal stayed in shallow water, and one that lost its ground while it was
+  watching hung in the air for up to four seconds.
+- A rabbit at the end of its range stood still instead of doubling back.
+- Two descriptions and one declared dependency were wrong, and far animals made
+  the sun's shadows redraw.
+- Many rules had no test that would fail without them. Twenty deliberate
+  breakages of the rules now each fail at least one.
 
 ## Also changed in the viewer
 

@@ -197,16 +197,17 @@ cmp "$run_dir/chains.csv" docs/superpowers/evidence/2026-12-15-w6/chains.csv
 The committed index is this output for the trial of 22 December. Against the
 index of 19 December only the event ranges (`seqFirst`, `seqLast`) differ.
 
-Protocol 9.4.0, block format 3, checkpoint 19. Island seed 20261207, opening
+Protocol 9.5.0, block format 3, checkpoint 20. Island seed 20261207, opening
 block fingerprint `0a934a588af3a329`. The step is 100 ms. In order, the law versions and periods in ticks were
 weather 2/3000, rain 3/5, soil 6/3000, liquids 10/5, vegetation 5/3000,
-resources 1/1, workshop 1/1 and actions 9/1. All phases were zero. The
+resources 1/1, workshop 1/1, animals 1/1 and actions 10/1. All phases were zero. The
 recording used Go 1.27.4 on darwin/arm64 with `GOMAXPROCS=1`.
 
 On 23 December the trip was recorded and verified again on
-[plan 7](../2026-12-23-plan7/look.md)'s window and lantern models, and again
-with the [14 new recipes](../../../wiki/recipes.md). The events file is
-byte-identical. The bundle names the asset catalog, so it changed, and
+[plan 7](../2026-12-23-plan7/look.md)'s window and lantern models, again
+with the [14 new recipes](../../../wiki/recipes.md), and again with
+[sheep and rabbits](../2026-12-23-animals/record.md) on the island. The events
+file is byte-identical. The bundle names the asset catalog, so it changed, and
 with it the inputs, the run, the windows and the closing state below.
 
 | Identity | Value |
