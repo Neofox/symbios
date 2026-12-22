@@ -25,6 +25,9 @@ SYMBIOS_ANIMAL_DAYS=10 go test -count=1 -v -timeout 40m -run TestAnimalsChangeNo
 
 - All eleven take 2.6 µs of a tick on average (`BenchmarkAnimals`), against a
   limit of 100 µs.
+- A whole idle tick takes about 19 µs, and took 16 µs before
+  (`BenchmarkIdleTick`, no checkpoint, three alternating runs). With a
+  checkpoint every ten ticks there is no measurable difference.
 - Drawing them changes no view by more than 5% of its GPU time against
   [light and sky](../2026-12-23-plan7/look.md), and every view holds 120 frames
   a second (two page loads a side, alternating).
