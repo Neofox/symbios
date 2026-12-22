@@ -1,6 +1,6 @@
 # Plan 6 look check (Task 13)
 
-**Date:** 21 December 2026 · **Status:** waiting for Jérôme's answer · **Branch:** `block-world-6` at `297e422`
+**Date:** 21 December 2026 · **Status:** approved by Jérôme on 22 December 2026, with improvements allowed · **Branch:** `block-world-6` at `297e422`
 
 The captures were taken in the Ardia browser, not with `pnpm --filter @symbios/web run capture`. That script drives Chrome through Playwright, which the operator's browser rule does not allow. They show the installed island from the `day` replay (`http://127.0.0.1:5173/?stream=day…`) and the recorded home trip in the lab viewer. Each is 1600 px wide.
 
@@ -37,4 +37,6 @@ The captures were taken in the Ardia browser, not with `pnpm --filter @symbios/w
 
 ## Jérôme's answer
 
-(to be recorded)
+22 December 2026: "looks good, but if you have ways to improve it you can go for it"
+
+The look is approved. The improvements taken up are the ones proposed with the question: a lower cut while the creature lies down, a lighter cottage front, a floor that reads as boards, and a stepped altar. The boulders and the cottage's height stay as they are. The question did not ask him to confirm flora density again, so ADR 0015 simply stands.
