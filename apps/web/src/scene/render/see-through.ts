@@ -78,7 +78,11 @@ export class SeeThrough {
   #coverage = 1;
   /** The materials its meshes drew with before a cut or a fade. */
   #own: Map<Mesh, Material | Material[]> | undefined;
-  #ghosts: Material[] = [];
+  /**
+   * Its ghost copy of each material, for its own opacity. They are kept between fades: three.js drops a program
+   * with the last material that uses it, so a new copy would compile it again.
+   */
+  readonly #ghosts = new Map<Material, Material>();
 
   constructor(model: Object3D, assetId: string) {
     this.#model = model;
@@ -96,14 +100,8 @@ export class SeeThrough {
     const step = ((1 - GHOST_COVERAGE) * Math.max(0, dt)) / FADE_SECONDS;
     this.#coverage = this.#hides ? Math.max(GHOST_COVERAGE, this.#coverage - step) : Math.min(1, this.#coverage + step);
     if (this.#coverage === 1) return this.#restore();
-    if (this.#own === undefined) {
-      this.#draw((m) => {
-        const ghost = ghostCopy(m);
-        this.#ghosts.push(ghost);
-        return ghost;
-      });
-    }
-    for (const g of this.#ghosts) g.opacity = this.#coverage;
+    if (this.#own === undefined) this.#draw((m) => this.#ghost(m));
+    for (const g of this.#ghosts.values()) g.opacity = this.#coverage;
   }
 
   /** Whether a pick at `point` passes through: what the hole cuts, and a ghost. */
@@ -113,6 +111,14 @@ export class SeeThrough {
 
   dispose(): void {
     this.#restore();
+    for (const g of this.#ghosts.values()) g.dispose();
+    this.#ghosts.clear();
+  }
+
+  #ghost(m: Material): Material {
+    let ghost = this.#ghosts.get(m);
+    if (ghost === undefined) this.#ghosts.set(m, (ghost = ghostCopy(m)));
+    return ghost;
   }
 
   #draw(copy: (m: Material) => Material): void {
@@ -129,7 +135,5 @@ export class SeeThrough {
     if (this.#own === undefined) return;
     for (const [mesh, material] of this.#own) mesh.material = material;
     this.#own = undefined;
-    for (const g of this.#ghosts) g.dispose();
-    this.#ghosts = [];
   }
 }

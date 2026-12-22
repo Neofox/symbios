@@ -254,7 +254,7 @@ export class IslandScene {
     lap("manifest");
     // Block regions, meshed from the verified store as it arrives, two colour levels each.
     this.#terrain = new BlockTerrain(compileLooks(world.blocks.materials), voxelMaterial({ fx: false }));
-    this.static.add(this.#terrain.group);
+    this.static.add(this.#terrain.group, this.#terrain.programs);
     this.water = createWater();
     this.scene.add(this.water.sky, this.water.group);
     this.falls = createFalls();

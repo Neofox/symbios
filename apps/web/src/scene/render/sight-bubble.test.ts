@@ -21,7 +21,7 @@ import { EntityRegistry } from "./entities.ts";
 import { bubbleAt, BubbleControl, bubbleUniforms, drawnHit, enclosed, hiddenByHouse, inBubble, MIDDLE_METERS, NEAR_HEIGHT_METERS, orbitFeet, RADIUS_METERS, standing, viewFrom, writeBubble, type SightBubble, type Subject } from "./sight-bubble.ts";
 import { GHOST_COVERAGE, pointsCovered } from "./see-through.ts";
 import { voxelMaterial } from "./materials.ts";
-import { BlockTerrain } from "./terrain-lod.ts";
+import { BlockTerrain, SHADOW_LAYER } from "./terrain-lod.ts";
 
 const t = cottage();
 const { w: W, d: D } = COTTAGE;
@@ -706,6 +706,9 @@ describe("sight bubble", () => {
     const terrain = drawnTerrain();
     const meshes = terrain.group.children as Mesh[];
     expect(meshes.length).toBeGreaterThan(0);
+    // Without a bubble the terrain draws the shared material, with no discard to pay for.
+    expect([...new Set(meshes.map((m) => m.material))]).toEqual([base]);
+    terrain.bubble = bubbleAt(f.ground, standing(local(3, 1, 4)), viewFrom(follow(local(3, 1, 4), 0.45)));
     const material = meshes[0]!.material as Material;
     for (const m of meshes) {
       expect(m.material).toBe(material);
@@ -750,6 +753,57 @@ describe("sight bubble", () => {
     expect(plain.fragmentShader).not.toMatch(/bubbleWhole/);
     writeBubble(undefined, cam);
     expect(rows()[0]![3]).toBe(0);
+    terrain.bubble = undefined;
+    expect([...new Set(meshes.map((m) => m.material))]).toEqual([base]);
+    terrain.dispose();
+  });
+
+  it("draws every region by the state of the bubble, also those meshed while it is open", () => {
+    const base = voxelMaterial({ fx: false });
+    const terrain = drawnTerrain();
+    const drawnWith = () => [...new Set((terrain.group.children as Mesh[]).map((m) => m.material))];
+    const s = bubbleAt(f.ground, standing(local(3, 1, 4)), viewFrom(follow(local(3, 1, 4), 0.45)));
+    terrain.bubble = s;
+    const [cut] = drawnWith();
+    expect(cut).not.toBe(base);
+    // An edit meshes its regions anew.
+    const { pub } = editFixture(f, [{ pos: { x: 2, y: 4, z: 2 }, to: "stone" }]);
+    const before = [...terrain.group.children];
+    terrain.publish(pub);
+    terrain.process(Infinity);
+    expect(terrain.group.children.some((m) => !before.includes(m))).toBe(true);
+    expect(drawnWith()).toEqual([cut]);
+    // A replacement is built aside while the bubble shuts, then swapped in.
+    const other = fixture((set) => {
+      floor(set);
+      set(20, 4, 20, "stone");
+    }, []);
+    terrain.publish({ kind: "baseline", store: other.store, previous: undefined, changedChunks: [], changedBodies: [], changedCells: undefined, cellBodies: undefined, changedScenery: [] });
+    terrain.process(0);
+    expect(terrain.ready).toBe(false);
+    terrain.bubble = undefined;
+    expect(drawnWith()).toEqual([base]);
+    terrain.process(Infinity);
+    expect(terrain.ready).toBe(true);
+    expect(drawnWith()).toEqual([base]);
+    terrain.dispose();
+  });
+
+  it("keeps both of the terrain's programs compiled, whichever one it draws with", () => {
+    const base = voxelMaterial({ fx: false });
+    const terrain = drawnTerrain();
+    const keepers = terrain.programs.children as Mesh[];
+    const region = terrain.group.children[0] as Mesh;
+    terrain.bubble = bubbleAt(f.ground, standing(local(3, 1, 4)), viewFrom(follow(local(3, 1, 4), 0.45)));
+    expect(keepers.map((m) => m.material)).toEqual([base, region.material]);
+    for (const m of keepers) {
+      // Drawn in every frame and every shadow refresh, as the regions are, with the same vertex layout: the same programs.
+      expect([m.visible, m.frustumCulled, m.castShadow, m.receiveShadow]).toEqual([true, false, true, true]);
+      expect([m.layers.isEnabled(0), m.layers.isEnabled(SHADOW_LAYER)]).toEqual([true, true]);
+      expect(Object.entries(m.geometry.attributes).map(([name, a]) => [name, a.itemSize])).toEqual(Object.entries(region.geometry.attributes).map(([name, a]) => [name, a.itemSize]));
+      // It covers nothing.
+      expect([...m.geometry.index!.array]).toEqual([0, 0, 0]);
+    }
     terrain.dispose();
   });
 });
@@ -907,6 +961,29 @@ describe("sight bubble on entities", () => {
     expect(registry.pick(ray)).toBe(upright.id);
     registry.setBubble(undefined, 1);
     expect(registry.pick(ray)).toBe(loom.id);
+  });
+
+  it("fades with the same ghost materials each time, and lets go of them with the object", async () => {
+    const registry = await scene();
+    const o = registry.object(loom.id)!;
+    const front = bubble(local(3, 1, 3), 0, 0.2);
+    const disposed: string[] = [];
+    let ghosts: (Material | Material[])[] | undefined;
+    for (let fade = 0; fade < 3; fade++) {
+      registry.setBubble(front, 1);
+      expect(opacity(o)).toEqual([GHOST_COVERAGE]);
+      if (ghosts === undefined) {
+        ghosts = drawn(o);
+        for (const m of new Set(ghosts.flat())) m.addEventListener("dispose", () => disposed.push(m.name));
+      }
+      expect(drawn(o)).toEqual(ghosts);
+      drawn(o).forEach((m, i) => expect(m).toBe(ghosts![i]));
+      registry.setBubble(undefined, 1);
+      expect(opacity(o)).toEqual([1]);
+      expect(disposed).toEqual([]);
+    }
+    registry.sync(new WorldStore(), new PoseInterpolator(), 0, 0);
+    expect(disposed).toHaveLength(new Set(ghosts!.flat()).size);
   });
 
   it("finds the drawn body where the rig puts it, not over the feet", async () => {

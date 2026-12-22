@@ -16,9 +16,10 @@ import { bubbledMaterial, type SightBubble } from "./sight-bubble.ts";
  *
  * The source is the verified block world: block regions (BlockTerrain, blocks/mesher.ts).
  *
- * Both levels draw with the terrain's own copy of the voxel material, which the see-through
- * bubble cuts (sight-bubble.ts). The shadow pass draws the coarse mesh with three's depth material instead, so
- * a roof with a hole in it still shades the room below it.
+ * Both levels draw with the shared voxel material, and only while the see-through bubble is open with the
+ * terrain's own copy, which the bubble cuts (sight-bubble.ts): its discard costs time on every fragment. The
+ * shadow pass draws the coarse mesh with three's depth material instead, so a roof with a hole in it still
+ * shades the room below it.
  */
 
 export const SHADOW_LAYER = 1;
@@ -111,6 +112,24 @@ function blockGeometry(m: BlockMesh): BufferGeometry {
   return g;
 }
 
+/**
+ * An invisible triangle without area that draws with `material` in every frame, in the view and in the shadow
+ * pass. three.js compiles a program at its first draw, and again when the number of lights changes: so both the
+ * plain and the cutting material are ready whenever the bubble opens or closes.
+ */
+function keepCompiled(material: Material): Mesh {
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(new Float32Array(3), 3));
+  g.setAttribute("color", new BufferAttribute(new Float32Array(3), 3));
+  g.setIndex([0, 0, 0]);
+  const m = new Mesh(g, material);
+  m.name = `keep_${material.name}`;
+  m.frustumCulled = false;
+  m.castShadow = m.receiveShadow = true;
+  m.layers.enable(SHADOW_LAYER);
+  return m;
+}
+
 const now = (): number => (typeof performance === "undefined" ? Date.now() : performance.now());
 
 /**
@@ -129,8 +148,12 @@ const now = (): number => (typeof performance === "undefined" ? Date.now() : per
  */
 export class BlockTerrain {
   readonly group = new Group();
+  /** What keeps the terrain's programs compiled (`keepCompiled`): it goes in the scene beside `group`. */
+  readonly programs = new Group();
   readonly #regions: BlockRegions;
-  readonly #material: Material;
+  readonly #plain: Material;
+  readonly #cut: Material;
+  #bubble: SightBubble | undefined;
   readonly #shown = new Map<number, Region>();
   /** A replacement being built aside (region -> its geometry, or null when it has none). */
   #staged: Map<number, Region | null> | undefined;
@@ -145,11 +168,27 @@ export class BlockTerrain {
   constructor(looks: BlockLooks, material: Material, options?: BlockRegionsOptions) {
     this.group.name = "blocks";
     this.#regions = new BlockRegions(looks, options);
-    this.#material = bubbledMaterial(material);
+    this.#plain = material;
+    this.#cut = bubbledMaterial(material);
+    this.programs.name = "blocks_programs";
+    this.programs.add(keepCompiled(this.#plain), keepCompiled(this.#cut));
   }
 
-  /** The bubble the terrain is seen through, if any, for picks: the drawn hole follows the shared uniforms (`writeBubble`). */
-  bubble: SightBubble | undefined;
+  /** The bubble the terrain is seen through, if any. The drawn hole follows the shared uniforms (`writeBubble`). */
+  get bubble(): SightBubble | undefined {
+    return this.#bubble;
+  }
+
+  set bubble(s: SightBubble | undefined) {
+    const before = this.#material;
+    this.#bubble = s;
+    if (this.#material === before) return;
+    for (const r of [...this.#shown.values(), ...(this.#staged?.values() ?? [])]) if (r) r.fine.material = r.coarse.material = this.#material;
+  }
+
+  get #material(): Material {
+    return this.#bubble === undefined ? this.#plain : this.#cut;
+  }
 
   /** True once a store is published and every pending chunk is meshed, uploaded and drawn. */
   get ready(): boolean {
@@ -230,12 +269,14 @@ export class BlockTerrain {
     };
   }
 
-  /** Removes every region, disposes its buffers and the terrain's material, and drops the store. */
+  /** Removes every region, disposes its buffers and the terrain's own material, and drops the store. */
   dispose(): void {
     this.#dropStaged();
     this.#clear();
     this.#regions.clear();
-    this.#material.dispose();
+    for (const m of this.programs.children) (m as Mesh).geometry.dispose();
+    this.programs.clear();
+    this.#cut.dispose();
   }
 
   #dropStaged(): void {
