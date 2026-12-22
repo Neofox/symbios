@@ -210,7 +210,7 @@ Already yours: the design and its amendments (21 December), the first look
 and its improvements (22 December), the wish for more animations, and no
 cutaway.
 
-- [ ] **The look now:** the bed pose and the eleven new clips (section 3).
+- [x] **The look now:** the bed pose and the eleven new clips (section 3). Approved on 22 December: "no thats great!".
 - [ ] **The watchtower.** Its plateau cannot be reached on foot. Leave it as
       a job for ladders, or add steps? Steps change the island, so its
       gates would run again.

@@ -109,3 +109,7 @@ The new clips change the asset catalog, so the bundle and every hash that includ
 | ![](captures/final/climbing-tower-ladders.png) | Home trip, tick 38,997: climbing the tower's ladders. |
 | ![](captures/final/digging-eave-from-ladder.png) | Home trip, tick 40,905, with the clip held at the start of its loop: digging the eave from the ladder. The paw strikes the wall at chest height, while the tile is 2 to 2.5 m over its feet. |
 | ![](captures/final/sitting-on-stool.png) | Workshop trip, tick 71,321: sitting on the stool at the workbench. |
+
+## Jérôme's final answer
+
+22 December 2026, on the viewer at `4fc8762`, asked whether anything else should change before the merge: "no thats great!"

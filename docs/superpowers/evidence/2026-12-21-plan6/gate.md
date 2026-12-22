@@ -17,7 +17,7 @@ an idle machine. Neither is a pass.
 | 4 | [The home trip](#gate-4-the-home-trip) | Passed at `5f922d1`: `verify-home` exit 0. Again at the gate commit: PENDING-GATE |
 | 5 | [Re-runs on the new island](#gate-5-re-runs-on-the-new-island) | The five climates, the repeat, scarcity and the workshop trip passed. The full suite: PENDING-GATE |
 | 6 | [Repository checks](#gate-6-repository-checks) | PENDING-GATE |
-| 7 | [The look](#gate-7-the-look) | Approved on 22 December. The cutaway was then dropped. The animations wait for Jérôme: PENDING-GATE |
+| 7 | [The look](#gate-7-the-look) | **Passed.** Approved on 22 December, and again after the animations and without the cutaway |
 | 8 | [Performance on this machine](#gate-8-performance-on-this-machine) | PENDING-PERF. Reported, not blocking |
 
 ## What is being judged
@@ -181,10 +181,12 @@ in every region, at 6.4% to 19.5%.
   to just have to look for it where it is hidding". A house now hides the
   creature.
 - **The creature also got a bed pose and eleven new clips,** which he asked
-  for. He has not yet judged them.
+  for.
 - Captures of the final branch: `captures/final/` and `captures/animations/`
   ([look](look.md#final-captures-22-december-2026)).
-- Jérôme's answer on the final look: PENDING-GATE.
+- **The final look is approved.** Asked on 22 December, with `4fc8762` in the
+  viewer, whether anything else should change before the merge, Jérôme
+  answered: "no thats great!". This is not the approval to merge.
 
 ## Gate 8: performance on this machine
 
