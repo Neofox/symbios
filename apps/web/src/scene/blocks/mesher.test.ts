@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import {
   WET_BYTES,
@@ -333,6 +334,9 @@ function brushAt(slug: string, f: number, x: number, y: number, z: number): numb
   return toneId(tones[Number(rows[mod(y, rows.length)]![mod(u, rows[0]!.length)])]!);
 }
 
+/** What the floor material `slug`'s brush paints near on the top of a block at (x, z): the brush laid flat, its rows along z. */
+const boardAt = (slug: string, x: number, z: number): number => brushAt(slug, TOP, x, z, 0);
+
 // ---- looks ----
 
 describe("block looks", () => {
@@ -531,7 +535,9 @@ describe("building brushes and nine-grid edges (plan 6)", () => {
           const end = f <= 1 || x === 10 || x === 21 || (y <= 6 && (x === 16 || x === 19));
           const role = isSide(f) && end ? "corner" : y === 9 ? "top" : "field";
           if (level === "fine") count[role]++;
-          const want = role === "corner" ? corner : role === "top" ? top : level === "fine" ? brushAt(slug, f, x, y, z) : toneId(look.brush!.tones[0]!);
+          // A floor material's near top faces lay the brush flat, whatever the role.
+          const laid = look.floor && f === TOP && level === "fine";
+          const want = laid ? boardAt(slug, x, z) : role === "corner" ? corner : role === "top" ? top : level === "fine" ? brushAt(slug, f, x, y, z) : toneId(look.brush!.tones[0]!);
           expect(tones, `${slug} ${level} ${key} ${role}`).toEqual(new Set([want]));
         }
       expect(count.corner, slug).toBeGreaterThan(40);
@@ -572,6 +578,50 @@ describe("building brushes and nine-grid edges (plan 6)", () => {
     expect(count.eave).toBeGreaterThan(40);
     expect(count.ridge).toBeGreaterThan(30);
     expect(count.field).toBeGreaterThan(40);
+  });
+
+  /** The cottage and one of each ruin but the altar, standing on a stone floor. */
+  function village(): Dense {
+    const d = new Dense({ x: 64, y: 32, z: 32 }).box(0, 0, 0, 63, 2, 31, "stone");
+    for (const [t, x0] of [[cottage(), 4], [ruinWall(1), 16], [watchtower(1), 26], [ruinedArch(1), 40]] as const)
+      for (const c of t.cells) d.set(x0 + c.x, 3 + c.y, 4 + c.z, c.material);
+    return d;
+  }
+  /** The tone name of every top face of `d`'s buildings, near or far, as sorted `material x,y,z tone` lines. */
+  const topLines = (d: Dense, level: "fine" | "coarse", looks: BlockLooks = LOOKS): string[] =>
+    [...coverage(meshAll(d.store(), looks)[level], d.origin).tones].flatMap(([key, tones]) => {
+      const [f, x, y, z] = parseKey(key);
+      const m = d.get(x, y, z);
+      return f === TOP && CATEGORY[m] === "building" ? [`${SLUGS[m]} ${x},${y},${z} ${[...tones].map((t) => looks.tones[t]).join("+")}`] : [];
+    }).sort();
+  const digest = (lines: string[]): string => createHash("sha256").update(lines.join("\n")).digest("hex").slice(0, 16);
+
+  it("lays the plank floor in boards, near only", () => {
+    // A floor two brush periods each way across the chunk boundaries, with a wall on part of it.
+    const d = new Dense({ x: 32, y: 16, z: 32 }).box(0, 0, 0, 31, 2, 31, "stone").box(5, 3, 5, 24, 3, 24, "plank").box(5, 4, 5, 24, 6, 5, "wattle_wall");
+    const { fine, coarse } = meshAll(d.store());
+    const drawn = new Set<number>();
+    for (const [level, meshes] of [["fine", fine], ["coarse", coarse]] as const)
+      for (const [key, tones] of coverage(meshes, d.origin).tones) {
+        const [f, x, y, z] = parseKey(key);
+        if (f !== TOP || d.get(x, y, z) !== mat("plank")) continue;
+        // The boards run along z, with the wall brush's layers laid down as rows of z.
+        const want = level === "fine" ? boardAt("plank", x, z) : toneId(BLOCK_LOOKS.plank!.edges!.top!);
+        expect(tones, `${level} ${key}`).toEqual(new Set([want]));
+        if (level === "fine") drawn.add(want);
+      }
+    expect(drawn).toEqual(new Set(brushIds(mat("plank"))));
+  });
+
+  it("changes no top but the planks': the roof's and the ruins' are what they were", () => {
+    const d = village();
+    for (const level of ["fine", "coarse"] as const) {
+      const others = topLines(d, level).filter((l) => !l.startsWith("plank "));
+      expect(others.filter((l) => l.startsWith("clay_tile ")).length).toBeGreaterThan(50);
+      expect(others.filter((l) => /^(cut_stone|stone_wall|cobble) /.test(l)).length).toBeGreaterThan(50);
+      // Recorded from the mesher before the floor was laid in boards (1a04320).
+      expect(digest(others), level).toBe({ fine: "494a8e534cf4c091", coarse: "a465f71754a8341e" }[level]);
+    }
   });
 });
 

@@ -25,7 +25,8 @@ import type { BlockPublication } from "./sync.ts";
 // - Coplanar faces merge greedily (voxel/mesher.ts rules) only where tone, lip, AO and wetness allow.
 // - A brushed building material (looks.ts, plan 6) draws its world-anchored brush on every near face
 //   and its first tone far; an edge role (edgeRole: corner, top, eave, ridge) draws the edge's tone at
-//   both levels instead. Brushes and roles only choose the tone id in the face key's low ten bits, so
+//   both levels instead. A floor material's near top faces draw the brush laid flat, over its top edge.
+//   Brushes and roles only choose the tone id in the face key's low ten bits, so
 //   they merge like any other tone and every other bit keeps its meaning.
 // - Every drawn face of a wet cell (ChunkView.wet, plan 5, V4) is WET_SHADE of its dry colour. The
 //   face key's bit 28 carries the bit, so wet and dry faces never merge; tones are unchanged.
@@ -121,6 +122,8 @@ export interface BlockLooks {
   readonly brushAt: Int32Array;
   /** Brush tone ids, brushW per row, rows[0] first, material after material. */
   readonly brush: Uint16Array;
+  /** 1 for a material whose near top faces lay the brush flat (looks.ts `floor`), by material index. */
+  readonly floor: Uint8Array;
 }
 
 /**
@@ -165,6 +168,7 @@ export function compileLooks(
   const brushH = new Uint8Array(n);
   const brushAt = new Int32Array(n);
   const brush: number[] = [];
+  const floor = new Uint8Array(n);
   solid[n] = 1; // below the floor
   materials.forEach((m, i) => {
     if (m.category === "building") building[i] = 1;
@@ -188,11 +192,13 @@ export function compileLooks(
     farTop[i] = look.farTop === undefined ? 0 : tone(look.farTop);
     pattern[i] = look.top.length === 1 ? 0 : look.pattern === "rows" ? 2 : 1;
     seed[i] = look.patchSeed ?? 0;
+    if (look.floor && look.brush === undefined) throw new Error(`block looks: "${m.slug}" is a floor without a brush to lay`);
     if (look.brush === undefined && look.edges === undefined) return;
     if (m.category !== "building" || look.diamond !== undefined || look.lip !== undefined) {
       throw new Error(`block looks: "${m.slug}" has a brush or edges, which only a building material without a diamond or a lip may have`);
     }
     styled[i] = 1;
+    if (look.floor) floor[i] = 1;
     if (look.brush !== undefined) {
       const { tones: names, rows } = look.brush;
       const w = rows[0]?.length ?? 0;
@@ -215,7 +221,7 @@ export function compileLooks(
   });
   return {
     materials: materials.map((m) => m.slug), solid, fluid, tones, toneLinear: new Float32Array(linear), top, side, lip, diamond, farTop, pattern, seed,
-    building, roof, styled, edge, brushW, brushH, brushAt, brush: Uint16Array.from(brush),
+    building, roof, styled, edge, brushW, brushH, brushAt, brush: Uint16Array.from(brush), floor,
   };
 }
 
@@ -273,14 +279,16 @@ export function edgeRole(looks: BlockLooks, mats: Uint16Array, p: number, face: 
 /**
  * Near and far tone ids of face `face` of the brushed or edged block at padded index `p` of padMat, world
  * block (bx, by, bz), packed as near | far << 16: its edge role's tone at both levels, else its brush
- * near and its plain tones far.
+ * near and its plain tones far. A floor material's top face draws the brush near whatever its role, with
+ * the rows along z, since every top face of a floor is on one layer and has nothing built above it.
  */
 function styledTones(looks: BlockLooks, p: number, face: number, bx: number, by: number, bz: number): number {
   const m = padMat[p]!;
   const role = roleOf(looks, padMat, p, face);
-  if (role !== FIELD) return looks.edge[m * 4 + role]! * 0x10001;
-  const far = face === TOP ? topTone(looks, m, bx, bz, true) : bandTone(looks, m, by);
-  return sideTone(looks, m, bx, by, bz, FACE_AXIS[face]!) | (far << 16);
+  const laid = face === TOP && looks.floor[m] !== 0;
+  if (role !== FIELD && !laid) return looks.edge[m * 4 + role]! * 0x10001;
+  const far = role !== FIELD ? looks.edge[m * 4 + role]! : face === TOP ? topTone(looks, m, bx, bz, true) : bandTone(looks, m, by);
+  return sideTone(looks, m, bx, laid ? bz : by, bz, FACE_AXIS[face]!) | (far << 16);
 }
 
 /** edgeRole as an index into EDGE_ROLES, FIELD for none. */

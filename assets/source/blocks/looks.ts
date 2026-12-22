@@ -23,6 +23,9 @@
  *   so wall ends and the jambs of openings) and the top (no building block above); on roofs the eave
  *   (air directly below) and the ridge (no roof block one layer up beside it). An edge outranks the brush;
  *   corner outranks top and eave outranks ridge;
+ * - a floor material (plank) lays its brush flat on near top faces, rows along z (rows[bz mod h][bx mod w])
+ *   and over the top edge: a floor is one layer with nothing built above it, so by its layer or its edge
+ *   it would be one flat colour;
  * - the brush is near-level detail, like the diamond: the far level draws the brush's first tone, the
  *   material's `top` and `side`, and the edges at both levels;
  * - every tone is a ramp tone of the study (study_<ramp>_<n>, assets/source/blocks/study-ramps.json),
@@ -69,6 +72,8 @@ export interface BlockLookSource {
   readonly brush?: BlockBrush;
   /** Edge tones of a building material, at both levels. */
   readonly edges?: BlockEdges;
+  /** Near top faces lay the brush flat, rows along z, instead of drawing the top edge. */
+  readonly floor?: true;
 }
 
 /** Block layers per side band. */
@@ -140,15 +145,18 @@ const LOG = brushed(
   ["study_wood_7", POST],
 );
 
-/** Cottage floor and gables: vertical boards two blocks wide, each with one butt joint at its own height. */
-const PLANK = brushed(
+/**
+ * Cottage floor and gables: boards two blocks wide, each with one butt joint at its own height; vertical on
+ * walls and laid along z on the floor.
+ */
+const PLANK: BlockLookSource = { ...brushed(
   {
     tones: ["study_wood_1", "study_wood_2", "study_wood_3"], // #a59465, #958455, #86764a joint
     rows: ["00110011", "22110011", "00110022", "00110011", "00220011", "00110011", "00112211"],
   },
   { corner: POST, top: "study_wood_2" },
   ["study_wood_1", POST],
-);
+), floor: true };
 
 /** Cottage plinth and ruin rubble: grey cobbles with blue-grey ones set two blocks long. */
 const COBBLE = brushed(
