@@ -2,7 +2,7 @@
 
 <p class="lede">The creature is not alone. A flock of five sheep grazes on the meadow west of its cottage, and six rabbits live by the terraces and beyond the pond. They follow the sun, notice the creature, and mind their own business.</p>
 
-<figure><img src="../superpowers/evidence/2026-12-23-animals/flock.png" alt="Sheep with dark faces graze on a stepped green meadow between trees." loading="lazy" /><figcaption>The flock on the west meadow, a few minutes' walk from the cottage door.</figcaption></figure>
+<figure><img src="../superpowers/evidence/2026-12-23-animals/flock.jpg" alt="Sheep with dark faces graze on a stepped green meadow between trees." loading="lazy" /><figcaption>The flock on the west meadow, a few minutes' walk from the cottage door.</figcaption></figure>
 
 ## Two clocks
 
@@ -22,7 +22,7 @@ Awake, an animal grazes for a while, then walks to another place near its home, 
 
 An animal never stands in the creature's way: the creature can walk through it. Only a new block cannot be put where an animal stands.
 
-<figure><img src="../superpowers/evidence/2026-12-23-animals/rabbit.png" alt="A brown rabbit with long ears sits in the grass." loading="lazy" /><figcaption>A rabbit at rest.</figcaption></figure>
+<figure><img src="../superpowers/evidence/2026-12-23-animals/rabbit.jpg" alt="A brown rabbit with long ears sits beside pink flowers near the pond." loading="lazy" /><figcaption>A rabbit at rest by the pond, with the last snow of a cold spring night.</figcaption></figure>
 
 ## Wool
 

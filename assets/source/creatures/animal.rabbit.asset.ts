@@ -35,6 +35,8 @@ function build(ctx: BuildContext): BuildResult {
       body.part("body", {
         at: [0, 2, 0],
         children: [
+          // The viewer darkens the ground under this, less so in a leap.
+          { name: "sole_l", at: [0, -2, -1] },
           tail.part("tail", { at: [0, 1, -4] }),
           head.part("head", {
             at: [0, 2, 2],

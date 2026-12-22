@@ -594,7 +594,7 @@ export class IslandScene {
         creature.reachWater(pose, this.ground, target, d.store.epoch, live, body);
       }
     }
-    this.#contacts?.trackFeet(creatures);
+    this.#contacts?.trackFeet(this.#movers);
     this.fireflies?.update(effectsDt, l.night, this.renderer.domElement.height);
     this.rig.update(dt);
     if (lab) this.#labTime += effectsDt * 1000;

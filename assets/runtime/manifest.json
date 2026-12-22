@@ -13,7 +13,7 @@
       },
       "runtime": {
         "path": "assets/runtime/creatures/animal.rabbit.glb",
-        "sizeBytes": 48708,
+        "sizeBytes": 48764,
         "triangles": 408
       },
       "dimensionsVoxels": {
@@ -88,7 +88,7 @@
       },
       "runtime": {
         "path": "assets/runtime/creatures/animal.sheep.glb",
-        "sizeBytes": 70092,
+        "sizeBytes": 70200,
         "triangles": 1016
       },
       "dimensionsVoxels": {

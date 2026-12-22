@@ -43,6 +43,9 @@ function build(ctx: BuildContext): BuildResult {
   const at = (x: number, z: number): V3 => [x, 0, z];
   return {
     parts: [
+      // The viewer darkens the ground under these, before and behind.
+      { name: "sole_l", at: [0.5, 0, 3.5] },
+      { name: "sole_r", at: [0.5, 0, -4] },
       body.part("body", {
         at: [0, 6, 0],
         children: [
