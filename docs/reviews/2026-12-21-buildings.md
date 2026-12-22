@@ -59,6 +59,11 @@ v3. Checkpoint 19 and block format 3 are unchanged.
 - The workshop viewer check (`check-workshop.ts`) was not run again,
   because it starts its own Chrome. The workshop film and stills are from
   19 December and show the old creature movements.
+- **No picture shows the second bubble and the new clips together.** They
+  were built side by side. The clip pictures show the first bubble, with
+  its dotted edge and a cut bed. The second bubble's pictures show the old
+  sleeping pose, on the floor. The final captures must be taken after the
+  merge of the two, `03d5b9c`.
 - `tired` appears in no recording. Its picture was made by setting the
   energy by hand.
 - One question stays open: the home trip's shrubs held 3 reeds each when
@@ -169,8 +174,9 @@ to you as a question. Each has its cost if it is wrong.
 
 10. **The trim round the cottage's openings is a cool grey.** It is the only
     light study colour the pattern tests allow.
-11. **The bed's blanket is not blue.** The copied colours hold no close
-    blue. The nearest is clearly off the reference.
+11. **The bed's blanket is a different blue from the study's.** The copied
+    colours hold no close match, so it uses the strongest blue of the stone
+    colours.
 12. **The door is always drawn closed.** The creature walks through it.
 13. **The roof's direction** follows from reading the study's roof pattern
     as whole courses of three rows.

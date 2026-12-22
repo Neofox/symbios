@@ -124,7 +124,7 @@ These fail the plan even if it works:
    - `verify-island` on the five gate climates and the repeat;
    - the workshop trip, re-scouted if its route crosses a changed cell, then `verify-workshop`;
    - the W5 scarcity trip, since there is more stone to salvage;
-   - finally the full W7 suite (176 runs).
+   - finally the full W7 suite (177 runs, with the home trip).
    - Only zero exits count. A failed criterion is reported, not loosened.
 6. **`make test`, `make smoke`, `make race`,** and `make db-test` against local Postgres.
 7. **Look gate:** Jérôme approves captures and a viewer session of the island, home and cottage bookmarks by day, including the inside of the cottage and the watchtower ruin.
@@ -170,7 +170,7 @@ The code contradicts five lines above. These are my calls unless Jérôme overri
   A non-blocking object may overlap a creature's body; every other obstacle check is unchanged. Digging a ladder's mount block is refused (`would_unsupport`), so a checkpoint can never hold an unsupported ladder.
 - **Objects without recipes.** The W6 catalog audit calls the door, bed, table and lantern dead ends. It now counts an opening placed object as a source through `pick_up`, and the door keeps no recipe.
 - **Scarcity.** W5's scarcity trip runs on a synthetic plot, so it cannot measure the ruins' extra stone. It is still re-run, because the bundle changed. Separately, an island stone census reports the stone the creature can obtain before and after, by distance from home. That is a report, not a criterion.
-- **Suite size.** The home trip joins the full W7 suite as one row, so the suite has 177 runs. The `_close-w4` evidence overlay becomes historical: it runs from checkout `49da723`, because a re-scouted workshop trip moves its end tick.
+- **Suite size.** The home trip joins the full W7 suite as one row, so the suite has 177 runs. The `_close-w4` evidence overlay becomes historical: it compares the W7 report with a suite of 176 runs, and the home trip is the 177th. It runs from checkout `49da723`. *(Corrected 22 December: this line first blamed a moved end tick, but the workshop trip was not re-scouted and its end tick did not move.)*
 - **Further calls:**
   - **Entity IDs:**
     - The opening objects take `ent_000032` upward, in a fixed order, so the first placement is still `ent_000002`.

@@ -75,3 +75,7 @@ and the creature mind waits.
 Later on 21 December Jérôme closed W4 with its gate narrowed to the
 installed island. The full profile drops the three basin runs and now
 has 176 trajectories. The basins forest stays a standalone experiment.
+
+*Added 22 December 2026:* block world plan 6 adds its home trip to the full
+profile, which now has 177 trajectories
+([ADR 0025](0025-buildings-ladders-pick-up.md)).

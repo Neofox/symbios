@@ -167,7 +167,9 @@ PENDING-GATE.
   see-through bubble instead of the level slice, and a second version after
   he found the first "not working very well". The creature also got a bed
   pose and eleven new clips, which he asked for.
-- He has not yet judged the second bubble or the clips.
+- He has not yet judged the second bubble or the clips. No capture shows
+  them together: `captures/animations/` was taken with the first bubble,
+  and `captures/look-4/` with the old sleeping pose.
 - Captures of the final branch, in `captures/final/`: PENDING-GATE.
 - Jérôme's answer on the final look: PENDING-GATE.
 
