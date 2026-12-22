@@ -163,12 +163,12 @@ describe("a creature that stops", () => {
     expect(behind.stand(20)).toBeCloseTo(-WIDE, 6);
   });
 
-  it("swings once for one that goes out and then turns along the wall, whichever way", () => {
-    for (const rotation of TURNS) for (const x of [-3, 3]) {
-      const { frames, stand } = pass(turned(rotation), [[0.25, 3], [0.25, -1.6], [x, -1.6]]);
+  it("swings once for one that goes out, veers off and crosses back before it", () => {
+    for (const rotation of TURNS) for (const [x, z] of [[-0.5, -1.75], [0.5, -1.75], [-0.75, -1.6], [0.75, -1.6]] as const) {
+      const { frames, stand } = pass(turned(rotation), [[0.25, 3], [0.25, -0.9], [x, z], [-Math.sign(x) * 3, z]], { speed: 1.4 });
       const swings = frames.map((f) => Math.abs(f.turn)).filter((t, i, all) => i > 0 && t !== all[i - 1])
         .map((t, i, all) => Math.sign(t - (all[i - 1] ?? 0))).filter((s, i, all) => s !== all[i - 1]);
-      expect(swings.length, `${rotation} ${x}: ${swings}`).toBeLessThanOrEqual(2);
+      expect(swings.length, `${rotation} ${x} ${z}: ${swings}`).toBeLessThanOrEqual(2);
       expect(stand(3)).toBe(0);
     }
   });
