@@ -204,6 +204,10 @@ saves are refused, and there is no migration.
   three wide, the cells in front of the doorway open only when the creature
   walked in, not right after a seek or a page load. A hut one block deep
   never opens. No bed fits in either.
+- **Digging the roof open closes the bubble.** If the creature removes the
+  roof block right over its head, or in a hut of at most 3 × 3 a wall block
+  beside it, the hole closes until the block is back or the creature moves
+  under cover. The `C` key still opens it.
 - **The ruins' extra stone is counted, not tested.** A census finds about
   2.8% more exposed stone blocks and rock yields on the island, and 32
   more blocks within 16 m of the door, all in the cottage's own base. The
