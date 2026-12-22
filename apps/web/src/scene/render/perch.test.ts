@@ -143,7 +143,11 @@ describe("on a ladder", () => {
     expect(ids.size).toBe(1);
     expect(perchFor({ ...pose, y: at.y + 0.01 }, false, s)).toBeUndefined();
     expect(perchFor({ ...pose, y: at.y + 1.5 }, false, s)).toBeUndefined();
-    expect(perchFor({ ...pose, visualSpeed: 0.8 }, false, s)).toBeUndefined();
+    // Crossing the cell on an upper floor, it walks; between two steps in the cell's middle it climbs, however
+    // fast it came to the ladder.
+    expect(perchFor({ ...pose, y: at.y + 0.5, visualSpeed: 0.8 }, false, s)).toBeUndefined();
+    expect(perchFor({ ...pose, x: at.x + 0.2, visualSpeed: 0.8 }, false, s)).toBeUndefined();
+    expect(perchFor({ ...pose, visualSpeed: 0.8 }, false, s)?.kind).toBe("ladder");
     expect(perchFor({ ...pose, x: at.x + 0.5 }, false, s)).toBeUndefined();
   });
 

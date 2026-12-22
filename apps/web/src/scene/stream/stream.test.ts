@@ -276,3 +276,35 @@ it("replaces a paused lab pose immediately on attachment to an already running d
   expect(pose.visuals.size).toBe(1);
   expect(pose.renderTime).toBe(100);
 });
+
+it("holds a paused pose still: a seek leaves no walking speed behind", () => {
+  const first = streamFixtures["island-walk"]!.find(m => m.type === "snapshot")!.snapshot;
+  const pose = new PoseInterpolator();
+  pose.onSnapshot(first, 0);
+  pose.update(0, FRAME);
+  const later = structuredClone(first);
+  later.tick += 100;
+  later.simMillis += 10_000;
+  later.entities.find(e => e.id === CREATURE)!.transform.position.x += 3;
+  pose.onSnapshot(later, 50);
+  for (let i = 1; i < 10; i++) pose.update(50 + i * FRAME, FRAME);
+  expect(pose.visuals.get(CREATURE)!.visualSpeed).toBeGreaterThan(1);
+  // Paused, the lab draws with no time passing.
+  pose.update(300, 0);
+  const at = pose.visuals.get(CREATURE)!;
+  expect(at.x).toBe(later.entities.find(e => e.id === CREATURE)!.transform.position.x);
+  expect(at.visualSpeed).toBe(0);
+});
+
+it("tells a seek from the snapshots of a lab that plays", () => {
+  const first = streamFixtures["island-walk"]!.find(m => m.type === "snapshot")!.snapshot;
+  const pose = new PoseInterpolator();
+  pose.onSnapshot(first, 0);
+  const at = first.simMillis;
+  // A playing lab answers each request with a snapshot, a tick or a few after the last one.
+  for (const later of [0, 100, 400]) expect(pose.jumpsTo(at + later), String(later)).toBe(false);
+  // Held on a tick for a while, the next tick still follows it.
+  pose.update(30_000, FRAME);
+  expect(pose.jumpsTo(at + 100)).toBe(false);
+  for (const elsewhere of [-100, 10_000]) expect(pose.jumpsTo(at + elsewhere), String(elsewhere)).toBe(true);
+});

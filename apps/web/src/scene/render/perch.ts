@@ -1,6 +1,6 @@
 import type { BlockVolumeSpec, Construction, Entity, ObjectRule, Vec3 } from "@symbios/contracts";
 import { type VisualPose, wrapAngle } from "../stream/interpolation.ts";
-import { liesDown } from "./creature.ts";
+import { liesDown, onStep } from "./creature.ts";
 
 /**
  * Where a creature's model is drawn when that is not its own position: in a bed, on a seat or against a
@@ -142,7 +142,6 @@ export function ladderAt(feet: Vec3, { entities, objects, volume }: Pick<Surroun
 
 /** On the rungs of the ladder it is in: off the floor, and not walking through the cell. */
 function ladderPerch(pose: Vec3 & Pick<VisualPose, "visualSpeed">, around: Surroundings): Perch | undefined {
-  if (pose.visualSpeed > 0.12) return undefined;
   const ladder = ladderAt(pose, around);
   if (ladder === undefined) return undefined;
   const floor = around.support?.(pose.x, pose.y, pose.z);
@@ -150,7 +149,11 @@ function ladderPerch(pose: Vec3 & Pick<VisualPose, "visualSpeed">, around: Surro
   const { volume } = around;
   const c = ladder.construction!;
   const at = objectStance(c, volume);
-  const rung = (pose.y - volume.origin.y) / volume.blockMeters;
+  const height = (pose.y - volume.origin.y) / volume.blockMeters;
+  const rung = height - Math.floor(height);
+  // Its speed falls only over some frames. A walk crosses the cell on a whole step, and a climb runs up its middle.
+  const climbing = !onStep(rung) && Math.hypot(pose.x - at.x, pose.z - at.z) < 0.03;
+  if (pose.visualSpeed > 0.12 && !climbing) return undefined;
   // The rungs hang on the object's −Z side.
-  return { kind: "ladder", id: `ladder ${c.anchor.x} ${c.anchor.z} ${c.rotation}`, ...from(at, 0, LADDER_OUT), y: pose.y, yaw: wrapAngle(at.yaw + Math.PI), rung: rung - Math.floor(rung) };
+  return { kind: "ladder", id: `ladder ${c.anchor.x} ${c.anchor.z} ${c.rotation}`, ...from(at, 0, LADDER_OUT), y: pose.y, yaw: wrapAngle(at.yaw + Math.PI), rung };
 }

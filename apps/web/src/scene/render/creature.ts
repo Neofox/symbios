@@ -22,7 +22,7 @@ export type ClipName = "idle" | "walk" | "run" | "gather" | "eat" | "drink" | "s
 export interface Around {
   /** What the creature lies, sits or hangs on. */
   perch?: Perch["kind"] | undefined;
-  /** Moving up or down a ladder now. */
+  /** Between two steps of a ladder, or moving up or down it. */
   climbing?: boolean;
   /** The block it digs stands above its feet. */
   ahead?: boolean;
@@ -37,6 +37,11 @@ export interface Around {
  */
 export function liesDown(asleep: boolean | undefined, activity: Activity | undefined): boolean {
   return asleep === true || (activity?.kind === "sleep" && activity.phase === "perform");
+}
+
+/** Whether a height, as a part of a block, is a whole step of a ladder: the first pose of the climb, where its paws and boots hold. */
+export function onStep(rung: number): boolean {
+  return Math.min(rung, 1 - rung) <= 0.04;
 }
 
 /** Clip for an activity, before checking which clips the asset actually has. */
@@ -240,7 +245,8 @@ export class CreatureController {
     if (dt > 0) this.#rise += ((seen ? (pose.y - seen.y) / dt : 0) - this.#rise) * Math.min(1, dt * 10);
     const want = clipForActivity(pose.activity, pose.visualSpeed, asleep, {
       perch: perch?.kind,
-      climbing: Math.abs(this.#rise) > CLIMB_SPEED,
+      // The climb's walk ends on a whole step. Held between two, as in a paused replay, it keeps the climb's pose there.
+      climbing: Math.abs(this.#rise) > CLIMB_SPEED || (perch?.rung !== undefined && !onStep(perch.rung)),
       ahead: targetRise > AHEAD,
       waking: this.#waking > 0,
       tired: energy < TIRED,

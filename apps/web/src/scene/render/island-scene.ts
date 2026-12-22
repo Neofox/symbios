@@ -342,8 +342,8 @@ export class IslandScene {
     this.#detachStream = driver.addListener({
       hello: () => this.interp.onHello(),
       snapshot: (s, w) => {
+        if (this.interp.jumpsTo(s.simMillis)) this.entities.settle();
         this.interp.onSnapshot(s, w);
-        this.entities.settle();
         this.#shadows.invalidate();
       },
       delta: (d, w) => this.interp.onDelta(d, w),

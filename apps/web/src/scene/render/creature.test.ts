@@ -178,7 +178,10 @@ describe("CreatureController", () => {
     expect(b[0]).toBeCloseTo(a[1]!, 1);
     expect(c[0]).toBeCloseTo(a[0]!, 1);
     expect(down[0]).toBeCloseTo(b[0]!, 1);
-    for (let i = 0; i < 60; i++) paws(8.25);
+    // Held between two steps, it keeps that pose; on a whole step it clings.
+    for (let i = 0; i < 60; i++) expect(paws(8.25)[0]).toBeCloseTo(b[0]!, 5);
+    expect(r.c.current).toBe("climb");
+    for (let i = 0; i < 60; i++) paws(8.5);
     expect(r.c.current).toBe("cling");
   });
 

@@ -184,7 +184,8 @@ describe("authoritative workshop models", () => {
     await lib.get(actor.assetId);
     const root = draw(actor);
     expect(root.position.y).toBe(pose.y);
-    expect(registry.creature(actor.id)!.current).toBe("cling");
+    // Between two steps.
+    expect(registry.creature(actor.id)!.current).toBe("climb");
     // Off the rungs again, the floor holds it.
     interp.visuals.set(actor.id, { ...pose, x: at.x + 1 });
     expect(draw(actor).position.y).toBe(at.y);

@@ -66,6 +66,9 @@ export const defaultInterpolatorOptions: InterpolatorOptions = {
   maxSamplesPerEntity: 48,
 };
 
+/** A snapshot this far after the newest sample shows another moment. */
+const SEEK_MILLIS = 2000;
+
 const TAU = Math.PI * 2;
 
 export function wrapAngle(a: number): number {
@@ -218,6 +221,12 @@ export class PoseInterpolator {
     this.#replace(s.simMillis, s.entities, wallMillis);
   }
 
+  /** Whether a snapshot at `simMillis` is a seek or follows a long gap, and is not the next moment of what came before. */
+  jumpsTo(simMillis: number): boolean {
+    const last = this.#newestSampleTime();
+    return simMillis < last || simMillis > last + SEEK_MILLIS;
+  }
+
   /** A comparison driver can already hold a snapshot. Never blend two timelines. */
   switchLab(simMillis: number, entities: Iterable<Entity>, wallMillis: number): void {
     this.visuals.clear();
@@ -333,7 +342,8 @@ export class PoseInterpolator {
       const moved = Math.hypot(v.x - px, v.z - pz);
       const inst = dt > 0 ? moved / dt : 0;
       // Smooth measured speed so gait selection does not flicker.
-      v.visualSpeed += (inst - v.visualSpeed) * Math.min(1, dt * 10);
+      // With no time passing (a paused lab) the pose is held, and a held pose never walks.
+      v.visualSpeed = dt > 0 ? v.visualSpeed + (inst - v.visualSpeed) * Math.min(1, dt * 10) : 0;
       // Face the direction of a catch-up move; otherwise follow the authoritative yaw.
       const desiredYaw = v.catchingUp && moved > 1e-4 ? Math.atan2(v.x - px, v.z - pz) : target.yaw;
       const dyaw = wrapAngle(desiredYaw - v.yaw);
