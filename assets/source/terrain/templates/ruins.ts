@@ -7,7 +7,7 @@
 // - the building grammar: wall panels broken by corner posts, with horizontal stone bands (courses)
 //   repeating every few blocks;
 // - few materials, one role each: stone_wall is the dominant mass, cut_stone the dressing (footing,
-//   corner posts, courses, lintels, the arch ring, the altar's table), cobble the small accent (rubble
+//   corner posts, courses, lintels, the arch ring, the whole altar), cobble the small accent (rubble
 //   and fallen blocks);
 // - the seed shapes only the silhouette and the rubble; materials follow the structure, with no
 //   per-cell noise.
@@ -169,18 +169,18 @@ export function ruinedArch(seed: number): BlockTemplate {
 }
 
 /**
- * A table dolmen: two stone-wall uprights at the ends under a cut-stone capstone over the whole footprint,
- * leaving a two-block gap under the table. Often a corner of the capstone has broken away.
+ * A stepped altar: a cut-stone base over the whole footprint under a raised slab two blocks wide, centred
+ * between a one-block step at each end. Often a corner of the base has broken away.
  */
 export function stoneAltar(seed: number): BlockTemplate {
   const r = stream(seed, 5301);
   const { w, d } = STONE_ALTAR;
   const t = draft(STONE_ALTAR);
   for (let z = 0; z < d; z++) {
-    for (const x of [0, w - 1]) t.set(x, 0, z, "stone_wall");
-    for (let x = 0; x < w; x++) t.set(x, 1, z, "cut_stone");
+    for (let x = 0; x < w; x++) t.set(x, 0, z, "cut_stone");
+    for (let x = 1; x < w - 1; x++) t.set(x, 1, z, "cut_stone");
   }
   const chip = Math.floor(r() * 6); // 0–3 a corner, 4–5 whole
-  if (chip < 4) t.set(chip & 1 ? w - 1 : 0, 1, chip >> 1, undefined);
+  if (chip < 4) t.set(chip & 1 ? w - 1 : 0, 0, chip >> 1, undefined);
   return finish("stone_altar", t);
 }

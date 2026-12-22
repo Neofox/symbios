@@ -206,6 +206,30 @@ describe("block templates", () => {
     }
   });
 
+  it("steps the altar: a cut-stone base with a narrower slab centred on it, and at most one base corner gone", () => {
+    const chipped = new Set<string>();
+    for (const seed of SEEDS) {
+      const t = stoneAltar(seed);
+      const s = new Solid(t);
+      const { w, d } = t.size;
+      for (const c of t.cells) expect(c.material, `seed ${seed}`).toBe("cut_stone");
+      const gone: string[] = [];
+      for (let z = 0; z < d; z++)
+        for (let x = 0; x < w; x++) {
+          const end = x === 0 || x === w - 1;
+          expect(s.solid(x, 1, z), `seed ${seed} slab ${x},${z}`).toBe(!end);
+          if (!s.solid(x, 0, z)) {
+            expect(end, `seed ${seed} base ${x},${z}`).toBe(true);
+            gone.push(`${x},${z}`);
+          }
+        }
+      expect(gone.length, `seed ${seed}`).toBeLessThanOrEqual(1);
+      chipped.add(gone[0] ?? "whole");
+    }
+    // Over the seeds, every corner breaks away at some altar, and some altars are whole.
+    expect(chipped.size).toBe(5);
+  });
+
   it("makes boulders at least two blocks tall", () => {
     for (const seed of SEEDS) {
       const t = boulder(seed);

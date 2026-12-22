@@ -14,7 +14,7 @@ const { world, ground } = islandBlocks();
 
 describe("W4 woodland", () => {
   it("preserves the IDs, assets, rotations and positions of every prop", () => {
-    // JSON.stringify of the complete props array in the plan 6 export (066625d21cbeeda4): the W2.2
+    // JSON.stringify of the complete props array in the plan 6 export (0a934a588af3a329): the W2.2
     // export's, less the 40 ruins and big rocks stamped as blocks, whose ids are retired.
     expect(createHash("sha256").update(JSON.stringify(world.props)).digest("hex"))
       .toBe("c5c17865f500c6dfb48ae159eaa8ec5aade79cc675b9cdc422732aec24e3ac0d");

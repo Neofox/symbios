@@ -1,4 +1,4 @@
-# The home trip · 21 December 2026
+# The home trip · 21 December 2026, re-recorded 22 December
 
 **All eight milestones pass, in order, and the cottage closes as it
 opened.** This is gate 4 of block world plan 6. One scripted creature
@@ -93,17 +93,22 @@ cold, and must fail with a judgment that names its milestone
 
 ## Identities
 
+The trip was recorded again on 22 December 2026, after the altar in the
+stone circle became a stepped one (Task 13b). The survey writes the same 92
+commands and the ordered events are the same. The bundle changed, and with
+it the trial input, the run digests and the state hashes.
+
 | | |
 | - | - |
 | Protocol, checkpoint format | 9.4.0, 19 |
-| Bundle | `cdd4286979b36b582e9c714192dfb19005b82e47ee10dc155c7e01e4306756c2` |
+| Bundle | `f57e1a1d05beaf07f522a1f4226d351e9af02f999cc96458ca3f7bd203dcf4c9` |
 | Frozen commands (SHA-256) | `441a4d543f8e5473b61263af41f56ced120e4c1591d942846a7448ae04ad70d6` |
-| Trial input | `06a61eb0cacecda8ec964ad6c144bf136ac2b7a6dd3c7e7b323ae336fe0b4c87` |
-| Native run digest | `76a5fb7d505b28d1b62e58be85a9ff44e801463c52747fdefd5169625df1b7e5` |
-| Closing cursor, state hash | 540, `ce35caf62ef7bbc805fd36ba987a96440e22741125e7a845ba43acb63f6c2e59` |
+| Trial input | `e7ca4a8f6ced64f577ec81688d7f667e52b4412ef7dad72cdda46a3633dcd058` |
+| Native run digest | `70f6e18ebf17d55acb1fdfb1d234c896010bdd3666c13eb8260995827fdc6eac` |
+| Closing cursor, state hash | 540, `013813150c6fcbcf85e71002879f507e0ac66ad26c1a4e20ddd0dd53593665d3` |
 | Ordered events | `5d8057f3a50f5b5c1729764c90f5c6c02cc2335f5ff7473b8dd8708394b93023` |
 | Checkpoints (ticks) | 0, 168 (asleep), 38,689, 38,881, 38,992 (mid-climb past y 48), 39,099, 39,206, 39,251, 40,567 (table lifted), 40,808, 40,888, 40,987 |
-| W7 run digest (`record -family workshop -case home`) | `fe87a3b4771e203b651d1d30076ede1aac672335ae21c62c833d58bf42ce103a` |
+| W7 run digest (`record -family workshop -case home`) | `541ba312d6a29c9a85ac9e3527b83aecde61b95ea00bef04a9e478b3c26738e0` |
 
 The trial input also binds the case, so `verify-workshop` refuses this
 home trial (`workshop checkpoint identity mismatch`, exit 1).
@@ -130,7 +135,7 @@ go test -count=1 -run 'TestHome|TestW7' ./cmd/worldlab
 ```
 
 `verify-home` printed `verified 8 home milestones from spawn, 11 windows,
-cursor=540 hash=ce35caf6…2e59`, and the replay printed `Verified cold and
+cursor=540 hash=01381315…65d3`, and the replay printed `Verified cold and
 checkpoint replay`. In the full suite the trip is row 177, `workshop/home`
 in directory `home`, run for 40,987 ticks and checked by `verify-home`.
 
