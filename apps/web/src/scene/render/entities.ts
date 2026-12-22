@@ -1,5 +1,5 @@
 import type { BlockVolumeSpec, Entity, GrowthStage, LabPlant, Vec3, WorkshopRules } from "@symbios/contracts";
-import { Box3, Group, type Material, Matrix4, Mesh, type Object3D, type Raycaster, Vector3 } from "three";
+import { Box3, Group, type Material, MathUtils, Matrix4, Mesh, type Object3D, type Raycaster, Vector3 } from "three";
 import type { PoseInterpolator, VisualPose } from "../stream/interpolation.ts";
 import type { WorldStore } from "../stream/world-store.ts";
 import type { Ground } from "../blocks/ground.ts";
@@ -27,6 +27,9 @@ const STAGES: GrowthStage[] = ["seed", "sprout", "young", "mature", "fruiting", 
 export function stationVariant(entity: Entity): "idle" | "working" | "ready" {
   return entity.job?.state === "running" ? "working" : entity.job?.state ?? "idle";
 }
+
+/** What is left of a burning lamp's light beside the sun's. */
+const LAMP_BY_DAY = 0.15;
 
 interface Hints {
   /** The part rides on its entity's water body surface (lily pads). */
@@ -397,12 +400,12 @@ export class EntityRegistry {
   #applyAppearance(v: Visual): void {
     const e = v.entity;
     if (v.lights.length) {
-      // Placed work lights burn steadily, even under a roof in daylight.
+      // Placed work lights burn day and night, even under a roof. By day the eye hardly sees it.
       // The item grants that effect, never the mesh alone.
       let strength = v.lampStrength;
       if (e.placedItemType) {
         const rule = this.workshop?.objects.find(obj => obj.itemType === e.placedItemType && obj.assetId === e.assetId);
-        strength = e.construction?.state === "complete" && rule?.lightPermille ? 1 : 0;
+        strength = e.construction?.state === "complete" && rule?.lightPermille ? MathUtils.lerp(LAMP_BY_DAY, 1, v.lampStrength) : 0;
       }
       for (const lamp of v.lights) lamp.strength = strength;
     }

@@ -92,7 +92,7 @@ describe("authoritative workshop models", () => {
     expect(pick(1.1, 2.75)).toBeUndefined();
   });
 
-  it.each(["material.torch", "material.candle"])("keeps the placed %s lamp on under the roof by day", async assetId => {
+  it.each(["material.torch", "material.candle"])("keeps the placed %s lamp on under the roof by day, outshone by the sun", async assetId => {
     const { lib, registry, draw } = await viewer();
     const e: Entity = { ...placed, assetId, placedItemType: assetId,
       construction: { ...placed.construction!, footprint: { width: 1, depth: 1 } },
@@ -103,7 +103,7 @@ describe("authoritative workshop models", () => {
     const lamps = [...registry.lamps()];
     expect(lamps.map(({ anchor }) => anchor)).toEqual([root.getObjectByName("flame")]);
     expect(lamps[0]!.intensity).toBeGreaterThan(0);
-    expect(lamps[0]!.strength).toBe(1);
+    expect(lamps[0]!.strength).toBeCloseTo(0.15, 9);
     draw(e, 1);
     expect(lamps[0]!.strength).toBe(1);
     draw({ ...e, placedItemType: "decoration" }, 0);
