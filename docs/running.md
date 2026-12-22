@@ -35,7 +35,7 @@ Genesis Island (`worlds/island`) has 512 × 80 × 512 half-metre blocks and 46 m
 
 ## Storage
 
-**Use a fresh store** after a change to the bundle, schedule, protocol or checkpoint format. Keep old saves with their matching runtime and bundle. The current build uses [checkpoint 19](adr/0023-island-redesign.md#versions), block format 3 and protocol 9.4.0, with weather law 2, rain law 3, soil law 6, liquids law 10, vegetation law 5, actions law 9 and navigation rules v3. The last two and the protocol changed with [ladders and `pick_up`](adr/0025-buildings-ladders-pick-up.md#versions). See the [compatibility policy](../contracts/README.md#compatibility-policy).
+**Use a fresh store** after a change to the bundle, schedule, protocol or checkpoint format. Keep old saves with their matching runtime and bundle. The current build uses [checkpoint 20](adr/0027-animals.md#versions), block format 3 and protocol 9.5.0, with weather law 2, rain law 3, soil law 6, liquids law 10, vegetation law 5, animals law 1, actions law 10 and navigation rules v3. The checkpoint, the protocol and the actions law changed with [animals](adr/0027-animals.md#versions). See the [compatibility policy](../contracts/README.md#compatibility-policy).
 
 To use local PostgreSQL, copy `.env.example` to a new `.env` if needed, configure the local password and start the database with `docker compose -f infra/compose.yaml --env-file .env up -d`. Set `SYMBIOS_DATABASE_URL` in the runtime shell to a fresh database before launching Go. Each running world uses one dedicated PostgreSQL writer connection in addition to the read pool. Keep credentials out of Git.
 
@@ -282,7 +282,7 @@ After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh 
 | `internal/budget` | LLM spend ledger, grants, settlement |
 | `apps/mind` | TypeScript cognition worker: OpenAI provider and rule-based fallback |
 | `apps/web` | Observer client: protocol client and Three.js voxel renderer |
-| `contracts/v1` | Versioned JSON Schemas, the single source of truth (protocol 9.4.0) |
+| `contracts/v1` | Versioned JSON Schemas, the single source of truth (protocol 9.5.0) |
 | `generated`, `packages/contracts` | Generated Go and TypeScript bindings, never hand-written |
 | `worlds/island`, `worlds/fieldlab`, `worlds/seasonlab` | Island, field experiment and four-season lab inputs |
 | `cmd/worldlab` | Private viewer, weather diagnostics, hydrology, vegetation, workshop and home trials |

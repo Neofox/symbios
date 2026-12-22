@@ -89,7 +89,7 @@ describe("a creature that comes through", () => {
     for (const from of SIDES) {
       it.each([1.2, 2.4])(`finds it open, turned ${rotation}, from ${from > 0 ? "+Z" : "-Z"}, at %f m/s, and shut behind it`, (speed) => {
         for (const x of LANES) {
-          const { frames, stand, at } = pass(turned(rotation), [[x, from * 4], [x, -from * 6]], { speed });
+          const { frames, stand, at } = pass(turned(rotation), [[x, from * 4], [x, -from * 8]], { speed });
           expect(at((p) => p.z * from < 2.2)).toBe(0);
           // Away from the creature, all the way before its middle is at the wall.
           expect(at((p) => p.z * from < 0.2)).toBeCloseTo(-from * WIDE, 6);
@@ -163,11 +163,21 @@ describe("a creature that stops", () => {
     expect(behind.stand(20)).toBeCloseTo(-WIDE, 6);
   });
 
+  it("swings once for one that goes out, veers off and crosses back before it", () => {
+    for (const rotation of TURNS) for (const [x, z] of [[-0.5, -1.75], [0.5, -1.75], [-0.75, -1.6], [0.75, -1.6]] as const) {
+      const { frames, stand } = pass(turned(rotation), [[0.25, 3], [0.25, -0.9], [x, z], [-Math.sign(x) * 3, z]], { speed: 1.4 });
+      const swings = frames.map((f) => Math.abs(f.turn)).filter((t, i, all) => i > 0 && t !== all[i - 1])
+        .map((t, i, all) => Math.sign(t - (all[i - 1] ?? 0))).filter((s, i, all) => s !== all[i - 1]);
+      expect(swings.length, `${rotation} ${x} ${z}: ${swings}`).toBeLessThanOrEqual(2);
+      expect(stand(3)).toBe(0);
+    }
+  });
+
   it("opens again from where it is for one that comes while it closes", () => {
     const d = turned(0);
     const { door } = pass(d, [[0.25, 3], [0.25, -1.6]]);
     let turn = 0, last = -WIDE;
-    for (let i = 0; i < 40; i++) turn = door.update(d, [walker(d, 0.25, -3)], wall(d), DT);
+    for (let i = 0; i < 85; i++) turn = door.update(d, [walker(d, 0.25, -3)], wall(d), DT);
     expect(Math.abs(turn)).toBeLessThan(WIDE);
     expect(turn).toBeLessThan(0);
     last = turn;

@@ -60,8 +60,11 @@ const WALK = 1.2;
 /** A creature nearer than it could have come since the last frame, at this speed (m/s) and this far off (metres), turned in. */
 const HURRY = 3;
 const LATE = 0.15;
-/** How long the leaf waits before it closes, opens and closes, in seconds. */
-const HOLD = 0.35;
+/**
+ * How long the leaf waits before it closes, opens and closes, in seconds. While it waits a creature walks out
+ * of its swing, or turns to pass in front of it, and then the leaf has not begun to close.
+ */
+const HOLD = 1.1;
 const OPENS = 0.45;
 const CLOSES = 0.7;
 

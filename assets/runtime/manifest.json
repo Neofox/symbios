@@ -4,6 +4,151 @@
   "paletteId": "palette.island_warm",
   "assets": [
     {
+      "assetId": "animal.rabbit",
+      "version": 1,
+      "category": "animal",
+      "source": {
+        "path": "assets/source/creatures/animal.rabbit.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/creatures/animal.rabbit.glb",
+        "sizeBytes": 48764,
+        "triangles": 408
+      },
+      "dimensionsVoxels": {
+        "x": 6,
+        "y": 12,
+        "z": 12
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.1875,
+          "y": 0,
+          "z": -0.3125
+        },
+        "max": {
+          "x": 0.1875,
+          "y": 0.75,
+          "z": 0.4375
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": false,
+      "animationClips": [
+        {
+          "name": "idle",
+          "loop": true,
+          "durationMillis": 2600
+        },
+        {
+          "name": "graze",
+          "loop": true,
+          "durationMillis": 1500
+        },
+        {
+          "name": "walk",
+          "loop": true,
+          "durationMillis": 620
+        },
+        {
+          "name": "run",
+          "loop": true,
+          "durationMillis": 360
+        },
+        {
+          "name": "rest",
+          "loop": true,
+          "durationMillis": 3600
+        },
+        {
+          "name": "sleep",
+          "loop": true,
+          "durationMillis": 4000
+        }
+      ],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Original design: brown island rabbit."
+      }
+    },
+    {
+      "assetId": "animal.sheep",
+      "version": 1,
+      "category": "animal",
+      "source": {
+        "path": "assets/source/creatures/animal.sheep.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/creatures/animal.sheep.glb",
+        "sizeBytes": 70200,
+        "triangles": 1016
+      },
+      "dimensionsVoxels": {
+        "x": 10,
+        "y": 16,
+        "z": 20
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.3125,
+          "y": 0,
+          "z": -0.5
+        },
+        "max": {
+          "x": 0.3125,
+          "y": 1,
+          "z": 0.75
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": false,
+      "animationClips": [
+        {
+          "name": "idle",
+          "loop": true,
+          "durationMillis": 4200
+        },
+        {
+          "name": "graze",
+          "loop": true,
+          "durationMillis": 5200
+        },
+        {
+          "name": "walk",
+          "loop": true,
+          "durationMillis": 900
+        },
+        {
+          "name": "rest",
+          "loop": true,
+          "durationMillis": 6000
+        },
+        {
+          "name": "sleep",
+          "loop": true,
+          "durationMillis": 5000
+        }
+      ],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Original design: dark-faced island sheep."
+      }
+    },
+    {
       "assetId": "creature.prototype",
       "version": 5,
       "category": "creature",

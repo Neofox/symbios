@@ -392,8 +392,8 @@ func TestSnowCheckpoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	h, _, err := decodeEnvelopeForBundle(raw, s.bundle)
-	if err != nil || h.Version != 19 || !bytes.HasPrefix(raw, []byte("SYMB\x13")) {
-		t.Fatalf("expected format 19: %v", err)
+	if err != nil || h.Version != 20 || !bytes.HasPrefix(raw, []byte("SYMB\x14")) {
+		t.Fatalf("expected format 20: %v", err)
 	}
 	r := requireRestores(t, s, "mid-snow")
 	if r.WaterBudget() != s.WaterBudget() || r.fields.unflushedSnowML != s.fields.unflushedSnowML || r.fields.pendingSnowRegions != s.fields.pendingSnowRegions {

@@ -42,6 +42,7 @@ func soilEditManifest(t *testing.T, fill int64) contracts.WorldManifest {
 		}
 	}
 	m.Workshop = flatWorkshop(m.Blocks) // includes the artificial compost block
+	m.ResourceSupplies = nil            // nothing here carries wool
 	m.Recipes = []contracts.Recipe{{RecipeID: "recipe.pack_mud", DurationMillis: 2000,
 		Inputs: []contracts.ItemStack{stack("material.mud", 1)}, Outputs: []contracts.ItemStack{stack("block.dirt", 1)}}}
 	m.Scenery = []contracts.SceneryKind{{Kind: "scenery.litter", AssetIDs: []contracts.Slug{"deco.fern"}, Support: contracts.ScenerySupportGround,

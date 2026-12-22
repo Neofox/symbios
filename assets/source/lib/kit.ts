@@ -1,7 +1,7 @@
 // Shared modelling kit for the procedural asset sources (not an asset itself:
 // build-assets only compiles *.asset.ts). Everything here is deterministic:
 // colour variation comes from hashed coordinates, never Math.random.
-import type { BuildContext, PartDef } from "../../../apps/web/src/scene/voxel/asset.ts";
+import type { BuildContext, ClipDef, PartDef } from "../../../apps/web/src/scene/voxel/asset.ts";
 import type { VoxelGrid } from "../../../apps/web/src/scene/voxel/grid.ts";
 
 export type V3 = [number, number, number];
@@ -111,6 +111,13 @@ export class Vol {
     };
   }
 }
+
+/** One key of a clip track: its time from 0 to 1, then degrees or voxels. */
+export type K = [number, V3];
+export const rot = (part: string, keys: K[]): ClipDef["tracks"][number] => ({ part, path: "rotation", keys: keys.map(([t, v]) => ({ t, v })) });
+export const pos = (part: string, keys: K[]): ClipDef["tracks"][number] => ({ part, path: "translation", keys: keys.map(([t, v]) => ({ t, v })) });
+/** The same pose for the whole clip. */
+export const hold = (v: V3): K[] => [[0, v]];
 
 /** Stable weighted pick from palette names, clustered at `scale` voxels. */
 export function pick(ctx: BuildContext, names: [string, number][], seed: number, scale = 1): (x: number, y: number, z: number) => number {

@@ -107,21 +107,22 @@ asset gained its new clips (Task 13e, [look](look.md#animations-task-13e-22-dece
 Both times the survey wrote the same 92 commands and the ordered events were
 the same. On 23 December it was recorded once more, on
 [plan 7](../2026-12-23-plan7/look.md)'s window and lantern, and again with the
-[14 new recipes](../../../wiki/recipes.md): commands, actions and all 540
-events are byte-identical. The bundle names the asset catalog, so it changed, and with it the
+[14 new recipes](../../../wiki/recipes.md), then with
+[sheep and rabbits](../2026-12-23-animals/record.md) on the island: commands,
+actions and all 540 events are byte-identical. The bundle names the asset catalog, so it changed, and with it the
 trial input, the run digests and the state hashes.
 
 | | |
 | - | - |
-| Protocol, checkpoint format | 9.4.0, 19 |
-| Bundle | `7c0debf39584288541b4ac93af02caecbb38f0e8676037906e3c3e37e91141b1` |
+| Protocol, checkpoint format | 9.5.0, 20 |
+| Bundle | `f5f28c152c2afaddd7429c9926c3d971850a64e208dba4e7d4135547ec16ac52` |
 | Frozen commands (SHA-256) | `441a4d543f8e5473b61263af41f56ced120e4c1591d942846a7448ae04ad70d6` |
-| Trial input | `483523a0b8c02b74efda3220ba41c27d1b7d18598a97715433c01a9f4a0a73d8` |
-| Native run digest | `a5bb80f5714889737c71037710bfe509d3f2fd1fad97eb01386b7b598ac0082c` |
-| Closing cursor, state hash | 540, `d66992e0ee9b016ed52322761949d48f2730a706c458f916e58d7b13c4684c16` |
+| Trial input | `7d8a6b9f61dc4022ff8efd01e83b48673cb754cce7ecf7b0a761c3b7c1c31be8` |
+| Native run digest | `3a3c9fbf4494a4d7df7e14bab0ae4aac8007270ae5bf7d0274f876a6b138ccf2` |
+| Closing cursor, state hash | 540, `ec66f32c9e7f343a7246b12992df2bd88245f302b5a19cb22c9ea2f80c4aedb9` |
 | Ordered events | `5d8057f3a50f5b5c1729764c90f5c6c02cc2335f5ff7473b8dd8708394b93023` |
 | Checkpoints (ticks) | 0, 168 (asleep), 38,689, 38,881, 38,992 (mid-climb past y 48), 39,099, 39,206, 39,251, 40,567 (table lifted), 40,808, 40,888, 40,987 |
-| W7 run digest (`record -family workshop -case home`) | `cc88995c5f7cde0bd00e92d143ec069b250d39a77bf4128cae505512a1e90815` |
+| W7 run digest (`record -family workshop -case home`) | `4bbf6f726a520ba7936cab0f0a46e807b032f4916b826e1e2055be06b0d16139` |
 
 The trial input also binds the case, so `verify-workshop` refuses this
 home trial (`workshop checkpoint identity mismatch`, exit 1).

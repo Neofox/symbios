@@ -259,6 +259,44 @@ export const ActionPhaseValues = ["approach", "perform", "finish"] as const sati
 export type ActionReasonCode = "invalid_params" | "unknown_creature" | "unknown_target" | "target_out_of_range" | "precondition_failed" | "not_permitted" | "expired" | "stale_observation" | "busy" | "insufficient_resources" | "inventory_full" | "placement_blocked" | "out_of_bounds" | "path_not_found" | "interrupted" | "superseded" | "cancelled_by_issuer" | "timeout" | "world_paused" | "internal_error" | "not_diggable" | "would_unsupport" | "not_placeable" | "cell_not_empty" | "no_support" | "not_clearable" | "already_cleared" | "not_gatherable" | "depleted" | "not_pickable" | "in_use" | "job_pending";
 export const ActionReasonCodeValues = ["invalid_params", "unknown_creature", "unknown_target", "target_out_of_range", "precondition_failed", "not_permitted", "expired", "stale_observation", "busy", "insufficient_resources", "inventory_full", "placement_blocked", "out_of_bounds", "path_not_found", "interrupted", "superseded", "cancelled_by_issuer", "timeout", "world_paused", "internal_error", "not_diggable", "would_unsupport", "not_placeable", "cell_not_empty", "no_support", "not_clearable", "already_cleared", "not_gatherable", "depleted", "not_pickable", "in_use", "job_pending"] as const satisfies readonly ActionReasonCode[];
 
+// ---- animal.schema.json ----
+
+/**
+ * What an animal is doing: grazing or walking in its waking hours, resting or sleeping
+ * outside them, watching a creature that comes near, or fleeing one that comes too near.
+ */
+export type AnimalMode = "graze" | "walk" | "rest" | "sleep" | "watch" | "flee";
+export const AnimalModeValues = ["graze", "walk", "rest", "sleep", "watch", "flee"] as const satisfies readonly AnimalMode[];
+
+/** An animal's public state. It has no needs, pack or mind. */
+export interface AnimalBody {
+  species: Slug;
+  mode: AnimalMode;
+}
+
+/**
+ * How one species lives. It is awake while the sun stands between the two elevations, sleeps
+ * below them and rests above. It watches a creature that walks within watchMeters and flees
+ * any creature within fleeMeters, half of either when asleep. While a creature is within
+ * watchMeters it starts no walk.
+ */
+export interface AnimalSpecies {
+  slug: Slug;
+  assetId: Slug;
+  walkMetersPerSecond: number;
+  fleeMetersPerSecond: number;
+  /**
+   * It walks to places at most this far from where it opened, and flees at most three times as
+   * far.
+   */
+  homeRadiusMeters: number;
+  watchMeters: number;
+  /** At most watchMeters. */
+  fleeMeters: number;
+  sunFromDegrees: number;
+  sunToDegrees: number;
+}
+
 // ---- api-error.schema.json ----
 
 /**
@@ -297,8 +335,8 @@ export interface AssetManifest {
   assets: AssetDefinition[];
 }
 
-export type AssetCategory = "terrain" | "flora" | "water" | "structure" | "furniture" | "tool" | "item" | "creature" | "prop" | "effect";
-export const AssetCategoryValues = ["terrain", "flora", "water", "structure", "furniture", "tool", "item", "creature", "prop", "effect"] as const satisfies readonly AssetCategory[];
+export type AssetCategory = "terrain" | "flora" | "water" | "structure" | "furniture" | "tool" | "item" | "creature" | "animal" | "prop" | "effect";
+export const AssetCategoryValues = ["terrain", "flora", "water", "structure", "furniture", "tool", "item", "creature", "animal", "prop", "effect"] as const satisfies readonly AssetCategory[];
 
 export type SourceFormat = "magicavoxel" | "blockbench" | "procedural";
 export const SourceFormatValues = ["magicavoxel", "blockbench", "procedural"] as const satisfies readonly SourceFormat[];
@@ -1188,6 +1226,7 @@ export interface Entity {
   /** Actions that can target this entity. */
   affordances?: ActionKind[];
   creature?: CreatureBody;
+  animal?: AnimalBody;
   inventory?: Inventory;
   resource?: ResourceNode;
   growth?: Growth;
@@ -1200,8 +1239,8 @@ export interface Entity {
   activity?: Activity;
 }
 
-export type EntityKind = "creature" | "flora" | "water" | "resource_node" | "structure" | "furniture" | "item" | "prop" | "terrain_feature";
-export const EntityKindValues = ["creature", "flora", "water", "resource_node", "structure", "furniture", "item", "prop", "terrain_feature"] as const satisfies readonly EntityKind[];
+export type EntityKind = "creature" | "animal" | "flora" | "water" | "resource_node" | "structure" | "furniture" | "item" | "prop" | "terrain_feature";
+export const EntityKindValues = ["creature", "animal", "flora", "water", "resource_node", "structure", "furniture", "item", "prop", "terrain_feature"] as const satisfies readonly EntityKind[];
 
 export interface Inventory {
   /**
@@ -2378,6 +2417,7 @@ export interface ObservedEntity {
   gatherable?: boolean;
   growth?: ObservedGrowth;
   plantCondition?: PlantCondition;
+  animal?: AnimalBody;
 }
 
 /** Visible posture of a plant. Exact condition and limiting factors stay private. */
@@ -3161,6 +3201,8 @@ export interface WorldManifest {
   vegetation: VegetationConfig;
   geology?: GeologyConfig;
   resourceSupplies?: ResourceSupply[];
+  /** The species of animal this world can hold. Absent means none. */
+  animals?: AnimalSpecies[];
   /** Soil and shallow groundwater stores. A material without a profile has no root zone. */
   soil: SoilRules;
   placement: PlacementBounds;

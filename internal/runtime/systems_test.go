@@ -165,10 +165,11 @@ func TestW4Schedule(t *testing.T) {
 		{Name: "vegetation", Version: 5, Cadence: 3000},
 		{Name: "resources", Version: 1, Cadence: 1},
 		{Name: "workshop", Version: 1, Cadence: 1},
-		{Name: "actions", Version: 9, Cadence: 1},
+		{Name: "animals", Version: 1, Cadence: 1},
+		{Name: "actions", Version: 10, Cadence: 1},
 	}
-	if !slices.Equal(got, want) || world.CheckpointVersion != 19 {
-		t.Fatalf("production schedule %v, checkpoint %d, want %v, checkpoint 19", got, world.CheckpointVersion, want)
+	if !slices.Equal(got, want) || world.CheckpointVersion != 20 {
+		t.Fatalf("production schedule %v, checkpoint %d, want %v, checkpoint 20", got, world.CheckpointVersion, want)
 	}
 }
 
@@ -184,7 +185,7 @@ func TestW5ResourceOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data.Manifest.ResourceSupplies = []contracts.ResourceSupply{{ItemType: "block.log", Renewable: true, DurationMillis: 1250}}
+	data.Manifest.ResourceSupplies = append(data.Manifest.ResourceSupplies, contracts.ResourceSupply{ItemType: "block.log", Renewable: true, DurationMillis: 1250})
 	const id = "ent_000099"
 	nodes := append(s.Entities(), contracts.Entity{
 		ID: id, Kind: contracts.EntityKindResourceNode, AssetID: "flora.carrot",

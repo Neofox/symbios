@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["protocolVersion", "worldId", "name", "seed", "clock", "climate", "vegetation", "soil", "placement", "perception", "blocks", "inventory", "scenery", "actions", "workshop", "recipes", "environmentVariables", "assetManifestVersion"],
   "properties": {
-    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion", "pattern": "^9\\.4\\.0$" },
+    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion", "pattern": "^9\\.5\\.0$" },
     "worldId": { "$ref": "common.schema.json#/$defs/WorldId" },
     "name": { "type": "string", "maxLength": 80 },
     "seed": {
@@ -21,6 +21,7 @@
     "vegetation": { "$ref": "vegetation.schema.json#/$defs/VegetationConfig" },
     "geology": { "$ref": "geology.schema.json#/$defs/GeologyConfig" },
     "resourceSupplies": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/ResourceSupply" } },
+    "animals": { "description": "The species of animal this world can hold. Absent means none.", "type": "array", "maxItems": 16, "items": { "$ref": "animal.schema.json#/$defs/AnimalSpecies" } },
     "soil": { "$ref": "#/$defs/SoilRules", "description": "Soil and shallow groundwater stores. A material without a profile has no root zone." },
     "placement": { "$ref": "#/$defs/PlacementBounds" },
     "perception": { "$ref": "#/$defs/PerceptionRules" },

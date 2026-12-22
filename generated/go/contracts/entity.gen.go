@@ -16,6 +16,7 @@ type Entity struct {
 	// Affordances: Actions that can target this entity.
 	Affordances  []ActionKind  `json:"affordances,omitzero"`
 	Creature     *CreatureBody `json:"creature,omitzero"`
+	Animal       *AnimalBody   `json:"animal,omitzero"`
 	Inventory    *Inventory    `json:"inventory,omitzero"`
 	Resource     *ResourceNode `json:"resource,omitzero"`
 	Growth       *Growth       `json:"growth,omitzero"`
@@ -37,6 +38,7 @@ type EntityKind string
 
 const (
 	EntityKindCreature       EntityKind = "creature"
+	EntityKindAnimal         EntityKind = "animal"
 	EntityKindFlora          EntityKind = "flora"
 	EntityKindWater          EntityKind = "water"
 	EntityKindResourceNode   EntityKind = "resource_node"
@@ -48,12 +50,12 @@ const (
 )
 
 // EntityKindValues lists every EntityKind in schema order.
-var EntityKindValues = []EntityKind{EntityKindCreature, EntityKindFlora, EntityKindWater, EntityKindResourceNode, EntityKindStructure, EntityKindFurniture, EntityKindItem, EntityKindProp, EntityKindTerrainFeature}
+var EntityKindValues = []EntityKind{EntityKindCreature, EntityKindAnimal, EntityKindFlora, EntityKindWater, EntityKindResourceNode, EntityKindStructure, EntityKindFurniture, EntityKindItem, EntityKindProp, EntityKindTerrainFeature}
 
 // Valid reports whether v is a declared EntityKind.
 func (v EntityKind) Valid() bool {
 	switch v {
-	case EntityKindCreature, EntityKindFlora, EntityKindWater, EntityKindResourceNode, EntityKindStructure, EntityKindFurniture, EntityKindItem, EntityKindProp, EntityKindTerrainFeature:
+	case EntityKindCreature, EntityKindAnimal, EntityKindFlora, EntityKindWater, EntityKindResourceNode, EntityKindStructure, EntityKindFurniture, EntityKindItem, EntityKindProp, EntityKindTerrainFeature:
 		return true
 	}
 	return false

@@ -211,8 +211,8 @@ func (s *State) reserveGrowth(intents []growthIntent) []growthDecision {
 	}
 	for _, id := range s.order {
 		e := s.entities[id]
-		if e.Kind == c.EntityKindFlora {
-			continue
+		if e.Kind == c.EntityKindFlora || e.Kind == c.EntityKindAnimal {
+			continue // an animal makes room for a plant
 		}
 		if body, ok := s.bodyOf(e); ok {
 			body.blocking = true

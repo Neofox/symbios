@@ -13,7 +13,8 @@ import { sceneUniforms } from "./materials.ts";
  */
 export interface Fireflies {
   points: Points;
-  update(dt: number, night: number): void;
+  /** `height` is the picture's, in device pixels: a firefly keeps its size in the world. */
+  update(dt: number, night: number, height: number): void;
   /**
    * Follows an edit of the ground: the fireflies over the columns of the changed chunks, and of
    * the chunks each changed body labels in `ground` or labelled in the Ground they last followed (a
@@ -61,12 +62,15 @@ export function createFireflies(ground: Ground, count = 70): Fireflies {
   g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
   g.setAttribute("seed", new BufferAttribute(new Float32Array(seed), 1));
   const uNight = { value: 0 };
+  const uHeight = { value: 1080 };
   const mat = new ShaderMaterial({
-    uniforms: { uTime: sceneUniforms.uTime, uNight: uNight },
+    uniforms: { uTime: sceneUniforms.uTime, uNight, uHeight },
     vertexShader: /* glsl */ `
       attribute float seed;
       uniform float uTime;
+      uniform float uHeight;
       varying float vA;
+      varying float vFar;
       void main() {
         vec3 p = position;
         p.x += sin(uTime * 0.35 + seed) * 0.45;
@@ -75,15 +79,19 @@ export function createFireflies(ground: Ground, count = 70): Fireflies {
         vA = 0.5 + 0.5 * sin(uTime * (1.2 + fract(seed) * 1.5) + seed * 5.0);
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = 4.0;
+        // Nine centimetres wide, a voxel and a half. From afar, where that is less than a pixel and a half, it dims instead.
+        float size = 0.09 * projectionMatrix[1][1] * 0.5 * uHeight / gl_Position.w;
+        gl_PointSize = max(1.5, size);
+        vFar = min(1.0, size / 1.5);
       }`,
     fragmentShader: /* glsl */ `
       uniform float uNight;
       varying float vA;
+      varying float vFar;
       void main() {
-        float a = smoothstep(0.35, 1.0, vA) * uNight;
+        float a = smoothstep(0.35, 1.0, vA) * uNight * vFar;
         if (a < 0.02) discard;
-        gl_FragColor = vec4(vec3(1.0, 0.86, 0.42) * (1.2 + vA), a);
+        gl_FragColor = vec4(vec3(1.0, 0.78, 0.3) * (0.7 + 0.5 * vA), a);
       }`,
     transparent: true,
     depthWrite: false,
@@ -97,8 +105,9 @@ export function createFireflies(ground: Ground, count = 70): Fireflies {
   let current = ground;
   return {
     points,
-    update(_dt, night) {
+    update(_dt, night, height) {
       uNight.value = night;
+      uHeight.value = height;
       points.visible = night > 0.05;
     },
     reground(next, changedChunks, changedBodies) {

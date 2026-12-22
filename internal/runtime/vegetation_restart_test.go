@@ -170,7 +170,8 @@ func TestW4Restart(t *testing.T) {
 			{Name: "vegetation", Version: 5, Cadence: 300},
 			{Name: "resources", Version: 1, Cadence: 1},
 			{Name: "workshop", Version: 1, Cadence: 1},
-			{Name: "actions", Version: 9, Cadence: 1},
+			{Name: "animals", Version: 1, Cadence: 1},
+			{Name: "actions", Version: 10, Cadence: 1},
 		}
 		if err != nil || !slices.Equal(schedule, want) {
 			t.Fatal(schedule, err)
@@ -315,7 +316,7 @@ func TestW5GatherAfterRefill(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data.Manifest.ResourceSupplies = []c.ResourceSupply{{ItemType: "block.log", Renewable: true, DurationMillis: 1250}}
+	data.Manifest.ResourceSupplies = append(data.Manifest.ResourceSupplies, c.ResourceSupply{ItemType: "block.log", Renewable: true, DurationMillis: 1250})
 	const id = "ent_000099"
 	nodes := append(s.Entities(), c.Entity{
 		ID: id, Kind: "resource_node", AssetID: "flora.carrot",

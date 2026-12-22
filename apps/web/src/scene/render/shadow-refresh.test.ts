@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CameraView } from "./camera.ts";
-import { ShadowRefresh } from "./shadow-refresh.ts";
+import { ShadowRefresh, shadowSeen } from "./shadow-refresh.ts";
 
 function islandView(): CameraView {
   return { target: [0, 4, 0], yaw: 0.6, pitch: 0.8, height: 235, perspective: true };
@@ -86,4 +86,11 @@ describe("shadow map refresh", () => {
     expect(cache.shouldRefresh(1, view, sun, false)).toBe(true);
     expect(cache.shouldRefresh(2, view, sun, false)).toBe(false);
   });
+});
+
+it("minds an animal's shadow only near what the view looks at", () => {
+  const close = { target: [5, 0, 5] as [number, number, number], yaw: 0, pitch: 0.5, height: 4, perspective: true };
+  expect(shadowSeen(12, 5, close)).toBe(true);
+  expect(shadowSeen(40, 5, close)).toBe(false);
+  expect(shadowSeen(40, 5, { ...close, height: 60 })).toBe(true);
 });

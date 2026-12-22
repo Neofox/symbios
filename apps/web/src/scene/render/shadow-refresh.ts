@@ -4,6 +4,11 @@ type Direction = readonly [number, number, number];
 
 const MAX_CACHE_MS = 2000;
 
+/** Whether an animal at (x, z) is near enough to what the view looks at for its moving shadow to be seen. */
+export function shadowSeen(x: number, z: number, { target, height }: CameraView): boolean {
+  return Math.hypot(x - target[0], z - target[2]) < Math.max(10, height * 1.2);
+}
+
 /** Schedules the island's directional shadow pass using the last map actually drawn. */
 export class ShadowRefresh {
   #dirty = true;

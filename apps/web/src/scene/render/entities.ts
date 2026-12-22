@@ -7,6 +7,7 @@ import { AssetLibrary, type AssetTemplate } from "./assets.ts";
 import { approachCoverage, canopyMaterial, type FollowSightline, isCanopy } from "./follow-occlusion.ts";
 import { shadesLamps } from "./lamp-rig.ts";
 import { authoredLamp, type Lamp, type LightHint } from "./lamplight.ts";
+import { AnimalController } from "./animal.ts";
 import { CreatureController } from "./creature.ts";
 import { Door, DOOR_AHEAD, type Doorway, type Leaf, leafAt, type Solid, type Walker } from "./door.ts";
 import { Feet, type Floor, LOOK_AHEAD } from "./feet.ts";
@@ -48,7 +49,8 @@ interface Visual {
   root: Group;
   model: Object3D | undefined;
   creature: CreatureController | undefined;
-  /** A creature's drawn height: over a step it climbs or descends, where the kernel changes it at once. */
+  animal: AnimalController | undefined;
+  /** A creature's or an animal's drawn height: over a step it climbs or descends, where the kernel changes it at once. */
   feet: Feet | undefined;
   variantKey: string;
   variants: { node: Object3D; hints: Hints }[];
@@ -158,6 +160,15 @@ export class EntityRegistry {
     return this.#visuals.get(id)?.creature;
   }
 
+  animal(id: string): AnimalController | undefined {
+    return this.#visuals.get(id)?.animal;
+  }
+
+  /** Everything that moves by itself, creatures and animals, as drawn. */
+  *movers(): Iterable<Object3D> {
+    for (const v of this.#visuals.values()) if (v.creature || v.animal) yield v.root;
+  }
+
   /** Fades a canopy that stands between the camera and the sightline's target. */
   updateOcclusion(sightline: FollowSightline | undefined, dt: number): void {
     for (const v of this.#visuals.values()) {
@@ -185,6 +196,7 @@ export class EntityRegistry {
     this.#sought = true;
     for (const v of this.#visuals.values()) {
       v.creature?.settle();
+      v.animal?.settle();
       v.feet?.settle();
     }
   }
@@ -217,7 +229,7 @@ export class EntityRegistry {
       const { x, y, z } = v.root.position;
       const yaw = v.root.rotation.y;
       this.#place(v, e, around, interp, played);
-      if (e.kind !== "creature" && (x !== v.root.position.x || y !== v.root.position.y || z !== v.root.position.z || yaw !== v.root.rotation.y)) this.shadowRevision++;
+      if (!v.feet && (x !== v.root.position.x || y !== v.root.position.y || z !== v.root.position.z || yaw !== v.root.rotation.y)) this.shadowRevision++;
       this.#float(v);
       this.#applyAppearance(v);
       if (v.creature) {
@@ -227,6 +239,7 @@ export class EntityRegistry {
         }
         this.#applyHeld(v);
       }
+      if (v.animal && e.animal) v.animal.update(dt, e.animal.mode, v.pose?.visualSpeed ?? 0);
     }
     for (const v of [...this.#visuals.values()]) if (!seen.has(v.id)) this.#remove(v);
     this.#swingDoors(interp, dt, played, lab?.playing === true);
@@ -247,8 +260,8 @@ export class EntityRegistry {
       if (c?.state === "complete") {
         if (!walkers) {
           walkers = [];
-          for (const { id, feet, pose, root } of this.#visuals.values()) {
-            if (feet && pose) walkers.push({ x: pose.x, y: root.position.y, z: pose.z, yaw: pose.yaw, speed: pose.visualSpeed, way: interp.way(id, DOOR_AHEAD) });
+          for (const { id, creature, pose, root } of this.#visuals.values()) {
+            if (creature && pose) walkers.push({ x: pose.x, y: root.position.y, z: pose.z, yaw: pose.yaw, speed: pose.visualSpeed, way: interp.way(id, DOOR_AHEAD) });
           }
         }
         const half = this.volume.blockMeters / 2;
@@ -296,7 +309,7 @@ export class EntityRegistry {
     const root = new Group();
     root.name = `entity_${e.id}`;
     root.userData.entityId = e.id;
-    const v: Visual = { id: e.id, entity: e, pose: undefined, lampStrength: 0, root, model: undefined, creature: undefined, feet: e.kind === "creature" ? new Feet() : undefined, variantKey: "", variants: [], floats: [], lights: [], placementWarned: false, offLadder: undefined, held: undefined };
+    const v: Visual = { id: e.id, entity: e, pose: undefined, lampStrength: 0, root, model: undefined, creature: undefined, animal: undefined, feet: e.kind === "creature" || e.kind === "animal" ? new Feet() : undefined, variantKey: "", variants: [], floats: [], lights: [], placementWarned: false, offLadder: undefined, held: undefined };
     this.#visuals.set(e.id, v);
     this.group.add(root);
     void this.#lib.get(e.assetId).then((t) => this.#attach(v, t));
@@ -331,7 +344,8 @@ export class EntityRegistry {
     if (leaf) v.door = { node: leaf, leaf: authoredLeaf(leaf), motion: new Door(), turn: 0, seen: false };
     if (v.canopy) v.occlusion = { revision: -1, matrix: new Matrix4(), blocksCanopy: false };
     this.#float(v);
-    if (t.def?.category === "creature" || t.clips.length) v.creature = new CreatureController(model, t.clips);
+    if (t.def?.category === "animal") v.animal = new AnimalController(model, t.clips, v.id);
+    else if (t.def?.category === "creature" || t.clips.length) v.creature = new CreatureController(model, t.clips);
     this.#applyAppearance(v);
     if (v.creature) this.#applyHeld(v);
   }
@@ -479,6 +493,7 @@ export class EntityRegistry {
     if (v.model) this.shadowRevision++;
     v.canopy?.material.dispose();
     v.creature?.mixer.stopAllAction();
+    v.animal?.mixer.stopAllAction();
     this.#visuals.delete(v.id);
   }
 }

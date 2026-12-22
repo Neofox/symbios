@@ -97,14 +97,14 @@ class GroundPatch {
 }
 
 /**
- * Contact shadows under the potting bench's trestles and every creature's boot soles, laid on
+ * Contact shadows under the potting bench's trestles and the feet of every creature and animal, laid on
  * the verified block world (Ground). Nothing is drawn until a ground is set; a new ground (a new
  * baseline or a reload) rebuilds the static contacts, an edit re-lays only those over its changed
  * chunks, and both re-project the feet. A cleared prop casts none.
  */
 export class GroundContacts {
   readonly group = new Group();
-  /** Two per creature, grown on demand; unused ones are hidden. */
+  /** One per sole of a creature or an animal, grown on demand; unused ones are hidden. */
   #feet: GroundPatch[] = [];
   /** Per scenery ID of every prop with ground contacts, its patches (none while it is cleared). */
   #statics = new Map<string, GroundPatch[]>();
@@ -190,7 +190,7 @@ export class GroundContacts {
     patch.dispose();
   }
 
-  /** Places a contact under each boot sole of every creature root given. */
+  /** Places a contact under each sole of every creature and animal root given. */
   trackFeet(roots: readonly Object3D[]): void {
     const ground = this.#ground;
     let used = 0;

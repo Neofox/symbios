@@ -13,6 +13,7 @@ import {
   UniformsLib,
   UniformsUtils,
   Vector3,
+  Vector4,
 } from "three";
 import { CHUNK_SIZE } from "@symbios/contracts";
 import type { Ground } from "../blocks/ground.ts";
@@ -38,6 +39,23 @@ import { sceneUniforms } from "./materials.ts";
 
 /** Distance, in metres, the open sea reaches past the volume. */
 const HORIZON_EXTENT = 1500;
+
+/**
+ * The world's own sea floor ends at the edge of its volume, and the far sea has none: there the water lies
+ * over the sky's horizon colour. On its way to the edge the sea hides its floor behind that same colour, and
+ * past the edge it hides the volume's side, so no edge shows.
+ */
+const openSea = {
+  /** The volume's footprint: least x and z, then greatest. */
+  uSeaEdge: { value: new Vector4() },
+  /** The sea's surface, in metres. No other water changes. */
+  uSeaLevel: { value: -Infinity },
+  /** Metres from the edge at which the floor is seen as it is. */
+  uSeaFade: { value: 1 },
+  uSeaFar: { value: new Color() },
+};
+/** The fade on the island. A small world's is shorter, in proportion. */
+const FLOOR_FADE = 30;
 
 export interface WaterMeshData {
   readonly positions: Float32Array;
@@ -262,12 +280,12 @@ export function waterHorizon(ground: Ground): WaterMeshData | undefined {
 }
 
 const WATER_VERT = /* glsl */ `
-varying vec2 vAt;
+varying vec3 vAt;
 #include <common>
 #include <fog_pars_vertex>
 #include <logdepthbuf_pars_vertex>
 void main() {
-  vAt = (modelMatrix * vec4(position, 1.0)).xz;
+  vAt = (modelMatrix * vec4(position, 1.0)).xyz;
   vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <logdepthbuf_vertex>
@@ -279,17 +297,34 @@ const WATER_FRAG = /* glsl */ `
 uniform vec3 uColor;
 uniform float uOpacity;
 uniform vec3 uLight;
-varying vec2 vAt;
+uniform vec4 uSeaEdge;
+uniform float uSeaLevel;
+uniform float uSeaFade;
+uniform vec3 uSeaFar;
+varying vec3 vAt;
 #include <common>
 ${CLOUD_PARS}
 #include <fog_pars_fragment>
 #include <logdepthbuf_pars_fragment>
 void main() {
   #include <logdepthbuf_fragment>
-  gl_FragColor = vec4(uColor * uLight * mix(1.0, cloudLight(vAt), 0.5), uOpacity);
+  gl_FragColor = vec4(uColor * uLight * mix(1.0, cloudLight(vAt.xz), 0.5), uOpacity);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
+  if (abs(vAt.y - uSeaLevel) < 0.01) {
+    vec4 off = vec4(vAt.xz - uSeaEdge.xy, uSeaEdge.zw - vAt.xz);
+    vec2 shows = smoothstep(0.07 * uSeaFade, uSeaFade, min(off.xy, off.zw));
+    float hides = 1.0 - shows.x * shows.y;
+    // This water over the horizon's colour, as the sky is drawn, over what little is still seen of the floor.
+    vec3 horizon = uSeaFar;
+    #if defined( TONE_MAPPING )
+      horizon = toneMapping(horizon);
+    #endif
+    horizon = linearToOutputTexel(vec4(horizon, 1.0)).rgb;
+    float a = gl_FragColor.a, covers = 1.0 - (1.0 - a) * (1.0 - hides);
+    gl_FragColor = vec4((gl_FragColor.rgb * a + horizon * (1.0 - a) * hides) / covers, covers);
+  }
 }`;
 
 const SKY_VERT = /* glsl */ `
@@ -385,6 +420,7 @@ function liquidMaterial(look: LiquidLook): ShaderMaterial {
       uColor: { value: new Color().setRGB(look.color[0] / 255, look.color[1] / 255, look.color[2] / 255, SRGBColorSpace) },
       uOpacity: { value: look.opacity },
       uLight: { value: new Color(0, 0, 0) },
+      ...openSea,
       ...cloudUniforms,
     },
     vertexShader: WATER_VERT,
@@ -578,6 +614,10 @@ export function createWater(): WaterRig {
         stats.regionsBuilt = touched.size;
         if (sea) setHorizon(ground);
       }
+      const { origin, size, blockMeters } = ground.store.volume, width = size.x * blockMeters, depth = size.z * blockMeters;
+      openSea.uSeaEdge.value.set(origin.x, origin.z, origin.x + width, origin.z + depth);
+      openSea.uSeaFade.value = Math.min(FLOOR_FADE, 0.12 * Math.min(width, depth));
+      openSea.uSeaLevel.value = (ground.store.water.find((b) => b.kind === "sea")?.levelMm ?? -Infinity) / 1000;
       applied = ground;
       stats.moved = moved;
       stats.meshes = group.children.length;
@@ -586,6 +626,7 @@ export function createWater(): WaterRig {
       for (const m of materials.values()) (m.uniforms.uLight!.value as Color).setRGB(...l.waterLight);
       (skyMat.uniforms.uZenith!.value as Color).setRGB(...l.skyZenith, SRGBColorSpace);
       (skyMat.uniforms.uHorizon!.value as Color).setRGB(...l.skyHorizon, SRGBColorSpace);
+      openSea.uSeaFar.value.copy(skyMat.uniforms.uHorizon!.value as Color);
       (skyMat.uniforms.uSunDir!.value as Vector3).set(...l.sunDir);
       (skyMat.uniforms.uSunColor!.value as Color).setRGB(...l.keyColor, SRGBColorSpace);
       (skyMat.uniforms.uCloudLit!.value as Color).setRGB(...l.cloudLit, SRGBColorSpace);

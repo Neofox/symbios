@@ -43,7 +43,7 @@ func (s *State) gatherOwner(g *c.GatherParams) (harvestOwner, c.ActionReasonCode
 		}
 		o.plant = p
 		o.box = s.plantBox(p, s.bundle.species[p.Species].stages[p.Stage])
-	case c.EntityKindResourceNode:
+	case c.EntityKindResourceNode, c.EntityKindAnimal:
 		box, err := s.bundle.entityBox(*e)
 		if err != nil {
 			return o, c.ActionReasonCodeUnknownTarget

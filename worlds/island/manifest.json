@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "9.4.0",
+  "protocolVersion": "9.5.0",
   "worldId": "wld_island",
   "name": "Genesis Island",
   "seed": 20261207,
@@ -343,6 +343,13 @@
       {"min": {"x": 446, "y": 0, "z": 372}, "max": {"x": 447, "y": 27, "z": 373}}
     ]
   },
+  "resourceSupplies": [
+    {"itemType": "material.wool", "renewable": true, "durationMillis": 4000}
+  ],
+  "animals": [
+    {"slug": "animal.rabbit", "assetId": "animal.rabbit", "walkMetersPerSecond": 0.9, "fleeMetersPerSecond": 3, "homeRadiusMeters": 8, "watchMeters": 9, "fleeMeters": 6, "sunFromDegrees": -9, "sunToDegrees": 14},
+    {"slug": "animal.sheep", "assetId": "animal.sheep", "walkMetersPerSecond": 0.6, "fleeMetersPerSecond": 1, "homeRadiusMeters": 9, "watchMeters": 4, "fleeMeters": 0.9, "sunFromDegrees": -3, "sunToDegrees": 90}
+  ],
   "soil": {
     "profiles": [
       {
@@ -3256,6 +3263,7 @@
       {"itemType": "material.water", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 0, "buoyancy": 0, "edible": false, "drinkable": true},
       {"itemType": "material.wet_clay", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 0, "buoyancy": -500, "edible": false},
       {"itemType": "material.wheat", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 0, "buoyancy": 0, "edible": false},
+      {"itemType": "material.wool", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 0, "buoyancy": 500, "edible": false},
       {"itemType": "seed.apple", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 0, "buoyancy": 0, "edible": false, "seedSpecies": "flora.apple"},
       {"itemType": "seed.berry", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 0, "buoyancy": 0, "edible": false, "seedSpecies": "flora.berry"},
       {"itemType": "seed.carrot", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 0, "buoyancy": 0, "edible": false, "seedSpecies": "flora.carrot"},
@@ -3278,6 +3286,7 @@
         "uses": [
           {"action": "craft", "target": "recipe.workbench", "speedDivisor": 1, "required": true},
           {"action": "gather", "target": "material.sap", "speedDivisor": 1, "required": true},
+          {"action": "gather", "target": "material.wool", "speedDivisor": 1, "required": true},
           {"action": "gather", "target": "material.reed", "speedDivisor": 2, "required": false}
         ]
       },
@@ -3739,6 +3748,13 @@
       "inputs": [{"itemType": "block.thatch", "quantity": 4}, {"itemType": "material.rope", "quantity": 1}],
       "outputs": [{"itemType": "block.thatch_roof", "quantity": 1}],
       "durationMillis": 2000
+    },
+    {
+      "recipeId": "recipe.yarn",
+      "inputs": [{"itemType": "material.wool", "quantity": 1}],
+      "outputs": [{"itemType": "material.thread", "quantity": 2}],
+      "durationMillis": 2000,
+      "stationAssetId": "station.loom"
     },
     {
       "recipeId": "recipe.thread",

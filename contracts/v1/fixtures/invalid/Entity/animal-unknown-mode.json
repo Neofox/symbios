@@ -1,0 +1,21 @@
+{
+  "description": "An animal does one of the listed things.",
+  "expectPath": "/animal/mode",
+  "data": {
+    "id": "ent_000101",
+    "kind": "animal",
+    "assetId": "animal.sheep",
+    "transform": {
+      "position": {
+        "x": 20.5,
+        "y": 5.5,
+        "z": -12.5
+      },
+      "yaw": 1.2
+    },
+    "animal": {
+      "species": "animal.sheep",
+      "mode": "dance"
+    }
+  }
+}

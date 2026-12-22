@@ -32,6 +32,7 @@ export const BOOKMARKS: Record<string, CameraView> = {
   bank: { target: [13.5, 3.3, 5.85], yaw: -0.85, pitch: 0.29, height: 3.2, perspective: true },
   pond: { target: [17.5, 3.1, 7.5], yaw: 0.25, pitch: 0.62, height: 12, perspective: true },
   garden: { target: [3.25, 5.7, 9.25], yaw: -0.35, pitch: 0.66, height: 9, perspective: true },
+  meadow: { target: [-23, 7, -3.5], yaw: 0.6, pitch: 0.45, height: 17, perspective: true },
   glade: { target: [-78, 9, -22], yaw: 0.4, pitch: 0.7, height: 30, perspective: true },
   stones: { target: [80, 6.5, -6], yaw: 0.6, pitch: 0.6, height: 30, perspective: true },
   falls: { target: [84.5, 5, -45], yaw: 0.9, pitch: 0.45, height: 18, perspective: true },

@@ -27,7 +27,7 @@ The opening pack holds three berries and two carrot seeds. The creature gathers 
 | Station | What happens there |
 | --- | --- |
 | Workbench | Assemble tools, other stations and the furniture of a home: a [bed](#bed), a [table](#table), a [door](#door), a [window](#window), a [lantern](#lantern) and a [stool](#stool). |
-| Loom | Spin flax into [thread](#thread), weave [cloth](#cloth) and sew a [bag](#bag). |
+| Loom | Spin flax into [thread](#thread) or [wool](/animals#wool) into [twice as much](#yarn), weave [cloth](#cloth) and sew a [bag](#bag). |
 | Mill | Grind [grain into flour](#flour) for bread. |
 | Kiln | Fire [bricks](#fire-brick), bake [bread](#bread-twig) or a [pie](#berry-pie-twig), cook [mushroom soup](#mushroom-soup-twig) and [herb tea](#herb-tea-twig), or reach higher heat for glass and iron. |
 | Still | Ferment [juice](#juice) into a [drink](#fermented-drink) over one island day, even during sleep. |

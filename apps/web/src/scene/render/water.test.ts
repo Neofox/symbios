@@ -139,6 +139,26 @@ describe("top faces over the exposed footprint", () => {
     expect(tops(f, -0.3).size).toBe(0);
   });
 
+  it("hides the sea floor toward the edge of the volume, less far in a small world, and changes no other water", () => {
+    const water = createWater();
+    const uniforms = () => (water.material as ShaderMaterial).uniforms;
+    const sea = fixture((set) => {
+      floor(set);
+      for (let x = 0; x < 8; x++) for (let z = 0; z < 8; z++) set(x, 4, z, "water");
+    }, [body("sea", { x: 0, y: 4, z: 0 }, 375, "sea")]);
+    water.apply(sea.ground);
+    expect(uniforms().uSeaLevel!.value).toBe(0.375);
+    expect(uniforms().uSeaEdge!.value.toArray()).toEqual([-4, -4, 12, 12]);
+    expect(uniforms().uSeaFade!.value).toBeCloseTo(0.12 * 16);
+    const pond = fixture((set) => {
+      floor(set);
+      set(5, 3, 5, "water");
+    }, [body("p1", { x: 5, y: 3, z: 5 }, -300)]);
+    water.apply(pond.ground);
+    expect(uniforms().uSeaLevel!.value).toBe(-Infinity);
+    water.dispose();
+  });
+
   it("covers a sea with a horizon outside the volume, and no sea without a horizon", () => {
     const sea = fixture((set) => {
       floor(set);

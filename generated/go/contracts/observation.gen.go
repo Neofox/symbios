@@ -74,6 +74,7 @@ type ObservedEntity struct {
 	Gatherable     *bool           `json:"gatherable,omitzero"`
 	Growth         *ObservedGrowth `json:"growth,omitzero"`
 	PlantCondition *PlantCondition `json:"plantCondition,omitzero"`
+	Animal         *AnimalBody     `json:"animal,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.

@@ -197,28 +197,29 @@ cmp "$run_dir/chains.csv" docs/superpowers/evidence/2026-12-15-w6/chains.csv
 The committed index is this output for the trial of 22 December. Against the
 index of 19 December only the event ranges (`seqFirst`, `seqLast`) differ.
 
-Protocol 9.4.0, block format 3, checkpoint 19. Island seed 20261207, opening
+Protocol 9.5.0, block format 3, checkpoint 20. Island seed 20261207, opening
 block fingerprint `0a934a588af3a329`. The step is 100 ms. In order, the law versions and periods in ticks were
 weather 2/3000, rain 3/5, soil 6/3000, liquids 10/5, vegetation 5/3000,
-resources 1/1, workshop 1/1 and actions 9/1. All phases were zero. The
+resources 1/1, workshop 1/1, animals 1/1 and actions 10/1. All phases were zero. The
 recording used Go 1.27.4 on darwin/arm64 with `GOMAXPROCS=1`.
 
 On 23 December the trip was recorded and verified again on
-[plan 7](../2026-12-23-plan7/look.md)'s window and lantern models, and again
-with the [14 new recipes](../../../wiki/recipes.md). The events file is
-byte-identical. The bundle names the asset catalog, so it changed, and
+[plan 7](../2026-12-23-plan7/look.md)'s window and lantern models, again
+with the [14 new recipes](../../../wiki/recipes.md), and again with
+[sheep and rabbits](../2026-12-23-animals/record.md) on the island. The events
+file is byte-identical. The bundle names the asset catalog, so it changed, and
 with it the inputs, the run, the windows and the closing state below.
 
 | Identity | Value |
 | --- | --- |
-| Bundle | `7c0debf39584288541b4ac93af02caecbb38f0e8676037906e3c3e37e91141b1` |
+| Bundle | `f5f28c152c2afaddd7429c9926c3d971850a64e208dba4e7d4135547ec16ac52` |
 | Commands SHA-256 | `4df341851f5650ddc69d8a821ebc236677e7b725202496ef54fe9eb8fda1b2da` |
-| Inputs and boundaries | `f9ea44cd9b5ab7edaf9226a38db2c0815e377d0a833aa370e2b9c9213dfef7ad` |
-| Run including opening entities | `3cd317d8a995b4f37eda457ddfb9b6ab8b0380e318661638a22f8ad6099c8618` |
+| Inputs and boundaries | `f5719ceb135ab722fed385c4148a062807b76a18eda5b616c16d34259345acee` |
+| Run including opening entities | `6f29f59ddec30b55504bb0cd08adb12cf593f27fe4545148aabc1f331e17c986` |
 | Ordered event digest | `2e12071719de1c5f1e7201aeaeb29f63b3f2a73b46ac047603264b7e13e8cb61` |
 | Events JSONL SHA-256 | `f0ebe31e323aa73e61990ff57bf191cf69f45287fb67c207009510a0f05b693a` |
-| Windows CSV SHA-256 | `9cfa3c2c7fabff3ed9aa292be0f454454e0fba83537a87d73ea0fcc931c3455f` |
-| Closing state at tick 7,215,708, cursor 14,759 | `0a67d145115ad512ee2a6cc3234d226f042f1cfbbd2938aaf44001a07d0054b1` |
+| Windows CSV SHA-256 | `84215742ff0da22a523c676dea150c940f34ef7ca5aaffd5152f2936f12278b4` |
+| Closing state at tick 7,215,708, cursor 14,759 | `ec7752ca7a0de6893e8c6698e2694f796e8e8c4b745d003c0f65db26297a3a8a` |
 
 ## Pre-W2.2 record · 16 December 2026
 

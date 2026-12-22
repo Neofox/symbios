@@ -1,0 +1,18 @@
+{
+  "entityId": "ent_000111",
+  "kind": "animal",
+  "label": "rabbit",
+  "position": {
+    "x": 4.5,
+    "y": 5.5,
+    "z": -12.5
+  },
+  "distanceMeters": 6.4,
+  "affordances": [
+    "inspect"
+  ],
+  "animal": {
+    "species": "animal.rabbit",
+    "mode": "flee"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "id": "ent_000101",
+  "kind": "animal",
+  "assetId": "animal.sheep",
+  "transform": {
+    "position": {
+      "x": 20.5,
+      "y": 5.5,
+      "z": -12.5
+    },
+    "yaw": 1.2
+  },
+  "label": "sheep",
+  "affordances": [
+    "inspect",
+    "gather"
+  ],
+  "resource": {
+    "resourceType": "material.wool",
+    "quantity": 2,
+    "maxQuantity": 3,
+    "regenPerHour": 0.063
+  },
+  "animal": {
+    "species": "animal.sheep",
+    "mode": "graze"
+  }
+}

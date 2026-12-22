@@ -1,7 +1,7 @@
 // A small orchard dweller in a folded leaf hood, quilted tunic and field boots.
 // All joints are in the island's 1/16 m grid, facing +Z.
 import type { AssetSource, BuildContext, BuildResult, ClipDef } from "../../../apps/web/src/scene/voxel/asset.ts";
-import { Vol, type V3 } from "../lib/kit.ts";
+import { hold, pos, rot, type V3, Vol } from "../lib/kit.ts";
 
 function build(ctx: BuildContext): BuildResult {
   const c = ctx.c;
@@ -101,12 +101,6 @@ function build(ctx: BuildContext): BuildResult {
     ],
   };
 }
-
-type K = [number, [number, number, number]];
-const rot = (part: string, keys: K[]) => ({ part, path: "rotation" as const, keys: keys.map(([t, v]) => ({ t, v })) });
-const pos = (part: string, keys: K[]) => ({ part, path: "translation" as const, keys: keys.map(([t, v]) => ({ t, v })) });
-/** Same pose held for the whole clip. */
-const hold = (v: [number, number, number]): K[] => [[0, v]];
 
 /**
  * On the ladder, for a body that leans 4°: a paw on the rung 17.5 or 13.5 voxels up, or passing 15.5,

@@ -188,7 +188,8 @@ func (g *geologyBuild) protect() error {
 	for _, id := range s.order {
 		e := s.entities[id]
 		// The current growth stage defines the occupied footprint of flora.
-		if e.Kind == c.EntityKindFlora {
+		// An animal walks off and protects nothing.
+		if e.Kind == c.EntityKindFlora || e.Kind == c.EntityKindAnimal {
 			continue
 		}
 		box, err := s.bundle.entityBox(*e)

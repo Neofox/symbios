@@ -236,4 +236,4 @@ saves are refused, and there is no migration.
 
 - Jérôme's approval of the new animations, of the gates, and of the merge.
 - Whether the watchtower's plateau should get steps.
-- Recipes for the door, bed, table and lantern.
+- ~~Recipes for the door, bed, table and lantern.~~ Added on 23 December 2026.

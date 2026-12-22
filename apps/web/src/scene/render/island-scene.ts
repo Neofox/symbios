@@ -48,7 +48,7 @@ import { cloudCover, Clouds } from "./clouds.ts";
 import { GroundContacts } from "./contact-shadows.ts";
 import { PublicationFeed } from "./publication-gate.ts";
 import { FollowSightline, sightlineFocus } from "./follow-occlusion.ts";
-import { ShadowRefresh } from "./shadow-refresh.ts";
+import { ShadowRefresh, shadowSeen } from "./shadow-refresh.ts";
 import { blockShadowGround, fitSunShadow, type ShadowGround } from "./sun-shadow.ts";
 
 export type Quality = "high" | "balanced" | "low";
@@ -170,6 +170,8 @@ export class IslandScene {
   readonly #sightline = new FollowSightline();
   readonly #screen = new Vector3();
   readonly #creatureRoots: Object3D[] = [];
+  /** Every creature and animal drawn. */
+  readonly #movers: Object3D[] = [];
   readonly #focus = new Vector3();
   #casterRevision = -1;
   #contacts: GroundContacts | undefined;
@@ -560,8 +562,10 @@ export class IslandScene {
     for (const lamp of this.#propLamps) lamp.strength = lamps;
     const creatures = this.#creatureRoots;
     creatures.length = 0;
+    this.#movers.length = 0;
     if (d) {
       this.entities.sync(d.store, this.interp, dt, lamps, lab && { playing: lab === "playing", played: lab === "playing" ? dt : stepped });
+      this.#movers.push(...this.entities.movers());
       this.#hideScatterUnderStructures();
       for (const [id, pose] of this.interp.visuals) {
         const creature = this.entities.creature(id);
@@ -590,8 +594,8 @@ export class IslandScene {
         creature.reachWater(pose, this.ground, target, d.store.epoch, live, body);
       }
     }
-    this.#contacts?.trackFeet(creatures);
-    this.fireflies?.update(effectsDt, l.night);
+    this.#contacts?.trackFeet(this.#movers);
+    this.fireflies?.update(effectsDt, l.night, this.renderer.domElement.height);
     this.rig.update(dt);
     if (lab) this.#labTime += effectsDt * 1000;
     if (!this.#rain) {
@@ -623,22 +627,23 @@ export class IslandScene {
       this.#lampRig.invalidate();
       this.#casterRevision = this.entities.shadowRevision;
     }
-    // Any creature on screen animates its shadow, so the map refreshes at the close-up rate.
-    let creatureVisible = false;
-    for (const root of creatures) {
+    // Any creature on screen, and an animal near the view's middle, animates its shadow, so the map refreshes at the close-up rate.
+    let moverVisible = false;
+    for (const root of this.#movers) {
+      if (!creatures.includes(root) && !shadowSeen(root.position.x, root.position.z, this.rig.cur)) continue;
       this.#screen.copy(root.position);
       this.#screen.y += .8;
       this.#screen.project(cam);
       if (Math.abs(this.#screen.x) < 1.1 && Math.abs(this.#screen.y) < 1.1 && Math.abs(this.#screen.z) <= 1) {
-        creatureVisible = true;
+        moverVisible = true;
         break;
       }
     }
-    const refresh = this.#shadows.shouldRefresh(now, this.rig.cur, l.keyDir, creatureVisible);
+    const refresh = this.#shadows.shouldRefresh(now, this.rig.cur, l.keyDir, moverVisible);
     // The sun (direction and shadow box) moves only with a refreshed map, so the map always matches it.
     if (refresh && this.#sunGround !== undefined) this.#placeSun(l, cam, this.#sunGround);
     if (refresh) this.key.shadow.needsUpdate = true;
-    const lampsStirred = this.#lampRig.update({ lamps: [...this.#propLamps, ...this.entities.lamps()], focus: this.rig.cur.target, ground: this.ground, creatures }, now, dt);
+    const lampsStirred = this.#lampRig.update({ lamps: [...this.#propLamps, ...this.entities.lamps()], focus: this.rig.cur.target, ground: this.ground, creatures: this.#movers }, now, dt);
     this.renderer.shadowMap.needsUpdate = refresh || lampsStirred;
     const r0 = performance.now();
     this.renderer.render(this.scene, cam);

@@ -244,15 +244,16 @@ func (ActionSystem) Cadence(*State) int { return 1 }
 // Dirty is nil: the actions declare no dirty region.
 func (ActionSystem) Dirty(*State) []int { return nil }
 
-// Spec declares actions after the workshop step. An action's step moves
+// Spec declares actions after the animals' step. An action's step moves
 // creatures, edits blocks and scenery (which dirties the liquids), changes
 // soil and inventories, and finishes commands. Law 8: a creature walks over
 // the ice of a frozen pool (liquids law 9), and a dig that takes a snowy
 // patch's last support publishes the patch bare. Law 9: pick_up returns a
-// placed object to the pack and removes its entity.
+// placed object to the pack and removes its entity. Law 10: gather takes
+// from an animal.
 func (ActionSystem) Spec() SystemSpec {
 	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation}
-	return SystemSpec{Version: 9, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop"}, Reads: append(all, FacetWeather), Writes: all,
+	return SystemSpec{Version: 10, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop", "animals"}, Reads: append(all, FacetWeather), Writes: all,
 		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "entity_removed", "station_job_changed", "water_transferred", "inspected", "snow_cover_changed"}}
 }
 

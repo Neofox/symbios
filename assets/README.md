@@ -71,11 +71,13 @@ Determinism: colour variation comes from hashed coordinates (`ctx.hash3`, `ctx.n
 
 ## Asset catalog
 
-Version 2.0.0 contains 81 assets, 179,420 full-detail triangles across all authored parts and 13,458,640 bytes of GLB including LODs. The shipwreck has the most triangles (19,244). These are catalog totals. The viewer selects the parts and detail level for each instance.
+Version 2.0.0 contains 83 assets, 180,708 full-detail triangles across all authored parts and 13,572,012 bytes of GLB including LODs. The shipwreck has the most triangles (19,244). These are catalog totals. The viewer selects the parts and detail level for each instance.
 
 | Asset | Notes |
 | - | - |
 | `creature.prototype` | Moss-hooded sprout with mitten paws and a rust neckerchief. The 33-row figure has a 14-row head, a folded leaf hood, a linen coat and field boots. Rigid rig: body, head, eye_l/eye_r (blink), sprout (droop), arm_l/arm_r, leg_l/leg_r, tail. Clips: idle, walk, run, gather, eat, drink, rest, sleep, plant, water, craft, work, inspect, climb, cling, ladder_work, dig, dig_ahead, build, build_ahead, pick_up, sit, wake, tired. `sleep` lies on its back on the pivot's plane with the crown toward −Z; `sit` puts the hips on the pivot, the top of a seat; one loop of `climb` is one block of rungs. Animated muzzle and sole markers locate the water and ground contacts. Attachments: `hand_r`, `head` |
+| `animal.sheep` | Dark-faced sheep, one metre long, on four legs. Its fleece has three looks by the wool left on it: grown, thin or none. Clips: `idle`, `graze`, `walk`, `rest`, `sleep`. |
+| `animal.rabbit` | Brown rabbit with long ears and a white tail. It hops. Clips: `idle`, `graze`, `walk`, `run`, `rest`, `sleep`. |
 | `furniture.door`, `furniture.bed`, `furniture.table`, `furniture.lantern`, `furniture.ladder` | Placed objects (plan 6). The cottage's door (walk-through, 2 × 1 blocks, 6 high), bed (`sleep`, `rest`), table and lantern (light 300 ‰ over 3 m) are opening entities the creature can pick up. The ladder is climbable and walk-through, and the only one with a recipe. The cottage itself is blocks: the template in `source/terrain/templates/cottage.ts`, stamped where the deleted cabin stood |
 | `flora.oak_tree.large` | Old oak. Twig piles as `fill` variants (material.twig) |
 | `flora.berry_bush` | Berry clusters as `fill` variants (food.berry) |

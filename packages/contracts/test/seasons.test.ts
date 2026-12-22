@@ -18,9 +18,9 @@ const climate = manifest.climate as Obj;
 const curve = climate.temperature as Obj;
 const winter = climate.winter as Obj;
 
-it("requires protocol 9.4.0", () => {
-  expect(CURRENT_PROTOCOL_VERSION).toBe("9.4.0");
-  expect(parse("WorldManifest", island).protocolVersion).toBe("9.4.0");
+it("requires protocol 9.5.0", () => {
+  expect(CURRENT_PROTOCOL_VERSION).toBe("9.5.0");
+  expect(parse("WorldManifest", island).protocolVersion).toBe("9.5.0");
   expect(validate("WorldManifest", { ...island, protocolVersion: "9.0.0" }).ok).toBe(false);
 });
 

@@ -119,6 +119,7 @@ type checkpoint struct {
 	Inputs     []LiquidInput
 	NextBody   uint64
 	Weather    *weatherState
+	Animals    []animalMind
 }
 
 type jsonSection struct {
@@ -143,6 +144,7 @@ func (c *checkpoint) jsonSections() []jsonSection {
 		{tagInputs, &c.Inputs},
 		{tagNextBody, &c.NextBody},
 		{tagWeather, &c.Weather},
+		{tagAnimals, &c.Animals},
 	}
 }
 
@@ -168,7 +170,7 @@ func (s *State) MarshalCheckpoint() ([]byte, error) {
 	c := checkpoint{
 		checkpointHeader: checkpointHeader{Version: CheckpointVersion, Bundle: s.bundle.ID(), Tick: s.Tick,
 			Schedule: s.schedule, EventCursor: s.durableCursor, Protocol: contracts.CurrentProtocolVersion},
-		Resources: s.resources, Actions: s.actions, Scenery: s.scenery,
+		Animals: s.animals, Resources: s.resources, Actions: s.actions, Scenery: s.scenery,
 		Blocks:  checkpointBlocks{Revision: &s.blocksRevision, Chunks: s.volume.Diff(s.bundle.start), Water: s.volume.Water()},
 		WorldID: s.WorldID, Seed: s.Seed, Clock: s.Clock, RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records(),
 		Weather: s.weather, Liquids: s.savedLiquids(), Inputs: s.liquids.inputs, NextBody: s.liquids.nextBody,
@@ -217,7 +219,7 @@ var checkpointDecoders = json.WithUnmarshalers(json.JoinUnmarshalers(
 	json.UnmarshalFunc(decodeCheckpointContract[contracts.WaterSource]),
 ))
 
-// RestoreCheckpoint restores format 19 against the exact installed bundle and
+// RestoreCheckpoint restores format 20 against the exact installed bundle and
 // protocol. The restored state keeps the saved schedule for NewKernel to
 // compare, and the durable cursor.
 func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
@@ -292,6 +294,9 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 		}
 	}
 	if err := s.restoreResources(c.Resources); err != nil {
+		return nil, err
+	}
+	if err := s.restoreAnimals(c.Animals); err != nil {
 		return nil, err
 	}
 	// The lips are the checkpoint's, not derived: the classifier depends on

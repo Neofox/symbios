@@ -3,7 +3,7 @@
 
 import type * as T from "./types.ts";
 
-export const CURRENT_PROTOCOL_VERSION = "9.4.0";
+export const CURRENT_PROTOCOL_VERSION = "9.5.0";
 export const SCHEMA_BASE_URI = "https://symbios.invalid/contracts/v1/";
 
 /** Absolute schema location of every contract. */
@@ -35,6 +35,9 @@ export const schemaLocations = {
   ActionStatus: "https://symbios.invalid/contracts/v1/action-outcome.schema.json#/$defs/ActionStatus",
   ActionPhase: "https://symbios.invalid/contracts/v1/action-outcome.schema.json#/$defs/ActionPhase",
   ActionReasonCode: "https://symbios.invalid/contracts/v1/action-outcome.schema.json#/$defs/ActionReasonCode",
+  AnimalMode: "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalMode",
+  AnimalBody: "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalBody",
+  AnimalSpecies: "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalSpecies",
   ApiError: "https://symbios.invalid/contracts/v1/api-error.schema.json",
   ErrorCode: "https://symbios.invalid/contracts/v1/api-error.schema.json#/$defs/ErrorCode",
   ErrorDetail: "https://symbios.invalid/contracts/v1/api-error.schema.json#/$defs/ErrorDetail",
@@ -401,6 +404,9 @@ export interface ContractTypes {
   ActionStatus: T.ActionStatus;
   ActionPhase: T.ActionPhase;
   ActionReasonCode: T.ActionReasonCode;
+  AnimalMode: T.AnimalMode;
+  AnimalBody: T.AnimalBody;
+  AnimalSpecies: T.AnimalSpecies;
   ApiError: T.ApiError;
   ErrorCode: T.ErrorCode;
   ErrorDetail: T.ErrorDetail;

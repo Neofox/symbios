@@ -18,6 +18,7 @@ const cards = [
   ['Time and weather', '/weather', 'media/cards/weather.jpg', `A ${island.clock.dayLengthMillis / 3600000}-hour day, a ${c.yearLengthDays}-day year and weather by ${c.regionLayout}.`],
   ['Water', '/water', 'media/cards/water.jpg', 'Rain soaks in, runs off, pools and spills to the sea.'],
   ['Soil and plants', '/plants', 'media/cards/plants.jpg', `${island.vegetation.species.length} species grow, seed, compete and decay.`],
+  ['Sheep and rabbits', '/animals', 'media/cards/animals.jpg', 'They follow the sun, notice the creature and give wool.'],
   ['World Lab', '/lab', 'media/cards/lab.jpg', 'Private experiments on the same Go systems.'],
   ['Roadmap', '/roadmap', 'media/cards/roadmap.jpg', 'How the world phases closed, and what comes next.']
 ]
