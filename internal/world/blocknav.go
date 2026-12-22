@@ -237,14 +237,13 @@ func iceAt(ice []*cellBits, v *blocks.Volume, p Cell) bool {
 // can replace stand pages without rebuilding every tree's mask.
 type plantMask struct {
 	bodies, feet map[int]*cellBits
-	boxes        []blockBox
 }
 
 func (s *State) plantMask() *plantMask {
 	if s.plants.mask != nil {
 		return s.plants.mask
 	}
-	mask := &plantMask{bodies: make(map[int]*cellBits), feet: make(map[int]*cellBits), boxes: s.plantSpace().boxes}
+	mask := &plantMask{bodies: make(map[int]*cellBits), feet: make(map[int]*cellBits)}
 	mark := func(pages map[int]*cellBits, p Cell) {
 		if !s.volume.Inside(p.X, p.Y, p.Z) {
 			return
@@ -255,7 +254,7 @@ func (s *State) plantMask() *plantMask {
 		}
 		pages[k].mark(localCell(p))
 	}
-	for _, box := range mask.boxes {
+	for _, box := range s.plantSpace().boxes {
 		if !box.blocking {
 			continue
 		}
@@ -275,7 +274,6 @@ type Navigation struct {
 	index    []*standPage
 	static   []*cellBits
 	occupied map[int]*cellBits
-	boxes    []blockBox
 	// ladders holds each placed ladder's cell by chunk, nil without any.
 	ladders map[int]*cellBits
 }
@@ -295,7 +293,6 @@ func (s *State) Navigation() (*Navigation, error) {
 		if err != nil {
 			return nil, fmt.Errorf("entity %s: %w", id, err)
 		}
-		n.boxes = append(n.boxes, box)
 		if cell, _, ok := s.bundle.ladderOf(s.entities[id]); ok {
 			ladders = append(ladders, cell)
 		}
@@ -511,19 +508,4 @@ func (n *Navigation) routeToAny(from Cell, goal func(Cell) bool) []Cell {
 		buckets[k] = queue[:0]
 	}
 	return nil
-}
-
-// overlapsEntity includes non-blocking assets because all entities reserve their space.
-func (n *Navigation) overlapsEntity(box blockBox) bool {
-	for _, other := range n.plants.boxes {
-		if box.intersects(other) {
-			return true
-		}
-	}
-	for _, other := range n.boxes {
-		if box.intersects(other) {
-			return true
-		}
-	}
-	return false
 }

@@ -74,10 +74,6 @@ export function pickSample(rows: readonly {tick:number}[], fraction: number, see
   seek(rows[nearest(rows, fraction * rows.at(-1)!.tick)]!.tick);
 }
 
-export function mountVegetationCharts(host: HTMLElement, samples: readonly LabVegetationSample[], seek: (tick: number) => void): () => void {
-  return draw(host, samples.map(point), seek);
-}
-
 const number = new Intl.NumberFormat("en-US",{ maximumFractionDigits: 2 }).format;
 const label = (slug:string) => slug.replace(/^flora\./,"").replaceAll("_"," ");
 
