@@ -43,7 +43,7 @@ The look is approved. The improvements taken up are the ones proposed with the q
 
 ## Improvements (Task 13b, 22 December 2026)
 
-`captures/look-2/` repeats the look-1 framings on the improved tree, and adds `inside-floor-day.png`. The two inside captures ran the replay at 0.02× so that the creature is still asleep in both. In look-1 the replay ran on while the page loaded.
+`captures/look-2/` repeats the look-1 framings on the improved tree, and adds `inside-floor-day.png`. The island captures hold the replay at 0.02× speed. The day ones are held at the time look-1 was taken, so the light matches. The inside ones are held at `seek=5` and `seek=30`, while the creature sleeps.
 
 | Change | Before | After |
 | - | - | - |
