@@ -513,6 +513,8 @@ export class IslandScene {
   }
 
   #labTime = 0;
+  /** The interpolator's time at the last frame. */
+  #played = 0;
   #rain: ReturnType<typeof createRain> | undefined;
 
   /** A paused experiment still accepts camera input. */
@@ -537,6 +539,9 @@ export class IslandScene {
     }
     this.interp.update(now, lab === "paused" ? 0 : dtMs);
     const effectsDt = lab === "paused" ? 0 : dt;
+    // A single step of a paused lab plays its own time.
+    const stepped = Math.max(0, Math.min(250, this.interp.renderTime - this.#played)) / 1000;
+    this.#played = this.interp.renderTime;
     sceneUniforms.uTime.value += effectsDt;
 
     const l = (this.lighting = lightingFor(this.timeOfDay, this.daylight));
@@ -546,7 +551,7 @@ export class IslandScene {
     const creatures = this.#creatureRoots;
     creatures.length = 0;
     if (d) {
-      this.entities.sync(d.store, this.interp, dt, lamps);
+      this.entities.sync(d.store, this.interp, dt, lamps, lab === "paused" ? stepped : dt);
       this.#hideScatterUnderStructures();
       for (const [id, pose] of this.interp.visuals) {
         const creature = this.entities.creature(id);

@@ -7,6 +7,7 @@ import { AssetLibrary, type AssetTemplate } from "./assets.ts";
 import { approachCoverage, canopyMaterial, type FollowSightline, isCanopy } from "./follow-occlusion.ts";
 import { addAuthoredLight, setLampStrength } from "./lamplight.ts";
 import { CreatureController } from "./creature.ts";
+import { Feet, type Floor, LOOK_AHEAD } from "./feet.ts";
 import { ladderAt, objectStance, perchFor, type Surroundings } from "./perch.ts";
 import { wrapAngle } from "../stream/interpolation.ts";
 
@@ -42,6 +43,8 @@ interface Visual {
   root: Group;
   model: Object3D | undefined;
   creature: CreatureController | undefined;
+  /** A creature's drawn height: over a step it climbs or descends, where the kernel changes it at once. */
+  feet: Feet | undefined;
   variantKey: string;
   variants: { node: Object3D; hints: Hints }[];
   /** Parts on a water surface: the node, its authored height and its lowest point below its joint, in metres. */
@@ -67,10 +70,15 @@ const HAND_OFFSET: [number, number, number] = [0, -4 / 16, 1.2 / 16];
  * without a verified ground), the pose's own Y is kept.
  */
 export function footY(ground: Ground | undefined, x: number, y: number, z: number): number {
-  if (ground === undefined) return y;
+  return footing(ground, x, y, z) ?? y;
+}
+
+/** The support footY finds, or undefined without one. */
+function footing(ground: Ground | undefined, x: number, y: number, z: number): number | undefined {
+  if (ground === undefined) return undefined;
   const bm = ground.store.volume.blockMeters;
   const top = ground.supportBelow(x, y + bm, z)?.topY;
-  return top !== undefined && Math.abs(top - y) <= bm * 1.1 ? top : y;
+  return top !== undefined && Math.abs(top - y) <= bm * 1.1 ? top : undefined;
 }
 
 export class EntityRegistry {
@@ -84,6 +92,7 @@ export class EntityRegistry {
   readonly #conditions = new Map<string, number>();
   shadowRevision = 0;
   readonly #surface = new Vector3();
+  readonly #floor: Floor = (x, y, z) => footing(this.ground, x, y, z);
   readonly warnings: string[] = [];
 
   constructor(lib: AssetLibrary, volume: BlockVolumeSpec) {
@@ -157,12 +166,16 @@ export class EntityRegistry {
     }
   }
 
-  /** After a seek or on a new stream: draw every creature in place, with no ease onto a bed, a seat or a ladder. */
+  /** After a seek or on a new stream: draw every creature in place, with no ease onto a bed, a seat, a ladder or a step. */
   settle(): void {
-    for (const v of this.#visuals.values()) v.creature?.settle();
+    for (const v of this.#visuals.values()) {
+      v.creature?.settle();
+      v.feet?.settle();
+    }
   }
 
-  sync(store: WorldStore, interp: PoseInterpolator, dt: number, lamplight: number): void {
+  /** Draws the world `dt` seconds after the last frame, `played` of them in the world's own time: none in a paused lab. */
+  sync(store: WorldStore, interp: PoseInterpolator, dt: number, lamplight: number, played = dt): void {
     const seen = new Set<string>();
     const around: Surroundings = {
       volume: this.volume,
@@ -187,7 +200,7 @@ export class EntityRegistry {
       v.lampStrength = lamplight;
       const { x, y, z } = v.root.position;
       const yaw = v.root.rotation.y;
-      this.#place(v, e, around);
+      this.#place(v, e, around, interp, played);
       if (e.kind !== "creature" && (x !== v.root.position.x || y !== v.root.position.y || z !== v.root.position.z || yaw !== v.root.rotation.y)) this.shadowRevision++;
       this.#float(v);
       this.#applyAppearance(v);
@@ -206,7 +219,7 @@ export class EntityRegistry {
     const root = new Group();
     root.name = `entity_${e.id}`;
     root.userData.entityId = e.id;
-    const v: Visual = { id: e.id, entity: e, pose: undefined, lampStrength: 0, root, model: undefined, creature: undefined, variantKey: "", variants: [], floats: [], lights: [], placementWarned: false, offLadder: undefined, held: undefined };
+    const v: Visual = { id: e.id, entity: e, pose: undefined, lampStrength: 0, root, model: undefined, creature: undefined, feet: e.kind === "creature" ? new Feet() : undefined, variantKey: "", variants: [], floats: [], lights: [], placementWarned: false, offLadder: undefined, held: undefined };
     this.#visuals.set(e.id, v);
     this.group.add(root);
     void this.#lib.get(e.assetId).then((t) => this.#attach(v, t));
@@ -243,7 +256,7 @@ export class EntityRegistry {
     if (v.creature) this.#applyHeld(v);
   }
 
-  #place(v: Visual, e: Entity, around: Surroundings): void {
+  #place(v: Visual, e: Entity, around: Surroundings, interp: PoseInterpolator, played: number): void {
     const c = e.construction;
     if (c) {
       // Grid-placed: the integer anchor is authoritative (ADR 0012); the pivot is the footprint centre.
@@ -260,17 +273,16 @@ export class EntityRegistry {
     const pose = v.pose;
     if (pose) {
       let y = pose.y;
-      if (e.kind === "creature") {
+      if (v.feet) {
         // On a ladder the rungs hold the creature, not the floor under them, and the step off one goes down to it.
-        const floor = footY(this.ground, pose.x, pose.y, pose.z);
         if (ladderAt(pose, around)) v.offLadder = { x: pose.x, y, z: pose.z };
-        else {
-          const off = v.offLadder;
-          if (!off || Math.abs(y - floor) < 0.01 || Math.hypot(pose.x - off.x, pose.z - off.z) > this.volume.blockMeters) {
-            v.offLadder = undefined;
-            y = floor;
-          }
+        else if (v.offLadder) {
+          const down = Math.abs(y - footY(this.ground, pose.x, y, pose.z)) < 0.01;
+          if (down) v.feet.settle();
+          if (down || Math.hypot(pose.x - v.offLadder.x, pose.z - v.offLadder.z) > this.volume.blockMeters) v.offLadder = undefined;
         }
+        if (v.offLadder) v.feet.hold(pose);
+        else y = v.feet.place(pose, this.#floor, interp.way(v.id, LOOK_AHEAD), played);
       }
       v.root.position.set(pose.x, y, pose.z);
       v.root.rotation.y = pose.yaw;

@@ -12,7 +12,9 @@ import type { Activity, Entity, EntityDelta, Slug, WorldSnapshot } from "@symbio
  *   resyncing connection therefore freezes motion instead of inventing it.
  * - Corrections are speed-capped. When the target jumps (a coalesced delta, a
  *   resync snapshot), the visual pose catches up at a bounded speed instead of
- *   teleporting. Only jumps beyond `snapDistanceMeters` snap.
+ *   teleporting. Only jumps beyond `snapDistanceMeters` snap. A walk over a step
+ *   keeps its pace: its height, which the server changes at once, takes what the
+ *   cap leaves over.
  * - Activity and held item switch together. Animation picks a clip from
  *   the sampled activity and actual movement, so a held pose never walks.
  *
@@ -53,6 +55,8 @@ export interface InterpolatorOptions {
   /** Catch-up speed as a multiple of the sample's authoritative speed. */
   correctionSpeedFactor: number;
   snapDistanceMeters: number;
+  /** The height of one block. The server changes a walker's height by it at once. */
+  stepMeters: number;
   maxYawRate: number;
   maxSamplesPerEntity: number;
 }
@@ -62,6 +66,7 @@ export const defaultInterpolatorOptions: InterpolatorOptions = {
   minCorrectionSpeed: 2.2,
   correctionSpeedFactor: 2,
   snapDistanceMeters: 10,
+  stepMeters: 0.5,
   maxYawRate: 7,
   maxSamplesPerEntity: 48,
 };
@@ -327,10 +332,19 @@ export class PoseInterpolator {
         v.catchingUp = false;
       } else {
         const cap = Math.max(this.opts.minCorrectionSpeed, target.speed * this.opts.correctionSpeedFactor) * dt;
+        const across = Math.hypot(dx, dz);
         if (dist <= cap) {
           v.x = target.x;
           v.y = target.y;
           v.z = target.z;
+        } else if (across <= cap || (across <= this.opts.stepMeters && Math.abs(dy) <= this.opts.stepMeters)) {
+          // A step, not a jump: the walk goes first and its height takes what is left.
+          const walked = Math.min(across, cap), left = Math.sqrt(cap * cap - walked * walked);
+          if (across > 0) {
+            v.x += (dx * walked) / across;
+            v.z += (dz * walked) / across;
+          }
+          v.y += Math.max(-left, Math.min(left, dy));
         } else {
           const k = cap / dist;
           v.x += dx * k;
@@ -353,6 +367,25 @@ export class PoseInterpolator {
       v.activity = target.activity;
       v.heldItem = target.heldItem;
     }
+  }
+
+  /**
+   * Where `id` walks from its drawn pose: the points the stream has already given, then, while it is still
+   * on its way, up to `metres` more along its heading. It does not walk past the place it goes to.
+   */
+  way(id: string, metres: number): { x: number; z: number }[] {
+    const track = this.tracks.get(id);
+    const last = track?.latest();
+    if (!track || !last) return [];
+    const points = track.samples.filter((s) => s === last || s.t > this.#renderTime).map(({ x, z }) => ({ x, z }));
+    if (last.activity?.phase !== "approach") return points;
+    const sin = Math.sin(last.yaw), cos = Math.cos(last.yaw);
+    const goal = last.activity.targetPosition;
+    const left = goal ? (goal.x - last.x) * sin + (goal.z - last.z) * cos : Infinity;
+    // Heading away from its goal it is on a detour, and goes on.
+    const on = left < -0.01 ? metres : Math.max(0, Math.min(metres, left));
+    points.push({ x: last.x + sin * on, z: last.z + cos * on });
+    return points;
   }
 
   #newestSampleTime(): number {

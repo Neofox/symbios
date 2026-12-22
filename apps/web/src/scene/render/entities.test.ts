@@ -201,6 +201,48 @@ describe("authoritative workshop models", () => {
     expect(draw(actor).position.y).toBe(at.y);
   });
 
+  it("walks a creature up a step and down again on a slope, with its position left alone", async () => {
+    const { registry, draw, interp } = await viewer();
+    // The floor at y = 0 and one block more from x = 1 to 3.
+    const { ground } = fixture((set) => {
+      floor(set);
+      for (let x = 10; x < 14; x++) for (let z = 0; z < 32; z++) set(x, 4, z, "stone");
+    }, []);
+    registry.ground = ground;
+    registry.volume = ground.store.volume;
+    const actor = structuredClone(EntityFixtures["creature-with-inventory"]!);
+    const activity = { commandId: "cmd_walk0001", kind: "move_to", phase: "approach", progress: 0, startedTick: 1 } as const;
+    actor.activity = activity;
+    const heights = new Map<number, number>();
+    const walk = (x: number) => {
+      const y = x >= 1 && x < 3 ? 0.5 : 0;
+      const pose = { x, y, z: 0.25, yaw: Math.PI / 2, speed: 1.2, visualSpeed: 1.2, catchingUp: false, heldItem: undefined, activity };
+      actor.transform = { position: { x, y, z: 0.25 }, yaw: Math.PI / 2 };
+      interp.onSnapshot(parse("WorldSnapshot", { ...WorldSnapshotFixtures["island-midmorning"], entities: [actor] }), 0);
+      interp.visuals.set(actor.id, pose);
+      const root = draw(actor);
+      heights.set(Math.round(x * 100), root.position.y);
+      // Its place on the ground, which the server set, is where it is drawn, and its own state is untouched.
+      expect([root.position.x, root.position.z]).toEqual([x, 0.25]);
+      expect(interp.visuals.get(actor.id)).toEqual(pose);
+      return root;
+    };
+    let last = 0, most = 0;
+    for (let i = 0; i <= 200; i++) {
+      const { y } = walk(i * 0.02).position;
+      most = Math.max(most, Math.abs(y - last));
+      last = y;
+    }
+    // Never the half metre in one frame: at most its slope, 1.6, times the 2 cm it walked.
+    expect(most).toBeLessThan(0.033);
+    expect([heights.get(70), heights.get(120), heights.get(298), heights.get(340)]).toEqual([0, 0.5, 0.5, 0]);
+    expect(heights.get(100)).toBeGreaterThan(0.35);
+    // After a seek it stands where it is.
+    walk(2.98);
+    registry.settle();
+    expect(walk(3.1).position.y).toBe(0);
+  });
+
   it("keeps the displayed dig and its tool together even if the creature loads during the next dig", async () => {
     const { lib, delay, registry, store, interp } = await viewer();
     const dig = (name: string, startedTick: number) => {
