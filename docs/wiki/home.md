@@ -41,13 +41,13 @@ The ruined walls, the arch, the altar and the watchtower are blocks of [cut ston
 
 The watchtower stands on a plateau with cliffs all round. No path leads up, so the creature needs ladders to reach it.
 
-## Seeing inside
+## Finding it indoors
 
-While the creature is indoors, the viewer opens a round hole in the walls and the roof around it. The hole follows the creature, not the camera. Furniture is never cut in half. This is only a drawing: the walls are still there, and they still keep the room in shadow.
+A house hides the creature that is inside. Nothing opens to show it. The door is drawn closed and the panes are opaque, so you have to look for it: zoom all the way in from the door side, until the view is in the room, or zoom in and look straight down.
 
-<figure><img src="../superpowers/evidence/2026-12-21-plan6/captures/look-4/inside-follow-day.png" alt="The creature stands by its bed, seen through a round hole in the cottage's back wall. The bed, table and lantern are whole." loading="lazy" /><figcaption>Awake beside its bed. The rest of the house stays drawn.</figcaption></figure>
+<figure><img src="../superpowers/evidence/2026-12-21-plan6/captures/animations/sleep-day.png" alt="Inside the cottage: the creature lies on its back in the bed under a window, with the lantern lit beside it." loading="lazy" /><figcaption>Tick 30,000 of the home trip, zoomed all the way in from the door side.</figcaption></figure>
 
-The creature's movements are drawing too. The server says that it sleeps in this bed; the viewer lays it down.
+The creature's movements are the viewer's drawing. The server says that it sleeps in this bed; the viewer lays it down.
 
 ## Replay the trip
 

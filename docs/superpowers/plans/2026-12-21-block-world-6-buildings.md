@@ -497,6 +497,8 @@ This is the W2.2 recipe from `.superpowers/sdd/2026-12-17-island-redesign/task-3
 
 ### Task 11: Level-slice cutaway and floating lily pads
 
+*(22 December 2026: Jérôme dropped the cutaway after three versions. Everything about it below is deleted again; the lily pads stay. See [ADR 0025](../../adr/0025-buildings-ladders-pick-up.md).)*
+
 **Files:**
 - Create: `apps/web/src/scene/render/level-slice.ts`, `level-slice.test.ts`.
 - Modify:

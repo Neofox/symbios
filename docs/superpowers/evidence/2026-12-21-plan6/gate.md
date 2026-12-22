@@ -17,7 +17,7 @@ an idle machine. Neither is a pass.
 | 4 | [The home trip](#gate-4-the-home-trip) | Passed at `5f922d1`: `verify-home` exit 0. Again at the gate commit: PENDING-GATE |
 | 5 | [Re-runs on the new island](#gate-5-re-runs-on-the-new-island) | The five climates, the repeat, scarcity and the workshop trip passed. The full suite: PENDING-GATE |
 | 6 | [Repository checks](#gate-6-repository-checks) | PENDING-GATE |
-| 7 | [The look](#gate-7-the-look) | Approved on 22 December. The later bubble and animations wait for Jérôme: PENDING-GATE |
+| 7 | [The look](#gate-7-the-look) | Approved on 22 December. The cutaway was then dropped. The animations wait for Jérôme: PENDING-GATE |
 | 8 | [Performance on this machine](#gate-8-performance-on-this-machine) | PENDING-PERF. Reported, not blocking |
 
 ## What is being judged
@@ -165,7 +165,7 @@ in every region, at 6.4% to 19.5%.
 
 | Command | On the final commit | Last recorded run |
 | - | - | - |
-| `make test` | PENDING-GATE | Exit 0 at `9b4b89b`, before the bubble and the animations. Its parts passed again at `5f922d1` |
+| `make test` | PENDING-GATE | Exit 0 at `9b4b89b`, before the animations. Its parts passed again at `5f922d1` |
 | `make smoke` | Exit 0 at `41e2b8b` | Exit 0 at `3c27721` |
 | `make race` | Exit 0 at `41e2b8b`, its Postgres cases skipped | None before |
 | `make db-test` with `SYMBIOS_TEST_DATABASE_REQUIRED=1` | Exit 0 at `41e2b8b`, against a local Postgres, nothing skipped | None before. Every earlier run skipped the Postgres tests |
@@ -175,14 +175,15 @@ in every region, at 6.4% to 19.5%.
 - **Approved on 22 December**, on the first captures: "looks good, but if
   you have ways to improve it you can go for it". Four small improvements
   followed ([look](look.md)).
-- **The cutaway was then replaced twice** at Jérôme's request: a
-  see-through bubble instead of the level slice, and a second version after
-  he found the first "not working very well". The creature also got a bed
-  pose and eleven new clips, which he asked for.
-- He has not yet judged the second bubble or the clips. No capture shows
-  them together: `captures/animations/` was taken with the first bubble,
-  and `captures/look-4/` with the old sleeping pose.
-- Captures of the final branch, in `captures/final/`: PENDING-GATE.
+- **The cutaway is gone.** Jérôme turned down the level slice, then the
+  round hole in two versions, and on 22 December decided on none: "I dont
+  like much the look of the cut to see the creature... I think its more fun
+  to just have to look for it where it is hidding". A house now hides the
+  creature.
+- **The creature also got a bed pose and eleven new clips,** which he asked
+  for. He has not yet judged them.
+- Captures of the final branch: `captures/final/` and `captures/animations/`
+  ([look](look.md#final-captures-22-december-2026)).
 - Jérôme's answer on the final look: PENDING-GATE.
 
 ## Gate 8: performance on this machine
@@ -216,16 +217,9 @@ node apps/web/src/scene/tools/soak.ts http://127.0.0.1:5173/ --minutes 5      # 
 
 **Known already:**
 
-- **The bubble costs about 21% more GPU time** in the sleeping view: 1.23 ms
-  a render against 1.02 ms at `4d3cae5`, which had the level slice. Other
-  work was running. This is just over the flag, and the full comparison
-  against `main` is still to come.
 - **The rest benchmark fails on `main`** at its default length: "the island
   moved at rest". It passes up to 30,000 steps and fails from 45,000. The
   cause was not investigated. The row above uses 10,000 steps.
-- **Compare the viewer with `6c2d473` as well as `main`.** It is the last
-  commit before the terrain's shader learned to leave parts out, first for
-  the level slice and now for the bubble.
 - **Ladder rules read every placed object** on some digs, placements and
   pick-ups. That is cheap with today's few objects and grows with them. At
   the ladder commit RouteSpawnToOak was 5.5% and NavigationSnapshot 2.6%

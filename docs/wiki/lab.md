@@ -65,7 +65,7 @@ The `home` case follows the creature through its [new home](/home). It sleeps, d
 "$out/worldlab" view -case home -results "$out/home"
 ```
 
-With the server running, use the pnpm command under [Try it in 3D](#try-it-in-3d). Press `3` for the creature and `F` to follow it.
+With the server running, use the pnpm command under [Try it in 3D](#try-it-in-3d). Press `3` to go to the creature and follow it. `F` stops following and starts it again. Indoors, [the house hides it](/home#finding-it-indoors).
 
 | Go to tick | What to watch |
 | --- | --- |

@@ -252,7 +252,7 @@ For the block-world base, one executor follows eight plans in sequence, using a 
 | 4 · Digging and building | Planned | The mind chooses validated `dig` and `build_block` actions. Go conserves materials and emits `blocks_changed`. |
 | 5 · Water | Planned | Go advances flow and wetness, emits `water_changed`, and supplies waterfall channels. |
 | 6 · Buildings and nature | Planned | Convert the cottage and ruins to editable blocks. Add furniture, doors and ladders. Review flora density. |
-| 7 · Light, sky and camera | Planned | Cascaded shadows, lamps, sky, fog and level-slice cutaway. |
+| 7 · Light, sky and camera | Planned | Cascaded shadows, lamps, sky and fog. |
 | 8 · Integration | Planned | Compare two viewers with the real runtime after edits, drift and restart. Exercise digging, crafting, building and breaching a pond. |
 
 ### Wider Genesis waves and historical bootstrap assignments

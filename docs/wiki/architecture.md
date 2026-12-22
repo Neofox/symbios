@@ -18,7 +18,7 @@ The runtime loads the installed world and bundle, then advances the [scheduled k
 
 Each connection starts with one `hello` before any world data, then a snapshot, then events in order. The 3D viewer downloads the block world and checks it against the snapshot’s fingerprint, which covers chunks, water, mutable props and visible plants. If the handshake or the snapshot stalls, it reconnects. A late snapshot from the same epoch cannot roll the view back. When a growth step changes many plants, the viewer publishes them together once the batch is complete.
 
-Some of the picture is the viewer’s own. It opens a [round hole](/home#seeing-inside) in a house to show the creature inside. It lays the creature on its bed, sits it on a stool or holds it against a ladder, while the server’s position stays beside the bed or in the ladder’s cell. It picks each movement from the state it receives. None of this goes back to Go.
+Some of the picture is the viewer’s own. It lays the creature on its bed, sits it on a stool or holds it against a ladder, while the server’s position stays beside the bed or in the ladder’s cell. It picks each movement from the state it receives. None of this goes back to Go.
 
 A [kiln](/recipes) changing from firing to ready produces a durable station event and a full entity update. Placed stations sit outside the block fingerprint. After a reconnect the viewer reads the current job from the new snapshot.
 

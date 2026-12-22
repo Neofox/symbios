@@ -28,8 +28,9 @@ v3. Checkpoint 19 and block format 3 are unchanged.
   under it.
 - **Building patterns.** Walls, roofs and floors draw in the study's
   colours, with their own tones at corners, eaves and ridges.
-- **The bubble.** A round hole opens in the walls and roof round the
-  creature while it is indoors.
+- **No cutaway.** A house hides the creature inside it, as you decided on
+  22 December. The level slice and both versions of the round hole are
+  deleted.
 - **Animations.** The creature lies in its bed, sits on a stool, and has
   its own movements for climbing, digging, building, lifting, waking and
   being tired.
@@ -52,22 +53,18 @@ v3. Checkpoint 19 and block format 3 are unchanged.
 | Performance against `main` (gate 8) | PENDING-PERF |
 
 **The final whole-branch review is done, and its findings are fixed.** It
-found one test that would have failed in CI, a bubble that stayed shut in a
-house without eaves, a `C` key that switched the automatic bubble off for
-good, and two World Lab checks that passed when they should not. It found
-nothing wrong in the kernel, the contracts or the island.
+found one test that would have failed in CI, two World Lab checks that
+passed when they should not, and flaws in the cutaway, which is gone since.
+It found nothing wrong in the kernel, the contracts or the island.
 
 **Not proven, or not run:**
 
-- Every test run so far **skipped** the Postgres tests. `make race` has not
-  run in this plan.
+- `make test` as a whole has not run on the final commit. Smoke, race and
+  the Postgres tests passed at `41e2b8b`, before the cutaway went; only
+  viewer files and docs changed since.
 - The workshop viewer check (`check-workshop.ts`) was not run again,
   because it starts its own Chrome. The workshop film and stills are from
   19 December and show the old creature movements.
-- The clip pictures show the first bubble, with its dotted edge, and the
-  second bubble's pictures show the old sleeping pose, on the floor. The
-  [final captures](../superpowers/evidence/2026-12-21-plan6/look.md#final-captures-task-15-22-december-2026)
-  show both together.
 - `tired` appears in no recording. Its picture was made by setting the
   energy by hand.
 - The home trip's shrubs give 3 reeds each, not 5. That is the species'
@@ -95,22 +92,14 @@ In another terminal, start the viewer:
 pnpm --filter @symbios/web dev --config src/scene/dev/lab.vite.ts --port 5174
 ```
 
-Open `http://127.0.0.1:5174/?stream=lab&quality=balanced`. The lab viewer
-opens beside the creature's starting place and has no follow key: `3` and `F`
-work only in the ordinary viewer. To follow the creature, paste this in the
-browser's console:
-
-```js
-symbios.scene.rig.follow = { id: "ent_000001", get: () => symbios.scene.entities.object("ent_000001")?.position.toArray() };
-symbios.scene.rig.go({ ...symbios.scene.rig.goal, yaw: 2.6, pitch: 0.7, height: 4.2 });
-```
+Open `http://127.0.0.1:5174/?stream=lab&quality=balanced`. Press `3` to go
+to the creature and follow it. `F` stops following and starts it again.
 
 Drag with the right button to turn and use the wheel to zoom. Dragging with
-the left button moves the view and ends the follow, and so does reloading the
-page; paste the lines again. Enter a
-tick under **Go to tick**, set the speed to 1× (it starts at 1800×), then
-play. Ten ticks are one second. Trees or the hillside hide the creature from
-some sides, so turn the view if you do not see it.
+the left button moves the view and ends the follow. Enter a tick under **Go
+to tick**, set the speed to 1× (it starts at 1800×), then play. Ten ticks are
+one second. Trees, the hillside or the house hide the creature from some
+sides, so turn the view if you do not see it.
 
 ### The home trip
 
@@ -118,7 +107,7 @@ The ticks come from the recording's `actions.csv`.
 
 | Go to tick | What to watch | Clip |
 | - | - | - |
-| 168 | Asleep in the bed, just after dawn. The bubble is open. | `sleep` |
+| 168 | Asleep in the bed, just after dawn. | `sleep` |
 | 30,000 | The same by day. | `sleep` |
 | 36,160 | It wakes at 36,167. The next command comes two ticks later, so only the start of the stretch shows. | `wake` |
 | 36,707 | It digs a cut stone out of the ruin wall. | `dig_ahead` |
@@ -128,27 +117,24 @@ The ticks come from the recording's `actions.csv`.
 | 38,894 | It places the next ladders while standing on the rungs. | `ladder_work` |
 | 39,201 | The last climb and the last ladder, then the step onto the tower's top at 39,246. | `climb`, `ladder_work` |
 | 40,459 | Home again: it digs a wall block, and builds it back from 40,480. | `dig_ahead`, `build_ahead` |
-| 40,536 | It lifts the table, with the bubble open. | `pick_up` |
+| 40,536 | It lifts the table. | `pick_up` |
 | 40,567 | It digs the floor under the table, builds it back from 40,588 and puts the table back from 40,609. | `dig`, `build` |
 | 40,803 | It climbs the cottage's front ladder, places two more, and climbs again from 40,883. Between moves it holds still on the rungs. To see that, go to 40,892 and do not play. | `climb`, `ladder_work`, `cling` |
 | 40,893 | It digs an eave tile from the ladder and replaces it from 40,924. | `ladder_work` |
 | 40,955 | It climbs down. The trip ends at 40,987. | `climb` |
 
-### The bubble
+### Finding it indoors
 
-1. Go to tick 30,000 with the follow lines above. The hole is open round the
-   sleeper.
-2. Drag to turn and move the view. The hole stays on the creature, not on
-   the middle of the screen.
-3. Look at the bed and the table: they are whole.
-4. Press `C` to close the hole, and again to open it. After that it works
-   by itself as before.
-5. Go to 36,190, paste the lines again and play. The creature leaves by the
-   door, and the hole stays until the house no longer hides it: about 36,206
-   from the front or the side, and 36,277 or later from behind. **Known flaw:**
-   from behind, at about 36,250, the creature steps down a block and the hole
-   gets a straight edge that hides up to a third of it for up to 0.8 s
-   ([picture](../superpowers/evidence/2026-12-21-plan6/captures/final/problem-hole-edge-outside.png)).
+The house hides the creature. The door is always drawn closed and the panes
+are opaque, so nothing shows through them.
+
+1. Go to tick 30,000 and press `3`. The creature sleeps, and you see the
+   back wall.
+2. Turn to the door side and zoom all the way in. The camera passes the
+   front wall and stands in the room, facing the bed.
+3. Or zoom all the way in and tilt the view straight down. That shows the
+   creature from nearly every side, anywhere in the house.
+4. Go to 36,190 and play. It comes out by the door at about 36,204.
 
 ### The other clips
 
@@ -221,27 +207,21 @@ to you as a question. Each has its cost if it is wrong.
 ## 5. Sign-off for Jérôme
 
 Already yours: the design and its amendments (21 December), the first look
-and its improvements (22 December), the bubble, and the wish for more
-animations.
+and its improvements (22 December), the wish for more animations, and no
+cutaway.
 
-- [ ] **The look now:** the second bubble, the bed pose and the eleven new
-      clips (section 3).
+- [ ] **The look now:** the bed pose and the eleven new clips (section 3).
 - [ ] **The watchtower.** Its plateau cannot be reached on foot. Leave it as
       a job for ladders, or add steps? Steps change the island, so its
       gates would run again.
-- [ ] **The bubble's cost:** about 21% more GPU time in the sleeping view,
-      just over the 20% flag. Since then the terrain draws the plain
-      material while no hole is open, which is not measured yet. The
-      comparison with `main`: PENDING-PERF.
+- [ ] **Performance against `main`:** PENDING-PERF.
 - [ ] **The rulings** in section 4, above all 1, 3 and 7.
 - [ ] **The gates,** once they have finished: PENDING-GATE.
 - [ ] **ADR 0025.**
 - [ ] **The merge.** `main` publishes the field guide, so the merge also
       puts the [home page](../wiki/home.md) online.
-- [ ] **Cleaning up.** The `plan6-bubble` worktree holds one uncommitted
-      test: that the bubble opens from every cell of the cottage. The branch
-      now has its own test of that, for the new rule. Some
-      recordings are superseded. Nothing was deleted. May both go?
+- [ ] **Cleaning up.** Some recordings are superseded. None was deleted. May
+      they go?
       - **Superseded,** in `~/symbios-lab/plan6/`: `home-2`, `home-3`,
         `home-w7`, `home-w7-3`, `task13e/home`, `task13e/survey`,
         `task13e/home-w7`, `task13e/home-w7-replay` and `task13e/trip`.

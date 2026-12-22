@@ -7,10 +7,10 @@ const assetFile = 'assets/runtime/manifest.json'
 const replayFile = 'contracts/v1/fixtures/streams/breach-the-lake.jsonl'
 const resilience = [
   ['docs/reviews/2026-12-21-buildings.md', 'Block world plan 6 review: a home of blocks, ladders and what to watch'],
-  ['docs/adr/0025-buildings-ladders-pick-up.md', 'Stamped templates, ladders, pick_up, the see-through bubble and known limits'],
+  ['docs/adr/0025-buildings-ladders-pick-up.md', 'Stamped templates, ladders, pick_up, no cutaway and known limits'],
   ['docs/superpowers/evidence/2026-12-21-plan6/gate.md', 'The eight gates of plan 6 and their results'],
   ['docs/superpowers/evidence/2026-12-21-plan6/home.md', 'The home trip: eight milestones from the bed to the roof'],
-  ['docs/superpowers/evidence/2026-12-21-plan6/look.md', 'The look check, the bubble and the creature’s movements'],
+  ['docs/superpowers/evidence/2026-12-21-plan6/look.md', 'The look check, the pictures and the creature’s movements'],
   ['docs/superpowers/plans/2026-12-21-block-world-6-buildings.md', 'Block world plan 6 implementation plan'],
   ['docs/superpowers/specs/2026-12-21-block-world-6-buildings-design.md', 'Block world plan 6 design: buildings and nature'],
   ['docs/reviews/2026-12-20-world-lab.md', 'W7 field comparisons, material measurements and partial checks'],
