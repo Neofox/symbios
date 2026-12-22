@@ -30,6 +30,8 @@ A sheep carries up to three pieces of [wool](/materials). With a [knife](/recipe
 
 A [loom](/recipes#loom) spins one piece of wool into [two threads](/recipes#yarn), so the creature can make cloth, a bag or a bed without growing flax first.
 
+Pressed by hand, a piece of wool becomes a block of [felt](/materials#felt), soft and quick to take up again. With [dye](/recipes#dye) at the workbench it turns [blue](/materials#dyed-felt): a wall hanging you can build, or a rug.
+
 ## What animals leave alone
 
 They look as if they eat, but no grass is lost. They trample nothing and drink nothing, and a growing tree makes them move. The island with animals and the island without them ran side by side for ten days, and everything else, down to each drop of soil water and each seed, stayed the same.

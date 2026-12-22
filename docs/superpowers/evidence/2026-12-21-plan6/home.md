@@ -115,14 +115,14 @@ trial input, the run digests and the state hashes.
 | | |
 | - | - |
 | Protocol, checkpoint format | 9.5.0, 20 |
-| Bundle | `f5f28c152c2afaddd7429c9926c3d971850a64e208dba4e7d4135547ec16ac52` |
+| Bundle | `5e14a5bed400ccea5c10da9b8a607585349c07ec3baa72b613aff17ad1caf905` |
 | Frozen commands (SHA-256) | `441a4d543f8e5473b61263af41f56ced120e4c1591d942846a7448ae04ad70d6` |
-| Trial input | `7d8a6b9f61dc4022ff8efd01e83b48673cb754cce7ecf7b0a761c3b7c1c31be8` |
-| Native run digest | `3a3c9fbf4494a4d7df7e14bab0ae4aac8007270ae5bf7d0274f876a6b138ccf2` |
-| Closing cursor, state hash | 540, `ec66f32c9e7f343a7246b12992df2bd88245f302b5a19cb22c9ea2f80c4aedb9` |
+| Trial input | `b0dc60b7d960418770b31b71a68a8b88702828615050b31080dd4d94f792a831` |
+| Native run digest | `b1d38687b99070e506a999e48ce421fd766ccd989576c15d1e260c283fa77456` |
+| Closing cursor, state hash | 540, `3dd7e51f0b3dbfbbea658d4261e6598f445b04bb3d845bc8f76302a2f4c53ec2` |
 | Ordered events | `5d8057f3a50f5b5c1729764c90f5c6c02cc2335f5ff7473b8dd8708394b93023` |
 | Checkpoints (ticks) | 0, 168 (asleep), 38,689, 38,881, 38,992 (mid-climb past y 48), 39,099, 39,206, 39,251, 40,567 (table lifted), 40,808, 40,888, 40,987 |
-| W7 run digest (`record -family workshop -case home`) | `4bbf6f726a520ba7936cab0f0a46e807b032f4916b826e1e2055be06b0d16139` |
+| W7 run digest (`record -family workshop -case home`) | `adbafddab9a491e7e2225bb9e53fd1a0fa8ec4cad3d069435c5b7df2056fc906` |
 
 The trial input also binds the case, so `verify-workshop` refuses this
 home trial (`workshop checkpoint identity mismatch`, exit 1).

@@ -118,6 +118,8 @@ func islandPrices() []c.Recipe {
 	add("dye", "", stack("material.dye", 2), one("material.mushroom"), one("material.herb"))
 	add("dyed_cloth", bench, one("material.dyed_cloth"), cloth, dye)
 	add("dyed_plank", bench, one("block.dyed_plank"), plank, dye)
+	add("felt", "", one("block.felt"), one("material.wool"))
+	add("dyed_felt", bench, one("block.dyed_felt"), one("block.felt"), dye)
 	add("daub", "", one("material.daub"), one("material.mud"), one("material.reed"))
 	add("wattle_wall", "", one("block.wattle_wall"), one("material.daub"), plank)
 
@@ -381,7 +383,7 @@ func auditIslandUses(t *testing.T, m c.WorldManifest, opening c.BlockWorld) {
 	}
 	// These endpoints serve visual expression: jewel and mosaic inlays,
 	// coloured roof tiles and planks, a textile hanging and a paper print.
-	for _, id := range []c.Slug{"block.gemstone", "block.iron_mosaic", "block.yellow_tile", "block.dyed_plank", "material.dyed_cloth", "furniture.print"} {
+	for _, id := range []c.Slug{"block.gemstone", "block.iron_mosaic", "block.yellow_tile", "block.dyed_plank", "block.dyed_felt", "material.dyed_cloth", "furniture.print"} {
 		if !have[id] || !useful[id] {
 			t.Errorf("cannot display %s", id)
 		}

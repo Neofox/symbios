@@ -212,14 +212,14 @@ with it the inputs, the run, the windows and the closing state below.
 
 | Identity | Value |
 | --- | --- |
-| Bundle | `f5f28c152c2afaddd7429c9926c3d971850a64e208dba4e7d4135547ec16ac52` |
+| Bundle | `5e14a5bed400ccea5c10da9b8a607585349c07ec3baa72b613aff17ad1caf905` |
 | Commands SHA-256 | `4df341851f5650ddc69d8a821ebc236677e7b725202496ef54fe9eb8fda1b2da` |
-| Inputs and boundaries | `f5719ceb135ab722fed385c4148a062807b76a18eda5b616c16d34259345acee` |
-| Run including opening entities | `6f29f59ddec30b55504bb0cd08adb12cf593f27fe4545148aabc1f331e17c986` |
+| Inputs and boundaries | `ba0c6a0fb4094e96c1c908b0b295ba963cdfdb608444212b9c7dcd2ee7579d21` |
+| Run including opening entities | `c3bb3b57bf8ccf3023a0810bb26df1ad6095e22ee1dc16998316f0210762477c` |
 | Ordered event digest | `2e12071719de1c5f1e7201aeaeb29f63b3f2a73b46ac047603264b7e13e8cb61` |
 | Events JSONL SHA-256 | `f0ebe31e323aa73e61990ff57bf191cf69f45287fb67c207009510a0f05b693a` |
-| Windows CSV SHA-256 | `84215742ff0da22a523c676dea150c940f34ef7ca5aaffd5152f2936f12278b4` |
-| Closing state at tick 7,215,708, cursor 14,759 | `ec7752ca7a0de6893e8c6698e2694f796e8e8c4b745d003c0f65db26297a3a8a` |
+| Windows CSV SHA-256 | `572e4a2d78e9ccac670bee26eb8b6a54eeca20716b149919c7a78c0345e83293` |
+| Closing state at tick 7,215,708, cursor 14,759 | `5bed10a6506b06141a1109a2ebb3724f16e2efe3ed7da6f0d425eaa9afc66c75` |
 
 ## Pre-W2.2 record · 16 December 2026
 
