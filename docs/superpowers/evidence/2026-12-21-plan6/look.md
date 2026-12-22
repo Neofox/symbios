@@ -53,3 +53,19 @@ The look is approved. The improvements taken up are the ones proposed with the q
 | **Altar:** a cut-stone base with a narrower slab on it, in the same 4 × 2 × 2 box. | ![](captures/look-1/altar-stone-circle.png) | ![](captures/look-2/altar-stone-circle.png) |
 
 The altar changes the export: its fingerprint is now `0a934a588af3a329` (was `066625d21cbeeda4`). `worlds/island` is unchanged. The [home trip](home.md) keeps its 92 commands and its events, with new bundle, run and state hashes.
+
+## The bubble (Task 13c, 22 December 2026)
+
+Jérôme on the cutaway: "the cut is kinda trash instead why not only cutting "around" the creature like a transparent bubble"
+
+The level slice is gone. While the creature is indoors, a round, soft-edged hole centred on it opens in the roof and walls between it and the camera. The rest of the house stays whole, and so do the floor, the bed and the walls behind the creature. Shadows are unchanged, so the room keeps its own light.
+
+`captures/look-3/` was taken in Ardia on the `day` replay held at 0.02× speed, at twice the pixel density, then scaled to 1600 px wide.
+
+| Capture | What it shows |
+| - | - |
+| ![](captures/look-3/inside-follow-night.png) | Asleep at night, `seek=5`, follow camera. Compare [look-2](captures/look-2/inside-follow-night.png). |
+| ![](captures/look-3/inside-follow-dawn.png) | Asleep at dawn, `seek=30`, follow camera. |
+| ![](captures/look-3/inside-walking-day.png) | Walking in, `seek=325`. The replay is only indoors at dawn, dusk and night, so the page's clock was set to mid-morning for this capture. |
+| ![](captures/look-3/cottage-other-yaw-day.png) | The same moment and clock from the door side, yaw −2.49. |
+| ![](captures/look-3/cottage-other-yaw-night.png) | Asleep at night, `seek=5`, from the door side. |

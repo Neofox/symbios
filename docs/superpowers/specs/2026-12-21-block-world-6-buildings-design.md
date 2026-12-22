@@ -56,7 +56,7 @@ The world phases are closed. Before the creature phase starts, the creature need
 
 ## Non-goals
 
-- Day, dusk and night lighting, cloud shadows, the sky formula and shadow cascades. These belong to plan 7. (The level-slice cutaway moves into this plan; see My calls.)
+- Day, dusk and night lighting, cloud shadows, the sky formula and shadow cascades. These belong to plan 7. (The cutaway moves into this plan; see My calls.)
 - The integration pass and performance on the M2 host (plan 8).
 - Crafting doors, blueprints the creature can read, multiple creatures, and any change to the mind.
 - New block materials, unless a template cannot be drawn from the existing families. If one is needed, the builder adds it and flags it.
@@ -148,8 +148,8 @@ These are the builder's calls, to be flagged in the plan:
 ## My calls (Jérôme to check)
 
 - **Footprints from voxel bounds, narrowly.** This applies only to the new objects. Every existing asset keeps its hand-set footprint, because 47 of 83 differ from their voxel bounds (every tree trunk against its canopy). Changing them would move vegetation and walking results, which the anti-goals forbid.
-- **The level-slice cutaway moves from plan 7 into this plan.** Deleting the cabin removes today's per-asset roof cutaway, and nothing marks roof cells in chunk meshes. The rule is generic and works for any building, including the creature's own:
-  - while the followed creature or camera target is under solid blocks, the viewer hides block layers above its head height nearby;
+- **The cutaway moves from plan 7 into this plan.** Deleting the cabin removes today's per-asset roof cutaway, and nothing marks roof cells in chunk meshes. The rule is generic and works for any building, including the creature's own:
+  - while the followed creature or camera target is under solid blocks, the viewer opens a see-through bubble about it: a round, soft-edged hole in the roof and walls between it and the camera (Jérôme, 22 December 2026, instead of the level slice first built here);
   - it cuts automatically when the creature is inside, as today.
 - **Door height.** The creature is 33 voxels (2.06 m, 4.1 blocks). The study's ratio of 1.2–1.4 therefore needs a door of 5–5.75 blocks: a doorway gap 6 blocks high, walls at least 7 blocks and a top plate. The ratio wins over the literal "4.5 blocks".
 - **The bed, table and lantern** are workshop objects with placed item types, so the work-light rule and the placement checks apply to them unchanged.
@@ -190,7 +190,7 @@ The code contradicts five lines above. These are my calls unless Jérôme overri
   - **Lily pads:** the pond asset's change lands with the other asset changes, before the island bundle is frozen.
   - **Doorway width:** 2 blocks, the creature's footprint, so the creature does not clip the frame. The spec's minimum was 1 block.
   - **A look check comes before the long gates.** Jérôme sees the cottage, ruins, rocks and brushes after the island is stamped and before the workshop re-scout and the hour-long gates. His approval freezes the island bundle.
-  - **The level-slice cutaway** applies only when the target is enclosed, so the roof stays drawn under an eave or on a ladder during a roof repair.
+  - **The see-through bubble** applies only when the target is enclosed, so the roof stays drawn under an eave or on a ladder during a roof repair.
 
 ## Risks
 
