@@ -5,20 +5,20 @@ The gates of the
 its own numbers. Only a zero exit counts. A failed criterion is reported,
 not loosened.
 
-**Status: merged on 23 December 2026, with one check still running.** Jérôme
+**Status: merged on 23 December 2026, and every gate has passed.** Jérôme
 approved the merge on 22 December, once the open checks had passed, and on
 23 December asked for every finished piece to go into `main` as it was done.
-At that moment the full suite of 177 rows had been running for about an hour
-and a half with nothing unexpected. Its result is added here when it ends.
-`PENDING-GATE` marks what waits for it. That is not a pass.
+At that moment the full suite of 177 rows was still running. It ended four
+hours later: 176 rows passed, and the one failure is the control that must
+fail.
 
 | # | Gate | State |
 | - | - | - |
 | 1 | [Template tests](#gates-1-to-3-tests) | **Passed,** last at `96fc296`, with gate 6 |
 | 2 | [Brush and palette tests](#gates-1-to-3-tests) | **Passed,** last at `96fc296`, with gate 6 |
 | 3 | [Walking and action tests](#gates-1-to-3-tests) | **Passed,** last at `96fc296`, with gate 6 |
-| 4 | [The home trip](#gate-4-the-home-trip) | Passed at `5f922d1`: `verify-home` exit 0. Again at the gate commit: PENDING-GATE |
-| 5 | [Re-runs on the new island](#gate-5-re-runs-on-the-new-island) | The five climates, the repeat, scarcity and the workshop trip passed. The full suite started again on 23 December on an Apple M2 Pro, with seven workers: PENDING-GATE |
+| 4 | [The home trip](#gate-4-the-home-trip) | **Passed** at `5f922d1`, and again at the gate commit in the full suite: `verify-home` exit 0 |
+| 5 | [Re-runs on the new island](#gate-5-re-runs-on-the-new-island) | **Passed.** The five climates, the repeat, scarcity, the workshop trip and the full suite |
 | 6 | [Repository checks](#gate-6-repository-checks) | **Passed** |
 | 7 | [The look](#gate-7-the-look) | **Passed.** Approved on 22 December, and again after the animations and without the cutaway |
 | 8 | [Performance on this machine](#gate-8-performance-on-this-machine) | **Measured.** Nothing is more than 20% slower than `main`; the largest slowdown is the idle tick, +13%. Reported, not blocking |
@@ -27,13 +27,13 @@ and a half with nothing unexpected. Its result is added here when it ends.
 
 | Identity | Value |
 | - | - |
-| Gate commit | `03d5b9c` for the island and scarcity runs. The fixes after the final review changed the viewer and two World Lab checks (`cover` and `verify-home`), but nothing in `internal/` outside its tests, `worlds/`, `assets/runtime/`, `contracts/v1/` or `generated/`. So those runs stay valid, and the full suite runs from the fixed commit: PENDING-GATE |
+| Gate commit | `03d5b9c` for the island and scarcity runs. The fixes after the final review changed the viewer and two World Lab checks (`cover` and `verify-home`), but nothing in `internal/` outside its tests, `worlds/`, `assets/runtime/`, `contracts/v1/` or `generated/`. So those runs stay valid. The full suite ran from the fixed commit, `9358007` |
 | Protocol, checkpoint, block format | 9.4.0, 19, 3 |
 | Schedule | weather 2, rain 3, soil 6, liquids 10, vegetation 5, resources 1, workshop 1, actions 9 |
 | Navigation rules | `symbios-navigation-v3` |
 | Island export | `0a934a588af3a329` |
 | Bundle | `3c1a27ee48b9bf6b15f97a07ceafa28f4f06fe1baa1d1a131ba341235fd27035` |
-| `worldlab` binary (SHA-256) | Island and scarcity runs: `75c1c599…1638`, built at `03d5b9c`. Full suite: `8583a74e…da30`, built at `41e2b8b` |
+| `worldlab` binary (SHA-256) | Island and scarcity runs: `75c1c599…1638`, built at `03d5b9c`. Full suite: `16ad5f49…95b7`, built at `9358007` |
 
 **The cheap screen came first.** At `b262abc` the suite, limited to ten
 island days a run, exited 0. It ran 145 rows, not all 177: 26 rows passed, 118 were too short to
@@ -67,8 +67,8 @@ separate run. The Postgres tests were **skipped** both times.
 **Passed** at `5f922d1`, on the animations' branch before its merge. The
 [record](home.md) has every command, check and identity. The merge
 `03d5b9c` added only viewer files, so the bundle and the trip's inputs are
-the same. The full suite records and checks the trip again at the gate
-commit: PENDING-GATE.
+the same. The full suite recorded and checked the trip again at the gate
+commit, `9358007`: 8 milestones, 11 windows, cursor 540, `verify-home` exit 0.
 
 ```sh
 go run ./cmd/worldlab home -seed 20261207 -commands docs/superpowers/evidence/2026-12-21-plan6/home-commands.jsonl -out <new dir>
@@ -143,10 +143,20 @@ in every region, at 6.4% to 19.5%.
 
 | Run | Command | Result |
 | - | - | - |
-| Workshop trip | `worldlab workshop -seed 20261207 -commands docs/superpowers/evidence/2026-12-15-w6/commands.jsonl -out <dir>`, then `worldlab verify-workshop -out <dir>` | **Passed** at `5f922d1`, exit 0: 14 chains, 68 windows, cursor 14,759, closing state `0f584ede…fdad`. Again in the full suite: PENDING-GATE |
+| Workshop trip | `worldlab workshop -seed 20261207 -commands docs/superpowers/evidence/2026-12-15-w6/commands.jsonl -out <dir>`, then `worldlab verify-workshop -out <dir>` | **Passed** at `5f922d1`, exit 0: 14 chains, 68 windows, cursor 14,759, closing state `0f584ede…fdad`. **Passed** again in the full suite at `9358007`, with the same closing state |
 | Scarcity, twice | `worldlab geology -case scarcity -seed 20261207`, the two logs compared with `cmp` | **Passed** at `03d5b9c`: both exit 0, identical logs |
-| Full suite, 177 rows | `worldlab suite -profile full -workers 5 -out <dir>` | PENDING-GATE |
+| Full suite, 177 rows | `worldlab suite -profile full -workers 7 -out <dir>` | **Passed** at `9358007`, exit 0: all 177 rows complete, 176 passed and the no-dig control failed, as it must |
 
+- **The full suite** ran from 00:28 to 05:21 on 23 December on an Apple M2 Pro
+  with 16 GB: 4 h 54 min with seven workers, at most 3.0 GB of memory, while
+  other work shared the machine. In 46 rows a second run or a replay also gave
+  the same result. The other 131 have no repeat of their own, and the report
+  says `untested` for them. Its `suite.json` has SHA-256
+  `710893b94fcc7ff64ac95778ac33ac8cb172429ca758db275b89ed9e840bfd57`. The
+  recordings (8.5 GB) are deleted.
+- **It covers plan 6 only.** The recipes, animals and felt that followed on
+  23 December changed the bundle after it. Both trips were verified again on
+  each of those, and the climate rows leave animals out.
 - **The workshop trip was not scouted again.** Its 298 commands and its end
   tick, 7,215,708, are the 19 December trip's. It has 184 more events than
   on the old island. All are block changes from water flow; the 894 action

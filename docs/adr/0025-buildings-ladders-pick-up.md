@@ -1,7 +1,7 @@
 # ADR 0025 — A home of blocks, ladders and picking up
 
 Accepted on 23 December 2026. Jérôme approved the look on 22 December and the
-merge on 23 December, while the last long check was still running
+merge on 23 December. The last long check ended four hours later and passed
 ([gate](../superpowers/evidence/2026-12-21-plan6/gate.md)). It replaces the installed
 island of [ADR 0023](0023-island-redesign.md) and amends:
 

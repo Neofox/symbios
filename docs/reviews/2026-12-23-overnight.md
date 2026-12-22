@@ -9,7 +9,7 @@ landed on `main`, what still waits for him, and what he can turn back.
 
 | | What | Record |
 | - | - | - |
-| Plan 6 | The home of blocks, ladders and `pick_up` | [gate](../superpowers/evidence/2026-12-21-plan6/gate.md) |
+| Plan 6 | The home of blocks, ladders and `pick_up`, every gate passed | [gate](../superpowers/evidence/2026-12-21-plan6/gate.md) |
 | Plan 7 | Clouds from the world's weather, warm dusk, a lantern that lights the room and never shines through a wall | [look](../superpowers/evidence/2026-12-23-plan7/look.md), [ADR 0026](../adr/0026-light-and-sky.md) |
 | Plan 8 | The smoke test checks the viewer's own copy of the world against a live runtime, through a restart | [plan](../superpowers/plans/2026-12-23-block-world-8-acceptance.md) |
 | Recipes | 14: a table, bed, door and lantern; soup, tea and pies | [recipes](../wiki/recipes.md) |
@@ -24,6 +24,11 @@ Both recorded trips were recorded and verified again after each change that
 touched the island. All 540 and 14,759 events stayed byte-identical every time.
 
 **A world needs a fresh store**: the protocol is 9.5.0 and the save format 20.
+
+The full World Lab suite ran through the night on plan 6: 176 of 177 rows
+passed, and the last is the control that must fail
+([gate](../superpowers/evidence/2026-12-21-plan6/gate.md#the-other-re-runs)).
+It was not repeated on the recipes, animals and felt.
 
 ## What waits for Jérôme
 

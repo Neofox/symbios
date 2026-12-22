@@ -1,12 +1,13 @@
 # Block world plan 6 review · Buildings and nature
 
-**Status · 23 December 2026. Merged; the full suite is still running.** The creature has a
+**Status · 23 December 2026. Merged, and every check has ended.** The creature has a
 home made of blocks. It can climb ladders and pick up what it places. The
 [home trip](../superpowers/evidence/2026-12-21-plan6/home.md) passes all
 eight milestones, and the fourteen workshop chains still verify. The
 three-year island runs pass on all five climates. Performance is within 20%
-of the previous `main`. The full suite was still running at the merge. The
-[gate record](../superpowers/evidence/2026-12-21-plan6/gate.md) says which.
+of the previous `main`. The full suite ended four hours after the merge: 176
+of 177 rows passed, and the last is the control that must fail. The
+[gate record](../superpowers/evidence/2026-12-21-plan6/gate.md) has the details.
 The rules and versions are in
 [ADR 0025](../adr/0025-buildings-ladders-pick-up.md).
 
@@ -46,13 +47,13 @@ v3. Checkpoint 19 and block format 3 are unchanged.
 | Check | Result |
 | - | - |
 | Template, pattern, ladder and `pick_up` tests (gates 1–3) | Passed at `5f922d1`; the web tests and most Go tests again at the merge `03d5b9c` |
-| Home trip (gate 4) | `verify-home` exit 0 at `5f922d1`: 8 milestones, 11 windows, cursor 540. Again at the gate commit, in the full suite: PENDING-GATE |
-| Workshop trip | `verify-workshop` exit 0 at `5f922d1`: 14 chains, 68 windows, cursor 14,759, with the same 298 commands. Again in the full suite: PENDING-GATE |
+| Home trip (gate 4) | `verify-home` exit 0 at `5f922d1`: 8 milestones, 11 windows, cursor 540. Again at the gate commit `9358007`, in the full suite: passed |
+| Workshop trip | `verify-workshop` exit 0 at `5f922d1`: 14 chains, 68 windows, cursor 14,759, with the same 298 commands. Again in the full suite at `9358007`: passed, with the same closing state |
 | Crops walk | Same ten commands and events, end 2,900 / cursor 43 |
 | Trapped water | `worldlab traps`: 0 columns, 0 pools. The screen itself changed, see [section 4](#4-rulings-you-have-not-seen) |
 | Everything outside the stamps | Unchanged: 0 cells, 1,323 props, 1,181 plants, 37 bodies of water |
 | Three years on five climates and a repeat, scarcity twice (gate 5) | All pass at `03d5b9c` |
-| Full suite, 177 rows (gate 5) | PENDING-GATE |
+| Full suite, 177 rows (gate 5) | Passed at `9358007`, exit 0: 176 rows passed, and the no-dig control failed, as it must. 4 h 54 min with seven workers |
 | `make smoke`, `make race`, `make db-test` with Postgres required (gate 6) | Exit 0 at `41e2b8b`. Only the viewer and documents changed since |
 | `make test` on the final commit (gate 6) | Exit 0 at `96fc296`, Postgres cases skipped there. The later code changes, up to `52adf53`, are in the viewer and one benchmark: all 866 web tests and typecheck pass there |
 | Performance against `main` (gate 8) | Nothing more than 20% slower. The largest slowdown is the idle tick, +13%, about 1 µs. [Numbers](../superpowers/evidence/2026-12-21-plan6/perf-branch.md) |
@@ -64,9 +65,9 @@ It found nothing wrong in the kernel, the contracts or the island.
 
 **Not proven, or not run:**
 
-- `make test` as a whole has not run on the final commit. Smoke, race and
-  the Postgres tests passed at `41e2b8b`, before the cutaway went; only
-  viewer files and docs changed since.
+- `make test` as a whole did not run on the final commit on this machine.
+  GitHub ran it on the merge, `9d84f5b`, with Postgres, smoke and race: all
+  passed.
 - The workshop viewer check (`check-workshop.ts`) was not run again,
   because it starts its own Chrome. The workshop film and stills are from
   19 December and show the old creature movements.
@@ -229,7 +230,7 @@ cutaway.
       +36% and did not hold up when every frame was recorded
       ([numbers](../superpowers/evidence/2026-12-21-plan6/perf-branch.md)).
 - [ ] **The rulings** in section 4, above all 1, 3 and 7.
-- [ ] **The gates.** All but the full suite have passed: PENDING-GATE.
+- [ ] **The gates.** All eight have passed or, for performance, been measured.
 - [x] **ADR 0025,** accepted with the merge.
 - [x] **The merge.** Approved in advance on 22 December ("yeah merge of
       course"). On 23 December: "Merge and push everything in main as you are
