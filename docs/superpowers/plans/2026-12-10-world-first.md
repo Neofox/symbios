@@ -410,7 +410,8 @@ The [installed recipes](../../wiki/recipes.md) and [tool and station rules](../.
 - Social cognition, communication, teaching, trust and reputation, shared projects, and multi-creature support. Design for many from day one (namespace by creature ID, no private-memory reads), but Genesis stays one creature.
 - Specialization as a mind system. The world must not assign roles or careers; it must provide the tools, stations, and materials that make specialization possible.
 - Visitor and invention, IoT and device actuation, and physical devices. `docs/architecture.md` §7 sensor input is a future influence, not a world-phase system.
-- Fauna, genetics, reproduction, natural selection, and evolution. Universe Engine §12 defers these. Do not add animals as a shortcut to a living world.
+- Fauna, genetics, reproduction, natural selection, and evolution. Universe Engine §12 defers these. Do not add animals as a shortcut to a living world. (23 December 2026: Jérôme asked for sheep and rabbits. They came in without genetics, births or deaths, [ADR 0027](../../adr/0027-animals.md).)
+- **For the new mind, since 23 December 2026: `gather` can name an entity.** The world lets the creature shear a sheep, a visible entity marked `gatherable`. The current mind only gathers from scenery (its prompt, and the check in `apps/mind/src/openai/provider.ts`), so it cannot choose to.
 
 ### 5.2 Hooks to leave in place now
 

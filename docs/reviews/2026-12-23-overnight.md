@@ -17,6 +17,7 @@ landed on `main`, what still waits for him, and what he can turn back.
 | Materials | Felt and dyed felt | [animals](../wiki/animals.md#wool) |
 | Viewer | The island in open sea, fireflies of the right size, a door that swings once, a card and **follow** for animals, a `meadow` view | [record](../superpowers/evidence/2026-12-23-animals/record.md#also-changed-in-the-viewer) |
 | Contracts | A decision can name every plant the world can grow | [follow-ups](../superpowers/plans/2026-12-10-world-first.md#12-architecture-follow-ups-from-the-december-11-review) |
+| Tidy-up | Unused code out; each navigation snapshot costs 7% less | |
 | CI | The World Lab's tests have a job of their own | `make test-lab` |
 
 Both recorded trips were recorded and verified again after each change that
@@ -42,6 +43,15 @@ touched the island. All 540 and 14,759 events stayed byte-identical every time.
   one block of felt.
 - The decisions at the top of
   [plan 7](../superpowers/plans/2026-12-23-block-world-7-light-and-sky.md).
+
+## Seen, and left for him
+
+- **Snow can end in a straight line.** Weather is decided for each quarter of
+  the island, so on a cold morning one half can be white and the other green.
+  Blending the quarters would change the climate, and needs new three-year runs.
+- **The current mind cannot shear a sheep.** It only gathers from scenery. That
+  is noted for the
+  [creature phase](../superpowers/plans/2026-12-10-world-first.md#51-deferred-explicitly).
 
 ## What was left alone
 
