@@ -7,8 +7,9 @@ import { AssetLibrary, type AssetTemplate } from "./assets.ts";
 import { approachCoverage, canopyMaterial, type FollowSightline, isCanopy } from "./follow-occlusion.ts";
 import { addAuthoredLight, setLampStrength } from "./lamplight.ts";
 import { CreatureController } from "./creature.ts";
+import { Door, DOOR_AHEAD, type Doorway, type Leaf, leafAt, type Solid, type Walker } from "./door.ts";
 import { Feet, type Floor, LOOK_AHEAD } from "./feet.ts";
-import { ladderAt, objectStance, perchFor, type Surroundings } from "./perch.ts";
+import { across, ladderAt, objectStance, perchFor, type Surroundings } from "./perch.ts";
 import { wrapAngle } from "../stream/interpolation.ts";
 
 /**
@@ -55,10 +56,15 @@ interface Visual {
   placementWarned: boolean;
   /** Stepping off a ladder: where it left the rungs, until it is on the floor beside it. */
   offLadder: Vec3 | undefined;
+  /** A door's leaf, as authored and as its creatures move it, and the turn it is drawn at. */
+  door?: { node: Object3D; leaf: Leaf; motion: Door; turn: number; seen: boolean };
   plantParts?: { node: Object3D; roll: number; height: number }[];
   /** Held item slug and its visual, parented to the right paw. */
   held: { slug: string; obj: Object3D | undefined } | undefined;
 }
+
+/** Seconds between two seeks. In a fast replay every batch of ticks is one, and a door swings as it does in play. */
+const APART = 1;
 
 /** Paw position in the arm_r joint frame (metres): just in front of the paw. */
 const HAND_OFFSET: [number, number, number] = [0, -4 / 16, 1.2 / 16];
@@ -93,6 +99,10 @@ export class EntityRegistry {
   shadowRevision = 0;
   readonly #surface = new Vector3();
   readonly #floor: Floor = (x, y, z) => footing(this.ground, x, y, z);
+  /** A seek or a new stream since the last frame, the seconds since the one before, and whether the doors still move after it. */
+  #sought = false;
+  #calm = Infinity;
+  #swinging = false;
   readonly warnings: string[] = [];
 
   constructor(lib: AssetLibrary, volume: BlockVolumeSpec) {
@@ -166,16 +176,18 @@ export class EntityRegistry {
     }
   }
 
-  /** After a seek or on a new stream: draw every creature in place, with no ease onto a bed, a seat, a ladder or a step. */
+  /** After a seek or on a new stream: draw every creature and door in place, with no ease onto a bed, a seat, a ladder or a step and no swing. */
   settle(): void {
+    this.#sought = true;
     for (const v of this.#visuals.values()) {
       v.creature?.settle();
       v.feet?.settle();
     }
   }
 
-  /** Draws the world `dt` seconds after the last frame, `played` of them in the world's own time: none in a paused lab. */
-  sync(store: WorldStore, interp: PoseInterpolator, dt: number, lamplight: number, played = dt): void {
+  /** Draws the world `dt` seconds after the last frame. A paused lab passes the seconds its own time went on, for its steps. */
+  sync(store: WorldStore, interp: PoseInterpolator, dt: number, lamplight: number, paused?: { played: number }): void {
+    const played = paused?.played ?? dt;
     const seen = new Set<string>();
     const around: Surroundings = {
       volume: this.volume,
@@ -213,6 +225,62 @@ export class EntityRegistry {
       }
     }
     for (const v of [...this.#visuals.values()]) if (!seen.has(v.id)) this.#remove(v);
+    this.#swingDoors(interp, dt, played, paused !== undefined);
+  }
+
+  #swingDoors(interp: PoseInterpolator, dt: number, played: number, paused: boolean): void {
+    // One seek is drawn at once. In a run of them, only the last is, when the lab stops there.
+    const atOnce = this.#sought ? paused || this.#calm > APART : this.#swinging && paused;
+    if (this.#sought) this.#swinging = !atOnce;
+    else if (paused || this.#calm > APART) this.#swinging = false;
+    this.#calm = this.#sought ? dt : this.#calm + dt;
+    this.#sought = false;
+    let walkers: Walker[] | undefined;
+    for (const v of this.#visuals.values()) {
+      const { door } = v, c = v.entity.construction;
+      if (!door) continue;
+      let turn = 0;
+      if (c?.state === "complete") {
+        if (!walkers) {
+          walkers = [];
+          for (const { id, feet, pose, root } of this.#visuals.values()) {
+            if (feet && pose) walkers.push({ x: pose.x, y: root.position.y, z: pose.z, yaw: pose.yaw, speed: pose.visualSpeed, way: interp.way(id, DOOR_AHEAD) });
+          }
+        }
+        const half = this.volume.blockMeters / 2;
+        const at: Doorway = { ...objectStance(c, this.volume), halfWidth: c.footprint.width * half, halfDepth: c.footprint.depth * half, leaf: door.leaf };
+        turn = door.motion.update(at, walkers, this.#solidFor(v.entity), played, atOnce || !door.seen);
+        door.seen = true;
+      }
+      if (turn === door.turn) continue;
+      door.turn = turn;
+      const { x, z, yaw } = leafAt(door.leaf, ((c?.footprint.depth ?? 0) * this.volume.blockMeters) / 2, turn);
+      door.node.position.x = x;
+      door.node.position.z = z;
+      door.node.rotation.y = yaw;
+      this.shadowRevision++;
+    }
+  }
+
+  /** What a door's leaf cannot go through: blocks, and the box of every other placed object. */
+  #solidFor(door: Entity): Solid {
+    const { origin, blockMeters } = this.volume;
+    let boxes: Box3[] | undefined;
+    const p = new Vector3();
+    return (x, y, z) => {
+      if (this.ground?.solidAt({ x: Math.floor((x - origin.x) / blockMeters), y: Math.floor((y - origin.y) / blockMeters), z: Math.floor((z - origin.z) / blockMeters) })) return true;
+      if (!boxes) {
+        boxes = [];
+        for (const { entity: { id, assetId, construction: c } } of this.#visuals.values()) {
+          if (!c || id === door.id) continue;
+          const at = objectStance(c, this.volume), { width, depth } = across(c), half = blockMeters / 2;
+          const height = this.#lib.definition(assetId)?.boundsMeters.max.y ?? blockMeters;
+          boxes.push(new Box3(new Vector3(at.x - width * half, at.y, at.z - depth * half), new Vector3(at.x + width * half, at.y + height, at.z + depth * half)));
+        }
+      }
+      p.set(x, y, z);
+      return boxes.some((box) => box.containsPoint(p));
+    };
   }
 
   #create(e: Entity): Visual {
@@ -249,6 +317,8 @@ export class EntityRegistry {
       v.plantParts = (stages.length ? stages : [model]).map(node => ({ node, roll: node.rotation.z, height: node.scale.y }));
       this.#posePlant(v);
     }
+    const leaf = v.entity.construction && model.getObjectByName("frame") && model.getObjectByName("leaf");
+    if (leaf) v.door = { node: leaf, leaf: authoredLeaf(leaf), motion: new Door(), turn: 0, seen: false };
     if (v.canopy) v.occlusion = { revision: -1, matrix: new Matrix4(), blocksCanopy: false };
     this.#float(v);
     if (t.def?.category === "creature" || t.clips.length) v.creature = new CreatureController(model, t.clips);
@@ -413,6 +483,19 @@ function floatingPart(node: Object3D): Visual["floats"][number] {
   node.updateWorldMatrix(true, true);
   const base = new Box3().setFromObject(node).min.y - node.getWorldPosition(new Vector3()).y;
   return { node, rest: node.position.y, base };
+}
+
+/** A door's leaf as authored: where it hangs in the model, and its box about its hinge. */
+function authoredLeaf(node: Object3D): Leaf {
+  node.updateWorldMatrix(true, true);
+  const toHinge = node.matrixWorld.clone().invert();
+  const box = new Box3();
+  node.traverse((o) => {
+    if (!(o instanceof Mesh)) return;
+    o.geometry.computeBoundingBox();
+    box.union(o.geometry.boundingBox!.clone().applyMatrix4(new Matrix4().multiplyMatrices(toHinge, o.matrixWorld)));
+  });
+  return { hinge: { x: node.position.x, z: node.position.z }, min: box.min, max: box.max };
 }
 
 // Raycaster intersects hidden geometry too. A parent can hide even the entity root.

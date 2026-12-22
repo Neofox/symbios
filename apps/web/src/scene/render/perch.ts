@@ -59,7 +59,7 @@ export function objectStance(c: Construction, volume: BlockVolumeSpec): Stance {
 }
 
 /** The footprint along the world's x and z: an odd quarter turn swaps its sides. */
-function across(c: Construction): { width: number; depth: number } {
+export function across(c: Construction): { width: number; depth: number } {
   const { width, depth } = c.footprint;
   return c.rotation % 2 === 1 ? { width: depth, depth: width } : { width, depth };
 }

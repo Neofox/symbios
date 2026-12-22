@@ -69,6 +69,9 @@ const TERRAIN_BUDGETS = { build: 12, edit: 4 } as const;
 /** A draw slower than this is recorded as a `symbios:render` measure. */
 const SLOW_RENDER_MILLIS = 16;
 
+/** No frame for this long means that the tab slept. */
+const ASLEEP_MILLIS = 1000;
+
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 /** Static geometry never moves: skip per-frame matrix updates. */
@@ -520,6 +523,8 @@ export class IslandScene {
   /** A paused experiment still accepts camera input. */
   frame(now: number, lab?: "playing" | "paused"): void {
     const dtMs = this.#last ? Math.min(250, now - this.#last) : 16;
+    // A tab that slept missed the walk to what it now shows.
+    if (this.#last && now - this.#last > ASLEEP_MILLIS) this.entities.settle();
     this.#last = now;
     const dt = dtMs / 1000;
     this.metrics.beginFrame(now);
@@ -551,7 +556,7 @@ export class IslandScene {
     const creatures = this.#creatureRoots;
     creatures.length = 0;
     if (d) {
-      this.entities.sync(d.store, this.interp, dt, lamps, lab === "paused" ? stepped : dt);
+      this.entities.sync(d.store, this.interp, dt, lamps, lab === "paused" ? { played: stepped } : undefined);
       this.#hideScatterUnderStructures();
       for (const [id, pose] of this.interp.visuals) {
         const creature = this.entities.creature(id);
