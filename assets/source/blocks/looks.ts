@@ -112,18 +112,22 @@ const brushed = (brush: BlockBrush, edges: BlockEdges, ramp: readonly [string, s
 });
 
 // The template materials' brushes, each an original layout in the study's tones. Rows are listed
-// bottom first (rows[0] is the layer where by mod h is 0). The timber frame (log posts, the jambs and
-// sills of wattle openings, the ends of plank walls) shares one post tone, study_wood_13.
+// bottom first (rows[0] is the layer where by mod h is 0). The timber frame (log posts, the ends of plank
+// walls) shares one post tone, study_wood_13; the jambs and sills of wattle openings are a light trim, so
+// only the frame is dark.
 const POST = "study_wood_13"; // #5a3d2d: the wood ramp's warm dark brown
 
-/** Cottage infill: pale daub (study clay ramp, cream end) with a few warmer and worn patches. */
+/**
+ * Cottage infill: pale daub (study clay ramp, cream end) with a few warmer and worn patches, and limewashed
+ * grey jambs and sills round its openings.
+ */
 const WATTLE_WALL = brushed(
   {
     tones: ["study_clay_6", "study_clay_7", "study_clay_8"], // #dccaa3 daub, #d0b884 warm, #c1a975 worn
     rows: ["00000220", "00000000", "11000000", "00000100", "00000000", "00110002", "00000000"],
   },
-  { corner: POST, top: POST },
-  ["study_clay_6", POST],
+  { corner: "study_clay_5", top: "study_clay_5" }, // #979492 limewashed jambs and sills
+  ["study_clay_6", "study_clay_5"],
 );
 
 /** Cottage frame: dark olive timber with lighter grain runs (study wood ramp, dark end). */

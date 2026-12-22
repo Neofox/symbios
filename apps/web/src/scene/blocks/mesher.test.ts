@@ -459,6 +459,19 @@ describe("building brushes and nine-grid edges (plan 6)", () => {
     }
   });
 
+  it("trims the wattle openings light, beside the dark log frame", () => {
+    const level = (t: string): number => lum(hexOf(t));
+    const wattle = BLOCK_LOOKS.wattle_wall!;
+    const post = level(BLOCK_LOOKS.log!.edges!.corner!);
+    const daub = level(wattle.brush!.tones[0]!);
+    // The jambs (corner) and the sills (top) stand off the daub, but nearer to it than to the posts.
+    for (const role of ["corner", "top"] as const) {
+      const trim = level(wattle.edges![role]!);
+      expect(trim, role).toBeLessThan(daub - 30);
+      expect(trim, role).toBeGreaterThan((daub + post) / 2);
+    }
+  });
+
   it("a brush is anchored to world coordinates", () => {
     // A slab four blocks thick, x0 to x0 + 19 and y 10–21, across the x = 16 and y = 16 chunk boundaries,
     // placed at two offsets one brush period apart. Its field faces (no edge role: inside its ends, top
