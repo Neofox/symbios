@@ -42,8 +42,8 @@ v3. Checkpoint 19 and block format 3 are unchanged.
 | Check | Result |
 | - | - |
 | Template, pattern, ladder and `pick_up` tests (gates 1–3) | Passed at `5f922d1`; the web tests and most Go tests again at the merge `03d5b9c` |
-| Home trip (gate 4) | `verify-home` exit 0: 8 milestones, 11 windows, cursor 540 |
-| Workshop trip | `verify-workshop` exit 0: 14 chains, 68 windows, cursor 14,759, with the same 298 commands |
+| Home trip (gate 4) | `verify-home` exit 0 at `5f922d1`: 8 milestones, 11 windows, cursor 540. Again at the gate commit, in the full suite: PENDING-GATE |
+| Workshop trip | `verify-workshop` exit 0 at `5f922d1`: 14 chains, 68 windows, cursor 14,759, with the same 298 commands. Again in the full suite: PENDING-GATE |
 | Crops walk | Same ten commands and events, end 2,900 / cursor 43 |
 | Trapped water | `worldlab traps`: 0 columns, 0 pools. The screen itself changed, see [section 4](#4-rulings-you-have-not-seen) |
 | Everything outside the stamps | Unchanged: 0 cells, 1,323 props, 1,181 plants, 37 bodies of water |
@@ -166,7 +166,7 @@ to you as a question. Each has its cost if it is wrong.
 7. **`in_use` ignores the creature's own rest.** It can pick up the stool
    it sits on, and that ends the rest. One line changes this.
 8. **A sideways step onto a ladder snaps in height,** like a step on
-   ground.
+   ground. Nobody has looked at how it is drawn.
 9. **A prop that returns to its exact old place gets its old ID back.** No
    other prop ever does.
 
@@ -211,11 +211,15 @@ animations.
 - [ ] **The merge.** `main` publishes the field guide, so the merge also
       puts the [home page](../wiki/home.md) online.
 - [ ] **Cleaning up.** The `plan6-bubble` worktree holds one uncommitted
-      test of the first bubble's rule, which no longer applies. Older
-      recordings under `~/symbios-lab/plan6` are superseded: `home-2`,
-      `home-3`, `home-w7`, `home-w7-3`, and in `task13e` the folders `home`,
-      `survey`, `home-w7`, `home-w7-replay` and `trip`. Nothing was
-      deleted. May both go?
+      test of the first bubble's rule, which no longer applies. Some
+      recordings are superseded. Nothing was deleted. May both go?
+      - **Superseded,** in `~/symbios-lab/plan6/`: `home-2`, `home-3`,
+        `home-w7`, `home-w7-3`, `task13e/home`, `task13e/survey`,
+        `task13e/home-w7`, `task13e/home-w7-replay` and `task13e/trip`.
+      - **Keep** the five that end in `-2` under
+        `~/symbios-lab/plan6/task13e/`: `home-2`, `survey-2`, `home-w7-2`,
+        `home-w7-replay-2` and `trip-2`. Section 3 uses two of them. Keep
+        `gate/` too.
 
 ## 6. Reproduce
 

@@ -170,6 +170,9 @@ saves are refused, and there is no migration.
   - The evidence came from the kernel first. In 4.5 hours of the heaviest
     rain the weather allows, the tower floor held at most 6 mm of water,
     and none half an hour after. With the doorway filled, it held 146 mm.
+    The test held the air at 12 °C, because the island opens in winter and
+    the rain fell as snow. Snow and its melt on that floor are judged only
+    by the flooding check of the three-year runs.
   - New fixtures still fail a closed pit, roofed or not.
   - A one-time comparison found that only those 36 columns were judged
     differently. That comparison was not kept, so no test repeats it.
@@ -181,9 +184,12 @@ saves are refused, and there is no migration.
   needs.
 - **The door, bed, table and lantern have no recipe.** The creature can
   move the ones it has. It cannot make more.
-- **Steps still snap.** Walking up or down a half-metre step moves the
-  body in one frame, as before. A sideways step onto a ladder cell at
-  another height does too. Climbing itself is smooth.
+- **Steps snap in height.** In Go, a sideways step onto a ladder cell at
+  another height changes the height at once, like a step on the ground.
+  Only climbing changes it gradually. In the viewer, a half-metre step on
+  the ground still moves the body in one frame, as before. Climbing and
+  stepping off a ladder are drawn smoothly. A sideways step onto a ladder
+  was not looked at.
 - **A closed door is drawn across the doorway,** and the creature walks
   through it.
 - **The bubble is for indoors and the doorstep.** A creature that stands

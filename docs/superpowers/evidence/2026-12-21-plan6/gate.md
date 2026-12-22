@@ -11,13 +11,13 @@ an idle machine. Neither is a pass.
 
 | # | Gate | State |
 | - | - | - |
-| 1 | [Template tests](#gates-1-to-3-tests) | Passed in the last recorded run; again on the final commit with gate 6 |
-| 2 | [Brush and palette tests](#gates-1-to-3-tests) | Same |
-| 3 | [Walking and action tests](#gates-1-to-3-tests) | Same |
-| 4 | [The home trip](#gate-4-the-home-trip) | Passed: `verify-home` exit 0 |
-| 5 | [Re-runs on the new island](#gate-5-re-runs-on-the-new-island) | Workshop trip passed. The rest: PENDING-GATE |
+| 1 | [Template tests](#gates-1-to-3-tests) | Passed at `5f922d1`. On the final commit, with gate 6: PENDING-GATE |
+| 2 | [Brush and palette tests](#gates-1-to-3-tests) | Passed at `5f922d1`. On the final commit, with gate 6: PENDING-GATE |
+| 3 | [Walking and action tests](#gates-1-to-3-tests) | Passed at `5f922d1`. On the final commit, with gate 6: PENDING-GATE |
+| 4 | [The home trip](#gate-4-the-home-trip) | Passed at `5f922d1`: `verify-home` exit 0. Again at the gate commit: PENDING-GATE |
+| 5 | [Re-runs on the new island](#gate-5-re-runs-on-the-new-island) | Workshop trip passed at `5f922d1`. The rest: PENDING-GATE |
 | 6 | [Repository checks](#gate-6-repository-checks) | PENDING-GATE |
-| 7 | [The look](#gate-7-the-look) | Approved on 22 December. The later bubble and animations wait for Jérôme |
+| 7 | [The look](#gate-7-the-look) | Approved on 22 December. The later bubble and animations wait for Jérôme: PENDING-GATE |
 | 8 | [Performance on this machine](#gate-8-performance-on-this-machine) | PENDING-PERF. Reported, not blocking |
 
 ## What is being judged
@@ -32,8 +32,8 @@ an idle machine. Neither is a pass.
 | Bundle | `3c1a27ee48b9bf6b15f97a07ceafa28f4f06fe1baa1d1a131ba341235fd27035` |
 | `worldlab` binary (SHA-256) | PENDING-GATE |
 
-**The cheap screen came first.** At `b262abc` the full suite, stopped at
-ten island days a run, exited 0: 26 rows passed, 118 were too short to
+**The cheap screen came first.** At `b262abc` the suite, limited to ten
+island days a run, exited 0. It ran 145 rows, not all 177: 26 rows passed, 118 were too short to
 judge, and the one failure is the control that must fail (the irrigation
 case with its dig removed). A 30-day island run also exited 0. These are
 screens, not gates. They were not repeated after the creature's asset
@@ -44,7 +44,7 @@ home and workshop trips kept every event.
 
 ```sh
 pnpm --filter @symbios/web test     # gates 1 and 2
-go test -count=1 -run 'TestLadder|TestPickUp|TestWalkingWithoutLadders|TestIslandOpeningObjects|TestWatchtower' ./internal/world   # gate 3
+go test -count=1 -run 'TestLadder|TestPickUp|TestWalkingWithoutLadders|TestIslandOpeningObjects|TestWatchtower|TestEveryReasonCodeIsReachable' ./internal/world   # gate 3
 ```
 
 | Gate | What the design asks | Tests |
@@ -56,12 +56,16 @@ go test -count=1 -run 'TestLadder|TestPickUp|TestWalkingWithoutLadders|TestIslan
 **Last recorded run.** All passed in the checks at `5f922d1`: the Go tests,
 and 591 contract, 63 Mind and 803 web tests. On the merge `03d5b9c` the web
 tests (809), typecheck, `make check-gen` and the Go tests under `internal`
-and `cmd/runtime` passed again. The Postgres tests were **skipped** both
-times.
+and `cmd/runtime` passed again. The Go tests under `cmd/worldlab` were not
+recorded there. The Postgres tests were **skipped** both times.
 
 ## Gate 4: the home trip
 
-**Passed.** The [record](home.md) has every command, check and identity.
+**Passed** at `5f922d1`, on the animations' branch before its merge. The
+[record](home.md) has every command, check and identity. The merge
+`03d5b9c` added only viewer files, so the bundle and the trip's inputs are
+the same. The full suite records and checks the trip again at the gate
+commit: PENDING-GATE.
 
 ```sh
 go run ./cmd/worldlab home -seed 20261207 -commands docs/superpowers/evidence/2026-12-21-plan6/home-commands.jsonl -out <new dir>
@@ -101,6 +105,9 @@ The thinnest value over the five climates, beside the previous island's.
 [`gate_margins.py`](../2026-12-18-island/gate_margins.py) prints them from
 the files `verify-island` writes.
 
+Criterion 1 is now judged by the changed trap screen
+([ADR 0025](../../../adr/0025-buildings-ladders-pick-up.md#known-limits)).
+
 | Criterion | Limit | Previous island | This island |
 | - | - | - | - |
 | 1 Trapped columns and pools | 0 | 0 | PENDING-GATE |
@@ -128,7 +135,7 @@ PENDING-GATE.
 
 | Run | Command | Result |
 | - | - | - |
-| Workshop trip | `worldlab workshop -seed 20261207 -commands docs/superpowers/evidence/2026-12-15-w6/commands.jsonl -out <dir>`, then `worldlab verify-workshop -out <dir>` | **Passed**, exit 0: 14 chains, 68 windows, cursor 14,759, closing state `0f584ede…fdad` |
+| Workshop trip | `worldlab workshop -seed 20261207 -commands docs/superpowers/evidence/2026-12-15-w6/commands.jsonl -out <dir>`, then `worldlab verify-workshop -out <dir>` | **Passed** at `5f922d1`, exit 0: 14 chains, 68 windows, cursor 14,759, closing state `0f584ede…fdad`. Again in the full suite: PENDING-GATE |
 | Scarcity, twice | `worldlab geology -case scarcity -seed 20261207`, the two logs compared with `cmp` | PENDING-GATE |
 | Full suite, 177 rows | `worldlab suite -profile full -workers 5 -out <dir>` | PENDING-GATE |
 
@@ -179,6 +186,14 @@ An Apple M1 Max with 32 GiB. The method and raw numbers for `main` are in
 [perf-main.md](perf-main.md). The branch must run the same commands under
 the same conditions. A regression above 20% is flagged for a decision.
 
+```sh
+go test -run '^$' -bench 'IdleTick|Admission' -count 6 ./internal/runtime
+go test -run '^$' -bench 'IslandIndexBuild|RouteSpawnToOak|NavigationSnapshot|ObserveSight|IslandLiquidStep' -count 6 ./internal/world
+go test -run '^$' -bench 'IslandLiquidStep/rest' -benchtime 10000x -count 6 ./internal/world
+go run ./cmd/worldlab vegetation -case island -seed 20261207 -ticks 864000 -out <new dir>      # three times; median ticks / wall time
+node apps/web/src/scene/tools/soak.ts http://127.0.0.1:5173/ --minutes 5      # with the web dev server just started
+```
+
 | Measure | `main` | Branch | Change |
 | - | -: | -: | -: |
 | Cold load | 440 ms | PENDING-PERF | PENDING-PERF |
@@ -203,5 +218,12 @@ the same conditions. A regression above 20% is flagged for a decision.
 - **The rest benchmark fails on `main`** at its default length: "the island
   moved at rest". It passes up to 30,000 steps and fails from 45,000. The
   cause was not investigated. The row above uses 10,000 steps.
+- **Compare the viewer with `6c2d473` as well as `main`.** It is the last
+  commit before the terrain's shader learned to leave parts out, first for
+  the level slice and now for the bubble.
+- **Ladder rules read every placed object** on some digs, placements and
+  pick-ups. That is cheap with today's few objects and grows with them. At
+  the ladder commit RouteSpawnToOak was 5.5% and NavigationSnapshot 2.6%
+  slower than the commit before it.
 - **The soak's fourth view was the cabin** and is now the cottage, so that
   view has no like-for-like baseline.
