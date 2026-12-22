@@ -43,6 +43,7 @@ import { createFalls, type FallsRig } from "./falls.ts";
 import { createRain } from "./rain.ts";
 import { createFireflies, type Fireflies } from "./fireflies.ts";
 import { lampStrength, lightStaticProps, setLampStrength } from "./lamplight.ts";
+import { Clouds, WEATHER_RATE } from "./clouds.ts";
 import { GroundContacts } from "./contact-shadows.ts";
 import { PublicationFeed } from "./publication-gate.ts";
 import { FollowSightline, sightlineFocus } from "./follow-occlusion.ts";
@@ -154,6 +155,7 @@ export class IslandScene {
   lighting: LightingState;
   timeOfDay = 0.42;
   daylight = 0.8;
+  readonly clouds = new Clouds();
   selected: string | undefined;
   readonly quality: Quality;
   #dpr: number;
@@ -540,7 +542,7 @@ export class IslandScene {
       this.interp.setFrozen(d.info.phase !== "live");
       const clock = d.store.environment;
       if (clock) this.timeOfDay = approachCyclic(this.timeOfDay, clock.timeOfDay, 2.5, dt);
-      if (env) this.daylight += (env.daylight - this.daylight) * (1 - Math.exp(-dt * 2));
+      if (env) this.daylight += (env.daylight - this.daylight) * (1 - Math.exp(-dt * WEATHER_RATE));
     }
     this.interp.update(now, lab === "paused" ? 0 : dtMs);
     const effectsDt = lab === "paused" ? 0 : dt;
@@ -550,7 +552,9 @@ export class IslandScene {
     this.#simMillis = simMillis;
     sceneUniforms.uTime.value += effectsDt;
 
-    const l = (this.lighting = lightingFor(this.timeOfDay, this.daylight));
+    // The time drawn never runs past the world's own: a paused lab's clouds stand still.
+    if (d) this.clouds.update(Math.min(this.interp.renderTime, simMillis), env, dt, d.info.phase === "live" && lab !== "paused");
+    const l = (this.lighting = lightingFor(this.timeOfDay, this.daylight, this.clouds.cover));
     sceneUniforms.uNight.value = l.night;
     const lamps = lampStrength(l.sunElevation);
     for (const lamp of this.#propLights) setLampStrength(lamp, lamps);

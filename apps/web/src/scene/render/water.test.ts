@@ -5,6 +5,7 @@ import { body, changeBetween, editBetween, fixture, floor, type Fixture, type Se
 import type { BlockPublication } from "../blocks/sync.ts";
 import { lightingFor } from "./daylight.ts";
 import { ICE_LOOK, LIQUID_LOOKS, liquidLook } from "./liquid-looks.ts";
+import { CLOUD_PARS } from "./clouds.ts";
 import { createWater, waterHorizon, waterRegions, type WaterMeshData } from "./water.ts";
 
 // Volume origin (-4, -2, -4) m, 0.5 m blocks: block (x, y, z) spans world x -4 + x/2, y -2 + y/2.
@@ -173,10 +174,11 @@ describe("the water look", () => {
     const c = material.uniforms.uColor!.value as Color;
     expect(c.getHex()).toBe((28 << 16) | (191 << 8) | 255);
     expect(Object.keys(material.uniforms).some((k) => /time/i.test(k))).toBe(false);
-    const src = `${material.vertexShader}\n${material.fragmentShader}`;
+    // The clouds' shadow is the one thing that moves over it, and their pattern the one texture.
+    expect(material.fragmentShader).toContain(CLOUD_PARS);
+    const src = `${material.vertexShader}\n${material.fragmentShader.replace(CLOUD_PARS, "")}`;
     for (const banned of [/uTime/, /\bsin\s*\(/, /refract/i, /reflect/i, /wave/i, /sampler2D/, /texture2D/, /normalMap/i]) expect(src).not.toMatch(banned);
-    expect(material.fragmentShader).toContain("length(uAmbient.rg)");
-    expect(material.fragmentShader).toContain("dot(vNormal, uKeyDir) * 0.5 + 0.5");
+    expect(material.fragmentShader).toContain("uColor * uLight");
   });
 
   it("neither casts nor receives shadows", () => {
@@ -680,12 +682,13 @@ describe("relabelled chunks rebuild (T10 M8)", () => {
 });
 
 describe("lighting", () => {
-  it("follows the shared key direction and ambient colour", () => {
+  it("takes the light of the moment", () => {
     const rig = createWater();
-    const l = lightingFor(0.5, 1);
+    const l = lightingFor(0.735, 1);
     rig.update(l);
-    const u = rig.material.uniforms;
-    expect((u.uKeyDir!.value as { toArray(): number[] }).toArray().map((v) => +v.toFixed(6))).toEqual(l.keyDir.map((v) => +v.toFixed(6)));
-    expect((u.uAmbient!.value as Color).getHex()).not.toBe(0);
+    expect((rig.material.uniforms.uLight!.value as Color).toArray()).toEqual(l.waterLight);
+    // At dusk it mirrors the horizon's warmth.
+    expect(l.waterLight[0]).toBeGreaterThan(1.5 * l.waterLight[2]);
+    rig.dispose();
   });
 });

@@ -20,6 +20,7 @@ import { REGION_CHUNKS } from "../blocks/mesher.ts";
 import { sameSurface } from "../blocks/store.ts";
 import type { BlockPublication } from "../blocks/sync.ts";
 import { covered, layerTopMm, levelLayer } from "./action-contact.ts";
+import { CLOUD_PARS, cloudUniforms, SKY_CLOUDS } from "./clouds.ts";
 import type { LightingState } from "./daylight.ts";
 import { liquidLook, type LiquidLook } from "./liquid-looks.ts";
 import { sceneUniforms } from "./materials.ts";
@@ -32,7 +33,7 @@ import { sceneUniforms } from "./materials.ts";
  * a region's highest cells while the water waits to spread upward (W2). Quads merge per 32 m render
  * region and per body, in its liquid's look (LIQUID_LOOKS, by the anchor's material). Nothing is
  * inferred from terrain. Water has no waves, time, reflection or refraction, and neither casts nor
- * receives shadows. Falls are cube particles (`falls.ts`).
+ * receives shadows, except the clouds'. Falls are cube particles (`falls.ts`).
  */
 
 /** Distance, in metres, the open sea reaches past the volume. */
@@ -261,32 +262,31 @@ export function waterHorizon(ground: Ground): WaterMeshData | undefined {
 }
 
 const WATER_VERT = /* glsl */ `
-varying vec3 vNormal;
+varying vec2 vAt;
 #include <common>
 #include <fog_pars_vertex>
 #include <logdepthbuf_pars_vertex>
 void main() {
-  vNormal = normal;
+  vAt = (modelMatrix * vec4(position, 1.0)).xz;
   vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <logdepthbuf_vertex>
   #include <fog_vertex>
 }`;
 
-// Flat, translucent, lit by the shared ambient and key direction only.
+// Flat, translucent, in the light daylight.ts gives it. A cloud's shadow is half as deep as on the ground.
 const WATER_FRAG = /* glsl */ `
 uniform vec3 uColor;
 uniform float uOpacity;
-uniform vec3 uKeyDir;
-uniform vec3 uAmbient;
-varying vec3 vNormal;
+uniform vec3 uLight;
+varying vec2 vAt;
 #include <common>
+${CLOUD_PARS}
 #include <fog_pars_fragment>
 #include <logdepthbuf_pars_fragment>
 void main() {
   #include <logdepthbuf_fragment>
-  float intensity = length(uAmbient.rg) * (dot(vNormal, uKeyDir) * 0.5 + 0.5);
-  gl_FragColor = vec4(uColor * intensity, uOpacity);
+  gl_FragColor = vec4(uColor * uLight * mix(1.0, cloudLight(vAt), 0.5), uOpacity);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -306,17 +306,23 @@ uniform vec3 uHorizon;
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform float uNight;
+uniform vec3 uCloudLit;
+uniform vec3 uCloudShade;
+uniform float uOvercast;
 varying vec3 vDir;
+${SKY_CLOUDS}
 float hash3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 void main() {
   vec3 d = normalize(vDir);
   float h = clamp(d.y, -0.2, 1.0);
   vec3 c = mix(uHorizon, uZenith, smoothstep(-0.05, 0.6, h));
   float sd = max(dot(d, uSunDir), 0.0);
-  c += uSunColor * (pow(sd, 400.0) * 3.0 + pow(sd, 12.0) * 0.25) * (1.0 - uNight);
+  c += uSunColor * (pow(sd, 400.0) * 3.0 + pow(sd, 12.0) * 0.25) * (1.0 - uNight) * (1.0 - uOvercast);
   vec3 g = floor(d * 220.0);
-  float star = step(0.9965, hash3(g)) * smoothstep(0.05, 0.4, d.y) * uNight;
+  float star = step(0.9965, hash3(g)) * smoothstep(0.05, 0.4, d.y) * uNight * (1.0 - uOvercast);
   c += vec3(star) * (0.6 + 0.4 * hash3(g + 1.0));
+  vec2 cloud = skyClouds(d);
+  c = mix(c, mix(uCloudShade, uCloudLit, cloud.x), cloud.y);
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -378,8 +384,8 @@ function liquidMaterial(look: LiquidLook): ShaderMaterial {
       ...UniformsUtils.clone(UniformsLib.fog),
       uColor: { value: new Color().setRGB(look.color[0] / 255, look.color[1] / 255, look.color[2] / 255, SRGBColorSpace) },
       uOpacity: { value: look.opacity },
-      uKeyDir: { value: new Vector3(0, 1, 0) },
-      uAmbient: { value: new Color(0, 0, 0) },
+      uLight: { value: new Color(0, 0, 0) },
+      ...cloudUniforms,
     },
     vertexShader: WATER_VERT,
     fragmentShader: WATER_FRAG,
@@ -480,6 +486,10 @@ export function createWater(): WaterRig {
       uSunDir: { value: new Vector3(0, 1, 0) },
       uSunColor: { value: new Color() },
       uNight: sceneUniforms.uNight,
+      uOvercast: { value: 0 },
+      uCloudLit: { value: new Color() },
+      uCloudShade: { value: new Color() },
+      ...cloudUniforms,
     },
     vertexShader: SKY_VERT,
     fragmentShader: SKY_FRAG,
@@ -573,14 +583,14 @@ export function createWater(): WaterRig {
       stats.meshes = group.children.length;
     },
     update(l) {
-      for (const m of materials.values()) {
-        (m.uniforms.uKeyDir!.value as Vector3).set(...l.keyDir);
-        (m.uniforms.uAmbient!.value as Color).setRGB(...l.ambientColor, SRGBColorSpace);
-      }
+      for (const m of materials.values()) (m.uniforms.uLight!.value as Color).setRGB(...l.waterLight);
       (skyMat.uniforms.uZenith!.value as Color).setRGB(...l.skyZenith, SRGBColorSpace);
       (skyMat.uniforms.uHorizon!.value as Color).setRGB(...l.skyHorizon, SRGBColorSpace);
-      (skyMat.uniforms.uSunDir!.value as Vector3).set(...l.keyDir);
+      (skyMat.uniforms.uSunDir!.value as Vector3).set(...l.sunDir);
       (skyMat.uniforms.uSunColor!.value as Color).setRGB(...l.keyColor, SRGBColorSpace);
+      (skyMat.uniforms.uCloudLit!.value as Color).setRGB(...l.cloudLit, SRGBColorSpace);
+      (skyMat.uniforms.uCloudShade!.value as Color).setRGB(...l.cloudShade, SRGBColorSpace);
+      skyMat.uniforms.uOvercast!.value = l.overcast;
     },
     dispose() {
       for (const bodies of regions.values()) for (const { mesh } of bodies.values()) mesh.geometry.dispose();

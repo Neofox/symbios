@@ -1,4 +1,6 @@
 import { MeshStandardMaterial, type Material, type WebGLProgramParametersWithUniforms } from "three";
+import { CLOUD_PARS, cloudUniforms, shadeSunlight } from "./clouds.ts";
+import { patchOnce } from "./shader-patch.ts";
 
 /**
  * Material factory. Every voxel surface in the scene uses one of these, so a
@@ -8,6 +10,7 @@ import { MeshStandardMaterial, type Material, type WebGLProgramParametersWithUni
  * Voxel material: matte vertex colours with flat shading (GLBs carry no
  * normals), plus two optional vertex effects read from the `_fx` attribute:
  * x = wind sway weight, y = emissive (windows, lanterns) scaled by night.
+ * Clouds pass over the key light (clouds.ts).
  */
 
 export interface SceneUniforms {
@@ -48,6 +51,15 @@ export function voxelMaterial(opts: VoxelMaterialOptions): MeshStandardMaterial 
     shader.uniforms.uTime = sceneUniforms.uTime;
     shader.uniforms.uWind = sceneUniforms.uWind;
     shader.uniforms.uNight = sceneUniforms.uNight;
+    Object.assign(shader.uniforms, cloudUniforms);
+    shader.vertexShader = patchOnce(patchOnce(shader.vertexShader, "#include <common>", "#include <common>\nvarying vec2 vCloudAt;"),
+      "#include <project_vertex>", `#include <project_vertex>
+vec4 cloudAt = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+cloudAt = instanceMatrix * cloudAt;
+#endif
+vCloudAt = (modelMatrix * cloudAt).xz;`);
+    shader.fragmentShader = shadeSunlight(shader.fragmentShader);
     if (fx)
       shader.vertexShader = shader.vertexShader
         .replace(
@@ -79,6 +91,8 @@ if (_fx.x > 0.0) {
         "#include <common>",
         `#include <common>
 uniform float uNight;
+varying vec2 vCloudAt;
+${CLOUD_PARS}
 ${fx ? "varying float vEmissive;" : "const float vEmissive = 0.0;"}`,
       )
       .replace(
@@ -96,7 +110,7 @@ diffuseColor.rgb *= mix(1.0, 0.62 + 0.38 * uNight, vEmissive);`,
 totalEmissiveRadiance += diffuseColor.rgb * vEmissive * (0.12 + 2.6 * uNight);`,
       );
   };
-  m.customProgramCacheKey = () => `voxel_${key}_v2`;
+  m.customProgramCacheKey = () => `voxel_${key}_v3`;
   cache.set(key, m);
   return m;
 }

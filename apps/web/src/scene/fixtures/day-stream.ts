@@ -515,7 +515,10 @@ export class Script {
     const sim = this.#tick * STEP;
     const tod = (((START_TOD + (sim - this.#tick0 * STEP) / (DAY_SECONDS * 1000)) % 1) + 1) % 1;
     const sunUp = Math.sin((tod - 0.25) * Math.PI * 2);
-    const daylight = Math.round(Math.min(1, Math.max(0, sunUp * 1.25 + 0.08)) * 1000) / 1000;
+    // Fair weather: a few clouds in the morning, more after noon, and a light wind. What they take from
+    // the daylight is the kernel's law (weather.go, transmittedLight).
+    const cloud = Math.round((0.3 + 0.14 * Math.sin((tod - 0.35) * Math.PI * 2)) * 1000) / 1000;
+    const daylight = Math.round(Math.min(1, Math.max(0, sunUp * 1.25 + 0.08)) * (1 - 0.75 * cloud) * 1000) / 1000;
     const temp = Math.round((14 + 7 * Math.max(-0.4, sunUp)) * 10) / 10;
     return {
       timeOfDay: Math.round(tod * 1e5) / 1e5,
@@ -524,6 +527,8 @@ export class Script {
         { variable: "daylight", value: daylight, unit: "relative", source: "simulated", freshness: "fresh", updatedTick: this.#tick, mappingVersion: 1 },
         { variable: "air_temperature", value: temp, unit: "celsius", source: "simulated", freshness: "fresh", updatedTick: this.#tick, mappingVersion: 1 },
         { variable: "humidity", value: Math.round((68 - 12 * Math.max(0, sunUp)) * 10) / 10, unit: "percent", source: "simulated", freshness: "fresh", updatedTick: this.#tick, mappingVersion: 1 },
+        { variable: "cloud_cover", value: cloud, unit: "relative", source: "simulated", freshness: "fresh", updatedTick: this.#tick, mappingVersion: 1 },
+        { variable: "wind_speed", value: 3, unit: "meters_per_second", source: "simulated", freshness: "fresh", updatedTick: this.#tick, mappingVersion: 1 },
       ],
     };
   }
