@@ -516,8 +516,8 @@ export class IslandScene {
   }
 
   #labTime = 0;
-  /** The interpolator's time at the last frame. */
-  #played = 0;
+  /** The world's time at the last frame. */
+  #simMillis = 0;
   #rain: ReturnType<typeof createRain> | undefined;
 
   /** A paused experiment still accepts camera input. */
@@ -544,9 +544,10 @@ export class IslandScene {
     }
     this.interp.update(now, lab === "paused" ? 0 : dtMs);
     const effectsDt = lab === "paused" ? 0 : dt;
-    // A single step of a paused lab plays its own time.
-    const stepped = Math.max(0, Math.min(250, this.interp.renderTime - this.#played)) / 1000;
-    this.#played = this.interp.renderTime;
+    // A paused lab plays only its single steps. The interpolator's clock runs on, so the world's own tells.
+    const simMillis = d?.store.simMillis ?? 0;
+    const stepped = Math.max(0, Math.min(250, simMillis - this.#simMillis)) / 1000;
+    this.#simMillis = simMillis;
     sceneUniforms.uTime.value += effectsDt;
 
     const l = (this.lighting = lightingFor(this.timeOfDay, this.daylight));
