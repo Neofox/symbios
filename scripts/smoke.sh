@@ -54,7 +54,12 @@ wait_for "http://127.0.0.1:$RUNTIME_PORT/readyz" runtime "$WORK/runtime.log"
 
 export SMOKE_RUNTIME_URL="http://127.0.0.1:$RUNTIME_PORT" SMOKE_MIND_URL="http://127.0.0.1:$MIND_PORT"
 export SMOKE_ADMIN_TOKEN="$ADMIN_TOKEN" SMOKE_MIND_TOKEN="$MIND_TOKEN"
+# Two viewers' own mirrors follow the same runtime meanwhile (plan 8).
+(cd apps/web && node scripts/mirror-check.ts --script ../../scripts/examples/dig-and-build.json) &
+MIRROR_PID=$!
+PIDS+=("$MIRROR_PID")
 (cd apps/web && node scripts/smoke-check.ts)
+wait "$MIRROR_PID"
 go run ./tools/smokecheck
 
 # Plan 5: a second runtime breaches the pond and the lake (scripts/examples/breach.json),
@@ -81,6 +86,10 @@ now_ms() { node -e 'process.stdout.write(String(Date.now()))'; }
 echo "smoke: starting the breach runtime on :$BREACH_PORT (file store)"
 start_breach "$WORK/breach.log"
 wait_for "http://127.0.0.1:$BREACH_PORT/readyz" "breach runtime" "$WORK/breach.log"
+# Two viewers' mirrors stay with this world through the kill and the restart (plan 8).
+(cd apps/web && SMOKE_RUNTIME_URL="http://127.0.0.1:$BREACH_PORT" node scripts/mirror-check.ts --script ../../scripts/examples/breach.json --flow --restarts 1) &
+MIRROR_PID=$!
+PIDS+=("$MIRROR_PID")
 (cd apps/web && SMOKE_RUNTIME_URL="http://127.0.0.1:$BREACH_PORT" node scripts/smoke-check.ts --breach)
 
 echo "smoke: kill -9 the breach runtime mid-drain and restart it on its store"
@@ -96,6 +105,7 @@ if ! grep -Eq '"replayedEvents":[1-9]' <<<"$restored"; then
   echo "smoke: the restarted runtime did not restore by replaying a tail; log follows" >&2; cat "$WORK/breach-restarted.log" >&2; exit 1
 fi
 (cd apps/web && SMOKE_RUNTIME_URL="http://127.0.0.1:$BREACH_PORT" node scripts/smoke-check.ts --breach --restarted)
+wait "$MIRROR_PID"
 
 # The workshop takes 3,944 ticks. Run it alongside the vegetation check
 # in its own unmodified island, then backfill the durable events from zero.
