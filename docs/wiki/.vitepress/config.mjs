@@ -6,7 +6,7 @@ const base = site ? new URL(site).pathname.replace(/\/$/, '') + '/' : '/'
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const three = root + 'apps/web/node_modules/three/'
 const guide = [['Overview', '/'], ['Roadmap', '/roadmap'], ['World Lab', '/lab'], ['Architecture', '/architecture']]
-const workings = [['How a tick runs', '/how-it-works'], ['Time and weather', '/weather'], ['Water', '/water'], ['Soil and plants', '/plants']]
+const workings = [['How a tick runs', '/how-it-works'], ['Time and weather', '/weather'], ['Water', '/water'], ['Soil and plants', '/plants'], ['The creature’s home', '/home']]
 const reference = [['3D models', '/models'], ['Actions', '/actions'], ['Materials', '/materials'], ['Recipes', '/recipes'], ['World settings', '/world']]
 const items = list => list.map(([text, link]) => ({ text, link }))
 refreshReference(root)
