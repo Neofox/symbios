@@ -26,17 +26,17 @@ The opening pack holds three berries and two carrot seeds. The creature gathers 
 
 | Station | What happens there |
 | --- | --- |
-| Workbench | Assemble tools, a [stool](#stool), other stations and a [window](#window). |
+| Workbench | Assemble tools, other stations and the furniture of a home: a [bed](#bed), a [table](#table), a [door](#door), a [window](#window), a [lantern](#lantern) and a [stool](#stool). |
 | Loom | Spin flax into [thread](#thread), weave [cloth](#cloth) and sew a [bag](#bag). |
 | Mill | Grind [grain into flour](#flour) for bread. |
-| Kiln | Fire [bricks](#fire-brick), bake [bread](#bread-twig) or reach higher heat for glass and iron. |
+| Kiln | Fire [bricks](#fire-brick), bake [bread](#bread-twig) or a [pie](#berry-pie-twig), cook [mushroom soup](#mushroom-soup-twig) and [herb tea](#herb-tea-twig), or reach higher heat for glass and iron. |
 | Still | Ferment [juice](#juice) into a [drink](#fermented-drink) over one island day, even during sleep. |
 
 The creature works at the bench, loom or mill for the full actor time. The kiln and still each hold **one batch**. The creature pays for it when loading finishes. A ready batch occupies its station until the entire output fits in the pack and the creature collects it. [How a pickup identifies its batch](/actions#collecting-the-right-batch).
 
 ## Working after dark
 
-Cloth and windows need 100‰ work light. Under a roof, a window within 3 m can pass half the daylight if the pane faces open sky outside. At night a placed torch gives 300‰ within 3 m and a candle gives 150‰ within 1.5 m. A clear line to the work point matters. Only the strongest source counts.
+Cloth, windows, beds and lanterns need 100‰ work light. Under a roof, a window within 3 m can pass half the daylight if the pane faces open sky outside. At night a placed torch gives 300‰ within 3 m and a candle gives 150‰ within 1.5 m. A clear line to the work point matters. Only the strongest source counts.
 
 The [local offers](/actions) change with the creature’s ingredients, retained tool, light, pack space and visible stations within 2 m. The list below is for readers.
 

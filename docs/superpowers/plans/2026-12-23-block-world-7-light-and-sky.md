@@ -14,7 +14,8 @@ starts. On the night of 22 to 23 December he asked for the plan to be carried
 out while he slept ("feel free to continue and execute plan 7"). So the
 sky with its clouds, and the lamps with the two models, are separate commits
 with their own pictures, and each can be taken back.
-**Nothing merges into `main` until he has seen it and said yes.**
+Nothing was to merge before he had seen it, until he wrote later that night:
+"Merge and push everything in main as you are doing them".
 
 Only the viewer and two models change. The kernel, the contracts and the
 island's blocks stay as they are.
@@ -77,7 +78,7 @@ grey sky ([look 0](../evidence/2026-12-23-plan7/look.md)):
   either trip changes.**
 - [ ] **T6 Review.** A reviewer for T3 and T4: done, nine findings, all fixed
   with tests. One for the whole branch at the end.
-- [ ] **T7 Performance.** The five views of
+- [x] **T7 Performance.** The five views of
   [plan 6's gate 8](../evidence/2026-12-21-plan6/perf-branch.md), plan 6's
   tip against this branch, alternating, on a quiet machine. Nothing more than
   20% slower, or Jérôme decides.

@@ -27,7 +27,7 @@ Run once: `mise install && pnpm install --frozen-lockfile`
 | - | - |
 | Regenerate bindings after editing `contracts/v1` | `make gen` |
 | Fail on generated drift | `make check-gen` |
-| Everything CI runs, except Postgres and smoke | `make test` (check-gen, fmt-check, vet, `go test ./...`, `pnpm -r run typecheck`, `pnpm -r run test`) |
+| Everything CI runs, except Postgres and smoke | `make test` (check-gen, fmt-check, vet, `go test ./...`, `pnpm -r run typecheck`, `pnpm -r run test`). CI runs the World Lab's tests in a job of their own (`make test-lab`). |
 | Postgres tests (store, world log, runtime parity and restart) | `SYMBIOS_TEST_DATABASE_URL=postgres://… make db-test` runs `./internal/store/...`, `./internal/runtime/` and `./cmd/runtime/` against it, each test in a fresh schema (start Postgres with `docker compose -f infra/compose.yaml --env-file .env up -d`, or use any local Postgres ≥ 16) |
 | End-to-end smoke (runtime + mind, no OpenAI) | `make smoke` |
 | Targeted race-detector tests (CI runs them in a parallel job) | `make race` |
@@ -94,7 +94,7 @@ On macOS, Postgres needs `wal_sync_method = fsync_writethrough` for its commits 
 
 ## Current work
 
-The [world-first plan](docs/superpowers/plans/2026-12-10-world-first.md) set the order: finish a living world (W0–W7) before the creature mind. All of W0–W7 are complete as of 21 December 2026; W4 closed with its gate narrowed to the installed island. Block world plan 6 (buildings, ladders and `pick_up`) was built after them; its open gates and sign-offs are in the [review record](docs/reviews/2026-12-21-buildings.md). The creature and mind phase follows; its scope is not decided yet. Each phase gets its own execution plan and ledger under `docs/superpowers/plans/`. Its §1.2 tracks open architecture follow-ups and its §5.1 lists what waits for the mind phase (scheduler, memory, journal, goals, reflection).
+The [world-first plan](docs/superpowers/plans/2026-12-10-world-first.md) set the order: finish a living world (W0–W7) before the creature mind. All of W0–W7 are complete as of 21 December 2026; W4 closed with its gate narrowed to the installed island. Block world plan 6 (buildings, ladders and `pick_up`) followed them; its rulings and sign-offs are in the [review record](docs/reviews/2026-12-21-buildings.md). The creature and mind phase follows; its scope is not decided yet. Each phase gets its own execution plan and ledger under `docs/superpowers/plans/`. Its §1.2 tracks open architecture follow-ups and its §5.1 lists what waits for the mind phase (scheduler, memory, journal, goals, reflection).
 
 The Wave 0A task breakdown (Waves 0B, 1A–1F and 2) is historical: `git show 0bcb76d:AGENTS.md`. The ownership table keeps its wave names as owner labels: 0B 3D lead, 1A world engine, 1B persistence, 1C cognition, 1D runtime and transport, 1E observer UI, 1F telemetry, 2 integration. Still binding from it:
 

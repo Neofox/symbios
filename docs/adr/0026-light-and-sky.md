@@ -1,7 +1,7 @@
 # ADR 0026 — Clouds from the world's weather, and real lamplight
 
-Proposed on 23 December 2026, awaiting Jérôme. It becomes accepted when he
-approves the look and the merge. It changes the viewer and two models. The
+Merged on 23 December 2026 at Jérôme's word. It becomes accepted when he has
+seen the look and approved it. It changes the viewer and two models. The
 kernel, the contracts and the island's blocks stay as they are.
 
 [Design](../superpowers/specs/2026-12-22-block-world-7-light-and-sky-design.md) ·
@@ -69,6 +69,8 @@ the windows: "it would be better if there was actual light in the house".
   moved.
 - The lantern's drawn reach (11 m) and the reach its rule gives plants (3 m)
   are now different numbers. The rule did not change.
+- Lamplight is matte: the voxels show no highlight from a lamp. three.js's own
+  formula cost more than the rest of the frame's light together.
 - The shaders replace pieces of three.js 0.187's own. Each replacement fails
   loudly when a new version moves its place.
 

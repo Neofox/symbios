@@ -57,6 +57,14 @@ func islandPrices() []c.Recipe {
 	add("glued_stone_wall", "", one("block.stone_wall"), cobble, glue)
 	add("window", bench, one("furniture.window"), one("material.glass"), plank).MinLightPermille = ptr(int64(100))
 	add("sort_ore", "", one("block.iron_ore"), one("block.ore"))
+	// The furniture of a home: what the cottage opens with can be made again.
+	iron, reed := one("material.iron_ingot"), func(n int64) c.ItemStack { return stack("material.reed", n) }
+	add("table", bench, one("furniture.table"), planks, twigs).DurationMillis = 4000
+	bed := add("bed", bench, one("furniture.bed"), planks, stack("material.cloth", 2), reed(4))
+	bed.DurationMillis, bed.MinLightPermille = 5000, ptr(int64(100))
+	add("door", bench, one("furniture.door"), planks, iron).DurationMillis = 5000
+	lantern := add("lantern", bench, one("furniture.lantern"), one("material.glass"), iron, one("material.candle"))
+	lantern.DurationMillis, lantern.MinLightPermille = 4000, ptr(int64(100))
 	for _, fuel := range []c.ItemStack{twigs, plank} {
 		suffix := c.Slug("_twig")
 		if fuel == plank {
@@ -75,6 +83,12 @@ func islandPrices() []c.Recipe {
 		low("charcoal", one("material.charcoal"), log).RestrictedAir = ptr(true)
 		low("bread", one("food.bread"), one("material.flour"), water)
 		low("glue", glue, sap)
+		herb, flour := one("material.herb"), one("material.flour")
+		low("mushroom_soup", one("food.mushroom_soup"), stack("material.mushroom", 2), herb, water)
+		low("herb_tea", one("food.herb_tea"), herb, water)
+		low("berry_pie", one("food.pie"), flour, stack("food.berry", 3))
+		low("apple_pie", one("food.pie"), flour, stack("food.apple", 2))
+		low("plum_pie", one("food.pie"), flour, stack("food.plum", 2))
 	}
 	for _, fuel := range []c.ItemStack{one("material.charcoal"), one("block.coal")} {
 		suffix := c.Slug("_charcoal")
@@ -404,12 +418,12 @@ func TestW6IslandEffects(t *testing.T) {
 	if bag.SlotBonus == nil || *bag.SlotBonus != 8 || bag.StackLimit == nil || *bag.StackLimit != 1 {
 		t.Error(bag)
 	}
-	for _, food := range []c.Slug{"food.apple", "food.berry", "food.nut", "food.salted_nut", "food.bread"} {
+	for _, food := range []c.Slug{"food.apple", "food.berry", "food.nut", "food.salted_nut", "food.bread", "food.mushroom_soup", "food.pie"} {
 		if !w.items[food].Edible {
 			t.Error("inedible", food)
 		}
 	}
-	for item, limit := range map[c.Slug]int64{"food.juice": 4, "food.fermented_drink": 32} {
+	for item, limit := range map[c.Slug]int64{"food.juice": 4, "food.herb_tea": 4, "food.fermented_drink": 32} {
 		drink := w.items[item]
 		if drink.Drinkable == nil || !*drink.Drinkable || drink.StackLimit == nil || *drink.StackLimit != limit {
 			t.Error(drink)

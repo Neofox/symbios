@@ -360,6 +360,11 @@ describe("a lamp's shadow", () => {
     const walking = draws(rig, () => [creature(3, (z += 0.01))], now, 2);
     expect(walking).toBeGreaterThan(50);
     expect(walking).toBeLessThanOrEqual(61);
+    // Outside, far from the lamp, ten will do.
+    let x = 16;
+    const outside = draws(rig, () => [creature((x += 0.01), 4)], (now += 2000), 2);
+    expect(outside).toBeGreaterThan(14);
+    expect(outside).toBeLessThanOrEqual(21);
     // Standing it only breathes.
     const still = creature(3, 4);
     draws(rig, () => [still], (now += 2000), 0.2);
@@ -376,7 +381,7 @@ describe("the voxel shader", () => {
     const shader = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader } as WebGLProgramParametersWithUniforms;
     voxelMaterial({ fx: true }).onBeforeCompile(shader, undefined as unknown as WebGLRenderer);
     const src = shader.fragmentShader;
-    const order = ["vec3 lampAlbedo = diffuseColor.rgb;", "float lum =", "material.diffuseContribution = lampAlbedo;", "if (directLight.visible) { RE_Direct(", "material.diffuseContribution = gradedAlbedo;", "getDirectionalLightInfo( directionalLight, directLight );"];
+    const order = ["vec3 lampAlbedo = diffuseColor.rgb;", "float lum =", "if ( pointLights[ i ].color.r > 0.0 ) {", "lampShadow( pointShadowMap[ i ]", "BRDF_Lambert( lampAlbedo )", "getDirectionalLightInfo( directionalLight, directLight );"];
     const at = order.map((s) => src.indexOf(s));
     expect(at.every((i) => i >= 0), JSON.stringify(at)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);

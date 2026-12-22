@@ -1,7 +1,8 @@
 # ADR 0025 — A home of blocks, ladders and picking up
 
-Proposed on 22 December 2026, awaiting Jérôme. It becomes accepted when he
-approves the look, the gates and the merge. It replaces the installed
+Accepted on 23 December 2026. Jérôme approved the look on 22 December and the
+merge on 23 December, while the last long check was still running
+([gate](../superpowers/evidence/2026-12-21-plan6/gate.md)). It replaces the installed
 island of [ADR 0023](0023-island-redesign.md) and amends:
 
 - the scenery numbering of [ADR 0012](0012-block-world.md);

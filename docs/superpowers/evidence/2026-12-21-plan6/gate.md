@@ -5,9 +5,12 @@ The gates of the
 its own numbers. Only a zero exit counts. A failed criterion is reported,
 not loosened.
 
-**Status: not finished.** What is left, and how to run it on another
-computer, is in the [handoff](../../plans/2026-12-22-handoff.md). `PENDING-GATE` marks a result that is still
-running or not started. It is not a pass.
+**Status: merged on 23 December 2026, with one check still running.** Jérôme
+approved the merge on 22 December, once the open checks had passed, and on
+23 December asked for every finished piece to go into `main` as it was done.
+At that moment the full suite of 177 rows had been running for about an hour
+and a half with nothing unexpected. Its result is added here when it ends.
+`PENDING-GATE` marks what waits for it. That is not a pass.
 
 | # | Gate | State |
 | - | - | - |
@@ -15,7 +18,7 @@ running or not started. It is not a pass.
 | 2 | [Brush and palette tests](#gates-1-to-3-tests) | **Passed,** last at `96fc296`, with gate 6 |
 | 3 | [Walking and action tests](#gates-1-to-3-tests) | **Passed,** last at `96fc296`, with gate 6 |
 | 4 | [The home trip](#gate-4-the-home-trip) | Passed at `5f922d1`: `verify-home` exit 0. Again at the gate commit: PENDING-GATE |
-| 5 | [Re-runs on the new island](#gate-5-re-runs-on-the-new-island) | The five climates, the repeat, scarcity and the workshop trip passed. The full suite was stopped at 21 of 177 rows and starts again on another computer: PENDING-GATE |
+| 5 | [Re-runs on the new island](#gate-5-re-runs-on-the-new-island) | The five climates, the repeat, scarcity and the workshop trip passed. The full suite started again on 23 December on an Apple M2 Pro, with seven workers: PENDING-GATE |
 | 6 | [Repository checks](#gate-6-repository-checks) | **Passed** |
 | 7 | [The look](#gate-7-the-look) | **Passed.** Approved on 22 December, and again after the animations and without the cutaway |
 | 8 | [Performance on this machine](#gate-8-performance-on-this-machine) | **Measured.** Nothing is more than 20% slower than `main`; the largest slowdown is the idle tick, +13%. Reported, not blocking |
