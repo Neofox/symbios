@@ -4,8 +4,9 @@
 home made of blocks. It can climb ladders and pick up what it places. The
 [home trip](../superpowers/evidence/2026-12-21-plan6/home.md) passes all
 eight milestones, and the fourteen workshop chains still verify. The
-three-year island runs, the full suite, the last repository checks and the
-performance comparison are not finished. The
+three-year island runs pass on all five climates. The full suite and the
+performance comparison are still open, and move to another computer
+([handoff](../superpowers/plans/2026-12-22-handoff.md)). The
 [gate record](../superpowers/evidence/2026-12-21-plan6/gate.md) says which.
 The rules and versions are in
 [ADR 0025](../adr/0025-buildings-ladders-pick-up.md).
@@ -51,8 +52,10 @@ v3. Checkpoint 19 and block format 3 are unchanged.
 | Crops walk | Same ten commands and events, end 2,900 / cursor 43 |
 | Trapped water | `worldlab traps`: 0 columns, 0 pools. The screen itself changed, see [section 4](#4-rulings-you-have-not-seen) |
 | Everything outside the stamps | Unchanged: 0 cells, 1,323 props, 1,181 plants, 37 bodies of water |
-| Three years on five climates, scarcity, full suite (gate 5) | PENDING-GATE |
-| `make test`, `make smoke`, `make race`, `make db-test` on the final commit (gate 6) | PENDING-GATE |
+| Three years on five climates and a repeat, scarcity twice (gate 5) | All pass at `03d5b9c` |
+| Full suite, 177 rows (gate 5) | PENDING-GATE |
+| `make smoke`, `make race`, `make db-test` with Postgres required (gate 6) | Exit 0 at `41e2b8b`. Only the viewer and documents changed since |
+| `make test` on the final commit (gate 6) | PENDING-GATE |
 | Performance against `main` (gate 8) | PENDING-PERF |
 
 **The final whole-branch review is done, and its findings are fixed.** It
@@ -75,8 +78,7 @@ It found nothing wrong in the kernel, the contracts or the island.
 
 ## 3. Watch it
 
-A current recording of the home trip is at
-`~/symbios-lab/plan6/task13e/home-2`. To make a new one:
+Record the home trip first. It takes a few minutes:
 
 ```sh
 go run ./cmd/worldlab home -seed 20261207 \
@@ -86,7 +88,7 @@ go run ./cmd/worldlab home -seed 20261207 \
 Start the lab server:
 
 ```sh
-go run ./cmd/worldlab view -case home -results ~/symbios-lab/plan6/task13e/home-2
+go run ./cmd/worldlab view -case home -results <new dir>
 ```
 
 In another terminal, start the viewer:
@@ -145,7 +147,7 @@ and the panes are opaque.
 | Clip | Where |
 | - | - |
 | `wake`, in full | Run `pnpm --filter @symbios/web dev` and open `http://127.0.0.1:5173/?stream=day&view=creature&seek=35`. It wakes at 36 s. |
-| `sit` | The workshop trip, on the stool. Stop the first lab server, run `go run ./cmd/worldlab view -case workshop -results ~/symbios-lab/plan6/task13e/trip-2` and reload the page. Play from tick 71,317: it sits for one second. Go to 71,321 without playing to hold it. |
+| `sit` | The workshop trip, on the stool. [Record it](../superpowers/evidence/2026-12-15-w6/trip.md#reproduce-and-verify), stop the first lab server, run `go run ./cmd/worldlab view -case workshop -results <its dir>` and reload the page. Play from tick 71,317: it sits for one second. Go to 71,321 without playing to hold it. |
 | `tired` | No recording. See the [picture](../superpowers/evidence/2026-12-21-plan6/look.md#animations-task-13e-22-december-2026). |
 
 ## 4. Rulings you have not seen
@@ -220,24 +222,21 @@ and its improvements (22 December), the wish for more animations, and no
 cutaway.
 
 - [x] **The look now:** the bed pose and the eleven new clips (section 3). Approved on 22 December: "no thats great!".
-- [ ] **The watchtower.** Its plateau cannot be reached on foot. Leave it as
-      a job for ladders, or add steps? Steps change the island, so its
-      gates would run again.
+- [x] **The watchtower.** Its plateau cannot be reached on foot, only with
+      ladders. It stays: "watchtower is fine as is".
 - [ ] **Performance against `main`:** PENDING-PERF.
 - [ ] **The rulings** in section 4, above all 1, 3 and 7.
 - [ ] **The gates,** once they have finished: PENDING-GATE.
 - [ ] **ADR 0025.**
-- [ ] **The merge.** `main` publishes the field guide, so the merge also
-      puts the [home page](../wiki/home.md) online.
-- [ ] **Cleaning up.** Some recordings are superseded. None was deleted. May
-      they go?
-      - **Superseded,** in `~/symbios-lab/plan6/`: `home-2`, `home-3`,
-        `home-w7`, `home-w7-3`, `task13e/home`, `task13e/survey`,
-        `task13e/home-w7`, `task13e/home-w7-replay` and `task13e/trip`.
-      - **Keep** the five that end in `-2` under
-        `~/symbios-lab/plan6/task13e/`: `home-2`, `survey-2`, `home-w7-2`,
-        `home-w7-replay-2` and `trip-2`. Section 3 uses two of them. Keep
-        `gate/` too.
+- [x] **The merge.** Approved in advance on 22 December ("yeah merge of
+      course"), with the history kept, for when the open checks pass and
+      nothing runs more than 20% slower than on `main`. `main` publishes the
+      field guide, so the merge also puts the [home page](../wiki/home.md)
+      online.
+- [x] **Cleaning up.** Approved. This phase's recordings on the first
+      computer are deleted. To watch the trips in section 3, record them
+      again: the home trip as in section 6, the workshop trip as in
+      [its own record](../superpowers/evidence/2026-12-15-w6/trip.md#reproduce-and-verify).
 
 ## 6. Reproduce
 

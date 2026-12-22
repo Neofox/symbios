@@ -5,7 +5,8 @@ The gates of the
 its own numbers. Only a zero exit counts. A failed criterion is reported,
 not loosened.
 
-**Status: not finished.** `PENDING-GATE` marks a result that is still
+**Status: not finished.** What is left, and how to run it on another
+computer, is in the [handoff](../../plans/2026-12-22-handoff.md). `PENDING-GATE` marks a result that is still
 running or not started. `PENDING-PERF` marks a measurement that waits for
 an idle machine. Neither is a pass.
 
@@ -15,7 +16,7 @@ an idle machine. Neither is a pass.
 | 2 | [Brush and palette tests](#gates-1-to-3-tests) | Passed at `5f922d1`. On the final commit, with gate 6: PENDING-GATE |
 | 3 | [Walking and action tests](#gates-1-to-3-tests) | Passed at `5f922d1`. On the final commit, with gate 6: PENDING-GATE |
 | 4 | [The home trip](#gate-4-the-home-trip) | Passed at `5f922d1`: `verify-home` exit 0. Again at the gate commit: PENDING-GATE |
-| 5 | [Re-runs on the new island](#gate-5-re-runs-on-the-new-island) | The five climates, the repeat, scarcity and the workshop trip passed. The full suite: PENDING-GATE |
+| 5 | [Re-runs on the new island](#gate-5-re-runs-on-the-new-island) | The five climates, the repeat, scarcity and the workshop trip passed. The full suite was stopped at 21 of 177 rows and starts again on another computer: PENDING-GATE |
 | 6 | [Repository checks](#gate-6-repository-checks) | PENDING-GATE |
 | 7 | [The look](#gate-7-the-look) | **Passed.** Approved on 22 December, and again after the animations and without the cutaway |
 | 8 | [Performance on this machine](#gate-8-performance-on-this-machine) | PENDING-PERF. Reported, not blocking |
@@ -106,7 +107,8 @@ for the [previous island](../2026-12-18-island/gate.md#held-out-climate-20261231
 
 The thinnest value over the five climates, beside the previous island's.
 [`gate_margins.py`](../2026-12-18-island/gate_margins.py) prints them from
-the files `verify-island` writes.
+the files `verify-island` writes. Its full output for this island is
+[margins.txt](margins.txt); the recordings are deleted.
 
 Criterion 1 is now judged by the changed trap screen
 ([ADR 0025](../../../adr/0025-buildings-ladders-pick-up.md#known-limits)).
