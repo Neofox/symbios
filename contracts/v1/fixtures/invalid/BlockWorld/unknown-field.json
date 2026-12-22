@@ -65,7 +65,9 @@
       "thatch_roof",
       "wattle_wall",
       "dyed_plank",
-      "yellow_tile"
+      "yellow_tile",
+      "felt",
+      "dyed_felt"
     ],
     "chunks": [
       {

@@ -54,7 +54,8 @@ animals side by side and compares the state hash of everything else.
 
 An animal can hold a resource, as a resource node does. A sheep has up to 3
 `material.wool`, taken one at a time with `gather` and a knife. One grows in
-about 16 hours. The loom spins one wool into two thread.
+about 16 hours. The loom spins one wool into two thread. By hand it
+becomes a block of `felt`, which the workbench can dye.
 
 ## Versions
 

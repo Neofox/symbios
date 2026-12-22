@@ -32,7 +32,7 @@ import { withBase } from 'vitepress'
 
 **Light and sky.** Cloud shadows drift with the world's own weather, dusk is warm, and the lantern really lights the cottage: its light falls through the panes and the open door, and never through a wall. [Record](/source/docs/superpowers/evidence/2026-12-23-plan7/look.md.txt) · [ADR 0026](/source/docs/adr/0026-light-and-sky.md.txt)
 
-**More to make.** The creature can furnish a home and cook: a [bed](/recipes#bed), a [table](/recipes#table), a [door](/recipes#door), a [lantern](/recipes#lantern), soup, tea and pies.
+**More to make.** The creature can furnish a home and cook: a [bed](/recipes#bed), a [table](/recipes#table), a [door](/recipes#door), a [lantern](/recipes#lantern), soup, tea and pies, and felt from the sheep's wool.
 
 **A home made of blocks.** The cabin is gone. In its place stands a cottage the creature can live in, take apart and repair. The ruins and large rocks are blocks too. The creature can make ladders, stand on them and work from them, and it can pick up what it placed. A [recorded trip](/lab#a-trip-from-the-cottage) does all of this and passes its check. The long checks on the changed island are in the [gate record](/source/docs/superpowers/evidence/2026-12-21-plan6/gate.md.txt). [The creature’s home](/home) · [Review](/source/docs/reviews/2026-12-21-buildings.md.txt) · [ADR 0025](/source/docs/adr/0025-buildings-ladders-pick-up.md.txt)
 

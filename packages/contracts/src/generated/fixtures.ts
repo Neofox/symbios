@@ -583,7 +583,9 @@ export const BlockWorldFixtures: Readonly<Record<string, T.BlockWorld>> = {
       "thatch_roof",
       "wattle_wall",
       "dyed_plank",
-      "yellow_tile"
+      "yellow_tile",
+      "felt",
+      "dyed_felt"
     ],
     "chunks": [
       {
@@ -7460,6 +7462,26 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "nutrients": 0,
           "mudEligible": false,
           "compostDose": 0
+        },
+        {
+          "material": "felt",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "dyed_felt",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
         }
       ],
       "groundwaterCapacityMm": 200,
@@ -12462,6 +12484,24 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "yields": "block.yellow_tile",
           "placeable": true,
           "wettable": false
+        },
+        {
+          "slug": "felt",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 1000,
+          "yields": "block.felt",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "dyed_felt",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 1000,
+          "yields": "block.dyed_felt",
+          "placeable": true,
+          "wettable": false
         }
       ],
       "voxelMeters": 0.0625
@@ -13001,11 +13041,29 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "edible": false
         },
         {
+          "itemType": "block.dyed_felt",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
           "itemType": "block.dyed_plank",
           "nutrition": 0,
           "fuel": 2,
           "heat": 1,
           "hardness": 2,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "block.felt",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
           "buoyancy": 500,
           "edible": false
         },
@@ -15297,6 +15355,43 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         "outputs": [
           {
             "itemType": "material.dyed_cloth",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.workbench"
+      },
+      {
+        "recipeId": "recipe.felt",
+        "inputs": [
+          {
+            "itemType": "material.wool",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.felt",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.dyed_felt",
+        "inputs": [
+          {
+            "itemType": "block.felt",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.dye",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.dyed_felt",
             "quantity": 1
           }
         ],

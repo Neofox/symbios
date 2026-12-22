@@ -99,6 +99,8 @@ const RAMPS = {
   thatch_roof: ["#efce74", "#926344"], // new straw to russet reeds
   dyed_plank: ["#58a4a1", "#395077"], // lagoon green to indigo
   yellow_tile: ["#ffdc64", "#b25b32"], // saffron glaze to copper
+  felt: ["#f6eedd", "#b3968a"], // cream fleece to warm taupe
+  dyed_felt: ["#7fa6d0", "#44558c"], // cornflower to indigo
   thatch: ["#d2bc72", "#7f6a4a"], // straw to weathered brown
 } as const satisfies Record<string, readonly [string, string]>;
 
@@ -251,4 +253,6 @@ export const BLOCK_LOOKS: Readonly<Record<string, BlockLookSource>> = {
   wattle_wall: WATTLE_WALL,
   dyed_plank: built(RAMPS.dyed_plank),
   yellow_tile: { ...built(RAMPS.yellow_tile), diamond: RAMPS.yellow_tile },
+  felt: built(RAMPS.felt),
+  dyed_felt: built(RAMPS.dyed_felt),
 };

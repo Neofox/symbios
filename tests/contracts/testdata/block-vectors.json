@@ -21800,7 +21800,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -21954,7 +21956,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -22125,7 +22129,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -22303,7 +22309,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -22508,7 +22516,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -22658,7 +22668,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -22812,7 +22824,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -23017,7 +23031,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -23163,14 +23179,16 @@
      "wattle_wall",
      "dyed_plank",
      "yellow_tile",
+     "felt",
+     "dyed_felt",
      "test_slurry"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "f23014d2b10dfa2b",
-      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQALgAEAAMACAACAAQALgAEAAMACAACAAQALgAEAAMACAACAAQALgAEAAMAhAAAAAAH",
+      "fingerprint": "0b0c2574e4c29bfb",
+      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAMAAEAAMACAACAAQAMAAEAAMACAACAAQAMAAEAAMACAACAAQAMAAEAAMAhAAAAAAH",
       "wet": "AABEBwEABAAAAAwAAQAEAAAADAABAAQAAAAMAAEABAAAALwAAQAEAAAACwABAAEAAAAPAAEAAQAAAA8AAQABAAAADwABAAEAAAAQAAEABAAAAHgH"
      },
      {
@@ -23221,7 +23239,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "5b4586207245d1cb"
+    "fingerprint": "288c46196e22113b"
    },
    "rulesVolume": {
     "origin": {
@@ -23238,12 +23256,12 @@
     "chunkSize": 16
    },
    "chunkFingerprints": [
-    "f23014d2b10dfa2b",
+    "0b0c2574e4c29bfb",
     "09386faeaabe7507",
     "09386faeaabe7507",
     "09386faeaabe7507"
    ],
-   "worldFingerprint": "5b4586207245d1cb",
+   "worldFingerprint": "288c46196e22113b",
    "omitted": [],
    "extraMaterials": [
     {
@@ -23328,7 +23346,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -23467,7 +23487,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -23719,7 +23741,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -23901,7 +23925,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -24082,7 +24108,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -25199,7 +25227,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -25351,7 +25381,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -25508,7 +25540,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -25660,7 +25694,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -25817,7 +25853,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -25974,7 +26012,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -26131,7 +26171,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -26288,7 +26330,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -26433,7 +26477,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -26578,7 +26624,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -26723,7 +26771,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -26868,7 +26918,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -27014,7 +27066,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -27094,7 +27148,7 @@
   },
   {
    "name": "materials differ in length",
-   "want": "materials has 45 entries, the rules have 46",
+   "want": "materials has 47 entries, the rules have 48",
    "world": {
     "format": 3,
     "worldId": "wld_vectors",
@@ -27158,7 +27212,9 @@
      "stone_wall",
      "thatch_roof",
      "wattle_wall",
-     "dyed_plank"
+     "dyed_plank",
+     "yellow_tile",
+     "felt"
     ],
     "chunks": [
      {
@@ -27303,7 +27359,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -27448,7 +27506,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -27593,7 +27653,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -27738,7 +27800,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -27883,7 +27947,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -28028,7 +28094,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -28173,7 +28241,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -28253,7 +28323,7 @@
   },
   {
    "name": "chunk with a material outside the table",
-   "want": "chunk 3: data: run 0: material 46 is outside the table of 46",
+   "want": "chunk 3: data: run 0: material 48 is outside the table of 48",
    "world": {
     "format": 3,
     "worldId": "wld_vectors",
@@ -28318,7 +28388,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -28339,7 +28411,7 @@
       "i": 3,
       "revision": 1,
       "fingerprint": "09386faeaabe7507",
-      "data": "LgAAEA=="
+      "data": "MAAAEA=="
      }
     ],
     "water": [
@@ -28463,7 +28535,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -28608,7 +28682,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -28753,7 +28829,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -28898,7 +28976,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -29043,7 +29123,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -29188,7 +29270,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -29334,7 +29418,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -29479,7 +29565,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -29624,7 +29712,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -29769,7 +29859,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -29929,7 +30021,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -30075,7 +30169,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -30221,7 +30317,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -30382,7 +30480,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -30541,7 +30641,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -30685,7 +30787,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -30831,7 +30935,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -30976,7 +31082,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -31121,7 +31229,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -31266,7 +31376,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -31418,7 +31530,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -31571,14 +31685,16 @@
      "wattle_wall",
      "dyed_plank",
      "yellow_tile",
+     "felt",
+     "dyed_felt",
      "test_slurry"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "f23014d2b10dfa2b",
-      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQALgAEAAMACAACAAQALgAEAAMACAACAAQALgAEAAMACAACAAQALgAEAAMAhAAAAAAH",
+      "fingerprint": "0b0c2574e4c29bfb",
+      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAMAAEAAMACAACAAQAMAAEAAMACAACAAQAMAAEAAMACAACAAQAMAAEAAMAhAAAAAAH",
       "wet": "AABEBwEABAAAAAwAAQAEAAAADAABAAQAAAAMAAEABAAAALwAAQAEAAAACwABAAEAAAAPAAEAAQAAAA8AAQABAAAADwABAAEAAAAQAAEABAAAAHgH"
      },
      {
@@ -31636,7 +31752,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "5b4586207245d1cb"
+    "fingerprint": "288c46196e22113b"
    },
    "rulesVolume": {
     "origin": {
@@ -31736,7 +31852,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -31879,7 +31997,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -32022,7 +32142,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -32167,7 +32289,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -32327,7 +32451,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -32479,7 +32605,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -32610,7 +32738,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -32755,7 +32885,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -32880,14 +33012,16 @@
      "wattle_wall",
      "dyed_plank",
      "yellow_tile",
+     "felt",
+     "dyed_felt",
      "test_slurry"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "f23014d2b10dfa2b",
-      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQALgAEAAMACAACAAQALgAEAAMACAACAAQALgAEAAMACAACAAQALgAEAAMAhAAAAAAH",
+      "fingerprint": "0b0c2574e4c29bfb",
+      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAMAAEAAMACAACAAQAMAAEAAMACAACAAQAMAAEAAMACAACAAQAMAAEAAMAhAAAAAAH",
       "wet": "AABEBwEABAAAAAwAAQAEAAAADAABAAQAAAAMAAEABAAAALwAAQAEAAAACwABAAEAAAAPAAEAAQAAAA8AAQABAAAADwABAAEAAAAQAAEABAAAAHgH"
      },
      {
@@ -32906,7 +33040,7 @@
       "i": 3,
       "revision": 0,
       "fingerprint": "09386faeaabe7507",
-      "data": "AQAAAQ0AAAYJAAABAwAAAQAAiAAuAAEAAAB3Bg=="
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAiAAwAAEAAAB3Bg=="
      }
     ],
     "water": [
@@ -32938,7 +33072,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "5b4586207245d1cb"
+    "fingerprint": "288c46196e22113b"
    },
    "rulesVolume": {
     "origin": {
@@ -33038,7 +33172,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -33183,7 +33319,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -33328,7 +33466,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -33473,7 +33613,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -33619,14 +33761,16 @@
      "wattle_wall",
      "dyed_plank",
      "yellow_tile",
+     "felt",
+     "dyed_felt",
      "test_slurry"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "f23014d2b10dfa2b",
-      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQALgAEAAMACAACAAQALgAEAAMACAACAAQALgAEAAMACAACAAQALgAEAAMAhAAAAAAH",
+      "fingerprint": "0b0c2574e4c29bfb",
+      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAMAAEAAMACAACAAQAMAAEAAMACAACAAQAMAAEAAMACAACAAQAMAAEAAMAhAAAAAAH",
       "wet": "AABEBwEABAAAAAwAAQAEAAAADAABAAQAAAAMAAEABAAAALwAAQAEAAAACwABAAEAAAAPAAEAAQAAAA8AAQABAAAADwABAAEAAAAQAAEABAAAAHgH"
      },
      {
@@ -33686,7 +33830,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "5b4586207245d1cb"
+    "fingerprint": "288c46196e22113b"
    },
    "rulesVolume": {
     "origin": {
@@ -33786,7 +33930,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -33931,7 +34077,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -34076,7 +34224,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -34221,7 +34371,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -34366,7 +34518,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -34511,7 +34665,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -34656,7 +34812,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -34801,7 +34959,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -34961,7 +35121,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -35121,7 +35283,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -35281,7 +35445,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -35441,7 +35607,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -35586,7 +35754,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -35731,7 +35901,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -35876,7 +36048,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -36022,7 +36196,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -36189,7 +36365,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -36321,7 +36499,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -36454,14 +36634,16 @@
      "wattle_wall",
      "dyed_plank",
      "yellow_tile",
+     "felt",
+     "dyed_felt",
      "test_slurry"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "f23014d2b10dfa2b",
-      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQALgAEAAMACAACAAQALgAEAAMACAACAAQALgAEAAMACAACAAQALgAEAAMAhAAAAAAH",
+      "fingerprint": "0b0c2574e4c29bfb",
+      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAMAAEAAMACAACAAQAMAAEAAMACAACAAQAMAAEAAMACAACAAQAMAAEAAMAhAAAAAAH",
       "wet": "AABEBwEABQAAAAsAAQAEAAAADAABAAQAAAAMAAEABAAAALwAAQAEAAAACwABAAEAAAAPAAEAAQAAAA8AAQABAAAADwABAAEAAAAQAAEABAAAAHgH"
      },
      {
@@ -36512,7 +36694,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "5b4586207245d1cb"
+    "fingerprint": "288c46196e22113b"
    },
    "rulesVolume": {
     "origin": {
@@ -36614,7 +36796,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -36745,7 +36929,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -36876,7 +37062,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -37007,7 +37195,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -37138,7 +37328,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
@@ -37269,7 +37461,9 @@
      "thatch_roof",
      "wattle_wall",
      "dyed_plank",
-     "yellow_tile"
+     "yellow_tile",
+     "felt",
+     "dyed_felt"
     ],
     "chunks": [
      {
