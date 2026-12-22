@@ -77,7 +77,7 @@ interface Batch {
   field?: PropField;
 }
 
-/** One instance per committed owner. Reuse the prop LOD, shadow and crown cutaway path. */
+/** One instance per committed owner. Reuse the prop LOD, shadow and crown fade path. */
 export class VegetationLayer {
   readonly group = new Group();
   readonly #templates = new Map<string, AssetTemplate>();

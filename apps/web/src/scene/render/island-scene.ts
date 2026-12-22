@@ -155,7 +155,7 @@ export class IslandScene {
   daylight = 0.8;
   /**
    * The see-through bubble (sight-bubble.ts): while the creature is indoors and the camera near, what hides it
-   * is not drawn in a round hole about it, followed or not. `toggle` forces or clears it.
+   * is not drawn in a round hole about it, followed or not. `toggle` closes it, or opens one.
    */
   readonly bubble = new BubbleControl();
   /** Stands for the materials that only an open or a shut bubble draws with (`keepCompiled`). */

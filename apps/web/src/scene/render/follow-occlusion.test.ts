@@ -90,7 +90,7 @@ describe("follow sightline", () => {
   });
 
   it("picks the cottage's bed from above through the bubble, and nothing once the entities are hidden", async () => {
-    // Plan 6: the cottage is blocks, not an entity with a roof cutaway. A ray down through it meets the roof
+    // Plan 6: the cottage is blocks, not an entity. A ray down through it meets the roof
     // first, which caps the entity pick; the bubble leaves the roof undrawn, so the pick reaches the bed.
     const f = cottageFixture();
     const v = f.store.volume;

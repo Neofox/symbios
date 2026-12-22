@@ -6,9 +6,10 @@
 //
 // Colours follow the top block's material, shaded by height; water is blue
 // by depth; founders are dots by species; seed lots are white rings; landmark
-// props are black; trapped land columns (a priority flood from the sea) are
-// red. Walking distances use the kernel's navigation (steps of 0.5 m, a climb
-// or drop counted as 0.5 m more), from the creature's feet.
+// props are black; land columns with no way down to the sea over the column
+// tops (see trapped) are red. Walking distances use the kernel's navigation
+// (steps of 0.5 m, a climb or drop counted as 0.5 m more), from the
+// creature's feet.
 package main
 
 import (
@@ -104,8 +105,7 @@ func newGrid(v *blocks.Volume) *grid {
 	return g
 }
 
-// trapped marks land columns whose priority-flood level from the sea is above
-// their top (worldlab traps, without the pool rule).
+// sea marks the columns of every sea body.
 func (g *grid) sea(bodies []c.WaterBody) []bool {
 	seaCols := make([]bool, g.w*g.d)
 	for _, b := range bodies {
@@ -136,6 +136,11 @@ func (g *grid) sea(bodies []c.WaterBody) []bool {
 	return seaCols
 }
 
+// trapped marks land columns whose priority-flood level from the sea is above
+// their top. It floods over the column tops alone, to colour the map. The
+// screen that counts is `worldlab traps`: it floods through open cells, so it
+// lets water out under a lintel, and it judges pools too. A floor behind a
+// doorway, such as the watchtower's, can be red here and drain there.
 func (g *grid) trapped(bodies []c.WaterBody) []bool {
 	seaCols := g.sea(bodies)
 	flood := make([]int, g.w*g.d)

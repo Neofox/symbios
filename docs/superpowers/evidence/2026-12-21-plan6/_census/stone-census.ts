@@ -2,14 +2,14 @@
 // ruins and big rocks became blocks, by material and by distance from the cottage door. A report, not a
 // criterion (the plan 6 design, "Scarcity").
 //
-//   node apps/web/src/scene/pipeline/stone-census.ts > docs/superpowers/evidence/2026-12-21-plan6/stone-census.json
+//   node docs/superpowers/evidence/2026-12-21-plan6/_census/stone-census.ts > docs/superpowers/evidence/2026-12-21-plan6/stone-census.json
 //
 // "Before" is the island at BEFORE (the export and manifest the confinement overlay compares with); "after"
 // is the working tree's. Stone is every block whose dig yield is a stone item, and every scenery yield of
 // one. A block counts as exposed when one of its six faces is open (air or water), the blocks a creature digs
 // without tunnelling first; `blocks` counts them all. A prop counts its clear yield (times its uses) and its
 // gather yield (times the gathers left), unless cleared.
-import { cellIndex, decodeRuns } from "@symbios/contracts";
+import { cellIndex, decodeRuns } from "../../../../../packages/contracts/src/index.ts";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";

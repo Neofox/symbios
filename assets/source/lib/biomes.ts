@@ -1,6 +1,6 @@
 // Biome landmarks and dressing: the autumn birch wood, the maple stands, the
 // orchard, the glowing mushroom glade and the wildflower meadow. Same rules as
-// trees.ts and ruins.ts (original designs, Stonehearth-inspired readability):
+// trees.ts and ruins.ts (original designs, made to read well from the game camera):
 // - canopies are macro clumps (clumps(), a smoother-coloured foliage()),
 //   sunlit tops and shaded undersides;
 // - colour in clusters, details at 2–4 voxels;

@@ -1,7 +1,7 @@
 import type { CameraView } from "./camera.ts";
 import { type BufferGeometry, type Camera, DoubleSide, type Intersection, type Material, type Matrix4, Mesh, MeshBasicMaterial, type OrthographicCamera, Raycaster, Vector3 } from "three";
 
-/** Below this camera height a roof or canopy between the camera and its orbit target is cut away, as when following. */
+/** Below this camera height a canopy between the camera and its orbit target fades, as when following. */
 const CLOSE_HEIGHT = 7.5;
 
 /** What the sightline protects: the followed creature, or the orbit target once the camera is close. */

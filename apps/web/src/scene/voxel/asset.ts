@@ -7,7 +7,7 @@ import type { Palette } from "./palette.ts";
  *
  * A source is a TypeScript module under assets/source/ whose default export is
  * an AssetSource. It builds voxel grids with the DSL in grid.ts, arranges them
- * as a part hierarchy (rigid segments with joints, Stonehearth-style), and may
+ * as a part hierarchy (rigid segments with joints), and may
  * declare keyframed clips. The pipeline (src/scene/pipeline/build-assets.ts)
  * meshes each part, bakes clips into glTF animations and writes the runtime
  * GLB plus the AssetManifest entry. Sources import only types

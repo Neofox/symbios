@@ -91,7 +91,8 @@ function inside(f: SunShadowFrame, keyDir: readonly [number, number, number], p:
 
 const SUNS = [0.5, 0.3, 0.72];
 
-describe("sun shadow box", () => {
+// Thousands of rays over the whole island: seconds of work each, more on a busy machine.
+describe("sun shadow box", { timeout: 60_000 }, () => {
   it("covers every visible receiver for every bookmark, at noon and with a low sun", () => {
     for (const tod of SUNS) {
       const { keyDir } = lightingFor(tod, 1);

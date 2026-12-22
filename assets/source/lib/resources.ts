@@ -1,6 +1,6 @@
 // Resource and coast kit: chunky rock masses (ore outcrops, the cave mouth,
 // the sea stack), hexagonal crystal prisms and the shading passes they share.
-// Style rules (original designs, Stonehearth-inspired readability):
+// Style rules (original designs, made to read well from the game camera):
 // - shapes are signed-distance unions filled in 2-voxel macro cells, so faces
 //   step at the 2-voxel scale and survive the 2× LOD bake unchanged;
 // - colour comes in clusters (pick scale 3–4) and in bands several voxels

@@ -342,8 +342,8 @@ async function main(): Promise<void> {
       active: () => !!scene.rig.follow,
     },
     perspective: { onClick: () => scene.rig.togglePerspective(), active: () => scene.rig.goal.perspective },
-    // The see-through bubble: closes an open one, or forces one at the creature or orbit target.
-    cutaway: {
+    // The see-through bubble: closes an open one, or opens one at the creature or orbit target.
+    bubble: {
       onClick: () => scene.bubble.toggle(),
       active: () => scene.bubble.open,
     },

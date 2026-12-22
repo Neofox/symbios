@@ -51,8 +51,6 @@ interface Shot {
   name: string;
   query: string;
   settleMs: number;
-  /** Optional page action before the shot (e.g. toggle cutaway). */
-  act?: string;
   /** Screenshot right after settling, then measure (for short-lived moments). */
   shotFirst?: boolean;
 }
@@ -509,7 +507,6 @@ try {
   for (const s of selected) {
     await visit(`${s.query}&dpr=${DPR}`);
     const readyMillis = await ready(page);
-    if (s.act === "cutaway") await page.keyboard.press("c");
     await page.waitForTimeout(s.settleMs);
     const shot = () => page.screenshot({ path: join(out, `${s.name}.jpg`), type: "jpeg", quality: 88 });
     if (s.shotFirst) await shot();
