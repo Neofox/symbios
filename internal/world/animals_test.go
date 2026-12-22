@@ -68,6 +68,11 @@ func TestAnimalsKeepToGoodGround(t *testing.T) {
 				t.Fatalf("tick %d: %s and %s share %v", s.Tick, e.ID, other, cell)
 			}
 			taken[cell] = e.ID
+			for _, other := range s.animals {
+				if q := s.entities[other.ID].Transform.Position; e.Animal.Mode == c.AnimalModeWalk && other.ID != e.ID && dist2(p, q) < 1.1*1.1 && dist2(p, q) < dist2(was[e.ID], was[other.ID])-1e-9 {
+					t.Fatalf("tick %d: %s walks into %s", s.Tick, e.ID, other.ID)
+				}
+			}
 			if old, seen := was[e.ID]; seen && old != p {
 				speed := sp.WalkMetersPerSecond
 				if e.Animal.Mode == c.AnimalModeFlee || e.Animal.Mode == c.AnimalModeWatch {

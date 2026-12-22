@@ -1,4 +1,4 @@
-import type { Entity, Environment, LabExperiment, LabFrame, ObjectRule, StationRule, WaterBody, WorkshopRules, WorldEvent } from "@symbios/contracts";
+import type { AnimalMode, Entity, Environment, LabExperiment, LabFrame, ObjectRule, StationRule, WaterBody, WorkshopRules, WorldEvent } from "@symbios/contracts";
 import { stationVariant } from "../render/entities.ts";
 import { fieldReadings, readings } from "./readings.ts";
 import type { ConnectionInfo } from "../stream/driver.ts";
@@ -302,8 +302,9 @@ ${m.width}×${m.height}${m.heapMB !== undefined ? ` · heap ${m.heapMB.toFixed(0
     const s = args.selected;
     if (s) {
       this.#selected.style.display = "";
-      const title = s.label ?? (s.placedItemType ? itemLabel(s.placedItemType) : s.assetId);
+      const title = s.animal ? itemLabel(s.animal.species) : s.label ?? (s.placedItemType ? itemLabel(s.placedItemType) : s.assetId);
       const parts = [`<h1><span>${esc(title)}</span></h1>`, `<div class="row"><span>${s.id}</span><span>${s.kind}</span></div>`, `<div class="row"><span>asset</span><span>${esc(s.assetId)}</span></div>`];
+      if (s.animal) parts.push(`<div class="act">${DOING[s.animal.mode]}</div>`);
       if (s.placedItemType && s.construction?.state === "complete") {
         const isPlaced = (rule: ObjectRule | StationRule) => rule.itemType === s.placedItemType && rule.assetId === s.assetId;
         const station = args.workshop.stations.find(isPlaced);
@@ -316,13 +317,18 @@ ${m.width}×${m.height}${m.heapMB !== undefined ? ` · heap ${m.heapMB.toFixed(0
         if (object?.transmissionPermille) parts.push(`<div class="row"><span>Daylight transmission</span><span>${object.transmissionPermille / 10}%</span></div>`);
       }
       if (s.growth) parts.push(`<div class="row"><span>growth</span><span>${s.growth.stage} ${Math.round(s.growth.progress * 100)}%</span></div>`);
-      if (s.resource) parts.push(`<div class="row"><span>${esc(s.resource.resourceType)}</span><span>${s.resource.quantity}/${s.resource.maxQuantity}</span></div>`);
+      if (s.resource) parts.push(`<div class="row"><span>${esc(itemLabel(s.resource.resourceType))}</span><span>${s.resource.quantity}/${s.resource.maxQuantity}</span></div>`);
       if (s.inventory) parts.push(`<div class="row"><span>carrying</span><span>${s.inventory.items.map((i) => `${i.quantity} ${i.itemType.split(".").pop()}`).join(", ") || "nothing"}</span></div>`);
       if (s.affordances?.length) parts.push(`<div class="row"><span>affords</span><span>${s.affordances.join(", ")}</span></div>`);
       this.#selected.innerHTML = parts.join("");
     } else this.#selected.style.display = "none";
   }
 }
+
+/** What an animal is doing, in words. */
+const DOING: Record<AnimalMode, string> = {
+  graze: "Grazing", walk: "Wandering", rest: "Resting", sleep: "Asleep", watch: "Watching the creature", flee: "Running away",
+};
 
 function fieldList(rows: [string, string][]): string {
   if (!rows.length) return "";

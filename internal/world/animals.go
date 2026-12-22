@@ -23,7 +23,7 @@ import (
 
 const (
 	animalLegMeters   = 6.0 // the longest walk in one line
-	animalSpaceMeters = 1.2 // between an animal's goal and the other animals
+	animalSpaceMeters = 1.2 // between two animals, but for one that flees
 	animalSettleCells = 16  // how far one looks for ground after losing its own
 )
 
@@ -400,6 +400,16 @@ func (h *herd) fair(p Cell) bool {
 		!h.s.iceCell(top) && v.Category(v.At(top.X, top.Y, top.Z)) != c.BlockCategoryFluid
 }
 
+// crowded reports whether a step from at to next brings animal id too close
+// to another one. Two that are too close already may part.
+func (h *herd) crowded(id c.EntityID, at, next c.Vec3) bool {
+	return slices.ContainsFunc(h.s.animals, func(m animalMind) bool {
+		other := h.s.entities[m.ID].Transform.Position
+		d := dist2(next, other)
+		return m.ID != id && d < animalSpaceMeters*animalSpaceMeters && d < dist2(at, other)
+	})
+}
+
 // walk moves an animal one tick toward its goal and reports whether its walk
 // is over: it arrived, or the ground ahead changed, or another animal is there.
 func (h *herd) walk(m *animalMind, e *c.Entity, sp c.AnimalSpecies) bool {
@@ -417,6 +427,9 @@ func (h *herd) walk(m *animalMind, e *c.Entity, sp c.AnimalSpecies) bool {
 	next := c.Vec3{X: m.Goal.X, Y: at.Y, Z: m.Goal.Z}
 	if travel < length {
 		next.X, next.Z = walkLerp(at.X, m.Goal.X, travel/length), walkLerp(at.Z, m.Goal.Z, travel/length)
+	}
+	if e.Animal.Mode == c.AnimalModeWalk && h.crowded(m.ID, at, next) {
+		return true
 	}
 	from, _ := cellAt(h.s.volume, at)
 	if to := cellFrom(h.s.volume.Spec(), next); to.X != from.X || to.Z != from.Z {

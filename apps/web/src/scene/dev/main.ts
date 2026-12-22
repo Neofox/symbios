@@ -162,15 +162,18 @@ async function main(): Promise<void> {
   const initialView = requested ?? "island";
   const view = start ? sampleView(start) : Object.hasOwn(BOOKMARKS, initialView) ? BOOKMARKS[initialView]! : BOOKMARKS.island!;
   scene.rig.go(restoredView ?? view, true);
-  const followCreature = () => {
+  const follow = (id: string) => {
     scene.rig.follow = {
-      id: CREATURE,
+      id,
       get: () => {
-        const o = scene.entities.object(CREATURE);
+        const o = scene.entities.object(id);
         return o ? [o.position.x, o.position.y, o.position.z] : undefined;
       },
     };
   };
+  const followCreature = () => follow(CREATURE);
+  /** The selected animal, or the creature. */
+  const followSelected = () => follow(scene.selected !== undefined && scene.entities.animal(scene.selected) ? scene.selected : CREATURE);
   if (!lab && (params.get("follow") === "1" || params.get("view") === "creature")) followCreature();
   if (params.get("cinematic") === "1") {
     scene.rig.cinematic = true;
@@ -339,7 +342,7 @@ async function main(): Promise<void> {
   }
   if (!lab) hud.addButtons({
     follow: {
-      onClick: () => (scene.rig.follow ? (scene.rig.follow = undefined) : followCreature()),
+      onClick: () => (scene.rig.follow ? (scene.rig.follow = undefined) : followSelected()),
       active: () => !!scene.rig.follow,
     },
     perspective: { onClick: () => scene.rig.togglePerspective(), active: () => scene.rig.goal.perspective },
@@ -381,7 +384,7 @@ async function main(): Promise<void> {
     const k = e.key.toLowerCase();
     if (k === "q") scene.rig.rotate(Math.PI / 4);
     else if (k === "e") scene.rig.rotate(-Math.PI / 4);
-    else if (k === "f") scene.rig.follow ? (scene.rig.follow = undefined) : followCreature();
+    else if (k === "f") scene.rig.follow ? (scene.rig.follow = undefined) : followSelected();
     else if (k === "p") scene.rig.togglePerspective();
     else if (k === "h") hud.visible = !hud.visible;
     else if (k === "g") void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
