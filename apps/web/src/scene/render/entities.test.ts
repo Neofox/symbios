@@ -186,6 +186,16 @@ describe("authoritative workshop models", () => {
     expect(root.position.y).toBe(pose.y);
     // Between two steps.
     expect(registry.creature(actor.id)!.current).toBe("climb");
+    // Stepping off, it comes down with the step instead of dropping to the floor at the cell's edge.
+    for (const y of [at.y + 0.22, at.y + 0.1, at.y]) {
+      interp.visuals.set(actor.id, { ...pose, x: at.x + 0.75 * blockMeters, y });
+      expect(draw(actor).position.y).toBe(y);
+    }
+    // Down, the floor holds it as anywhere else: no more floating beside a ladder.
+    interp.visuals.set(actor.id, { ...pose, x: at.x + 0.75 * blockMeters });
+    expect(draw(actor).position.y).toBe(at.y);
+    interp.visuals.set(actor.id, pose);
+    draw(actor);
     // Off the rungs again, the floor holds it.
     interp.visuals.set(actor.id, { ...pose, x: at.x + 1 });
     expect(draw(actor).position.y).toBe(at.y);

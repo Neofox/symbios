@@ -51,6 +51,8 @@ interface Visual {
   occlusion?: { line?: FollowSightline; revision: number; matrix: Matrix4; blocksCanopy: boolean };
   lights: { light: PointLight; base: number }[];
   placementWarned: boolean;
+  /** Stepping off a ladder: where it left the rungs, until it is on the floor beside it. */
+  offLadder: Vec3 | undefined;
   plantParts?: { node: Object3D; roll: number; height: number }[];
   /** Held item slug and its visual, parented to the right paw. */
   held: { slug: string; obj: Object3D | undefined } | undefined;
@@ -295,7 +297,7 @@ export class EntityRegistry {
     const root = new Group();
     root.name = `entity_${e.id}`;
     root.userData.entityId = e.id;
-    const v: Visual = { id: e.id, entity: e, pose: undefined, lampStrength: 0, root, model: undefined, creature: undefined, variantKey: "", variants: [], floats: [], lights: [], placementWarned: false, held: undefined, cut: undefined };
+    const v: Visual = { id: e.id, entity: e, pose: undefined, lampStrength: 0, root, model: undefined, creature: undefined, variantKey: "", variants: [], floats: [], lights: [], placementWarned: false, offLadder: undefined, held: undefined, cut: undefined };
     this.#visuals.set(e.id, v);
     this.group.add(root);
     void this.#lib.get(e.assetId).then((t) => this.#attach(v, t));
@@ -349,8 +351,19 @@ export class EntityRegistry {
     }
     const pose = v.pose;
     if (pose) {
-      // On a ladder the rungs hold the creature, not the floor under them.
-      const y = e.kind === "creature" && !ladderAt(pose, around) ? footY(this.ground, pose.x, pose.y, pose.z) : pose.y;
+      let y = pose.y;
+      if (e.kind === "creature") {
+        // On a ladder the rungs hold the creature, not the floor under them, and the step off one goes down to it.
+        const floor = footY(this.ground, pose.x, pose.y, pose.z);
+        if (ladderAt(pose, around)) v.offLadder = { x: pose.x, y, z: pose.z };
+        else {
+          const off = v.offLadder;
+          if (!off || Math.abs(y - floor) < 0.01 || Math.hypot(pose.x - off.x, pose.z - off.z) > this.volume.blockMeters) {
+            v.offLadder = undefined;
+            y = floor;
+          }
+        }
+      }
       v.root.position.set(pose.x, y, pose.z);
       v.root.rotation.y = pose.yaw;
     } else {
