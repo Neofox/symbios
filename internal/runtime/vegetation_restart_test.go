@@ -170,7 +170,8 @@ func TestW4Restart(t *testing.T) {
 			{Name: "vegetation", Version: 5, Cadence: 300},
 			{Name: "resources", Version: 1, Cadence: 1},
 			{Name: "workshop", Version: 1, Cadence: 1},
-			{Name: "actions", Version: 9, Cadence: 1},
+			{Name: "animals", Version: 1, Cadence: 1},
+			{Name: "actions", Version: 10, Cadence: 1},
 		}
 		if err != nil || !slices.Equal(schedule, want) {
 			t.Fatal(schedule, err)

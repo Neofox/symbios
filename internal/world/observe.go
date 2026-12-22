@@ -469,13 +469,17 @@ func (s *State) visibleEntities(self contracts.Entity) []contracts.ObservedEntit
 			label = []rune(*e.Label)
 		}
 		affordances := append([]contracts.ActionKind{}, e.Affordances...)
+		var animal *contracts.AnimalBody
+		if e.Animal != nil {
+			animal = new(*e.Animal)
+		}
 		var growth *contracts.ObservedGrowth
 		if e.Growth != nil {
 			growth = &contracts.ObservedGrowth{Stage: e.Growth.Stage}
 		}
 		found = append(found, ranked{contracts.ObservedEntity{EntityID: e.ID, Kind: e.Kind, Label: string(label[:min(len(label), maxLabelRunes)]),
 			Position: e.Transform.Position, DistanceMeters: math.Round(math.Sqrt(d)*100) / 100, Affordances: affordances,
-			Resource: observedResource(e.Resource), Growth: growth}, d})
+			Resource: observedResource(e.Resource), Growth: growth, Animal: animal}, d})
 	})
 	slices.SortFunc(found, func(a, b ranked) int {
 		return cmp.Or(cmp.Compare(a.dist, b.dist), cmp.Compare(a.entity.EntityID, b.entity.EntityID))

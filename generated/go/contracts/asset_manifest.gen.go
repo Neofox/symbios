@@ -27,17 +27,18 @@ const (
 	AssetCategoryTool      AssetCategory = "tool"
 	AssetCategoryItem      AssetCategory = "item"
 	AssetCategoryCreature  AssetCategory = "creature"
+	AssetCategoryAnimal    AssetCategory = "animal"
 	AssetCategoryProp      AssetCategory = "prop"
 	AssetCategoryEffect    AssetCategory = "effect"
 )
 
 // AssetCategoryValues lists every AssetCategory in schema order.
-var AssetCategoryValues = []AssetCategory{AssetCategoryTerrain, AssetCategoryFlora, AssetCategoryWater, AssetCategoryStructure, AssetCategoryFurniture, AssetCategoryTool, AssetCategoryItem, AssetCategoryCreature, AssetCategoryProp, AssetCategoryEffect}
+var AssetCategoryValues = []AssetCategory{AssetCategoryTerrain, AssetCategoryFlora, AssetCategoryWater, AssetCategoryStructure, AssetCategoryFurniture, AssetCategoryTool, AssetCategoryItem, AssetCategoryCreature, AssetCategoryAnimal, AssetCategoryProp, AssetCategoryEffect}
 
 // Valid reports whether v is a declared AssetCategory.
 func (v AssetCategory) Valid() bool {
 	switch v {
-	case AssetCategoryTerrain, AssetCategoryFlora, AssetCategoryWater, AssetCategoryStructure, AssetCategoryFurniture, AssetCategoryTool, AssetCategoryItem, AssetCategoryCreature, AssetCategoryProp, AssetCategoryEffect:
+	case AssetCategoryTerrain, AssetCategoryFlora, AssetCategoryWater, AssetCategoryStructure, AssetCategoryFurniture, AssetCategoryTool, AssetCategoryItem, AssetCategoryCreature, AssetCategoryAnimal, AssetCategoryProp, AssetCategoryEffect:
 		return true
 	}
 	return false

@@ -17,6 +17,8 @@ type WorldManifest struct {
 	Vegetation       VegetationConfig `json:"vegetation"`
 	Geology          *GeologyConfig   `json:"geology,omitzero"`
 	ResourceSupplies []ResourceSupply `json:"resourceSupplies,omitzero"`
+	// Animals: The species of animal this world can hold. Absent means none.
+	Animals []AnimalSpecies `json:"animals,omitzero"`
 	// Soil and shallow groundwater stores. A material without a profile has no
 	// root zone.
 	Soil       SoilRules       `json:"soil"`

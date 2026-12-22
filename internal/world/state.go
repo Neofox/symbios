@@ -26,6 +26,7 @@ type State struct {
 	Rand       *Rand
 
 	resources      []resourceCarry
+	animals        []animalMind   // one per animal, in ID order
 	dueJobs        []jobDeadline  // derived from running entity jobs, by due tick then station ID
 	actions        []activeAction // sorted by creature ID, including actors removed before their next tick
 	bundle         *Bundle
@@ -120,6 +121,9 @@ func NewState(bundle *Bundle, initial []contracts.Entity) (*State, error) {
 		if err := s.insertEntity(e); err != nil {
 			return nil, err
 		}
+		if e.Kind == contracts.EntityKindAnimal {
+			s.addAnimal(&e)
+		}
 	}
 	// Count the opening inventory as part of initial water storage.
 	s.initFields()
@@ -188,6 +192,9 @@ func (s *State) Insert(e contracts.Entity) error {
 		}
 		if err := s.insertEntity(e); err != nil {
 			return err
+		}
+		if e.Kind == contracts.EntityKindAnimal {
+			s.addAnimal(&e)
 		}
 		if rate > 0 {
 			i, _ := s.resourceIndex(e.ID)
@@ -260,6 +267,9 @@ func (s *State) insertEntity(e contracts.Entity) error {
 			return fmt.Errorf("world: plant %s footprint outside block volume", e.ID)
 		}
 	} else if _, err := s.bundle.entityBox(e); err != nil {
+		return fmt.Errorf("world: entity %s: %w", e.ID, err)
+	}
+	if err := s.bundle.checkAnimal(&e); err != nil {
 		return fmt.Errorf("world: entity %s: %w", e.ID, err)
 	}
 	if err := s.bundle.checkInventory(e); err != nil {
@@ -336,6 +346,9 @@ func (s *State) Remove(id contracts.EntityID) bool {
 	if i, ok := s.resourceIndex(id); ok {
 		s.resources = slices.Delete(s.resources, i, i+1)
 	}
+	if i, ok := s.animalIndex(id); ok {
+		s.animals = slices.Delete(s.animals, i, i+1)
+	}
 	delete(s.entities, id)
 	s.removePlant(contracts.PlantKey(id))
 	i, _ := slices.BinarySearch(s.order, id)
@@ -375,6 +388,7 @@ func (s *State) Entities() []contracts.Entity {
 // hashDoc is the canonical form hashed for determinism checks.
 type hashDoc struct {
 	Resources  []resourceCarry      `json:"resourceCarries"`
+	Animals    []animalMind         `json:"animals,omitempty"`
 	Actions    []activeAction       `json:"actions,omitempty"`
 	Scenery    []sceneryState       `json:"scenery,omitempty"`
 	WorldID    contracts.WorldID    `json:"worldId"`
@@ -400,7 +414,7 @@ func (s *State) Hash() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	doc := hashDoc{Resources: s.resources, Actions: s.actions, Scenery: s.scenery, WorldID: s.WorldID, Tick: s.Tick, RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records(),
+	doc := hashDoc{Animals: s.animals, Resources: s.resources, Actions: s.actions, Scenery: s.scenery, WorldID: s.WorldID, Tick: s.Tick, RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records(),
 		Weather: s.weather, Fields: s.savedFields(), Plants: s.plants, Liquids: s.savedLiquids(), Inputs: s.liquids.inputs, NextBody: s.liquids.nextBody}
 	doc.Bundle = s.bundle.ID()
 	doc.Blocks = blockHash{Fingerprint: s.BlocksFingerprint(), Revision: s.BlocksRevision()}

@@ -83,7 +83,7 @@ func (s *State) LabHabitat(x, z int, species c.Slug) (c.BlockPos, bool) {
 	box := s.plantBox(&plantRecord{Support: pos, AssetID: st.Assets[0]}, st)
 	for _, id := range s.order {
 		e := s.entities[id]
-		if e.Kind == c.EntityKindFlora {
+		if e.Kind == c.EntityKindFlora || e.Kind == c.EntityKindAnimal {
 			continue
 		}
 		if other, err := s.bundle.entityBox(*e); err == nil && box.intersects(other) {

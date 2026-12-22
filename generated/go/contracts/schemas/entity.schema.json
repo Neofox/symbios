@@ -23,6 +23,7 @@
       "items": { "$ref": "action-definition.schema.json#/$defs/ActionKind" }
     },
     "creature": { "$ref": "creature-body.schema.json" },
+    "animal": { "$ref": "animal.schema.json#/$defs/AnimalBody" },
     "inventory": { "$ref": "#/$defs/Inventory" },
     "resource": { "$ref": "#/$defs/ResourceNode" },
     "growth": { "$ref": "#/$defs/Growth" },
@@ -36,7 +37,7 @@
     "EntityKind": {
       "title": "EntityKind",
       "type": "string",
-      "enum": ["creature", "flora", "water", "resource_node", "structure", "furniture", "item", "prop", "terrain_feature"]
+      "enum": ["creature", "animal", "flora", "water", "resource_node", "structure", "furniture", "item", "prop", "terrain_feature"]
     },
     "Inventory": {
       "title": "Inventory",

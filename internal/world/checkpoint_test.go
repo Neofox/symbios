@@ -129,7 +129,7 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 	if err := json.Unmarshal(ckpttest.Read(t, b)["schedule"], &schedule); err != nil {
 		t.Fatal(err)
 	}
-	if head.Version != CheckpointVersion || CheckpointVersion != 19 || head.Protocol != contracts.CurrentProtocolVersion || head.EventCursor != 42 {
+	if head.Version != CheckpointVersion || CheckpointVersion != 20 || head.Protocol != contracts.CurrentProtocolVersion || head.EventCursor != 42 {
 		t.Fatalf("version %d (const %d), protocol %q, eventCursor %d", head.Version, CheckpointVersion, head.Protocol, head.EventCursor)
 	}
 	wantJSON := []map[string]any{
@@ -143,7 +143,7 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := r.schedule, []ScheduleEntry{{"liquids", 10, 5, 0}, {"actions", 9, 1, 0}}; !reflect.DeepEqual(got, want) {
+	if got, want := r.schedule, []ScheduleEntry{{"liquids", 10, 5, 0}, {"actions", 10, 1, 0}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("restored schedule %v, want %v", got, want)
 	}
 	if r.DurableCursor() != 42 {
@@ -238,12 +238,12 @@ func TestRestoreRejectsPreviousCheckpoints(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, old := range []int{8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18} {
+	for _, old := range []int{8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19} {
 		_, err = RestoreCheckpoint(patchCheckpoint(t, b, "version", old), s.bundle)
 		if err == nil {
 			t.Fatalf("a version %d checkpoint restored", old)
 		}
-		for _, w := range []string{"version " + strconv.Itoa(old), "version 19"} {
+		for _, w := range []string{"version " + strconv.Itoa(old), "version 20"} {
 			if !strings.Contains(err.Error(), w) {
 				t.Errorf("error %q does not name %s", err, w)
 			}
@@ -307,7 +307,7 @@ func TestKernelRefusesAChangedSchedule(t *testing.T) {
 					t.Errorf("error %q does not name %s", err, w)
 				}
 			}
-			if want := []ScheduleEntry{{"liquids", 10, 5, 0}, {"actions", 9, 1, 0}}; !reflect.DeepEqual(r.schedule, want) {
+			if want := []ScheduleEntry{{"liquids", 10, 5, 0}, {"actions", 10, 1, 0}}; !reflect.DeepEqual(r.schedule, want) {
 				t.Errorf("a refused kernel rewrote the schedule: %v", r.schedule)
 			}
 		})
@@ -511,7 +511,7 @@ func TestRestoreGatherDuration(t *testing.T) {
 // its members hidden from the hash, ticks 0 and 3001 give the
 // baseflow-only pins. Check the persisted values separately, ignoring ownership tokens,
 // derived geometry and transient work.
-func TestCheckpoint19Island(t *testing.T) {
+func TestCheckpoint20Island(t *testing.T) {
 	s := islandState(t)
 	k, err := NewKernel(s, productionTestSystems())
 	if err != nil {
@@ -564,8 +564,8 @@ func TestCheckpoint19Island(t *testing.T) {
 			}
 		}
 		h, sections, err := decodeEnvelopeForBundle(b, s.bundle)
-		if err != nil || h.Version != 19 {
-			t.Fatalf("expected format 19: %v", err)
+		if err != nil || h.Version != 20 {
+			t.Fatalf("expected format 20: %v", err)
 		}
 		header, err := json.Marshal(h)
 		if err != nil {

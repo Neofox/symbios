@@ -9,10 +9,13 @@ import manifest from "../../../../../worlds/island/manifest.json" with { type: "
 //     &lod=1|2|4|all   level of detail to show (all: one row per level)
 //     &time=0.42       time of day (0.25 sunrise, 0.5 noon, 0.75 sunset, 0.95 night)
 //     &scale=0         hide the creature
+//     &clips=walk:0.25,graze   each asset once per clip, held at that part of it (default its start)
 //
 // tools/preview-asset.ts screenshots this page from the command line.
 import {
   AmbientLight,
+  type AnimationClip,
+  AnimationMixer,
   BufferGeometry,
   Box3,
   BoxGeometry,
@@ -70,6 +73,7 @@ const lodParam = params.get("lod") ?? "1";
 const levels = lodParam === "all" ? [1, 2, 4] : [Number(lodParam)];
 const time = Number(params.get("time") ?? "0.42");
 const showScale = params.get("scale") !== "0";
+const clips = (params.get("clips") ?? "").split(",").filter(Boolean);
 const loader = new GLTFLoader();
 
 /** Level of detail of a mesh: from the nearest `<part>__lod<f>` node at or above it. */
@@ -81,7 +85,7 @@ function levelOf(o: Object3D | null): number {
   return 1;
 }
 
-async function compile(id: string): Promise<{ scene: Group; info: PreviewInfo; src: AssetSource }> {
+async function compile(id: string): Promise<{ scene: Group; animations: AnimationClip[]; info: PreviewInfo; src: AssetSource }> {
   // The CLI passes absolute source paths (new files are invisible to the glob until Vite restarts).
   const file = files[ids.indexOf(id)];
   const key = file ?? Object.keys(sources).find((k) => k.endsWith(`/${id}.asset.ts`));
@@ -104,6 +108,7 @@ async function compile(id: string): Promise<{ scene: Group; info: PreviewInfo; s
   return {
     src,
     scene: gltf.scene,
+    animations: gltf.animations,
     info: {
       assetId: id,
       dimensionsVoxels: d,
@@ -114,6 +119,21 @@ async function compile(id: string): Promise<{ scene: Group; info: PreviewInfo; s
       glbBytes: compiled.glb.byteLength,
     },
   };
+}
+
+/** The asset once per clip asked for, each held in its pose. */
+function posed<T extends { scene: Group; animations: AnimationClip[] }>(item: T): T[] {
+  if (!clips.length) return [item];
+  return clips.map((spec) => {
+    const [name, at = "0"] = spec.split(":");
+    const clip = item.animations.find((c) => c.name === name);
+    if (!clip) throw new Error(`no clip ${name}: ${item.animations.map((c) => c.name).join(", ")}`);
+    const scene = item.scene.clone(true);
+    const mixer = new AnimationMixer(scene);
+    mixer.clipAction(clip).play();
+    mixer.setTime(clip.duration * Number(at));
+    return { ...item, scene };
+  });
 }
 
 /** A copy of the asset showing one level of detail only. */
@@ -171,7 +191,7 @@ async function main(): Promise<void> {
   const fill = new DirectionalLight(0xffffff, l.keyIntensity * 0.35);
   scene.add(hemi, ambient, key, key.target, fill);
 
-  const compiled = await Promise.all(ids.map(compile));
+  const compiled = (await Promise.all(ids.map(compile))).flatMap(posed);
   const creature = showScale ? await compile("creature.prototype").catch(() => undefined) : undefined;
 
   // Layout: one row per level, assets left to right; the creature first.

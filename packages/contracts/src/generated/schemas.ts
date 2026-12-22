@@ -806,6 +806,106 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       }
     }
   },
+  "https://symbios.invalid/contracts/v1/animal.schema.json": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://symbios.invalid/contracts/v1/animal.schema.json",
+    "title": "Animal",
+    "$defs": {
+      "AnimalMode": {
+        "title": "AnimalMode",
+        "description": "What an animal is doing: grazing or walking in its waking hours, resting or sleeping outside them, watching a creature that comes near, or fleeing one that comes too near.",
+        "type": "string",
+        "enum": [
+          "graze",
+          "walk",
+          "rest",
+          "sleep",
+          "watch",
+          "flee"
+        ]
+      },
+      "AnimalBody": {
+        "title": "AnimalBody",
+        "description": "An animal's public state. It has no needs, pack or mind.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "species",
+          "mode"
+        ],
+        "properties": {
+          "species": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "mode": {
+            "$ref": "#/$defs/AnimalMode"
+          }
+        }
+      },
+      "AnimalSpecies": {
+        "title": "AnimalSpecies",
+        "description": "How one species lives. It is awake while the sun stands between the two elevations, sleeps below them and rests above. It watches a creature within watchMeters and flees one within fleeMeters, half of either when asleep.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "slug",
+          "assetId",
+          "walkMetersPerSecond",
+          "fleeMetersPerSecond",
+          "homeRadiusMeters",
+          "watchMeters",
+          "fleeMeters",
+          "sunFromDegrees",
+          "sunToDegrees"
+        ],
+        "properties": {
+          "slug": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "assetId": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "walkMetersPerSecond": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 5
+          },
+          "fleeMetersPerSecond": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 5
+          },
+          "homeRadiusMeters": {
+            "description": "It walks to places at most this far from where it opened.",
+            "type": "number",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "watchMeters": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 32
+          },
+          "fleeMeters": {
+            "description": "At most watchMeters.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 32
+          },
+          "sunFromDegrees": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "sunToDegrees": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          }
+        }
+      }
+    }
+  },
   "https://symbios.invalid/contracts/v1/api-error.schema.json": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://symbios.invalid/contracts/v1/api-error.schema.json",
@@ -927,6 +1027,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "tool",
           "item",
           "creature",
+          "animal",
           "prop",
           "effect"
         ]
@@ -3539,6 +3640,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "creature": {
         "$ref": "creature-body.schema.json"
       },
+      "animal": {
+        "$ref": "animal.schema.json#/$defs/AnimalBody"
+      },
       "inventory": {
         "$ref": "#/$defs/Inventory"
       },
@@ -3572,6 +3676,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "type": "string",
         "enum": [
           "creature",
+          "animal",
           "flora",
           "water",
           "resource_node",
@@ -5466,7 +5571,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.4\\.0$"
+        "pattern": "^9\\.5\\.0$"
       },
       "bundleId": {
         "$ref": "lab-start.schema.json#/$defs/LabDigest"
@@ -6888,7 +6993,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.4\\.0$"
+        "pattern": "^9\\.5\\.0$"
       },
       "checkpointVersion": {
         "type": "integer",
@@ -7207,7 +7312,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.4\\.0$"
+        "pattern": "^9\\.5\\.0$"
       },
       "bundleId": {
         "$ref": "#/$defs/LabDigest"
@@ -7384,7 +7489,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.4\\.0$"
+        "pattern": "^9\\.5\\.0$"
       },
       "profile": {
         "$ref": "#/$defs/LabProfile"
@@ -7813,6 +7918,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "plantCondition": {
             "$ref": "#/$defs/PlantCondition"
+          },
+          "animal": {
+            "$ref": "animal.schema.json#/$defs/AnimalBody"
           }
         }
       },
@@ -10376,7 +10484,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.4\\.0$"
+        "pattern": "^9\\.5\\.0$"
       },
       "worldId": {
         "$ref": "common.schema.json#/$defs/WorldId"
@@ -10409,6 +10517,14 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "maxItems": 64,
         "items": {
           "$ref": "#/$defs/ResourceSupply"
+        }
+      },
+      "animals": {
+        "description": "The species of animal this world can hold. Absent means none.",
+        "type": "array",
+        "maxItems": 16,
+        "items": {
+          "$ref": "animal.schema.json#/$defs/AnimalSpecies"
         }
       },
       "soil": {

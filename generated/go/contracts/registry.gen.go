@@ -4,7 +4,7 @@
 package contracts
 
 // CurrentProtocolVersion is the contract set version (contracts/v1/VERSION).
-const CurrentProtocolVersion ProtocolVersion = "9.4.0"
+const CurrentProtocolVersion ProtocolVersion = "9.5.0"
 
 // SchemaBaseURI is the $id prefix of the v1 wire protocol.
 const SchemaBaseURI = "https://symbios.invalid/contracts/v1/"
@@ -13,6 +13,7 @@ var schemaFiles = []struct{ name, uri string }{
 	{"action-command.schema.json", "https://symbios.invalid/contracts/v1/action-command.schema.json"},
 	{"action-definition.schema.json", "https://symbios.invalid/contracts/v1/action-definition.schema.json"},
 	{"action-outcome.schema.json", "https://symbios.invalid/contracts/v1/action-outcome.schema.json"},
+	{"animal.schema.json", "https://symbios.invalid/contracts/v1/animal.schema.json"},
 	{"api-error.schema.json", "https://symbios.invalid/contracts/v1/api-error.schema.json"},
 	{"asset-manifest.schema.json", "https://symbios.invalid/contracts/v1/asset-manifest.schema.json"},
 	{"block-world.schema.json", "https://symbios.invalid/contracts/v1/block-world.schema.json"},
@@ -83,6 +84,9 @@ var schemaLocations = map[string]string{
 	"ActionStatus":                  "https://symbios.invalid/contracts/v1/action-outcome.schema.json#/$defs/ActionStatus",
 	"ActionPhase":                   "https://symbios.invalid/contracts/v1/action-outcome.schema.json#/$defs/ActionPhase",
 	"ActionReasonCode":              "https://symbios.invalid/contracts/v1/action-outcome.schema.json#/$defs/ActionReasonCode",
+	"AnimalMode":                    "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalMode",
+	"AnimalBody":                    "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalBody",
+	"AnimalSpecies":                 "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalSpecies",
 	"ApiError":                      "https://symbios.invalid/contracts/v1/api-error.schema.json",
 	"ErrorCode":                     "https://symbios.invalid/contracts/v1/api-error.schema.json#/$defs/ErrorCode",
 	"ErrorDetail":                   "https://symbios.invalid/contracts/v1/api-error.schema.json#/$defs/ErrorDetail",
@@ -443,6 +447,8 @@ var factories = map[string]func() Contract{
 	"PickUpParams":                  func() Contract { return new(PickUpParams) },
 	"ActionDefinition":              func() Contract { return new(ActionDefinition) },
 	"ActionOutcome":                 func() Contract { return new(ActionOutcome) },
+	"AnimalBody":                    func() Contract { return new(AnimalBody) },
+	"AnimalSpecies":                 func() Contract { return new(AnimalSpecies) },
 	"ApiError":                      func() Contract { return new(APIError) },
 	"ErrorDetail":                   func() Contract { return new(ErrorDetail) },
 	"AssetManifest":                 func() Contract { return new(AssetManifest) },

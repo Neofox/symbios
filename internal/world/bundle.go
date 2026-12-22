@@ -43,6 +43,8 @@ type Bundle struct {
 
 	fields *fieldRules
 	assets map[contracts.Slug]assetFootprint
+	// animals holds the manifest's animal species by slug.
+	animals map[contracts.Slug]contracts.AnimalSpecies
 }
 
 func NewBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, start contracts.BlockWorld, id string) (*Bundle, error) {
@@ -110,6 +112,9 @@ func openingBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, s
 		return nil, fmt.Errorf("world: inventory rules %+v: want 1–64 slots and maxStack in 1–10000", inv)
 	}
 	if err := b.compileSupplies(); err != nil {
+		return nil, err
+	}
+	if err := b.compileAnimals(); err != nil {
 		return nil, err
 	}
 	if err := b.compileFields(); err != nil {

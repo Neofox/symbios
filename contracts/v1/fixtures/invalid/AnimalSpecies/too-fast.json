@@ -1,0 +1,15 @@
+{
+  "description": "An animal is never faster than five metres a second.",
+  "expectPath": "/fleeMetersPerSecond",
+  "data": {
+    "slug": "animal.sheep",
+    "assetId": "animal.sheep",
+    "walkMetersPerSecond": 0.6,
+    "fleeMetersPerSecond": 9,
+    "homeRadiusMeters": 9,
+    "watchMeters": 4,
+    "fleeMeters": 0.9,
+    "sunFromDegrees": -3,
+    "sunToDegrees": 90
+  }
+}

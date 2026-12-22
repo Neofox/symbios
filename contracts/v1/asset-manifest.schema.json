@@ -25,7 +25,7 @@
     "AssetCategory": {
       "title": "AssetCategory",
       "type": "string",
-      "enum": ["terrain", "flora", "water", "structure", "furniture", "tool", "item", "creature", "prop", "effect"]
+      "enum": ["terrain", "flora", "water", "structure", "furniture", "tool", "item", "creature", "animal", "prop", "effect"]
     },
     "SourceFormat": {
       "title": "SourceFormat",

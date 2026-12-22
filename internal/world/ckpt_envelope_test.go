@@ -20,7 +20,7 @@ import (
 
 func envelopeFixture() (checkpointHeader, []section) {
 	h := checkpointHeader{
-		Version: 19, Protocol: contracts.CurrentProtocolVersion, Bundle: testBundleID,
+		Version: 20, Protocol: contracts.CurrentProtocolVersion, Bundle: testBundleID,
 		Tick: 3001, EventCursor: 42, Schedule: []ScheduleEntry{{"liquids", 8, 5, 0}},
 	}
 	var sections []section
@@ -37,8 +37,8 @@ func TestEnvelopeRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.HasPrefix(b, []byte("SYMB\x13")) || !bytes.Contains(b, []byte(`"tick":3001`)) || len(b) >= 16<<10 {
-		t.Fatalf("expected format 19, a readable header and a compressed body (%d bytes)", len(b))
+	if !bytes.HasPrefix(b, []byte("SYMB\x14")) || !bytes.Contains(b, []byte(`"tick":3001`)) || len(b) >= 16<<10 {
+		t.Fatalf("expected format 20, a readable header and a compressed body (%d bytes)", len(b))
 	}
 	// Lower the byte ceiling to test both sides without a 256 MiB fixture.
 	if _, _, err := readEnvelope(b, nil, len(b)-1); err == nil || !strings.Contains(err.Error(), "too large") {
@@ -78,7 +78,7 @@ func TestEnvelopeRoundTrip(t *testing.T) {
 // of the tests below the checksum boundary exercise their target checks.
 func frameEnvelope(t testing.TB, header, compressed []byte) []byte {
 	t.Helper()
-	b := binary.AppendUvarint([]byte("SYMB"), 19)
+	b := binary.AppendUvarint([]byte("SYMB"), 20)
 	b = binary.AppendUvarint(b, uint64(len(header)))
 	b = append(b, header...)
 	b = append(b, compressed...)
@@ -145,7 +145,7 @@ func TestEnvelopeRejects(t *testing.T) {
 	reject("oversize header", frameEnvelope(t, bytes.Repeat([]byte{' '}, 65537), compressed), "header")
 
 	for _, tc := range []struct{ field, replacement, want string }{
-		{`"version":19`, `"version":18`, "version 18"},
+		{`"version":20`, `"version":19`, "version 19"},
 		{string(contracts.CurrentProtocolVersion), "2.9.0", "protocol"},
 		{testBundleID, "short", "bundle"},
 		{`"tick":3001,`, "", "header"},
@@ -248,7 +248,7 @@ func FuzzDecodeEnvelope(f *testing.F) {
 	f.Add(raw)
 	f.Add(valid)
 	f.Add([]byte("SYMB\x0f"))
-	f.Add([]byte("SYMB\x13\xff"))
+	f.Add([]byte("SYMB\x14\xff"))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		_, _, _ = decodeEnvelope(data)
 		// Exercise section framing independently of DEFLATE.
@@ -279,7 +279,7 @@ func TestEnvelopeShortSectionRetainsCause(t *testing.T) {
 }
 
 func TestW6Envelope(t *testing.T) {
-	if CheckpointVersion != 19 {
+	if CheckpointVersion != 20 {
 		t.Fatal(CheckpointVersion)
 	}
 	s := workWorld(t)
@@ -287,11 +287,11 @@ func TestW6Envelope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.HasPrefix(raw, []byte("SYMB\x13")) || len(envelopeTags) != 17 {
+	if !bytes.HasPrefix(raw, []byte("SYMB\x14")) || len(envelopeTags) != 18 {
 		t.Fatalf("checkpoint prefix %x, tags %d", raw[:5], len(envelopeTags))
 	}
 	// The version must win even with no header or compressed body to read.
-	if _, err := RestoreCheckpoint([]byte("SYMB\x0f"), s.bundle); err == nil || !strings.Contains(err.Error(), "version 15") || !strings.Contains(err.Error(), "version 19") {
+	if _, err := RestoreCheckpoint([]byte("SYMB\x0f"), s.bundle); err == nil || !strings.Contains(err.Error(), "version 15") || !strings.Contains(err.Error(), "version 20") {
 		t.Fatalf("expected rejection before inflation: %v", err)
 	}
 	// A job and a water source each have a fixed shape. Neither may

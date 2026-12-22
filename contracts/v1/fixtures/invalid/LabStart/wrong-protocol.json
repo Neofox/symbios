@@ -15,7 +15,7 @@
       "z": 7
     },
     "manifest": {
-      "protocolVersion": "9.4.0",
+      "protocolVersion": "9.5.0",
       "worldId": "wld_test",
       "name": "Lab plot",
       "seed": 20261207,

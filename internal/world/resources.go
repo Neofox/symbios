@@ -76,7 +76,10 @@ func (b *Bundle) resourceRate(e *c.Entity) (int64, error) {
 			return 0, fmt.Errorf("world: plant %s cannot renew externally", e.ID)
 		}
 		return 0, nil
-	case c.EntityKindResourceNode:
+	case c.EntityKindResourceNode, c.EntityKindAnimal:
+		if e.Kind == c.EntityKindAnimal && r == nil && !gather {
+			return 0, nil // nothing to take from it
+		}
 		if !gather || r == nil || e.Growth != nil || b.founders[c.PlantKey(e.ID)] != nil {
 			return 0, fmt.Errorf("world: invalid resource owner or gather affordance for %s", e.ID)
 		}
@@ -191,7 +194,7 @@ func (s *State) resourceOffer(id c.EntityID, item c.Slug, limit int64) (c.ItemSt
 		return empty, 0, c.ActionReasonCodeInvalidParams
 	}
 	r := e.Resource
-	if e.Kind != c.EntityKindResourceNode || r == nil || !slices.Contains(e.Affordances, c.ActionKindGather) || item != "" && item != r.ResourceType {
+	if e.Kind != c.EntityKindResourceNode && e.Kind != c.EntityKindAnimal || r == nil || !slices.Contains(e.Affordances, c.ActionKindGather) || item != "" && item != r.ResourceType {
 		return empty, 0, c.ActionReasonCodeNotGatherable
 	}
 	if r.Quantity == 0 {

@@ -164,7 +164,7 @@ func (s *State) obstacleBox(e *c.Entity) (blockBox, bool, error) {
 		return body, true, nil
 	}
 	box, err := s.bundle.entityBox(*e)
-	return box, false, err
+	return box, e.Kind == c.EntityKindAnimal, err
 }
 
 // Only a walking creature may share space with existing nonblocking decor.

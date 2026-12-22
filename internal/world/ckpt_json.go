@@ -15,7 +15,7 @@ import (
 // budget for decoded elements, including nested paths and liquid work.
 type checkpointJSONBudget struct {
 	left  int
-	lists [tagWeather + 1]map[string]listLimit
+	lists [tagAnimals + 1]map[string]listLimit
 }
 
 type listLimit struct {
@@ -30,7 +30,7 @@ func checkpointList[T any](limit int) listLimit {
 func newCheckpointJSONBudget(b *Bundle) *checkpointJSONBudget {
 	_, height, _ := b.start.Size()
 	cells := checkpointCells(b.start)
-	return &checkpointJSONBudget{left: maxEnvelopeBytes, lists: [tagWeather + 1]map[string]listLimit{
+	return &checkpointJSONBudget{left: maxEnvelopeBytes, lists: [tagAnimals + 1]map[string]listLimit{
 		tagEntities: {
 			"entities":    checkpointList[contracts.Entity](4096),
 			"affordances": checkpointList[contracts.ActionKind](12),
@@ -66,7 +66,8 @@ func newCheckpointJSONBudget(b *Bundle) *checkpointJSONBudget {
 			"queue":   checkpointList[int64](cells),
 			"visited": checkpointList[[2]int64](cells),
 		},
-		tagInputs: {"inputs": checkpointList[LiquidInput](maxLiquidInputs)},
+		tagInputs:  {"inputs": checkpointList[LiquidInput](maxLiquidInputs)},
+		tagAnimals: {"animals": checkpointList[animalMind](4096)},
 	}}
 }
 

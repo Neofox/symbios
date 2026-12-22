@@ -1,0 +1,11 @@
+{
+  "slug": "animal.sheep",
+  "assetId": "animal.sheep",
+  "walkMetersPerSecond": 0.6,
+  "fleeMetersPerSecond": 1.0,
+  "homeRadiusMeters": 9,
+  "watchMeters": 4,
+  "fleeMeters": 0.9,
+  "sunFromDegrees": -3,
+  "sunToDegrees": 90
+}
