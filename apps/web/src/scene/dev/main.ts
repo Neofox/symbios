@@ -392,7 +392,8 @@ async function main(): Promise<void> {
       if (scene.rig.cinematic && !lab) followCreature();
     } else if (/^[1-9]$/.test(k)) {
       const name = Object.keys(BOOKMARKS)[Number(k) - 1]!;
-      if (comparison) comparison.switchTo(Number(k) - 1);
+      // A comparison shows at most two runs.
+      if (comparison && Number(k) <= 2) comparison.switchTo(Number(k) - 1);
       else go(name);
     } else if (k === "w" || k === "arrowup") scene.rig.pan(0, 0.05);
     else if (k === "s" || k === "arrowdown") scene.rig.pan(0, -0.05);

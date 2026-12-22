@@ -45,7 +45,7 @@ Keys: `1`–`9` bookmarks, `Q`/`E` rotate 45°, `F` follow, `P` perspective/orth
 
 On a touchscreen, drag with one finger to rotate the camera. Slide two fingers together to pan across the island. Spread them to zoom in or pinch them closer to zoom out. Tap an entity to inspect it.
 
-The cottage lantern warms the path as the sun goes down. A house hides the sprout while it is indoors: turn the view until the door or a window shows it, or zoom in through the wall. Individual tree crowns fade when they cross the sightline, including the resource oak. Use `?stream=day&view=creature&seek=36` to follow the sprout out of the cottage, or `?stream=day&view=bank&seek=103` to watch its muzzle reach the pond and a single ripple spread from the contact.
+The cottage lantern warms the path as the sun goes down. A house hides the sprout while it is indoors: zoom all the way in from the door side, until the camera is in the room, or zoom in and look straight down. Individual tree crowns fade when they cross the sightline, including the resource oak. Use `?stream=day&view=creature&seek=36` to follow the sprout out of the cottage, or `?stream=day&view=bank&seek=103` to watch its muzzle reach the pond and a single ripple spread from the contact.
 
 Use **View** to jump to a bookmark and **Tools** to change the data source or camera settings. During replays the "drop connection" button simulates a socket drop. Pressing it again reconnects, skipping the messages the server sent during the outage.
 
@@ -62,6 +62,7 @@ mise exec -- pnpm --filter @symbios/web dev --config src/scene/dev/lab.vite.ts -
 
 Each new tab opens a paused Go run at tick zero. The viewer checks the selected experiment's initial block export and asset catalogue, then frames its default sampling site. Up to four sessions can coexist. [Open World Lab](http://127.0.0.1:5174/?stream=lab&quality=balanced).
 
+- `3` goes to the creature and follows it, and `F` stops and starts that. In a comparison, `1` and `2` switch runs.
 - Click or tap a block face or plant to inspect its supporting bed. **Other layer** cycles the supports beneath a bridge or roof. The highlighted square marks the probe. The inspector shows regional weather, soil moisture, heat, nutrients, light, committed water depth, surface film, shallow groundwater and any plant rooted there. Zone water and capacity refer to the whole connected soil zone. Uptake shows the amount granted and requested at the last soil step.
 - Moist soil darkens with its measured moisture. Contact follows the block wet bit. Crops lean and straighten with Go's condition. Rain appears only in the sampled weather region. A missing support displays its status and coordinates. The inspector withholds private readings while the scene catches up to a verified batch.
 - **Step** advances one simulation tick. **Play** advances at the selected speed. **Pause** allows the current request to finish. Type an absolute tick and press **Go** for a comparison. Go advances at most 3,000 ticks per request. Going backward replays the run, using an authenticated checkpoint when available.
@@ -98,7 +99,7 @@ For desktop and mobile Chrome checks use the [five-arm procedure](../../../../do
 | `voxel/` | Grid DSL, AO greedy mesher, deterministic quantized GLB writer, asset source types |
 | `pipeline/` | `build-assets.ts`: `assets/source/**/*.asset.ts` → GLB + `AssetManifest` (validated), and the island block world converted from the offline heightfield authoring (`island-authoring.ts`, `island-blocks.ts`). `--only world` or `--only id,id` rebuilds a part |
 | `render/island-scene.ts` | Renderer, lights (sun with full-strength shadows, hemisphere), fog, adaptive DPR, frame loop |
-| `render/terrain-lod.ts` | 32 m terrain chunks retain contact shading up close. Distant chunks simplify wall bands and worked ground. The coarse mesh casts the shadows. |
+| `render/terrain-lod.ts` | 32 m terrain chunks retain contact shading up close. Distant chunks simplify wall bands and worked ground. The coarse mesh casts the shadows. A dark floor lies under the whole volume (`underground`), so a camera inside a wall sees no bright sky through the hollow ground |
 | `render/entities.ts` | Entity → visual registry: placement (construction anchors are authoritative), growth and fill variants, floating parts on their water body's level, light hints, held items, scatter hidden under footprints |
 | `render/creature.ts` | Clip from activity, visual speed and perch (never from cosmetics), crossfades, the ease onto a perch and back, `climb` timed by height, one stretch after a sleep, gaze, blink, sprout droop by energy, fallbacks for missing clips |
 | `render/perch.ts` | Where the creature's model is drawn off its own position: in the bed it sleeps in (the activity's target, or the bed beside it), on the stool or bed edge it rests on, against a ladder's rungs. The entity stays on the server's position |
