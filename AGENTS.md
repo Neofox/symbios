@@ -27,7 +27,7 @@ Run once: `mise install && pnpm install --frozen-lockfile`
 | - | - |
 | Regenerate bindings after editing `contracts/v1` | `make gen` |
 | Fail on generated drift | `make check-gen` |
-| Everything CI runs, except Postgres and smoke | `make test` (check-gen, fmt-check, vet, `go test ./...`, `pnpm -r run typecheck`, `pnpm -r run test`) |
+| Everything CI runs, except Postgres and smoke | `make test` (check-gen, fmt-check, vet, `go test ./...`, `pnpm -r run typecheck`, `pnpm -r run test`). CI runs the World Lab's tests in a job of their own (`make test-lab`). |
 | Postgres tests (store, world log, runtime parity and restart) | `SYMBIOS_TEST_DATABASE_URL=postgres://… make db-test` runs `./internal/store/...`, `./internal/runtime/` and `./cmd/runtime/` against it, each test in a fresh schema (start Postgres with `docker compose -f infra/compose.yaml --env-file .env up -d`, or use any local Postgres ≥ 16) |
 | End-to-end smoke (runtime + mind, no OpenAI) | `make smoke` |
 | Targeted race-detector tests (CI runs them in a parallel job) | `make race` |
