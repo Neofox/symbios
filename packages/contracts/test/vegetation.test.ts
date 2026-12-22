@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { validFixtures } from "../src/generated/fixtures.ts";
 import { validatePlantEdits } from "../src/blocks.ts";
@@ -20,6 +21,12 @@ it("W4 boundary preserves canonical IDs", () => {
     expect(accepted).toEqual(["scn_999999","scn_1000000"]);
     expect(validate(name, "scn_999999999999999").ok).toBe(true);
   }
+});
+
+it("a decision can name every scenery ID the world can give", () => {
+  const draft = JSON.parse(readFileSync(new URL("../../../contracts/v1/decision-draft.schema.json", import.meta.url), "utf8"));
+  const common = JSON.parse(readFileSync(new URL("../../../contracts/v1/common.schema.json", import.meta.url), "utf8"));
+  expect(draft.$defs.DraftAction.properties.sceneryId.pattern).toBe(common.$defs.SceneryId.pattern);
 });
 
 it("W4 boundary accepts an empty bed and bounded edits with mixed owners", () => {

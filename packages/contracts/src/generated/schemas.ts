@@ -2459,7 +2459,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
               "string",
               "null"
             ],
-            "pattern": "^scn_[0-9]{6}$"
+            "pattern": "^scn_([0-9]{6}|[1-9][0-9]{6,14})$"
           },
           "position": {
             "anyOf": [
