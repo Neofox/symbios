@@ -167,7 +167,7 @@ in every region, at 6.4% to 19.5%.
 
 | Command | On the final commit | Last recorded run |
 | - | - | - |
-| `make test` | Exit 0 at `96fc296`, Postgres cases skipped there. The one later code change, `903444c`, is in the viewer: all 857 web tests, typecheck and `fixtures:check` pass on it | Exit 0 at `9b4b89b`, before the animations. Its parts passed again at `5f922d1` |
+| `make test` | Exit 0 at `96fc296`, Postgres cases skipped there. The later code changes, up to `52adf53`, are in the viewer and one benchmark: all 866 web tests and typecheck pass there | Exit 0 at `9b4b89b`, before the animations. Its parts passed again at `5f922d1` |
 | `make smoke` | Exit 0 at `41e2b8b` | Exit 0 at `3c27721` |
 | `make race` | Exit 0 at `41e2b8b`, its Postgres cases skipped | None before |
 | `make db-test` with `SYMBIOS_TEST_DATABASE_REQUIRED=1` | Exit 0 at `41e2b8b`, against a local Postgres, nothing skipped | None before. Every earlier run skipped the Postgres tests |

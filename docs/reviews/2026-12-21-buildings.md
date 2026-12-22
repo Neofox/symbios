@@ -55,7 +55,7 @@ v3. Checkpoint 19 and block format 3 are unchanged.
 | Three years on five climates and a repeat, scarcity twice (gate 5) | All pass at `03d5b9c` |
 | Full suite, 177 rows (gate 5) | PENDING-GATE |
 | `make smoke`, `make race`, `make db-test` with Postgres required (gate 6) | Exit 0 at `41e2b8b`. Only the viewer and documents changed since |
-| `make test` on the final commit (gate 6) | Exit 0 at `96fc296`, Postgres cases skipped there. The one later code change, `903444c`, is in the viewer: all 857 web tests, typecheck and `fixtures:check` pass on it |
+| `make test` on the final commit (gate 6) | Exit 0 at `96fc296`, Postgres cases skipped there. The later code changes, up to `52adf53`, are in the viewer and one benchmark: all 866 web tests and typecheck pass there |
 | Performance against `main` (gate 8) | PENDING-PERF |
 
 **The final whole-branch review is done, and its findings are fixed.** It
