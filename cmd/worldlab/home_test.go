@@ -33,8 +33,8 @@ func frozenHome(t *testing.T) []c.LabCommand {
 }
 
 // auditHome runs the home audit cold over commands from the installed
-// island, without writing a trial.
-func auditHome(t *testing.T, commands []c.LabCommand) (*homeAudit, error) {
+// island, without writing a trial. Each watch sees the audit after a tick.
+func auditHome(t *testing.T, commands []c.LabCommand, watch ...func(*homeAudit, *world.State)) (*homeAudit, error) {
 	t.Helper()
 	r, err := prepareTripCommands("home", commands, "")
 	if err != nil {
@@ -45,7 +45,16 @@ func auditHome(t *testing.T, commands []c.LabCommand) (*homeAudit, error) {
 		t.Fatal(err)
 	}
 	a := audit.(*homeAudit)
-	if _, err = runtime.RunLabWithInputs(r.data, r.end, vegetationNow, r.in, a.visit); err != nil {
+	visit := func(s *world.State, events []c.WorldEvent) error {
+		if err := a.visit(s, events); err != nil {
+			return err
+		}
+		for _, see := range watch {
+			see(a, s)
+		}
+		return nil
+	}
+	if _, err = runtime.RunLabWithInputs(r.data, r.end, vegetationNow, r.in, visit); err != nil {
 		return a, err
 	}
 	return a, a.finish()
@@ -150,15 +159,16 @@ func TestHomeAuditRejects(t *testing.T) {
 	for _, tc := range []struct {
 		name, milestone string
 		edit            func([]c.LabCommand) []c.LabCommand
+		climbed         int64 // the highest rung with another below it, if checked
 	}{
-		{"sleep removed", homeMilestones[0], func(cmds []c.LabCommand) []c.LabCommand { return slices.Delete(cmds, sleep, sleep+1) }},
+		{"sleep removed", homeMilestones[0], func(cmds []c.LabCommand) []c.LabCommand { return slices.Delete(cmds, sleep, sleep+1) }, 0},
 		{"wall rebuilt in another material", homeMilestones[5], func(cmds []c.LabCommand) []c.LabCommand {
 			p := *cmds[wall].Command.Action.BuildBlockParams
 			p.ItemType = "block.plank"
 			cmds[wall].Command.Action.BuildBlockParams = &p
 			return cmds
-		}},
-		{"table not put back", homeMilestones[6], func(cmds []c.LabCommand) []c.LabCommand { return slices.Delete(cmds, table, table+1) }},
+		}, 0},
+		{"table not put back", homeMilestones[6], func(cmds []c.LabCommand) []c.LabCommand { return slices.Delete(cmds, table, table+1) }, 0},
 		{"climb stops below the tower top", homeMilestones[4], func(cmds []c.LabCommand) []c.LabCommand {
 			// Stop on the ladder's top rung, the cell beside the top and
 			// one block below it.
@@ -169,7 +179,7 @@ func TestHomeAuditRejects(t *testing.T) {
 			p.Position = &goal
 			cmds[top].Command.Action.MoveToParams = &p
 			return cmds
-		}},
+		}, 57},
 		{"short tower ladders, top reached on the walls", homeMilestones[4], func([]c.LabCommand) []c.LabCommand {
 			// A route the kernel accepts: two tower ladders up the rubble
 			// onto the broken south wall, then a walk up the stepped wall
@@ -186,15 +196,91 @@ func TestHomeAuditRejects(t *testing.T) {
 				r.stand(149, 58, 115)
 				r.wait(50)
 			})
-		}},
+		}, 46},
+		{"two ladders in a notch under the top, reached on the walls", homeMilestones[4], func([]c.LabCommand) []c.LabCommand {
+			// The same walk, then a notch dug into the wall one block below
+			// the top. The two ladders in it reach the top course, but they
+			// stand on the tower's own masonry, twelve blocks up.
+			return surveyHomeVariant(t, func(r *homeScout) {
+				r.stand(161, 41, 116)
+				for y := 41; y <= 43; y++ {
+					r.ladder(160, y, 116, 1)
+				}
+				r.stand(155, 45, 123)
+				r.ladder(155, 45, 123, 0)
+				r.ladder(155, 46, 123, 0)
+				r.stand(152, 56, 115)
+				r.dig(bed(151, 56, 115))
+				r.ladder(151, 56, 115, 1)
+				r.ladder(151, 57, 115, 1)
+				r.stand(151, 57, 115)
+				r.stand(150, 58, 115)
+				r.wait(50)
+			})
+		}, 57},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := auditHome(t, tc.edit(slices.Clone(commands)))
+			climbed := int64(0)
+			_, err := auditHome(t, tc.edit(slices.Clone(commands)), func(a *homeAudit, s *world.State) {
+				if feet := a.opening.cellOf(s.Entity(islandWalker).Transform.Position); a.up(feet, "tower") {
+					climbed = max(climbed, feet.Y)
+				}
+			})
 			if err == nil || !hasJudgment(err) || !strings.Contains(err.Error(), tc.milestone) {
 				t.Fatalf("want a judgment on %q, got %v", tc.milestone, err)
 			}
+			if tc.climbed != 0 && climbed != tc.climbed {
+				t.Fatalf("climbed tower ladders to y %d, want %d", climbed, tc.climbed)
+			}
 			t.Log(err)
 		})
+	}
+}
+
+// The closing check names an opening object that is gone and one the trip
+// left behind: here the lantern, carried out and set down in the yard.
+func TestHomeClosingRejectsStrays(t *testing.T) {
+	const lantern c.EntityID = "ent_000038"
+	commands := surveyHomeVariant(t, func(r *homeScout) {
+		r.tower()
+		r.stand(235, 30, 279)
+		r.do(c.ActionParams{PickUpParams: &c.PickUpParams{TargetEntityID: lantern}})
+		r.stand(238, 29, 269)
+		r.do(c.ActionParams{PlaceParams: &c.PlaceParams{ItemType: "furniture.lantern", Cell: bed(240, 29, 268), Rotation: 0}})
+	})
+	a, err := auditHome(t, commands)
+	if err == nil || !hasJudgment(err) || len(a.Reached) != len(homeMilestones) {
+		t.Fatalf("want a judgment on the closing state after every milestone, got %v, %d milestones", err, len(a.Reached))
+	}
+	want := []string{"object ent_000038 (furniture.lantern) moved or missing", "stray ent_000039 (furniture.lantern)"}
+	if !slices.Equal(a.Closing.Diff, want) {
+		t.Fatalf("closing differences %q, want %q", a.Closing.Diff, want)
+	}
+}
+
+// An object that disappears without a command is noticed: here one of the
+// kernel's own events is turned into a removal nobody ordered.
+func TestAuditNoticesRemovalWithoutCommand(t *testing.T) {
+	r, err := prepareTripCommands("home", frozenHome(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	audit, err := r.newAudit(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	turned := false
+	_, err = runtime.RunLabWithInputs(r.data, r.end, vegetationNow, r.in, func(s *world.State, events []c.WorldEvent) error {
+		i := slices.IndexFunc(events, func(e c.WorldEvent) bool { return e.CorrelationID == nil && e.ActorID == nil })
+		if !turned && i >= 0 {
+			turned = true
+			events = slices.Clone(events)
+			events[i].Payload = c.WorldEventPayload{EntityRemovedEvent: &c.EntityRemovedEvent{EntityID: homeTable, Reason: c.EntityRemovalReasonPickedUp}}
+		}
+		return audit.visit(s, events)
+	})
+	if !turned || err == nil || !strings.Contains(err.Error(), "uncorrelated action") {
+		t.Fatalf("removal injected %t: want an uncorrelated action, got %v", turned, err)
 	}
 }
 

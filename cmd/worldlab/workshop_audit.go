@@ -192,7 +192,7 @@ func (a *workshopAudit) visit(s *world.State, events []c.WorldEvent) error {
 			continue
 		}
 		if event.CorrelationID == nil {
-			if event.ActorID != nil || p.InventoryChangedEvent != nil || p.EntityCreatedEvent != nil || p.StationJobChangedEvent != nil || p.WaterTransferredEvent != nil || p.ActionStatusChangedEvent != nil || p.InspectedEvent != nil {
+			if event.ActorID != nil || p.InventoryChangedEvent != nil || p.EntityCreatedEvent != nil || p.EntityRemovedEvent != nil || p.StationJobChangedEvent != nil || p.WaterTransferredEvent != nil || p.ActionStatusChangedEvent != nil || p.InspectedEvent != nil {
 				return errors.New("uncorrelated action")
 			}
 			continue

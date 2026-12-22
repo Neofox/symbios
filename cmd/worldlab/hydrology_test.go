@@ -6,6 +6,7 @@ import (
 	"encoding/csv"
 	"encoding/hex"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -75,6 +76,53 @@ func TestW3Report(t *testing.T) {
 				t.Fatalf("corrupted trace passed or missing first failure: %+v", got)
 			}
 		})
+	}
+}
+
+// The cover case asks whether an entity alone keeps rain off its ground, so
+// an entity's footprint must cover the ground its probe reads.
+func TestCoverProbeLiesUnderAnEntity(t *testing.T) {
+	d, err := hydrologyCase("cover")
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(d.sites, func(p probe) bool { return p.name == "entity" })
+	if i < 0 {
+		t.Fatal("no entity probe")
+	}
+	at := d.sites[i].at
+	raw, err := os.ReadFile(labPath(layoutAssets + "/manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog, err := contracts.Decode[contracts.AssetManifest](raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, arm := range []string{"control", "treatment"} {
+		data, _, err := experimentFor("cover", arm)
+		if err != nil {
+			t.Fatal(err)
+		}
+		v := data.Manifest.Blocks.Volume
+		covers := 0
+		for _, e := range data.Entities {
+			j := slices.IndexFunc(catalog.Assets, func(a contracts.AssetDefinition) bool { return a.AssetID == e.AssetID })
+			if j < 0 {
+				t.Fatalf("%s: %s has no asset %s", arm, e.ID, e.AssetID)
+			}
+			// The kernel's own footprint box: turned 0, centred on the position.
+			p, f := e.Transform.Position, catalog.Assets[j].Footprint
+			x := (p.X-v.Origin.X)/v.BlockMeters - float64(at.X)
+			y := (p.Y-v.Origin.Y)/v.BlockMeters - float64(at.Y)
+			z := (p.Z-v.Origin.Z)/v.BlockMeters - float64(at.Z)
+			if e.Kind == contracts.EntityKindStructure && y == 1 && math.Abs(x-0.5) < float64(f.Width)/2 && math.Abs(z-0.5) < float64(f.Depth)/2 {
+				covers++
+			}
+		}
+		if covers != 1 {
+			t.Fatalf("%s: %d structure entities stand on the probed ground, want 1", arm, covers)
+		}
 	}
 }
 

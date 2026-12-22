@@ -33,7 +33,7 @@ type homeLedger struct {
 	// Progress inside the current milestone.
 	Asleep                                       int64 // ticks asleep in the bed under the current sleep
 	Reeds, Rope, Log, Plank, TableLifted, Relaid bool
-	Rung                                         int64 // the highest tower ladder cell the feet have climbed to
+	Rung                                         int64 // the highest tower ladder cell climbed to on a line that starts on the ground
 	Open                                         *homeEdit
 	Ladders                                      []homeLadder
 	Created                                      []c.EntityID // every entity the trip created
@@ -124,8 +124,8 @@ func (a *homeAudit) visit(s *world.State, events []c.WorldEvent) error {
 		}
 	}
 	// The climb: every tick the feet stand up a tower ladder the trip
-	// placed, keep the highest such rung.
-	if a.up(feet, "tower") {
+	// placed, on a line that starts on the ground, keep the highest such rung.
+	if a.up(feet, "tower") && a.fromGround(feet) {
 		a.Rung = max(a.Rung, feet.Y)
 	}
 	if s.Tick == a.run.end {
@@ -228,7 +228,10 @@ func (a *homeAudit) completed(s *world.State, entry c.LabCommand, x workshopTran
 		}
 		why := ""
 		if m == 4 {
-			why = fmt.Sprintf("; the trip's tower ladders were climbed to y %d", a.Rung)
+			why = "; no line of the trip's tower ladders was climbed from the ground"
+			if a.Rung > 0 {
+				why = fmt.Sprintf("; the trip's tower ladder line was climbed from the ground to y %d", a.Rung)
+			}
 		}
 		return judgeError("home_trip", fmt.Errorf("milestone %d (%s) not done before a step of milestone %d (%s) at tick %d%s", m+1, homeMilestones[m], step+1, homeMilestones[step], s.Tick, why))
 	}
@@ -257,9 +260,10 @@ func (a *homeAudit) completed(s *world.State, entry c.LabCommand, x workshopTran
 		done = true
 	case 4:
 		// Arrival on the top course counts only once the trip's own line
-		// of tower ladders has been climbed to that course: a rung level
-		// with the top blocks, one step below the arrival. Reaching the top
-		// any other way, with the line stopping short, does not.
+		// of tower ladders, unbroken from the ground, has been climbed to
+		// that course: a rung level with the top blocks, one step below the
+		// arrival. Reaching the top any other way does not: neither a line
+		// that stops short, nor ladders that start on the tower's own walls.
 		done = p.MoveToParams != nil && a.Rung >= feet.Y-1
 	case 5, 7:
 		if m == 7 && !a.up(feet, "cottage") {
@@ -323,8 +327,18 @@ func (a *homeAudit) up(feet c.BlockPos, on string) bool {
 	return l != nil && below != nil && l.On == on && below.On == on
 }
 
+// fromGround reports a rung whose line of the trip's ladders runs unbroken
+// down to natural ground: not to masonry, its rubble or a block the trip built.
+func (a *homeAudit) fromGround(rung c.BlockPos) bool {
+	for a.ladderAt(rung) != nil {
+		rung.Y--
+	}
+	return a.opening.natural[a.opening.at(rung)]
+}
+
 // close compares the end state with the opening: every cottage cell, every
 // opening object of the cottage, the table set back and every trip ladder.
+// Nothing else that the trip placed may still stand, anywhere.
 func (a *homeAudit) close(s *world.State) error {
 	o := a.opening
 	w, err := s.BlockWorld(nil)
@@ -361,6 +375,11 @@ func (a *homeAudit) close(s *world.State) error {
 			end.Ladders++
 		} else {
 			end.Diff = append(end.Diff, fmt.Sprintf("ladder %s gone from %v", l.ID, l.Cell))
+		}
+	}
+	for _, id := range a.Created {
+		if s.Entity(id) != nil && id != a.Table && !slices.ContainsFunc(a.Ladders, func(l homeLadder) bool { return l.ID == id }) {
+			end.Diff = append(end.Diff, fmt.Sprintf("stray %s (%s)", id, a.Placed[id]))
 		}
 	}
 	a.Closing = end
@@ -400,6 +419,7 @@ type homeOpening struct {
 	spec    c.BlockVolumeSpec
 	volume  *blocks.Volume
 	names   []c.BlockMaterialSlug
+	natural map[c.BlockMaterialSlug]bool // the ground's own materials
 	ids     map[c.EntityID]bool
 	bed     c.Entity
 	table   c.Entity
@@ -441,11 +461,12 @@ func (r *workshopRun) homeOpening() (*homeOpening, error) {
 	if err != nil {
 		return nil, err
 	}
-	o := &homeOpening{spec: r.data.Manifest.Blocks.Volume, volume: v, ids: map[c.EntityID]bool{}, masonry: map[c.BlockPos]*homeStructure{}}
+	o := &homeOpening{spec: r.data.Manifest.Blocks.Volume, volume: v, natural: map[c.BlockMaterialSlug]bool{}, ids: map[c.EntityID]bool{}, masonry: map[c.BlockPos]*homeStructure{}}
 	o.names = w.Materials
 	category := map[c.BlockMaterialSlug]c.BlockCategory{}
 	for _, m := range r.data.Manifest.Blocks.Materials {
 		category[m.Slug] = m.Category
+		o.natural[m.Slug] = m.Category == "ground" || m.Category == "bedrock"
 	}
 	var door *c.Entity
 	for i, e := range r.data.Entities {
