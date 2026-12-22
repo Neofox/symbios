@@ -82,7 +82,8 @@ export class Feet {
       const rise = goal - this.#goal, sign = Math.sign(rise), edge = up?.at ?? 0;
       const beyond = ahead.find((s) => s !== up);
       const run = Math.min(this.#way === sign ? before + edge : Infinity, beyond && Math.sign(beyond.y - goal) === sign ? beyond.at - edge : Infinity);
-      this.#pace = run <= STAIRS ? Math.abs(rise) / run : PACE;
+      // Two in one place, as where the ground is dug away under it, have no run.
+      this.#pace = run <= STAIRS ? Math.abs(rise) / Math.max(run, STRIDE) : PACE;
       this.#goal = goal;
     }
     if (here !== this.#floor) {

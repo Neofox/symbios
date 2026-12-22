@@ -71,7 +71,9 @@ describe("Feet: one step", () => {
 
   it("draws the same slope at any frame rate", () => {
     const at = (dt: number) => [-0.1, 0, 0.1].map((x) => near(walk(up, -1, 1, 0, { dt }).drawn, x));
-    for (const [i, y] of at(1 / 30).entries()) expect(y).toBeCloseTo(at(1 / 240)[i]!, 0);
+    // Apart by no more than the slope over one slow frame's walk and one look ahead.
+    const apart = 1.6 * (WALK / 30 + 1 / 16);
+    for (const dt of [1 / 30, 1 / 60, 1 / 144]) for (const [i, y] of at(dt).entries()) expect(Math.abs(y - at(1 / 240)[i]!), `${dt}`).toBeLessThan(apart);
   });
 
   it("without a view of the way ahead it climbs from the edge on", () => {
@@ -127,6 +129,16 @@ describe("Feet: no slope", () => {
     // Another place in one frame, or another floor.
     expect(feet.place({ x: 12, y: 0, z: 0 }, flat, [], DT)).toBe(0);
     expect(feet.place({ x: 12, y: 3, z: 0 }, ground([END, 3]), [], DT)).toBe(3);
+  });
+
+  it.each([1, -1])("follows a floor that changes twice under a creature that stands still (%i)", (sign) => {
+    const feet = new Feet();
+    const at = (y: number, seconds: number) => feet.place({ x: 0, y, z: 0 }, ground([END, y]), [], seconds);
+    at(2, 0);
+    // Two blocks dug, or placed, under it with no walking between.
+    for (const y of [2 + sign * 0.5, 2 + sign, 2 + sign * 1.5]) for (const seconds of [0, DT]) expect(Number.isFinite(at(y, seconds)), `${y}`).toBe(true);
+    for (let i = 0; i < 120; i++) at(2 + sign * 1.5, DT);
+    expect(at(2 + sign * 1.5, DT)).toBe(2 + sign * 1.5);
   });
 
   it("follows its own height where nothing holds it, as in deep water", () => {
