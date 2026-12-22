@@ -96,7 +96,7 @@ function clips(): ClipDef[] {
       ],
     },
     { name: "walk", loop: true, durationMillis: 620, tracks: [...hop(1.6, 34), ...both("ear", (p) => rot(p, [[0, [-14, 0, 0]], [0.4, [-30, 0, 0]]]))] },
-    { name: "run", loop: true, durationMillis: 360, tracks: [...hop(3.4, 62), ...both("ear", (p) => rot(p, hold([-58, 0, 0])))] },
+    { name: "run", loop: true, durationMillis: 360, tracks: [...hop(3.6, 42), ...both("ear", (p) => rot(p, hold([-58, 0, 0])))] },
     {
       name: "rest",
       loop: true,
