@@ -190,7 +190,8 @@ saves are refused, and there is no migration.
   sea stack. The rule tests every ground block, which is more than geology
   needs.
 - **The door, bed, table and lantern have no recipe.** The creature can
-  move the ones it has. It cannot make more.
+  move the ones it has. It cannot make more. (Since 23 December 2026 it can: the
+  workbench makes a table, bed, door and lantern.)
 - **Steps snap in height in Go.** A sideways step onto a ladder cell at
   another height changes the height at once, like a step on the ground.
   Only climbing changes it gradually. The viewer draws a step on the

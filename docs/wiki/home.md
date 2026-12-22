@@ -20,7 +20,7 @@ Seven objects furnish it: a door, three windows, a bed, a table and a lantern.
 
 <figure><img src="../superpowers/evidence/2026-12-21-plan6/captures/animations/sleep-night.png" alt="The creature asleep on its back in the bed at night, with the lantern lit in the corner." loading="lazy" /><figcaption>Asleep at night, on the day replay.</figcaption></figure>
 
-There is no recipe yet for the door, bed, table or lantern. The creature can move the ones it has, but it cannot make more.
+The creature can also make more of them at a [workbench](/recipes#workbench): a [table](/recipes#table), a [bed](/recipes#bed) with cloth and reeds, a [door](/recipes#door) with iron hinges, a [window](/recipes#window) and a [lantern](/recipes#lantern) around a candle.
 
 ## Moving the furniture
 
