@@ -4,8 +4,8 @@ The observer renders a handcrafted voxel island, the creature and its home. Go o
 
 ```
 StreamTransport ──► StreamDriver ──► WorldStore ──────────► EntityRegistry ──► three.js scene
-(live, replay,       (StreamTracker:    (entities, env,         (variants, cutaway,
- World Lab)           apply / resync /    recent events)          lights, held items)
+(live, replay,       (StreamTracker:    (entities, env,         (variants, floating
+ World Lab)           apply / resync /    recent events)          parts, lights, held items)
                       backfill / stale)
                          ├──────────► BlockSync ──► BlockStore ──► ground, water, props, vegetation
                          └──────────► PoseInterpolator ──► CreatureController (clips, gaze, blink, droop)
@@ -35,17 +35,17 @@ Without `stream`, the page observes `wld_island` over the same-origin WebSocket 
 | `stream` | `lab` | Isolated Go experiment with the lab dev server |
 | `stream` | absent (live), `day`, `island-walk`, `revision-gap`, `epoch-change`, `dig-a-hole`, `build-a-wall`, `breach-the-lake` | Live runtime, synthetic day, or a contract fixture from `@symbios/contracts/fixtures`. `dig-a-hole` and `build-a-wall` replay four recorded block edits near the `home` bookmark. `breach-the-lake` replays plan 5's lake breach from Go: the dig, the new fall and two level drops (watch it at `view=breach`, `rate=10`) |
 | `seek` | seconds | Start the day stream mid-day (server snapshot at that time) |
-| `view` | `island`, `home`, `creature`, `cabin`, `lake`, `spine`, `cove`, `birch`, `map`, `pond`, `bank`, `garden`, `glade`, `stones`, `falls`, `spring`, `quarry`, `tower`, `cave`, `headland`, `wreck`, `breach` | Camera bookmark (keys `1`–`9` are the first nine) |
+| `view` | `island`, `home`, `creature`, `cottage`, `lake`, `spine`, `cove`, `birch`, `map`, `pond`, `bank`, `garden`, `glade`, `stones`, `falls`, `spring`, `quarry`, `tower`, `cave`, `headland`, `wreck`, `breach` | Camera bookmark (keys `1`–`9` are the first nine) |
 | `rate` | number | Replay speed |
 | `quality` | `high`, `balanced`, `low` | DPR cap and shadow map size |
 | `dpr` | number | Fixed pixel ratio (benchmarks) |
 | `hud=0`, `follow=1`, `cinematic=1` | | Hide the HUD, follow the creature, slow drift |
 
-Keys: `1`–`9` bookmarks, `Q`/`E` rotate 45°, `F` follow, `P` perspective/ortho, `C` cutaway, `Tab` cinematic, `H` HUD, `G` fullscreen, `WASD` pan. The mouse is look-only: left-drag pans, right-drag or Alt-drag orbits, the wheel zooms, and a click inspects an entity.
+Keys: `1`–`9` bookmarks, `Q`/`E` rotate 45°, `F` follow, `P` perspective/ortho, `Tab` cinematic, `H` HUD, `G` fullscreen, `WASD` pan. The mouse is look-only: left-drag pans, right-drag or Alt-drag orbits, the wheel zooms, and a click inspects an entity.
 
 On a touchscreen, drag with one finger to rotate the camera. Slide two fingers together to pan across the island. Spread them to zoom in or pinch them closer to zoom out. Tap an entity to inspect it.
 
-The cottage lantern warms the path as the sun goes down. In follow mode the roof opens when it shelters the sprout or blocks the sightline. Individual tree crowns fade when they cross the sightline, including the resource oak. Use `?stream=day&view=creature&seek=36` to follow the sprout out of the cottage, or `?stream=day&view=bank&seek=103` to watch its muzzle reach the pond and a single ripple spread from the contact.
+The cottage lantern warms the path as the sun goes down. The door swings open as the sprout comes through and closes behind it. A house hides the sprout while it is indoors: zoom all the way in from the door side, until the camera is in the room, or zoom in and look straight down. Individual tree crowns fade when they cross the sightline, including the resource oak. Use `?stream=day&view=creature&seek=36` to follow the sprout out of the cottage, or `?stream=day&view=bank&seek=103` to watch its muzzle reach the pond and a single ripple spread from the contact.
 
 Use **View** to jump to a bookmark and **Tools** to change the data source or camera settings. During replays the "drop connection" button simulates a socket drop. Pressing it again reconnects, skipping the messages the server sent during the outage.
 
@@ -62,6 +62,7 @@ mise exec -- pnpm --filter @symbios/web dev --config src/scene/dev/lab.vite.ts -
 
 Each new tab opens a paused Go run at tick zero. The viewer checks the selected experiment's initial block export and asset catalogue, then frames its default sampling site. Up to four sessions can coexist. [Open World Lab](http://127.0.0.1:5174/?stream=lab&quality=balanced).
 
+- `3` goes to the creature and follows it, and `F` stops and starts that. In a comparison, `1` and `2` switch runs.
 - Click or tap a block face or plant to inspect its supporting bed. **Other layer** cycles the supports beneath a bridge or roof. The highlighted square marks the probe. The inspector shows regional weather, soil moisture, heat, nutrients, light, committed water depth, surface film, shallow groundwater and any plant rooted there. Zone water and capacity refer to the whole connected soil zone. Uptake shows the amount granted and requested at the last soil step.
 - Moist soil darkens with its measured moisture. Contact follows the block wet bit. Crops lean and straighten with Go's condition. Rain appears only in the sampled weather region. A missing support displays its status and coordinates. The inspector withholds private readings while the scene catches up to a verified batch.
 - **Step** advances one simulation tick. **Play** advances at the selected speed. **Pause** allows the current request to finish. Type an absolute tick and press **Go** for a comparison. Go advances at most 3,000 ticks per request. Going backward replays the run, using an authenticated checkpoint when available.
@@ -87,7 +88,7 @@ For desktop and mobile Chrome checks use the [five-arm procedure](../../../../do
 | `blocks/sync.ts`, `blocks/plant-batch.ts` | Verify block downloads and summaries, replay missed edits and assemble complete plant batches |
 | `stream/driver.ts` | Wraps `StreamTracker`. Applies actions, requests resync and backfill, tracks connection phase (live, resyncing, stale, disconnected) |
 | `stream/world-store.ts` | Projection of snapshots and deltas (upserts, then poses, then removals), plus a ring of recent events |
-| `stream/interpolation.ts` | Sim-time playback 150 ms behind the newest sample. No extrapolation. Speed-capped catch-up (max(2.2 m/s, 2× server speed), snap beyond 10 m). Holds while frozen |
+| `stream/interpolation.ts` | Sim-time playback 150 ms behind the newest sample. No extrapolation. Speed-capped catch-up (max(2.2 m/s, 2× server speed), snap beyond 10 m). Over a step the walk goes first and the height takes what the cap leaves. Holds while frozen. `way` gives the points a creature walks to next |
 | `stream/lab.ts` | Browser pacing and verified block sync for a private lab run |
 | `stream/field-session.ts` | Validated lab startup and atomic pairing of the private sample, ordered events and snapshot |
 | `dev/vegetation-charts.ts` | Check recorded pages against the run digest and sample cursor, draw population history and seek to a sample |
@@ -98,9 +99,12 @@ For desktop and mobile Chrome checks use the [five-arm procedure](../../../../do
 | `voxel/` | Grid DSL, AO greedy mesher, deterministic quantized GLB writer, asset source types |
 | `pipeline/` | `build-assets.ts`: `assets/source/**/*.asset.ts` → GLB + `AssetManifest` (validated), and the island block world converted from the offline heightfield authoring (`island-authoring.ts`, `island-blocks.ts`). `--only world` or `--only id,id` rebuilds a part |
 | `render/island-scene.ts` | Renderer, lights (sun with full-strength shadows, hemisphere), fog, adaptive DPR, frame loop |
-| `render/terrain-lod.ts` | 32 m terrain chunks retain contact shading up close. Distant chunks simplify wall bands and worked ground. The coarse mesh casts the shadows |
-| `render/entities.ts` | Entity → visual registry: placement (construction anchors are authoritative), growth and fill variants, cutaway, light hints, held items, scatter hidden under footprints |
-| `render/creature.ts` | Clip from activity and visual speed (never from cosmetics), crossfades, gaze, blink, sprout droop by energy, fallbacks for missing clips |
+| `render/terrain-lod.ts` | 32 m terrain chunks retain contact shading up close. Distant chunks simplify wall bands and worked ground. The coarse mesh casts the shadows. A dark floor lies under the whole volume (`underground`), so a camera inside a wall sees no bright sky through the hollow ground |
+| `render/entities.ts` | Entity → visual registry: placement (construction anchors are authoritative), growth and fill variants, floating parts on their water body's level, light hints, held items, scatter hidden under footprints |
+| `render/creature.ts` | Clip from activity, visual speed and perch (never from cosmetics), crossfades, the ease onto a perch and back, `climb` timed by height, one stretch after a sleep, gaze, blink, sprout droop by energy, fallbacks for missing clips |
+| `render/feet.ts` | How high a walking creature is drawn. The server changes its height at once at a block's edge. The body rises over the last quarter metre before a step up and comes down past the edge of a step down, by the distance it walks, so any replay speed looks the same. Stairs are one even slope. Ladders, perches and deep water bypass it |
+| `render/door.ts` | The leaf of a door. It opens for a creature whose way leads through the doorway or that stands in it, and closes when the body is clear. It folds back against the wall on the side away from the creature, or on the other one where a block or object leaves more room. A seek or a woken tab puts it in place at once, and a paused lab holds it |
+| `render/perch.ts` | Where the creature's model is drawn off its own position: in the bed it sleeps in (the activity's target, or the bed beside it), on the stool or bed edge it rests on, against a ladder's rungs. The entity stays on the server's position |
 | `render/camera.ts` | Elevated perspective three-quarter view by default, an ortho map bookmark, follow, cinematic drift. Everything eases |
 | `render/materials.ts` | The one voxel material: vertex colours, flat shading, wind sway and emissive from `_fx`, moonlit night grade |
 | `render/water.ts` | Flat water per 32 m region and body from verified water bodies at `levelMm / 1000`, in each liquid's look (`render/liquid-looks.ts`). A level that moves within its layer moves its meshes in place; a cell change rebuilds only its region. A sea horizon, sky dome |
@@ -118,8 +122,8 @@ For desktop and mobile Chrome checks use the [five-arm procedure](../../../../do
 
 ## Rules this code keeps
 
-- **No simulation in the renderer.** A held pose plays idle, never a walk. Gaze, blink, droop and sway are cosmetic. A visual never completes an action. The renderer's only randomness is blink timing.
-- **Construction anchors win.** Grid-placed entities are positioned from `construction.anchor`, `footprint` and `rotation`. When `transform` disagrees, the registry warns once. The island cabin's block anchor (232, 18, 272) places its centre at (−10, 1, 10.5) metres.
+- **No simulation in the renderer.** A held pose plays idle, never a walk. Gaze, blink, droop, sway, a door's leaf and the slope over a step are cosmetic. A visual never completes an action. The renderer's only randomness is blink timing.
+- **Construction anchors win.** Grid-placed entities are positioned from `construction.anchor`, `footprint` and `rotation`. When `transform` disagrees, the registry warns once. The cottage bed's block anchor (237, 30, 278), a 2 × 3 footprint at a half turn, places its centre at (−9, 7, 11.75) metres.
 - **Determinism where it matters.** Assets, terrain and scatter are pure functions of their sources and seeds, and `assets:check` fails on drift.
 - **Missing art is visible.** The asset library supplies a translucent magenta box for missing models. The vegetation layer rejects a missing plant template because it needs the authored stage geometry.
 
@@ -148,7 +152,7 @@ The look pass (December 2026, `assets/captures/look-pass/`) calmed the ground an
 | `node src/scene/tools/terrain-map.ts [--step 4]` | ASCII map of the block export's exterior tops, materials and water |
 | `pnpm --filter @symbios/web exec node src/scene/tools/soak.ts http://127.0.0.1:5173/` | A 30-minute Chrome run at 1920 × 1080 on high quality. Prints a JSON record each minute with frame times, heap, GPU object counts, warnings and stream progress. |
 
-The stability run keeps one page and one stream driver open. It plays the ten-minute fixture at one-third speed and cycles through the island, creature, cabin, spine and map views once every five minutes. It samples retained JavaScript heap after a diagnostic garbage collection at startup and every ten minutes. The frame interval and CPU percentiles cover the most recent 1,800 frames. Frame and stall counts cover the full run.
+The stability run keeps one page and one stream driver open. It plays the ten-minute fixture at one-third speed and cycles through the island, creature, cottage, spine and map views once every five minutes. It samples retained JavaScript heap after a diagnostic garbage collection at startup and every ten minutes. The frame interval and CPU percentiles cover the most recent 1,800 frames. Frame and stall counts cover the full run.
 
 ### M2 Pro desktop check, 7 December 2026
 
@@ -170,7 +174,7 @@ Measured on 8 December 2026 on the dev Mac, M2, best of three runs, after the wa
 
 ## Shadow refresh measurement
 
-The current directional shadow map refreshes frequently around the animated sprout and less often at island scale. Camera moves, light changes, caster changes, cutaways and resyncs can trigger an earlier update. The ordinary forest uses its opaque material until a canopy actually needs to fade.
+The current directional shadow map refreshes frequently around the animated sprout and less often at island scale. Camera moves, light changes, caster changes and resyncs can trigger an earlier update. The ordinary forest uses its opaque material until a canopy actually needs to fade.
 
 Two alternating comparisons used the island bookmark at `seek=118&rate=0&quality=high&dpr=2` in Chrome on an Apple M2 Pro. Each run used a 1280 × 800 viewport, 100 warm-up frames, then 180 measured frames. Shadow passes count render calls with the shadow map enabled for refresh.
 

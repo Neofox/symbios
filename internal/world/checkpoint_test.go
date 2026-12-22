@@ -134,7 +134,7 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 	}
 	wantJSON := []map[string]any{
 		{"name": "liquids", "version": 10.0, "cadence": 5.0, "phase": 0.0},
-		{"name": "actions", "version": 8.0, "cadence": 1.0, "phase": 0.0},
+		{"name": "actions", "version": 9.0, "cadence": 1.0, "phase": 0.0},
 	}
 	if !reflect.DeepEqual(schedule, wantJSON) {
 		t.Fatalf("saved schedule %v, want %v", schedule, wantJSON)
@@ -143,7 +143,7 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := r.schedule, []ScheduleEntry{{"liquids", 10, 5, 0}, {"actions", 8, 1, 0}}; !reflect.DeepEqual(got, want) {
+	if got, want := r.schedule, []ScheduleEntry{{"liquids", 10, 5, 0}, {"actions", 9, 1, 0}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("restored schedule %v, want %v", got, want)
 	}
 	if r.DurableCursor() != 42 {
@@ -307,7 +307,7 @@ func TestKernelRefusesAChangedSchedule(t *testing.T) {
 					t.Errorf("error %q does not name %s", err, w)
 				}
 			}
-			if want := []ScheduleEntry{{"liquids", 10, 5, 0}, {"actions", 8, 1, 0}}; !reflect.DeepEqual(r.schedule, want) {
+			if want := []ScheduleEntry{{"liquids", 10, 5, 0}, {"actions", 9, 1, 0}}; !reflect.DeepEqual(r.schedule, want) {
 				t.Errorf("a refused kernel rewrote the schedule: %v", r.schedule)
 			}
 		})
@@ -522,13 +522,13 @@ func TestCheckpoint19Island(t *testing.T) {
 		tick contracts.Tick
 		hash string
 	}{
-		{0, "16bc9b3d77bd8aa4dece106f7d91a901e2c48d48ed538f57118348ea6d36b460"},
-		{3001, "f311483a0f50b05a8ea5d5864b39ace9bfbb2f3f99af9d58b42908f45d7e3e3f"},
-		{12000, "9c619da45fcc219dd5add3fd9056903c825f6cdc2315c2869a5c74ce13f6b719"},
+		{0, "4c3645ac58b88e36c6cbdd37fde5e57ed1c544e687a40e5aca60c19720c85b94"},
+		{3001, "a0b755433b15fba133207ec525af5410036e371bc622c6b6dafc0864b47abbe3"},
+		{12000, "9c88dba514a13aa44167ea11b4378e6be107162aad23c1e82d7bfff42b17ed90"},
 		// The largest checkpoint of the first simulated day under format 16,
 		// on the island before W2.2. The W2.2 island's checkpoint keeps
 		// growing through the day.
-		{51000, "4233f1817e4482c51e8864ea1c64bcd62ea8078d751b9f9fe6ff597024cf2ffa"},
+		{51000, "971fd61dd1b690943c29e59ee3752e75c9e49b7be35a99f3f2af29e30dc3f985"},
 	} {
 		for s.Tick < tc.tick {
 			out, err := k.Step(s)

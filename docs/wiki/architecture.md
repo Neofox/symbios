@@ -18,6 +18,8 @@ The runtime loads the installed world and bundle, then advances the [scheduled k
 
 Each connection starts with one `hello` before any world data, then a snapshot, then events in order. The 3D viewer downloads the block world and checks it against the snapshot’s fingerprint, which covers chunks, water, mutable props and visible plants. If the handshake or the snapshot stalls, it reconnects. A late snapshot from the same epoch cannot roll the view back. When a growth step changes many plants, the viewer publishes them together once the batch is complete.
 
+Some of the picture is the viewer’s own. It lays the creature on its bed, sits it on a stool or holds it against a ladder, while the server’s position stays beside the bed or in the ladder’s cell. It picks each movement from the state it receives. None of this goes back to Go.
+
 A [kiln](/recipes) changing from firing to ready produces a durable station event and a full entity update. Placed stations sit outside the block fingerprint. After a reconnect the viewer reads the current job from the new snapshot.
 
 A creature gets a much smaller [observation](/actions): what it can see from where it stands, its own region’s weather and visible condition bands. Exact soil and plant readings stay inside World Lab.
@@ -32,7 +34,7 @@ The [private lab](/lab#compare-two-recordings) can replay two worlds at the same
 
 ## What survives a restart
 
-The island uses [checkpoint 19](/source/docs/adr/0023-island-redesign.md.txt), protocol 9.3.0 and block format 3. Weather runs law 2, rain law 3, soil law 6, liquids law 10 and vegetation law 5. Each tick ends with resources law 1, workshop law 1 and actions law 8. Checkpoint 19 keeps snow, ice and each plant’s dormancy, as checkpoint 18 did, and adds the baseflow and transpiration totals and each plant’s transpiration carry. Start a fresh store after a change to the format, protocol, bundle or system schedule. Earlier saves and intermediate builds need their original runtime and data.
+The island uses [checkpoint 19](/source/docs/adr/0023-island-redesign.md.txt), protocol 9.4.0 and block format 3. Weather runs law 2, rain law 3, soil law 6, liquids law 10 and vegetation law 5. Each tick ends with resources law 1, workshop law 1 and actions law 9. Navigation rules are version 3, which adds [ladders](/source/docs/adr/0025-buildings-ladders-pick-up.md.txt). Checkpoint 19 keeps snow, ice and each plant’s dormancy, as checkpoint 18 did, and adds the baseflow and transpiration totals and each plant’s transpiration carry. Start a fresh store after a change to the format, protocol, bundle or system schedule. Earlier saves and intermediate builds need their original runtime and data.
 
 The 17 checkpoint sections include the station’s batch, its load ID and its due tick. Go rebuilds the list of deadlines after a restart. A ready batch stays put. No processing time passes while the runtime is stopped.
 

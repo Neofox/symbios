@@ -4,8 +4,8 @@ import { AssetLibrary, type AssetPiece, type AssetTemplate } from "./assets.ts";
 import { approachCoverage, canopyMaterial, type FollowSightline, isCanopy, isCrownDetail, OCCLUDING_COVERAGE } from "./follow-occlusion.ts";
 
 /**
- * Static props of the block world (BlockWorld.props: forests, boulders, cabin
- * dressing), placed at their exported position, Y and quarter turn. Thousands of them
+ * Static props of the block world (BlockWorld.props: forests, small boulders,
+ * garden dressing), placed at their exported position, Y and quarter turn. Thousands of them
  * on the 256 m island, so each asset is drawn as instanced meshes per level of
  * detail, refilled when the camera moves:
  *

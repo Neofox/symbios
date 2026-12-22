@@ -1,13 +1,15 @@
 import { readFile } from "node:fs/promises";
 import { parse, type Entity } from "@symbios/contracts";
 import { EntityFixtures, WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
-import { PointLight, Raycaster, Vector3 } from "three";
+import { Box3, PointLight, Raycaster, Vector3 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
+import { body, DEFAULT_ORIGIN, DEFAULT_SIZE, fixture, floor, rulesFor } from "../blocks/test-fixture.ts";
 import { PoseInterpolator } from "../stream/interpolation.ts";
 import { WorldStore } from "../stream/world-store.ts";
 import { AssetLibrary } from "./assets.ts";
 import { EntityRegistry, stationVariant } from "./entities.ts";
+import { objectStance } from "./perch.ts";
 
 const world = parse("WorldManifest", islandManifest);
 const placed = EntityFixtures["ready-kiln"]!;
@@ -46,7 +48,7 @@ describe("authoritative workshop models", () => {
   it("uses only the job, never the deadline, to select a variant", () => {
     expect(stationVariant(placed)).toBe("ready");
     expect(stationVariant({ ...placed, job: { ...placed.job!, state: "running" } })).toBe("working");
-    expect(stationVariant(EntityFixtures["cabin-rotated"]!)).toBe("idle");
+    expect(stationVariant(EntityFixtures.bed!)).toBe("idle");
   });
 
   it.each(["station.kiln", "station.still"])("loads %s after readiness and switches back on collection and reload", async assetId => {
@@ -124,6 +126,121 @@ describe("authoritative workshop models", () => {
     interp.visuals.set(actor.id, { ...pose, activity: undefined });
     for (let i = 0; i < 30; i++) draw(actor);
     expect(registry.creature(actor.id)!.root.rotation.y).toBeCloseTo(0, 2);
+  });
+
+  it.each([0, 1, 2, 3] as const)("draws a sleeper in the bed turned %i quarters and leaves its entity where the server has it", async (rotation) => {
+    const { lib, registry, draw, interp } = await viewer();
+    const bed: Entity = structuredClone(EntityFixtures.bed!);
+    bed.construction!.rotation = rotation;
+    const at = objectStance(bed.construction!, registry.volume);
+    bed.transform = { position: { x: at.x, y: at.y, z: at.z }, yaw: at.yaw };
+    const actor = structuredClone(EntityFixtures["creature-with-inventory"]!);
+    actor.creature!.asleep = true;
+    const beside = { x: at.x - 0.75 * Math.cos(at.yaw), y: at.y, z: at.z + 0.75 * Math.sin(at.yaw) };
+    const pose = { ...beside, yaw: 0.4, speed: 0, visualSpeed: 0, catchingUp: false, heldItem: undefined, activity: undefined };
+    interp.visuals.set(actor.id, { ...pose, activity: { commandId: "cmd_sleep001", startedTick: 1, kind: "sleep", phase: "perform", progress: 0.1, targetEntityId: bed.id } });
+    draw(bed);
+    draw(actor);
+    await Promise.all([lib.get(actor.assetId), lib.get(bed.assetId)]);
+    const root = draw(actor);
+    const drawn = () => {
+      registry.group.updateMatrixWorld(true);
+      return { body: root.getObjectByName("body")!.getWorldPosition(new Vector3()), head: root.getObjectByName("sprout")!.getWorldPosition(new Vector3()) };
+    };
+    // Seen asleep the first time: in bed at once, its crown toward the headboard (the bed's −Z side).
+    expect(registry.creature(actor.id)!.current).toBe("sleep");
+    const { body, head } = drawn();
+    expect(body.y).toBeGreaterThan(at.y + 0.4);
+    const toHead = new Vector3(-Math.sin(at.yaw), 0, -Math.cos(at.yaw));
+    expect(head.clone().sub(body).normalize().dot(toHead)).toBeGreaterThan(0.8);
+    expect(Math.hypot(body.x - at.x, body.z - at.z)).toBeLessThan(0.8);
+    expect(root.position.toArray()).toEqual([beside.x, beside.y, beside.z]);
+    expect(root.rotation.y).toBe(0.4);
+    // Awake: back on its feet at the server's position.
+    actor.creature!.asleep = false;
+    interp.visuals.set(actor.id, pose);
+    for (let i = 0; i < 90; i++) draw(actor);
+    const up = registry.creature(actor.id)!.root;
+    expect(up.position.length()).toBeLessThan(1e-6);
+    expect(up.rotation.y).toBeCloseTo(0, 6);
+  });
+
+  it("keeps a climber at its own height on the rungs, not on the floor under them", async () => {
+    const { lib, registry, draw, interp } = await viewer();
+    const { ground } = fixture((set) => floor(set), []);
+    registry.ground = ground;
+    registry.volume = ground.store.volume;
+    const { origin, blockMeters } = registry.volume;
+    const ladder: Entity = { ...structuredClone(EntityFixtures.bed!), id: "ent_000060", assetId: "furniture.ladder", placedItemType: "furniture.ladder", affordances: ["inspect"],
+      construction: { anchor: { x: 6, y: 4, z: 6 }, footprint: { width: 1, depth: 1 }, rotation: 1, state: "complete", progress: 1 } };
+    const at = objectStance(ladder.construction!, registry.volume);
+    ladder.transform = { position: { x: at.x, y: at.y, z: at.z }, yaw: at.yaw };
+    expect(ground.supportBelow(at.x, at.y + blockMeters, at.z)!.topY).toBe(origin.y + 4 * blockMeters);
+    const actor = structuredClone(EntityFixtures["creature-with-inventory"]!);
+    const pose = { x: at.x, y: at.y + 0.3, z: at.z, yaw: 0, speed: 0, visualSpeed: 0, catchingUp: false, heldItem: undefined, activity: undefined };
+    interp.visuals.set(actor.id, pose);
+    draw(ladder);
+    draw(actor);
+    await lib.get(actor.assetId);
+    const root = draw(actor);
+    expect(root.position.y).toBe(pose.y);
+    // Between two steps.
+    expect(registry.creature(actor.id)!.current).toBe("climb");
+    // Stepping off, it comes down with the step instead of dropping to the floor at the cell's edge.
+    for (const y of [at.y + 0.22, at.y + 0.1, at.y]) {
+      interp.visuals.set(actor.id, { ...pose, x: at.x + 0.75 * blockMeters, y });
+      expect(draw(actor).position.y).toBe(y);
+    }
+    // Down, the floor holds it as anywhere else: no more floating beside a ladder.
+    interp.visuals.set(actor.id, { ...pose, x: at.x + 0.75 * blockMeters });
+    expect(draw(actor).position.y).toBe(at.y);
+    interp.visuals.set(actor.id, pose);
+    draw(actor);
+    // Off the rungs again, the floor holds it.
+    interp.visuals.set(actor.id, { ...pose, x: at.x + 1 });
+    expect(draw(actor).position.y).toBe(at.y);
+  });
+
+  it("walks a creature up a step and down again on a slope, with its position left alone", async () => {
+    const { registry, draw, interp } = await viewer();
+    // The floor at y = 0 and one block more from x = 1 to 3.
+    const { ground } = fixture((set) => {
+      floor(set);
+      for (let x = 10; x < 14; x++) for (let z = 0; z < 32; z++) set(x, 4, z, "stone");
+    }, []);
+    registry.ground = ground;
+    registry.volume = ground.store.volume;
+    const actor = structuredClone(EntityFixtures["creature-with-inventory"]!);
+    const activity = { commandId: "cmd_walk0001", kind: "move_to", phase: "approach", progress: 0, startedTick: 1 } as const;
+    actor.activity = activity;
+    const heights = new Map<number, number>();
+    const walk = (x: number) => {
+      const y = x >= 1 && x < 3 ? 0.5 : 0;
+      const pose = { x, y, z: 0.25, yaw: Math.PI / 2, speed: 1.2, visualSpeed: 1.2, catchingUp: false, heldItem: undefined, activity };
+      actor.transform = { position: { x, y, z: 0.25 }, yaw: Math.PI / 2 };
+      interp.onSnapshot(parse("WorldSnapshot", { ...WorldSnapshotFixtures["island-midmorning"], entities: [actor] }), 0);
+      interp.visuals.set(actor.id, pose);
+      const root = draw(actor);
+      heights.set(Math.round(x * 100), root.position.y);
+      // Its place on the ground, which the server set, is where it is drawn, and its own state is untouched.
+      expect([root.position.x, root.position.z]).toEqual([x, 0.25]);
+      expect(interp.visuals.get(actor.id)).toEqual(pose);
+      return root;
+    };
+    let last = 0, most = 0;
+    for (let i = 0; i <= 200; i++) {
+      const { y } = walk(i * 0.02).position;
+      most = Math.max(most, Math.abs(y - last));
+      last = y;
+    }
+    // Never the half metre in one frame: at most its slope, 1.6, times the 2 cm it walked.
+    expect(most).toBeLessThan(0.033);
+    expect([heights.get(70), heights.get(120), heights.get(298), heights.get(340)]).toEqual([0, 0.5, 0.5, 0]);
+    expect(heights.get(100)).toBeGreaterThan(0.35);
+    // After a seek it stands where it is.
+    walk(2.98);
+    registry.settle();
+    expect(walk(3.1).position.y).toBe(0);
   });
 
   it("keeps the displayed dig and its tool together even if the creature loads during the next dig", async () => {
@@ -206,5 +323,230 @@ describe("authoritative workshop models", () => {
     delete actor.creature!.heldItem;
     draw(actor);
     expect(hand.children).toHaveLength(0);
+  });
+});
+
+describe("a door", () => {
+  const activity = { commandId: "cmd_walk0001", kind: "move_to", phase: "approach", progress: 0, startedTick: 1 } as const;
+
+  /** A door turned `rotation` quarters on a floor at y = 0, and a creature drawn at a point of the door's own frame. */
+  async function doorway(rotation: 0 | 1 | 2 | 3, state: "complete" | "building" = "complete") {
+    const v = await viewer();
+    const { ground } = fixture((set) => floor(set), []);
+    v.registry.ground = ground;
+    v.registry.volume = ground.store.volume;
+    const door: Entity = { ...structuredClone(EntityFixtures.bed!), id: "ent_000032", assetId: "furniture.door", placedItemType: "furniture.door", affordances: ["inspect"],
+      construction: { anchor: { x: 14, y: 4, z: 14 }, footprint: { width: 2, depth: 1 }, rotation, state, progress: 1 } };
+    const at = objectStance(door.construction!, v.registry.volume);
+    door.transform = { position: { x: at.x, y: at.y, z: at.z }, yaw: at.yaw };
+    const actor = structuredClone(EntityFixtures["creature-with-inventory"]!);
+    /** `dz` is the way it walks through the doorway, 0 to stand. */
+    const place = (x: number, z: number, dz: number, to?: { id: string; z: number }) => {
+      const yaw = at.yaw + (dz < 0 ? Math.PI : 0);
+      const world = (z: number) => ({ x: at.x + x * Math.cos(at.yaw) + z * Math.sin(at.yaw), y: at.y, z: at.z - x * Math.sin(at.yaw) + z * Math.cos(at.yaw) });
+      const position = world(z);
+      actor.transform = { position, yaw };
+      const { activity: _, ...still } = actor;
+      const e: Entity = dz === 0 ? still : { ...still, activity: { ...activity, ...(to ? { targetEntityId: to.id } : {}) } };
+      const { construction: _c, ...loose } = door;
+      const target: Entity[] = to ? [{ ...loose, id: to.id, assetId: "furniture.stool", transform: { position: world(to.z), yaw: 0 } }] : [];
+      v.interp.onSnapshot({ ...WorldSnapshotFixtures["island-midmorning"]!, simMillis: 0, entities: [door, e, ...target] }, 0);
+      v.interp.visuals.set(actor.id, { ...position, yaw, speed: 0, visualSpeed: dz === 0 ? 0 : 1.2, catchingUp: false, heldItem: undefined, activity: e.activity });
+      v.store.entities.set(actor.id, e);
+      v.store.entities.set(door.id, door);
+    };
+    place(0.25, 8, 0);
+    const frame = (dt = 1 / 60, lab?: { playing: boolean; played: number }) => v.registry.sync(v.store, v.interp, dt, 0, lab);
+    frame();
+    await Promise.all([v.lib.get(door.assetId), v.lib.get(actor.assetId)]);
+    const root = v.registry.object(door.id)!;
+    const node = root.getObjectByName("leaf")!;
+    frame();
+    /** The middle of the leaf in the door's own frame. */
+    const middle = () => {
+      root.updateWorldMatrix(true, true);
+      const p = root.worldToLocal(new Box3().setFromObject(node).getCenter(new Vector3()));
+      return { x: p.x, z: p.z };
+    };
+    return { ...v, door, root, node, place, frame, middle, at };
+  }
+
+  it.each([0, 1, 2, 3] as const)("swings its leaf back against the wall for a creature and leaves its frame and its place alone, turned %i quarters", async (rotation) => {
+    const { registry, door, root, node, place, frame, middle, at } = await doorway(rotation);
+    const frameNode = root.getObjectByName("frame")!;
+    const authored = { leaf: node.position.toArray(), frame: frameNode.matrix.toArray() };
+    expect(middle().x).toBeCloseTo(0, 6);
+    for (const dz of [-1, 1]) {
+      const revision = registry.shadowRevision;
+      for (let i = 0; i < 40; i++) {
+        place(0.25, -dz * (1 - i * 0.02), dz);
+        frame();
+      }
+      // On the far side of the wall, on its hinge's side of the doorway.
+      expect(middle().z * dz).toBeGreaterThan(0.3);
+      expect(middle().x).toBeLessThan(-0.6);
+      expect(registry.shadowRevision).toBeGreaterThan(revision);
+      expect(root.position.toArray()).toEqual([at.x, at.y, at.z]);
+      expect(root.rotation.y).toBe(at.yaw);
+      expect(frameNode.matrix.toArray()).toEqual(authored.frame);
+      // Picked where it is drawn.
+      const p = root.localToWorld(new Vector3(middle().x, 1, middle().z));
+      expect(registry.pick(new Raycaster(p.clone().setY(9), new Vector3(0, -1, 0)))).toBe(door.id);
+      place(0.25, dz * 6, dz);
+      for (let i = 0; i < 90; i++) frame();
+      expect(node.position.toArray()).toEqual(authored.leaf);
+      expect(Math.abs(node.rotation.y)).toBe(0);
+      const still = registry.shadowRevision;
+      for (let i = 0; i < 5; i++) frame();
+      expect(registry.shadowRevision).toBe(still);
+    }
+  });
+
+  it("stays as authored until it is built", async () => {
+    const { node, place, frame } = await doorway(0, "building");
+    const authored = node.position.toArray();
+    place(0.25, 0, 1);
+    for (let i = 0; i < 60; i++) frame();
+    expect(node.position.toArray()).toEqual(authored);
+    expect(node.rotation.y).toBe(0);
+  });
+
+  it("stays shut for a creature on its way to an object just short of it, and opens for one behind it", async () => {
+    const { place, frame, node } = await doorway(1);
+    const walk = (z: number) => {
+      place(0.25, -4, 0);
+      for (let i = 0; i < 120; i++) frame();
+      let most = 0;
+      for (let i = 0; i < 40; i++) {
+        place(0.25, -1.5 + i * 0.02, 1, { id: "ent_000050", z });
+        frame();
+        most = Math.max(most, Math.abs(node.rotation.y));
+      }
+      return most;
+    };
+    expect(walk(-0.4)).toBe(0);
+    expect(walk(2)).toBeGreaterThan(1);
+  });
+
+  it("goes to the other side of a wall or an object in its way", async () => {
+    const { registry, door, store, place, frame, middle } = await doorway(0);
+    const chest: Entity = { ...structuredClone(door), id: "ent_000040", assetId: "furniture.table", placedItemType: "furniture.table",
+      construction: { ...door.construction!, anchor: { x: 12, y: 4, z: 15 }, footprint: { width: 2, depth: 2 } } };
+    const pass = () => {
+      registry.settle();
+      place(0.25, -5, 0);
+      frame(2);
+      for (let i = 0; i < 60; i++) {
+        place(0.25, Math.min(0, -2.2 + i * 0.04), 1);
+        frame();
+      }
+      return middle().z;
+    };
+    expect(pass()).toBeGreaterThan(0.3);
+    store.entities.set(chest.id, chest);
+    frame();
+    expect(pass()).toBeLessThan(-0.3);
+    store.entities.delete(chest.id);
+    registry.ground = fixture((set) => {
+      floor(set);
+      for (let y = 4; y < 9; y++) set(13, y, 15, "stone");
+    }, []).ground;
+    expect(pass()).toBeLessThan(-0.3);
+  });
+
+  it("is open or shut at once after a seek, still while the lab is paused, and swings through a fast replay", async () => {
+    const { registry, place, frame, node, middle } = await doorway(2);
+    const wait = () => { for (let i = 0; i < 90; i++) frame(); };
+    wait();
+    registry.settle();
+    place(0.25, 0.5, -1);
+    frame();
+    expect(middle().z).toBeLessThan(-0.3);
+    const open = node.rotation.y;
+    // Paused, nothing moves it, but its own steps do.
+    place(0.25, 6, 0);
+    for (let i = 0; i < 90; i++) frame(1 / 60, { playing: false, played: 0 });
+    expect(node.rotation.y).toBe(open);
+    for (let i = 0; i < 5; i++) frame(1 / 60, { playing: false, played: 0.1 });
+    expect(Math.abs(node.rotation.y)).toBeLessThan(Math.abs(open));
+    expect(node.rotation.y).not.toBe(0);
+    wait();
+    expect(Math.abs(node.rotation.y)).toBe(0);
+    // Every batch of a lab that plays fast is a seek: it swings, once.
+    const fast = () => frame(1 / 60, { playing: true, played: 1 / 60 });
+    registry.settle();
+    place(0.25, 6, 0);
+    fast();
+    registry.settle();
+    place(0.25, 0, -1);
+    fast();
+    const first = Math.abs(node.rotation.y);
+    expect(first).toBeGreaterThan(0);
+    expect(first).toBeLessThan(0.1);
+    registry.settle();
+    place(0.25, 6, 0);
+    fast();
+    expect(Math.abs(node.rotation.y)).toBeGreaterThan(first);
+    // Where the lab stops, it is shut at once.
+    frame(1 / 60, { playing: false, played: 0 });
+    expect(Math.abs(node.rotation.y)).toBe(0);
+  });
+
+  it("is in the right state at once each time, for a tab that wakes and then gets its snapshot, or two quick seeks", async () => {
+    const { registry, place, frame, node } = await doorway(2);
+    const turn = () => Math.abs(node.rotation.y);
+    for (let i = 0; i < 90; i++) frame();
+    // Awake, it draws what it had. The snapshot of where the creature is now comes some frames later.
+    registry.settle();
+    place(0.25, 6, 0);
+    frame(0.25);
+    expect(turn()).toBe(0);
+    for (let i = 0; i < 6; i++) frame();
+    registry.settle();
+    place(0.25, 0, -1);
+    frame();
+    const open = turn();
+    expect(open).toBeGreaterThan(3);
+    frame();
+    expect(turn()).toBe(open);
+    registry.settle();
+    place(0.25, 6, 0);
+    frame();
+    expect(turn()).toBe(0);
+  });
+});
+
+describe("floating parts", () => {
+  /** A 2 × 2 pool, wb_pond, filled from the stone floor (layer 4) up to `levelMm`. */
+  function pond(levelMm: number) {
+    const { origin, blockMeters } = rulesFor(DEFAULT_SIZE, DEFAULT_ORIGIN).volume;
+    const top = Math.floor((levelMm / 1000 - origin.y) / blockMeters);
+    return fixture((set) => {
+      floor(set);
+      for (let y = 4; y <= top; y++) for (const [x, z] of [[4, 4], [5, 4], [4, 5], [5, 5]] as const) set(x, y, z, "water");
+    }, [body("wb_pond", { x: 4, y: 4, z: 4 }, levelMm)]).ground;
+  }
+
+  it("lily pads follow the pond level", async () => {
+    const { lib, registry, draw } = await viewer();
+    const entity = WorldSnapshotFixtures["island-midmorning"]!.entities.find((e) => e.assetId === "water.pond.small")!;
+    expect(entity.waterBodyId).toBe("wb_pond");
+    draw(entity);
+    await lib.get(entity.assetId);
+    const root = draw(entity);
+    const pads = root.getObjectByName("lily_pads")!;
+    const base = () => {
+      root.updateWorldMatrix(true, true);
+      return new Box3().setFromObject(pads).min.y;
+    };
+    // Without a verified ground the pads keep their authored height, 0.125 m under the pivot.
+    expect(base()).toBeCloseTo(entity.transform.position.y - 0.125, 6);
+    for (const levelMm of [2625, 2255]) {
+      registry.ground = pond(levelMm);
+      draw(entity);
+      expect(Math.abs(base() - levelMm / 1000), `${levelMm} mm`).toBeLessThan(0.001);
+      // The reeds and bank stones stay where they were authored.
+      expect(root.getObjectByName("bank_stones")!.position.y).toBe(0);
+    }
   });
 });

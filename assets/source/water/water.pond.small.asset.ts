@@ -65,7 +65,7 @@ function build(ctx: BuildContext): BuildResult {
   return {
     parts: [
       reeds.part("reeds", { sway: { fromY: 9, ramp: 20 } }),
-      pads.part("lily_pads"),
+      pads.part("lily_pads", { hints: { float: true } }),
       stones.part("bank_stones", { at: [32, 0, 0] }),
     ],
   };
@@ -73,7 +73,7 @@ function build(ctx: BuildContext): BuildResult {
 
 export default {
   assetId: "water.pond.small",
-  version: 2,
+  version: 3,
   category: "water",
   footprint: { width: 10, depth: 8 },
   blocksNavigation: false,

@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import {
   WET_BYTES,
@@ -14,13 +15,16 @@ import {
   type WaterBody,
 } from "@symbios/contracts";
 import vectors from "../../../../../tests/contracts/testdata/block-vectors.json" with { type: "json" };
-import { PerspectiveCamera } from "three";
+import { Box3, PerspectiveCamera, Raycaster, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import fieldManifest from "../../../../../worlds/fieldlab/manifest.json" with { type: "json" };
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
+import studyRamps from "../../../../../assets/source/blocks/study-ramps.json" with { type: "json" };
 import { AO_CURVE, BAND_LAYERS, BLOCK_LOOKS, LIP_VOXELS, VOXELS_PER_BLOCK } from "../../../../../assets/source/blocks/looks.ts";
+import { COTTAGE_MATERIALS, cottage } from "../../../../../assets/source/terrain/templates/cottage.ts";
+import { ruinedArch, ruinWall, stoneAltar, watchtower } from "../../../../../assets/source/terrain/templates/ruins.ts";
 import { voxelMaterial } from "../render/materials.ts";
-import { BlockTerrain, SHADOW_LAYER } from "../render/terrain-lod.ts";
+import { BlockTerrain, SHADOW_LAYER, underground } from "../render/terrain-lod.ts";
 import { islandPalette } from "../voxel/palette.ts";
 import {
   BlockRegions,
@@ -294,6 +298,45 @@ const lum = (hex: string): number => {
 };
 const hexOf = (tone: string): string => (tone.startsWith("#") ? tone : islandPalette.get(islandPalette.index(tone)).hex);
 
+/** `${face}|${x},${y},${z}` as [face, x, y, z]. */
+const parseKey = (key: string): [number, number, number, number] => {
+  const [face, at] = key.split("|") as [string, string];
+  const [x, y, z] = at.split(",").map(Number) as [number, number, number];
+  return [Number(face), x, y, z];
+};
+const mod = (a: number, n: number): number => ((a % n) + n) % n;
+
+/** The study's ramp tones by palette name, study_<ramp>_<n> = ramps.<ramp>[n - 1], lower-case hex. */
+const STUDY = new Map(Object.entries(studyRamps.ramps).flatMap(([ramp, hexes]) => hexes.map((hex, i) => [`study_${ramp}_${i + 1}`, hex.toLowerCase()] as const)));
+
+/** The building materials of the island's templates, the cottage and the ruins (the rocks are ground stone). */
+const TEMPLATE_BUILDING: readonly string[] = (() => {
+  const out = new Set<string>();
+  const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
+  for (const t of [cottage(), ...seeds.flatMap((s) => [ruinWall(s), watchtower(s), ruinedArch(s), stoneAltar(s)])])
+    for (const c of t.cells) if (CATEGORY[mat(c.material)] === "building") out.add(c.material);
+  return [...out].sort();
+})();
+const ROOF = COTTAGE_MATERIALS.roof;
+
+/** Whether material `m` has a brush. */
+const brushed = (m: number): boolean => BLOCK_LOOKS[SLUGS[m]!]?.brush !== undefined;
+/** The tone id of a tone name in LOOKS, -1 when it was never compiled. */
+const toneId = (name: string): number => LOOKS.tones.indexOf(name);
+/** A brushed material's edge tone ids. */
+const edgeIds = (m: number): number[] => Object.values(BLOCK_LOOKS[SLUGS[m]!]!.edges ?? {}).map(toneId);
+/** A brushed material's brush tone ids. */
+const brushIds = (m: number): number[] => BLOCK_LOOKS[SLUGS[m]!]!.brush!.tones.map(toneId);
+/** What `slug`'s brush paints on face `f` of world block (x, y, z): rows[y mod h][u mod w], u = z on ±X faces and x on the others. */
+function brushAt(slug: string, f: number, x: number, y: number, z: number): number {
+  const { tones, rows } = BLOCK_LOOKS[slug]!.brush!;
+  const u = FACE_AXIS[f] === 0 ? z : x;
+  return toneId(tones[Number(rows[mod(y, rows.length)]![mod(u, rows[0]!.length)])]!);
+}
+
+/** What the floor material `slug`'s brush paints near on the top of a block at (x, z): the brush laid flat, its rows along z. */
+const boardAt = (slug: string, x: number, z: number): number => brushAt(slug, TOP, x, z, 0);
+
 // ---- looks ----
 
 describe("block looks", () => {
@@ -316,7 +359,8 @@ describe("block looks", () => {
     }
   });
 
-  it("gives every drawable manifest material one look of at most two top and two side tones", () => {
+  it("gives every drawable manifest material one look of at most two top and two side tones, and 2–4 brush tones to brushed building materials only", () => {
+    let brushes = 0;
     for (const m of islandRules().materials) {
       if (m.category === "air" || m.category === "fluid") {
         expect(BLOCK_LOOKS[m.slug], m.slug).toBeUndefined();
@@ -326,7 +370,16 @@ describe("block looks", () => {
       expect(look, m.slug).toBeDefined();
       expect(look!.top.length, m.slug).toBeLessThanOrEqual(2);
       expect(look!.side.length, m.slug).toBeLessThanOrEqual(2);
+      if (look!.brush === undefined) {
+        expect(look!.edges, m.slug).toBeUndefined();
+        continue;
+      }
+      brushes++;
+      expect(m.category, m.slug).toBe("building");
+      expect(look!.brush.tones.length, m.slug).toBeGreaterThanOrEqual(2);
+      expect(look!.brush.tones.length, m.slug).toBeLessThanOrEqual(4);
     }
+    expect(brushes).toBe(TEMPLATE_BUILDING.length);
   });
 
   it("keeps every building ramp hue-shifted from its light end to its dark end", () => {
@@ -353,6 +406,222 @@ describe("block looks", () => {
     const r = islandRules();
     const other = compileLooks([r.materials[0]!, r.materials[2]!, r.materials[1]!, ...r.materials.slice(3)]);
     expect(() => meshChunk(d.store(), 0, other)).toThrow(/material/);
+  });
+});
+
+// ---- building brushes and edges ----
+
+describe("building brushes and nine-grid edges (plan 6)", () => {
+  const WALLS = TEMPLATE_BUILDING.filter((s) => s !== ROOF);
+
+  it("each building brush has 2–4 tones and a 3–8 period", () => {
+    expect(TEMPLATE_BUILDING).toEqual(["clay_tile", "cobble", "cut_stone", "log", "plank", "stone_wall", "wattle_wall"]);
+    for (const slug of TEMPLATE_BUILDING) {
+      const { brush, edges } = BLOCK_LOOKS[slug]!;
+      expect(brush, slug).toBeDefined();
+      const { tones, rows } = brush!;
+      expect(tones.length, slug).toBeGreaterThanOrEqual(2);
+      expect(tones.length, slug).toBeLessThanOrEqual(4);
+      // Wall brushes 8 × 7, roof brushes 6 × 3: rows of tone-index digits, every tone used.
+      const [w, h] = slug === ROOF ? [6, 3] : [8, 7];
+      expect(rows.length, slug).toBe(h);
+      for (const row of rows) expect(row, slug).toMatch(new RegExp(`^[0-${tones.length - 1}]{${w}}$`));
+      expect(new Set(rows.join("")).size, slug).toBe(tones.length);
+      // The pattern repeats every 3–8 blocks along each axis, and no sooner.
+      const at = (r: number, c: number): string => rows[r % h]![c % w]!;
+      const cells = rows.flatMap((_, r) => [...Array(w).keys()].map((c) => [r, c] as const));
+      const period = (n: number, shift: (p: number, r: number, c: number) => string) =>
+        [...Array(n).keys()].map((p) => p + 1).find((p) => n % p === 0 && cells.every(([r, c]) => at(r, c) === shift(p, r, c)))!;
+      const across = period(w, (p, r, c) => at(r, c + p));
+      const up = period(h, (p, r, c) => at(r + p, c));
+      for (const p of [across, up]) {
+        expect(p, slug).toBeGreaterThanOrEqual(3);
+        expect(p, slug).toBeLessThanOrEqual(8);
+      }
+      // Walls draw corner posts and a top plate; roofs draw eaves and a ridge. With its edges, a
+      // building pattern still has 2–4 colours.
+      expect(Object.keys(edges ?? {}).sort(), slug).toEqual(slug === ROOF ? ["eave", "ridge"] : ["corner", "top"]);
+      expect(new Set([...tones, ...Object.values(edges ?? {})]).size, slug).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it("brush tones come from study-ramps.json", () => {
+    expect(studyRamps.source).toMatch(/voxel-look-reference\/analysis\/palette\.json$/);
+    for (const slug of TEMPLATE_BUILDING) {
+      const look = BLOCK_LOOKS[slug]!;
+      const drawn = [...look.brush!.tones, ...Object.values(look.edges ?? {})];
+      // Every tone the material draws at either level, and its ramp ends, is a study ramp tone.
+      for (const t of [...drawn, ...look.top, ...look.side, ...look.ramp!]) {
+        expect(STUDY.get(t), `${slug} ${t}`).toBeDefined();
+        expect(hexOf(t).toLowerCase(), `${slug} ${t}`).toBe(STUDY.get(t));
+      }
+      // The far level draws the brush's first tone; the ramp ends are the lightest and darkest tones drawn.
+      expect([...look.top, ...look.side], slug).toEqual([look.brush!.tones[0], look.brush!.tones[0]]);
+      const lums = drawn.map((t) => lum(hexOf(t)));
+      expect(lum(hexOf(look.ramp![0])), slug).toBe(Math.max(...lums));
+      expect(lum(hexOf(look.ramp![1])), slug).toBe(Math.min(...lums));
+    }
+  });
+
+  it("trims the wattle openings light, beside the dark log frame", () => {
+    const level = (t: string): number => lum(hexOf(t));
+    const wattle = BLOCK_LOOKS.wattle_wall!;
+    const post = level(BLOCK_LOOKS.log!.edges!.corner!);
+    const daub = level(wattle.brush!.tones[0]!);
+    // The jambs (corner) and the sills (top) stand off the daub, but nearer to it than to the posts.
+    for (const role of ["corner", "top"] as const) {
+      const trim = level(wattle.edges![role]!);
+      expect(trim, role).toBeLessThan(daub - 30);
+      expect(trim, role).toBeGreaterThan((daub + post) / 2);
+    }
+  });
+
+  it("a brush is anchored to world coordinates", () => {
+    // A slab four blocks thick, x0 to x0 + 19 and y 10–21, across the x = 16 and y = 16 chunk boundaries,
+    // placed at two offsets one brush period apart. Its field faces (no edge role: inside its ends, top
+    // and bottom) show rows[y mod h][u mod w] of world blocks wherever the chunk seams fall, so the two
+    // placements paint every world cell they share alike. The wall brush's height (7) and the roof
+    // brush's width (6) do not divide the chunk size, so a chunk-local pattern would show.
+    for (const slug of ["wattle_wall", ROOF]) {
+      const w = BLOCK_LOOKS[slug]!.brush!.rows[0]!.length;
+      const paint = (x0: number): Map<string, number> => {
+        const d = new Dense({ x: 48, y: 32, z: 16 }).box(x0, 10, 6, x0 + 19, 21, 9, slug);
+        const out = new Map<string, number>();
+        const seen = { lowX: false, highX: false, lowY: false, highY: false };
+        for (const [key, tones] of coverage(meshAll(d.store()).fine, d.origin).tones) {
+          const [f, x, y, z] = parseKey(key);
+          const field = y > 10 && y < 21 && (f >= 4 ? x > x0 && x < x0 + 19 : f <= 1 && z > 6 && z < 9);
+          if (!field) continue;
+          expect(tones, `${slug} ${key}`).toEqual(new Set([brushAt(slug, f, x, y, z)]));
+          out.set(key, [...tones][0]!);
+          seen.lowX ||= x < 16;
+          seen.highX ||= x >= 16;
+          seen.lowY ||= y < 16;
+          seen.highY ||= y >= 16;
+        }
+        expect(seen, slug).toEqual({ lowX: true, highX: true, lowY: true, highY: true });
+        return out;
+      };
+      const a = paint(2);
+      const b = paint(2 + w);
+      let shared = 0;
+      for (const [key, tone] of a) {
+        if (!b.has(key)) continue;
+        shared++;
+        expect(b.get(key), `${slug} ${key}`).toBe(tone);
+      }
+      expect(shared, slug).toBeGreaterThan(100);
+    }
+  });
+
+  it("walls draw corner and top roles", () => {
+    expect(WALLS.length).toBe(6);
+    for (const slug of WALLS) {
+      // A wall one block thick along x at z 5, x 10–21 across the x = 16 chunk boundary and y 3–9 on a
+      // stone floor, with a doorway at x 17–18, y 3–6, under a lintel.
+      const d = new Dense({ x: 32, y: 16, z: 16 }).box(0, 0, 0, 31, 2, 15, "stone").box(10, 3, 5, 21, 9, 5, slug).box(17, 3, 5, 18, 6, 5, "air");
+      const { fine, coarse } = meshAll(d.store());
+      const look = BLOCK_LOOKS[slug]!;
+      const corner = toneId(look.edges!.corner!);
+      const top = toneId(look.edges!.top!);
+      const count = { corner: 0, top: 0, field: 0 };
+      for (const [level, meshes] of [["fine", fine], ["coarse", coarse]] as const)
+        for (const [key, tones] of coverage(meshes, d.origin).tones) {
+          const [f, x, y, z] = parseKey(key);
+          if (d.get(x, y, z) !== mat(slug)) continue;
+          // A side face is a corner where its neighbour along the wall is not a building block: the
+          // wall's ends and the doorway's jambs, and every end face of a wall one block thick. The top
+          // course, with nothing built over it, is the top plate.
+          const end = f <= 1 || x === 10 || x === 21 || (y <= 6 && (x === 16 || x === 19));
+          const role = isSide(f) && end ? "corner" : y === 9 ? "top" : "field";
+          if (level === "fine") count[role]++;
+          // A floor material's near top faces lay the brush flat, whatever the role.
+          const laid = look.floor && f === TOP && level === "fine";
+          const want = laid ? boardAt(slug, x, z) : role === "corner" ? corner : role === "top" ? top : level === "fine" ? brushAt(slug, f, x, y, z) : toneId(look.brush!.tones[0]!);
+          expect(tones, `${slug} ${level} ${key} ${role}`).toEqual(new Set([want]));
+        }
+      expect(count.corner, slug).toBeGreaterThan(40);
+      expect(count.top, slug).toBeGreaterThan(20);
+      expect(count.field, slug).toBeGreaterThan(40);
+    }
+  });
+
+  it("roofs draw eave and ridge roles", () => {
+    // The cottage's roof in small: log walls round x 13–18, z 4–9 up to y 5, under a stepped roof of four
+    // rows, each one block in and one up and two deep on each slope, that overhangs a block on every side
+    // and runs x 12–19 across the x = 16 chunk boundary. The eaves are the first rows' outer blocks (z 3
+    // and 10, air under them), the ridge the top row (y 9, z 6–7), with nothing over it.
+    const d = new Dense({ x: 32, y: 16, z: 16 }).box(0, 0, 0, 31, 2, 15, "stone").box(13, 3, 4, 18, 5, 9, "log").box(14, 3, 5, 17, 5, 8, "air");
+    for (let k = 0; k < 4; k++) for (const z of [3 + k, 4 + k, 9 - k, 10 - k]) d.box(12, 6 + k, z, 19, 6 + k, z, ROOF);
+    const { fine, coarse } = meshAll(d.store());
+    const look = BLOCK_LOOKS[ROOF]!;
+    const eave = toneId(look.edges!.eave!);
+    const ridge = toneId(look.edges!.ridge!);
+    const brush = new Set(brushIds(mat(ROOF)));
+    const count = { eave: 0, ridge: 0, field: 0 };
+    for (const [level, meshes] of [["fine", fine], ["coarse", coarse]] as const)
+      for (const [key, tones] of coverage(meshes, d.origin).tones) {
+        const [f, x, y, z] = parseKey(key);
+        if (d.get(x, y, z) !== mat(ROOF)) continue;
+        const tone = [...tones][0]!;
+        expect(tones.size, `${level} ${key}`).toBe(1);
+        if (level === "fine") count[tone === eave ? "eave" : tone === ridge ? "ridge" : "field"]++;
+        // Every face of the eave and ridge lines draws its role.
+        if (y === 6 && (z === 3 || z === 10)) expect(tone, `${level} ${key} eave`).toBe(eave);
+        else if (y === 9) expect(tone, `${level} ${key} ridge`).toBe(ridge);
+        // The steps between them (the outer block of rows 1 and 2) are field: the brush near, its first tone far.
+        else if ((y === 7 && (z === 4 || z === 9)) || (y === 8 && (z === 5 || z === 8)))
+          expect(tone, `${level} ${key} field`).toBe(level === "fine" ? brushAt(ROOF, f, x, y, z) : toneId(look.brush!.tones[0]!));
+        // Elsewhere (the roof's underside over the room and past the gables) a face is an eave or field.
+        else expect(tone === eave || (level === "fine" ? brush.has(tone) : tone === toneId(look.brush!.tones[0]!)), `${level} ${key}`).toBe(true);
+      }
+    expect(count.eave).toBeGreaterThan(40);
+    expect(count.ridge).toBeGreaterThan(30);
+    expect(count.field).toBeGreaterThan(40);
+  });
+
+  /** The cottage and one of each ruin but the altar, standing on a stone floor. */
+  function village(): Dense {
+    const d = new Dense({ x: 64, y: 32, z: 32 }).box(0, 0, 0, 63, 2, 31, "stone");
+    for (const [t, x0] of [[cottage(), 4], [ruinWall(1), 16], [watchtower(1), 26], [ruinedArch(1), 40]] as const)
+      for (const c of t.cells) d.set(x0 + c.x, 3 + c.y, 4 + c.z, c.material);
+    return d;
+  }
+  /** The tone name of every top face of `d`'s buildings, near or far, as sorted `material x,y,z tone` lines. */
+  const topLines = (d: Dense, level: "fine" | "coarse", looks: BlockLooks = LOOKS): string[] =>
+    [...coverage(meshAll(d.store(), looks)[level], d.origin).tones].flatMap(([key, tones]) => {
+      const [f, x, y, z] = parseKey(key);
+      const m = d.get(x, y, z);
+      return f === TOP && CATEGORY[m] === "building" ? [`${SLUGS[m]} ${x},${y},${z} ${[...tones].map((t) => looks.tones[t]).join("+")}`] : [];
+    }).sort();
+  const digest = (lines: string[]): string => createHash("sha256").update(lines.join("\n")).digest("hex").slice(0, 16);
+
+  it("lays the plank floor in boards, near only", () => {
+    // A floor two brush periods each way across the chunk boundaries, with a wall on part of it.
+    const d = new Dense({ x: 32, y: 16, z: 32 }).box(0, 0, 0, 31, 2, 31, "stone").box(5, 3, 5, 24, 3, 24, "plank").box(5, 4, 5, 24, 6, 5, "wattle_wall");
+    const { fine, coarse } = meshAll(d.store());
+    const drawn = new Set<number>();
+    for (const [level, meshes] of [["fine", fine], ["coarse", coarse]] as const)
+      for (const [key, tones] of coverage(meshes, d.origin).tones) {
+        const [f, x, y, z] = parseKey(key);
+        if (f !== TOP || d.get(x, y, z) !== mat("plank")) continue;
+        // The boards run along z, with the wall brush's layers laid down as rows of z.
+        const want = level === "fine" ? boardAt("plank", x, z) : toneId(BLOCK_LOOKS.plank!.edges!.top!);
+        expect(tones, `${level} ${key}`).toEqual(new Set([want]));
+        if (level === "fine") drawn.add(want);
+      }
+    expect(drawn).toEqual(new Set(brushIds(mat("plank"))));
+  });
+
+  it("changes no top but the planks': the roof's and the ruins' are what they were", () => {
+    const d = village();
+    for (const level of ["fine", "coarse"] as const) {
+      const others = topLines(d, level).filter((l) => !l.startsWith("plank "));
+      expect(others.filter((l) => l.startsWith("clay_tile ")).length).toBeGreaterThan(50);
+      expect(others.filter((l) => /^(cut_stone|stone_wall|cobble) /.test(l)).length).toBeGreaterThan(50);
+      // Recorded from the mesher before the floor was laid in boards (1a04320).
+      expect(digest(others), level).toBe({ fine: "494a8e534cf4c091", coarse: "a465f71754a8341e" }[level]);
+    }
   });
 });
 
@@ -518,6 +787,13 @@ describe("block mesh look", () => {
   d.box(66, 3, 4, 74, 13, 12, "stone").box(66, 14, 4, 74, 14, 12, "grass"); // cliff in region 1
   d.box(20, 3, 20, 40, 5, 30, "dirt").box(20, 6, 20, 40, 6, 30, "grass").set(30, 6, 25, "air"); // a cut
   d.set(50, 3, 20, "grass").set(50, 4, 20, "stone"); // a buried grass block
+  // A brushed building of every template material, clear of the grass: a cobble plinth and a plank floor,
+  // wattle walls between log posts under a log plate with a doorway, a clay tile roof course overhanging
+  // them, and a ruined stone wall on a cut-stone footing.
+  d.box(46, 3, 6, 57, 3, 6, "cobble").box(47, 3, 7, 56, 3, 9, "plank").box(46, 4, 6, 57, 8, 6, "wattle_wall");
+  d.box(46, 4, 6, 46, 9, 6, "log").box(57, 4, 6, 57, 9, 6, "log").box(46, 9, 6, 57, 9, 6, "log").box(51, 4, 6, 52, 6, 6, "air");
+  d.box(45, 10, 5, 58, 10, 7, "clay_tile").box(45, 11, 6, 58, 11, 6, "clay_tile");
+  d.box(46, 3, 13, 57, 3, 13, "cut_stone").box(46, 4, 13, 57, 7, 13, "stone_wall").box(46, 4, 13, 46, 8, 13, "cut_stone").box(53, 6, 13, 57, 7, 13, "air");
   const store = d.store();
   const all = meshAll(store);
   const fineCov = coverage(all.fine, d.origin);
@@ -592,6 +868,7 @@ describe("block mesh look", () => {
   });
 
   it("paints each block face one base tone per level, from its material's tones", () => {
+    const seen = new Set<number>();
     for (const [label, cov] of [["fine", fineCov], ["coarse", coarseCov]] as const)
       for (const [key, tones] of cov.tones) {
         const [face, at] = key.split("|") as [string, string];
@@ -601,12 +878,18 @@ describe("block mesh look", () => {
         const lip = LOOKS.lip[m]!;
         const own = new Set([...tones].filter((t) => t !== lip));
         expect(own.size, `${label} ${key}`).toBe(1);
-        const allowed = solidTones(LOOKS, m, f === TOP ? "top" : "side");
+        // A brushed material draws its brush near and its plain tones far, and its edge tones at both levels.
+        let allowed = solidTones(LOOKS, m, f === TOP ? "top" : "side");
+        if (brushed(m)) {
+          seen.add(m);
+          allowed = new Set([...(label === "fine" ? brushIds(m) : allowed), ...edgeIds(m)]);
+        }
         for (const t of own) expect(allowed.has(t), `${label} ${key} ${LOOKS.tones[t]}`).toBe(true);
       }
+    expect([...seen].map((m) => SLUGS[m]).sort()).toEqual(TEMPLATE_BUILDING);
   });
 
-  it("uses at most two top tones and two side tones per material at each level, lip apart", () => {
+  it("uses at most two top tones and two side tones per material at each level, lip apart, and up to four, edges included, for a brushed material", () => {
     for (const cov of [fineCov, coarseCov]) {
       const top = new Map<number, Set<number>>();
       const side = new Map<number, Set<number>>();
@@ -619,8 +902,9 @@ describe("block mesh look", () => {
         if (!s) bucket.set(m, (s = new Set()));
         for (const t of tones) if (t !== LOOKS.lip[m]) s.add(t);
       }
-      for (const [m, s] of top) expect(s.size, SLUGS[m]).toBeLessThanOrEqual(2);
-      for (const [m, s] of side) expect(s.size, SLUGS[m]).toBeLessThanOrEqual(2);
+      expect([...side.keys()].filter(brushed).length).toBe(TEMPLATE_BUILDING.length);
+      for (const [m, s] of top) expect(s.size, SLUGS[m]).toBeLessThanOrEqual(brushed(m) ? 4 : 2);
+      for (const [m, s] of side) expect(s.size, SLUGS[m]).toBeLessThanOrEqual(brushed(m) ? 4 : 2);
     }
   });
 
@@ -1058,6 +1342,20 @@ describe("block terrain", () => {
     expect(disposed).toHaveLength(4);
     expect(t.group.children).toHaveLength(0);
   });
+});
+
+it("lays a dark floor under the whole volume, seen only from above it", () => {
+  const { volume } = islandManifest.blocks;
+  const floor = underground(volume);
+  floor.updateMatrixWorld();
+  const box = new Box3().setFromObject(floor);
+  const { origin, size, blockMeters: bm } = volume;
+  expect([box.min.x, box.max.x, box.min.z, box.max.z]).toEqual([origin.x, origin.x + size.x * bm, origin.z, origin.z + size.z * bm]);
+  expect(box.max.y).toBeLessThan(origin.y);
+  expect(origin.y - box.max.y).toBeLessThan(0.1);
+  const from = (y: number, dy: number) => new Raycaster(new Vector3(3, y, 5), new Vector3(0, dy, 0)).intersectObject(floor).length;
+  expect([from(10, -1), from(origin.y - 10, 1)]).toEqual([1, 0]);
+  expect(floor.castShadow).toBe(false);
 });
 
 describe("block terrain replacement", () => {

@@ -31,7 +31,7 @@ type liquidState struct {
 	opening []contracts.WaterBody
 
 	// Set only while a liquid step runs, never cloned or saved:
-	feet  []Cell       // the creatures' feet cells (creatureFeet)
+	feet  []Cell       // the creatures' body bases (creatureFeet)
 	reads *liquidReads // the cells a counted step reads
 	pass  *liquidPass  // the dirty pass running
 }

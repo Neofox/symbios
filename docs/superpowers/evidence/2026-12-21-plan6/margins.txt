@@ -1,0 +1,141 @@
+== island-20261207
+  passed: True
+  criteria: {'build': True, 'climate': True, 'species': True, 'spring': True, 'winter': True, 'flooding': True, 'stocks': True, 'repeat': True}
+  reported: {'snow': [], 'ice': [], 'ground': [], 'drying': ['northwest years 2-3: 14.2% of summer bed-days below 200‰ at 12:00, need under 5%', 'northeast years 2-3: 19.5% of summer bed-days below 200‰ at 12:00, need under 5%', 'southwest years 2-3: 18.2% of summer bed-days below 200‰ at 12:00, need under 5%', 'southeast years 2-3: 15.0% of summer bed-days below 200‰ at 12:00, need under 5%']}
+  finalHash: 06315d9df022dd11b59714a6bfe54c1c9c268880600a440a53c73c5258a7c997
+  bundleId: 5480dbcb854f2da055f5a6e423f48324a31d7224fc0a1fb6a0c88156aac17388
+  climate gated rows failing: 0
+  drying below 200 (worst region, years 2-3): (0.195, 'northeast', '2-3')
+  fewest living+seeds on a daily sample: (6, 'flora.oak')
+  fewest living perennials at a year's end: (13, 'flora.oak', 'end of day 59')
+  lowest perennial adults day 179 / day 119 (need >= 0.5): (0.8955223880597015, 'flora.berry', '240', '268')
+  fewest germinations on spring days 0-14: (31.0, 'flora.carrot', '2')
+  shortest farthest-apart germinations (m, need >= 30): (94.8, 'flora.carrot', '3')
+  fewest soil steps with a fruiting plant: (845.0, 'flora.carrot', '2')
+  gated winter deaths: 0
+  annual cold deaths (reported, years 1/2/3): 64/118/75
+  fungus cold deaths (reported, years 1/2/3): 12/21/5
+  awake perennial sprouts starved outside winter (reported, years 1/2/3): 7/69/295
+  perennials starved past the sprout stage (reported, years 1/2/3): 0/0/0
+  heat deaths (reported, years 1/2/3): 0/0/0
+  most flooded beds on a sample, years 2-3 (need <= 1% of counted): (2, 'of 157586', 'day 90', '18:00')
+  beds flooded more than 15 days: 0
+  longest flooded run, years 2-3 (samples, 4 a day): (4, 'ends day 123', '12:00')
+  year-mean groundwater (mL), widest change (need within 10%): ('+3.3%', 'southwest')
+  year-mean soil water (mL), widest change (need within 10%): ('+4.3%', 'southwest')
+  soil nutrients, widest change (need within 10%): ('-0.6%', 'southeast')
+  named body level, widest change (need within 50 mm): ('+0 mm', 'wb_sea')
+  days replayed and matched: 180
+  days equal to the repeat: 181
+== island-20261208
+  passed: True
+  criteria: {'build': True, 'climate': True, 'species': True, 'spring': True, 'winter': True, 'flooding': True, 'stocks': True, 'repeat': True}
+  reported: {'snow': [], 'ice': [], 'ground': [], 'drying': ['northwest years 2-3: 11.7% of summer bed-days below 200‰ at 12:00, need under 5%', 'northeast years 2-3: 11.7% of summer bed-days below 200‰ at 12:00, need under 5%', 'southwest years 2-3: 19.2% of summer bed-days below 200‰ at 12:00, need under 5%', 'southeast years 2-3: 14.7% of summer bed-days below 200‰ at 12:00, need under 5%']}
+  finalHash: 4a19eb80a7e8260ef3da3a124e6856d2f474163b8735490756f7709751b823d2
+  bundleId: 6ca4337977e1cd90e627b16acd7d802d315f9b02d2aeaf8d8ff08074cf23a0c5
+  climate gated rows failing: 0
+  drying below 200 (worst region, years 2-3): (0.192, 'southwest', '2-3')
+  fewest living+seeds on a daily sample: (6, 'flora.oak')
+  fewest living perennials at a year's end: (14, 'flora.oak', 'end of day 59')
+  lowest perennial adults day 179 / day 119 (need >= 0.5): (0.7215189873417721, 'flora.berry', '228', '316')
+  fewest germinations on spring days 0-14: (30.0, 'flora.flax', '3')
+  shortest farthest-apart germinations (m, need >= 30): (95.3, 'flora.carrot', '2')
+  fewest soil steps with a fruiting plant: (1286.0, 'flora.plum', '2')
+  gated winter deaths: 0
+  annual cold deaths (reported, years 1/2/3): 90/117/63
+  fungus cold deaths (reported, years 1/2/3): 7/16/6
+  awake perennial sprouts starved outside winter (reported, years 1/2/3): 10/111/297
+  perennials starved past the sprout stage (reported, years 1/2/3): 0/0/0
+  heat deaths (reported, years 1/2/3): 0/0/0
+  most flooded beds on a sample, years 2-3 (need <= 1% of counted): (2, 'of 157586', 'day 96', '18:00')
+  beds flooded more than 15 days: 0
+  longest flooded run, years 2-3 (samples, 4 a day): (3, 'ends day 64', '18:00')
+  year-mean groundwater (mL), widest change (need within 10%): ('+5.0%', 'northwest')
+  year-mean soil water (mL), widest change (need within 10%): ('+9.1%', 'northwest')
+  soil nutrients, widest change (need within 10%): ('-0.6%', 'southeast')
+  named body level, widest change (need within 50 mm): ('+0 mm', 'wb_sea')
+  days replayed and matched: 180
+== island-20261211
+  passed: True
+  criteria: {'build': True, 'climate': True, 'species': True, 'spring': True, 'winter': True, 'flooding': True, 'stocks': True, 'repeat': True}
+  reported: {'snow': [], 'ice': [], 'ground': [], 'drying': ['northwest years 2-3: 11.3% of summer bed-days below 200‰ at 12:00, need under 5%', 'northeast years 2-3: 17.1% of summer bed-days below 200‰ at 12:00, need under 5%', 'southwest years 2-3: 6.4% of summer bed-days below 200‰ at 12:00, need under 5%', 'southeast years 2-3: 11.2% of summer bed-days below 200‰ at 12:00, need under 5%']}
+  finalHash: 39bd3a97080cf710ba26801ffe2dfda353105606c0b8069094362cc696a387f4
+  bundleId: b5e8e9b955efefe9e38ed19ac0d5a6f19121d0cc6fe2b09ac7fcaf921dc182fb
+  climate gated rows failing: 0
+  drying below 200 (worst region, years 2-3): (0.171, 'northeast', '2-3')
+  fewest living+seeds on a daily sample: (6, 'flora.oak')
+  fewest living perennials at a year's end: (17, 'flora.oak', 'end of day 59')
+  lowest perennial adults day 179 / day 119 (need >= 0.5): (0.8566666666666667, 'flora.berry', '257', '300')
+  fewest germinations on spring days 0-14: (31.0, 'flora.wheat', '2')
+  shortest farthest-apart germinations (m, need >= 30): (94.4, 'flora.carrot', '2')
+  fewest soil steps with a fruiting plant: (1043.0, 'flora.carrot', '2')
+  gated winter deaths: 0
+  annual cold deaths (reported, years 1/2/3): 91/84/34
+  fungus cold deaths (reported, years 1/2/3): 10/9/15
+  awake perennial sprouts starved outside winter (reported, years 1/2/3): 17/114/309
+  perennials starved past the sprout stage (reported, years 1/2/3): 0/0/0
+  heat deaths (reported, years 1/2/3): 0/0/0
+  most flooded beds on a sample, years 2-3 (need <= 1% of counted): (2, 'of 157586', 'day 104', '06:00')
+  beds flooded more than 15 days: 0
+  longest flooded run, years 2-3 (samples, 4 a day): (4, 'ends day 63', '12:00')
+  year-mean groundwater (mL), widest change (need within 10%): ('-3.3%', 'northeast')
+  year-mean soil water (mL), widest change (need within 10%): ('-7.4%', 'southwest')
+  soil nutrients, widest change (need within 10%): ('-0.5%', 'northwest')
+  named body level, widest change (need within 50 mm): ('+0 mm', 'wb_sea')
+  days replayed and matched: 180
+== island-20261219
+  passed: True
+  criteria: {'build': True, 'climate': True, 'species': True, 'spring': True, 'winter': True, 'flooding': True, 'stocks': True, 'repeat': True}
+  reported: {'snow': [], 'ice': [], 'ground': [], 'drying': ['northwest years 2-3: 15.0% of summer bed-days below 200‰ at 12:00, need under 5%', 'northeast years 2-3: 14.1% of summer bed-days below 200‰ at 12:00, need under 5%', 'southwest years 2-3: 13.3% of summer bed-days below 200‰ at 12:00, need under 5%', 'southeast years 2-3: 10.0% of summer bed-days below 200‰ at 12:00, need under 5%']}
+  finalHash: 72be094c58cadd137f4d6e34ac8ddc637752be05e1109128f80b447b4977a96b
+  bundleId: dd98f6e47aee193056a74fd179d57b4ef6d8a57b208521abe0775471601f518e
+  climate gated rows failing: 0
+  drying below 200 (worst region, years 2-3): (0.15, 'northwest', '2-3')
+  fewest living+seeds on a daily sample: (6, 'flora.oak')
+  fewest living perennials at a year's end: (11, 'flora.oak', 'end of day 59')
+  lowest perennial adults day 179 / day 119 (need >= 0.5): (0.9093655589123867, 'flora.berry', '301', '331')
+  fewest germinations on spring days 0-14: (26.0, 'flora.carrot', '2')
+  shortest farthest-apart germinations (m, need >= 30): (94.8, 'flora.carrot', '2')
+  fewest soil steps with a fruiting plant: (1550.0, 'flora.carrot', '2')
+  gated winter deaths: 0
+  annual cold deaths (reported, years 1/2/3): 106/99/63
+  fungus cold deaths (reported, years 1/2/3): 20/12/24
+  awake perennial sprouts starved outside winter (reported, years 1/2/3): 19/86/257
+  perennials starved past the sprout stage (reported, years 1/2/3): 0/0/0
+  heat deaths (reported, years 1/2/3): 0/1/0
+  most flooded beds on a sample, years 2-3 (need <= 1% of counted): (2, 'of 157586', 'day 65', '12:00')
+  beds flooded more than 15 days: 0
+  longest flooded run, years 2-3 (samples, 4 a day): (3, 'ends day 64', '18:00')
+  year-mean groundwater (mL), widest change (need within 10%): ('-3.6%', 'southwest')
+  year-mean soil water (mL), widest change (need within 10%): ('-7.8%', 'southwest')
+  soil nutrients, widest change (need within 10%): ('-0.6%', 'northwest')
+  named body level, widest change (need within 50 mm): ('+0 mm', 'wb_sea')
+  days replayed and matched: 180
+== island-20261220
+  passed: True
+  criteria: {'build': True, 'climate': True, 'species': True, 'spring': True, 'winter': True, 'flooding': True, 'stocks': True, 'repeat': True}
+  reported: {'snow': [], 'ice': [], 'ground': [], 'drying': ['northwest years 2-3: 13.8% of summer bed-days below 200‰ at 12:00, need under 5%', 'northeast years 2-3: 17.4% of summer bed-days below 200‰ at 12:00, need under 5%', 'southwest years 2-3: 16.3% of summer bed-days below 200‰ at 12:00, need under 5%', 'southeast years 2-3: 10.6% of summer bed-days below 200‰ at 12:00, need under 5%']}
+  finalHash: ebcb08dae59fec7e47bfd60944f88341de30f91b47ecb0609351d45b0d08151d
+  bundleId: 1368f76ee330cda3d349a41f04e3a071529c4f3e3673103b4565b9497b8e33ea
+  climate gated rows failing: 0
+  drying below 200 (worst region, years 2-3): (0.174, 'northeast', '2-3')
+  fewest living+seeds on a daily sample: (6, 'flora.oak')
+  fewest living perennials at a year's end: (16, 'flora.oak', 'end of day 59')
+  lowest perennial adults day 179 / day 119 (need >= 0.5): (0.961038961038961, 'flora.berry', '296', '308')
+  fewest germinations on spring days 0-14: (22.0, 'flora.carrot', '2')
+  shortest farthest-apart germinations (m, need >= 30): (94.5, 'flora.carrot', '2')
+  fewest soil steps with a fruiting plant: (1283.0, 'flora.wheat', '2')
+  gated winter deaths: 0
+  annual cold deaths (reported, years 1/2/3): 15/49/48
+  fungus cold deaths (reported, years 1/2/3): 5/5/7
+  awake perennial sprouts starved outside winter (reported, years 1/2/3): 15/83/299
+  perennials starved past the sprout stage (reported, years 1/2/3): 0/0/0
+  heat deaths (reported, years 1/2/3): 0/0/0
+  most flooded beds on a sample, years 2-3 (need <= 1% of counted): (2, 'of 157586', 'day 164', '12:00')
+  beds flooded more than 15 days: 0
+  longest flooded run, years 2-3 (samples, 4 a day): (4, 'ends day 63', '06:00')
+  year-mean groundwater (mL), widest change (need within 10%): ('+5.1%', 'southeast')
+  year-mean soil water (mL), widest change (need within 10%): ('+6.2%', 'southeast')
+  soil nutrients, widest change (need within 10%): ('-0.6%', 'southeast')
+  named body level, widest change (need within 50 mm): ('+0 mm', 'wb_sea')
+  days replayed and matched: 180

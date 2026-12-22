@@ -120,6 +120,8 @@ func (s *State) validateTiming(a activeAction, cmd c.ActionCommand) error {
 		if i, ok := materialForItem(b.manifest.Blocks, p.BuildBlockParams.ItemType); ok {
 			base = int64(*b.manifest.Blocks.Materials[i].DigMillis)
 		}
+	case c.ActionKindPickUp:
+		base = pickUpMillis
 	case c.ActionKindGather, c.ActionKindClear:
 		if p.GatherParams != nil && b.drawParams(p.GatherParams) {
 			base = drawMillis

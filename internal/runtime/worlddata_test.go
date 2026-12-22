@@ -73,10 +73,10 @@ func TestInstalledBlocksReachRuntimeSystems(t *testing.T) {
 		start := world.Cell{X: 257, Y: 29, Z: 261}
 		porch := world.Cell{X: 236, Y: 29, Z: 270}
 		if len(nav.Route(start, porch)) == 0 {
-			t.Fatal("missing route to cabin porch")
+			t.Fatal("missing route to the cottage's front step")
 		}
 		if nav.Standable(world.Cell{X: 232, Y: 29, Z: 272}) {
-			t.Fatal("cabin did not block")
+			t.Fatal("the cottage's corner did not block")
 		}
 		checked = true
 	})
@@ -97,7 +97,7 @@ func TestInstalledWorldRejectsInvalidInputs(t *testing.T) {
 		{"mismatched catalog version", "catalog", `"2.0.0"`, `"9.9.9"`},
 		{"incompatible protocol", "manifest", `"protocolVersion": "` + string(contracts.CurrentProtocolVersion) + `"`, `"protocolVersion": "9.9.9"`},
 		{"missing seed", "seed", "", ""},
-		{"unregistered seed asset", "seed", `"structure.cabin.small"`, `"structure.cabin.missing"`},
+		{"unregistered seed asset", "seed", `"furniture.bed"`, `"furniture.missing"`},
 		{"invalid seed envelope", "seed", `"entities"`, `"entites"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -277,6 +277,15 @@ func TestInstalledBundleIDUsesExactFileBytes(t *testing.T) {
 			t.Fatalf("editing %s did not change the bundle ID", path)
 		}
 		previous = updated.Bundle.ID()
+	}
+}
+
+// The navigation rules version enters every bundle ID. Plan 6's ladders
+// (climbable objects as standing positions, vertical edges between them)
+// moved it to v3, so a durable world from v2 needs a fresh store.
+func TestNavigationRulesVersionPinned(t *testing.T) {
+	if world.NavigationRulesVersion != "symbios-navigation-v3" {
+		t.Fatalf("navigation rules %s, pinned symbios-navigation-v3", world.NavigationRulesVersion)
 	}
 }
 

@@ -1,4 +1,4 @@
-import type { BlockVolumeSpec, Entity, GrowthStage, LabPlant, WorkshopRules } from "@symbios/contracts";
+import type { BlockVolumeSpec, Entity, GrowthStage, LabPlant, Vec3, WorkshopRules } from "@symbios/contracts";
 import { Box3, Group, type Material, Matrix4, Mesh, type Object3D, type PointLight, type Raycaster, Vector3 } from "three";
 import type { PoseInterpolator, VisualPose } from "../stream/interpolation.ts";
 import type { WorldStore } from "../stream/world-store.ts";
@@ -7,6 +7,9 @@ import { AssetLibrary, type AssetTemplate } from "./assets.ts";
 import { approachCoverage, canopyMaterial, type FollowSightline, isCanopy } from "./follow-occlusion.ts";
 import { addAuthoredLight, setLampStrength } from "./lamplight.ts";
 import { CreatureController } from "./creature.ts";
+import { Door, DOOR_AHEAD, type Doorway, type Leaf, leafAt, type Solid, type Walker } from "./door.ts";
+import { Feet, type Floor, LOOK_AHEAD } from "./feet.ts";
+import { across, ladderAt, objectStance, perchFor, type Surroundings } from "./perch.ts";
 import { wrapAngle } from "../stream/interpolation.ts";
 
 /**
@@ -25,7 +28,8 @@ export function stationVariant(entity: Entity): "idle" | "working" | "ready" {
 }
 
 interface Hints {
-  cutaway?: string;
+  /** The part rides on its entity's water body surface (lily pads). */
+  float?: true;
   variant?: { station?: ReturnType<typeof stationVariant>; growthStage?: GrowthStage; fill?: "full" | "partial" | "empty" };
   light?: { color: string; intensity: number; distance: number };
 }
@@ -40,19 +44,27 @@ interface Visual {
   root: Group;
   model: Object3D | undefined;
   creature: CreatureController | undefined;
+  /** A creature's drawn height: over a step it climbs or descends, where the kernel changes it at once. */
+  feet: Feet | undefined;
   variantKey: string;
   variants: { node: Object3D; hints: Hints }[];
-  cutaways: Object3D[];
-  cutawayMeshes: Mesh[];
-  interior?: Box3;
+  /** Parts on a water surface: the node, its authored height and its lowest point below its joint, in metres. */
+  floats: { node: Object3D; rest: number; base: number }[];
   canopy?: { material: Material; mesh: Mesh };
-  occlusion?: { line?: FollowSightline; revision: number; matrix: Matrix4; blocksCanopy: boolean; blocksCottage: boolean };
+  occlusion?: { line?: FollowSightline; revision: number; matrix: Matrix4; blocksCanopy: boolean };
   lights: { light: PointLight; base: number }[];
   placementWarned: boolean;
+  /** Stepping off a ladder: where it left the rungs, until it is on the floor beside it. */
+  offLadder: Vec3 | undefined;
+  /** A door's leaf, as authored and as its creatures move it, and the turn it is drawn at. */
+  door?: { node: Object3D; leaf: Leaf; motion: Door; turn: number; seen: boolean };
   plantParts?: { node: Object3D; roll: number; height: number }[];
   /** Held item slug and its visual, parented to the right paw. */
   held: { slug: string; obj: Object3D | undefined } | undefined;
 }
+
+/** Seconds between two seeks of a lab that plays. When it plays fast every batch of ticks is one, and a door swings as it does in play. */
+const APART = 1;
 
 /** Paw position in the arm_r joint frame (metres): just in front of the paw. */
 const HAND_OFFSET: [number, number, number] = [0, -4 / 16, 1.2 / 16];
@@ -64,10 +76,15 @@ const HAND_OFFSET: [number, number, number] = [0, -4 / 16, 1.2 / 16];
  * without a verified ground), the pose's own Y is kept.
  */
 export function footY(ground: Ground | undefined, x: number, y: number, z: number): number {
-  if (ground === undefined) return y;
+  return footing(ground, x, y, z) ?? y;
+}
+
+/** The support footY finds, or undefined without one. */
+function footing(ground: Ground | undefined, x: number, y: number, z: number): number | undefined {
+  if (ground === undefined) return undefined;
   const bm = ground.store.volume.blockMeters;
   const top = ground.supportBelow(x, y + bm, z)?.topY;
-  return top !== undefined && Math.abs(top - y) <= bm * 1.1 ? top : y;
+  return top !== undefined && Math.abs(top - y) <= bm * 1.1 ? top : undefined;
 }
 
 export class EntityRegistry {
@@ -79,9 +96,13 @@ export class EntityRegistry {
   volume: BlockVolumeSpec;
   workshop: WorkshopRules | undefined;
   readonly #conditions = new Map<string, number>();
-  #cutaway = false;
   shadowRevision = 0;
-  readonly #localTarget = new Vector3();
+  readonly #surface = new Vector3();
+  readonly #floor: Floor = (x, y, z) => footing(this.ground, x, y, z);
+  /** A seek or a new stream since the last frame, the seconds since the one before, and whether the doors still move after it. */
+  #sought = false;
+  #calm = Infinity;
+  #swinging = false;
   readonly warnings: string[] = [];
 
   constructor(lib: AssetLibrary, volume: BlockVolumeSpec) {
@@ -133,17 +154,8 @@ export class EntityRegistry {
     return this.#visuals.get(id)?.creature;
   }
 
-  /** Roof and upper-wall groups hidden (roof cutaway). */
-  setCutaway(on: boolean): void {
-    this.#cutaway = on;
-    for (const v of this.#visuals.values()) this.#showCutaway(v, on);
-  }
-
-  get cutaway(): boolean {
-    return this.#cutaway;
-  }
-
-  updateOcclusion(sightline: FollowSightline | undefined, dt: number, autoCutaway: boolean): void {
+  /** Fades a canopy that stands between the camera and the sightline's target. */
+  updateOcclusion(sightline: FollowSightline | undefined, dt: number): void {
     for (const v of this.#visuals.values()) {
       const state = v.occlusion;
       if (!state) continue;
@@ -156,35 +168,37 @@ export class EntityRegistry {
           v.canopy.mesh.updateWorldMatrix(true, false);
           state.blocksCanopy = sightline.hits(v.canopy.mesh.geometry, v.canopy.mesh.matrixWorld);
         }
-        if (v.cutaways.length) {
-          const inside = v.interior?.containsPoint(v.root.worldToLocal(this.#localTarget.copy(sightline.target)));
-          state.blocksCottage = !!inside || v.cutawayMeshes.some((m) => {
-            m.updateWorldMatrix(true, false);
-            return sightline.hits(m.geometry, m.matrixWorld);
-          });
-        }
       }
       if (v.canopy) {
         const mat = v.canopy.material;
         mat.opacity = approachCoverage(mat.opacity, !!sightline && state.blocksCanopy, dt);
       }
-      this.#showCutaway(v, this.#cutaway || (autoCutaway && !!sightline && state.blocksCottage));
     }
   }
 
-  #showCutaway(v: Visual, cut: boolean): void {
-    for (const node of v.cutaways) {
-      if (node.visible === !cut) continue;
-      node.visible = !cut;
-      this.shadowRevision++;
+  /** After a seek or on a new stream: draw every creature and door in place, with no ease onto a bed, a seat, a ladder or a step and no swing. */
+  settle(): void {
+    this.#sought = true;
+    for (const v of this.#visuals.values()) {
+      v.creature?.settle();
+      v.feet?.settle();
     }
   }
 
-  sync(store: WorldStore, interp: PoseInterpolator, dt: number, lamplight: number): void {
+  /** Draws the world `dt` seconds after the last frame. A lab says whether it plays, and how many seconds its own time went on. */
+  sync(store: WorldStore, interp: PoseInterpolator, dt: number, lamplight: number, lab?: { playing: boolean; played: number }): void {
+    const played = lab?.played ?? dt;
     const seen = new Set<string>();
+    const around: Surroundings = {
+      volume: this.volume,
+      entities: store.entities,
+      objects: this.workshop?.objects ?? [],
+      height: (assetId) => this.#lib.definition(assetId)?.boundsMeters.max.y,
+      support: (x, y, z) => this.ground?.supportBelow(x, y + this.volume.blockMeters, z)?.topY,
+    };
     for (const id of store.sortedIds()) {
       const e = store.entities.get(id)!;
-      // The committed plant owns this pivot, including its picking and cutaway.
+      // The committed plant owns this pivot, including its picking and canopy fade.
       if (this.ground?.store.plant(id)) continue;
       seen.add(id);
       let v = this.#visuals.get(id);
@@ -198,22 +212,82 @@ export class EntityRegistry {
       v.lampStrength = lamplight;
       const { x, y, z } = v.root.position;
       const yaw = v.root.rotation.y;
-      this.#place(v, e);
+      this.#place(v, e, around, interp, played);
       if (e.kind !== "creature" && (x !== v.root.position.x || y !== v.root.position.y || z !== v.root.position.z || yaw !== v.root.rotation.y)) this.shadowRevision++;
+      this.#float(v);
       this.#applyAppearance(v);
       if (v.creature) {
-        if (v.pose) v.creature.update(dt, e, v.pose, this.#targetYaw(store, interp, v.pose));
+        if (v.pose) {
+          const target = v.pose.activity && store.targetPosition(v.pose.activity, interp.visuals);
+          v.creature.update(dt, e, v.pose, targetYaw(target, v.pose), perchFor(v.pose, e.creature?.asleep, around), target ? target.y - v.root.position.y : 0);
+        }
         this.#applyHeld(v);
       }
     }
     for (const v of [...this.#visuals.values()]) if (!seen.has(v.id)) this.#remove(v);
+    this.#swingDoors(interp, dt, played, lab?.playing === true);
+  }
+
+  #swingDoors(interp: PoseInterpolator, dt: number, played: number, playing: boolean): void {
+    // A seek is drawn at once. In the run of them that a fast lab plays, only the last is, when it stops there.
+    const atOnce = this.#sought ? !playing || this.#calm > APART : this.#swinging && !playing;
+    if (this.#sought) this.#swinging = !atOnce;
+    else if (!playing || this.#calm > APART) this.#swinging = false;
+    this.#calm = this.#sought ? dt : this.#calm + dt;
+    this.#sought = false;
+    let walkers: Walker[] | undefined;
+    for (const v of this.#visuals.values()) {
+      const { door } = v, c = v.entity.construction;
+      if (!door) continue;
+      let turn = 0;
+      if (c?.state === "complete") {
+        if (!walkers) {
+          walkers = [];
+          for (const { id, feet, pose, root } of this.#visuals.values()) {
+            if (feet && pose) walkers.push({ x: pose.x, y: root.position.y, z: pose.z, yaw: pose.yaw, speed: pose.visualSpeed, way: interp.way(id, DOOR_AHEAD) });
+          }
+        }
+        const half = this.volume.blockMeters / 2;
+        const at: Doorway = { ...objectStance(c, this.volume), halfWidth: c.footprint.width * half, halfDepth: c.footprint.depth * half, leaf: door.leaf };
+        turn = door.motion.update(at, walkers, this.#solidFor(v.entity), played, atOnce || !door.seen);
+        door.seen = true;
+      }
+      if (turn === door.turn) continue;
+      door.turn = turn;
+      const { x, z, yaw } = leafAt(door.leaf, ((c?.footprint.depth ?? 0) * this.volume.blockMeters) / 2, turn);
+      door.node.position.x = x;
+      door.node.position.z = z;
+      door.node.rotation.y = yaw;
+      this.shadowRevision++;
+    }
+  }
+
+  /** What a door's leaf cannot go through: blocks, and the box of every other placed object. */
+  #solidFor(door: Entity): Solid {
+    const { origin, blockMeters } = this.volume;
+    let boxes: Box3[] | undefined;
+    const p = new Vector3();
+    return (x, y, z) => {
+      if (this.ground?.solidAt({ x: Math.floor((x - origin.x) / blockMeters), y: Math.floor((y - origin.y) / blockMeters), z: Math.floor((z - origin.z) / blockMeters) })) return true;
+      if (!boxes) {
+        boxes = [];
+        for (const { entity: { id, assetId, construction: c } } of this.#visuals.values()) {
+          if (!c || id === door.id) continue;
+          const at = objectStance(c, this.volume), { width, depth } = across(c), half = blockMeters / 2;
+          const height = this.#lib.definition(assetId)?.boundsMeters.max.y ?? blockMeters;
+          boxes.push(new Box3(new Vector3(at.x - width * half, at.y, at.z - depth * half), new Vector3(at.x + width * half, at.y + height, at.z + depth * half)));
+        }
+      }
+      p.set(x, y, z);
+      return boxes.some((box) => box.containsPoint(p));
+    };
   }
 
   #create(e: Entity): Visual {
     const root = new Group();
     root.name = `entity_${e.id}`;
     root.userData.entityId = e.id;
-    const v: Visual = { id: e.id, entity: e, pose: undefined, lampStrength: 0, root, model: undefined, creature: undefined, variantKey: "", variants: [], cutaways: [], cutawayMeshes: [], lights: [], placementWarned: false, held: undefined };
+    const v: Visual = { id: e.id, entity: e, pose: undefined, lampStrength: 0, root, model: undefined, creature: undefined, feet: e.kind === "creature" ? new Feet() : undefined, variantKey: "", variants: [], floats: [], lights: [], placementWarned: false, offLadder: undefined, held: undefined };
     this.#visuals.set(e.id, v);
     this.group.add(root);
     void this.#lib.get(e.assetId).then((t) => this.#attach(v, t));
@@ -235,13 +309,7 @@ export class EntityRegistry {
       const h = (o.userData as { symbios?: Hints }).symbios;
       if (!h) return;
       if (h.variant) v.variants.push({ node: o, hints: h });
-      if (h.cutaway) {
-        v.cutaways.push(o);
-        o.traverse((child) => {
-          if (child instanceof Mesh) v.cutawayMeshes.push(child);
-        });
-        o.visible = !this.#cutaway;
-      }
+      if (h.float) v.floats.push(floatingPart(o));
       if (h.light) v.lights.push(addAuthoredLight(o, h.light));
     });
     if (v.entity.kind === "flora") {
@@ -249,49 +317,73 @@ export class EntityRegistry {
       v.plantParts = (stages.length ? stages : [model]).map(node => ({ node, roll: node.rotation.z, height: node.scale.y }));
       this.#posePlant(v);
     }
-    if (v.cutaways.length || v.canopy) {
-      v.occlusion = { revision: -1, matrix: new Matrix4(), blocksCanopy: false, blocksCottage: false };
-    }
-    if (v.cutaways.length && t.def) {
-      const half = this.volume.blockMeters / 2;
-      const x = t.def.footprint.width * half;
-      const z = t.def.footprint.depth * half;
-      v.interior = new Box3(new Vector3(-x, t.def.boundsMeters.min.y, -z), new Vector3(x, t.def.boundsMeters.max.y, z));
-    }
+    const leaf = v.entity.construction && model.getObjectByName("frame") && model.getObjectByName("leaf");
+    if (leaf) v.door = { node: leaf, leaf: authoredLeaf(leaf), motion: new Door(), turn: 0, seen: false };
+    if (v.canopy) v.occlusion = { revision: -1, matrix: new Matrix4(), blocksCanopy: false };
+    this.#float(v);
     if (t.def?.category === "creature" || t.clips.length) v.creature = new CreatureController(model, t.clips);
     this.#applyAppearance(v);
     if (v.creature) this.#applyHeld(v);
   }
 
-  #place(v: Visual, e: Entity): void {
+  #place(v: Visual, e: Entity, around: Surroundings, interp: PoseInterpolator, played: number): void {
     const c = e.construction;
     if (c) {
       // Grid-placed: the integer anchor is authoritative (ADR 0012); the pivot is the footprint centre.
-      const odd = c.rotation % 2 === 1;
-      const w = odd ? c.footprint.depth : c.footprint.width;
-      const d = odd ? c.footprint.width : c.footprint.depth;
-      const cs = this.volume.blockMeters;
-      const x = this.volume.origin.x + (c.anchor.x + w / 2) * cs;
-      const z = this.volume.origin.z + (c.anchor.z + d / 2) * cs;
-      const y = this.volume.origin.y + c.anchor.y * cs;
+      const { x, y, z, yaw } = objectStance(c, this.volume);
       const p = e.transform.position;
       if (!v.placementWarned && (Math.abs(p.x - x) > 0.01 || Math.abs(p.y - y) > 0.01 || Math.abs(p.z - z) > 0.01)) {
         v.placementWarned = true;
         this.warnings.push(`${e.id} ${e.assetId}: transform (${p.x}, ${p.z}) disagrees with construction footprint centre (${x}, ${z}); using the footprint`);
       }
       v.root.position.set(x, y, z);
-      v.root.rotation.y = (c.rotation * Math.PI) / 2;
+      v.root.rotation.y = yaw;
       return;
     }
     const pose = v.pose;
     if (pose) {
-      const y = e.kind === "creature" ? footY(this.ground, pose.x, pose.y, pose.z) : pose.y;
+      let y = pose.y;
+      if (v.feet) {
+        // On a ladder the rungs hold the creature, not the floor under them, and the step off one goes down to it.
+        if (ladderAt(pose, around)) v.offLadder = { x: pose.x, y, z: pose.z };
+        else if (v.offLadder) {
+          const down = Math.abs(y - footY(this.ground, pose.x, y, pose.z)) < 0.01;
+          if (down) v.feet.settle();
+          if (down || Math.hypot(pose.x - v.offLadder.x, pose.z - v.offLadder.z) > this.volume.blockMeters) v.offLadder = undefined;
+        }
+        if (v.offLadder) v.feet.hold(pose);
+        else y = v.feet.place(pose, this.#floor, interp.way(v.id, LOOK_AHEAD), played);
+      }
       v.root.position.set(pose.x, y, pose.z);
       v.root.rotation.y = pose.yaw;
     } else {
       const p = e.transform.position;
       v.root.position.set(p.x, p.y, p.z);
       v.root.rotation.y = e.transform.yaw;
+    }
+  }
+
+  /**
+   * Sets each floating part on the surface of its entity's water body (`levelMm / 1000`), so its lowest
+   * point lies on the drawn water as the level moves. Without a verified ground, a body ID or that body,
+   * the part keeps its authored height. The asset pivot turns only about y, so this moves the part up or
+   * down and nothing else.
+   */
+  #float(v: Visual): void {
+    if (v.floats.length === 0) return;
+    const id = v.entity.waterBodyId;
+    const body = id === undefined ? undefined : this.ground?.store.waterBody(id);
+    for (const f of v.floats) {
+      let y = f.rest;
+      const parent = f.node.parent;
+      if (body !== undefined && parent !== null) {
+        parent.updateWorldMatrix(true, false);
+        f.node.getWorldPosition(this.#surface).y = body.levelMm / 1000 - f.base;
+        y = parent.worldToLocal(this.#surface).y;
+      }
+      if (f.node.position.y === y) continue;
+      f.node.position.y = y;
+      this.shadowRevision++;
     }
   }
 
@@ -331,15 +423,6 @@ export class EntityRegistry {
       if (node.visible !== vis) this.shadowRevision++;
       node.visible = vis;
     }
-  }
-
-  #targetYaw(store: WorldStore, interp: PoseInterpolator, me: VisualPose): number | undefined {
-    if (!me.activity) return undefined;
-    const target = store.targetPosition(me.activity, interp.visuals);
-    if (!target) return undefined;
-    const { x: tx, z: tz } = target;
-    if (Math.hypot(tx - me.x, tz - me.z) < 0.05) return undefined;
-    return wrapAngle(Math.atan2(tx - me.x, tz - me.z) - me.yaw);
   }
 
   /** Shows the held item (asset `item.<slug>`) in the right paw; nothing when the item has no asset. */
@@ -387,6 +470,32 @@ export class EntityRegistry {
     v.creature?.mixer.stopAllAction();
     this.#visuals.delete(v.id);
   }
+}
+
+/** The yaw from the creature's own to its target, or undefined without one to turn to. */
+function targetYaw(target: Vec3 | undefined, me: VisualPose): number | undefined {
+  if (!target || Math.hypot(target.x - me.x, target.z - me.z) < 0.05) return undefined;
+  return wrapAngle(Math.atan2(target.x - me.x, target.z - me.z) - me.yaw);
+}
+
+/** A floating part as authored: its height, and its lowest point below its joint in world metres. */
+function floatingPart(node: Object3D): Visual["floats"][number] {
+  node.updateWorldMatrix(true, true);
+  const base = new Box3().setFromObject(node).min.y - node.getWorldPosition(new Vector3()).y;
+  return { node, rest: node.position.y, base };
+}
+
+/** A door's leaf as authored: where it hangs in the model, and its box about its hinge. */
+function authoredLeaf(node: Object3D): Leaf {
+  node.updateWorldMatrix(true, true);
+  const toHinge = node.matrixWorld.clone().invert();
+  const box = new Box3();
+  node.traverse((o) => {
+    if (!(o instanceof Mesh)) return;
+    o.geometry.computeBoundingBox();
+    box.union(o.geometry.boundingBox!.clone().applyMatrix4(new Matrix4().multiplyMatrices(toHinge, o.matrixWorld)));
+  });
+  return { hinge: { x: node.position.x, z: node.position.z }, min: box.min, max: box.max };
 }
 
 // Raycaster intersects hidden geometry too. A parent can hide even the entity root.

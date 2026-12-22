@@ -1,0 +1,42 @@
+goos: darwin
+goarch: arm64
+pkg: symbios/internal/runtime
+cpu: Apple M1 Max
+BenchmarkIdleTick/kept=0/checkpoint=never-10         	  128043	      9043 ns/op	   52643 B/op	      59 allocs/op
+BenchmarkIdleTick/kept=0/checkpoint=never-10         	  131227	      8923 ns/op	   52643 B/op	      59 allocs/op
+BenchmarkIdleTick/kept=0/checkpoint=never-10         	  131536	      8879 ns/op	   52643 B/op	      59 allocs/op
+BenchmarkIdleTick/kept=0/checkpoint=never-10         	  130256	      8933 ns/op	   52643 B/op	      59 allocs/op
+BenchmarkIdleTick/kept=0/checkpoint=never-10         	  129771	      8864 ns/op	   52643 B/op	      59 allocs/op
+BenchmarkIdleTick/kept=0/checkpoint=never-10         	  131828	      8761 ns/op	   52643 B/op	      59 allocs/op
+BenchmarkIdleTick/kept=0/checkpoint=every10-10       	    2124	    538077 ns/op	  370344 B/op	     175 allocs/op
+BenchmarkIdleTick/kept=0/checkpoint=every10-10       	    2060	    549136 ns/op	  370946 B/op	     175 allocs/op
+BenchmarkIdleTick/kept=0/checkpoint=every10-10       	    2131	    557608 ns/op	  370795 B/op	     175 allocs/op
+BenchmarkIdleTick/kept=0/checkpoint=every10-10       	    2127	    534656 ns/op	  369898 B/op	     175 allocs/op
+BenchmarkIdleTick/kept=0/checkpoint=every10-10       	    2146	    535790 ns/op	  370056 B/op	     175 allocs/op
+BenchmarkIdleTick/kept=0/checkpoint=every10-10       	    2158	    543248 ns/op	  369763 B/op	     175 allocs/op
+BenchmarkIdleTick/kept=10000/checkpoint=never-10     	  124557	      9259 ns/op	   52643 B/op	      59 allocs/op
+BenchmarkIdleTick/kept=10000/checkpoint=never-10     	  122863	      9449 ns/op	   52643 B/op	      59 allocs/op
+BenchmarkIdleTick/kept=10000/checkpoint=never-10     	  129385	      9152 ns/op	   52643 B/op	      59 allocs/op
+BenchmarkIdleTick/kept=10000/checkpoint=never-10     	  128793	      9253 ns/op	   52643 B/op	      59 allocs/op
+BenchmarkIdleTick/kept=10000/checkpoint=never-10     	  126319	      9219 ns/op	   52643 B/op	      59 allocs/op
+BenchmarkIdleTick/kept=10000/checkpoint=never-10     	  127647	      9255 ns/op	   52643 B/op	      59 allocs/op
+BenchmarkIdleTick/kept=10000/checkpoint=every10-10   	     308	   3794991 ns/op	 4174229 B/op	   25505 allocs/op
+BenchmarkIdleTick/kept=10000/checkpoint=every10-10   	     308	   3771377 ns/op	 4174301 B/op	   25504 allocs/op
+BenchmarkIdleTick/kept=10000/checkpoint=every10-10   	     307	   3783806 ns/op	 4187599 B/op	   25587 allocs/op
+BenchmarkIdleTick/kept=10000/checkpoint=every10-10   	     301	   3907126 ns/op	 4270485 B/op	   26096 allocs/op
+BenchmarkIdleTick/kept=10000/checkpoint=every10-10   	     308	   3779510 ns/op	 4175243 B/op	   25504 allocs/op
+BenchmarkIdleTick/kept=10000/checkpoint=every10-10   	     309	   3741707 ns/op	 4160862 B/op	   25421 allocs/op
+BenchmarkAdmission/new-10                            	   17329	     76780 ns/op	  397492 B/op	     959 allocs/op
+BenchmarkAdmission/new-10                            	   17167	     77395 ns/op	  396193 B/op	     959 allocs/op
+BenchmarkAdmission/new-10                            	   17130	     77138 ns/op	  395862 B/op	     959 allocs/op
+BenchmarkAdmission/new-10                            	   17590	     76895 ns/op	  399552 B/op	     959 allocs/op
+BenchmarkAdmission/new-10                            	   17205	     77444 ns/op	  396493 B/op	     959 allocs/op
+BenchmarkAdmission/new-10                            	   17378	     77269 ns/op	  397890 B/op	     959 allocs/op
+BenchmarkAdmission/duplicate-10                      	   36261	     32920 ns/op	   37791 B/op	     876 allocs/op
+BenchmarkAdmission/duplicate-10                      	   35874	     33102 ns/op	   37792 B/op	     876 allocs/op
+BenchmarkAdmission/duplicate-10                      	   36038	     32861 ns/op	   37792 B/op	     876 allocs/op
+BenchmarkAdmission/duplicate-10                      	   36069	     33029 ns/op	   37793 B/op	     876 allocs/op
+BenchmarkAdmission/duplicate-10                      	   36348	     32755 ns/op	   37791 B/op	     876 allocs/op
+BenchmarkAdmission/duplicate-10                      	   35894	     33403 ns/op	   37791 B/op	     876 allocs/op
+PASS
+ok  	symbios/internal/runtime	70.776s

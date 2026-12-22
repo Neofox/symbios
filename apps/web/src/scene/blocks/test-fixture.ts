@@ -23,6 +23,8 @@ import {
   type WaterBody,
 } from "@symbios/contracts";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
+import { cottage } from "../../../../../assets/source/terrain/templates/cottage.ts";
+import { stampCells } from "../../../../../assets/source/terrain/templates/template.ts";
 import { Ground } from "./ground.ts";
 import { BlockStore, type BlockChange, type CellWrite, type WetWrite } from "./store.ts";
 import type { BlockPublication } from "./sync.ts";
@@ -176,6 +178,20 @@ export function fixture(
 /** Stone floor at block layers 0..3 everywhere. */
 export function floor(set: Setter, size: Size = DEFAULT_SIZE): void {
   for (let x = 0; x < size.x; x++) for (let z = 0; z < size.z; z++) for (let y = 0; y < 4; y++) set(x, y, z, "stone");
+}
+
+/** Where cottageFixture stamps the cottage: its footprint's minimum corner, on the floor's first free layer. */
+export const COTTAGE_AT: BlockPos = { x: 10, y: 4, z: 10 };
+
+/**
+ * The cottage template (plan 6) stamped at quarter turn 0 at COTTAGE_AT on the stone floor, as the island
+ * stamps it. Its overhang ring reaches x 9–18 and z 9–20.
+ */
+export function cottageFixture(): Fixture {
+  return fixture((set) => {
+    floor(set);
+    for (const c of stampCells({ template: cottage(), anchor: COTTAGE_AT, rotation: 0 })) set(c.x, c.y, c.z, c.material);
+  }, []);
 }
 
 /**

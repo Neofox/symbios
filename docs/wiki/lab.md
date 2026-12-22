@@ -28,7 +28,7 @@ SYMBIOS_STORE=memory SYMBIOS_COMMAND_FILE=scripts/examples/workshop.json \
   mise exec -- go run ./cmd/runtime
 ```
 
-For the **whole trip**, run the recorded 298 commands on a fresh island. This writes a new private recording. The full check replays from spawn and tests all 68 saved intervals. Look for a zero exit, all 14 chains and cursor 14,575.
+For the **whole trip**, run the recorded 298 commands on a fresh island. This writes a new private recording. The full check replays from spawn and tests all 68 saved intervals. Look for a zero exit, all 14 chains and cursor 14,759.
 
 ```sh
 out=$(mktemp -d)
@@ -52,6 +52,31 @@ To **watch** the recording, start this server in the same shell. Run the pnpm co
 ```
 
 Open the [local workshop](http://127.0.0.1:5174/?stream=lab&quality=high&dpr=1&inspection=0), enter `71539` under **Go to tick**, choose **Go** and play at 1×. Try `72160` for readiness or `7215700` for torchlight. The [trip record](/source/docs/superpowers/evidence/2026-12-15-w6/trip.md.txt) also explains how to recreate the route from fresh observations.
+
+## A trip from the cottage
+
+The `home` case follows the creature through its [new home](/home). It sleeps, digs a stone out of a ruin, makes ladders, climbs the watchtower, repairs a wall, moves the table and mends the roof. The recording takes 92 commands and 68 minutes of island time. The check replays it from spawn and from each saved interval. Look for a zero exit and `verified 8 home milestones`.
+
+```sh
+"$out/worldlab" home -seed 20261207 \
+  -commands docs/superpowers/evidence/2026-12-21-plan6/home-commands.jsonl \
+  -out "$out/home"
+"$out/worldlab" verify-home -out "$out/home"
+"$out/worldlab" view -case home -results "$out/home"
+```
+
+With the server running, use the pnpm command under [Try it in 3D](#try-it-in-3d). Press `3` to go to the creature and follow it. `F` stops following and starts it again. Indoors, [the house hides it](/home#finding-it-indoors).
+
+| Go to tick | What to watch |
+| --- | --- |
+| 30,000 | The creature asleep in its bed. |
+| 38,876 | The first climb up the watchtower. |
+| 39,246 | It steps onto the tower’s top. |
+| 40,459 | It digs a block out of its own wall and builds it back. |
+| 40,536 | It lifts the table, then digs the floor under it. |
+| 40,893 | It replaces a roof tile from a ladder. |
+
+The [review record](/source/docs/reviews/2026-12-21-buildings.md.txt) lists every milestone and movement.
 
 ## A year of seasons
 
@@ -154,7 +179,7 @@ Recordings keep full measurements in compressed pages. Seek directly to a later 
 
 All 179 runs finished with valid recordings. Of these, 175 met their criteria. The gardener who never dug the channel failed the irrigation test exactly as predicted. Three other runs failed in the forest basins.
 
-On both basin seeds the trees never took over from the pioneer plants. Seed 20261208 also had too few established species. Repeating that seed reproduced both problems. Both forest-island seeds passed. On 21 December Jérôme closed W4 on the island, and the suite now runs 176 trajectories without the basins.
+On both basin seeds the trees never took over from the pioneer plants. Seed 20261208 also had too few established species. Repeating that seed reproduced both problems. Both forest-island seeds passed. On 21 December Jérôme closed W4 on the island, and the basins left the suite. With the [home trip](#a-trip-from-the-cottage) it now has 177 runs.
 
 All 47 requested reproduction checks passed. The remaining 132 runs had no separate replay verdict. The [review](/source/docs/reviews/2026-12-20-world-lab.md.txt) explains the independent checks and records the storage measurements.
 
@@ -206,6 +231,7 @@ mise exec -- go run ./cmd/worldlab geology -case ecology -seed 20261219 -out "$o
 | Recording | Case | What it shows |
 | --- | --- | --- |
 | [One load of charcoal](/recipes) | `workshop` | A loom goes up while the kiln fires. |
+| [The creature’s home](/home) | `home` | Ladders, a moved table and a mended roof. |
 | [Rain fills a hollow](/water#rain-fills-a-hollow) | `pulse` | Wet stone, surface film, then a pool. |
 | [A channel moves water](/water#a-channel-moves-water) | `irrigation` | One dig sends water to a carrot bed. |
 | [One wet season, before the redesign](/water#one-wet-season-before-the-redesign) | `island` | The old island through its first year. |
@@ -229,4 +255,4 @@ Trees hold on in every basin. Shrubs do not last. The [roadmap](/roadmap#why-the
 
 Because a pool kept water below its spill height, full ground could not drain, and plants drank little. The [water page](/water#why-the-old-flats-stayed-wet) shows it over a full wet season, and what the redesign changed.
 
-<!-- sources:worlds/fieldlab/manifest.json worlds/seasonlab/manifest.json cmd/worldlab/view.go cmd/worldlab/hydrology.go cmd/worldlab/vegetation.go cmd/worldlab/workshop.go cmd/worldlab/seasons.go cmd/worldlab/seasons_criteria.go cmd/worldlab/island_verify.go -->
+<!-- sources:worlds/fieldlab/manifest.json worlds/seasonlab/manifest.json cmd/worldlab/view.go cmd/worldlab/hydrology.go cmd/worldlab/vegetation.go cmd/worldlab/workshop.go cmd/worldlab/home.go cmd/worldlab/seasons.go cmd/worldlab/seasons_criteria.go cmd/worldlab/island_verify.go -->

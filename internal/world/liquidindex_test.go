@@ -151,8 +151,9 @@ func TestLiquidIndexMatchesRegions(t *testing.T) {
 		}
 		slotted += n
 	}
-	if slotted != len(label) || len(label) != 283640 {
-		t.Fatalf("%d slotted cells, %d region cells, want 283640", slotted, len(label))
+	// The three sea stacks (plan 6) stand in 210 cells of the sea.
+	if slotted != len(label) || len(label) != 283430 {
+		t.Fatalf("%d slotted cells, %d region cells, want 283430", slotted, len(label))
 	}
 	for k, b := range bodies {
 		slot := slots[k]

@@ -1,0 +1,28 @@
+start 00:10:38 load 9.99
+00:10:38 round 1 perf-main load 9.99
+00:11:01 round 1 branch load 8.23
+00:11:24 round 2 branch load 6.49
+00:11:46 round 2 perf-main load 5.32
+00:12:08 round 3 perf-main load 5.10
+00:12:30 round 3 branch load 3.94
+00:12:52 round 4 branch load 3.60
+00:13:14 round 4 perf-main load 3.60
+00:13:36 round 5 perf-main load 3.60
+00:13:58 round 5 branch load 3.52
+00:14:20 round 6 branch load 4.01
+00:14:41 round 6 perf-main load 3.55
+done 00:15:03 load 3.22
+00:15:06 headless perf-main run 1 load 3.22
+00:15:30 headless branch run 1 load 3.10
+00:15:54 headless branch run 2 load 2.77
+00:16:16 headless perf-main run 2 load 3.00
+00:16:38 headless perf-main run 3 load 2.81
+00:17:00 headless branch run 3 load 3.20
+headless-done 00:17:22
+00:17:58 frames 1 main load 2.54
+00:18:50 frames 2 branch load 2.45
+00:19:41 frames 3 branch load 2.93
+00:20:32 frames 4 main load 3.69
+00:21:23 frames 5 main load 3.73
+00:22:15 frames 6 branch load 3.79
+frames-done 00:23:06

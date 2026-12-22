@@ -88,12 +88,12 @@
 - **Build pipeline:**
   1. `island.terrain.ts` keeps every clearance and `taken` registration of the old ruins, boulders and sea stacks, and emits a `Stamp` for each in place of the prop. Each template module holds its old asset's footprint.
   2. `convertIsland(terrain, manifest, seed, stamps)` stamps template cells after the columns phase and before the water phases.
-  3. `tools/island-sync.ts` writes one `manifest.geology.protected` box per boulder and sea stack stamp, spanning bedrock to the stamp's top. `applyGeology` then leaves those columns alone, as the old props did.
+  3. `tools/island-sync.ts` writes one `manifest.geology.protected` box per converted-prop stamp (ruins, boulders and sea stacks), spanning bedrock to the stamp's top. `applyGeology` then leaves those columns alone, as the old props did. *(Amended 21 December during Task 8: the old ruin props protected their whole footprints too, and 112 ruin footprint columns hold no template cell. The stamper also leaves out any template cell that would cover the open face of ground outside its box, so vein exposure outside the boxes is unchanged.)*
 - **Deleted (Jérôme, 21 December):**
   - `structure.cabin.small` and `prop.{ruin_wall,watchtower_ruin,ruined_arch,stone_altar,boulder,sea_stack}`: sources, GLBs and catalog entries;
   - their manifest scenery entries (the `scenery.boulder` kind goes);
   - the viewer's per-asset cutaway (`hints.cutaway`, `setCutaway`, `blocksCottage`, `interior`);
-  - the `cover` case's shelter entity.
+  - the `cover` case's shelter entity. *(Corrected 22 December: only its cabin asset goes. The entity is what the case's `entity_cover` criterion tests, so it stays, with the asset `furniture.table`.)*
 
   The `structure` entity kind stays.
 - **Order around the look:** Jérôme sees the cottage (Task 13) before the workshop re-scout and the long gates. His approval freezes the bundle.
@@ -390,13 +390,13 @@
 **Files:**
 - Create:
   - `apps/web/src/scene/pipeline/island-stamps.ts`: `islandStamps(terrain: TerrainData): Stamp[]` returns the cottage stamp at the cabin anchor and the ruin, boulder and sea stack stamps that the terrain source now emits.
-  - `apps/web/src/scene/pipeline/stone-census.ts`: prints stone obtainable by material and distance band from the cottage door, before and after.
+  - `apps/web/src/scene/pipeline/stone-census.ts` (moved on 22 December beside its output, to `docs/superpowers/evidence/2026-12-21-plan6/_census/`): prints stone obtainable by material and distance band from the cottage door, before and after.
   - `cmd/islandobjects/main.go`: reads the manifest, the catalog and `[{entityId, itemType, cell, rotation}]` as JSON lines, and prints `Bundle.PlacedObject` entities.
   - `docs/superpowers/evidence/2026-12-21-plan6/_confine/confine_test.go`: an overlay test, like `_close-w4`.
 - Delete:
   - `assets/source/structures/structure.cabin.small.asset.ts`, `assets/source/ruins/prop.{ruin_wall,watchtower_ruin,ruined_arch,stone_altar}.asset.ts`, `assets/source/props/prop.boulder.asset.ts`, `assets/source/coast/prop.sea_stack.asset.ts`, with their GLBs and catalog entries;
   - their manifest scenery entries;
-  - the `ent_shelter` entity in `cmd/worldlab/experiments.go` (`cover` case).
+  - the `ent_shelter` entity in `cmd/worldlab/experiments.go` (`cover` case). *(Corrected 22 December: it is back, with the asset `furniture.table`.)*
 
   Update `assets/README.md`, `assets/voxel-study-audit.md` and the invalid `WorldManifest` fixtures that copy the manifest.
 - Modify:
@@ -404,7 +404,7 @@
   - `island-blocks.ts` (`convertIsland(…, stamps)`), `build-assets.ts` (pipeline order per the Fixed decisions);
   - `tools/island-sync.ts`:
     - drop the cabin and its `"anchor"` regex;
-    - write the rock stamps' `geology.protected` boxes;
+    - write every converted-prop stamp's `geology.protected` box (amended in Task 8);
     - place the opening objects through `cmd/islandobjects`, in sorted ID order;
     - a second run must be a no-op;
   - `worlds/island/manifest.json`: objects and items for the door, bed, table and lantern, then copy to the fixture;
@@ -496,6 +496,8 @@ This is the W2.2 recipe from `.superpowers/sdd/2026-12-17-island-redesign/task-3
 - [ ] **Step 5:** Commit "Plan 6: building brushes and nine-grid edges" and push.
 
 ### Task 11: Level-slice cutaway and floating lily pads
+
+*(22 December 2026: Jérôme dropped the cutaway after three versions. Everything about it below is deleted again; the lily pads stay. See [ADR 0025](../../adr/0025-buildings-ladders-pick-up.md).)*
 
 **Files:**
 - Create: `apps/web/src/scene/render/level-slice.ts`, `level-slice.test.ts`.

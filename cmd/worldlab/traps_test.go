@@ -167,3 +167,65 @@ func TestTrapsTwoSeparateLows(t *testing.T) {
 		t.Fatalf("separate lows: %+v", r)
 	}
 }
+
+// walledPit is the plain of top 2 with a ring of walls of top 6 round a
+// 3 × 3 floor of top 2 at x, z 7–9. The ring's east column (10, 8) is a
+// doorway under a lintel: ground up to sill, air above it through layer 4,
+// stone at 5 and 6. With roof, a slab at layer 7 covers the floor's rows z 7
+// and 8, and row z 9 stays open to the sky.
+func walledPit(t *testing.T, sill int, roof bool) (*terrain, []contracts.WaterBody) {
+	t.Helper()
+	ring := func(x, z int) bool {
+		return x >= 6 && x <= 10 && z >= 6 && z <= 10 && (x == 6 || x == 10 || z == 6 || z == 10)
+	}
+	l, bodies := trapLand(t, func(x, z int) int {
+		if ring(x, z) {
+			return 6
+		}
+		return 2
+	}, false)
+	for y := sill + 1; y <= 4; y++ {
+		l.set(10, y, 8, "air")
+	}
+	if roof {
+		for z := 7; z <= 8; z++ {
+			for x := 7; x <= 9; x++ {
+				l.set(x, 7, z, "stone")
+			}
+		}
+	}
+	if l.err != nil {
+		t.Fatal(l.err)
+	}
+	return l, bodies
+}
+
+// Water on a walled floor leaves through a doorway at the floor's level,
+// although a lintel over the doorway closes the ring column by column.
+func TestTrapsDoorwayUnderLintel(t *testing.T) {
+	l, bodies := walledPit(t, 2, false)
+	if r := findTraps(l.volume, bodies); len(r.Columns) != 0 || len(r.Pools) != 0 {
+		t.Fatalf("doorway at the floor: %+v", r)
+	}
+	if land := untrappedLand(l.volume, bodies); !land[[2]int{8, 8}] || !land[[2]int{10, 8}] {
+		t.Fatal("the floor or the doorway counted as trapped land")
+	}
+	// A sill one layer above the floor closes the pit, overhang or not.
+	l, bodies = walledPit(t, 3, false)
+	if r := findTraps(l.volume, bodies); len(r.Columns) != 9 || r.Columns[0] != [2]int{7, 7} || r.Columns[8] != [2]int{9, 9} {
+		t.Fatalf("doorway above the floor: columns = %v", r.Columns)
+	}
+}
+
+// A pit under a roof, closed at its floor's level, still fails where the sky
+// reaches its floor; with a doorway at the floor's level it drains.
+func TestTrapsRoofedClosedPit(t *testing.T) {
+	l, bodies := walledPit(t, 3, true)
+	if r := findTraps(l.volume, bodies); !slices.Equal(r.Columns, [][2]int{{7, 9}, {8, 9}, {9, 9}}) {
+		t.Fatalf("roofed, closed: columns = %v", r.Columns)
+	}
+	l, bodies = walledPit(t, 2, true)
+	if r := findTraps(l.volume, bodies); len(r.Columns) != 0 {
+		t.Fatalf("roofed, open at the floor: columns = %v", r.Columns)
+	}
+}

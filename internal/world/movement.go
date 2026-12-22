@@ -27,6 +27,10 @@ func (m *activeMove) plan(n *Navigation, from contracts.Vec3, target walkTarget,
 	m.Waypoints, m.Target, m.Total = path, target, m.Travelled
 	for _, p := range path {
 		m.Total += math.Hypot(p.X-from.X, p.Z-from.Z)
+		// Route length counts the vertical distance of each climb.
+		if climb := n.climbLength(from, p); climb > 0 {
+			m.Total += climb
+		}
 		from = p
 	}
 	return ""
@@ -167,8 +171,11 @@ func (s *State) stepMove(a *activeAction, out *StepOutput) bool {
 	}
 	if len(m.Waypoints) == 0 {
 		pos := actor.Transform.Position
-		if cell, ok := nav.CellAt(pos); ok && nav.Standable(cell) && target.reached(pos, nav.ContactHeight(cell), radius) {
-			actor.Transform.Position.Y = nav.ContactHeight(cell)
+		if cell, ok := nav.CellAt(pos); ok && nav.Standable(cell) && nav.arrived(target, radius, pos, cell) {
+			// Y snaps only off a ladder: a climb is interpolated.
+			if !nav.Ladder(cell) {
+				actor.Transform.Position.Y = nav.ContactHeight(cell)
+			}
 			s.finishAction(a.CommandID, contracts.ActionStatusCompleted, "", out)
 			return true
 		}

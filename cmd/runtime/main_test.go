@@ -352,7 +352,7 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		{"workshop law", cp.Format, alterSchedule("workshop", "version", "1", "2"), "workshop"},
 		{"workshop cadence", cp.Format, alterSchedule("workshop", "cadence", "1", "2"), "workshop"},
 		{"missing carries", cp.Format, alter("resourceCarries", ""), "resource"},
-		{"prior action law", cp.Format, alterSchedule("actions", "version", "8", "7"), "actions"},
+		{"prior action law", cp.Format, alterSchedule("actions", "version", "9", "8"), "actions"},
 		{"missing plants", cp.Format, alter("plants", ""), "plant"},
 		{"W3 protocol", cp.Format, alter("protocol", `"4.2.0"`), "protocol"},
 		{"missing weather", cp.Format, alter("weather", ""), "weather"},

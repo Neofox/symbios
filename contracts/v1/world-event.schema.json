@@ -102,7 +102,7 @@
     "EntityRemovalReason": {
       "title": "EntityRemovalReason",
       "type": "string",
-      "enum": ["harvested", "consumed", "decayed", "replaced", "admin"]
+      "enum": ["harvested", "consumed", "decayed", "replaced", "admin", "picked_up"]
     },
     "EntityRemovedEvent": {
       "title": "EntityRemovedEvent",

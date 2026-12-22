@@ -170,7 +170,7 @@ func (t *Bundle) MatchesManifest(m contracts.WorldManifest) bool {
 	return reflect.DeepEqual(t.manifest, m)
 }
 
-const NavigationRulesVersion = "symbios-navigation-v2"
+const NavigationRulesVersion = "symbios-navigation-v3"
 
 type assetFootprint struct {
 	size   contracts.GridFootprint

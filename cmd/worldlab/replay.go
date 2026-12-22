@@ -169,7 +169,7 @@ func loadRun(dir string) (runPlan, c.LabRun, error) {
 		return p, r, errors.New("local command log differs from frozen inputs")
 	}
 	if r.Key.Family == "workshop" {
-		p, err = buildWorkshopRun(commands)
+		p, err = buildTripRun(r.Key.CaseID, commands)
 		if r.Fork != nil {
 			// Edited commands can remove a named site. Preserve the original
 			// observations and fixed horizon even with an empty suffix.

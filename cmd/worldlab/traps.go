@@ -1,7 +1,6 @@
 package main
 
 import (
-	"container/heap"
 	"errors"
 	"flag"
 	"fmt"
@@ -36,19 +35,23 @@ func (r trapReport) clean() bool { return !r.NoSea && len(r.Columns) == 0 && len
 
 // trapGrid is the column view of a volume: each column's top solid cell, the
 // columns of each water body and the priority-flood level of every column.
+// The flood itself runs through the volume's open cells, so water passes under
+// an overhang (floodFromSea).
 type trapGrid struct {
+	v     *blocks.Volume
 	w, d  int
 	top   []int
 	flood []int
 	water []int // index of the body whose water fills the column, or -1
 	cols  [][]int
+	sea   [][3]int // every water cell of the sea bodies
 }
 
 const noTop = -1
 
 func buildTrapGrid(v *blocks.Volume, bodies []c.WaterBody) *trapGrid {
 	w, h, d := v.Size()
-	g := &trapGrid{w: w, d: d, top: make([]int, w*d), flood: make([]int, w*d), water: make([]int, w*d), cols: make([][]int, len(bodies))}
+	g := &trapGrid{v: v, w: w, d: d, top: make([]int, w*d), flood: make([]int, w*d), water: make([]int, w*d), cols: make([][]int, len(bodies))}
 	fluid := func(x, y, z int) bool { return v.Category(v.At(x, y, z)) == c.BlockCategoryFluid }
 	for z := range d {
 		for x := range w {
@@ -73,6 +76,9 @@ func buildTrapGrid(v *blocks.Volume, bodies []c.WaterBody) *trapGrid {
 		for len(queue) > 0 {
 			p := queue[0]
 			queue = queue[1:]
+			if body.Kind == c.WaterBodyKindSea {
+				g.sea = append(g.sea, p)
+			}
 			if i := p[2]*w + p[0]; g.water[i] != b {
 				g.water[i] = b
 				g.cols[b] = append(g.cols[b], i)
@@ -90,64 +96,84 @@ func buildTrapGrid(v *blocks.Volume, bodies []c.WaterBody) *trapGrid {
 	return g
 }
 
-type floodItem struct{ level, z, x int }
-type floodHeap []floodItem
-
-func (h floodHeap) Len() int { return len(h) }
-func (h floodHeap) Less(a, b int) bool {
-	if h[a].level != h[b].level {
-		return h[a].level < h[b].level
+// floodFromSea runs a priority flood from the water of every sea body through
+// the open cells of the volume, those neither solid nor outside it, six faces
+// at a time. A cell's level is the lowest layer water standing in it must rise
+// to before it reaches the sea: the minimum over paths of open cells of the
+// highest layer on the path. Rain lands on a column's top, so a column's flood
+// is the level of the cell over its top, less one: the lowest height at which
+// water standing on it could be reached from the sea, the same as the highest
+// top on the best four-neighbour path where no column has an overhang, and
+// lower where water passes under one (a doorway under a lintel). A top that
+// the flood never reaches is trapped. Only the sea drains; the edge of the
+// volume does not.
+//
+// Nothing above the layer over the highest top is open to the flood: that
+// layer is open over every column, so no path needs to rise above it.
+func (g *trapGrid) floodFromSea() bool {
+	if len(g.sea) == 0 {
+		return false
 	}
-	if h[a].z != h[b].z {
-		return h[a].z < h[b].z
+	_, h, _ := g.v.Size()
+	ceiling := 0
+	for _, t := range g.top {
+		ceiling = max(ceiling, t+1)
 	}
-	return h[a].x < h[b].x
-}
-func (h floodHeap) Swap(a, b int) { h[a], h[b] = h[b], h[a] }
-func (h *floodHeap) Push(x any)   { *h = append(*h, x.(floodItem)) }
-func (h *floodHeap) Pop() any {
-	old := *h
-	n := len(old) - 1
-	x := old[n]
-	*h = old[:n]
-	return x
-}
-
-// flood runs the priority flood from the columns of every sea body. A column's
-// level is the lowest height at which water standing on it could be reached
-// from the sea: the minimum over four-neighbour paths of the highest top on
-// the path. Only the sea drains; the edge of the volume does not.
-func (g *trapGrid) floodFromSea(bodies []c.WaterBody) bool {
-	seen := make([]bool, g.w*g.d)
-	var h floodHeap
-	sea := false
-	for b, body := range bodies {
-		if body.Kind != c.WaterBodyKindSea {
-			continue
-		}
-		for _, i := range g.cols[b] {
-			sea = true
-			if !seen[i] {
-				seen[i] = true
-				g.flood[i] = g.top[i]
-				heap.Push(&h, floodItem{g.top[i], i / g.w, i % g.w})
+	ceiling = min(ceiling, h-1)
+	layer := g.w * g.d
+	index := func(x, y, z int) int { return x + g.w*z + layer*y }
+	open := make([]bool, layer*(ceiling+1))
+	level := make([]int16, len(open))
+	for y := 0; y <= ceiling; y++ {
+		for z := range g.d {
+			for x := range g.w {
+				i := index(x, y, z)
+				cat := g.v.Category(g.v.At(x, y, z))
+				open[i] = cat == c.BlockCategoryAir || cat == c.BlockCategoryFluid
+				level[i] = -1
 			}
 		}
 	}
-	for h.Len() > 0 {
-		it := heap.Pop(&h).(floodItem)
-		for _, o := range [][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
-			x, z := it.x+o[0], it.z+o[1]
-			if x < 0 || z < 0 || x >= g.w || z >= g.d || seen[z*g.w+x] {
-				continue
-			}
-			i := z*g.w + x
-			seen[i] = true
-			g.flood[i] = max(g.top[i], it.level)
-			heap.Push(&h, floodItem{g.flood[i], z, x})
+	// A bucket per level: a popped level never falls, so each bucket is done
+	// once the flood moves past it, and a cell is final when first reached.
+	buckets := make([][]int32, ceiling+1)
+	for _, p := range g.sea {
+		if i := index(p[0], p[1], p[2]); p[1] <= ceiling && level[i] < 0 {
+			level[i] = int16(p[1])
+			buckets[p[1]] = append(buckets[p[1]], int32(i))
 		}
 	}
-	return sea
+	for l := 0; l <= ceiling; l++ {
+		for k := 0; k < len(buckets[l]); k++ {
+			i := int(buckets[l][k])
+			x, z, y := i%g.w, i/g.w%g.d, i/layer
+			for _, o := range [6][3]int{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}} {
+				nx, ny, nz := x+o[0], y+o[1], z+o[2]
+				if nx < 0 || nz < 0 || ny < 0 || nx >= g.w || nz >= g.d || ny > ceiling {
+					continue
+				}
+				n := index(nx, ny, nz)
+				if !open[n] || level[n] >= 0 {
+					continue
+				}
+				nl := max(ny, l)
+				level[n] = int16(nl)
+				buckets[nl] = append(buckets[nl], int32(n))
+			}
+		}
+		buckets[l] = nil
+	}
+	for i, t := range g.top {
+		switch {
+		case t+1 > ceiling:
+			g.flood[i] = t
+		case level[index(i%g.w, t+1, i/g.w)] < 0:
+			g.flood[i] = h
+		default:
+			g.flood[i] = int(level[index(i%g.w, t+1, i/g.w)]) - 1
+		}
+	}
+	return true
 }
 
 func (g *trapGrid) trapped(i int) bool { return g.flood[i] > g.top[i] }
@@ -166,7 +192,7 @@ func (g *trapGrid) trapped(i int) bool { return g.flood[i] > g.top[i] }
 func findTraps(v *blocks.Volume, bodies []c.WaterBody) trapReport {
 	g := buildTrapGrid(v, bodies)
 	var r trapReport
-	if !g.floodFromSea(bodies) {
+	if !g.floodFromSea() {
 		r.NoSea = true
 		return r
 	}
@@ -258,7 +284,7 @@ func findTraps(v *blocks.Volume, bodies []c.WaterBody) trapReport {
 func untrappedLand(v *blocks.Volume, bodies []c.WaterBody) map[[2]int]bool {
 	g := buildTrapGrid(v, bodies)
 	land := map[[2]int]bool{}
-	if !g.floodFromSea(bodies) {
+	if !g.floodFromSea() {
 		return land
 	}
 	for i := range g.top {

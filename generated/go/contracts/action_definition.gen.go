@@ -45,15 +45,16 @@ const (
 	ActionKindDig        ActionKind = "dig"
 	ActionKindBuildBlock ActionKind = "build_block"
 	ActionKindClear      ActionKind = "clear"
+	ActionKindPickUp     ActionKind = "pick_up"
 )
 
 // ActionKindValues lists every ActionKind in schema order.
-var ActionKindValues = []ActionKind{ActionKindMoveTo, ActionKindInspect, ActionKindGather, ActionKindEat, ActionKindDrink, ActionKindRest, ActionKindSleep, ActionKindPlant, ActionKindWater, ActionKindCraft, ActionKindPlace, ActionKindWait, ActionKindDig, ActionKindBuildBlock, ActionKindClear}
+var ActionKindValues = []ActionKind{ActionKindMoveTo, ActionKindInspect, ActionKindGather, ActionKindEat, ActionKindDrink, ActionKindRest, ActionKindSleep, ActionKindPlant, ActionKindWater, ActionKindCraft, ActionKindPlace, ActionKindWait, ActionKindDig, ActionKindBuildBlock, ActionKindClear, ActionKindPickUp}
 
 // Valid reports whether v is a declared ActionKind.
 func (v ActionKind) Valid() bool {
 	switch v {
-	case ActionKindMoveTo, ActionKindInspect, ActionKindGather, ActionKindEat, ActionKindDrink, ActionKindRest, ActionKindSleep, ActionKindPlant, ActionKindWater, ActionKindCraft, ActionKindPlace, ActionKindWait, ActionKindDig, ActionKindBuildBlock, ActionKindClear:
+	case ActionKindMoveTo, ActionKindInspect, ActionKindGather, ActionKindEat, ActionKindDrink, ActionKindRest, ActionKindSleep, ActionKindPlant, ActionKindWater, ActionKindCraft, ActionKindPlace, ActionKindWait, ActionKindDig, ActionKindBuildBlock, ActionKindClear, ActionKindPickUp:
 		return true
 	}
 	return false

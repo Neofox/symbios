@@ -172,7 +172,7 @@ func TestKernelSchedule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := k.Schedule(), []ScheduleEntry{{"weather", 2, 3000, 0}, {"rain", 3, 5, 0}, {"soil", 6, 3000, 0}, {"liquids", 10, 5, 0}, {"vegetation", 5, 3000, 0}, {"resources", 1, 1, 0}, {"workshop", 1, 1, 0}, {"actions", 8, 1, 0}}; !reflect.DeepEqual(got, want) {
+	if got, want := k.Schedule(), []ScheduleEntry{{"weather", 2, 3000, 0}, {"rain", 3, 5, 0}, {"soil", 6, 3000, 0}, {"liquids", 10, 5, 0}, {"vegetation", 5, 3000, 0}, {"resources", 1, 1, 0}, {"workshop", 1, 1, 0}, {"actions", 9, 1, 0}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("schedule %v, want %v", got, want)
 	}
 	rain := SystemSpec{Version: 3, After: []string{"weather"},
@@ -212,8 +212,8 @@ func TestKernelSchedule(t *testing.T) {
 		t.Fatalf("workshop spec %+v, want %+v", got, workshop)
 	}
 	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation}
-	actions := SystemSpec{Version: 8, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop"}, Reads: append(all, FacetWeather), Writes: all,
-		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "station_job_changed", "water_transferred", "inspected", "snow_cover_changed"}}
+	actions := SystemSpec{Version: 9, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop"}, Reads: append(all, FacetWeather), Writes: all,
+		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "entity_removed", "station_job_changed", "water_transferred", "inspected", "snow_cover_changed"}}
 	if got := (ActionSystem{}).Spec(); !reflect.DeepEqual(got, actions) {
 		t.Fatalf("actions spec %+v, want %+v", got, actions)
 	}

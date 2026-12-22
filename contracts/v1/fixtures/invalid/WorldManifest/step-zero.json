@@ -2,7 +2,7 @@
   "description": "stepMillis must be at least 10 ms",
   "expectPath": "/clock/stepMillis",
   "data": {
-    "protocolVersion": "9.3.0",
+    "protocolVersion": "9.4.0",
     "worldId": "wld_island",
     "name": "Genesis Island",
     "seed": 20261207,
@@ -407,24 +407,6 @@
         }
       },
       {
-        "kind": "scenery.boulder",
-        "assetIds": [
-          "prop.boulder"
-        ],
-        "blocksWalking": true,
-        "blocksBuilding": true,
-        "support": "ground",
-        "clear": {
-          "durationMillis": 6000,
-          "yields": [
-            {
-              "itemType": "block.stone",
-              "quantity": 4
-            }
-          ]
-        }
-      },
-      {
         "kind": "scenery.boulder_small",
         "assetIds": [
           "prop.boulder_small"
@@ -523,14 +505,10 @@
           "flora.giant_mushroom",
           "prop.standing_stone",
           "prop.standing_stone.fallen",
-          "prop.sea_stack",
           "prop.crystal_cluster",
-          "prop.ruin_wall",
-          "prop.watchtower_ruin",
           "prop.signpost",
           "prop.shipwreck",
           "prop.lantern_post",
-          "prop.stone_altar",
           "prop.cave_mouth",
           "prop.beehive_tree",
           "prop.crate_stack",
@@ -546,8 +524,7 @@
         "assetIds": [
           "prop.fence.garden",
           "prop.potting_bench",
-          "prop.flower_bank",
-          "prop.ruined_arch"
+          "prop.flower_bank"
         ],
         "blocksWalking": false,
         "blocksBuilding": true,

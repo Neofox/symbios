@@ -12,11 +12,44 @@
  * - inlaid masonry repeats a flush diamond on near tops and sides, keeping the plain far tones;
  * - no per-block noise; lighting detail is baked corner AO only.
  *
+ * Building brushes and nine-grid edges (Plan 6), for the building materials of the island's templates
+ * (the cottage and the ruins; the rocks are natural stone and keep its strata, like the terrain):
+ * - a brush is a tile of 2–4 tones (edges included) that repeats every 3–8 blocks, anchored to world block coordinates
+ *   so it runs on across blocks, chunks and regions: rows[by mod h][u mod w], rows[0] the layer where
+ *   by mod h is 0, u = bx on ±Z, +Y and −Y faces and bz on ±X faces. Wall brushes are 8 × 7 and roof
+ *   brushes 6 × 3, as in the voxel-look study (source/INDEX.csv);
+ * - edges are the nine-grid's border tones, chosen per face from the block's neighbours (mesher.ts
+ *   edgeRole): on walls the corner (a side face whose neighbour along the wall is not a building block,
+ *   so wall ends and the jambs of openings) and the top (no building block above); on roofs the eave
+ *   (air directly below) and the ridge (no roof block one layer up beside it). An edge outranks the brush;
+ *   corner outranks top and eave outranks ridge;
+ * - a floor material (plank) lays its brush flat on near top faces, rows along z (rows[bz mod h][bx mod w])
+ *   and over the top edge: a floor is one layer with nothing built above it, so by its layer or its edge
+ *   it would be one flat colour;
+ * - the brush is near-level detail, like the diamond: the far level draws the brush's first tone, the
+ *   material's `top` and `side`, and the edges at both levels;
+ * - every tone is a ramp tone of the study (study_<ramp>_<n>, assets/source/blocks/study-ramps.json),
+ *   and `ramp` holds the lightest and darkest tones drawn, which differ in hue as well as value.
+ *
  * Tones are names of the Symbios palette (assets/source/palette.json) or "#rrggbb" literals.
- * Ground materials keep the tones the heightfield terrain was approved with. Building materials,
- * which the heightfield never drew, use original two-stop ramps whose light and dark ends differ
- * in hue as well as value. Nine-grid building brushes are Plan 6.
+ * Ground materials keep the tones the heightfield terrain was approved with. The other building
+ * materials, which the heightfield never drew, use original two-stop ramps whose light and dark ends
+ * differ in hue as well as value.
  */
+
+/** A building material's tile pattern: rows of tone-index digits, rows[0] the bottom one. */
+export interface BlockBrush {
+  readonly tones: readonly string[];
+  readonly rows: readonly string[];
+}
+
+/** A building material's nine-grid edge tones by role; walls draw corner and top, roofs eave and ridge. */
+export interface BlockEdges {
+  readonly corner?: string;
+  readonly top?: string;
+  readonly eave?: string;
+  readonly ridge?: string;
+}
 
 export interface BlockLookSource {
   /** Top-face tones: a base and an optional alternate. */
@@ -35,6 +68,12 @@ export interface BlockLookSource {
   readonly ramp?: readonly [string, string];
   /** Near-level diamond, inlay then backing. */
   readonly diamond?: readonly [string, string];
+  /** Near-level tile pattern of a building material, on every face. */
+  readonly brush?: BlockBrush;
+  /** Edge tones of a building material, at both levels. */
+  readonly edges?: BlockEdges;
+  /** Near top faces lay the brush flat, rows along z, instead of drawing the top edge. */
+  readonly floor?: true;
 }
 
 /** Block layers per side band. */
@@ -52,25 +91,119 @@ export const AO_CURVE: readonly [number, number, number, number] = [0.6, 0.76, 0
 const SOIL: BlockLookSource["side"] = ["dirt.light", "dirt.mid"];
 const STRATA: BlockLookSource["side"] = ["stone.mid", "stone.dark"];
 
-/** Original two-stop ramps for built materials: light end, dark end (hue-shifted). */
+/** Original two-stop ramps for the built materials without a brush: light end, dark end (hue-shifted). */
 const RAMPS = {
-  plank: ["#a8995f", "#4f4538"], // olive tan to cool umber
-  log: ["#8a7449", "#4a3b30"], // warm bark to cool brown
-  cobble: ["#8d9196", "#5f5850"], // blue-grey to brown-grey
-  cut_stone: ["#b9b6ab", "#6f747c"], // warm ashlar to cool slate
   brick: ["#c07a52", "#7d3f33"], // fired orange to oxblood
-  clay_tile: ["#c98d5c", "#874135"], // terracotta to rust
   iron_mosaic: ["#e19e63", "#474960"], // copper inlay on blue slate
   brick_wall: ["#dc8758", "#873b3c"], // coral firebrick to plum clay
-  stone_wall: ["#b3bccc", "#57596e"], // pearl granite to blue slate
   thatch_roof: ["#efce74", "#926344"], // new straw to russet reeds
-  wattle_wall: ["#e3bf92", "#956449"], // pale daub to willow
   dyed_plank: ["#58a4a1", "#395077"], // lagoon green to indigo
   yellow_tile: ["#ffdc64", "#b25b32"], // saffron glaze to copper
   thatch: ["#d2bc72", "#7f6a4a"], // straw to weathered brown
 } as const satisfies Record<string, readonly [string, string]>;
 
 const built = (r: readonly [string, string]): BlockLookSource => ({ top: [r[0]], side: [r[0], r[1]], ramp: r });
+
+/**
+ * A brushed building material: the brush near, its first tone far (top and side), the edges at both
+ * levels, and the ramp ends, its lightest and darkest tones drawn.
+ */
+const brushed = (brush: BlockBrush, edges: BlockEdges, ramp: readonly [string, string]): BlockLookSource => ({
+  top: [brush.tones[0]!],
+  side: [brush.tones[0]!],
+  ramp,
+  brush,
+  edges,
+});
+
+// The template materials' brushes, each an original layout in the study's tones. Rows are listed
+// bottom first (rows[0] is the layer where by mod h is 0). The timber frame (log posts, the ends of plank
+// walls) shares one post tone, study_wood_13; the jambs and sills of wattle openings are a light trim, so
+// only the frame is dark.
+const POST = "study_wood_13"; // #5a3d2d: the wood ramp's warm dark brown
+
+/**
+ * Cottage infill: pale daub (study clay ramp, cream end) with a few warmer and worn patches, and limewashed
+ * grey jambs and sills round its openings.
+ */
+const WATTLE_WALL = brushed(
+  {
+    tones: ["study_clay_6", "study_clay_7", "study_clay_8"], // #dccaa3 daub, #d0b884 warm, #c1a975 worn
+    rows: ["00000220", "00000000", "11000000", "00000100", "00000000", "00110002", "00000000"],
+  },
+  { corner: "study_clay_5", top: "study_clay_5" }, // #979492 limewashed jambs and sills
+  ["study_clay_6", "study_clay_5"],
+);
+
+/** Cottage frame: dark olive timber with lighter grain runs (study wood ramp, dark end). */
+const LOG = brushed(
+  {
+    tones: ["study_wood_8", "study_wood_7"], // #4e442f, #65573a
+    rows: ["00011100", "00000000", "11000001", "00000000", "00000110", "00000000", "00110000"],
+  },
+  { corner: POST, top: "study_wood_7" },
+  ["study_wood_7", POST],
+);
+
+/**
+ * Cottage floor and gables: boards two blocks wide, each with one butt joint at its own height; vertical on
+ * walls and laid along z on the floor.
+ */
+const PLANK: BlockLookSource = { ...brushed(
+  {
+    tones: ["study_wood_1", "study_wood_2", "study_wood_3"], // #a59465, #958455, #86764a joint
+    rows: ["00110011", "22110011", "00110022", "00110011", "00220011", "00110011", "00112211"],
+  },
+  { corner: POST, top: "study_wood_2" },
+  ["study_wood_1", POST],
+), floor: true };
+
+/** Cottage plinth and ruin rubble: grey cobbles with blue-grey ones set two blocks long. */
+const COBBLE = brushed(
+  {
+    tones: ["study_rock_3", "study_stone_5"], // #82807b, #676d74
+    rows: ["00110000", "00000011", "01100000", "00001100", "10000001", "00011000", "00000110"],
+  },
+  { corner: "study_stone_10", top: "study_rock_4" }, // #644f46 brown-grey ends, #918d86 lit tops
+  ["study_rock_4", "study_stone_10"],
+);
+
+/** Ruin dressing: khaki ashlar (study stone ramp, khaki stones) with lighter stones and one weathered brown-grey. */
+const CUT_STONE = brushed(
+  {
+    tones: ["study_stone_13", "study_stone_14", "study_stone_11"], // #9b8f6d, #a69c7f, #69534a
+    rows: ["00000110", "00000000", "10000001", "00000000", "00110000", "00000000", "00000200"],
+  },
+  { corner: "study_stone_12", top: "study_stone_14" }, // #8e8260 darker quoins, #a69c7f cap
+  ["study_stone_14", "study_stone_11"],
+);
+
+/**
+ * Ruin walling: coursed blue-grey rubble with darker and brown-grey stones. A broken wall one block
+ * thick has a corner at every step of its top, so its ends draw the brush's own darker blue-grey,
+ * close to the field, and its lit broken top carries the outline; four tones in all.
+ */
+const STONE_WALL = brushed(
+  {
+    tones: ["study_stone_5", "study_stone_4", "study_stone_11"], // #676d74, #575e67, #69534a
+    rows: ["11100000", "00000222", "00110000", "20000011", "00022200", "11000000", "00001100"],
+  },
+  { corner: "study_stone_4", top: "study_rock_4" }, // #575e67, #918d86
+  ["study_rock_4", "study_stone_11"],
+);
+
+/**
+ * Cottage roof: muted terracotta courses (study clay ramp, rust end), every third one darker, a few
+ * darker tiles between; a dark eave and a pale ridge cap (the clay ramp's cream end) so both lines read.
+ */
+const CLAY_TILE = brushed(
+  {
+    tones: ["study_clay_10", "study_clay_11"], // #864e31, #7a452a
+    rows: ["000100", "111111", "010000"],
+  },
+  { eave: "study_clay_13", ridge: "study_clay_9" }, // #592e18, #b5a37b
+  ["study_clay_9", "study_clay_13"],
+);
 
 export const BLOCK_LOOKS: Readonly<Record<string, BlockLookSource>> = {
   bedrock: { top: ["stone.deep"], side: ["stone.deep"] },
@@ -105,17 +238,17 @@ export const BLOCK_LOOKS: Readonly<Record<string, BlockLookSource>> = {
   path: { top: ["path.mid"], side: SOIL },
   tilled_soil: { top: ["soil.tilled", "soil.wet"], side: SOIL, pattern: "rows", farTop: "soil.tilled_dark" },
   pond_bed: { top: ["soil.wet", "sand.wet"], side: STRATA, patchSeed: 47 },
-  plank: built(RAMPS.plank),
-  log: built(RAMPS.log),
-  cobble: built(RAMPS.cobble),
-  cut_stone: built(RAMPS.cut_stone),
+  plank: PLANK,
+  log: LOG,
+  cobble: COBBLE,
+  cut_stone: CUT_STONE,
   brick: built(RAMPS.brick),
-  clay_tile: built(RAMPS.clay_tile),
+  clay_tile: CLAY_TILE,
   thatch: built(RAMPS.thatch),
   brick_wall: built(RAMPS.brick_wall),
-  stone_wall: built(RAMPS.stone_wall),
+  stone_wall: STONE_WALL,
   thatch_roof: built(RAMPS.thatch_roof),
-  wattle_wall: built(RAMPS.wattle_wall),
+  wattle_wall: WATTLE_WALL,
   dyed_plank: built(RAMPS.dyed_plank),
   yellow_tile: { ...built(RAMPS.yellow_tile), diamond: RAMPS.yellow_tile },
 };

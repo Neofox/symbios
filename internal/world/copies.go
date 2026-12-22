@@ -117,6 +117,7 @@ func copyCommand(c contracts.ActionCommand) contracts.ActionCommand {
 	if p := a.ClearParams; p != nil {
 		p.ToolItemType = copyPtr(p.ToolItemType)
 	}
+	a.PickUpParams = copyPtr(a.PickUpParams)
 	return c
 }
 

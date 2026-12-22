@@ -2,7 +2,7 @@
 
 Run these commands from the repository root. For a first visit, follow the [quickstart](../README.md#quickstart).
 
-[Setup](#setup) · [Storage](#storage) · [Scripts](#scripts) · [Workshop](#building-a-workshop) · [World Lab](#private-world-lab) · [Tests](#tests-and-checks) · [Field guide](#field-guide) · [Code map](#project-layout)
+[Setup](#setup) · [Storage](#storage) · [Scripts](#scripts) · [Workshop](#building-a-workshop) · [Home trip](#the-home-trip) · [World Lab](#private-world-lab) · [Tests](#tests-and-checks) · [Field guide](#field-guide) · [Code map](#project-layout)
 
 ## Setup
 
@@ -31,11 +31,11 @@ mise exec -- pnpm --filter @symbios/web dev
 | Web observer (Vite dev) | `127.0.0.1:5173` |
 | PostgreSQL (Docker Compose) | `127.0.0.1:5432` |
 
-Genesis Island (`worlds/island`) has 512 × 80 × 512 half-metre blocks and 40 materials. The smaller Field garden (`worlds/fieldlab`) supplies the seed data for controlled World Lab layouts. The seasons lab (`worlds/seasonlab`) is a small World Lab world with the same four seasons. Since the [island redesign](adr/0023-island-redesign.md) the installed island has them too, with winter on.
+Genesis Island (`worlds/island`) has 512 × 80 × 512 half-metre blocks and 46 materials. The smaller Field garden (`worlds/fieldlab`) supplies the seed data for controlled World Lab layouts. The seasons lab (`worlds/seasonlab`) is a small World Lab world with the same four seasons. Since the [island redesign](adr/0023-island-redesign.md) the installed island has them too, with winter on. The creature starts beside a [cottage built of blocks](wiki/home.md).
 
 ## Storage
 
-**Use a fresh store** after a change to the bundle, schedule, protocol or checkpoint format. Keep old saves with their matching runtime and bundle. The current build uses [checkpoint 19](adr/0023-island-redesign.md#versions), block format 3 and protocol 9.3.0, with weather law 2, rain law 3, soil law 6, liquids law 10, vegetation law 5 and actions law 8. See the [compatibility policy](../contracts/README.md#compatibility-policy).
+**Use a fresh store** after a change to the bundle, schedule, protocol or checkpoint format. Keep old saves with their matching runtime and bundle. The current build uses [checkpoint 19](adr/0023-island-redesign.md#versions), block format 3 and protocol 9.4.0, with weather law 2, rain law 3, soil law 6, liquids law 10, vegetation law 5, actions law 9 and navigation rules v3. The last two and the protocol changed with [ladders and `pick_up`](adr/0025-buildings-ladders-pick-up.md#versions). See the [compatibility policy](../contracts/README.md#compatibility-policy).
 
 To use local PostgreSQL, copy `.env.example` to a new `.env` if needed, configure the local password and start the database with `docker compose -f infra/compose.yaml --env-file .env up -d`. Set `SYMBIOS_DATABASE_URL` in the runtime shell to a fresh database before launching Go. Each running world uses one dedicated PostgreSQL writer connection in addition to the read pool. Keep credentials out of Git.
 
@@ -72,7 +72,7 @@ mise exec -- go test -count=1 -run '^TestWorkshop(Script|Smoke)$' ./cmd/runtime 
 SYMBIOS_STORE=memory SYMBIOS_COMMAND_FILE=scripts/examples/workshop.json mise exec -- go run ./cmd/runtime
 ```
 
-For all fourteen chains, run the [298 recorded commands](superpowers/evidence/2026-12-15-w6/commands.jsonl) with the private Lab. The full verifier replays from spawn and checks each saved interval. Look for exit code zero and `verified 14 chains from spawn, 68 windows, cursor=14575`. The [trial record](superpowers/evidence/2026-12-15-w6/trip.md#reproduce-and-verify) includes a fresh survey and the final hash.
+For all fourteen chains, run the [298 recorded commands](superpowers/evidence/2026-12-15-w6/commands.jsonl) with the private Lab. The full verifier replays from spawn and checks each saved interval. Look for exit code zero and `verified 14 chains from spawn, 68 windows, cursor=14759`. The [trial record](superpowers/evidence/2026-12-15-w6/trip.md#reproduce-and-verify) includes a fresh survey and the final hash.
 
 ```sh
 out=$(mktemp -d)
@@ -91,6 +91,29 @@ For a quick partial replay, window 36 checks the one tick when the kiln becomes 
 ```sh
 mise exec -- pnpm --filter @symbios/web dev --config src/scene/dev/lab.vite.ts --port 5174
 ```
+
+## The home trip
+
+A second recorded trip uses the creature's home. In [92 commands](superpowers/evidence/2026-12-21-plan6/home-commands.jsonl) the creature sleeps in its bed, digs a cut stone from a ruin, makes ladders, climbs the watchtower, then repairs its cottage and moves its table. The check replays the trip from spawn and from each checkpoint. Look for exit code zero and `verified 8 home milestones from spawn, 11 windows, cursor=540`.
+
+```sh
+out=$(mktemp -d)
+mise exec -- go build -o "$out/worldlab" ./cmd/worldlab
+"$out/worldlab" home -seed 20261207 -commands docs/superpowers/evidence/2026-12-21-plan6/home-commands.jsonl -out "$out/home"
+"$out/worldlab" verify-home -out "$out/home"
+```
+
+To watch it, start the server in the same shell and the viewer in a second terminal, then open the [private viewer](http://127.0.0.1:5174/?stream=lab&quality=balanced). Seek to `38876` for a climb or `40536` for the table. The [review record](reviews/2026-12-21-buildings.md#3-watch-it) lists every milestone and movement.
+
+```sh
+"$out/worldlab" view -case home -results "$out/home"
+```
+
+```sh
+mise exec -- pnpm --filter @symbios/web dev --config src/scene/dev/lab.vite.ts --port 5174
+```
+
+For one partial replay, `verify-home -out "$out/home" -window 5` checks the climb past a chunk edge. The [trip record](superpowers/evidence/2026-12-21-plan6/home.md) has the route, the checks and the identities.
 
 ## Private World Lab
 
@@ -115,7 +138,7 @@ intact="$out/quick/irrigation/control"
 
 Start Vite in another terminal using the command below, then [compare the two runs](wiki/lab.md#compare-two-recordings). Stop the lab with Ctrl+C. To reproduce the expected scientific failure, run `"$lab" replay -run "$out/fork" -check channel_cut -out "$out/failure"`. Expect exit 1 and a `failure.json` reporting no completed action and no flow at tick 72,000. The ordinary replay above must exit 0.
 
-Use `"$lab" record -family hydrology -case cover -arm treatment -out "$out/bridge"` to record another case. See `"$lab" suite -profile full -dry-run` for family, case, arm, seed and duration. Run `-preflight` in place of `-dry-run` to check the openings and estimate storage. Allow extra space for growth, CSV and native verification. Use `-profile full -max-ticks 4320000 -out "$out/short"` for complete cases up to ten simulated days each. Both that run and quick produce partial reports. Only `-profile full -out "$out/full"` requests every gate. Exit 2 means incomplete or invalid evidence. For commands in `suite.json`, set `SUITE_DIR` to the suite root and put the built `worldlab` on `PATH`.
+Use `"$lab" record -family hydrology -case cover -arm treatment -out "$out/bridge"` to record another case. See `"$lab" suite -profile full -dry-run` for the family, case, arm, seed and duration of all 177 runs. Run `-preflight` in place of `-dry-run` to check the openings and estimate storage. Allow extra space for growth, CSV and native verification. Use `-profile full -max-ticks 4320000 -out "$out/short"` for complete cases up to ten simulated days each. Both that run and quick produce partial reports. Only `-profile full -out "$out/full"` requests every gate. Exit 2 means incomplete or invalid evidence. For commands in `suite.json`, set `SUITE_DIR` to the suite root and put the built `worldlab` on `PATH`.
 
 At a cut T, `-commands FILE` replaces commands submitted after T. An empty file clears that suffix. `-rain FILE` replaces precipitation overrides from T onward. Uncovered times use natural weather. Omit either flag to retain those original inputs. Supply one generated `LabCommand` or `LabRainInterval` from the [lab schema](../contracts/v1/lab-report.schema.json) per line. An edited run retains the original end tick. Both the original and child keep complete inputs and their own checkpoints.
 
@@ -259,10 +282,10 @@ After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh 
 | `internal/budget` | LLM spend ledger, grants, settlement |
 | `apps/mind` | TypeScript cognition worker: OpenAI provider and rule-based fallback |
 | `apps/web` | Observer client: protocol client and Three.js voxel renderer |
-| `contracts/v1` | Versioned JSON Schemas, the single source of truth (protocol 9.3.0) |
+| `contracts/v1` | Versioned JSON Schemas, the single source of truth (protocol 9.4.0) |
 | `generated`, `packages/contracts` | Generated Go and TypeScript bindings, never hand-written |
 | `worlds/island`, `worlds/fieldlab`, `worlds/seasonlab` | Island, field experiment and four-season lab inputs |
-| `cmd/worldlab` | Private viewer, weather diagnostics, hydrology, vegetation and workshop trials |
+| `cmd/worldlab` | Private viewer, weather diagnostics, hydrology, vegetation, workshop and home trials |
 | `docs` | Architecture, ADRs, plans, repository reviews and the illustrated wiki |
 | `tools/contractgen` | Contract code generator (`make gen`, `make check-gen`) |
 

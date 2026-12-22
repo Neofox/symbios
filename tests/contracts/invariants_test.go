@@ -8,10 +8,13 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	"symbios/generated/go/contracts"
@@ -292,17 +295,16 @@ func islandScenery() []contracts.SceneryKind {
 		plant("round", "round", "tree.round"),
 		plant("maple", "maple", "maple"),
 		plant("apple", "apple", "apple_tree"),
-		kind("scenery.boulder", true, clear(6000, "block.stone", 4), nil, "prop.boulder"),
 		kind("scenery.boulder_small", false, clear(3000, "block.stone", 1), nil, "prop.boulder_small"),
 		kind("scenery.driftwood", true, clear(3000, "block.log", 1), nil, "prop.driftwood"),
 		kind("scenery.quarry", true, nil, gather(4000, "block.stone", 1, 12), "prop.quarry_blocks"),
 		kind("scenery.clay_mound", true, nil, gather(4000, "block.clay", 1, 8), "prop.clay_mound"),
 		kind("scenery.ore_vein", true, nil, gather(6000, "block.ore", 1, 6), "prop.ore_vein"),
 		kind("scenery.landmark", true, nil, nil,
-			"flora.giant_mushroom", "prop.standing_stone", "prop.standing_stone.fallen", "prop.sea_stack", "prop.crystal_cluster",
-			"prop.ruin_wall", "prop.watchtower_ruin", "prop.signpost", "prop.shipwreck", "prop.lantern_post", "prop.stone_altar",
-			"prop.cave_mouth", "prop.beehive_tree", "prop.crate_stack", "prop.woodpile", "prop.stump_seat"),
-		kind("scenery.decor", false, nil, nil, "prop.potting_bench", "prop.flower_bank", "prop.ruined_arch"),
+			"flora.giant_mushroom", "prop.standing_stone", "prop.standing_stone.fallen", "prop.crystal_cluster", "prop.signpost",
+			"prop.shipwreck", "prop.lantern_post", "prop.cave_mouth", "prop.beehive_tree", "prop.crate_stack", "prop.woodpile",
+			"prop.stump_seat"),
+		kind("scenery.decor", false, nil, nil, "prop.potting_bench", "prop.flower_bank"),
 		fence,
 		crop("flax", "flora.flax"),
 		crop("wheat", "flora.wheat"),
@@ -391,6 +393,7 @@ func TestIslandPlan4Data(t *testing.T) {
 		"rest":        {"optional_entity", "RestParams", 2, 3600000},
 		"sleep":       {"optional_entity", "SleepParams", 2, 43200000},
 		"place":       {"cell", "PlaceParams", 2, 30000},
+		"pick_up":     {"entity", "PickUpParams", 2, 30000},
 	} {
 		i := slices.IndexFunc(m.Actions, func(a contracts.ActionDefinition) bool { return a.Kind == kind })
 		if i < 0 {
@@ -474,14 +477,39 @@ func TestIslandPlan4SceneryCoversExport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(world.Props) != 1363 {
-		t.Errorf("export has %d props, want 1363", len(world.Props))
+	if len(world.Props) != 1323 {
+		t.Errorf("export has %d props, want 1323", len(world.Props))
 	}
-	blocking := 0
+	// Scenery ids are stable (ADR 0012, scenery-ids.ts): each prop has its
+	// ledger number, keyed by asset and exported x and z, in ascending order.
+	// The ledger numbers 1363 keys densely; the 40 props plan 6 stamped as
+	// blocks retired theirs, and no other prop took them.
+	var ledger struct {
+		Next int            `json:"next"`
+		IDs  map[string]int `json:"ids"`
+	}
+	b, err := os.ReadFile("../../assets/source/terrain/scenery-ids.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(b, &ledger); err != nil {
+		t.Fatal(err)
+	}
+	numbers := slices.Sorted(maps.Values(ledger.IDs))
+	if ledger.Next != 1364 || len(numbers) != 1363 || numbers[0] != 1 || numbers[len(numbers)-1] != 1363 || len(slices.Compact(numbers)) != 1363 {
+		t.Fatalf("ledger next %d, %d keys, not numbered 1 to 1363", ledger.Next, len(ledger.IDs))
+	}
+	metres := func(v float64) string { return strconv.FormatFloat(v+0, 'f', -1, 64) }
+	used := map[int]bool{}
+	blocking, prev := 0, 0
 	for i, p := range world.Props {
-		if want := contracts.SceneryID(fmt.Sprintf("scn_%06d", i+1)); p.ID != want {
-			t.Fatalf("props[%d].id = %s, want %s", i, p.ID, want)
+		key := string(p.AssetID) + "@" + metres(p.X) + "," + metres(p.Z)
+		n, ok := ledger.IDs[key]
+		if want := contracts.SceneryID(fmt.Sprintf("scn_%06d", n)); !ok || p.ID != want || n <= prev {
+			t.Fatalf("props[%d].id = %s, want the ledger's %s for %s, above %d", i, p.ID, want, key, prev)
 		}
+		prev = n
+		used[n] = true
 		k, ok := kindOf[p.AssetID]
 		if !ok {
 			t.Fatalf("props[%d] (%s) has no scenery kind", i, p.AssetID)
@@ -490,8 +518,17 @@ func TestIslandPlan4SceneryCoversExport(t *testing.T) {
 			blocking++
 		}
 	}
-	if blocking != 974 {
-		t.Errorf("%d blocking props, want 974", blocking)
+	if blocking != 935 {
+		t.Errorf("%d blocking props, want 935", blocking)
+	}
+	retired := map[string]int{}
+	for key, n := range ledger.IDs {
+		if !used[n] {
+			retired[strings.Split(key, "@")[0]]++
+		}
+	}
+	if want := map[string]int{"prop.boulder": 28, "prop.ruin_wall": 6, "prop.sea_stack": 3, "prop.ruined_arch": 1, "prop.stone_altar": 1, "prop.watchtower_ruin": 1}; !maps.Equal(retired, want) {
+		t.Errorf("retired ids %v, want %v", retired, want)
 	}
 }
 

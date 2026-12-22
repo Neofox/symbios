@@ -1,0 +1,33 @@
+{
+  "id": "ent_000036",
+  "kind": "furniture",
+  "assetId": "furniture.bed",
+  "transform": {
+    "position": {
+      "x": -9,
+      "y": 7,
+      "z": 11.75
+    },
+    "yaw": 3.141592653589793
+  },
+  "affordances": [
+    "inspect",
+    "sleep",
+    "rest"
+  ],
+  "construction": {
+    "anchor": {
+      "x": 237,
+      "y": 30,
+      "z": 278
+    },
+    "footprint": {
+      "width": 2,
+      "depth": 3
+    },
+    "rotation": 2,
+    "state": "complete",
+    "progress": 1
+  },
+  "placedItemType": "furniture.bed"
+}

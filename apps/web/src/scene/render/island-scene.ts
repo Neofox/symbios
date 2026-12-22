@@ -34,7 +34,7 @@ import { EntityRegistry } from "./entities.ts";
 import { voxelMaterial, sceneUniforms } from "./materials.ts";
 import { RenderMetrics } from "./metrics.ts";
 import { buildProps, type PropField } from "./props.ts";
-import { BlockTerrain, SHADOW_LAYER, type BlockTerrainStats } from "./terrain-lod.ts";
+import { BlockTerrain, SHADOW_LAYER, underground, type BlockTerrainStats } from "./terrain-lod.ts";
 import { measure, timed } from "../timing.ts";
 import { Readiness } from "./readiness.ts";
 import { addConstructionColumns, buildScatter, type Scatter } from "./scatter.ts";
@@ -68,6 +68,9 @@ const FOG_DENSITY = 0.0013;
 const TERRAIN_BUDGETS = { build: 12, edit: 4 } as const;
 /** A draw slower than this is recorded as a `symbios:render` measure. */
 const SLOW_RENDER_MILLIS = 16;
+
+/** No frame for this long means that the tab slept. */
+const ASLEEP_MILLIS = 1000;
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -151,8 +154,6 @@ export class IslandScene {
   lighting: LightingState;
   timeOfDay = 0.42;
   daylight = 0.8;
-  /** Roofs and canopies between the camera and its subject (followed creature, or orbit target when close) are cut away. */
-  autoCutaway = true;
   selected: string | undefined;
   readonly quality: Quality;
   #dpr: number;
@@ -246,7 +247,7 @@ export class IslandScene {
     lap("manifest");
     // Block regions, meshed from the verified store as it arrives, two colour levels each.
     this.#terrain = new BlockTerrain(compileLooks(world.blocks.materials), voxelMaterial({ fx: false }));
-    this.static.add(this.#terrain.group);
+    this.static.add(this.#terrain.group, underground(world.blocks.volume));
     this.water = createWater();
     this.scene.add(this.water.sky, this.water.group);
     this.falls = createFalls();
@@ -320,6 +321,7 @@ export class IslandScene {
     if (this.driver === driver && this.sync === sync) return;
     if (this.#catalog === undefined) throw new Error("IslandScene: init before attach");
     for (const id of this.interp.visuals.keys()) this.entities.creature(id)?.resetWaterContact();
+    this.entities.settle();
     if (this.driver && this.#fields) {
       this.#layerRun = undefined;
       this.showFields(undefined);
@@ -334,6 +336,7 @@ export class IslandScene {
     this.#detachStream = driver.addListener({
       hello: () => this.interp.onHello(),
       snapshot: (s, w) => {
+        if (this.interp.jumpsTo(s.simMillis)) this.entities.settle();
         this.interp.onSnapshot(s, w);
         this.#shadows.invalidate();
       },
@@ -513,11 +516,15 @@ export class IslandScene {
   }
 
   #labTime = 0;
+  /** The world's time at the last frame. */
+  #simMillis = 0;
   #rain: ReturnType<typeof createRain> | undefined;
 
   /** A paused experiment still accepts camera input. */
   frame(now: number, lab?: "playing" | "paused"): void {
     const dtMs = this.#last ? Math.min(250, now - this.#last) : 16;
+    // A tab that slept missed the walk to what it now shows.
+    if (this.#last && now - this.#last > ASLEEP_MILLIS) this.entities.settle();
     this.#last = now;
     const dt = dtMs / 1000;
     this.metrics.beginFrame(now);
@@ -537,6 +544,10 @@ export class IslandScene {
     }
     this.interp.update(now, lab === "paused" ? 0 : dtMs);
     const effectsDt = lab === "paused" ? 0 : dt;
+    // A paused lab plays only its single steps. The interpolator's clock runs on, so the world's own tells.
+    const simMillis = d?.store.simMillis ?? 0;
+    const stepped = Math.max(0, Math.min(250, simMillis - this.#simMillis)) / 1000;
+    this.#simMillis = simMillis;
     sceneUniforms.uTime.value += effectsDt;
 
     const l = (this.lighting = lightingFor(this.timeOfDay, this.daylight));
@@ -546,7 +557,7 @@ export class IslandScene {
     const creatures = this.#creatureRoots;
     creatures.length = 0;
     if (d) {
-      this.entities.sync(d.store, this.interp, dt, lamps);
+      this.entities.sync(d.store, this.interp, dt, lamps, lab && { playing: lab === "playing", played: lab === "playing" ? dt : stepped });
       this.#hideScatterUnderStructures();
       for (const [id, pose] of this.interp.visuals) {
         const creature = this.entities.creature(id);
@@ -595,7 +606,7 @@ export class IslandScene {
     if (lab && this.#layerRun) this.#fields?.updateLayer(this.#layerRun, cam);
     const followed = this.rig.follow && this.entities.object(this.rig.follow.id);
     const sightline = this.#sightline.update(cam, sightlineFocus(this.rig.cur, followed?.position, this.#focus));
-    this.entities.updateOcclusion(sightline, dt, this.autoCutaway);
+    this.entities.updateOcclusion(sightline, dt);
     this.water?.sky.position.copy(cam.position);
     this.#processTerrain();
     this.#terrain?.update(cam, this.renderer.domElement.height);

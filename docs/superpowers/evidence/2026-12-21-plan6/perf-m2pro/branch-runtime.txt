@@ -1,0 +1,66 @@
+goos: darwin
+goarch: arm64
+pkg: symbios/internal/runtime
+cpu: Apple M2 Pro
+BenchmarkIdleTick/kept=0/checkpoint=never-10         	  126578	      8895 ns/op	   54840 B/op	      85 allocs/op
+BenchmarkIdleTick/kept=0/checkpoint=every10-10       	    2540	    466019 ns/op	  373820 B/op	     212 allocs/op
+BenchmarkIdleTick/kept=10000/checkpoint=never-10     	  125479	      9339 ns/op	   54840 B/op	      85 allocs/op
+BenchmarkIdleTick/kept=10000/checkpoint=every10-10   	     326	   3573828 ns/op	 4218112 B/op	   25740 allocs/op
+BenchmarkAdmission/new-10                            	   18292	     74249 ns/op	  408131 B/op	     998 allocs/op
+BenchmarkAdmission/duplicate-10                      	   35883	     32720 ns/op	   38479 B/op	     889 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: symbios/internal/runtime
+cpu: Apple M2 Pro
+BenchmarkIdleTick/kept=0/checkpoint=never-10         	  114351	      9489 ns/op	   54840 B/op	      85 allocs/op
+BenchmarkIdleTick/kept=0/checkpoint=every10-10       	    2499	    471896 ns/op	  372675 B/op	     212 allocs/op
+BenchmarkIdleTick/kept=10000/checkpoint=never-10     	  119637	      9697 ns/op	   54840 B/op	      85 allocs/op
+BenchmarkIdleTick/kept=10000/checkpoint=every10-10   	     325	   3631129 ns/op	 4230450 B/op	   25818 allocs/op
+BenchmarkAdmission/new-10                            	   18157	     74605 ns/op	  407000 B/op	     998 allocs/op
+BenchmarkAdmission/duplicate-10                      	   37038	     32176 ns/op	   38481 B/op	     889 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: symbios/internal/runtime
+cpu: Apple M2 Pro
+BenchmarkIdleTick/kept=0/checkpoint=never-10         	  127923	      9152 ns/op	   54840 B/op	      85 allocs/op
+BenchmarkIdleTick/kept=0/checkpoint=every10-10       	    2505	    465060 ns/op	  373184 B/op	     212 allocs/op
+BenchmarkIdleTick/kept=10000/checkpoint=never-10     	  123272	      9380 ns/op	   54840 B/op	      85 allocs/op
+BenchmarkIdleTick/kept=10000/checkpoint=every10-10   	     326	   3581996 ns/op	 4218025 B/op	   25740 allocs/op
+BenchmarkAdmission/new-10                            	   18301	     74741 ns/op	  408201 B/op	     998 allocs/op
+BenchmarkAdmission/duplicate-10                      	   35126	     33000 ns/op	   38480 B/op	     889 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: symbios/internal/runtime
+cpu: Apple M2 Pro
+BenchmarkIdleTick/kept=0/checkpoint=never-10         	  127564	      8931 ns/op	   54840 B/op	      85 allocs/op
+BenchmarkIdleTick/kept=0/checkpoint=every10-10       	    2216	    472149 ns/op	  372964 B/op	     212 allocs/op
+BenchmarkIdleTick/kept=10000/checkpoint=never-10     	  122346	      9373 ns/op	   54840 B/op	      85 allocs/op
+BenchmarkIdleTick/kept=10000/checkpoint=every10-10   	     326	   3583874 ns/op	 4218318 B/op	   25740 allocs/op
+BenchmarkAdmission/new-10                            	   18352	     74834 ns/op	  408608 B/op	     998 allocs/op
+BenchmarkAdmission/duplicate-10                      	   36274	     32609 ns/op	   38479 B/op	     889 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: symbios/internal/runtime
+cpu: Apple M2 Pro
+BenchmarkIdleTick/kept=0/checkpoint=never-10         	  114085	      9446 ns/op	   54840 B/op	      85 allocs/op
+BenchmarkIdleTick/kept=0/checkpoint=every10-10       	    2467	    460234 ns/op	  372915 B/op	     212 allocs/op
+BenchmarkIdleTick/kept=10000/checkpoint=never-10     	  120007	      9867 ns/op	   54840 B/op	      85 allocs/op
+BenchmarkIdleTick/kept=10000/checkpoint=every10-10   	     324	   3636463 ns/op	 4243518 B/op	   25898 allocs/op
+BenchmarkAdmission/new-10                            	   17934	     75332 ns/op	  405251 B/op	     998 allocs/op
+BenchmarkAdmission/duplicate-10                      	   36693	     33049 ns/op	   38481 B/op	     889 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: symbios/internal/runtime
+cpu: Apple M2 Pro
+BenchmarkIdleTick/kept=0/checkpoint=never-10         	  122188	      9181 ns/op	   54840 B/op	      85 allocs/op
+BenchmarkIdleTick/kept=0/checkpoint=every10-10       	    2474	    462767 ns/op	  373301 B/op	     212 allocs/op
+BenchmarkIdleTick/kept=10000/checkpoint=never-10     	  122643	      9426 ns/op	   54840 B/op	      85 allocs/op
+BenchmarkIdleTick/kept=10000/checkpoint=every10-10   	     322	   3664556 ns/op	 4270117 B/op	   26059 allocs/op
+BenchmarkAdmission/new-10                            	   18523	     74763 ns/op	  409975 B/op	     998 allocs/op
+BenchmarkAdmission/duplicate-10                      	   35664	     33106 ns/op	   38480 B/op	     889 allocs/op
+PASS

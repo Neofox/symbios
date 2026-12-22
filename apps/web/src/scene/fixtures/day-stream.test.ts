@@ -29,7 +29,8 @@ describe("synthetic day stream", () => {
     expect(d.info.backfillCount).toBe(0);
     expect(d.info.phase).toBe("live");
     expect(d.decisions.filter((x) => x.action === "resync" || x.action === "fatal")).toEqual([]);
-    expect(d.store.entities.has("ent_000032")).toBe(true); // the planted carrot
+    expect(d.store.entities.get("ent_000002")?.assetId).toBe("flora.carrot"); // the planted carrot
+    expect(d.store.entities.get("ent_000032")?.assetId).toBe("furniture.door"); // the opening door, untouched
   });
 
   it("every pose, action target and planted entity stands on block support at its own elevation", () => {

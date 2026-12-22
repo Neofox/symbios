@@ -276,3 +276,134 @@ it("replaces a paused lab pose immediately on attachment to an already running d
   expect(pose.visuals.size).toBe(1);
   expect(pose.renderTime).toBe(100);
 });
+
+it("holds a paused pose still: a seek leaves no walking speed behind", () => {
+  const first = streamFixtures["island-walk"]!.find(m => m.type === "snapshot")!.snapshot;
+  const pose = new PoseInterpolator();
+  pose.onSnapshot(first, 0);
+  pose.update(0, FRAME);
+  const later = structuredClone(first);
+  later.tick += 100;
+  later.simMillis += 10_000;
+  later.entities.find(e => e.id === CREATURE)!.transform.position.x += 3;
+  pose.onSnapshot(later, 50);
+  for (let i = 1; i < 10; i++) pose.update(50 + i * FRAME, FRAME);
+  expect(pose.visuals.get(CREATURE)!.visualSpeed).toBeGreaterThan(1);
+  // Paused, the lab draws with no time passing.
+  pose.update(300, 0);
+  const at = pose.visuals.get(CREATURE)!;
+  expect(at.x).toBe(later.entities.find(e => e.id === CREATURE)!.transform.position.x);
+  expect(at.visualSpeed).toBe(0);
+});
+
+it("tells a seek from the snapshots of a lab that plays", () => {
+  const first = streamFixtures["island-walk"]!.find(m => m.type === "snapshot")!.snapshot;
+  const pose = new PoseInterpolator();
+  pose.onSnapshot(first, 0);
+  const at = first.simMillis;
+  // A playing lab answers each request with a snapshot, a tick or a few after the last one.
+  for (const later of [0, 100, 400]) expect(pose.jumpsTo(at + later), String(later)).toBe(false);
+  // Held on a tick for a while, the next tick still follows it.
+  pose.update(30_000, FRAME);
+  expect(pose.jumpsTo(at + 100)).toBe(false);
+  for (const elsewhere of [-100, 10_000]) expect(pose.jumpsTo(at + elsewhere), String(elsewhere)).toBe(true);
+});
+
+describe("a walk over half-metre steps", () => {
+  const base = WorldSnapshotFixtures["island-midmorning"]!;
+  const body = base.entities.find((e) => e.id === CREATURE)!;
+  /** One tick of a walk along x at 1.2 m/s, a step up at x = 1 and one at x = 2, and a stop at x = 2.4. */
+  const at = (tick: number) => {
+    const x = Math.min(2.4, tick * 0.12);
+    return { position: { x, y: x < 1 ? 5 : x < 2 ? 5.5 : 6, z: 0 }, yaw: Math.PI / 2 };
+  };
+  const go = (tick: number, targetPosition?: { x: number; y: number; z: number }) => ({
+    commandId: "cmd_walk0001", kind: "move_to" as const, phase: "approach" as const, progress: 0, startedTick: 1, ...(targetPosition ? { targetPosition } : {}),
+  });
+  function start() {
+    const interp = new PoseInterpolator();
+    interp.onSnapshot({ ...base, simMillis: 0, entities: [{ ...body, transform: at(0), activity: go(0) }] }, 0);
+    let tick = 0;
+    const to = (wall: number) => {
+      for (; (tick + 1) * 100 <= wall; ) {
+        tick++;
+        const done = tick * 0.12 >= 2.4;
+        interp.onDelta({ worldId: base.worldId, epoch: base.epoch, baseRevision: tick, revision: tick + 1, tick, simMillis: tick * 100,
+          poses: [{ entityId: CREATURE, transform: at(tick), speedMetersPerSecond: done ? 0 : 1.2, ...(done ? {} : { activity: go(tick) }) }] }, tick * 100);
+      }
+      interp.update(wall, FRAME);
+      return interp.visuals.get(CREATURE)!;
+    };
+    return { interp, to };
+  }
+
+  it("keeps its pace: the height a step adds takes only what the speed cap leaves", () => {
+    const { to } = start();
+    let last: { x: number; y: number } | undefined;
+    for (let wall = 0; wall < 2600; wall += FRAME) {
+      const { x, y } = to(wall);
+      // Drawn 150 ms behind, from a standstill to the stop.
+      if (last && wall > 300 && wall < 2050) {
+        expect(((x - last.x) / FRAME) * 1000, `at ${x}`).toBeCloseTo(1.2, 3);
+        expect(Math.hypot(x - last.x, y - last.y)).toBeLessThanOrEqual((2.4 * FRAME) / 1000 + 1e-9);
+      }
+      last = { x, y };
+    }
+    expect(last).toEqual({ x: 2.4, y: 6 });
+  });
+
+  it("does not run after a step when each tick comes as a snapshot, as in the lab", () => {
+    const interp = new PoseInterpolator();
+    let fastest = 0, tick = -1, behind = 0;
+    for (let wall = 0; wall < 2600; wall += FRAME) {
+      for (; (tick + 1) * 100 <= wall; tick++) interp.onSnapshot({ ...base, simMillis: (tick + 1) * 100, entities: [{ ...body, transform: at(tick + 1), activity: go(tick + 1) }] }, wall);
+      interp.update(wall, FRAME);
+      const v = interp.visuals.get(CREATURE)!;
+      fastest = Math.max(fastest, v.visualSpeed);
+      behind = Math.max(behind, at(tick).position.x - v.x);
+    }
+    expect(fastest).toBeLessThan(1.7); // above it the clip is a run
+    expect(behind).toBeLessThan(0.121); // one tick's walk
+    expect(interp.visuals.get(CREATURE)!.y).toBe(6);
+  });
+
+  it("knows the way ahead: the samples it has, then its heading while it is on its way", () => {
+    const { interp, to } = start();
+    for (let wall = 0; wall <= 1000; wall += FRAME) to(wall);
+    const way = interp.way(CREATURE, 0.5);
+    expect(way.length).toBeGreaterThan(1);
+    expect(way.at(-1)!.x).toBeCloseTo(interp.tracks.get(CREATURE)!.latest()!.x + 0.5, 9);
+    expect(way.every((p, i) => i === 0 || p.x > way[i - 1]!.x)).toBe(true);
+    // Stopped, it goes nowhere.
+    for (let wall = 1000; wall <= 2600; wall += FRAME) to(wall);
+    expect(interp.way(CREATURE, 0.5)).toEqual([{ x: 2.4, z: 0 }]);
+    expect(interp.way("ent_none", 0.5)).toEqual([]);
+  });
+
+  it("does not expect it past the place it goes to", () => {
+    const interp = new PoseInterpolator();
+    const e = { ...body, transform: at(5), activity: go(5, { x: 0.8, y: 5, z: 0 }) };
+    interp.onSnapshot({ ...base, simMillis: 500, entities: [e] }, 0);
+    expect(interp.way(CREATURE, 0.5).at(-1)!.x).toBeCloseTo(0.8, 9);
+    // There, about to turn, it does not go on as it was heading.
+    interp.onSnapshot({ ...base, simMillis: 550, entities: [{ ...e, activity: go(5, { x: 0.6, y: 5, z: 4 }) }] }, 50);
+    expect(interp.way(CREATURE, 0.5).at(-1)!.x).toBeCloseTo(0.6, 9);
+    // On a detour, away from it, the heading is all it knows.
+    interp.onSnapshot({ ...base, simMillis: 600, entities: [{ ...e, activity: go(5, { x: -3, y: 5, z: 0 }) }] }, 100);
+    expect(interp.way(CREATURE, 0.5).at(-1)!.x).toBeCloseTo(1.1, 9);
+  });
+
+  it("does not expect it past the object it goes to, which the action names without a place", () => {
+    const interp = new PoseInterpolator();
+    const object = { ...EntityFixtures["ready-kiln"]!, id: "ent_000050" };
+    const e = { ...body, transform: at(5), activity: { ...go(5), targetEntityId: object.id } };
+    const to = (x: number) => interp.onSnapshot({ ...base, simMillis: 500, entities: [e, { ...object, transform: { position: { x, y: 5, z: 0.3 }, yaw: 0 } }] }, 0);
+    to(0.9);
+    expect(interp.way(CREATURE, 0.5).at(-1)!.x).toBeCloseTo(0.9, 9);
+    to(4);
+    expect(interp.way(CREATURE, 0.5).at(-1)!.x).toBeCloseTo(1.1, 9);
+    // One the stream does not show leaves only the heading.
+    interp.onSnapshot({ ...base, simMillis: 500, entities: [e] }, 0);
+    expect(interp.way(CREATURE, 0.5).at(-1)!.x).toBeCloseTo(1.1, 9);
+  });
+});

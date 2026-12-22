@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -14,11 +15,13 @@ import (
 // Open a previously verified workshop trial. The index binds the installed
 // island and every command. Only a requested checkpoint is decompressed,
 // and RunLabWithInputs authenticates its state before the first projection.
-func workshopView(dir string) (fieldView, runtime.WorldData, error) {
+func workshopView(dir string) (fieldView, runtime.WorldData, error) { return tripView("workshop", dir) }
+
+func tripView(trip, dir string) (fieldView, runtime.WorldData, error) {
 	if dir == "" {
-		return fieldView{}, runtime.WorldData{}, errors.New("workshop view requires -results DIR")
+		return fieldView{}, runtime.WorldData{}, fmt.Errorf("%s view requires -results DIR", trip)
 	}
-	r, err := readWorkshop(dir)
+	r, err := readTrip(trip, dir)
 	if err != nil {
 		return fieldView{}, runtime.WorldData{}, err
 	}
@@ -26,7 +29,7 @@ func workshopView(dir string) (fieldView, runtime.WorldData, error) {
 	if err != nil {
 		return fieldView{}, runtime.WorldData{}, err
 	}
-	start.Experiment = c.LabExperiment{CaseID: "workshop", Arm: "single"}
+	start.Experiment = c.LabExperiment{CaseID: trip, Arm: "single"}
 	start.InputDigest = &r.input
 	start.RunDigest = &r.in.RunDigest
 	for _, w := range r.windows {
@@ -54,7 +57,11 @@ func (r *workshopRun) viewCheckpoint(i int, ref c.LabVegetationCheckpointRef) (*
 	if digest(raw) != ref.FileDigest {
 		return nil, errors.New("workshop checkpoint file changed")
 	}
-	cp, _, err := r.decodeCheckpoint(i, bytes.NewReader(raw))
+	cp, audit, err := r.decodeCheckpoint(i, bytes.NewReader(raw))
+	if err != nil {
+		return nil, err
+	}
+	_, err = r.restoreAudit(audit)
 	return cp, err
 }
 

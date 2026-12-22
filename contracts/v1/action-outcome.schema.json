@@ -80,7 +80,10 @@
         "not_clearable",
         "already_cleared",
         "not_gatherable",
-        "depleted"
+        "depleted",
+        "not_pickable",
+        "in_use",
+        "job_pending"
       ]
     }
   }

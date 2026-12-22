@@ -56,7 +56,7 @@ The world phases are closed. Before the creature phase starts, the creature need
 
 ## Non-goals
 
-- Day, dusk and night lighting, cloud shadows, the sky formula and shadow cascades. These belong to plan 7. (The level-slice cutaway moves into this plan; see My calls.)
+- Day, dusk and night lighting, cloud shadows, the sky formula and shadow cascades. These belong to plan 7. (The cutaway moved into this plan and was then dropped; see My calls.)
 - The integration pass and performance on the M2 host (plan 8).
 - Crafting doors, blueprints the creature can read, multiple creatures, and any change to the mind.
 - New block materials, unless a template cannot be drawn from the existing families. If one is needed, the builder adds it and flags it.
@@ -124,7 +124,7 @@ These fail the plan even if it works:
    - `verify-island` on the five gate climates and the repeat;
    - the workshop trip, re-scouted if its route crosses a changed cell, then `verify-workshop`;
    - the W5 scarcity trip, since there is more stone to salvage;
-   - finally the full W7 suite (176 runs).
+   - finally the full W7 suite (177 runs, with the home trip).
    - Only zero exits count. A failed criterion is reported, not loosened.
 6. **`make test`, `make smoke`, `make race`,** and `make db-test` against local Postgres.
 7. **Look gate:** Jérôme approves captures and a viewer session of the island, home and cottage bookmarks by day, including the inside of the cottage and the watchtower ruin.
@@ -148,9 +148,7 @@ These are the builder's calls, to be flagged in the plan:
 ## My calls (Jérôme to check)
 
 - **Footprints from voxel bounds, narrowly.** This applies only to the new objects. Every existing asset keeps its hand-set footprint, because 47 of 83 differ from their voxel bounds (every tree trunk against its canopy). Changing them would move vegetation and walking results, which the anti-goals forbid.
-- **The level-slice cutaway moves from plan 7 into this plan.** Deleting the cabin removes today's per-asset roof cutaway, and nothing marks roof cells in chunk meshes. The rule is generic and works for any building, including the creature's own:
-  - while the followed creature or camera target is under solid blocks, the viewer hides block layers above its head height nearby;
-  - it cuts automatically when the creature is inside, as today.
+- **No cutaway.** Deleting the cabin removes the per-asset roof cutaway. This plan first replaced it, and built a level slice and then two versions of a round hole about the creature. Jérôme dropped the idea on 22 December 2026: "I dont like much the look of the cut to see the creature... I think its more fun to just have to look for it where it is hidding". So a house simply hides the creature.
 - **Door height.** The creature is 33 voxels (2.06 m, 4.1 blocks). The study's ratio of 1.2–1.4 therefore needs a door of 5–5.75 blocks: a doorway gap 6 blocks high, walls at least 7 blocks and a top plate. The ratio wins over the literal "4.5 blocks".
 - **The bed, table and lantern** are workshop objects with placed item types, so the work-light rule and the placement checks apply to them unchanged.
 - **Gate 8 measures and reports; it does not block.** Performance is low priority for now (Jérôme), so the results are reported with the machine named. A regression worse than 20% is flagged for a decision, not silently accepted.
@@ -170,7 +168,7 @@ The code contradicts five lines above. These are my calls unless Jérôme overri
   A non-blocking object may overlap a creature's body; every other obstacle check is unchanged. Digging a ladder's mount block is refused (`would_unsupport`), so a checkpoint can never hold an unsupported ladder.
 - **Objects without recipes.** The W6 catalog audit calls the door, bed, table and lantern dead ends. It now counts an opening placed object as a source through `pick_up`, and the door keeps no recipe.
 - **Scarcity.** W5's scarcity trip runs on a synthetic plot, so it cannot measure the ruins' extra stone. It is still re-run, because the bundle changed. Separately, an island stone census reports the stone the creature can obtain before and after, by distance from home. That is a report, not a criterion.
-- **Suite size.** The home trip joins the full W7 suite as one row, so the suite has 177 runs. The `_close-w4` evidence overlay becomes historical: it runs from checkout `49da723`, because a re-scouted workshop trip moves its end tick.
+- **Suite size.** The home trip joins the full W7 suite as one row, so the suite has 177 runs. The `_close-w4` evidence overlay becomes historical: it compares the W7 report with a suite of 176 runs, and the home trip is the 177th. It runs from checkout `49da723`. *(Corrected 22 December: this line first blamed a moved end tick, but the workshop trip was not re-scouted and its end tick did not move.)*
 - **Further calls:**
   - **Entity IDs:**
     - The opening objects take `ent_000032` upward, in a fixed order, so the first placement is still `ent_000002`.
@@ -179,18 +177,17 @@ The code contradicts five lines above. These are my calls unless Jérôme overri
     - the cabin asset and the six converted prop assets;
     - their manifest scenery entries: the `scenery.boulder` kind goes, and the others leave the landmark and decor lists;
     - the viewer's per-asset roof cutaway, which only the cabin used;
-    - the decorative shelter entity in the World Lab hydrology `cover` case.
+    - the cabin that stood as the shelter entity in the World Lab hydrology `cover` case. *(Corrected 22 December: this line called the entity decorative. It is the subject of the `entity_cover` criterion, which asks whether an entity alone keeps rain off its ground. The entity is back, with the asset `furniture.table`.)*
 
     The `structure` entity kind stays as a contract category.
   - **Placement and geology without the old props:**
     - The terrain source keeps computing the old positions and footprints, with each footprint held in its template module, and emits stamps instead of props. The forest, founders and plants therefore do not move.
-    - `tools/island-sync.ts` writes one `geology.protected` box per rock stamp, from bedrock to the stamp's top. Geology leaves those columns as it does under today's props.
+    - `tools/island-sync.ts` writes one `geology.protected` box per converted-prop stamp (ruins, boulders and sea stacks), from bedrock to the stamp's top. Geology leaves those columns as it does under today's props. *(Amended 21 December while building: the ruins need the box too, and a stamp leaves out any cell that would cover the open face of ground outside its box, so ore veins elsewhere stay where they were.)*
     - The ruins and the cottage have building-material tops, which geology already skips.
   - **Ladder recipe:** a hand recipe, 2 planks and 1 rope for 4 ladders. A creature needs ladders before it has a workbench.
   - **Lily pads:** the pond asset's change lands with the other asset changes, before the island bundle is frozen.
   - **Doorway width:** 2 blocks, the creature's footprint, so the creature does not clip the frame. The spec's minimum was 1 block.
   - **A look check comes before the long gates.** Jérôme sees the cottage, ruins, rocks and brushes after the island is stamped and before the workshop re-scout and the hour-long gates. His approval freezes the island bundle.
-  - **The level-slice cutaway** applies only when the target is enclosed, so the roof stays drawn under an eave or on a ladder during a roof repair.
 
 ## Risks
 

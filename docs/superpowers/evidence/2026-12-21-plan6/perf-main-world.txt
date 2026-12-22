@@ -1,0 +1,53 @@
+goos: darwin
+goarch: arm64
+pkg: symbios/internal/world
+cpu: Apple M1 Max
+BenchmarkIslandIndexBuild-10      	      24	  49596448 ns/op
+BenchmarkIslandIndexBuild-10      	      24	  49697174 ns/op
+BenchmarkIslandIndexBuild-10      	      24	  49743238 ns/op
+BenchmarkIslandIndexBuild-10      	      24	  49536698 ns/op
+BenchmarkIslandIndexBuild-10      	      24	  49560054 ns/op
+BenchmarkIslandIndexBuild-10      	      24	  49417226 ns/op
+BenchmarkRouteSpawnToOak-10       	    3462	    337994 ns/op
+BenchmarkRouteSpawnToOak-10       	    3682	    311872 ns/op
+BenchmarkRouteSpawnToOak-10       	    3544	    324767 ns/op
+BenchmarkRouteSpawnToOak-10       	    3662	    313489 ns/op
+BenchmarkRouteSpawnToOak-10       	    3372	    334046 ns/op
+BenchmarkRouteSpawnToOak-10       	    3625	    315342 ns/op
+BenchmarkNavigationSnapshot-10    	   71638	     16180 ns/op
+BenchmarkNavigationSnapshot-10    	   72987	     16158 ns/op
+BenchmarkNavigationSnapshot-10    	   72127	     16232 ns/op
+BenchmarkNavigationSnapshot-10    	   71683	     16183 ns/op
+BenchmarkNavigationSnapshot-10    	   72205	     16202 ns/op
+BenchmarkNavigationSnapshot-10    	   72342	     16183 ns/op
+BenchmarkObserveSight/spawn-10    	    2307	    510099 ns/op	   49586 B/op	     296 allocs/op
+BenchmarkObserveSight/spawn-10    	    2322	    510077 ns/op	   49586 B/op	     296 allocs/op
+BenchmarkObserveSight/spawn-10    	    2323	    508082 ns/op	   49586 B/op	     296 allocs/op
+BenchmarkObserveSight/spawn-10    	    2332	    511753 ns/op	   49602 B/op	     296 allocs/op
+BenchmarkObserveSight/spawn-10    	    2325	    509208 ns/op	   49570 B/op	     296 allocs/op
+BenchmarkObserveSight/spawn-10    	    2318	    510743 ns/op	   49602 B/op	     296 allocs/op
+BenchmarkObserveSight/quarry-10   	    2887	    408178 ns/op	   47990 B/op	     272 allocs/op
+BenchmarkObserveSight/quarry-10   	    2884	    409627 ns/op	   48029 B/op	     272 allocs/op
+BenchmarkObserveSight/quarry-10   	    2895	    408834 ns/op	   47977 B/op	     272 allocs/op
+BenchmarkObserveSight/quarry-10   	    2887	    408165 ns/op	   48016 B/op	     272 allocs/op
+BenchmarkObserveSight/quarry-10   	    2824	    417432 ns/op	   48017 B/op	     272 allocs/op
+BenchmarkObserveSight/quarry-10   	    2889	    410176 ns/op	   48016 B/op	     272 allocs/op
+BenchmarkObserveSight/cliff-10    	    2917	    388491 ns/op	   40920 B/op	     217 allocs/op
+BenchmarkObserveSight/cliff-10    	    3048	    387272 ns/op	   40918 B/op	     217 allocs/op
+BenchmarkObserveSight/cliff-10    	    3058	    392610 ns/op	   40930 B/op	     217 allocs/op
+BenchmarkObserveSight/cliff-10    	    3013	    388216 ns/op	   40918 B/op	     217 allocs/op
+BenchmarkObserveSight/cliff-10    	    2936	    388697 ns/op	   40932 B/op	     217 allocs/op
+BenchmarkObserveSight/cliff-10    	    3051	    387415 ns/op	   40930 B/op	     217 allocs/op
+--- FAIL: BenchmarkIslandLiquidStep/rest
+    water_test.go:519: the island moved at rest
+BenchmarkIslandLiquidStep/spill-10         	   17151	     70183 ns/op
+BenchmarkIslandLiquidStep/spill-10         	   17089	     70102 ns/op
+BenchmarkIslandLiquidStep/spill-10         	   17076	     70010 ns/op
+BenchmarkIslandLiquidStep/spill-10         	   17062	     70409 ns/op
+BenchmarkIslandLiquidStep/spill-10         	   16894	     70500 ns/op
+BenchmarkIslandLiquidStep/spill-10         	   17064	     70139 ns/op
+--- FAIL: BenchmarkIslandLiquidStep
+FAIL
+exit status 1
+FAIL	symbios/internal/world	57.176s
+FAIL

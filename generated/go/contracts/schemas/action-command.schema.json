@@ -55,7 +55,8 @@
         { "$ref": "#/$defs/WaitParams" },
         { "$ref": "#/$defs/DigParams" },
         { "$ref": "#/$defs/BuildBlockParams" },
-        { "$ref": "#/$defs/ClearParams" }
+        { "$ref": "#/$defs/ClearParams" },
+        { "$ref": "#/$defs/PickUpParams" }
       ]
     },
     "MoveToParams": {
@@ -255,6 +256,17 @@
         "kind": { "const": "clear" },
         "toolItemType": { "$ref": "common.schema.json#/$defs/Slug" },
         "sceneryId": { "$ref": "common.schema.json#/$defs/SceneryId" }
+      }
+    },
+    "PickUpParams": {
+      "title": "PickUpParams",
+      "description": "Return one visible placed object to the inventory as its item. The object's entity is removed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "targetEntityId"],
+      "properties": {
+        "kind": { "const": "pick_up" },
+        "targetEntityId": { "$ref": "common.schema.json#/$defs/EntityId" }
       }
     }
   }

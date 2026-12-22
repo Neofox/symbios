@@ -1,5 +1,5 @@
-import { CHUNK_SIZE } from "@symbios/contracts";
-import { Box3, BufferAttribute, BufferGeometry, type Camera, Frustum, Group, Matrix4, Mesh, type Material, type OrthographicCamera, type PerspectiveCamera, Sphere, Vector3 } from "three";
+import { CHUNK_SIZE, type BlockVolumeSpec } from "@symbios/contracts";
+import { Box3, BufferAttribute, BufferGeometry, type Camera, Frustum, Group, Matrix4, Mesh, MeshBasicMaterial, type Material, type OrthographicCamera, type PerspectiveCamera, PlaneGeometry, Sphere, Vector3 } from "three";
 import { BlockRegions, chunkOrigin, quadIndices, type BlockLooks, type BlockMesh, type BlockRegionsOptions, type RegionBatch, type RegionStats } from "../blocks/mesher.ts";
 import type { BlockPublication } from "../blocks/sync.ts";
 
@@ -104,6 +104,18 @@ function blockGeometry(m: BlockMesh): BufferGeometry {
   g.boundingBox = new Box3(new Vector3(b[0], b[1], b[2]), new Vector3(b[3], b[4], b[5]));
   g.boundingSphere = g.boundingBox.getBoundingSphere(new Sphere());
   return g;
+}
+
+/**
+ * A dark floor under the whole block volume. The block meshes are hollow, so a camera inside a wall looks down
+ * through it past the ground, and would see the bright sky below. From anywhere else the ground hides it.
+ */
+export function underground({ origin, size, blockMeters }: BlockVolumeSpec): Mesh {
+  const w = size.x * blockMeters, d = size.z * blockMeters;
+  const m = new Mesh(new PlaneGeometry(w, d).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0x1c1610, fog: false }));
+  m.name = "underground";
+  m.position.set(origin.x + w / 2, origin.y - 0.01, origin.z + d / 2);
+  return m;
 }
 
 const now = (): number => (typeof performance === "undefined" ? Date.now() : performance.now());

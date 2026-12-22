@@ -44,6 +44,23 @@ export interface PropPlacement {
   rotation: number;
 }
 
+/** The block templates a terrain can stamp (assets/source/terrain/templates). */
+export const STAMP_TEMPLATES = ["cottage", "ruin_wall", "watchtower", "ruined_arch", "stone_altar", "boulder", "sea_stack"] as const;
+export type StampTemplate = (typeof STAMP_TEMPLATES)[number];
+
+/**
+ * A block template the export stamps into the terrain (plan 6), placed as a prop is: its footprint
+ * centred on the pivot (x, z) in world metres, turned by a quarter turn, standing on the pivot's
+ * column. `seed` shapes the template (island-stamps.ts builds it).
+ */
+export interface TerrainStamp {
+  template: StampTemplate;
+  x: number;
+  z: number;
+  rotation: number;
+  seed: number;
+}
+
 /** Heights and surfaces use row-major cell indices; surfaces index SURFACES. */
 export interface TerrainData {
   terrainId: string;
@@ -61,6 +78,7 @@ export interface TerrainData {
   ramps: TerrainRamp[];
   bridges: TerrainBridge[];
   props: PropPlacement[];
+  stamps: TerrainStamp[];
   scatterSeed: number;
 }
 
@@ -167,9 +185,12 @@ export function validateTerrainAssets(t: TerrainData, world: WorldManifest, cata
       }
     }
   }
+  // Stations block walking. Every other placed object follows its asset (a door or ladder is walk-through).
+  const stationAssets = new Set(world.workshop.stations.map(s => s.assetId));
   for (const { assetId, kind } of world.workshop.objects) {
     const a = assets.get(assetId);
-    if (!a?.runtime || a.category !== kind || !a.blocksNavigation) throw new Error(`terrain: expected solid ${kind} asset ${assetId}`);
+    if (!a?.runtime || a.category !== kind) throw new Error(`terrain: expected ${kind} asset ${assetId}`);
+    if (stationAssets.has(assetId) && !a.blocksNavigation) throw new Error(`terrain: expected solid station asset ${assetId}`);
     const { min, max } = a.boundsMeters;
     const half = world.blocks.volume.blockMeters / 2;
     if (min.y !== 0 || max.y <= 0 ||
@@ -192,6 +213,11 @@ export function validateTerrainAssets(t: TerrainData, world: WorldManifest, cata
     const asset = assets.get(p.assetId);
     if (!asset) throw new Error(`terrain: prop references unknown asset ${p.assetId}`);
     if (!inBounds(t, ...worldToCell(t, p.x, p.z))) throw new Error(`terrain: ${p.assetId} pivot outside grid`);
+  }
+  for (const s of t.stamps) {
+    if (!STAMP_TEMPLATES.includes(s.template)) throw new Error(`terrain: unknown stamp template ${String(s.template)}`);
+    if (!Number.isInteger(s.rotation) || s.rotation < 0 || s.rotation > 3) throw new Error(`terrain: ${s.template} at ${s.x},${s.z} is not turned by a quarter turn`);
+    if (!inBounds(t, ...worldToCell(t, s.x, s.z))) throw new Error(`terrain: ${s.template} pivot outside grid`);
   }
 }
 

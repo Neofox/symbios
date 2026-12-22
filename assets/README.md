@@ -51,9 +51,9 @@ A source's default export `satisfies AssetSource` (`apps/web/src/scene/voxel/ass
 | Field | Meaning |
 | - | - |
 | `sway` | `{fromY, ramp}`: wind weight ramp in grid voxels |
-| `hints.cutaway` | `"roof"` or `"upper"`: hidden when the observer looks inside |
 | `hints.variant` | `{growthStage}` (the highest authored stage not beyond the current one is shown) or `{fill: "full" \| "partial" \| "empty"}` (from the entity's resource) |
 | `hints.light` | `{color, intensity, distance}`: point light at the joint, scaled through twilight |
+| `hints.float` | `true`: the part's lowest point rides on its entity's water body surface (`levelMm / 1000`), as the pond's lily pads do |
 
 A source may also return **clips** (keyframed Euler degrees or voxel offsets per part, normalised time) and **attachments** (named points in voxels, e.g. `hand_r`, `door`, `bed`).
 
@@ -71,25 +71,25 @@ Determinism: colour variation comes from hashed coordinates (`ctx.hash3`, `ctx.n
 
 ## Asset catalog
 
-Version 2.0.0 contains 60 assets, 155,136 full-detail triangles across all authored parts and 12,155,576 bytes of GLB including LODs. The shipwreck has the most triangles (19,244). These are catalog totals. The viewer selects the parts and detail level for each instance.
+Version 2.0.0 contains 81 assets, 179,420 full-detail triangles across all authored parts and 13,458,640 bytes of GLB including LODs. The shipwreck has the most triangles (19,244). These are catalog totals. The viewer selects the parts and detail level for each instance.
 
 | Asset | Notes |
 | - | - |
-| `creature.prototype` | Moss-hooded sprout with mitten paws and a rust neckerchief. The 33-row figure has a 14-row head, a folded leaf hood, a linen coat and field boots. Rigid rig: body, head, eye_l/eye_r (blink), sprout (droop), arm_l/arm_r, leg_l/leg_r, tail. Clips: idle, walk, run, gather, eat, drink, rest, sleep, plant, water, craft, work, inspect. Animated muzzle and sole markers locate the water and ground contacts. Attachments: `hand_r`, `head` |
-| `structure.cabin.small` | 4 × 5 timber-frame cottage with recessed plaster panels, wooden shutters, a bracketed porch, a square stone flue and stepped terracotta roof courses. The door opening is 35 voxels high. Cutaway groups `walls_upper` and `roof`. Hearth and porch light hints. Bed, table, shelf, crate, barrel inside. Attachments: `door`, `bed`, `hearth` |
+| `creature.prototype` | Moss-hooded sprout with mitten paws and a rust neckerchief. The 33-row figure has a 14-row head, a folded leaf hood, a linen coat and field boots. Rigid rig: body, head, eye_l/eye_r (blink), sprout (droop), arm_l/arm_r, leg_l/leg_r, tail. Clips: idle, walk, run, gather, eat, drink, rest, sleep, plant, water, craft, work, inspect, climb, cling, ladder_work, dig, dig_ahead, build, build_ahead, pick_up, sit, wake, tired. `sleep` lies on its back on the pivot's plane with the crown toward −Z; `sit` puts the hips on the pivot, the top of a seat; one loop of `climb` is one block of rungs. Animated muzzle and sole markers locate the water and ground contacts. Attachments: `hand_r`, `head` |
+| `furniture.door`, `furniture.bed`, `furniture.table`, `furniture.lantern`, `furniture.ladder` | Placed objects (plan 6). The cottage's door (walk-through, 2 × 1 blocks, 6 high), bed (`sleep`, `rest`), table and lantern (light 300 ‰ over 3 m) are opening entities the creature can pick up. The ladder is climbable and walk-through, and the only one with a recipe. The cottage itself is blocks: the template in `source/terrain/templates/cottage.ts`, stamped where the deleted cabin stood |
 | `flora.oak_tree.large` | Old oak. Twig piles as `fill` variants (material.twig) |
 | `flora.berry_bush` | Berry clusters as `fill` variants (food.berry) |
 | `flora.carrot` | Seed, sprout, young, mature, fruiting and withered variants. The fruiting plant has seed heads until harvest |
 | `flora.growth` | Shared growth parts for plants whose main model shows their mature shape. The viewer selects parts by plant family and stage |
 | `flora.flax`, `flora.wheat`, `flora.plum` | Crops and orchard tree used in the [World Lab profiles](../worlds/fieldlab/manifest.json) |
-| `water.pond.small` | Bank dressing (reeds, lily pads, stones). The water body itself is terrain |
-| `prop.*` | Garden fence, split timbers, potting bench, stepped flower bank, lantern post (light), stump seat, signpost, crate stack, boulders |
+| `water.pond.small` | Version 3. Bank dressing (reeds, lily pads, stones). The water body itself is terrain |
+| `prop.*` | Garden fence, split timbers, potting bench, stepped flower bank, lantern post (light), stump seat, signpost, crate stack, small boulders |
 | `flora.pine.*`, `flora.tree.round*`, `flora.shrub` | Instanced woodland plants. The species profile determines which model represents each life stage |
 | `deco.*` | Scatter: grass tufts, four flowers, pebbles, shells, mushrooms, ferns, glowcaps, reeds |
-| `prop.standing_stone`, `.fallen`, `prop.stone_altar` | The stone circle: monoliths with the spiral glyph (glows at night), two toppled, a table dolmen at the centre |
-| `prop.watchtower_ruin`, `prop.ruin_wall`, `prop.ruined_arch`, `prop.shipwreck` | Ruins: a 5 × 5 mountain tower with a collapsed side, wall stretches, the headland arch (walkable), the wreck on the cove beach |
+| `prop.standing_stone`, `.fallen` | The stone circle: monoliths with the spiral glyph (glows at night), two toppled. The altar at its centre is blocks (below) |
+| `prop.shipwreck` | The wreck on the cove beach. Since plan 6 the other ruins (the mountain tower, the wall stretches, the headland arch and the altar) are block templates in `source/terrain/templates/ruins.ts`, stamped where their props stood, and the creature can salvage them |
 | `prop.ore_vein`, `prop.quarry_blocks`, `prop.crystal_cluster`, `prop.cave_mouth`, `prop.clay_mound` | Building resources: copper and iron seams, cut blocks with tools, glowing crystals, the cave facade, a clay heap with drying bricks |
-| `prop.sea_stack`, `prop.driftwood`, `prop.bridge_span` | Basalt stacks with nests, beach logs and authored bridge spans. The exporter converts spans to plank blocks |
+| `prop.driftwood`, `prop.bridge_span` | Beach logs and authored bridge spans. The exporter converts spans to plank blocks. The sea stacks and big boulders are block templates (`source/terrain/templates/rocks.ts`) since plan 6 |
 | `flora.birch`, `.birch.small`, `flora.maple`, `flora.apple_tree`, `flora.giant_mushroom`, `prop.beehive_tree` | Biomes: the autumn birch wood, the orchard, the mushroom glade, the wildflower meadow's hive tree |
 | `item.*` | Held items: `item.food.berry`, `item.material.twig` (shown in `hand_r` from `creature.heldItem`) |
 
@@ -103,7 +103,7 @@ At runtime Go determines growth, retirement and recruitment. A new plant gets a 
 
 ## Terrain
 
-`source/terrain/island.terrain.ts` builds `TerrainData` for a 256 × 256 m island: heights in 0.5 m steps, surfaces, ponds (the home pond, the upland lake and five river pools, each with its level), stair ramps, footbridges, authored props, landmarks and the forests. It is an offline, pipeline-private heightfield input: `apps/web/src/scene/pipeline/island-blocks.ts` converts it to `runtime/world/island.blocks.json.gz`, and nothing else reads it (the terrain v3 contract and `runtime/terrain/island.json` are retired). The exporter validates it against the world grid and the asset catalog. The old 64 × 64 fixture island is the pinned core: `apps/web/src/scene/pipeline/island-blocks.test.ts` checks entity heights, the cabin plot, the day-walk poses and the stair routes cell for cell.
+`source/terrain/island.terrain.ts` builds `TerrainData` for a 256 × 256 m island: heights in 0.5 m steps, surfaces, ponds (the home pond, the upland lake and five river pools, each with its level), stair ramps, footbridges, authored props, landmarks and the forests. It is an offline, pipeline-private heightfield input: `apps/web/src/scene/pipeline/island-blocks.ts` converts it to `runtime/world/island.blocks.json.gz`, and nothing else reads it (the terrain v3 contract and `runtime/terrain/island.json` are retired). The exporter validates it against the world grid and the asset catalog. The old 64 × 64 fixture island is the pinned core: `apps/web/src/scene/pipeline/island-blocks.test.ts` checks entity heights, the cottage plot, the day-walk poses and the stair routes cell for cell.
 
 Around it: the Spine (a terraced range across the north, summits to 23 m), the lake shelf with its islet, a river from the spring through the lake and over a waterfall to an estuary, pine highlands with the mushroom glade, the autumn birch wood, open fields, the orchard and the wildflower meadow, the stone-circle hill, the south-east headland with sea cliffs, dunes, a marsh and a lagoon. The authoring data gives each named site a centre and radius in metres. The forests, landmarks and navigation conformance tests use these same discs. [Island site coordinates](source/terrain/island-sites.json)
 

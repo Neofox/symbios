@@ -1,0 +1,12 @@
+island/single firstVisits=2480 lastVisits=2637 visits=729404 eventBytes=6621901 maxParts=14 ticksPerSecond=40039.52
+real 23.71
+user 23.93
+sys 0.44
+island/single firstVisits=2480 lastVisits=2637 visits=729404 eventBytes=6621901 maxParts=14 ticksPerSecond=41000.11
+real 22.63
+user 23.29
+sys 0.40
+island/single firstVisits=2480 lastVisits=2637 visits=729404 eventBytes=6621901 maxParts=14 ticksPerSecond=42663.19
+real 21.87
+user 22.61
+sys 0.32

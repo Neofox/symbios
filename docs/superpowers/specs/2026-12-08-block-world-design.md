@@ -350,10 +350,10 @@ Blocks are never entities and never get entity IDs. 1A and 1C settle the exact s
 - Soft cloud shadows drifting over the island (a multiplied cloud map, as in the study).
 
 **Cutaways**
-- A level slice hides blocks above a cut height near the camera focus. This replaces per-asset roof cutaways.
+- None. A house hides the creature, and one has to look for it (Jérôme, 22 December 2026, after plan 6 had built a level slice and two versions of a round hole). Per-asset roof cutaways are gone too.
 
 **Structures**
-- The cottage and the ruins (stone circle, watchtower, walls, arch, quarry blocks) are authored as block templates in `assets/source/structures/`, using a roof brush helper (slope, gradient, maximum height, nine-grid) in the asset pipeline. The island build stamps them into the starting world.
+- The cottage and the ruins (stone circle, watchtower, walls, arch, quarry blocks) are authored as block templates in `assets/source/terrain/templates/`, using a roof brush helper (slope, gradient, maximum height, nine-grid) in the asset pipeline. The island build stamps them into the starting world.
   *Amended 2026-12-09 (plan 6):* no parameterized roof brush. Roofs are authored as stepped rows of blocks in each structure template.
 - Fixtures (door, windows, lantern, ladder, beams, trim) and furniture (bed, table) stay fine-voxel models.
 

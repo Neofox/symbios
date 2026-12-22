@@ -4,12 +4,17 @@ import { readFile } from "node:fs/promises";
 import { WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
 import { BoxGeometry, type Material, InstancedMesh, Matrix4, Mesh, OrthographicCamera, PerspectiveCamera, Raycaster, Vector3 } from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { cottage } from "../../../../../assets/source/terrain/templates/cottage.ts";
+import { compileLooks } from "../blocks/mesher.ts";
+import { COTTAGE_AT, cottageFixture } from "../blocks/test-fixture.ts";
 import { PoseInterpolator } from "../stream/interpolation.ts";
 import { WorldStore } from "../stream/world-store.ts";
 import { AssetLibrary } from "./assets.ts";
 import { EntityRegistry } from "./entities.ts";
 import { FollowSightline, isCanopy, sightlineFocus } from "./follow-occlusion.ts";
+import { voxelMaterial } from "./materials.ts";
 import { buildProps } from "./props.ts";
+import { BlockTerrain } from "./terrain-lod.ts";
 
 const base = "https://fixture.invalid/";
 const lib = new AssetLibrary(base);
@@ -83,65 +88,42 @@ describe("follow sightline", () => {
     expect(active.material).not.toBe(fadedMaterial);
   });
 
-  it("cuts away the entered or blocking cottage and keeps the global manual toggle independent", async () => {
+  it("picks no furniture through the cottage's roof, and the bed from inside", async () => {
+    // Plan 6: the cottage is blocks, not an entity. The nearest drawn block caps the entity pick.
+    const f = cottageFixture();
+    const v = f.store.volume;
+    const terrain = new BlockTerrain(compileLooks(f.rules.materials), voxelMaterial({ fx: false }));
+    terrain.publish({ kind: "baseline", store: f.store, previous: undefined, changedChunks: [], changedBodies: [], changedCells: undefined, cellBodies: undefined, changedScenery: [] });
+    terrain.process(Infinity);
+    terrain.group.updateMatrixWorld(true);
+    const placed = cottage().objects.find((o) => o.itemType === "furniture.bed")!;
+    const seed = WorldSnapshotFixtures["island-midmorning"]!.entities.find((e) => e.assetId === "furniture.bed")!;
+    const { width, depth } = seed.construction!.footprint;
+    const [w, d] = placed.rotation % 2 ? [depth, width] : [width, depth];
+    const anchor = { x: COTTAGE_AT.x + placed.x, y: COTTAGE_AT.y + placed.y, z: COTTAGE_AT.z + placed.z };
+    const centre = { x: v.origin.x + (anchor.x + w / 2) * v.blockMeters, y: v.origin.y + anchor.y * v.blockMeters, z: v.origin.z + (anchor.z + d / 2) * v.blockMeters };
+    const bed = { ...structuredClone(seed), transform: { position: centre, yaw: (placed.rotation * Math.PI) / 2 }, construction: { ...seed.construction!, anchor, rotation: placed.rotation } };
     const store = new WorldStore();
-    const orig = WorldSnapshotFixtures["island-midmorning"]!.entities.find((e) => e.construction)!;
-    const other = structuredClone(orig);
-    other.id = "ent_000099";
-    other.construction!.anchor.x += 24;
-    other.transform.position.x += 12;
-    for (const e of [orig, other]) store.entities.set(e.id, e);
-    const registry = new EntityRegistry(lib, manifest.blocks.volume);
+    store.entities.set(bed.id, bed);
+    const registry = new EntityRegistry(lib, v);
     registry.sync(store, new PoseInterpolator(), 0, 0);
-    await lib.get(orig.assetId);
-    const cottage = registry.object(orig.id)!;
-    const roof = cottage.getObjectByName("roof")!;
-    const neighbor = registry.object(other.id)!.getObjectByName("roof")!;
-    const line = new FollowSightline();
-    const feet = cottage.position.clone();
-    const cam = cameraAt(feet.clone().add(new Vector3(0, 4, 7)), feet);
-    const update = () => registry.updateOcclusion(line.update(cam, feet), 0.1, true);
-    update();
-    expect([roof.visible, neighbor.visible]).toEqual([false, true]);
-    feet.z -= 6;
-    update(); // Behind the cottage, above the lower wall.
-    expect([roof.visible, neighbor.visible]).toEqual([false, true]);
-    feet.z += 12;
-    update(); // Both cottage and neighbor are beyond the target.
-    expect([roof.visible, neighbor.visible]).toEqual([true, true]);
-    const revision = registry.shadowRevision;
-    update();
-    expect(registry.shadowRevision).toBe(revision);
-    registry.setCutaway(true);
-    registry.updateOcclusion(undefined, 0.1, false);
-    expect([roof.visible, neighbor.visible]).toEqual([false, false]);
-    registry.setCutaway(false);
-    expect([roof.visible, neighbor.visible]).toEqual([true, true]);
-  });
-
-  it.each([
-    { surface: "roof", direction: new Vector3(0, -1, 0) },
-    { surface: "upper wall", direction: new Vector3(0, -0.3, -1).normalize() },
-  ])("picks the sprout through the cutaway cottage $surface", async ({ direction }) => {
-    const entities = WorldSnapshotFixtures["island-midmorning"]!.entities;
-    const cabin = entities.find((e) => e.construction)!;
-    const sprout = structuredClone(entities.find((e) => e.creature)!);
-    sprout.transform.position = { ...cabin.transform.position };
-    const store = new WorldStore();
-    for (const e of [cabin, sprout]) store.entities.set(e.id, e);
-    const registry = new EntityRegistry(lib, manifest.blocks.volume);
-    registry.sync(store, new PoseInterpolator(), 0, 0);
-    await Promise.all([lib.get(cabin.assetId), lib.get(sprout.assetId)]);
+    await lib.get(bed.assetId);
     registry.group.updateMatrixWorld(true);
+    expect(registry.warnings).toEqual([]);
 
-    const muzzle = registry.object(sprout.id)!.getObjectByName("muzzle")!;
-    const origin = muzzle.getWorldPosition(new Vector3()).addScaledVector(direction, -10);
-    const ray = new Raycaster(origin, direction);
-    expect(registry.pick(ray)).toBe(cabin.id);
-    registry.setCutaway(true);
-    expect(registry.pick(ray)).toBe(sprout.id);
+    const ray = new Raycaster(new Vector3(centre.x, centre.y + 10, centre.z), new Vector3(0, -1, 0));
+    const drawn = terrain.group.children.filter((m) => m.visible);
+    const [roof] = ray.intersectObjects(drawn, false);
+    expect(roof!.point.y).toBeGreaterThan(centre.y + 4);
+    expect(registry.pick(ray, roof!.distance)).toBeUndefined();
+    // From under the ceiling the nearest block is the floor the bed stands on.
+    ray.ray.origin.y = centre.y + 2;
+    const [floor] = ray.intersectObjects(drawn, false);
+    expect(floor!.point.y).toBeCloseTo(centre.y, 6);
+    expect(registry.pick(ray, floor!.distance)).toBe(bed.id);
     registry.group.visible = false;
-    expect(registry.pick(ray)).toBeUndefined();
+    expect(registry.pick(ray, floor!.distance)).toBeUndefined();
+    terrain.dispose();
   });
 
   it("fades an entity oak without changing its trunk, resource variants, or a second oak", async () => {
@@ -160,14 +142,14 @@ describe("follow sightline", () => {
     const feet = position.clone().add(new Vector3(0, 5.1, -5));
     const cam = cameraAt(position.clone().add(new Vector3(0, 6, 5)), feet);
     const line = new FollowSightline();
-    registry.updateOcclusion(line.update(cam, feet), 0.5, true);
+    registry.updateOcclusion(line.update(cam, feet), 0.5);
     const opacity = (name: string) => ((root.getObjectByName(name) as Mesh).material as Material).opacity;
     expect(isCanopy("needles__lod4__geo")).toBe(true);
     expect(opacity("canopy__geo")).toBe(0.125);
     expect(opacity("trunk__geo")).toBe(1);
     expect(opacity("twigs_full__geo")).toBe(1);
     expect(((neighbor.getObjectByName("canopy__geo") as Mesh).material as Material).opacity).toBe(1);
-    registry.updateOcclusion(undefined, 0.5, true);
+    registry.updateOcclusion(undefined, 0.5);
     expect(opacity("canopy__geo")).toBe(1);
 
     // A replacement projection may move a surviving ID across the ray or remove it altogether.
@@ -176,7 +158,7 @@ describe("follow sightline", () => {
     store.entities.set(oak.id, moved);
     store.entities.delete(other.id);
     registry.sync(store, new PoseInterpolator(), 0, 0);
-    registry.updateOcclusion(line.update(cam, feet), 0.5, true);
+    registry.updateOcclusion(line.update(cam, feet), 0.5);
     expect(opacity("canopy__geo")).toBe(1);
     expect(registry.object(other.id)).toBeUndefined();
   });

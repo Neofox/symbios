@@ -23,7 +23,7 @@ export const BOOKMARKS: Record<string, CameraView> = {
   island: { target: [-2, 4, 10], yaw: 0.62, pitch: 0.8, height: 235, perspective: true },
   home: { target: [-1, 7, 0], yaw: 0.62, pitch: 0.78, height: 46, perspective: true },
   creature: { target: [0, 6.5, 2], yaw: 0.45, pitch: 0.48, height: 4.2, perspective: true },
-  cabin: { target: [-10, 8.3, 11.5], yaw: -2.49, pitch: 0.67, height: 12.5, perspective: true },
+  cottage: { target: [-10, 8.3, 11.5], yaw: -2.49, pitch: 0.67, height: 12.5, perspective: true },
   lake: { target: [50, 6, -42], yaw: 0.5, pitch: 0.6, height: 42, perspective: true },
   spine: { target: [-14, 13, -80], yaw: 0.3, pitch: 0.5, height: 75, perspective: true },
   cove: { target: [14, 1, 100], yaw: 0.9, pitch: 0.55, height: 36, perspective: true },

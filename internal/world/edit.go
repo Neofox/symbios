@@ -93,17 +93,18 @@ func (s *State) neighbourIs(c Cell, categories ...contracts.BlockCategory) bool 
 
 // wouldUnsupport reports whether the cell above p is a creature's feet cell,
 // inside another entity's box, or inside the box of uncleared scenery that
-// stands on the ground.
+// stands on the ground, or whether p is the block a ladder is mounted on.
 func (s *State) wouldUnsupport(p contracts.BlockPos) bool {
 	above := Cell{int(p.X), int(p.Y) + 1, int(p.Z)}
 	return s.volume.Inside(above.X, above.Y, above.Z) && s.occupied(above, 0, func(k *contracts.SceneryKind) bool {
 		return k.Support == contracts.ScenerySupportGround
-	})
+	}) || s.mountsLadder(cellOf(p))
 }
 
-// placementBlocked reports whether p is a creature's body cell (its feet cell
-// and the three above), inside another entity's box, or inside the box of
-// uncleared scenery that blocks building.
+// placementBlocked reports whether p is a creature's body cell (bodyOf: its
+// feet cell and the three above, and the layer a creature stopped between
+// layers on a ladder also crosses), inside another entity's box, or inside
+// the box of uncleared scenery that blocks building.
 func (s *State) placementBlocked(p contracts.BlockPos) bool {
 	return s.occupied(cellOf(p), 3, func(k *contracts.SceneryKind) bool { return k.BlocksBuilding })
 }
@@ -111,14 +112,15 @@ func (s *State) placementBlocked(p contracts.BlockPos) bool {
 // occupied reports whether cell c, inside the volume, holds a creature's
 // feet cell or one of the body layers up to above over it, a cell of any
 // other entity's box, or a cell of an uncleared prop whose kind holds. A
-// creature's feet cell is the one Navigation.CellAt gives; every other entity
-// reserves its whole box, blocking or not. An entity whose box cannot be
-// computed reserves the cell.
+// creature's feet cell is the one Navigation.CellAt gives; one stopped
+// between layers on a ladder also holds the layer it crosses below its feet
+// cell or above its body (bodyOf). Every other entity reserves its whole box,
+// blocking or not. An entity whose box cannot be computed reserves the cell.
 func (s *State) occupied(c Cell, above int, holds func(*contracts.SceneryKind) bool) bool {
 	for _, id := range s.order {
 		e := s.entities[id]
 		if e.Kind == contracts.EntityKindCreature && e.Creature != nil {
-			if feet, ok := s.feetOf(e); ok && inBody(feet, c, above) {
+			if body, ok := s.bodyOf(e); ok && c.X == body.min.X && c.Z == body.min.Z && c.Y >= body.min.Y && c.Y <= body.max.Y-3+above {
 				return true
 			}
 			continue

@@ -51,10 +51,13 @@ func buildRun(key c.LabRunKey) (runPlan, error) {
 	case "geology":
 		return geologyPlan(key)
 	case "workshop":
-		if key.CaseID != "workshop" || key.Arm != "single" || key.Seed != 0 && key.Seed != workshopSeed {
+		// Each case reads its own committed commands: the W6 workshop or
+		// the plan 6 home trip.
+		path, ok := tripCommands[key.CaseID]
+		if !ok || key.Arm != "single" || key.Seed != 0 && key.Seed != workshopSeed {
 			return runPlan{}, fmt.Errorf("invalid workshop run %v", key)
 		}
-		r, err := prepareWorkshop(labPath("docs/superpowers/evidence/2026-12-15-w6/commands.jsonl"), "")
+		r, err := prepareTrip(key.CaseID, labPath(path), "")
 		if err != nil {
 			return runPlan{}, err
 		}
@@ -187,9 +190,13 @@ func geologyPlan(key c.LabRunKey) (runPlan, error) {
 	return p, nil
 }
 
+func buildWorkshopRun(commands []c.LabCommand) (runPlan, error) {
+	return buildTripRun("workshop", commands)
+}
+
 // Only the caller opens a log. Copy and validate the complete command
 // payload, including nested action pointers, before building the opening.
-func buildWorkshopRun(commands []c.LabCommand) (runPlan, error) {
+func buildTripRun(trip string, commands []c.LabCommand) (runPlan, error) {
 	if err := validateWorkshopLog(commands); err != nil {
 		return runPlan{}, err
 	}
@@ -204,7 +211,7 @@ func buildWorkshopRun(commands []c.LabCommand) (runPlan, error) {
 			return runPlan{}, fmt.Errorf("workshop command %d: %w", i+1, err)
 		}
 	}
-	r, err := prepareWorkshopCommands(frozen, "")
+	r, err := prepareTripCommands(trip, frozen, "")
 	if err != nil {
 		return runPlan{}, err
 	}
@@ -212,7 +219,7 @@ func buildWorkshopRun(commands []c.LabCommand) (runPlan, error) {
 }
 
 func workshopPlan(r *workshopRun) runPlan {
-	key := c.LabRunKey{Family: "workshop", CaseID: "workshop", Arm: "single", Seed: r.data.Manifest.Seed}
+	key := c.LabRunKey{Family: "workshop", CaseID: r.trip, Arm: "single", Seed: r.data.Manifest.Seed}
 	return runPlan{key: key, data: r.data, in: r.in, now: vegetationNow, end: r.end, period: 3000,
 		samples: slices.Clone(r.ticks), checkpoints: slices.Clone(r.ticks), sites: commandSites(r.in.Commands), workshop: r}
 }

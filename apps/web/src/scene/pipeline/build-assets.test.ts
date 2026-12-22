@@ -50,14 +50,18 @@ it("keeps every workshop mesh inside its rotated footprint and exports the stati
   const stations = new Set(workshop.stations.map(s => s.assetId));
   const held = workshop.tools.map(t => `item.${t.itemType}`);
   const placed = workshop.objects.map(o => o.assetId);
+  // The climbable ladder and the door are placed but walk-through; every other placed object blocks.
+  const climbable = new Set(workshop.objects.filter(o => o.climbable).map(o => o.assetId));
+  const walkThrough = new Set(["furniture.door", ...climbable]);
   expect(stations.size).toBe(5);
-  expect(placed).toHaveLength(11);
+  expect(placed).toHaveLength(16);
+  expect([...climbable]).toEqual(["furniture.ladder"]);
   expect(held).toHaveLength(4);
   for (const assetId of [...placed, ...held]) {
     const def = assets.find(a => a.assetId === assetId);
     if (!def?.runtime) throw new Error(`Missing runtime for ${assetId}`);
     const { footprint, blocksNavigation, boundsMeters: { min, max } } = def;
-    expect(blocksNavigation, assetId).toBe(placed.includes(assetId));
+    expect(blocksNavigation, assetId).toBe(placed.includes(assetId) && !walkThrough.has(assetId));
     expect(min.y, assetId).toBe(0);
     expect(max.y, assetId).toBeGreaterThan(0);
     for (let turn = 0; turn < 4; turn++) {

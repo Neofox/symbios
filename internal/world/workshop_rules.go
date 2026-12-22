@@ -55,6 +55,9 @@ func (b *Bundle) compileWorkshop() error {
 	if def, ok := b.manifestDefinition(c.ActionKindWater); ok && (def.Target != c.ActionTargetKindEntityOrCell && def.Target != c.ActionTargetKindEntity || def.MaxDurationMillis < gardenMillis) {
 		return fmt.Errorf("world: invalid water target or duration")
 	}
+	if def, ok := b.manifestDefinition(c.ActionKindPickUp); ok && (def.Target != c.ActionTargetKindEntity || def.MaxDurationMillis < pickUpMillis) {
+		return fmt.Errorf("world: invalid pick_up target or duration")
+	}
 	rules := b.manifest.Workshop
 	if rules.Items == nil || rules.Tools == nil || rules.Stations == nil || rules.Objects == nil {
 		return fmt.Errorf("world: explicit workshop arrays required")
@@ -232,6 +235,9 @@ func (b *Bundle) compileObjects(rules c.WorkshopRules) error {
 		}
 		if (obj.LightPermille == nil) != (obj.LightRadiusMm == nil) {
 			return fmt.Errorf("world: incomplete light for %s", obj.ItemType)
+		}
+		if !b.checkClimbable(obj, asset) {
+			return fmt.Errorf("world: climbable object %s needs a walk-through asset of exactly one block", obj.ItemType)
 		}
 		w.objects[obj.ItemType] = obj
 	}

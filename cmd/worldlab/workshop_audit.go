@@ -29,6 +29,7 @@ type workshopLedger struct {
 	PeakBefore, Peak                                                 int
 	Jobs                                                             map[c.EntityID]c.StationJob
 	Placed                                                           map[c.EntityID]c.Slug
+	Lifted                                                           []c.EntityID `json:",omitzero"` // opening objects picked up
 	Uses                                                             map[c.SceneryID]int64
 	Crops                                                            []workshopCrop
 	Facts                                                            map[string]int64
@@ -49,6 +50,9 @@ type workshopAudit struct {
 	workshopLedger
 	run *workshopRun
 	out *workshopEvidence
+	// completed, when set, sees each command the audit has accepted as
+	// completed, with its effects. A case adds its own proof there.
+	completed func(*world.State, c.LabCommand, workshopTransaction) error
 }
 
 func (a *workshopAudit) headers() {
@@ -145,6 +149,7 @@ type workshopTransaction struct {
 	changes        []c.InventoryChangedEvent
 	edit           *c.BlocksChangedEvent
 	created        *c.EntityCreatedEvent
+	removed        *c.EntityRemovedEvent
 	job            *c.StationJobChangedEvent
 	water          *c.WaterTransferredEvent
 	inspected      *c.InspectedEvent
@@ -153,7 +158,7 @@ type workshopTransaction struct {
 }
 
 func (x *workshopTransaction) empty() bool {
-	return len(x.changes) == 0 && x.edit == nil && x.created == nil && x.job == nil && x.water == nil && x.inspected == nil && x.sow == nil && x.added.Count == 0 && x.harvest.Count == 0
+	return len(x.changes) == 0 && x.edit == nil && x.created == nil && x.removed == nil && x.job == nil && x.water == nil && x.inspected == nil && x.sow == nil && x.added.Count == 0 && x.harvest.Count == 0
 }
 
 func (a *workshopAudit) visit(s *world.State, events []c.WorldEvent) error {
@@ -187,7 +192,7 @@ func (a *workshopAudit) visit(s *world.State, events []c.WorldEvent) error {
 			continue
 		}
 		if event.CorrelationID == nil {
-			if event.ActorID != nil || p.InventoryChangedEvent != nil || p.EntityCreatedEvent != nil || p.StationJobChangedEvent != nil || p.WaterTransferredEvent != nil || p.ActionStatusChangedEvent != nil || p.InspectedEvent != nil {
+			if event.ActorID != nil || p.InventoryChangedEvent != nil || p.EntityCreatedEvent != nil || p.EntityRemovedEvent != nil || p.StationJobChangedEvent != nil || p.WaterTransferredEvent != nil || p.ActionStatusChangedEvent != nil || p.InspectedEvent != nil {
 				return errors.New("uncorrelated action")
 			}
 			continue
@@ -213,6 +218,11 @@ func (a *workshopAudit) visit(s *world.State, events []c.WorldEvent) error {
 				if err := a.complete(s, entry, x, event.Seq); err != nil {
 					return fmt.Errorf("%s: %w", cmd.CommandID, err)
 				}
+				if a.completed != nil {
+					if err := a.completed(s, entry, x); err != nil {
+						return fmt.Errorf("%s: %w", cmd.CommandID, err)
+					}
+				}
 				a.Next++
 				a.Status, a.Seen, a.Sight = "", "", c.Observation{}
 				x = workshopTransaction{}
@@ -231,6 +241,8 @@ func (a *workshopAudit) visit(s *world.State, events []c.WorldEvent) error {
 			x.edit = p.BlocksChangedEvent
 		case p.EntityCreatedEvent != nil && x.created == nil:
 			x.created = p.EntityCreatedEvent
+		case p.EntityRemovedEvent != nil && x.removed == nil:
+			x.removed = p.EntityRemovedEvent
 		case p.StationJobChangedEvent != nil && x.job == nil:
 			x.job = p.StationJobChangedEvent
 			if !slices.Equal(event.SubjectIDs, []c.EntityID{x.job.StationEntityID}) {
@@ -341,6 +353,8 @@ func offeredWorkshop(o c.Observation, p c.ActionParams) bool {
 		return g.Source != nil
 	case p.InspectParams != nil:
 		return target(&p.InspectParams.TargetEntityID)
+	case p.PickUpParams != nil:
+		return target(&p.PickUpParams.TargetEntityID)
 	case p.ClearParams != nil:
 		return tool(p.ClearParams.ToolItemType) && slices.ContainsFunc(o.Scenery, func(x c.ObservedScenery) bool { return x.ID == p.ClearParams.SceneryID && x.Clearable })
 	case p.DigParams != nil:

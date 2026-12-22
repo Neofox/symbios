@@ -208,8 +208,8 @@ describe("MindRouter", () => {
 it("maps a placement draft at its stated block layer", () => {
   const d = draft();
   const cell = { x: 232, y: 18, z: 272 };
-  d.actions = [{ ...d.actions[0]!, kind: "place", itemType: "cabin", rotation: 2, cell }];
-  expect(fromDraft(parse("DecisionDraft", d)).actions[0]).toEqual({ kind: "place", itemType: "cabin", rotation: 2, cell });
+  d.actions = [{ ...d.actions[0]!, kind: "place", itemType: "furniture.table", rotation: 2, cell }];
+  expect(fromDraft(parse("DecisionDraft", d)).actions[0]).toEqual({ kind: "place", itemType: "furniture.table", rotation: 2, cell });
 });
 
 it("maps dig, build_block, clear and scenery gather drafts", async () => {

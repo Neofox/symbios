@@ -6,7 +6,7 @@
 // Terrain and construction share the world manifest's 256 × 256 grid at origin (−128, 0, −128).
 //
 // Layout (world metres; +X east, −Z north):
-//   home       spawn (0.5, 2.5) at 6.5 m: the yard, the one deliberate flat, with the cabin; the old
+//   home       spawn (0.5, 2.5) at 6.5 m: the yard, the one deliberate flat, with the cottage; the old
 //              oak to the north-west on leaf mould; a kitchen garden knoll; a pond to the east fed by
 //              a brook from the north, whose notched outlet starts the brook south; a stone outcrop
 //              to the north-east
@@ -32,7 +32,9 @@
 import world from "../../../worlds/island/manifest.json" with { type: "json" };
 import SITES from "./island-sites.json" with { type: "json" };
 import catalog from "../../runtime/manifest.json" with { type: "json" };
-import { SURFACES, type PropPlacement, type RampDir, type Surface, type TerrainData, type TerrainSource } from "../../../apps/web/src/scene/pipeline/island-authoring.ts";
+import { SURFACES, type PropPlacement, type RampDir, type StampTemplate, type Surface, type TerrainData, type TerrainSource, type TerrainStamp } from "../../../apps/web/src/scene/pipeline/island-authoring.ts";
+import { BOULDER, SEA_STACK } from "./templates/rocks.ts";
+import { RUIN_WALL, RUINED_ARCH, STONE_ALTAR, WATCHTOWER } from "./templates/ruins.ts";
 
 const { origin, size, blockMeters } = world.blocks.volume;
 const WORLD = {
@@ -107,6 +109,31 @@ function coastAt(wx: number, wz: number): number {
 /** Named sites kept clear of forests, for landmarks and future POIs. */
 export { SITES };
 
+/**
+ * The ruins and the large rocks are block templates stamped at export (plan 6), placed where their old
+ * props stood: each keeps its prop's footprint (width × depth in blocks at quarter turn 0, held in its
+ * template module), clearance and claims, so the forest, founders and plants around it do not move.
+ */
+const STAMPED: Readonly<Record<Exclude<StampTemplate, "cottage">, { w: number; d: number }>> = {
+  ruin_wall: RUIN_WALL,
+  watchtower: WATCHTOWER,
+  ruined_arch: RUINED_ARCH,
+  stone_altar: STONE_ALTAR,
+  boulder: BOULDER,
+  sea_stack: SEA_STACK,
+};
+/** A placement on the island: a prop, or a template stamped in place of one. */
+type Placed = PropPlacement | TerrainStamp;
+const isStamp = (p: Placed): p is TerrainStamp => "template" in p;
+/** A stamp placed as a prop is; build() seeds it once its pivot is final. */
+const stampAt = (template: Exclude<StampTemplate, "cottage">, x: number, z: number, rotation: number): TerrainStamp => ({ template, x, z, rotation, seed: 0 });
+/** A stamp's footprint, width × depth in blocks at quarter turn 0: its old prop's. */
+function stampFootprint(p: TerrainStamp): { width: number; depth: number } {
+  if (p.template === "cottage") throw new Error("terrain: the cottage claims no prop's footprint");
+  const { w, d } = STAMPED[p.template];
+  return { width: w, depth: d };
+}
+
 /** The quarry's centre: a terraced cut into the Spine's flank, floor at 6.5 m, benches at 8 and 9.5 m. */
 const QUARRY = { x: -12, z: -78 };
 
@@ -124,7 +151,7 @@ const PADS: { id: string; x: number; z: number; w: number; d: number; h: number;
 const HOME = {
   spawn: [0.5, 2.5] as [number, number],
   yard: { x0: -20, z0: 4, x1: -2, z1: 20, h: 7 },
-  cabin: [-10, 10.5] as [number, number],
+  cottage: [-10, 10.5] as [number, number],
   oak: [-10, -10] as [number, number],
   berry: [12.5, 15.5] as [number, number],
   pond: { x0: 14, z0: 4, x1: 20, z1: 10, bank: 6 },
@@ -229,7 +256,6 @@ export interface IslandPlan {
   carrot: [number, number];
   pond: [number, number];
   pondBank: number;
-  cabin: [number, number];
   heights: number[];
   plots: { id: string; x0: number; z0: number; x1: number; z1: number }[];
   log: string[];
@@ -525,7 +551,7 @@ function build(): TerrainData {
     const m = HOME.meadow;
     box(m.x0, m.z0, m.x1, m.z1, (x, z) => set(x, z, m.h, "meadow"));
   }
-  // The yard: flat, the cabin's plot with a dirt porch, and the spawn pad.
+  // The yard: flat, the cottage's plot with a dirt porch, and the spawn pad.
   {
     const y = HOME.yard;
     box(y.x0, y.z0, y.x1, y.z1, (x, z) => {
@@ -1289,7 +1315,7 @@ function build(): TerrainData {
   for (let i = ramps.length - 1; i >= 0; i--) if (!spans(ramps[i]!)) rampAt.delete(idx(ramps[i]!.x, ramps[i]!.z)), ramps.splice(i, 1);
   for (const r of ramps) setSurface(r.x, r.z, "path");
 
-  const props: PropPlacement[] = [
+  const props: Placed[] = [
     { assetId: "prop.flower_bank", x: -19.5, z: 5, rotation: 0 },
     { assetId: "prop.flower_bank", x: -19.5, z: 16, rotation: 1 },
     { assetId: "prop.potting_bench", x: -5.75, z: 12.5, rotation: 1 },
@@ -1324,9 +1350,10 @@ function build(): TerrainData {
   {
     const plantAssets = new Set(world.scenery.filter((k) => k.species).flatMap((k) => k.assetIds));
     const sizes = new Map(catalog.assets.map((a) => [a.assetId, a.footprint]));
-    const blocksOf = (p: PropPlacement) => {
-      const f = sizes.get(p.assetId);
-      if (!f) throw new Error(`no catalogue footprint for ${p.assetId}`);
+    const blocksOf = (p: Placed) => {
+      // A stamp claims its template's footprint, as its old prop claimed the catalog's.
+      const f = isStamp(p) ? stampFootprint(p) : sizes.get(p.assetId);
+      if (!f) throw new Error(`no catalogue footprint for ${isStamp(p) ? p.template : p.assetId}`);
       const [w, d] = p.rotation % 2 ? [f.depth, f.width] : [f.width, f.depth];
       const bx = Math.floor((p.x - ORIGIN.x) / blockMeters - w / 2 + 0.5);
       const bz = Math.floor((p.z - ORIGIN.z) / blockMeters - d / 2 + 0.5);
@@ -1346,7 +1373,7 @@ function build(): TerrainData {
       });
     };
     const taken = new Map<string, number>();
-    const claim = (p: PropPlacement, by: number) => blocksOf(p).forEach(([x, z]) => taken.set(`${x},${z}`, by));
+    const claim = (p: Placed, by: number) => blocksOf(p).forEach(([x, z]) => taken.set(`${x},${z}`, by));
     props.forEach((p, i) => claim(p, i));
     const offsets: [number, number][] = [];
     for (let dz = -6; dz <= 6; dz++) for (let dx = -6; dx <= 6; dx++) if (dx || dz) offsets.push([dx * 0.5, dz * 0.5]);
@@ -1354,7 +1381,7 @@ function build(): TerrainData {
     const drop = new Set<number>();
     let moved = 0;
     props.forEach((p, i) => {
-      if (!plantAssets.has(p.assetId) || flat(p)) return;
+      if (isStamp(p) || !plantAssets.has(p.assetId) || flat(p)) return;
       blocksOf(p).forEach(([x, z]) => taken.get(`${x},${z}`) === i && taken.delete(`${x},${z}`));
       const to = offsets
         .map(([dx, dz]) => ({ ...p, x: p.x + dx, z: p.z + dz }))
@@ -1374,6 +1401,13 @@ function build(): TerrainData {
     log.push(`founders settled: ${moved} moved, ${drop.size} dropped`);
   }
 
+  // ---- Stamps ----
+  // The cottage stands on the yard's plot, turned 0 so the door in its −Z wall faces spawn. The
+  // ruins and rocks take their place in the placements above, so every clearance and claim holds;
+  // each is seeded from its final pivot.
+  const stamps: TerrainStamp[] = [{ template: "cottage", x: HOME.cottage[0], z: HOME.cottage[1], rotation: 0, seed: 0 }];
+  for (const p of props) if (isStamp(p)) stamps.push({ ...p, seed: Math.floor(hash(Math.round(p.x * 16), Math.round(p.z * 16), 61) * 4294967296) });
+
   lastPlan = {
     lots: plans,
     spawn: HOME.spawn,
@@ -1382,7 +1416,6 @@ function build(): TerrainData {
     carrot: carrotAt,
     pond: [(P.x0 + P.x1) / 2, (P.z0 + P.z1) / 2],
     pondBank: P.bank,
-    cabin: HOME.cabin,
     heights: [...heights],
     plots: plotBoxes,
     log,
@@ -1405,7 +1438,8 @@ function build(): TerrainData {
       .map((p) => ({ id: p.id, levelMeters: p.bank * 0.5 - 0.375, cells: [...p.cells].sort((a, b) => a - b) })),
     ramps,
     bridges: [],
-    props,
+    props: props.filter((p): p is PropPlacement => !isStamp(p)),
+    stamps,
     scatterSeed: 20261207,
   };
 }
@@ -1477,15 +1511,16 @@ function hand(get: (x: number, z: number) => number, surf: (x: number, z: number
  * Landmarks at the SITES: ruins, resources, giant flora. Every multi-cell
  * footprint must sit on flat, dry, path-free ground (the build fails otherwise),
  * so a creature can walk around it. Footprints are centred on the pivot
- * (ADR 0003): odd sizes at a cell centre, even sizes on a cell corner.
+ * (ADR 0003): odd sizes at a cell centre, even sizes on a cell corner. The
+ * ruins and the sea stacks are stamps (plan 6), placed as their props were.
  */
 function landmarks(
   get: (x: number, z: number) => number,
   surf: (x: number, z: number) => number,
   onPath: Uint8Array,
   rampAt: Set<number>,
-): PropPlacement[] {
-  const out: PropPlacement[] = [];
+): Placed[] {
+  const out: Placed[] = [];
   const cell = (wx: number, wz: number): [number, number] => [Math.floor(wx - ORIGIN.x), Math.floor(wz - ORIGIN.z)];
   /** Cells under a footprint `w × d` (before rotation) centred on (wx, wz). */
   const cells = (wx: number, wz: number, w: number, d: number, rot: number) => {
@@ -1508,6 +1543,10 @@ function landmarks(
   const put = (assetId: string, wx: number, wz: number, rot: number, w = 1, d = 1, opts: { path?: boolean; wet?: boolean } = {}) => {
     if (!fits(wx, wz, w, d, rot, opts)) throw new Error(`landmark ${assetId} at ${wx},${wz}: footprint not flat, dry and clear`);
     out.push({ assetId, x: wx, z: wz, rotation: rot });
+  };
+  const stamp = (template: Exclude<StampTemplate, "cottage">, wx: number, wz: number, rot: number, w: number, d: number) => {
+    if (!fits(wx, wz, w, d, rot)) throw new Error(`landmark ${template} at ${wx},${wz}: footprint not flat, dry and clear`);
+    out.push(stampAt(template, wx, wz, rot));
   };
   /** The nearest spot within `r` cells of (wx, wz) where the footprint fits (same parity as the pivot). */
   const near = (wx: number, wz: number, w: number, d: number, rot: number, r = 4, opts: { path?: boolean; wet?: boolean } = {}): [number, number] => {
@@ -1537,14 +1576,14 @@ function landmarks(
       const rot = radialX ? 1 : 0;
       put("prop.standing_stone", ...near(wx, wz, 1, 1, rot, 1), rot);
     }
-    put("prop.stone_altar", ...near(c.x + 1, c.z - 0.5, 2, 1, 0, 2), 0, 2, 1);
+    stamp("stone_altar", ...near(c.x + 1, c.z - 0.5, 2, 1, 0, 2), 0, 2, 1);
   }
   // The lake islet: one stone, out of reach until someone builds a way across.
   put("prop.standing_stone", 57.5, -44.5, 1);
   // Watchtower on its pad, the collapsed side to the trail.
   {
     const p = PADS.find((q) => q.id === "watchtower")!;
-    put("prop.watchtower_ruin", p.x, p.z, 0, p.w, p.d);
+    stamp("watchtower", p.x, p.z, 0, p.w, p.d);
   }
   // Ruin walls: the old enclosure below the tower, and lone stretches on the uplands.
   for (const [wx, wz, rot] of [
@@ -1555,7 +1594,7 @@ function landmarks(
     [24.5, -70.5, 1],
     [-36.5, -40.5, 0],
   ] as [number, number, number][])
-    put("prop.ruin_wall", ...near(wx, wz, 3, 1, rot, 10), rot, 3, 1);
+    stamp("ruin_wall", ...near(wx, wz, 3, 1, rot, 10), rot, 3, 1);
   // Giant mushrooms around the west glade, glowcaps between.
   {
     const g = at("mushroom_glade");
@@ -1594,7 +1633,7 @@ function landmarks(
     put("prop.clay_mound", ...near(c.x + 4, c.z - 1, 2, 2, 0, 3), 3, 2, 2);
   }
   // The arch on the headland, its opening toward the sea stacks (east).
-  put("prop.ruined_arch", ...near(97, 67, 6, 2, 1, 4), 1, 6, 2);
+  stamp("ruined_arch", ...near(97, 67, 6, 2, 1, 4), 1, 6, 2);
   // The wreck on the cove beach, heeled toward the sea (+Z).
   {
     const w = PADS.find((q) => q.id === "wreck")!;
@@ -1607,7 +1646,7 @@ function landmarks(
     [103.5, 82.5, 2],
   ] as [number, number, number][]) {
     if (!cells(wx, wz, 3, 3, rot).every(([x, z]) => get(x, z) < 0 && get(x, z) >= -3)) throw new Error(`sea stack at ${wx},${wz}: not in the shallows`);
-    out.push({ assetId: "prop.sea_stack", x: wx, z: wz, rotation: rot });
+    out.push(stampAt("sea_stack", wx, wz, rot));
   }
   // Driftwood on the beaches: sand or dune at the waterline, 14 m apart at least.
   {
@@ -1631,18 +1670,18 @@ function landmarks(
 
 /**
  * Forests, shrubs and boulders by biome, never on plots, groves, paths or
- * landmark sites.
+ * landmark sites. A large boulder is a stamp (plan 6), a small one a prop.
  */
 function forest(
   get: (x: number, z: number) => number,
   surf: (x: number, z: number) => number,
   onPath: Uint8Array,
   rampAt: Set<number>,
-  marks: PropPlacement[],
+  marks: { x: number; z: number }[],
   noTree: Uint8Array,
   poolOf: Int16Array,
-): PropPlacement[] {
-  const out: PropPlacement[] = [];
+): Placed[] {
+  const out: Placed[] = [];
   const bucket = new Map<number, [number, number, number][]>();
   const key = (bx: number, bz: number) => bz * 1024 + bx;
   const clear = (wx: number, wz: number, r: number) => {
@@ -1653,8 +1692,8 @@ function forest(
         for (const [px, pz, pr] of bucket.get(key(bx + dx, bz + dz)) ?? []) if (Math.hypot(px - wx, pz - wz) < Math.max(r, pr)) return false;
     return true;
   };
-  const place = (assetId: string, wx: number, wz: number, rot: number, r: number) => {
-    out.push({ assetId, x: wx, z: wz, rotation: rot });
+  const place = (what: string | Placed, wx: number, wz: number, rot: number, r: number) => {
+    out.push(typeof what === "string" ? { assetId: what, x: wx, z: wz, rotation: rot } : what);
     const k = key(Math.floor(wx / 4), Math.floor(wz / 4));
     const list = bucket.get(k) ?? [];
     list.push([wx, wz, r]);
@@ -1714,7 +1753,7 @@ function forest(
         continue;
       }
       if (s === S.stone || s === S.rock) {
-        if (roll < 0.035 && clear(wx, wz, 2.4)) place(kind < 0.5 ? "prop.boulder" : "prop.boulder_small", wx, wz, rot, 1.6);
+        if (roll < 0.035 && clear(wx, wz, 2.4)) place(kind < 0.5 ? stampAt("boulder", wx, wz, rot) : "prop.boulder_small", wx, wz, rot, 1.6);
         continue;
       }
       if (s === S.forest) {

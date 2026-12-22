@@ -5,7 +5,7 @@
   "assets": [
     {
       "assetId": "creature.prototype",
-      "version": 4,
+      "version": 5,
       "category": "creature",
       "source": {
         "path": "assets/source/creatures/creature.prototype.asset.ts",
@@ -13,7 +13,7 @@
       },
       "runtime": {
         "path": "assets/runtime/creatures/creature.prototype.glb",
-        "sizeBytes": 120516,
+        "sizeBytes": 172372,
         "triangles": 1442
       },
       "dimensionsVoxels": {
@@ -77,7 +77,7 @@
         {
           "name": "sleep",
           "loop": true,
-          "durationMillis": 4200
+          "durationMillis": 5200
         },
         {
           "name": "plant",
@@ -103,6 +103,61 @@
           "name": "inspect",
           "loop": true,
           "durationMillis": 2600
+        },
+        {
+          "name": "climb",
+          "loop": true,
+          "durationMillis": 420
+        },
+        {
+          "name": "cling",
+          "loop": true,
+          "durationMillis": 3600
+        },
+        {
+          "name": "ladder_work",
+          "loop": true,
+          "durationMillis": 1000
+        },
+        {
+          "name": "dig",
+          "loop": true,
+          "durationMillis": 1000
+        },
+        {
+          "name": "dig_ahead",
+          "loop": true,
+          "durationMillis": 1000
+        },
+        {
+          "name": "build",
+          "loop": true,
+          "durationMillis": 1500
+        },
+        {
+          "name": "build_ahead",
+          "loop": true,
+          "durationMillis": 1500
+        },
+        {
+          "name": "pick_up",
+          "loop": true,
+          "durationMillis": 3000
+        },
+        {
+          "name": "sit",
+          "loop": true,
+          "durationMillis": 4000
+        },
+        {
+          "name": "wake",
+          "loop": false,
+          "durationMillis": 2600
+        },
+        {
+          "name": "tired",
+          "loop": true,
+          "durationMillis": 9000
         }
       ],
       "attachmentPoints": [
@@ -1745,6 +1800,92 @@
       }
     },
     {
+      "assetId": "furniture.bed",
+      "version": 1,
+      "category": "furniture",
+      "source": {
+        "path": "assets/source/props/furniture.bed.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/furniture.bed.glb",
+        "sizeBytes": 19408,
+        "triangles": 392
+      },
+      "dimensionsVoxels": {
+        "x": 14,
+        "y": 10,
+        "z": 20
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.4375,
+          "y": 0,
+          "z": -0.625
+        },
+        "max": {
+          "x": 0.4375,
+          "y": 0.625,
+          "z": 0.625
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 3
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "furniture.door",
+      "version": 1,
+      "category": "furniture",
+      "source": {
+        "path": "assets/source/props/furniture.door.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/furniture.door.glb",
+        "sizeBytes": 17316,
+        "triangles": 328
+      },
+      "dimensionsVoxels": {
+        "x": 16,
+        "y": 45,
+        "z": 8
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.5,
+          "y": 0,
+          "z": -0.25
+        },
+        "max": {
+          "x": 0.5,
+          "y": 2.8125,
+          "z": 0.25
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 1
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
       "assetId": "furniture.hanging",
       "version": 1,
       "category": "furniture",
@@ -1776,6 +1917,92 @@
       },
       "footprint": {
         "width": 2,
+        "depth": 1
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "furniture.ladder",
+      "version": 1,
+      "category": "furniture",
+      "source": {
+        "path": "assets/source/props/furniture.ladder.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/furniture.ladder.glb",
+        "sizeBytes": 9476,
+        "triangles": 176
+      },
+      "dimensionsVoxels": {
+        "x": 8,
+        "y": 8,
+        "z": 3
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.25,
+          "y": 0,
+          "z": -0.25
+        },
+        "max": {
+          "x": 0.25,
+          "y": 0.5,
+          "z": -0.0625
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "furniture.lantern",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/props/furniture.lantern.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/furniture.lantern.glb",
+        "sizeBytes": 13740,
+        "triangles": 266
+      },
+      "dimensionsVoxels": {
+        "x": 8,
+        "y": 10,
+        "z": 8
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.25,
+          "y": 0,
+          "z": -0.25
+        },
+        "max": {
+          "x": 0.25,
+          "y": 0.625,
+          "z": 0.25
+        }
+      },
+      "footprint": {
+        "width": 1,
         "depth": 1
       },
       "blocksNavigation": true,
@@ -1863,6 +2090,49 @@
       "footprint": {
         "width": 1,
         "depth": 1
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "furniture.table",
+      "version": 1,
+      "category": "furniture",
+      "source": {
+        "path": "assets/source/props/furniture.table.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/furniture.table.glb",
+        "sizeBytes": 18680,
+        "triangles": 376
+      },
+      "dimensionsVoxels": {
+        "x": 20,
+        "y": 12,
+        "z": 20
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.625,
+          "y": 0,
+          "z": -0.625
+        },
+        "max": {
+          "x": 0.625,
+          "y": 0.75,
+          "z": 0.625
+        }
+      },
+      "footprint": {
+        "width": 3,
+        "depth": 3
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -2342,50 +2612,6 @@
         "tool": "symbios-voxel-pipeline",
         "license": "LicenseRef-Symbios-Original",
         "notes": "Old hollow tree with a wild hive, landmark of the wildflower meadow (POI: beehive_meadow)."
-      }
-    },
-    {
-      "assetId": "prop.boulder",
-      "version": 2,
-      "category": "prop",
-      "source": {
-        "path": "assets/source/props/prop.boulder.asset.ts",
-        "format": "procedural"
-      },
-      "runtime": {
-        "path": "assets/runtime/props/prop.boulder.glb",
-        "sizeBytes": 26316,
-        "triangles": 274
-      },
-      "dimensionsVoxels": {
-        "x": 22,
-        "y": 16,
-        "z": 18
-      },
-      "boundsMeters": {
-        "min": {
-          "x": -0.625,
-          "y": -0.125,
-          "z": -0.5
-        },
-        "max": {
-          "x": 0.75,
-          "y": 0.875,
-          "z": 0.625
-        }
-      },
-      "footprint": {
-        "width": 2,
-        "depth": 2
-      },
-      "blocksNavigation": true,
-      "animationClips": [],
-      "attachmentPoints": [],
-      "provenance": {
-        "author": "symbios-3d-lead",
-        "tool": "symbios-voxel-pipeline",
-        "license": "LicenseRef-Symbios-Original",
-        "notes": "Cosmetic forest dressing (terrain prop)."
       }
     },
     {
@@ -2975,138 +3201,6 @@
       }
     },
     {
-      "assetId": "prop.ruin_wall",
-      "version": 1,
-      "category": "prop",
-      "source": {
-        "path": "assets/source/ruins/prop.ruin_wall.asset.ts",
-        "format": "procedural"
-      },
-      "runtime": {
-        "path": "assets/runtime/ruins/prop.ruin_wall.glb",
-        "sizeBytes": 170876,
-        "triangles": 2364
-      },
-      "dimensionsVoxels": {
-        "x": 48,
-        "y": 28,
-        "z": 16
-      },
-      "boundsMeters": {
-        "min": {
-          "x": -1.5,
-          "y": -0.125,
-          "z": -0.5
-        },
-        "max": {
-          "x": 1.5,
-          "y": 1.625,
-          "z": 0.5
-        }
-      },
-      "footprint": {
-        "width": 6,
-        "depth": 2
-      },
-      "blocksNavigation": true,
-      "animationClips": [],
-      "attachmentPoints": [],
-      "provenance": {
-        "author": "symbios-3d-lead",
-        "tool": "symbios-voxel-pipeline",
-        "license": "LicenseRef-Symbios-Original",
-        "notes": "Broken field wall for the upland ruins: 3 m long, 0.5 m thick, stepped top 0.6–1.6 m, fallen blocks at its foot."
-      }
-    },
-    {
-      "assetId": "prop.ruined_arch",
-      "version": 1,
-      "category": "prop",
-      "source": {
-        "path": "assets/source/ruins/prop.ruined_arch.asset.ts",
-        "format": "procedural"
-      },
-      "runtime": {
-        "path": "assets/runtime/ruins/prop.ruined_arch.glb",
-        "sizeBytes": 543684,
-        "triangles": 7506
-      },
-      "dimensionsVoxels": {
-        "x": 85,
-        "y": 76,
-        "z": 31
-      },
-      "boundsMeters": {
-        "min": {
-          "x": -2.8125,
-          "y": -0.125,
-          "z": -0.9375
-        },
-        "max": {
-          "x": 2.5,
-          "y": 4.625,
-          "z": 1
-        }
-      },
-      "footprint": {
-        "width": 12,
-        "depth": 4
-      },
-      "blocksNavigation": false,
-      "animationClips": [],
-      "attachmentPoints": [],
-      "provenance": {
-        "author": "symbios-3d-lead",
-        "tool": "symbios-voxel-pipeline",
-        "license": "LicenseRef-Symbios-Original",
-        "notes": "Free-standing mossy arch on the sea-cliff headland, about 4.5 m tall with a 2.5 × 3.75 m opening; spiral glyph on the keystone. blocksNavigation is false on purpose: creatures walk under the arch through the opening."
-      }
-    },
-    {
-      "assetId": "prop.sea_stack",
-      "version": 2,
-      "category": "prop",
-      "source": {
-        "path": "assets/source/coast/prop.sea_stack.asset.ts",
-        "format": "procedural"
-      },
-      "runtime": {
-        "path": "assets/runtime/coast/prop.sea_stack.glb",
-        "sizeBytes": 688872,
-        "triangles": 7656
-      },
-      "dimensionsVoxels": {
-        "x": 45,
-        "y": 152,
-        "z": 45
-      },
-      "boundsMeters": {
-        "min": {
-          "x": -1.5,
-          "y": -1.5,
-          "z": -1.5
-        },
-        "max": {
-          "x": 1.3125,
-          "y": 8,
-          "z": 1.3125
-        }
-      },
-      "footprint": {
-        "width": 6,
-        "depth": 6
-      },
-      "blocksNavigation": true,
-      "animationClips": [],
-      "attachmentPoints": [],
-      "provenance": {
-        "author": "symbios-3d-lead",
-        "tool": "symbios-voxel-pipeline",
-        "license": "LicenseRef-Symbios-Original",
-        "notes": "Basalt sea stack (coast POI). Foot reaches 1.5 m below the pivot to the sea floor; wet band, barnacles and seaweed below about y = +0.75 m."
-      }
-    },
-    {
       "assetId": "prop.shipwreck",
       "version": 1,
       "category": "prop",
@@ -3282,50 +3376,6 @@
       }
     },
     {
-      "assetId": "prop.stone_altar",
-      "version": 1,
-      "category": "prop",
-      "source": {
-        "path": "assets/source/ruins/prop.stone_altar.asset.ts",
-        "format": "procedural"
-      },
-      "runtime": {
-        "path": "assets/runtime/ruins/prop.stone_altar.glb",
-        "sizeBytes": 153128,
-        "triangles": 2166
-      },
-      "dimensionsVoxels": {
-        "x": 32,
-        "y": 17,
-        "z": 16
-      },
-      "boundsMeters": {
-        "min": {
-          "x": -1,
-          "y": -0.125,
-          "z": -0.5
-        },
-        "max": {
-          "x": 1,
-          "y": 0.9375,
-          "z": 0.5
-        }
-      },
-      "footprint": {
-        "width": 4,
-        "depth": 2
-      },
-      "blocksNavigation": true,
-      "animationClips": [],
-      "attachmentPoints": [],
-      "provenance": {
-        "author": "symbios-3d-lead",
-        "tool": "symbios-voxel-pipeline",
-        "license": "LicenseRef-Symbios-Original",
-        "notes": "Table dolmen at the centre of the stone circle (POI: stone_circle): capstone on two uprights, spiral glyph on top (rune.dim, rune.glow accents)."
-      }
-    },
-    {
       "assetId": "prop.stump_seat",
       "version": 2,
       "category": "prop",
@@ -3366,50 +3416,6 @@
         "author": "symbios-3d-lead",
         "tool": "symbios-voxel-pipeline",
         "license": "LicenseRef-Symbios-Original"
-      }
-    },
-    {
-      "assetId": "prop.watchtower_ruin",
-      "version": 2,
-      "category": "prop",
-      "source": {
-        "path": "assets/source/ruins/prop.watchtower_ruin.asset.ts",
-        "format": "procedural"
-      },
-      "runtime": {
-        "path": "assets/runtime/ruins/prop.watchtower_ruin.glb",
-        "sizeBytes": 1411640,
-        "triangles": 18720
-      },
-      "dimensionsVoxels": {
-        "x": 68,
-        "y": 114,
-        "z": 78
-      },
-      "boundsMeters": {
-        "min": {
-          "x": -2.125,
-          "y": -0.125,
-          "z": -2.4375
-        },
-        "max": {
-          "x": 2.125,
-          "y": 7,
-          "z": 2.4375
-        }
-      },
-      "footprint": {
-        "width": 10,
-        "depth": 10
-      },
-      "blocksNavigation": true,
-      "animationClips": [],
-      "attachmentPoints": [],
-      "provenance": {
-        "author": "symbios-3d-lead",
-        "tool": "symbios-voxel-pipeline",
-        "license": "LicenseRef-Symbios-Original",
-        "notes": "Ruined mountain watchtower: 4 × 3.75 m, 7 m at its highest corner, collapsed south side and rubble slope inside the 5 × 5 footprint; hollow inside."
       }
     },
     {
@@ -3671,80 +3677,8 @@
       }
     },
     {
-      "assetId": "structure.cabin.small",
-      "version": 3,
-      "category": "structure",
-      "source": {
-        "path": "assets/source/structures/structure.cabin.small.asset.ts",
-        "format": "procedural"
-      },
-      "runtime": {
-        "path": "assets/runtime/structures/structure.cabin.small.glb",
-        "sizeBytes": 550264,
-        "triangles": 11868
-      },
-      "dimensionsVoxels": {
-        "x": 76,
-        "y": 74,
-        "z": 98
-      },
-      "boundsMeters": {
-        "min": {
-          "x": -2.375,
-          "y": -0.03125,
-          "z": -2.875
-        },
-        "max": {
-          "x": 2.375,
-          "y": 4.59375,
-          "z": 3.25
-        }
-      },
-      "footprint": {
-        "width": 8,
-        "depth": 10
-      },
-      "blocksNavigation": true,
-      "animationClips": [],
-      "attachmentPoints": [
-        {
-          "name": "door",
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 2.5
-          },
-          "yaw": 0
-        },
-        {
-          "name": "bed",
-          "position": {
-            "x": 0.90625,
-            "y": 0.1875,
-            "z": -1.375
-          },
-          "yaw": 3.141592653589793
-        },
-        {
-          "name": "hearth",
-          "position": {
-            "x": 1.1875,
-            "y": 0,
-            "z": -0.09375
-          },
-          "yaw": -1.5707963267948966
-        }
-      ],
-      "provenance": {
-        "author": "symbios-3d-lead",
-        "tool": "symbios-voxel-pipeline",
-        "license": "LicenseRef-Symbios-Original",
-        "notes": "Original modular cottage. Door +Z; cutaway groups walls_upper and roof."
-      }
-    },
-    {
       "assetId": "water.pond.small",
-      "version": 2,
+      "version": 3,
       "category": "water",
       "source": {
         "path": "assets/source/water/water.pond.small.asset.ts",
@@ -3752,7 +3686,7 @@
       },
       "runtime": {
         "path": "assets/runtime/water/water.pond.small.glb",
-        "sizeBytes": 116920,
+        "sizeBytes": 116956,
         "triangles": 2474
       },
       "dimensionsVoxels": {

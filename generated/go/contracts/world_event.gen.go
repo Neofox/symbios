@@ -317,15 +317,16 @@ const (
 	EntityRemovalReasonDecayed   EntityRemovalReason = "decayed"
 	EntityRemovalReasonReplaced  EntityRemovalReason = "replaced"
 	EntityRemovalReasonAdmin     EntityRemovalReason = "admin"
+	EntityRemovalReasonPickedUp  EntityRemovalReason = "picked_up"
 )
 
 // EntityRemovalReasonValues lists every EntityRemovalReason in schema order.
-var EntityRemovalReasonValues = []EntityRemovalReason{EntityRemovalReasonHarvested, EntityRemovalReasonConsumed, EntityRemovalReasonDecayed, EntityRemovalReasonReplaced, EntityRemovalReasonAdmin}
+var EntityRemovalReasonValues = []EntityRemovalReason{EntityRemovalReasonHarvested, EntityRemovalReasonConsumed, EntityRemovalReasonDecayed, EntityRemovalReasonReplaced, EntityRemovalReasonAdmin, EntityRemovalReasonPickedUp}
 
 // Valid reports whether v is a declared EntityRemovalReason.
 func (v EntityRemovalReason) Valid() bool {
 	switch v {
-	case EntityRemovalReasonHarvested, EntityRemovalReasonConsumed, EntityRemovalReasonDecayed, EntityRemovalReasonReplaced, EntityRemovalReasonAdmin:
+	case EntityRemovalReasonHarvested, EntityRemovalReasonConsumed, EntityRemovalReasonDecayed, EntityRemovalReasonReplaced, EntityRemovalReasonAdmin, EntityRemovalReasonPickedUp:
 		return true
 	}
 	return false

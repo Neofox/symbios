@@ -1,0 +1,105 @@
+// Plan 6: the fixtures and furniture the cottage places (ladder, door, bed, table, lantern, window)
+// follow the voxel-look study. Their footprints come from their voxel bounds, their sizes from the
+// study's proportions against the creature, and their colours from the study's ramps only.
+import { type AssetDefinition, parse } from "@symbios/contracts";
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import catalogJson from "../../../../../assets/runtime/manifest.json" with { type: "json" };
+import paletteSource from "../../../../../assets/source/palette.json" with { type: "json" };
+import type { AssetSource, PartDef } from "../voxel/asset.ts";
+import { islandPalette } from "../voxel/palette.ts";
+import { buildContext } from "./compile.ts";
+
+const repo = new URL("../../../../../", import.meta.url);
+const BLOCK = 0.5;
+const NEW = ["furniture.ladder", "furniture.door", "furniture.bed", "furniture.table", "furniture.lantern", "furniture.window"];
+/** The lantern's emissive flame colours, the only names outside the study ramps. */
+const FLAME = new Set(["glass.glow", "lantern.glow"]);
+
+const catalog = parse("AssetManifest", catalogJson);
+function asset(id: string): AssetDefinition {
+  const a = catalog.assets.find(d => d.assetId === id);
+  if (!a) throw new Error(`${id} is not in the catalog`);
+  return a;
+}
+const extentX = (a: AssetDefinition) => a.boundsMeters.max.x - a.boundsMeters.min.x;
+const extentZ = (a: AssetDefinition) => a.boundsMeters.max.z - a.boundsMeters.min.z;
+const height = (a: AssetDefinition) => a.boundsMeters.max.y - a.boundsMeters.min.y;
+
+/** Palette names painted into every part grid of the asset's source, children included. */
+async function colourNames(id: string): Promise<string[]> {
+  const mod = (await import(new URL(asset(id).source.path, repo).href)) as { default: AssetSource };
+  const used = new Set<number>();
+  const visit = (parts: PartDef[]) => {
+    for (const p of parts) {
+      if (p.grid) for (const c of p.grid.data) if (c !== 0) used.add(c);
+      visit(p.children ?? []);
+    }
+  };
+  visit(mod.default.build(buildContext(islandPalette)).parts);
+  return [...used].sort((a, b) => a - b).map(i => islandPalette.get(i).name);
+}
+
+describe("plan 6 furniture", () => {
+  it("derives each new object's footprint from its voxel bounds", () => {
+    for (const id of NEW) {
+      const a = asset(id);
+      expect(a.footprint, id).toEqual({ width: Math.ceil(extentX(a) / BLOCK), depth: Math.ceil(extentZ(a) / BLOCK) });
+      // The pivot is the footprint's bottom centre, so the bounds stay inside the footprint about it.
+      const { min, max } = a.boundsMeters;
+      expect(min.y, id).toBe(0);
+      expect(Math.max(-min.x, max.x), id).toBeLessThanOrEqual(a.footprint.width * BLOCK / 2);
+      expect(Math.max(-min.z, max.z), id).toBeLessThanOrEqual(a.footprint.depth * BLOCK / 2);
+    }
+  });
+
+  it("keeps the door between 1.2 and 1.4 creature heights", () => {
+    const r = height(asset("furniture.door")) / height(asset("creature.prototype"));
+    expect(r).toBeGreaterThanOrEqual(1.2);
+    expect(r).toBeLessThanOrEqual(1.4);
+  });
+
+  it("fills the 2-block doorway with a walk-through door", () => {
+    const a = asset("furniture.door");
+    expect(a.footprint).toEqual({ width: 2, depth: 1 });
+    expect(extentX(a)).toBeGreaterThan(BLOCK);
+    expect(a.blocksNavigation).toBe(false);
+  });
+
+  it("fits a ladder in one block, walk-through", () => {
+    const a = asset("furniture.ladder");
+    expect([extentX(a), height(a), extentZ(a)].every(v => v <= BLOCK)).toBe(true);
+    expect(a.blocksNavigation).toBe(false);
+    // Inside the cell's cube, one block tall so a stacked run meets, rails against the back (−Z) face.
+    const { min, max } = a.boundsMeters;
+    expect([min.x, min.y, min.z, max.x, max.y]).toEqual([-BLOCK / 2, 0, -BLOCK / 2, BLOCK / 2, BLOCK]);
+    expect(max.z).toBeLessThanOrEqual(BLOCK / 2);
+  });
+
+  it("colours new objects only from study ramps", async () => {
+    for (const id of NEW.slice(0, 5)) {
+      const names = await colourNames(id);
+      expect(names.length, id).toBeGreaterThan(0);
+      // The study's budget: a prop over about ten colours is over-detailed.
+      expect(names.length, id).toBeLessThanOrEqual(10);
+      expect(names.filter(n => !n.startsWith("study_") && !FLAME.has(n)), id).toEqual([]);
+    }
+    expect((await colourNames("furniture.lantern")).filter(n => FLAME.has(n))).not.toEqual([]);
+  });
+
+  it("copies the study ramps verbatim", () => {
+    const study = JSON.parse(readFileSync(new URL("assets/source/blocks/study-ramps.json", repo), "utf8")) as {
+      source: string; copied: string; sha256: string; ramps: Record<string, string[]>;
+    };
+    expect(study.source).toMatch(/voxel-look-reference\/analysis\/palette\.json$/);
+    expect(study.sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(Object.keys(study.ramps)).toEqual(["wood", "clay", "stone", "rock"]);
+    const expected = Object.entries(study.ramps).flatMap(([ramp, hexes]) =>
+      hexes.map((hex, i) => ({ name: `study_${ramp}_${i + 1}`, hex })));
+    // Every study_* palette entry is one ramp tone, with the same hex, and every tone has one,
+    // appended after the version 4 colours so no existing index moves.
+    expect(paletteSource.colors.filter(c => c.name.startsWith("study_"))).toEqual(expected);
+    expect(paletteSource.colors.slice(189)).toEqual(expected);
+    expect(paletteSource.version).toBe(5);
+  });
+});

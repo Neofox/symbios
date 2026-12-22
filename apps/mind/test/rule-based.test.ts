@@ -150,7 +150,7 @@ describe("RuleBasedMindProvider works blocks and scenery", () => {
         o.blocks.nearby = [{ b: SUPPORT, material: "grass" }];
         o.scenery = [
           { id: "scn_000905", kind: "scenery.tree", position: at(0, 3), clearable: true, gatherable: true },
-          { id: "scn_000904", kind: "scenery.boulder", position: at(-2, 0), clearable: true, gatherable: false },
+          { id: "scn_000904", kind: "scenery.boulder_small", position: at(-2, 0), clearable: true, gatherable: false },
           { id: "scn_000906", kind: "scenery.landmark", position: at(1, 0), clearable: false, gatherable: false },
         ];
       }),

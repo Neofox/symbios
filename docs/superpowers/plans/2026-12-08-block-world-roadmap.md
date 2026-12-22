@@ -1,6 +1,6 @@
 # Block world roadmap
 
-> **Progress · 12 December 2026.** Plan 5 completed as W0. Follow the [world-first roadmap](2026-12-10-world-first.md) for the current sequence through W3.1 and the next milestone, W4. Plans 6–8 below describe the original sequence.
+> **Progress · 23 December 2026.** Plans 1–5 are complete; plan 5 ran as W0. The [world-first plan](2026-12-10-world-first.md) (W0–W7) then completed on 21 December. [Plan 6](2026-12-21-block-world-6-buildings.md) is merged ([review record](../../reviews/2026-12-21-buildings.md)). Plans 7 and 8 follow.
 
 **Spec:** `docs/superpowers/specs/2026-12-08-block-world-design.md`, including its 2026-12-08 amendment.
 
@@ -19,8 +19,8 @@
 | 3 | **Viewer on blocks** | Download into a chunk-sparse store. Event application, fingerprint checks and drift re-download. The greedy chunk mesher (AO, grass lip, two levels) in 32 m render regions. Ground looks from the study. One `Ground` for every consumer. Static water surfaces from the bodies. | (only consumes) | The heightfield mesher, `TerrainData` in the viewer, `contracts/terrain/v3`, `terrain/island.json`, and the day-stream's height sampling. The island's offline authoring keeps its heightfield as a private converter input. | Captures at island, home, cabin and creature; whole-island GPU time and cold load no worse than before. **Jérôme approves the look.** |
 | 4 | **Digging and building** | `dig` and `build_block` (validation, every refusal reason, inventory, recipes for building materials). `blocks_changed` emitted under ADR 0005's ordering rule. Nearby materials in `Observation`. The mind's prompts and rule-based fallback, with mocked tests. The viewer shows an edit within two frames. | action kinds, reason codes, `blocks_changed`, `Observation` additions; 2.1.0 | — | The mocked mind digs and then builds, and the viewer matches the backend. Materials are conserved. |
 | 5 | **Water** | The hydrology simulation: flow at bounded rates, volume conservation, waterfall channels, merging, splitting, and contact wetness. Water body updates ride in `blocks_changed`. Waterfall particles and darker wet ground in the viewer. | water bodies in `blocks_changed`, liquid rules, pending seeds, the `Observation` water list; 3.0.0 (it deletes `holds_back_water`, so the bump is major: plan 5, I22) | today's waterfall sheets, `holds_back_water` | Breaching the pond lowers its level (to 370 mm). Breaching the lake opens a waterfall and lowers the lake; on the island the lowering is transient (plan 5, G). Volume is conserved on every step. The water step costs at most 2 ms during the lake breach. |
-| 6 | **Buildings and nature** | Tiled building brushes and nine-grid edges. Roofs are authored as stepped block rows in each template. The cottage and ruins become block templates stamped into the export. Bed, table and lantern become furniture entities, the door a walk-through fixture, windows props. A ladder fixture with ladder navigation. Large rocks become stone blocks. A flora density decision. | ladder fixture, seed world; 3.1.0 | the cottage asset entity `ent_000020` | Template tests (overhang, corner posts, top plate). **Jérôme approves the look**, including whether trees move to block density (study rule 2). |
-| 7 | **Light, sky and camera** | The fitted sun shadow map on block ground first; three cascades plus a far fallback (2,048 each, soft PCF) only if the captures fail. Point lamps with a budget on shadowed ones. Cloud shadows. The study's sky gradient, and quadratic fog sampled from the sky. A level-slice cutaway. | — | the fitted single shadow box (`sun-shadow.ts`), per-asset roof cutaways | Day, dusk and night captures. **Jérôme approves the look.** |
+| 6 | **[Buildings and nature](2026-12-21-block-world-6-buildings.md)** · merged | Tiled building brushes and nine-grid edges. Roofs are authored as stepped block rows in each template. The cottage, the ruins and the large rocks are block templates stamped into the export. The door (walk-through), windows, bed, table and lantern are placed objects. Ladders the creature can craft, place, stand on and climb. A `pick_up` action. New creature animations. Flora density stays as ADR 0015 set it. [ADR 0025](../../adr/0025-buildings-ladders-pick-up.md) | `pick_up` with its reason codes, climbable objects, seed world; 9.4.0, actions law 9 (planned as 3.1.0) | the cabin entity `ent_000020`, its model, and the six ruin and rock models | Eight gates, in the [gate record](../evidence/2026-12-21-plan6/gate.md). Jérôme approved the look on 22 December and the merge on 23 December. |
+| 7 | **[Light, sky and camera](../specs/2026-12-22-block-world-7-light-and-sky-design.md)** | The fitted sun shadow map on block ground first; three cascades plus a far fallback (2,048 each, soft PCF) only if the captures fail. Point lamps with a budget on shadowed ones. Cloud shadows. The study's sky gradient, and quadratic fog sampled from the sky. (No cutaway: Jérôme dropped it in plan 6.) | — | the fitted single shadow box (`sun-shadow.ts`) | Day, dusk and night captures. **Jérôme approves the look.** |
 | 8 | **Integration and acceptance** | An end-to-end test of agreement after scripted and mocked-mind edits. The drift fixture, two viewers at once, and restart into a new epoch. The smoke extension: walk to the quarry, dig, craft, build a wall, breach the pond. Performance on the M2 host. | — | anything left | Every item in the spec's Acceptance section. |
 
 There are about 60 tasks in total. Plans 1–3 are the base everything else builds on.
@@ -42,15 +42,15 @@ Items the plan 1 reviews found and left to the plan that owns the code. Each pla
 - TypeScript `validateWorld` costs about 42 ms on the island and has no gate. Decide whether the viewer runs it.
 
 **Plan 6**
-- Add tests for the converter's merge branches the island never hits: the sea absorbing a body, a later smaller id surviving a merge, a merged spring.
-- Split `convertIsland` into merge, falls, at-rest, wet and encode phases.
+- ~~Add tests for the converter's merge branches the island never hits: the sea absorbing a body, a later smaller id surviving a merge, a merged spring.~~ Done in plan 6 (Task 4).
+- ~~Split `convertIsland` into merge, falls, at-rest, wet and encode phases.~~ Done in plan 6 (Task 4).
 
 ## Carried from plan 2
 
 - **Plan 3.** Download `/blocks` in the viewer and check the snapshot summary. Remove the remaining viewer `TerrainData` code, the terrain v3 schema and its generated Go types together.
 - **Plan 4.** Stamp chunk revisions and `blocksRevision` with committed event sequence numbers, following `CommandBook.RecordEvent`. Supply block coordinates or the volume origin in `Observation` and teach the mind to convert positions for placement and dig targets. Dig and build use `State.setBlock` and refresh the affected index pages.
 - ~~**Plan 5.** Route water writes through `Volume` and add a water-body setter.~~ Done in plan 5 (Task 4: `Volume.SetWater`, batched `applyCells`).
-- **Plan 6.** Derive footprints from voxel bounds, add ladder up/down moves after west, and remove the cabin entity.
+- ~~**Plan 6.** Derive footprints from voxel bounds, add ladder up/down moves after west, and remove the cabin entity.~~ Done in plan 6. Only the new objects take their footprints from voxel bounds; every older asset keeps its own.
 - **Download performance.** Cache the full response if `BenchmarkBlocksFullDownload` exceeds 250 ms.
 
 ## Decided 2026-12-09
@@ -89,7 +89,7 @@ Items plan 4 left for the plan or wave that owns the code. Each plan's author co
 - **Plan 5.**
   - ~~Remove `holds_back_water` and allow building into water, once water flows.~~ Done in plan 5 (W12, Tasks 1 and 7).
   - ~~Add the nearby water bodies to the `Observation`, as spec §8 asks: each with its level and whether it is flowing, and a count of those in range. This is also how the mind can see why a dig was refused `holds_back_water`.~~ Done in plan 5 (O1, Task 9).
-- **Plan 6.** Keep scenery IDs across the re-export, keyed by `(assetId, x, z)`, and never reuse one; new props get IDs above the maximum (plan 4, I11).
+- ~~**Plan 6.** Keep scenery IDs across the re-export, keyed by `(assetId, x, z)`, and never reuse one; new props get IDs above the maximum (plan 4, I11).~~ Done in plan 6 (Task 5).
 - **Wave 1A (world engine).**
   - Bound a restored timed cursor's `DoneAt` by the recipe's, scenery kind's or material's duration as well as the definition maximum (`internal/world/actions.go`, restore).
   - Add the `wait`, `eat`, `drink` and `sleep` handlers ("all 12 actions covered"). Until then Go observations do not offer these kinds, so the rule fallback never serves a need.
@@ -108,7 +108,7 @@ Items plan 4 left for the plan or wave that owns the code. Each plan's author co
 
 Items plan 5 left for the plan or wave that owns the code. Each plan's author copies its list into the plan.
 
-- **Plan 6.** The pond entity's lily pads do not follow the pond's level: a breached pond (370 mm) leaves them 5 mm above its surface (V2).
+- ~~**Plan 6.** The pond entity's lily pads do not follow the pond's level: a breached pond (370 mm) leaves them 5 mm above its surface (V2).~~ Done in plan 6 (Task 11).
 - **Plan 8.**
   - The drift stream: a recorded stream with a wrong fingerprint.
   - Measure G6 (the water step during the lake breach, 1.8 ms on the M1 Max) and G7 (two live viewers, flow events drawn within 2 frames) on the M2 host. Neither is established there.

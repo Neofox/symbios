@@ -45,23 +45,22 @@ it("places constructed entities at the centre of their rotated footprint in worl
   }
 });
 
-it("keeps the cabin at its home plot across startup, recordings and known places", () => {
-  const cabin = EntityFixtures["cabin-rotated"]!;
-  const home = { x: -10, y: 6.5, z: 10.5 };
-  expect(cabin.transform.position).toEqual(home);
-  expect(seed.find((entity) => entity.id === cabin.id)?.transform.position).toEqual(home);
-  for (const snapshot of snapshots) {
-    for (const entity of snapshot.entities.filter((e) => e.id === cabin.id)) {
-      expect(entity.transform.position).toEqual(home);
-    }
-  }
+it("keeps the cottage's bed at its place across startup, recordings and known places", () => {
+  // The bed (plan 6) stands on the cottage's plank floor, which tops out at 7 m.
+  const bed = seed.find((entity) => entity.id === "ent_000036")!;
+  const home = { x: -9, y: 7, z: 11.75 };
+  expect(bed.placedItemType).toBe("furniture.bed");
+  expect(bed.transform.position).toEqual(home);
   const observations = [
     ...Object.values(ObservationFixtures),
     ...Object.values(DecisionRequestFixtures).map((r) => r.observation),
   ];
-  for (const observation of observations.filter((o) => o.worldId === worldId)) {
-    for (const place of observation.knownPlaces.filter((p) => p.entityId === cabin.id)) {
-      expect(place.position).toEqual(home);
-    }
-  }
+  const fixtures = Object.values(EntityFixtures).filter((e) => e.id === bed.id);
+  const recorded = snapshots.flatMap((s) => s.entities.filter((e) => e.id === bed.id));
+  const places = observations.filter((o) => o.worldId === worldId).flatMap((o) => o.knownPlaces.filter((p) => p.entityId === bed.id));
+  // Each check below must compare something: the Entity fixture, the island snapshots and the
+  // mind's known places all hold the bed.
+  expect({ fixtures: fixtures.length > 0, recorded: recorded.length > 0, places: places.length > 0 }).toEqual({ fixtures: true, recorded: true, places: true });
+  for (const entity of [...fixtures, ...recorded]) expect(entity.transform.position).toEqual(home);
+  for (const place of places) expect(place.position).toEqual(home);
 });

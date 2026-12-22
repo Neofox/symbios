@@ -6,6 +6,13 @@ const worldFile = 'worlds/island/manifest.json'
 const assetFile = 'assets/runtime/manifest.json'
 const replayFile = 'contracts/v1/fixtures/streams/breach-the-lake.jsonl'
 const resilience = [
+  ['docs/reviews/2026-12-21-buildings.md', 'Block world plan 6 review: a home of blocks, ladders and what to watch'],
+  ['docs/adr/0025-buildings-ladders-pick-up.md', 'Stamped templates, ladders, pick_up, no cutaway and known limits'],
+  ['docs/superpowers/evidence/2026-12-21-plan6/gate.md', 'The eight gates of plan 6 and their results'],
+  ['docs/superpowers/evidence/2026-12-21-plan6/home.md', 'The home trip: eight milestones from the bed to the roof'],
+  ['docs/superpowers/evidence/2026-12-21-plan6/look.md', 'The look check, the pictures and the creature’s movements'],
+  ['docs/superpowers/plans/2026-12-21-block-world-6-buildings.md', 'Block world plan 6 implementation plan'],
+  ['docs/superpowers/specs/2026-12-21-block-world-6-buildings-design.md', 'Block world plan 6 design: buildings and nature'],
   ['docs/reviews/2026-12-20-world-lab.md', 'W7 field comparisons, material measurements and partial checks'],
   ['docs/adr/0024-world-lab.md', 'World Lab recording and replay boundaries'],
   ['docs/superpowers/plans/2026-12-20-world-7-lab.md', 'World Lab execution plan and ledger'],
@@ -101,7 +108,8 @@ const sources = [
   'docs/adr/0021-post-w6-corrections.md',
   'internal/world/workshop.go', 'internal/world/workshop_observe.go', 'internal/world/craft_offer.go',
   'internal/world/work_light.go', 'internal/world/garden.go', 'internal/world/water_action.go',
-  'cmd/worldlab/workshop.go', 'scripts/examples/workshop.json',
+  'cmd/worldlab/workshop.go', 'cmd/worldlab/home.go', 'internal/world/ladder.go', 'internal/world/pick_up.go',
+  'scripts/examples/workshop.json', 'docs/superpowers/plans/2026-12-08-block-world-roadmap.md',
   'docs/reviews/2026-12-13-repository-review.md', 'docs/reviews/2026-12-13-benchmarks.csv',
   'docs/superpowers/evidence/2026-12-13-w4-basins.csv', 'cmd/worldlab/vegetation_verify_gates.go',
   'scripts/verify-vegetation.sh', 'internal/store/worldlog.go', 'internal/store/filelog/filelog.go',

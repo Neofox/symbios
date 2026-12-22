@@ -1,0 +1,18 @@
+{
+  "seq": 121,
+  "worldId": "wld_island",
+  "tick": 36040,
+  "simMillis": 3604000,
+  "wallUnixMillis": 1796637604000,
+  "actorId": "ent_000001",
+  "subjectIds": [
+    "ent_000001",
+    "ent_000040"
+  ],
+  "correlationId": "cmd_01jf8z7a0000000000000000e1",
+  "payload": {
+    "type": "entity_removed",
+    "entityId": "ent_000040",
+    "reason": "picked_up"
+  }
+}

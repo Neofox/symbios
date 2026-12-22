@@ -4,7 +4,7 @@
 package contracts
 
 // CurrentProtocolVersion is the contract set version (contracts/v1/VERSION).
-const CurrentProtocolVersion ProtocolVersion = "9.3.0"
+const CurrentProtocolVersion ProtocolVersion = "9.4.0"
 
 // SchemaBaseURI is the $id prefix of the v1 wire protocol.
 const SchemaBaseURI = "https://symbios.invalid/contracts/v1/"
@@ -75,6 +75,7 @@ var schemaLocations = map[string]string{
 	"DigParams":                     "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/DigParams",
 	"BuildBlockParams":              "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/BuildBlockParams",
 	"ClearParams":                   "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/ClearParams",
+	"PickUpParams":                  "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PickUpParams",
 	"ActionDefinition":              "https://symbios.invalid/contracts/v1/action-definition.schema.json",
 	"ActionKind":                    "https://symbios.invalid/contracts/v1/action-definition.schema.json#/$defs/ActionKind",
 	"ActionTargetKind":              "https://symbios.invalid/contracts/v1/action-definition.schema.json#/$defs/ActionTargetKind",
@@ -439,6 +440,7 @@ var factories = map[string]func() Contract{
 	"DigParams":                     func() Contract { return new(DigParams) },
 	"BuildBlockParams":              func() Contract { return new(BuildBlockParams) },
 	"ClearParams":                   func() Contract { return new(ClearParams) },
+	"PickUpParams":                  func() Contract { return new(PickUpParams) },
 	"ActionDefinition":              func() Contract { return new(ActionDefinition) },
 	"ActionOutcome":                 func() Contract { return new(ActionOutcome) },
 	"ApiError":                      func() Contract { return new(APIError) },

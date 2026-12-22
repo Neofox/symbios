@@ -194,10 +194,7 @@ func (b *Bundle) buildPage(v *blocks.Volume, static, ice []*cellBits, i int) *st
 		}
 	}
 	if page != nil {
-		for i, word := range page.feet {
-			page.prefix[i] = uint16(page.count)
-			page.count += bits.OnesCount64(word)
-		}
+		page.recount()
 	}
 	return page
 }
@@ -279,11 +276,14 @@ type Navigation struct {
 	static   []*cellBits
 	occupied map[int]*cellBits
 	boxes    []blockBox
+	// ladders holds each placed ladder's cell by chunk, nil without any.
+	ladders map[int]*cellBits
 }
 
 func (s *State) Navigation() (*Navigation, error) {
 	n := &Navigation{plants: s.plantMask(), volume: s.volume.Clone(), index: slices.Clone(s.index), static: s.static, occupied: make(map[int]*cellBits)}
 	masked := make(map[int]bool)
+	var ladders []Cell
 	for _, id := range s.order {
 		if s.entities[id].Kind == c.EntityKindFlora {
 			if _, ok := s.bundle.assets[s.entities[id].AssetID]; !ok {
@@ -296,6 +296,9 @@ func (s *State) Navigation() (*Navigation, error) {
 			return nil, fmt.Errorf("entity %s: %w", id, err)
 		}
 		n.boxes = append(n.boxes, box)
+		if cell, _, ok := s.bundle.ladderOf(s.entities[id]); ok {
+			ladders = append(ladders, cell)
+		}
 
 		if !box.blocking {
 			continue
@@ -326,6 +329,10 @@ func (s *State) Navigation() (*Navigation, error) {
 				page.feet[j>>6] &^= uint64(1) << uint(j&63)
 			}
 		})
+	}
+	// Ladder cells stand once every blocker is in occupied.
+	if len(ladders) > 0 {
+		n.overlayLadders(ladders, s.ice, masked)
 	}
 	return n, nil
 }
@@ -382,7 +389,13 @@ func (n *Navigation) clearAbove(p Cell) bool {
 	j := localCell(Cell{p.X, y, p.Z})
 	return n.volume.At(p.X, y, p.Z) == 0 && !n.static[i].has(j) && !n.occupied[i].has(j) && !n.plants.bodies[i].has(j)
 }
+
+// Step reports whether one edge joins a and b: a horizontal step, or a climb
+// between stacked ladder cells.
 func (n *Navigation) Step(a, b Cell) bool {
+	if a.X == b.X && a.Z == b.Z {
+		return n.climb(a, b)
+	}
 	if absInt(a.X-b.X)+absInt(a.Z-b.Z) != 1 || absInt(a.Y-b.Y) > 1 || !n.Standable(a) || !n.Standable(b) {
 		return false
 	}
@@ -463,6 +476,27 @@ func (n *Navigation) routeToAny(from Cell, goal func(Cell) bool) []Cell {
 				if to.Y != p.Y {
 					d++
 				}
+				r := record(to)
+				if r.cost != 0 && int(r.cost) <= d+1 {
+					continue
+				}
+				r.cost = int32(d + 1)
+				r.parent = p
+				i := d % 4
+				buckets[i] = append(buckets[i], to)
+				pending++
+			}
+			// A ladder cell also climbs to the ladder cells above and below
+			// it, at cost 2. Without ladders this is one nil check.
+			if n.ladders == nil || !n.Ladder(p) {
+				continue
+			}
+			for _, dy := range [2]int{1, -1} {
+				to := Cell{p.X, p.Y + dy, p.Z}
+				if !n.climb(p, to) {
+					continue
+				}
+				d := cost + 2
 				r := record(to)
 				if r.cost != 0 && int(r.cost) <= d+1 {
 					continue

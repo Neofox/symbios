@@ -214,8 +214,9 @@ func (s *State) reserveGrowth(intents []growthIntent) []growthDecision {
 		if e.Kind == c.EntityKindFlora {
 			continue
 		}
-		if feet, ok := s.feetOf(e); ok {
-			reserve(blockBox{feet, Cell{feet.X, feet.Y + 3, feet.Z}, true})
+		if body, ok := s.bodyOf(e); ok {
+			body.blocking = true
+			reserve(body)
 		} else if box, err := s.bundle.entityBox(*e); err == nil {
 			reserve(box)
 		}

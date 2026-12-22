@@ -1,6 +1,6 @@
 # Workshop cost · 16 December 2026
 
-**Pre-W2.2 record.** These costs were measured on the island before the [redesign](../../../adr/0023-island-redesign.md), on the first trip. Its ticks (72,648, 73,247, 73,248, 5,919,305), its 11,843 events and its 65 intervals belong to that trip. The re-recorded [trip](trip.md) has 14,575 events and 68 intervals. The timings were not re-measured.
+**Pre-W2.2 record.** These costs were measured on the island before the [redesign](../../../adr/0023-island-redesign.md), on the first trip. Its ticks (72,648, 73,247, 73,248, 5,919,305), its 11,843 events and its 65 intervals belong to that trip. The re-recorded [trip](trip.md) has 14,759 events and 68 intervals. The timings were not re-measured.
 
 On this Apple M2 Pro, four paired one-day recordings took an average
 of **9.465 s before W6 and 9.658 s with W6**. The difference was

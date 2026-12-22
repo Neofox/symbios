@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "9.3.0",
+  "protocolVersion": "9.4.0",
   "worldId": "wld_island",
   "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
   "revision": 100,
@@ -9,7 +9,7 @@
   "eventCursor": 41,
   "blocks": {
     "revision": 0,
-    "fingerprint": "98ad73bf18b58032"
+    "fingerprint": "0a934a588af3a329"
   },
   "entities": [
     {
@@ -127,39 +127,6 @@
       ]
     },
     {
-      "id": "ent_000020",
-      "kind": "structure",
-      "assetId": "structure.cabin.small",
-      "transform": {
-        "position": {
-          "x": -10.0,
-          "y": 6.5,
-          "z": 10.5
-        },
-        "yaw": 3.1415926
-      },
-      "label": "cabin",
-      "affordances": [
-        "inspect",
-        "sleep",
-        "rest"
-      ],
-      "construction": {
-        "anchor": {
-          "x": 232,
-          "y": 29,
-          "z": 272
-        },
-        "footprint": {
-          "width": 8,
-          "depth": 10
-        },
-        "rotation": 2,
-        "state": "complete",
-        "progress": 1
-      }
-    },
-    {
       "id": "ent_000031",
       "kind": "flora",
       "assetId": "flora.carrot",
@@ -181,6 +148,225 @@
         "progress": 0.25,
         "plantedTick": 0
       }
+    },
+    {
+      "id": "ent_000032",
+      "kind": "furniture",
+      "assetId": "furniture.door",
+      "transform": {
+        "position": {
+          "x": -10,
+          "y": 7,
+          "z": 8.25
+        },
+        "yaw": 3.141592653589793
+      },
+      "affordances": [
+        "inspect"
+      ],
+      "construction": {
+        "anchor": {
+          "x": 235,
+          "y": 30,
+          "z": 272
+        },
+        "footprint": {
+          "width": 2,
+          "depth": 1
+        },
+        "rotation": 2,
+        "state": "complete",
+        "progress": 1
+      },
+      "placedItemType": "furniture.door"
+    },
+    {
+      "id": "ent_000033",
+      "kind": "furniture",
+      "assetId": "furniture.window",
+      "transform": {
+        "position": {
+          "x": -11.75,
+          "y": 8,
+          "z": 10.5
+        },
+        "yaw": -1.5707963267948966
+      },
+      "affordances": [
+        "inspect"
+      ],
+      "construction": {
+        "anchor": {
+          "x": 232,
+          "y": 32,
+          "z": 276
+        },
+        "footprint": {
+          "width": 2,
+          "depth": 1
+        },
+        "rotation": 3,
+        "state": "complete",
+        "progress": 1
+      },
+      "placedItemType": "furniture.window"
+    },
+    {
+      "id": "ent_000034",
+      "kind": "furniture",
+      "assetId": "furniture.window",
+      "transform": {
+        "position": {
+          "x": -10,
+          "y": 8,
+          "z": 12.75
+        },
+        "yaw": 0
+      },
+      "affordances": [
+        "inspect"
+      ],
+      "construction": {
+        "anchor": {
+          "x": 235,
+          "y": 32,
+          "z": 281
+        },
+        "footprint": {
+          "width": 2,
+          "depth": 1
+        },
+        "rotation": 0,
+        "state": "complete",
+        "progress": 1
+      },
+      "placedItemType": "furniture.window"
+    },
+    {
+      "id": "ent_000035",
+      "kind": "furniture",
+      "assetId": "furniture.window",
+      "transform": {
+        "position": {
+          "x": -8.25,
+          "y": 8,
+          "z": 10.5
+        },
+        "yaw": 1.5707963267948966
+      },
+      "affordances": [
+        "inspect"
+      ],
+      "construction": {
+        "anchor": {
+          "x": 239,
+          "y": 32,
+          "z": 276
+        },
+        "footprint": {
+          "width": 2,
+          "depth": 1
+        },
+        "rotation": 1,
+        "state": "complete",
+        "progress": 1
+      },
+      "placedItemType": "furniture.window"
+    },
+    {
+      "id": "ent_000036",
+      "kind": "furniture",
+      "assetId": "furniture.bed",
+      "transform": {
+        "position": {
+          "x": -9,
+          "y": 7,
+          "z": 11.75
+        },
+        "yaw": 3.141592653589793
+      },
+      "affordances": [
+        "inspect",
+        "sleep",
+        "rest"
+      ],
+      "construction": {
+        "anchor": {
+          "x": 237,
+          "y": 30,
+          "z": 278
+        },
+        "footprint": {
+          "width": 2,
+          "depth": 3
+        },
+        "rotation": 2,
+        "state": "complete",
+        "progress": 1
+      },
+      "placedItemType": "furniture.bed"
+    },
+    {
+      "id": "ent_000037",
+      "kind": "furniture",
+      "assetId": "furniture.table",
+      "transform": {
+        "position": {
+          "x": -10.75,
+          "y": 7,
+          "z": 10.25
+        },
+        "yaw": 0
+      },
+      "affordances": [
+        "inspect"
+      ],
+      "construction": {
+        "anchor": {
+          "x": 233,
+          "y": 30,
+          "z": 275
+        },
+        "footprint": {
+          "width": 3,
+          "depth": 3
+        },
+        "rotation": 0,
+        "state": "complete",
+        "progress": 1
+      },
+      "placedItemType": "furniture.table"
+    },
+    {
+      "id": "ent_000038",
+      "kind": "prop",
+      "assetId": "furniture.lantern",
+      "transform": {
+        "position": {
+          "x": -11.25,
+          "y": 7,
+          "z": 12.25
+        },
+        "yaw": 0
+      },
+      "affordances": [
+        "inspect"
+      ],
+      "construction": {
+        "anchor": {
+          "x": 233,
+          "y": 30,
+          "z": 280
+        },
+        "footprint": {
+          "width": 1,
+          "depth": 1
+        },
+        "rotation": 0,
+        "state": "complete",
+        "progress": 1
+      },
+      "placedItemType": "furniture.lantern"
     }
   ],
   "environment": {

@@ -207,7 +207,7 @@ func TestGeologyKeepsWaterBeds(t *testing.T) {
 			sum.Write(data)
 		}
 	}
-	const template = "a39b625955299c74d0e5310e7aad9b332485a482281bd28125f5f7853da47c46"
+	const template = "32c7bcf23a93ab7a4b15a0d81a391fab903f1cd04b11068b58a97c64b8a51e50"
 	if got := fmt.Sprintf("%x", sum.Sum(nil)); got != template {
 		t.Fatalf("liquid or bed changed: got %s, want template %s", got, template)
 	}

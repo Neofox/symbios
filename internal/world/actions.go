@@ -57,6 +57,8 @@ func (a activeAction) handler() (actionHandler, bool) {
 		return actionHandler{admit: admitPlace, complete: completePlace, target: placeTarget}, true
 	case contracts.ActionKindBuildBlock:
 		return actionHandler{admit: admitBuild, complete: completeBuild, target: buildTarget}, true
+	case contracts.ActionKindPickUp:
+		return actionHandler{admit: admitPickUp, complete: completePickUp, target: pickUpTarget}, true
 	}
 	return actionHandler{}, false
 }
@@ -246,11 +248,12 @@ func (ActionSystem) Dirty(*State) []int { return nil }
 // creatures, edits blocks and scenery (which dirties the liquids), changes
 // soil and inventories, and finishes commands. Law 8: a creature walks over
 // the ice of a frozen pool (liquids law 9), and a dig that takes a snowy
-// patch's last support publishes the patch bare.
+// patch's last support publishes the patch bare. Law 9: pick_up returns a
+// placed object to the pack and removes its entity.
 func (ActionSystem) Spec() SystemSpec {
 	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation}
-	return SystemSpec{Version: 8, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop"}, Reads: append(all, FacetWeather), Writes: all,
-		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "station_job_changed", "water_transferred", "inspected", "snow_cover_changed"}}
+	return SystemSpec{Version: 9, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop"}, Reads: append(all, FacetWeather), Writes: all,
+		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "entity_removed", "station_job_changed", "water_transferred", "inspected", "snow_cover_changed"}}
 }
 
 func (ActionSystem) Step(s *State, out *StepOutput) {
@@ -321,6 +324,8 @@ func (s *State) stepTimed(a *activeAction, out *StepOutput) bool {
 		actor.Activity.TargetEntityID = copyPtr(p.StationEntityID)
 	} else if p := rec.Command.Action.WaterParams; p != nil {
 		actor.Activity.TargetEntityID = copyPtr(p.TargetEntityID)
+	} else if p := rec.Command.Action.PickUpParams; p != nil {
+		actor.Activity.TargetEntityID = copyPtr(&p.TargetEntityID)
 	} else {
 		actor.Activity.TargetEntityID = copyPtr(personalTargetID(rec.Command.Action))
 	}
@@ -475,6 +480,10 @@ func (s *State) validateActionStatus(a activeAction, rec *CommandRecordState) er
 		}
 		if p := rec.Command.Action.CraftParams; act != nil && p != nil && !sameSelection(act.TargetEntityID, p.StationEntityID) {
 			return fmt.Errorf("world: invalid station target for %s", a.CommandID)
+		}
+		// The object may be gone by now, so only its ID is fixed.
+		if p := rec.Command.Action.PickUpParams; act != nil && p != nil && !sameSelection(act.TargetEntityID, &p.TargetEntityID) {
+			return fmt.Errorf("world: invalid pick-up target for %s", a.CommandID)
 		}
 		if act != nil && isPersonal(a.Kind) && (!sameSelection(act.TargetEntityID, personalTargetID(rec.Command.Action)) || !sameSelection(act.TargetPosition, a.personalTarget(s, rec.Command))) {
 			return fmt.Errorf("world: invalid personal target for %s", a.CommandID)

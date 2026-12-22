@@ -40,15 +40,16 @@ const (
 	DraftActionKindDig        DraftActionKind = "dig"
 	DraftActionKindBuildBlock DraftActionKind = "build_block"
 	DraftActionKindClear      DraftActionKind = "clear"
+	DraftActionKindPickUp     DraftActionKind = "pick_up"
 )
 
 // DraftActionKindValues lists every DraftActionKind in schema order.
-var DraftActionKindValues = []DraftActionKind{DraftActionKindMoveTo, DraftActionKindInspect, DraftActionKindGather, DraftActionKindEat, DraftActionKindDrink, DraftActionKindRest, DraftActionKindSleep, DraftActionKindPlant, DraftActionKindWater, DraftActionKindCraft, DraftActionKindPlace, DraftActionKindWait, DraftActionKindDig, DraftActionKindBuildBlock, DraftActionKindClear}
+var DraftActionKindValues = []DraftActionKind{DraftActionKindMoveTo, DraftActionKindInspect, DraftActionKindGather, DraftActionKindEat, DraftActionKindDrink, DraftActionKindRest, DraftActionKindSleep, DraftActionKindPlant, DraftActionKindWater, DraftActionKindCraft, DraftActionKindPlace, DraftActionKindWait, DraftActionKindDig, DraftActionKindBuildBlock, DraftActionKindClear, DraftActionKindPickUp}
 
 // Valid reports whether v is a declared DraftActionKind.
 func (v DraftActionKind) Valid() bool {
 	switch v {
-	case DraftActionKindMoveTo, DraftActionKindInspect, DraftActionKindGather, DraftActionKindEat, DraftActionKindDrink, DraftActionKindRest, DraftActionKindSleep, DraftActionKindPlant, DraftActionKindWater, DraftActionKindCraft, DraftActionKindPlace, DraftActionKindWait, DraftActionKindDig, DraftActionKindBuildBlock, DraftActionKindClear:
+	case DraftActionKindMoveTo, DraftActionKindInspect, DraftActionKindGather, DraftActionKindEat, DraftActionKindDrink, DraftActionKindRest, DraftActionKindSleep, DraftActionKindPlant, DraftActionKindWater, DraftActionKindCraft, DraftActionKindPlace, DraftActionKindWait, DraftActionKindDig, DraftActionKindBuildBlock, DraftActionKindClear, DraftActionKindPickUp:
 		return true
 	}
 	return false

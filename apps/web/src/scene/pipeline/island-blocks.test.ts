@@ -6,10 +6,11 @@ import { describe, expect, it } from "vitest";
 import catalogFile from "../../../../../assets/runtime/manifest.json" with { type: "json" };
 import manifestFile from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import island from "../../../../../assets/source/terrain/island.terrain.ts";
-import { WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
 import { cellHeight, cellSurface, RAMP_DELTA, SURFACES, validateTerrain, validateTerrainAssets, worldToCell, type RampDir, type Surface, type TerrainData } from "./island-authoring.ts";
 import { applyGeology } from "./geology.ts";
-import { convertIsland, SEA_LEVEL_MM, SURFACE_MATERIAL } from "./island-blocks.ts";
+import { buildColumns, convertIsland, emitProps, mergeBodies, SEA_LEVEL_MM, SURFACE_MATERIAL } from "./island-blocks.ts";
+import { footprintBox, islandStamps } from "./island-stamps.ts";
+import { assignSceneryIds, formatSceneryLedger, parseSceneryLedger } from "./scenery-ids.ts";
 
 // Every check below reads the converted world back through the contract codec, and derives what
 // it expects from the terrain itself, not from the converter's internals.
@@ -20,8 +21,24 @@ const entities = seed.entities.map(e => parse("Entity", e));
 const rules = manifest.blocks;
 const worldId = manifest.worldId;
 const assetManifest = parse("AssetManifest", catalogFile);
+const ledgerFile = new URL("../../../../../assets/source/terrain/scenery-ids.json", import.meta.url);
+// The island's scenery ids come from its committed ledger, as in build-assets.ts.
+const committedLedger = () => parseSceneryLedger(readFileSync(ledgerFile, "utf8"));
 let converted: BlockWorld | undefined;
-const world = (): BlockWorld => (converted ??= convertIsland(t, manifest, entities));
+// The island's stamps, as build-assets.ts passes them; the synthetic water cases below pass none, so a
+// refusal they expect comes from their water, not from a stamp on their changed ground.
+const stamps = islandStamps(t);
+// The columns a stamp wrote a block into hold its blocks (and its foundation), not the heightfield's ground:
+// the checks below that derive a column from the heightfield skip them, and only them. A footprint column
+// without a cell, and a column whose every block the cover rule left out, keep their ground. The
+// confinement overlay (docs/superpowers/evidence/2026-12-21-plan6/_confine) checks that stamping changes
+// no cell outside the stamps' boxes. world() fills the set; every check that reads it decodes world() first.
+const stampColumns = new Set<string>();
+const stamped = (x: number, z: number) => stampColumns.has(`${x},${z}`);
+const world = (): BlockWorld =>
+  (converted ??= convertIsland(t, manifest, entities, committedLedger(), stamps, (writes) => {
+    for (const { kept } of writes) for (const w of kept) stampColumns.add(`${w.x},${w.z}`);
+  }));
 
 const X = 512;
 const Y = 80;
@@ -172,6 +189,7 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     const d = decoded();
     let bad = 0;
     forEachColumn((x, z) => {
+      if (stamped(x, z)) return;
       const top = blockBottom(d.topSolid(x, z) + 1);
       const want = ground(x >> 1, z >> 1);
       if (top !== want && bad++ < 5) expect(top, `column ${x},${z}`).toBe(want);
@@ -206,6 +224,7 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     const { air, water } = d.materials;
     let bad = 0;
     forEachColumn((x, z) => {
+      if (stamped(x, z)) return;
       const cx = x >> 1, cz = z >> 1;
       const top = d.topSolid(x, z);
       const wet = pondOf.has(cz * t.gridWidth + cx) || ground(cx, cz) < 0.25;
@@ -303,6 +322,8 @@ describe("convertIsland", { timeout: 60_000 }, () => {
       deepest++;
       for (const sx of [0, 1]) for (const sz of [0, 1]) {
         const x = 2 * cx + sx, z = 2 * cz + sz;
+        // The sea stacks stand on the deepest seabed.
+        if (stamped(x, z)) continue;
         expect(d.topSolid(x, z)).toBe(13);
         expect([14, 15, 16].map((y) => d.block(x, y, z))).toEqual([water, water, water]);
         expect(d.block(x, 17, z)).toBe(air);
@@ -453,7 +474,7 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     const w = world();
     const d = decoded();
     const kept = t.props.filter((p) => p.assetId !== "prop.bridge_span");
-    expect(kept.length).toBe(1363);
+    expect(kept.length).toBe(1323);
     expect(w.props.length).toBe(kept.length);
     kept.forEach((p, i) => {
       const x = Math.floor((p.x + 128) / 0.5), z = Math.floor((p.z + 128) / 0.5);
@@ -464,13 +485,42 @@ describe("convertIsland", { timeout: 60_000 }, () => {
 
   it("gives every prop a scenery id in export order", () => {
     const ids = world().props.map((p) => p.id);
-    expect(ids).toHaveLength(1363);
+    expect(ids).toHaveLength(1323);
     expect(ids[0]).toBe("scn_000001");
     expect(ids.at(-1)).toBe("scn_001363");
-    ids.forEach((id, i) => expect(id).toBe(`scn_${String(i + 1).padStart(6, "0")}`));
     for (let i = 1; i < ids.length; i++) expect(ids[i]! > ids[i - 1]!).toBe(true);
+    // The ledger numbers 1363 keys; the 40 it does not export are the ruins and big rocks plan 6 stamped
+    // as blocks, retired.
+    const ledger = committedLedger();
+    const exported = new Set(ids.map((id) => Number(id.slice(4))));
+    const retired: Record<string, number> = {};
+    for (const [key, n] of Object.entries(ledger.ids)) if (!exported.has(n)) retired[key.split("@")[0]!] = (retired[key.split("@")[0]!] ?? 0) + 1;
+    expect([ledger.next, Object.keys(ledger.ids).length]).toEqual([1364, 1363]);
+    expect(retired).toEqual({ "prop.boulder": 28, "prop.ruin_wall": 6, "prop.sea_stack": 3, "prop.ruined_arch": 1, "prop.stone_altar": 1, "prop.watchtower_ruin": 1 });
     // The starting world carries no scenery state.
     expect(world().props.filter((p) => "cleared" in p || "gathersLeft" in p)).toEqual([]);
+  });
+
+  it("keeps every other scenery id when a re-export moves or removes one prop", () => {
+    const columns = buildColumns(t, manifest);
+    const ledger = committedLedger();
+    const before = emitProps(t, columns, ledger);
+    expect(before).toEqual(world().props);
+    // A small boulder is removed and an oak moves by 1/16 m.
+    const gone = before.find((p) => p.assetId === "prop.boulder_small")!;
+    const moved = before.find((p) => p.assetId === "flora.oak_tree.large")!;
+    const at = (p: { assetId: string; x: number; z: number }, q: typeof p) => p.assetId === q.assetId && p.x === q.x && p.z === q.z;
+    const edited = { ...t, props: t.props.filter((p) => !at(p, gone)).map((p) => (at(p, moved) ? { ...p, x: p.x + 0.0625 } : p)) };
+    const after = emitProps(edited, columns, ledger);
+    // Every other prop keeps its id, in id order; the moved oak takes the next id, last.
+    expect(after.slice(0, -1)).toEqual(before.filter((p) => p !== gone && p !== moved));
+    expect(after.at(-1)).toEqual({ ...moved, id: "scn_001364", x: moved.x + 0.0625 });
+    // The next ledger keeps the removed small boulder's and the oak's old keys, retired.
+    const next = assignSceneryIds(after, ledger);
+    expect(next.ids).toEqual(after.map((p) => p.id));
+    expect(next.ledger.next).toBe(1365);
+    expect(next.ledger.ids[`prop.boulder_small@${gone.x},${gone.z}`]).toBe(Number(gone.id.slice(4)));
+    expect(next.ledger.ids[`flora.oak_tree.large@${moved.x},${moved.z}`]).toBe(Number(moved.id.slice(4)));
   });
 
   it("refuses a pool that is open to dry land", () => {
@@ -481,8 +531,8 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     const inner = lake.cells.find((c) => [1, -1, W, -W].every((o) => lake.cells.includes(c + o)))!;
     lake.cells = lake.cells.filter((c) => c !== inner);
     const x = 2 * (inner % W), z = 2 * Math.floor(inner / W);
-    expect(() => convertIsland(leaky, manifest, entities)).toThrow(/wb_lake/);
-    expect(() => convertIsland(leaky, manifest, entities)).toThrow(new RegExp(`\\b(${x}|${x + 1}),\\d+,(${z}|${z + 1})\\b`));
+    expect(() => convertIsland(leaky, manifest, entities, committedLedger(), [])).toThrow(/wb_lake/);
+    expect(() => convertIsland(leaky, manifest, entities, committedLedger(), [])).toThrow(new RegExp(`\\b(${x}|${x + 1}),\\d+,(${z}|${z + 1})\\b`));
   });
 
   it("refuses an inland sea", () => {
@@ -494,7 +544,7 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     const cell = Array.from({ length: W * t.gridDepth }, (_, c) => c).find((c) => dry(c) && [1, -1, W, -W].every((o) => dry(c + o)))!;
     inland.heights[cell] = -t.origin.y / t.heightStepMeters; // ground at 0 m, under the sea's 0.375 m
     const x = 2 * (cell % W), z = 2 * Math.floor(cell / W);
-    expect(() => convertIsland(inland, manifest, entities)).toThrow(new RegExp(`wb_sea water (${x}|${x + 1}),16,(${z}|${z + 1}) is not in its region.*inland sea`));
+    expect(() => convertIsland(inland, manifest, entities, committedLedger(), [])).toThrow(new RegExp(`wb_sea water (${x}|${x + 1}),16,(${z}|${z + 1}) is not in its region.*inland sea`));
   });
 
   it("refuses water of two bodies that touch at different levels", () => {
@@ -512,7 +562,7 @@ describe("convertIsland", { timeout: 60_000 }, () => {
       { id: "upper", levelMeters: 1.375, cells: row(100) },
       { id: "lower", levelMeters: 0.875, cells: row(101) },
     ];
-    expect(() => convertIsland(flat, manifest, entities)).toThrow(/wb_upper \(level 1375 mm\) water \d+,17,201 touches water \d+,17,202 of wb_lower/);
+    expect(() => convertIsland(flat, manifest, entities, committedLedger(), [])).toThrow(/wb_upper \(level 1375 mm\) water \d+,17,201 touches water \d+,17,202 of wb_lower/);
   });
 
   it("refuses more than 256 falls on one body", () => {
@@ -530,12 +580,65 @@ describe("convertIsland", { timeout: 60_000 }, () => {
       { id: "upper", levelMeters: 1.375, cells: row(100) },
       { id: "lower", levelMeters: 0.875, cells: row(101) },
     ];
-    expect(() => convertIsland(flat, manifest, entities)).toThrow(/wb_upper.*260 falls/);
+    expect(() => convertIsland(flat, manifest, entities, committedLedger(), [])).toThrow(/wb_upper.*260 falls/);
     flat.ponds[0]!.cells = row(100).slice(0, 128);
     flat.ponds[1]!.cells = row(101).slice(0, 128);
     for (const c of row(100).slice(128)) flat.heights[c] = 4;
     for (const c of row(101).slice(128)) flat.heights[c] = 4;
-    expect(convertIsland(flat, manifest, entities).water.find((b) => b.id === "wb_upper")!.falls.length).toBe(256);
+    expect(convertIsland(flat, manifest, entities, committedLedger(), []).water.find((b) => b.id === "wb_upper")!.falls.length).toBe(256);
+  });
+
+  // Bodies that touch at the same level merge. Each case below lays rows of eight cells on flat
+  // land at 2 m and reads, for every body before the merge, the id and kind of its merged group.
+  const flatIsland = (): TerrainData => {
+    const flat: TerrainData = structuredClone(t);
+    flat.heights = flat.heights.map(() => 4);
+    flat.ramps = [];
+    flat.bridges = [];
+    flat.props = [];
+    flat.ponds = [];
+    return flat;
+  };
+  const row = (z: number) => Array.from({ length: 8 }, (_, i) => z * t.gridWidth + 10 + i);
+  const merged = (terrain: TerrainData) => {
+    const columns = buildColumns(terrain, manifest);
+    const { group } = mergeBodies(columns);
+    return Object.fromEntries(columns.bodies.map((b, i) => [b.id, [group(i).id, group(i).kind]]));
+  };
+
+  it("the sea absorbs a body at sea level", () => {
+    // A cove at the sea's 375 mm beside the open sea, both on ground at 0 m. The cove's id sorts
+    // before the sea's, so only the sea's precedence keeps the sea's name.
+    const flat = flatIsland();
+    for (const c of [...row(0), ...row(1)]) flat.heights[c] = 0;
+    flat.ponds = [{ id: "cove", levelMeters: 0.375, cells: row(1) }];
+    expect(merged(flat)).toEqual({ wb_sea: ["wb_sea", "sea"], wb_cove: ["wb_sea", "sea"] });
+  });
+
+  it("a later, smaller id survives a same-level merge", () => {
+    // Two place names at 875 mm side by side: the byte-smaller id names the body, first or not.
+    const flat = flatIsland();
+    for (const c of [...row(100), ...row(101)]) flat.heights[c] = 1;
+    flat.ponds = [
+      { id: "zeta", levelMeters: 0.875, cells: row(100) },
+      { id: "alpha", levelMeters: 0.875, cells: row(101) },
+    ];
+    const want = { wb_sea: ["wb_sea", "sea"], wb_zeta: ["wb_alpha", "pool"], wb_alpha: ["wb_alpha", "pool"] };
+    expect(merged(flat)).toEqual(want);
+    flat.ponds.reverse();
+    expect(merged(flat)).toEqual(want);
+  });
+
+  it("a merged spring promotes the group's kind", () => {
+    // The only river pond is the spring. It joins the lake at the lake's level, after it: the
+    // body keeps the lake's place name and becomes the spring.
+    const flat = flatIsland();
+    for (const c of [...row(100), ...row(101)]) flat.heights[c] = 1;
+    flat.ponds = [
+      { id: "lake", levelMeters: 0.875, cells: row(100) },
+      { id: "river_03", levelMeters: 0.875, cells: row(101) },
+    ];
+    expect(merged(flat)).toEqual({ wb_sea: ["wb_sea", "sea"], wb_lake: ["wb_lake", "spring"], wb_river_03: ["wb_lake", "spring"] });
   });
 
   it("puts the island sea at 375 mm, in the converter and in the committed export", () => {
@@ -548,7 +651,7 @@ describe("convertIsland", { timeout: 60_000 }, () => {
   });
 
   it("converts deterministically", () => {
-    const again = convertIsland(t, manifest, entities);
+    const again = convertIsland(t, manifest, entities, committedLedger(), stamps);
     expect(again).toEqual(world());
     expect(JSON.stringify(again)).toBe(JSON.stringify(world()));
   });
@@ -556,7 +659,8 @@ describe("convertIsland", { timeout: 60_000 }, () => {
   // gz bytes depend on the deflate implementation, so the committed export is compared as text.
   it("layers two fresh builds identically and matches the committed export", () => {
     expect(manifest.geology).toBeDefined();
-    const build = () => applyGeology(convertIsland(t, manifest, entities), manifest, assetManifest, entities);
+    const ledger = committedLedger();
+    const build = () => applyGeology(convertIsland(t, manifest, entities, ledger, stamps), manifest, assetManifest, entities);
     const layered = build();
     const plain = JSON.stringify(layered);
     expect(JSON.stringify(build()) === plain).toBe(true);
@@ -611,6 +715,8 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     }
     const committed = gunzipSync(readFileSync(new URL("../../../../../assets/runtime/world/island.blocks.json.gz", import.meta.url))).toString("utf8");
     expect(committed === plain).toBe(true);
+    // The committed ledger is the one this export leaves.
+    expect(formatSceneryLedger(assignSceneryIds(layered.props, ledger).ledger)).toBe(readFileSync(ledgerFile, "utf8"));
   });
 });
 
@@ -667,16 +773,16 @@ describe("island authoring", () => {
     }
   });
 
-  it("requires solid workshop objects and nonblocking held models", () => {
+  it("requires solid stations, workshop object models and nonblocking held models", () => {
     const check = (id: string, remove = false) => {
       const assets = assetManifest.assets.flatMap(a =>
         a.assetId !== id ? [a] : remove ? [] : [{ ...a, blocksNavigation: !a.blocksNavigation }]);
       return () => validateTerrainAssets(t, manifest, { ...assetManifest, assets });
     };
-    for (const id of ["station.still", "furniture.hanging", "item.tool.knife"]) {
-      expect(check(id, true)).toThrow(id);
-      expect(check(id)).toThrow(id);
-    }
+    for (const id of ["station.still", "furniture.hanging", "item.tool.knife"]) expect(check(id, true)).toThrow(id);
+    for (const id of ["station.still", "item.tool.knife"]) expect(check(id)).toThrow(id);
+    // Other placed objects follow their asset: a walk-through door or ladder is valid.
+    expect(check("furniture.hanging")).not.toThrow();
     const objects = manifest.workshop.objects.map(o =>
       o.assetId === "furniture.window" ? { ...o, assetId: "flora.oak_tree.large" } : o);
     expect(() => validateTerrainAssets(t, { ...manifest, workshop: { ...manifest.workshop, objects } }, assetManifest))
@@ -705,19 +811,15 @@ describe("island authoring", () => {
     expect([size.x * blockMeters, size.z * blockMeters]).toEqual([t.gridWidth * t.cellSizeMeters, t.gridDepth * t.cellSizeMeters]);
   });
 
-  it("keeps the cabin's construction cells level", () => {
-    const snap = WorldSnapshotFixtures["island-midmorning"]!;
+  it("keeps the cottage's footprint level", () => {
+    // The cottage stamps its plank floor on the layer above the yard, so every cell under its footprint
+    // is at the yard's height and no foundation is needed.
+    const cottage = stamps.find((s) => s.template.id === "cottage")!;
+    const f = footprintBox(cottage);
     const ratio = rules.volume.blockMeters / t.cellSizeMeters;
-    for (const e of snap.entities) {
-      if (!e.construction) continue;
-      const { anchor, footprint, rotation } = e.construction;
-      const [w, d] = rotation % 2 === 0 ? [footprint.width * ratio, footprint.depth * ratio] : [footprint.depth * ratio, footprint.width * ratio];
-      const hs = new Set<number>();
-      const ax = anchor.x / 2 + Math.round((t.worldGrid.origin.x - t.origin.x) / t.cellSizeMeters);
-      const az = anchor.z / 2 + Math.round((t.worldGrid.origin.z - t.origin.z) / t.cellSizeMeters);
-      for (let z = az; z < az + d; z++) for (let x = ax; x < ax + w; x++) hs.add(cellHeight(t, x, z));
-      expect([...hs]).toEqual([e.transform.position.y / t.heightStepMeters]);
-    }
+    const hs = new Set<number>();
+    for (let z = f.min.z; z <= f.max.z; z++) for (let x = f.min.x; x <= f.max.x; x++) hs.add(cellHeight(t, Math.floor(x * ratio), Math.floor(z * ratio)));
+    expect([...hs]).toEqual([(rules.volume.origin.y + cottage.anchor.y * rules.volume.blockMeters) / t.heightStepMeters]);
   });
 
   it("gives the creature's route to the pond a walkable descent (one step at a time)", () => {

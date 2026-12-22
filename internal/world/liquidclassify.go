@@ -162,9 +162,9 @@ func levelWith(baseMm int64, counts []int32, y int, liters int64) int64 {
 	return baseMm
 }
 
-// creatureCell reports whether c is a creature's feet cell or one of the 3
-// cells above it, as occupied counts a creature's body. A liquid step builds
-// the creatures' feet once (liquidState.feet); otherwise they are read here.
+// creatureCell reports whether c is one of a creature's body cells (bodyOf),
+// as occupied counts them. A liquid step builds the creatures' feet once
+// (liquidState.feet); otherwise they are read here.
 func (s *State) creatureCell(c Cell) bool {
 	feet := s.liquids.feet
 	if feet == nil {
@@ -183,13 +183,19 @@ func occupiedByCreature(feet []Cell, c Cell) bool {
 	return false
 }
 
-// creatureFeet lists every creature's feet cell, ascending by column (x,
-// then z), then by y. It is never nil.
+// creatureFeet lists the base of every creature's four-layer body (bodyOf),
+// ascending by column (x, then z), then by y. A creature stopped between
+// layers on a ladder spans five layers and is listed as the two bodies that
+// cover them. It is never nil.
 func (s *State) creatureFeet() []Cell {
 	feet := make([]Cell, 0, len(s.order))
 	for _, id := range s.order {
-		if f, ok := s.feetOf(s.entities[id]); ok {
-			feet = append(feet, f)
+		if body, ok := s.bodyOf(s.entities[id]); ok {
+			feet = append(feet, body.min)
+			if body.max.Y-body.min.Y > 3 {
+				// Five layers between rungs: two overlapping bodies cover them.
+				feet = append(feet, Cell{body.min.X, body.min.Y + 1, body.min.Z})
+			}
 		}
 	}
 	slices.SortFunc(feet, func(a, b Cell) int { return cmp.Or(compareColumn(a, b), cmp.Compare(a.Y, b.Y)) })
@@ -205,6 +211,29 @@ func (s *State) feetOf(e *contracts.Entity) (Cell, bool) {
 		return Cell{}, false
 	}
 	return cellAt(s.volume, e.Transform.Position)
+}
+
+// bodyOf is creature e's body cells as a one-column box: its feet cell and
+// the three above. A creature stopped between layers on a ladder also
+// crosses the layer under its feet cell or the one over its head, so its
+// body runs from floor(Y) to ceil(Y)+3 in layers. Every check that keeps
+// blocks, objects, plants or liquid out of a creature reads this box. ok is
+// false as for feetOf.
+func (s *State) bodyOf(e *contracts.Entity) (blockBox, bool) {
+	feet, ok := s.feetOf(e)
+	if !ok {
+		return blockBox{}, false
+	}
+	body := blockBox{min: feet, max: Cell{feet.X, feet.Y + 3, feet.Z}}
+	spec := s.volume.Spec()
+	// Off a ladder Y is always its feet cell's base, as the walker snaps it.
+	switch base := blockCoordinate(spec.Origin.Y, float64(feet.Y), spec.BlockMeters); {
+	case e.Transform.Position.Y < base:
+		body.min.Y--
+	case e.Transform.Position.Y > base:
+		body.max.Y++
+	}
+	return body, true
 }
 
 // inBody reports whether c is a creature's body cell: its feet cell or one of
