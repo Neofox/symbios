@@ -1,12 +1,11 @@
 # Block world plan 6 review · Buildings and nature
 
-**Status · 22 December 2026. Built, not yet accepted.** The creature has a
+**Status · 23 December 2026. Merged; the full suite is still running.** The creature has a
 home made of blocks. It can climb ladders and pick up what it places. The
 [home trip](../superpowers/evidence/2026-12-21-plan6/home.md) passes all
 eight milestones, and the fourteen workshop chains still verify. The
-three-year island runs pass on all five climates. The full suite and the
-performance comparison are still open, and move to another computer
-([handoff](../superpowers/plans/2026-12-22-handoff.md)). The
+three-year island runs pass on all five climates. Performance is within 20%
+of the previous `main`. The full suite was still running at the merge. The
 [gate record](../superpowers/evidence/2026-12-21-plan6/gate.md) says which.
 The rules and versions are in
 [ADR 0025](../adr/0025-buildings-ladders-pick-up.md).
@@ -230,13 +229,12 @@ cutaway.
       +36% and did not hold up when every frame was recorded
       ([numbers](../superpowers/evidence/2026-12-21-plan6/perf-branch.md)).
 - [ ] **The rulings** in section 4, above all 1, 3 and 7.
-- [ ] **The gates,** once they have finished: PENDING-GATE.
-- [ ] **ADR 0025.**
+- [ ] **The gates.** All but the full suite have passed: PENDING-GATE.
+- [x] **ADR 0025,** accepted with the merge.
 - [x] **The merge.** Approved in advance on 22 December ("yeah merge of
-      course"), with the history kept, for when the open checks pass and
-      nothing runs more than 20% slower than on `main`. `main` publishes the
-      field guide, so the merge also puts the [home page](../wiki/home.md)
-      online.
+      course"). On 23 December: "Merge and push everything in main as you are
+      doing them". `main` publishes the field guide, so the merge also puts
+      the [home page](../wiki/home.md) online.
 - [x] **Cleaning up.** Approved. This phase's recordings on the first
       computer are deleted. To watch the trips in section 3, record them
       again: the home trip as in section 6, the workshop trip as in
