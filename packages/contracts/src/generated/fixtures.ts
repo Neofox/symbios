@@ -13088,6 +13088,17 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "stackLimit": 32
         },
         {
+          "itemType": "food.herb_tea",
+          "nutrition": 100,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false,
+          "drinkable": true,
+          "stackLimit": 4
+        },
+        {
           "itemType": "food.juice",
           "nutrition": 200,
           "fuel": 0,
@@ -13099,8 +13110,26 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "stackLimit": 4
         },
         {
+          "itemType": "food.mushroom_soup",
+          "nutrition": 300,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": true
+        },
+        {
           "itemType": "food.nut",
           "nutrition": 200,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": true
+        },
+        {
+          "itemType": "food.pie",
+          "nutrition": 500,
           "fuel": 0,
           "heat": 0,
           "hardness": 0,
@@ -15254,6 +15283,388 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           }
         ],
         "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.table",
+        "inputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 4
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.table",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 4000,
+        "stationAssetId": "station.workbench"
+      },
+      {
+        "recipeId": "recipe.bed",
+        "inputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 4
+          },
+          {
+            "itemType": "material.cloth",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.reed",
+            "quantity": 4
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.bed",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 5000,
+        "stationAssetId": "station.workbench",
+        "minLightPermille": 100
+      },
+      {
+        "recipeId": "recipe.door",
+        "inputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 4
+          },
+          {
+            "itemType": "material.iron_ingot",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.door",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 5000,
+        "stationAssetId": "station.workbench"
+      },
+      {
+        "recipeId": "recipe.lantern",
+        "inputs": [
+          {
+            "itemType": "material.glass",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.iron_ingot",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.candle",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.lantern",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 4000,
+        "stationAssetId": "station.workbench",
+        "minLightPermille": 100
+      },
+      {
+        "recipeId": "recipe.mushroom_soup_twig",
+        "inputs": [
+          {
+            "itemType": "material.mushroom",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.herb",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.water",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.mushroom_soup",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.kiln",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.mushroom_soup_plank",
+        "inputs": [
+          {
+            "itemType": "material.mushroom",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.herb",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.water",
+            "quantity": 1
+          },
+          {
+            "itemType": "block.plank",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.mushroom_soup",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.kiln",
+        "fuelItemType": "block.plank",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.herb_tea_twig",
+        "inputs": [
+          {
+            "itemType": "material.herb",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.water",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.herb_tea",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.kiln",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.herb_tea_plank",
+        "inputs": [
+          {
+            "itemType": "material.herb",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.water",
+            "quantity": 1
+          },
+          {
+            "itemType": "block.plank",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.herb_tea",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.kiln",
+        "fuelItemType": "block.plank",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.berry_pie_twig",
+        "inputs": [
+          {
+            "itemType": "material.flour",
+            "quantity": 1
+          },
+          {
+            "itemType": "food.berry",
+            "quantity": 3
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.pie",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.kiln",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.berry_pie_plank",
+        "inputs": [
+          {
+            "itemType": "material.flour",
+            "quantity": 1
+          },
+          {
+            "itemType": "food.berry",
+            "quantity": 3
+          },
+          {
+            "itemType": "block.plank",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.pie",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.kiln",
+        "fuelItemType": "block.plank",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.apple_pie_twig",
+        "inputs": [
+          {
+            "itemType": "material.flour",
+            "quantity": 1
+          },
+          {
+            "itemType": "food.apple",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.pie",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.kiln",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.apple_pie_plank",
+        "inputs": [
+          {
+            "itemType": "material.flour",
+            "quantity": 1
+          },
+          {
+            "itemType": "food.apple",
+            "quantity": 2
+          },
+          {
+            "itemType": "block.plank",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.pie",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.kiln",
+        "fuelItemType": "block.plank",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.plum_pie_twig",
+        "inputs": [
+          {
+            "itemType": "material.flour",
+            "quantity": 1
+          },
+          {
+            "itemType": "food.plum",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.pie",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.kiln",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.plum_pie_plank",
+        "inputs": [
+          {
+            "itemType": "material.flour",
+            "quantity": 1
+          },
+          {
+            "itemType": "food.plum",
+            "quantity": 2
+          },
+          {
+            "itemType": "block.plank",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.pie",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.kiln",
+        "fuelItemType": "block.plank",
+        "heatRequired": 1,
+        "processMillis": 60000
       }
     ],
     "environmentVariables": [

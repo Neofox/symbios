@@ -204,20 +204,21 @@ resources 1/1, workshop 1/1 and actions 9/1. All phases were zero. The
 recording used Go 1.27.4 on darwin/arm64 with `GOMAXPROCS=1`.
 
 On 23 December the trip was recorded and verified again on
-[plan 7](../2026-12-23-plan7/look.md)'s window and lantern models. The events
-file is byte-identical. The bundle names the asset catalog, so it changed, and
+[plan 7](../2026-12-23-plan7/look.md)'s window and lantern models, and again
+with the [14 new recipes](../../../wiki/recipes.md). The events file is
+byte-identical. The bundle names the asset catalog, so it changed, and
 with it the inputs, the run, the windows and the closing state below.
 
 | Identity | Value |
 | --- | --- |
-| Bundle | `90bf36c01aa2e8e01c2e8b038d873e0d73d9103ee52111197c807d3e8fa9c612` |
+| Bundle | `7c0debf39584288541b4ac93af02caecbb38f0e8676037906e3c3e37e91141b1` |
 | Commands SHA-256 | `4df341851f5650ddc69d8a821ebc236677e7b725202496ef54fe9eb8fda1b2da` |
-| Inputs and boundaries | `ea195a8fd69579b604120bb07c6b13081f7479172dcec018dfddc858791f8b6a` |
-| Run including opening entities | `105e50c6835dc9ebb5cb86ad8302548fb2397583e7d9b7f986ec8969238ec5c2` |
+| Inputs and boundaries | `f9ea44cd9b5ab7edaf9226a38db2c0815e377d0a833aa370e2b9c9213dfef7ad` |
+| Run including opening entities | `3cd317d8a995b4f37eda457ddfb9b6ab8b0380e318661638a22f8ad6099c8618` |
 | Ordered event digest | `2e12071719de1c5f1e7201aeaeb29f63b3f2a73b46ac047603264b7e13e8cb61` |
 | Events JSONL SHA-256 | `f0ebe31e323aa73e61990ff57bf191cf69f45287fb67c207009510a0f05b693a` |
-| Windows CSV SHA-256 | `08e70eb675d9ac74c81c532e70133bcadeb0e7b88a297e26aa52b1e1f67e7dd4` |
-| Closing state at tick 7,215,708, cursor 14,759 | `e0ec60f35092a9248be7fb20e435c39d9cacadaa6469727ec2ecc9f49b2792f5` |
+| Windows CSV SHA-256 | `9cfa3c2c7fabff3ed9aa292be0f454454e0fba83537a87d73ea0fcc931c3455f` |
+| Closing state at tick 7,215,708, cursor 14,759 | `0a67d145115ad512ee2a6cc3234d226f042f1cfbbd2938aaf44001a07d0054b1` |
 
 ## Pre-W2.2 record · 16 December 2026
 
