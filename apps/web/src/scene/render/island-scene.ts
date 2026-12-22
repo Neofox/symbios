@@ -16,6 +16,7 @@ import {
   SRGBColorSpace,
   Vector2,
   Vector3,
+  Vector4,
   WebGLRenderer,
 } from "three";
 import { FieldOverlay } from "./field-overlay.ts";
@@ -46,8 +47,7 @@ import { lampStrength, lightStaticProps, setLampStrength } from "./lamplight.ts"
 import { GroundContacts } from "./contact-shadows.ts";
 import { PublicationFeed } from "./publication-gate.ts";
 import { FollowSightline, sightlineFocus } from "./follow-occlusion.ts";
-import { liesDown } from "./creature.ts";
-import { drawnHit, LevelSliceControl, orbitFeet } from "./level-slice.ts";
+import { BubbleControl, drawnHit, orbitFeet, viewFrom } from "./sight-bubble.ts";
 import { ShadowRefresh } from "./shadow-refresh.ts";
 import { blockShadowGround, fitSunShadow, type ShadowGround } from "./sun-shadow.ts";
 
@@ -154,10 +154,10 @@ export class IslandScene {
   timeOfDay = 0.42;
   daylight = 0.8;
   /**
-   * The level-slice cutaway (level-slice.ts): the terrain above the head of the followed creature, or of the
-   * orbit target once the camera is close, is not drawn near it while it is enclosed. `toggle` forces or clears it.
+   * The see-through bubble (sight-bubble.ts): while the followed creature, or the orbit target once the camera
+   * is close, is enclosed, what hides it is not drawn in a round hole about it. `toggle` forces or clears it.
    */
-  readonly levelSlice = new LevelSliceControl();
+  readonly bubble = new BubbleControl();
   selected: string | undefined;
   readonly quality: Quality;
   #dpr: number;
@@ -171,6 +171,7 @@ export class IslandScene {
   readonly #creatureRoots: Object3D[] = [];
   readonly #focus = new Vector3();
   readonly #orbitFeet = new Vector3();
+  readonly #bubbleView = new Vector4();
   #casterRevision = -1;
   #contacts: GroundContacts | undefined;
   #propLights: ReturnType<typeof lightStaticProps> = [];
@@ -607,12 +608,9 @@ export class IslandScene {
     const t = this.rig.cur.target;
     const orbit = this.#orbitFeet.set(t[0], t[1], t[2]);
     const centre = followed ? followed.position : this.ground ? orbitFeet(this.ground, orbit, orbit) : orbit;
-    // The followed creature's own state says whether it lies down; the cut is lower while it does.
-    const id = followed ? this.rig.follow!.id : undefined;
-    const lying = id !== undefined && liesDown(d?.store.entities.get(id)?.creature?.asleep, this.interp.visuals.get(id)?.activity);
-    const slice = this.levelSlice.update(this.ground, focus && centre, centre, lying);
-    this.#terrain?.setSlice(slice);
-    this.entities.setSlice(slice);
+    const bubble = this.bubble.update(this.ground, focus && centre, centre, viewFrom(cam, this.#bubbleView), dt);
+    this.#terrain?.setBubble(bubble);
+    this.entities.setBubble(bubble);
     this.water?.sky.position.copy(cam.position);
     this.#processTerrain();
     this.#terrain?.update(cam, this.renderer.domElement.height);
@@ -713,8 +711,8 @@ export class IslandScene {
   pick(x: number, y: number): string | undefined {
     this.#setPickRay(x, y);
     const terrain = this.#terrain?.group.children.filter(mesh => mesh.visible) ?? [];
-    // A pick passes through terrain the level slice does not draw.
-    const ground = drawnHit(this.#ray.intersectObjects(terrain, false), this.#terrain?.slice)?.distance;
+    // A pick passes through terrain the bubble does not draw.
+    const ground = drawnHit(this.#ray.intersectObjects(terrain, false), this.#terrain?.bubble)?.distance;
     const hit = this.entities.pickHit(this.#ray, ground);
     return this.vegetation?.pick(this.#ray, hit?.distance ?? ground) ?? hit?.id;
   }
@@ -724,7 +722,7 @@ export class IslandScene {
     if (!this.#fields || !this.ready || !this.#terrain || this.#terrain.busy) return undefined;
     this.#setPickRay(x, y);
     if (this.#fields.sliceY !== undefined) return this.#fields.sliceSupport(this.#ray.ray);
-    const hit = drawnHit(this.#ray.intersectObjects(this.#terrain.group.children.filter(mesh => mesh.visible), false), this.#terrain.slice);
+    const hit = drawnHit(this.#ray.intersectObjects(this.#terrain.group.children.filter(mesh => mesh.visible), false), this.#terrain.bubble);
     const owner = this.vegetation?.pick(this.#ray, hit?.distance);
     if (owner) return this.ground?.store.plant(owner)?.support;
     return hit?.face ? this.ground?.supportAtFace(hit.point, hit.face.normal) : undefined;

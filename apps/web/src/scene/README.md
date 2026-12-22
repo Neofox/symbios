@@ -41,11 +41,11 @@ Without `stream`, the page observes `wld_island` over the same-origin WebSocket 
 | `dpr` | number | Fixed pixel ratio (benchmarks) |
 | `hud=0`, `follow=1`, `cinematic=1` | | Hide the HUD, follow the creature, slow drift |
 
-Keys: `1`–`9` bookmarks, `Q`/`E` rotate 45°, `F` follow, `P` perspective/ortho, `C` level-slice cutaway (clears a drawn slice or forces one), `Tab` cinematic, `H` HUD, `G` fullscreen, `WASD` pan. The mouse is look-only: left-drag pans, right-drag or Alt-drag orbits, the wheel zooms, and a click inspects an entity.
+Keys: `1`–`9` bookmarks, `Q`/`E` rotate 45°, `F` follow, `P` perspective/ortho, `C` see-through bubble (closes an open one or forces one), `Tab` cinematic, `H` HUD, `G` fullscreen, `WASD` pan. The mouse is look-only: left-drag pans, right-drag or Alt-drag orbits, the wheel zooms, and a click inspects an entity.
 
 On a touchscreen, drag with one finger to rotate the camera. Slide two fingers together to pan across the island. Spread them to zoom in or pinch them closer to zoom out. Tap an entity to inspect it.
 
-The cottage lantern warms the path as the sun goes down. In follow mode the roof opens when it shelters the sprout or blocks the sightline. Individual tree crowns fade when they cross the sightline, including the resource oak. Use `?stream=day&view=creature&seek=36` to follow the sprout out of the cottage, or `?stream=day&view=bank&seek=103` to watch its muzzle reach the pond and a single ripple spread from the contact.
+The cottage lantern warms the path as the sun goes down. In follow mode a round, soft-edged bubble opens in the roof and walls between the camera and the sprout while it is indoors; the rest of the house stays whole. Individual tree crowns fade when they cross the sightline, including the resource oak. Use `?stream=day&view=creature&seek=36` to follow the sprout out of the cottage, or `?stream=day&view=bank&seek=103` to watch its muzzle reach the pond and a single ripple spread from the contact.
 
 Use **View** to jump to a bookmark and **Tools** to change the data source or camera settings. During replays the "drop connection" button simulates a socket drop. Pressing it again reconnects, skipping the messages the server sent during the outage.
 
@@ -98,9 +98,9 @@ For desktop and mobile Chrome checks use the [five-arm procedure](../../../../do
 | `voxel/` | Grid DSL, AO greedy mesher, deterministic quantized GLB writer, asset source types |
 | `pipeline/` | `build-assets.ts`: `assets/source/**/*.asset.ts` → GLB + `AssetManifest` (validated), and the island block world converted from the offline heightfield authoring (`island-authoring.ts`, `island-blocks.ts`). `--only world` or `--only id,id` rebuilds a part |
 | `render/island-scene.ts` | Renderer, lights (sun with full-strength shadows, hemisphere), fog, adaptive DPR, frame loop |
-| `render/terrain-lod.ts` | 32 m terrain chunks retain contact shading up close. Distant chunks simplify wall bands and worked ground. The coarse mesh casts the shadows. `setSlice` cuts the drawn terrain only |
+| `render/terrain-lod.ts` | 32 m terrain chunks retain contact shading up close. Distant chunks simplify wall bands and worked ground. The coarse mesh casts the shadows. `setBubble` cuts the drawn terrain only |
 | `render/entities.ts` | Entity → visual registry: placement (construction anchors are authoritative), growth and fill variants, floating parts on their water body's level, light hints, held items, scatter hidden under footprints |
-| `render/level-slice.ts` | Level-slice cutaway: while the followed creature (or the close orbit target) is enclosed by blocks overhead and two blocks out along ±x and ±z, terrain more than four blocks above its feet (two while the followed creature sleeps, down to the window sills) is not drawn within 6 m. Under an eave or on a ladder outside a wall it stays off. The terrain, and every entity reaching above the cut within the radius (never a creature), draw with sliced copies of their materials that discard it; shadows keep it, and picks pass through it. `C` forces or clears it |
+| `render/sight-bubble.ts` | See-through bubble: while the followed creature (or the close orbit target) is enclosed by blocks overhead and two blocks out along ±x and ±z, a round hole of 1.6 m about it, with a dithered rim, opens in what stands between it and the camera. A surface is cut when the sight line through it goes on into the creature's room (the largest clear box round it), so its floor, far walls and side walls stay whole. Under an eave or on a ladder outside a wall it stays closed. The terrain, and the entities in the way (never a creature; furniture in the room only on the line to the body), draw with bubbled copies of their opaque materials that discard it. Shadows keep it, picks pass through it, and it eases over 0.2 s. `C` forces or closes it |
 | `render/creature.ts` | Clip from activity and visual speed (never from cosmetics), crossfades, gaze, blink, sprout droop by energy, fallbacks for missing clips |
 | `render/camera.ts` | Elevated perspective three-quarter view by default, an ortho map bookmark, follow, cinematic drift. Everything eases |
 | `render/materials.ts` | The one voxel material: vertex colours, flat shading, wind sway and emissive from `_fx`, moonlit night grade |
@@ -171,7 +171,7 @@ Measured on 8 December 2026 on the dev Mac, M2, best of three runs, after the wa
 
 ## Shadow refresh measurement
 
-The current directional shadow map refreshes frequently around the animated sprout and less often at island scale. Camera moves, light changes, caster changes and resyncs can trigger an earlier update. The level slice does not: the shadow pass keeps the cut terrain. The ordinary forest uses its opaque material until a canopy actually needs to fade.
+The current directional shadow map refreshes frequently around the animated sprout and less often at island scale. Camera moves, light changes, caster changes and resyncs can trigger an earlier update. The see-through bubble does not: the shadow pass keeps the cut terrain. The ordinary forest uses its opaque material until a canopy actually needs to fade.
 
 Two alternating comparisons used the island bookmark at `seek=118&rate=0&quality=high&dpr=2` in Chrome on an Apple M2 Pro. Each run used a 1280 × 800 viewport, 100 warm-up frames, then 180 measured frames. Shadow passes count render calls with the shadow map enabled for refresh.
 

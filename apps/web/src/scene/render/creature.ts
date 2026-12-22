@@ -15,8 +15,8 @@ import { shoreContact, type WaterContact } from "./action-contact.ts";
 export type ClipName = "idle" | "walk" | "run" | "gather" | "eat" | "drink" | "sleep" | "rest" | "plant" | "water" | "craft" | "work" | "inspect";
 
 /**
- * Whether a creature lies down: it is asleep, or it performs a sleep. Resting sits up. The sleep clip and
- * the level slice's lower cut both follow this.
+ * Whether a creature lies down: it is asleep, or it performs a sleep. Resting sits up. The sleep clip
+ * follows this.
  */
 export function liesDown(asleep: boolean | undefined, activity: Activity | undefined): boolean {
   return asleep === true || (activity?.kind === "sleep" && activity.phase === "perform");
