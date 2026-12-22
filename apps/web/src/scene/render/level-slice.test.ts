@@ -86,6 +86,45 @@ describe("level slice", () => {
     }
   });
 
+  it("cuts lower round a lying target, and leaves a standing one's cut and the enclosure as they are", () => {
+    // Every column in and round the cottage, at the floor and up the ladder line, on its roof, in the open and in the hill.
+    const spots: Vector3[] = [feetAt(3, 4, 3), feetAt(26, 4, 5), feetAt(26, 6, 26)];
+    for (let z = -2; z <= D + 1; z++) for (let x = -2; x <= W + 1; x++) for (const y of [0, 1, 6]) spots.push(local(x, y, z));
+    for (let y = 0; y <= RUNG_TOP; y++) spots.push(local(LADDER.x, y, LADDER.z));
+    let enclosed = 0;
+    for (const feet of spots) {
+      const up = levelSlice(f.ground, feet);
+      const lying = levelSlice(f.ground, feet, true);
+      const at = `${feet.x},${feet.y},${feet.z}`;
+      // The same decision for both, and the same cut but for its height: 2 m over the feet, 1 m lying.
+      expect(levelSlice(f.ground, feet, false), at).toEqual(up);
+      expect(lying === undefined, at).toBe(up === undefined);
+      if (up === undefined) continue;
+      enclosed++;
+      expect(up.y, at).toBe(feet.y + 4 * bm);
+      expect(lying, at).toEqual({ ...up, y: feet.y + 2 * bm });
+    }
+    expect(enclosed).toBeGreaterThanOrEqual(interior.length);
+    expect(enclosed).toBeLessThan(spots.length);
+
+    // The walls are cut down to the window sills, so a low camera sees over them.
+    const s = levelSlice(f.ground, local(5, 1, 6), true)!;
+    const walls = t.cells.filter((c) => c.x >= 0 && c.x < W && c.z >= 0 && c.z < D && (c.x === 0 || c.x === W - 1 || c.z === 0 || c.z === D - 1) && c.y >= 1 && c.y < 8);
+    expect(walls.length).toBeGreaterThan(100);
+    for (const c of walls) expect(inSlice(s, cellCentre(c.x, c.y, c.z)), `wall ${c.x},${c.y},${c.z}`).toBe(c.y >= 3);
+
+    // The control passes the pose on, automatic or forced; a cleared slice stays cleared.
+    const control = new LevelSliceControl();
+    const inside = local(5, 1, 6), outside = feetAt(3, 4, 3);
+    expect(control.update(f.ground, inside, inside, true)).toEqual(s);
+    expect(control.update(f.ground, inside, inside)).toEqual(levelSlice(f.ground, inside));
+    expect(control.update(f.ground, outside, outside, true)).toBeUndefined();
+    control.toggle();
+    expect(control.update(f.ground, outside, outside, true)?.y).toBe(outside.y + 2 * bm);
+    control.toggle();
+    expect(control.update(f.ground, inside, inside, true)).toBeUndefined();
+  });
+
   it("does not slice in open air or under a tree", () => {
     expect(levelSlice(f.ground, feetAt(3, 4, 3))).toBeUndefined();
     // Beside the cottage, past its eaves.
@@ -345,6 +384,22 @@ describe("level slice on entities", () => {
     const head = new Box3().setFromObject(up);
     const ray = new Raycaster(new Vector3(feet.x, head.max.y + 1, feet.z), new Vector3(0, -1, 0));
     expect(registry.pick(ray)).toBe(standing.id);
+  });
+
+  it("keeps the bed and the sleeper whole under the lower cut", async () => {
+    const registry = await scene();
+    const s = levelSlice(f.ground, local(5, 1, 6), true)!;
+    const bedObject = registry.object(bed.id)!;
+    const abed = registry.object(lying.id)!;
+    expect(new Box3().setFromObject(bedObject).max.y).toBeLessThan(s.y);
+    // Part of the sleeper is over the cut; it is a creature, so it is drawn whole all the same.
+    expect(new Box3().setFromObject(abed).max.y).toBeGreaterThan(s.y);
+    const before = { bed: drawn(bedObject), abed: drawn(abed) };
+    registry.setSlice(s);
+    expect(drawn(bedObject)).toEqual(before.bed);
+    expect(drawn(abed)).toEqual(before.abed);
+    // The door, which stands taller, is cut.
+    expect(sliced(meshes(registry.object(inner.id)!)[0]!)).toEqual([s.x, s.y, s.z, s.radius]);
   });
 
   it("restores every entity when the slice clears or the toggle clears it", async () => {

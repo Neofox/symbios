@@ -46,6 +46,7 @@ import { lampStrength, lightStaticProps, setLampStrength } from "./lamplight.ts"
 import { GroundContacts } from "./contact-shadows.ts";
 import { PublicationFeed } from "./publication-gate.ts";
 import { FollowSightline, sightlineFocus } from "./follow-occlusion.ts";
+import { liesDown } from "./creature.ts";
 import { drawnHit, LevelSliceControl, orbitFeet } from "./level-slice.ts";
 import { ShadowRefresh } from "./shadow-refresh.ts";
 import { blockShadowGround, fitSunShadow, type ShadowGround } from "./sun-shadow.ts";
@@ -606,7 +607,10 @@ export class IslandScene {
     const t = this.rig.cur.target;
     const orbit = this.#orbitFeet.set(t[0], t[1], t[2]);
     const centre = followed ? followed.position : this.ground ? orbitFeet(this.ground, orbit, orbit) : orbit;
-    const slice = this.levelSlice.update(this.ground, focus && centre, centre);
+    // The followed creature's own state says whether it lies down; the cut is lower while it does.
+    const id = followed ? this.rig.follow!.id : undefined;
+    const lying = id !== undefined && liesDown(d?.store.entities.get(id)?.creature?.asleep, this.interp.visuals.get(id)?.activity);
+    const slice = this.levelSlice.update(this.ground, focus && centre, centre, lying);
     this.#terrain?.setSlice(slice);
     this.entities.setSlice(slice);
     this.water?.sky.position.copy(cam.position);

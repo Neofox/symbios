@@ -14,6 +14,14 @@ import { shoreContact, type WaterContact } from "./action-contact.ts";
 
 export type ClipName = "idle" | "walk" | "run" | "gather" | "eat" | "drink" | "sleep" | "rest" | "plant" | "water" | "craft" | "work" | "inspect";
 
+/**
+ * Whether a creature lies down: it is asleep, or it performs a sleep. Resting sits up. The sleep clip and
+ * the level slice's lower cut both follow this.
+ */
+export function liesDown(asleep: boolean | undefined, activity: Activity | undefined): boolean {
+  return asleep === true || (activity?.kind === "sleep" && activity.phase === "perform");
+}
+
 /** Clip for an activity, before checking which clips the asset actually has. */
 export function clipForActivity(activity: Activity | undefined, visualSpeed: number, asleep: boolean): ClipName {
   if (asleep) return "sleep";
@@ -144,8 +152,7 @@ export class CreatureController {
    * @param targetLocalYaw yaw of the action target relative to the body, if any
    */
   update(dt: number, entity: Entity, pose: VisualPose, targetLocalYaw: number | undefined): void {
-    const asleep = entity.creature?.asleep ?? false;
-    const want = clipForActivity(pose.activity, pose.visualSpeed, asleep || pose.activity?.kind === "sleep" && pose.activity.phase === "perform");
+    const want = clipForActivity(pose.activity, pose.visualSpeed, liesDown(entity.creature?.asleep, pose.activity));
     // Aim the animated clone at the sampled work target. The entity root
     // keeps the server's yaw. Ease back as the work or water clip fades.
     const working = want === "work" || want === "craft" || want === "gather" || want === "plant" || want === "water";

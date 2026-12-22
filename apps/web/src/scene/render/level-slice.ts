@@ -11,6 +11,10 @@ import type { Ground } from "../blocks/ground.ts";
  * ±x and ±z. Under a one-block eave, or on a ladder against an outer wall, the outward column is open, so
  * the roof stays drawn while the creature repairs it from outside.
  *
+ * While the followed creature lies down the cut drops to the window sills, so the walls do not hide it from
+ * a low camera. The enclosure is probed at the standing headroom either way: the pose moves the cut, never
+ * the decision to slice.
+ *
  * The cut is cosmetic and drawn only: the view materials of the terrain (terrain-lod.ts) and of the
  * entities that reach above the cut (entities.ts, never a creature) discard it, the shadow pass keeps it
  * all, and a pick passes through what is not drawn (`drawnHit`).
@@ -18,7 +22,7 @@ import type { Ground } from "../blocks/ground.ts";
 export interface LevelSlice {
   /** Centre of the cut, world metres: the target's feet. */
   readonly x: number;
-  /** World y above which terrain is cut: the feet plus the creature's four blocks of headroom. */
+  /** World y above which terrain is cut: over the feet, four blocks of headroom standing and two lying. */
   readonly y: number;
   readonly z: number;
   /** Horizontal radius of the cut, in metres. */
@@ -36,30 +40,35 @@ export interface Point {
 export const SLICE_RADIUS_METERS = 6;
 /** A creature stands with four blocks of headroom (internal/world/blocknav.go). */
 const HEADROOM_BLOCKS = 4;
+/**
+ * The cut over a lying creature: the highest that shows the whole sleeper and its bed from the follow
+ * camera. The cottage's sills are at this height, and its bed, table and lantern end below it.
+ */
+const LYING_CUT_BLOCKS = 2;
 /** How far out the enclosure is probed, in blocks: past a one-block eave. */
 const PROBE_BLOCKS = 2;
 const PROBES = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 /** Faces lying on the cut stay drawn; the terrain shader uses the same margin. */
 export const ON_CUT_METERS = 0.001;
 
-/** The slice at `feet` whether or not the target is enclosed: what the manual toggle forces. */
-export function sliceAt(ground: Ground, feet: Point): LevelSlice {
-  return { x: feet.x, y: feet.y + HEADROOM_BLOCKS * ground.store.volume.blockMeters, z: feet.z, radius: SLICE_RADIUS_METERS };
+/** The slice at `feet` whether or not the target is enclosed: what the manual toggle forces. Lower when `lying`. */
+export function sliceAt(ground: Ground, feet: Point, lying = false): LevelSlice {
+  return { x: feet.x, y: feet.y + (lying ? LYING_CUT_BLOCKS : HEADROOM_BLOCKS) * ground.store.volume.blockMeters, z: feet.z, radius: SLICE_RADIUS_METERS };
 }
 
 /**
- * The slice for a target standing at `feet`, or undefined when it is not enclosed: the highest solid top
- * (`ground.exterior`) is above its head (feet + 4 blocks) in its own column and in the four columns two
- * blocks away along ±x and ±z.
+ * The slice for a target at `feet`, or undefined when it is not enclosed: the highest solid top
+ * (`ground.exterior`) is above its standing head (feet + 4 blocks, also when `lying`) in its own column and
+ * in the four columns two blocks away along ±x and ±z.
  */
-export function levelSlice(ground: Ground, feet: Point): LevelSlice | undefined {
-  const s = sliceAt(ground, feet);
+export function levelSlice(ground: Ground, feet: Point, lying = false): LevelSlice | undefined {
+  const head = feet.y + HEADROOM_BLOCKS * ground.store.volume.blockMeters;
   const reach = PROBE_BLOCKS * ground.store.volume.blockMeters;
   for (const [dx, dz] of PROBES) {
     const top = ground.exterior(feet.x + dx * reach, feet.z + dz * reach)?.topY;
-    if (top === undefined || top <= s.y) return undefined;
+    if (top === undefined || top <= head) return undefined;
   }
-  return s;
+  return sliceAt(ground, feet, lying);
 }
 
 /**
@@ -150,12 +159,13 @@ export class LevelSliceControl {
   /**
    * The slice to draw: in `auto`, the level slice at `focus` (the followed creature's feet, or the close
    * orbit target's), when enclosed; when `forced`, a slice at `focus`, or at `centre` (the orbit target's
-   * feet) without one; when `cleared`, or without a verified ground, none.
+   * feet) without one; when `cleared`, or without a verified ground, none. `lying` is the followed
+   * creature's pose and lowers the cut.
    */
-  update(ground: Ground | undefined, focus: Point | undefined, centre: Point | undefined): LevelSlice | undefined {
+  update(ground: Ground | undefined, focus: Point | undefined, centre: Point | undefined, lying = false): LevelSlice | undefined {
     const at = this.mode === "forced" ? (focus ?? centre) : focus;
     this.#drawn =
-      ground === undefined || at === undefined || this.mode === "cleared" ? undefined : this.mode === "forced" ? sliceAt(ground, at) : levelSlice(ground, at);
+      ground === undefined || at === undefined || this.mode === "cleared" ? undefined : this.mode === "forced" ? sliceAt(ground, at, lying) : levelSlice(ground, at, lying);
     return this.#drawn;
   }
 
