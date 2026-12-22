@@ -45,7 +45,7 @@ Keys: `1`–`9` bookmarks, `Q`/`E` rotate 45°, `F` follow, `P` perspective/orth
 
 On a touchscreen, drag with one finger to rotate the camera. Slide two fingers together to pan across the island. Spread them to zoom in or pinch them closer to zoom out. Tap an entity to inspect it.
 
-The cottage lantern warms the path as the sun goes down. A house hides the sprout while it is indoors: zoom all the way in from the door side, until the camera is in the room, or zoom in and look straight down. Individual tree crowns fade when they cross the sightline, including the resource oak. Use `?stream=day&view=creature&seek=36` to follow the sprout out of the cottage, or `?stream=day&view=bank&seek=103` to watch its muzzle reach the pond and a single ripple spread from the contact.
+The cottage lantern warms the path as the sun goes down. The door swings open as the sprout comes through and closes behind it. A house hides the sprout while it is indoors: zoom all the way in from the door side, until the camera is in the room, or zoom in and look straight down. Individual tree crowns fade when they cross the sightline, including the resource oak. Use `?stream=day&view=creature&seek=36` to follow the sprout out of the cottage, or `?stream=day&view=bank&seek=103` to watch its muzzle reach the pond and a single ripple spread from the contact.
 
 Use **View** to jump to a bookmark and **Tools** to change the data source or camera settings. During replays the "drop connection" button simulates a socket drop. Pressing it again reconnects, skipping the messages the server sent during the outage.
 
@@ -88,7 +88,7 @@ For desktop and mobile Chrome checks use the [five-arm procedure](../../../../do
 | `blocks/sync.ts`, `blocks/plant-batch.ts` | Verify block downloads and summaries, replay missed edits and assemble complete plant batches |
 | `stream/driver.ts` | Wraps `StreamTracker`. Applies actions, requests resync and backfill, tracks connection phase (live, resyncing, stale, disconnected) |
 | `stream/world-store.ts` | Projection of snapshots and deltas (upserts, then poses, then removals), plus a ring of recent events |
-| `stream/interpolation.ts` | Sim-time playback 150 ms behind the newest sample. No extrapolation. Speed-capped catch-up (max(2.2 m/s, 2× server speed), snap beyond 10 m). Holds while frozen |
+| `stream/interpolation.ts` | Sim-time playback 150 ms behind the newest sample. No extrapolation. Speed-capped catch-up (max(2.2 m/s, 2× server speed), snap beyond 10 m). Over a step the walk goes first and the height takes what the cap leaves. Holds while frozen. `way` gives the points a creature walks to next |
 | `stream/lab.ts` | Browser pacing and verified block sync for a private lab run |
 | `stream/field-session.ts` | Validated lab startup and atomic pairing of the private sample, ordered events and snapshot |
 | `dev/vegetation-charts.ts` | Check recorded pages against the run digest and sample cursor, draw population history and seek to a sample |
@@ -102,6 +102,8 @@ For desktop and mobile Chrome checks use the [five-arm procedure](../../../../do
 | `render/terrain-lod.ts` | 32 m terrain chunks retain contact shading up close. Distant chunks simplify wall bands and worked ground. The coarse mesh casts the shadows. A dark floor lies under the whole volume (`underground`), so a camera inside a wall sees no bright sky through the hollow ground |
 | `render/entities.ts` | Entity → visual registry: placement (construction anchors are authoritative), growth and fill variants, floating parts on their water body's level, light hints, held items, scatter hidden under footprints |
 | `render/creature.ts` | Clip from activity, visual speed and perch (never from cosmetics), crossfades, the ease onto a perch and back, `climb` timed by height, one stretch after a sleep, gaze, blink, sprout droop by energy, fallbacks for missing clips |
+| `render/feet.ts` | How high a walking creature is drawn. The server changes its height at once at a block's edge. The body rises over the last quarter metre before a step up and comes down past the edge of a step down, by the distance it walks, so any replay speed looks the same. Stairs are one even slope. Ladders, perches and deep water bypass it |
+| `render/door.ts` | The leaf of a door. It opens for a creature whose way leads through the doorway or that stands in it, and closes when the body is clear. It folds back against the wall on the side away from the creature, or on the other one where a block or object leaves more room. A seek or a woken tab puts it in place at once, and a paused lab holds it |
 | `render/perch.ts` | Where the creature's model is drawn off its own position: in the bed it sleeps in (the activity's target, or the bed beside it), on the stool or bed edge it rests on, against a ladder's rungs. The entity stays on the server's position |
 | `render/camera.ts` | Elevated perspective three-quarter view by default, an ortho map bookmark, follow, cinematic drift. Everything eases |
 | `render/materials.ts` | The one voxel material: vertex colours, flat shading, wind sway and emissive from `_fx`, moonlit night grade |
@@ -120,7 +122,7 @@ For desktop and mobile Chrome checks use the [five-arm procedure](../../../../do
 
 ## Rules this code keeps
 
-- **No simulation in the renderer.** A held pose plays idle, never a walk. Gaze, blink, droop and sway are cosmetic. A visual never completes an action. The renderer's only randomness is blink timing.
+- **No simulation in the renderer.** A held pose plays idle, never a walk. Gaze, blink, droop, sway, a door's leaf and the slope over a step are cosmetic. A visual never completes an action. The renderer's only randomness is blink timing.
 - **Construction anchors win.** Grid-placed entities are positioned from `construction.anchor`, `footprint` and `rotation`. When `transform` disagrees, the registry warns once. The cottage bed's block anchor (237, 30, 278), a 2 × 3 footprint at a half turn, places its centre at (−9, 7, 11.75) metres.
 - **Determinism where it matters.** Assets, terrain and scatter are pure functions of their sources and seeds, and `assets:check` fails on drift.
 - **Missing art is visible.** The asset library supplies a translucent magenta box for missing models. The vegetation layer rejects a missing plant template because it needs the authored stage geometry.

@@ -34,6 +34,9 @@ v3. Checkpoint 19 and block format 3 are unchanged.
 - **Animations.** The creature lies in its bed, sits on a stool, and has
   its own movements for climbing, digging, building, lifting, waking and
   being tired.
+- **A door that opens, and smooth steps.** The door swings open for the
+  creature and closes behind it. The body goes up and down a half-metre
+  step on a slope, where it used to jump.
 - **Carried fixes.** Lily pads follow the pond's level. Scenery IDs stay
   stable across exports. The island converter is split into phases, and
   its merge rules are tested.
@@ -110,6 +113,7 @@ The ticks come from the recording's `actions.csv`.
 | 168 | Asleep in the bed, just after dawn. | `sleep` |
 | 30,000 | The same by day. | `sleep` |
 | 36,160 | It wakes at 36,167. The next command comes two ticks later, so only the start of the stretch shows. | `wake` |
+| 36,180 | It walks out. The door swings open from 36,188, starts to close at 36,218 and is shut at 36,223. It steps down to the yard at 36,204. | `walk` |
 | 36,707 | It digs a cut stone out of the ruin wall. | `dig_ahead` |
 | 38,591 | Three ladders go up the plateau's east cliff, and it climbs them from 38,684. | `build`, `build_ahead`, `climb` |
 | 38,752 | The first four tower ladders, placed from the ground. | `build`, `build_ahead` |
@@ -125,8 +129,8 @@ The ticks come from the recording's `actions.csv`.
 
 ### Finding it indoors
 
-The house hides the creature. The door is always drawn closed and the panes
-are opaque, so nothing shows through them.
+The house hides the creature. The door is open only while it goes through,
+and the panes are opaque.
 
 1. Go to tick 30,000 and press `3`. The creature sleeps, and you see the
    back wall.
@@ -134,7 +138,7 @@ are opaque, so nothing shows through them.
    front wall and stands in the room, facing the bed.
 3. Or zoom all the way in and tilt the view straight down. That shows the
    creature from nearly every side, anywhere in the house.
-4. Go to 36,190 and play. It comes out by the door at about 36,204.
+4. Go to 36,180 and play. It comes out by the door at about 36,204.
 
 ### The other clips
 
@@ -187,7 +191,12 @@ to you as a question. Each has its cost if it is wrong.
 11. **The bed's blanket is a different blue from the study's.** The copied
     colours hold no close match, so it uses the strongest blue of the stone
     colours.
-12. **The door is always drawn closed.** The creature walks through it.
+12. **The open door folds back against the wall.** At a right angle it
+    would stand in the half of the doorway where the creature walks. A
+    shoulder or an ear still brushes its edge there, as it does the door
+    frame: the creature is wider than half a doorway. One that walks close
+    along the wall and turns in shows its intent only at the door, so the
+    door then opens twice as fast.
 13. **The roof's direction** follows from reading the study's roof pattern
     as whole courses of three rows.
 

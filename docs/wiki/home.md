@@ -14,7 +14,9 @@ Seven objects furnish it: a door, three windows, a bed, a table and a lantern.
 
 - **The bed** is a place to sleep and rest. The creature lies down in it.
 - **The lantern** gives 300‰ work light within 3 m, like a [torch](/recipes#working-after-dark).
-- **The door** never blocks the way. The creature walks through it, even though it is drawn closed.
+- **The door** swings open when the creature comes through and closes behind it. That is the viewer's drawing: in the simulation the doorway is always free.
+
+<figure><img src="../superpowers/evidence/2026-12-21-plan6/captures/final/door-out.png" alt="Twelve pictures of the creature leaving the cottage, from the front, from the side and from inside: the door swings outward, folds back against the wall, and closes once the creature has stepped down to the yard." loading="lazy" /><figcaption>Out of the door, from the front, the side and inside. Ticks 36,190 to 36,221 of the home trip.</figcaption></figure>
 
 <figure><img src="../superpowers/evidence/2026-12-21-plan6/captures/animations/sleep-night.png" alt="The creature asleep on its back in the bed at night, with the lantern lit in the corner." loading="lazy" /><figcaption>Asleep at night, on the day replay.</figcaption></figure>
 
@@ -43,7 +45,7 @@ The watchtower stands on a plateau with cliffs all round. No path leads up, so t
 
 ## Finding it indoors
 
-A house hides the creature that is inside. Nothing opens to show it. The door is drawn closed and the panes are opaque, so you have to look for it: zoom all the way in from the door side, until the view is in the room, or zoom in and look straight down.
+A house hides the creature that is inside. The door is open only while it goes through and the panes are opaque, so you have to look for it: zoom all the way in from the door side, until the view is in the room, or zoom in and look straight down.
 
 <figure><img src="../superpowers/evidence/2026-12-21-plan6/captures/animations/sleep-day.png" alt="Inside the cottage: the creature lies on its back in the bed under a window, with the lantern lit beside it." loading="lazy" /><figcaption>Tick 30,000 of the home trip, zoomed all the way in from the door side.</figcaption></figure>
 

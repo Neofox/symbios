@@ -97,7 +97,9 @@ The new clips change the asset catalog, so the bundle and every hash that includ
 | ![](captures/final/cottage-day.png) | The cottage by day, with the grey trim. |
 | ![](captures/final/find-it-indoors.png) | Looking for the sleeper by day, home trip, tick 30,000. From the door side at view heights 12, 7, 4.2 and 2.2 m: the house hides it until the camera is in the room. Then from behind at 4.2 m, and from behind at 2.2 m, looking down. |
 | ![](captures/final/inside-asleep-night.png) | Asleep at night, `seek=5`, zoomed all the way in from the door side. |
-| ![](captures/final/door-out.png) | Walking out, home trip, ticks 36,190, 36,198, 36,204 and 36,210: from the front, from behind and from the side. |
+| ![](captures/final/door-out.png) | Walking out, home trip, ticks 36,190, 36,199, 36,205 and 36,221: from the front, the side and inside. Taken again with the [door that opens](#the-door-and-the-steps-task-15h-22-december-2026). |
+| ![](captures/final/door-in.png) | Walking in, home trip, ticks 129, 134, 139 and 158: from the front, the side and inside. |
+| ![](captures/final/steps.png) | Down three terraces to the garden, `day` replay, 207.4 to 210 s. |
 | ![](captures/final/watchtower.png) | The watchtower ruin. Unchanged. |
 | ![](captures/final/ruin-wall.png) | The ruin wall the home trip salvages. Unchanged. |
 | ![](captures/final/boulders-spine.png) | Boulders on the stone spine. Unchanged. |
@@ -113,3 +115,18 @@ The new clips change the asset catalog, so the bundle and every hash that includ
 ## Jérôme's final answer
 
 22 December 2026, on the viewer at `4fc8762`, asked whether anything else should change before the merge: "no thats great!"
+
+## The door and the steps (Task 15h, 22 December 2026)
+
+Two things the viewer still drew badly were left: the creature walked through a closed door, and every half-metre step moved it in one frame. Jérôme said yes to changing both. Only the viewer changed. Both are drawn from the positions the server already sends.
+
+**The door** opens for any creature whose way leads through the doorway, or that stands in it, and closes once its body is out of the leaf's way. It swings away from the creature, or toward it where a block or an object leaves less room on the far side. Open, it folds back against the wall. At a right angle it would stand where the creature walks: in the home trip that is 12 cm from the hinge.
+
+**The steps** are a slope. The body rises over the last quarter metre before the block and comes down over the first third of a metre past its edge. On stairs half a metre deep it climbs evenly. The walk also keeps its pace now: before, each step slowed it to about 0.4 m/s and then sped it up to 2.3 m/s.
+
+Looked at frame by frame in Ardia, in the `day` replay and the home trip, from the front, the side and inside:
+
+- The leaf touches no wall and no furniture, and the creature's trunk stays clear of it.
+- In the column next to the hinge, an ear and a paw pass through the leaf's edge for a few frames. They pass through the door frame in the same place, because the creature is wider than half the doorway.
+- At tick 40,513 of the home trip the creature turns in from along the wall. The door starts to open only then, twice as fast, and its hood and elbow are already against it.
+- On the recorded walks the feet sink at most 11 cm into a step on the way up. On the way down they are never below the ground.

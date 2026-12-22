@@ -53,7 +53,9 @@ The door, three windows, the bed, the table and the lantern are placed
 objects, `ent_000032` to `ent_000038` in that order. The bed takes over
 `sleep` and `rest` from the cabin. The lantern gives the same work light
 as a torch, 300‰ within 3 m. The door is walk-through: walking goes
-through the gap in the wall, and the door never blocks it.
+through the gap in the wall, and the door never blocks it. The kernel
+knows no open or closed door. The viewer swings the leaf open for a
+creature that comes through and closes it behind it.
 
 ### Ladders
 
@@ -188,14 +190,11 @@ saves are refused, and there is no migration.
   needs.
 - **The door, bed, table and lantern have no recipe.** The creature can
   move the ones it has. It cannot make more.
-- **Steps snap in height.** In Go, a sideways step onto a ladder cell at
+- **Steps snap in height in Go.** A sideways step onto a ladder cell at
   another height changes the height at once, like a step on the ground.
-  Only climbing changes it gradually. In the viewer, a half-metre step on
-  the ground still moves the body in one frame, as before. Climbing and
-  stepping off a ladder are drawn smoothly. A sideways step onto a ladder
-  was not looked at.
-- **A closed door is drawn across the doorway,** and the creature walks
-  through it.
+  Only climbing changes it gradually. The viewer draws a step on the
+  ground as a slope. How it draws a sideways step onto a ladder was not
+  looked at.
 - **A digging paw strikes low on a ladder.** When the creature digs an eave
   from a ladder, its paw strikes the wall at chest height, while the tile
   is 2 to 2.5 m over its feet. The clip is part of the creature's asset.
