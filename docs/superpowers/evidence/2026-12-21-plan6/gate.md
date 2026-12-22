@@ -222,8 +222,9 @@ node apps/web/src/scene/tools/soak.ts http://127.0.0.1:5173/ --minutes 5      # 
 **Known already:**
 
 - **The rest benchmark fails on `main`** at its default length: "the island
-  moved at rest". It passes up to 30,000 steps and fails from 45,000. The
-  cause was not investigated. The row above uses 10,000 steps.
+  moved at rest". Nothing drifts: the island opens in freezing air, and its
+  pools freeze after 43,200 steps, six hours. The benchmark is fixed on this
+  branch and stays short of that. The row above uses 10,000 steps on both.
 - **Ladder rules read every placed object** on some digs, placements and
   pick-ups. That is cheap with today's few objects and grows with them. At
   the ladder commit RouteSpawnToOak was 5.5% and NavigationSnapshot 2.6%
