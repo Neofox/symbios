@@ -2,7 +2,7 @@ import { CHUNK_SIZE } from "@symbios/contracts";
 import { Box3, BufferAttribute, BufferGeometry, type Camera, Frustum, Group, Matrix4, Mesh, type Material, type OrthographicCamera, type PerspectiveCamera, Sphere, Vector3 } from "three";
 import { BlockRegions, chunkOrigin, quadIndices, type BlockLooks, type BlockMesh, type BlockRegionsOptions, type RegionBatch, type RegionStats } from "../blocks/mesher.ts";
 import type { BlockPublication } from "../blocks/sync.ts";
-import { bubbledMaterial, bubbleUniform, writeBubble, type SightBubble } from "./sight-bubble.ts";
+import { bubbledMaterial, type SightBubble } from "./sight-bubble.ts";
 
 /**
  * Terrain drawn at two colour levels with identical geometry, so switching never pops the
@@ -131,9 +131,6 @@ export class BlockTerrain {
   readonly group = new Group();
   readonly #regions: BlockRegions;
   readonly #material: Material;
-  /** The see-through bubble as the shader reads it. */
-  readonly #bubbleUniform = bubbleUniform();
-  #bubble: SightBubble | undefined;
   readonly #shown = new Map<number, Region>();
   /** A replacement being built aside (region -> its geometry, or null when it has none). */
   #staged: Map<number, Region | null> | undefined;
@@ -148,19 +145,11 @@ export class BlockTerrain {
   constructor(looks: BlockLooks, material: Material, options?: BlockRegionsOptions) {
     this.group.name = "blocks";
     this.#regions = new BlockRegions(looks, options);
-    this.#material = bubbledMaterial(material, this.#bubbleUniform);
+    this.#material = bubbledMaterial(material);
   }
 
-  /** The bubble the terrain is seen through, if any. */
-  get bubble(): SightBubble | undefined {
-    return this.#bubble;
-  }
-
-  /** Opens the bubble in the drawn terrain (sight-bubble.ts), or draws it whole. Shadows keep it all. */
-  setBubble(s: SightBubble | undefined): void {
-    this.#bubble = s;
-    writeBubble(this.#bubbleUniform, s);
-  }
+  /** The bubble the terrain is seen through, if any, for picks: the drawn hole follows the shared uniforms (`writeBubble`). */
+  bubble: SightBubble | undefined;
 
   /** True once a store is published and every pending chunk is meshed, uploaded and drawn. */
   get ready(): boolean {

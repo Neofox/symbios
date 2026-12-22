@@ -64,27 +64,12 @@ export function isCrownDetail(name: string): boolean {
   return /^fruit_(?:full|partial)(?:__lod\d+)?__geo$/.test(name);
 }
 
-/**
- * Screen-door threshold of a fragment, in (0, 1): a 4 × 4 ordered dither anchored in drawing-buffer pixels,
- * so it holds still while the camera does. Guarded, since a cut canopy includes it twice (sight-bubble.ts).
- */
-export const DITHER_GLSL = `#ifndef DITHER_THRESHOLD
-#define DITHER_THRESHOLD
-float ditherThreshold() {
-  ivec2 p = ivec2(gl_FragCoord.xy) & ivec2(3);
-  int lo = ((p.x ^ p.y) & 1) * 2 + (p.y & 1);
-  int hi = (((p.x ^ p.y) >> 1) & 1) * 2 + ((p.y >> 1) & 1);
-  return (float(lo * 4 + hi) + 0.5) / 16.0;
-}
-#endif`;
-
 /** Opaque screen-door coverage. Matching discard positions on every leaf layer leave the creature visible. */
 export function canopyMaterial(base: Material, instanced: boolean): Material {
   const material = base.clone();
   material.customProgramCacheKey = () => base.customProgramCacheKey() + (instanced ? "_canopy_instance" : "_canopy");
   material.onBeforeCompile = (shader, renderer) => {
     base.onBeforeCompile(shader, renderer);
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\n${DITHER_GLSL}`);
     if (instanced) {
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", "#include <common>\nattribute float canopyCoverage;\nvarying float vCanopyCoverage;")
@@ -93,7 +78,13 @@ export function canopyMaterial(base: Material, instanced: boolean): Material {
     }
     const coverage = instanced ? "vCanopyCoverage" : "opacity";
     shader.fragmentShader = shader.fragmentShader.replace("#include <alphatest_fragment>", `#include <alphatest_fragment>
-      if (ditherThreshold() >= ${coverage}) discard;`);
+      if (${coverage} < 1.0) {
+        // 4x4 ordered dither, anchored in drawing-buffer pixels.
+        ivec2 p = ivec2(gl_FragCoord.xy) & ivec2(3);
+        int lo = ((p.x ^ p.y) & 1) * 2 + (p.y & 1);
+        int hi = (((p.x ^ p.y) >> 1) & 1) * 2 + ((p.y >> 1) & 1);
+        if ((float(lo * 4 + hi) + 0.5) / 16.0 >= ${coverage}) discard;
+      }`);
   };
   return material;
 }

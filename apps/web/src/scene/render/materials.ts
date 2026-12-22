@@ -1,4 +1,5 @@
 import { MeshStandardMaterial, type Material, type WebGLProgramParametersWithUniforms } from "three";
+import { BUBBLE_GLSL, bubbleUniforms } from "./sight-bubble.ts";
 
 /**
  * Material factory. Every voxel surface in the scene uses one of these, so a
@@ -8,7 +9,15 @@ import { MeshStandardMaterial, type Material, type WebGLProgramParametersWithUni
  * Voxel material: matte vertex colours with flat shading (GLBs carry no
  * normals), plus two optional vertex effects read from the `_fx` attribute:
  * x = wind sway weight, y = emissive (windows, lanterns) scaled by night.
+ *
+ * What is seen through the bubble round the creature (sight-bubble.ts) is lit a little more, as if by a dim
+ * lamp at the camera, so its faces tell apart in a dark room.
  */
+
+/** That light, in the scene's linear units: a neutral fill by day, moonlight at night. */
+const LIFT_DAY = [0.05, 0.05, 0.05] as const;
+const LIFT_NIGHT = [0.05, 0.055, 0.07] as const;
+const rgb = (c: readonly number[]): string => `vec3(${c.map((v) => v.toFixed(4)).join(", ")})`;
 
 export interface SceneUniforms {
   uTime: { value: number };
@@ -48,6 +57,8 @@ export function voxelMaterial(opts: VoxelMaterialOptions): MeshStandardMaterial 
     shader.uniforms.uTime = sceneUniforms.uTime;
     shader.uniforms.uWind = sceneUniforms.uWind;
     shader.uniforms.uNight = sceneUniforms.uNight;
+    shader.uniforms.uBubble = bubbleUniforms.uBubble;
+    shader.uniforms.uBubbleWorld = bubbleUniforms.uBubbleWorld;
     if (fx)
       shader.vertexShader = shader.vertexShader
         .replace(
@@ -78,6 +89,7 @@ if (_fx.x > 0.0) {
       .replace(
         "#include <common>",
         `#include <common>
+${BUBBLE_GLSL}
 uniform float uNight;
 ${fx ? "varying float vEmissive;" : "const float vEmissive = 0.0;"}`,
       )
@@ -94,9 +106,15 @@ diffuseColor.rgb *= mix(1.0, 0.62 + 0.38 * uNight, vEmissive);`,
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>
 totalEmissiveRadiance += diffuseColor.rgb * vEmissive * (0.12 + 2.6 * uNight);`,
+      )
+      .replace(
+        "#include <lights_fragment_end>",
+        `#include <lights_fragment_end>
+reflectedLight.indirectDiffuse += diffuseColor.rgb * mix(${rgb(LIFT_DAY)}, ${rgb(LIFT_NIGHT)}, uNight)
+  * (0.4 + 0.6 * saturate(dot(geometryNormal, geometryViewDir))) * bubbleLift(-vViewPosition);`,
       );
   };
-  m.customProgramCacheKey = () => `voxel_${key}_v2`;
+  m.customProgramCacheKey = () => `voxel_${key}_v3`;
   cache.set(key, m);
   return m;
 }

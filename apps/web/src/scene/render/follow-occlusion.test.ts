@@ -12,7 +12,7 @@ import { WorldStore } from "../stream/world-store.ts";
 import { AssetLibrary } from "./assets.ts";
 import { EntityRegistry } from "./entities.ts";
 import { FollowSightline, isCanopy, sightlineFocus } from "./follow-occlusion.ts";
-import { bubbleAt, drawnHit, viewFrom } from "./sight-bubble.ts";
+import { bubbleAt, drawnHit, standing, viewFrom } from "./sight-bubble.ts";
 import { voxelMaterial } from "./materials.ts";
 import { buildProps } from "./props.ts";
 import { BlockTerrain } from "./terrain-lod.ts";
@@ -123,7 +123,7 @@ describe("follow sightline", () => {
     const feet = new Vector3(centre.x - w * v.blockMeters, centre.y, centre.z);
     const overhead = cameraAt(ray.ray.origin, feet);
     overhead.updateMatrixWorld();
-    const bubble = bubbleAt(f.ground, feet, viewFrom(overhead));
+    const bubble = bubbleAt(f.ground, standing(feet), viewFrom(overhead));
     const floor = drawnHit(hits, bubble)!;
     expect(floor.point.y).toBeCloseTo(centre.y, 6);
     expect(registry.pick(ray, floor.distance)).toBe(bed.id);

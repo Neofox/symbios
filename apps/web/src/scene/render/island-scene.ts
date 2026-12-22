@@ -16,7 +16,6 @@ import {
   SRGBColorSpace,
   Vector2,
   Vector3,
-  Vector4,
   WebGLRenderer,
 } from "three";
 import { FieldOverlay } from "./field-overlay.ts";
@@ -47,7 +46,7 @@ import { lampStrength, lightStaticProps, setLampStrength } from "./lamplight.ts"
 import { GroundContacts } from "./contact-shadows.ts";
 import { PublicationFeed } from "./publication-gate.ts";
 import { FollowSightline, sightlineFocus } from "./follow-occlusion.ts";
-import { BubbleControl, drawnHit, orbitFeet, viewFrom } from "./sight-bubble.ts";
+import { BubbleControl, drawnHit, orbitFeet, writeBubble, type Subject } from "./sight-bubble.ts";
 import { ShadowRefresh } from "./shadow-refresh.ts";
 import { blockShadowGround, fitSunShadow, type ShadowGround } from "./sun-shadow.ts";
 
@@ -154,8 +153,8 @@ export class IslandScene {
   timeOfDay = 0.42;
   daylight = 0.8;
   /**
-   * The see-through bubble (sight-bubble.ts): while the followed creature, or the orbit target once the camera
-   * is close, is enclosed, what hides it is not drawn in a round hole about it. `toggle` forces or clears it.
+   * The see-through bubble (sight-bubble.ts): while the creature is indoors and the camera near, what hides it
+   * is not drawn in a round hole about it, followed or not. `toggle` forces or clears it.
    */
   readonly bubble = new BubbleControl();
   selected: string | undefined;
@@ -171,7 +170,7 @@ export class IslandScene {
   readonly #creatureRoots: Object3D[] = [];
   readonly #focus = new Vector3();
   readonly #orbitFeet = new Vector3();
-  readonly #bubbleView = new Vector4();
+  readonly #body = new Vector3();
   #casterRevision = -1;
   #contacts: GroundContacts | undefined;
   #propLights: ReturnType<typeof lightStaticProps> = [];
@@ -189,7 +188,9 @@ export class IslandScene {
   constructor(opts: IslandSceneOptions) {
     this.world = opts.manifest ?? parse("WorldManifest", islandManifest);
     this.quality = opts.quality ?? "high";
-    this.renderer = new WebGLRenderer({ canvas: opts.canvas, antialias: true, powerPreference: "high-performance", stencil: false });
+    // An opaque canvas: the alpha of the bubble's edge and of a ghost only chooses samples (sight-bubble.ts).
+    const context = opts.canvas.getContext("webgl2", { alpha: false, antialias: true, powerPreference: "high-performance", stencil: false });
+    this.renderer = new WebGLRenderer({ canvas: opts.canvas, ...(context && { context }) });
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = LinearToneMapping;
     this.renderer.toneMappingExposure = 1.05;
@@ -604,13 +605,14 @@ export class IslandScene {
     const focus = sightlineFocus(this.rig.cur, followed?.position, this.#focus);
     const sightline = this.#sightline.update(cam, focus);
     this.entities.updateOcclusion(sightline, dt);
-    // A creature's root is its feet; an orbit target stands on the ground below it, or on the hill it is in.
     const t = this.rig.cur.target;
     const orbit = this.#orbitFeet.set(t[0], t[1], t[2]);
-    const centre = followed ? followed.position : this.ground ? orbitFeet(this.ground, orbit, orbit) : orbit;
-    const bubble = this.bubble.update(this.ground, focus && centre, centre, viewFrom(cam, this.#bubbleView), dt);
-    this.#terrain?.setBubble(bubble);
-    this.entities.setBubble(bubble);
+    // An orbit target stands on the ground below it, or on the hill it is in.
+    if (this.ground) orbitFeet(this.ground, orbit, orbit);
+    const bubble = this.bubble.update(this.ground, this.#bubbleSubject(orbit), orbit, cam, this.rig.cur.height, dt);
+    writeBubble(bubble, cam);
+    if (this.#terrain) this.#terrain.bubble = bubble;
+    this.entities.setBubble(bubble, dt);
     this.water?.sky.position.copy(cam.position);
     this.#processTerrain();
     this.#terrain?.update(cam, this.renderer.domElement.height);
@@ -644,6 +646,22 @@ export class IslandScene {
     const cpu = performance.now() - t0;
     this.metrics.endFrame(cpu);
     this.#adapt(dt, cpu);
+  }
+
+  /** The creature the bubble opens on: the followed one, else the nearest to the orbit target. Its root is its feet. */
+  #bubbleSubject(orbit: Vector3): Subject | undefined {
+    let id = this.rig.follow?.id;
+    if (id === undefined || !this.entities.creature(id)) {
+      let nearest = Infinity;
+      for (const key of this.interp.visuals.keys()) {
+        const root = this.entities.creature(key) && this.entities.object(key);
+        const d = root ? root.position.distanceToSquared(orbit) : Infinity;
+        if (d < nearest) [nearest, id] = [d, key];
+      }
+    }
+    const feet = id === undefined ? undefined : this.entities.object(id)?.position;
+    const body = id === undefined ? undefined : this.entities.drawnBody(id, this.#body);
+    return feet && body ? { feet, body } : undefined;
   }
 
   /** Points the sun and fits its shadow box to everything the camera sees (sun-shadow.ts). */
