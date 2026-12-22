@@ -56,7 +56,7 @@ v3. Checkpoint 19 and block format 3 are unchanged.
 | Full suite, 177 rows (gate 5) | PENDING-GATE |
 | `make smoke`, `make race`, `make db-test` with Postgres required (gate 6) | Exit 0 at `41e2b8b`. Only the viewer and documents changed since |
 | `make test` on the final commit (gate 6) | Exit 0 at `96fc296`, Postgres cases skipped there. The later code changes, up to `52adf53`, are in the viewer and one benchmark: all 866 web tests and typecheck pass there |
-| Performance against `main` (gate 8) | PENDING-PERF |
+| Performance against `main` (gate 8) | Nothing more than 20% slower. The largest slowdown is the idle tick, +13%, about 1 µs. [Numbers](../superpowers/evidence/2026-12-21-plan6/perf-branch.md) |
 
 **The final whole-branch review is done, and its findings are fixed.** It
 found one test that would have failed in CI, two World Lab checks that
@@ -225,7 +225,10 @@ cutaway.
 - [x] **The look now:** the bed pose and the eleven new clips (section 3). Approved on 22 December: "no thats great!".
 - [x] **The watchtower.** Its plateau cannot be reached on foot, only with
       ladders. It stays: "watchtower is fine as is".
-- [ ] **Performance against `main`:** PENDING-PERF.
+- [ ] **Performance against `main`:** measured, within your 20% limit. The largest
+      slowdown is the idle tick, +13%. One frame-time reading came out at
+      +36% and did not hold up when every frame was recorded
+      ([numbers](../superpowers/evidence/2026-12-21-plan6/perf-branch.md)).
 - [ ] **The rulings** in section 4, above all 1, 3 and 7.
 - [ ] **The gates,** once they have finished: PENDING-GATE.
 - [ ] **ADR 0025.**

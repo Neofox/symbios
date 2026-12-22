@@ -1,0 +1,108 @@
+goos: darwin
+goarch: arm64
+pkg: symbios/internal/world
+cpu: Apple M2 Pro
+BenchmarkIslandIndexBuild-10      	      25	  46006222 ns/op
+BenchmarkRouteSpawnToOak-10       	    3662	    301320 ns/op
+BenchmarkNavigationSnapshot-10    	   74062	     15761 ns/op
+BenchmarkObserveSight/spawn-10    	    2380	    492922 ns/op	   49569 B/op	     296 allocs/op
+BenchmarkObserveSight/quarry-10   	    3258	    367810 ns/op	   48024 B/op	     272 allocs/op
+BenchmarkObserveSight/cliff-10    	    3333	    351951 ns/op	   40915 B/op	     217 allocs/op
+BenchmarkIslandLiquidStep/spill-10         	   18266	     65438 ns/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: symbios/internal/world
+cpu: Apple M2 Pro
+BenchmarkIslandIndexBuild-10      	      25	  48237998 ns/op
+BenchmarkRouteSpawnToOak-10       	    3567	    321323 ns/op
+BenchmarkNavigationSnapshot-10    	   69338	     16311 ns/op
+BenchmarkObserveSight/spawn-10    	    2390	    494702 ns/op	   49569 B/op	     296 allocs/op
+BenchmarkObserveSight/quarry-10   	    3205	    373240 ns/op	   48036 B/op	     272 allocs/op
+BenchmarkObserveSight/cliff-10    	    3248	    366378 ns/op	   40893 B/op	     217 allocs/op
+BenchmarkIslandLiquidStep/spill-10         	   17701	     70260 ns/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: symbios/internal/world
+cpu: Apple M2 Pro
+BenchmarkIslandIndexBuild-10      	      25	  46993873 ns/op
+BenchmarkRouteSpawnToOak-10       	    3648	    308894 ns/op
+BenchmarkNavigationSnapshot-10    	   73930	     15329 ns/op
+BenchmarkObserveSight/spawn-10    	    2397	    492500 ns/op	   49584 B/op	     296 allocs/op
+BenchmarkObserveSight/quarry-10   	    3148	    379528 ns/op	   48014 B/op	     272 allocs/op
+BenchmarkObserveSight/cliff-10    	    3241	    371076 ns/op	   40904 B/op	     217 allocs/op
+BenchmarkIslandLiquidStep/spill-10         	   18392	     65064 ns/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: symbios/internal/world
+cpu: Apple M2 Pro
+BenchmarkIslandIndexBuild-10      	      25	  47178778 ns/op
+BenchmarkRouteSpawnToOak-10       	    3668	    304143 ns/op
+BenchmarkNavigationSnapshot-10    	   75892	     15206 ns/op
+BenchmarkObserveSight/spawn-10    	    2448	    478240 ns/op	   49568 B/op	     296 allocs/op
+BenchmarkObserveSight/quarry-10   	    3217	    371664 ns/op	   48024 B/op	     272 allocs/op
+BenchmarkObserveSight/cliff-10    	    3172	    375762 ns/op	   40893 B/op	     217 allocs/op
+BenchmarkIslandLiquidStep/spill-10         	   18302	     65599 ns/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: symbios/internal/world
+cpu: Apple M2 Pro
+BenchmarkIslandIndexBuild-10      	      25	  46772642 ns/op
+BenchmarkRouteSpawnToOak-10       	    3769	    304731 ns/op
+BenchmarkNavigationSnapshot-10    	   76074	     15413 ns/op
+BenchmarkObserveSight/spawn-10    	    2234	    520358 ns/op	   49571 B/op	     296 allocs/op
+BenchmarkObserveSight/quarry-10   	    3109	    378622 ns/op	   48002 B/op	     272 allocs/op
+BenchmarkObserveSight/cliff-10    	    3295	    361225 ns/op	   40893 B/op	     217 allocs/op
+BenchmarkIslandLiquidStep/spill-10         	   18573	     65164 ns/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: symbios/internal/world
+cpu: Apple M2 Pro
+BenchmarkIslandIndexBuild-10      	      25	  47150667 ns/op
+BenchmarkRouteSpawnToOak-10       	    3757	    303841 ns/op
+BenchmarkNavigationSnapshot-10    	   76366	     15258 ns/op
+BenchmarkObserveSight/spawn-10    	    2360	    495906 ns/op	   49569 B/op	     296 allocs/op
+BenchmarkObserveSight/quarry-10   	    3201	    372255 ns/op	   48001 B/op	     272 allocs/op
+BenchmarkObserveSight/cliff-10    	    3294	    363930 ns/op	   40915 B/op	     217 allocs/op
+BenchmarkIslandLiquidStep/spill-10         	   18650	     64596 ns/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: symbios/internal/world
+cpu: Apple M2 Pro
+BenchmarkIslandLiquidStep/rest-10         	   10000	     14768 ns/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: symbios/internal/world
+cpu: Apple M2 Pro
+BenchmarkIslandLiquidStep/rest-10         	   10000	     15192 ns/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: symbios/internal/world
+cpu: Apple M2 Pro
+BenchmarkIslandLiquidStep/rest-10         	   10000	     14646 ns/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: symbios/internal/world
+cpu: Apple M2 Pro
+BenchmarkIslandLiquidStep/rest-10         	   10000	     14883 ns/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: symbios/internal/world
+cpu: Apple M2 Pro
+BenchmarkIslandLiquidStep/rest-10         	   10000	     14974 ns/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: symbios/internal/world
+cpu: Apple M2 Pro
+BenchmarkIslandLiquidStep/rest-10         	   10000	     14657 ns/op
+PASS

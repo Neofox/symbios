@@ -7,8 +7,7 @@ not loosened.
 
 **Status: not finished.** What is left, and how to run it on another
 computer, is in the [handoff](../../plans/2026-12-22-handoff.md). `PENDING-GATE` marks a result that is still
-running or not started. `PENDING-PERF` marks a measurement that waits for
-an idle machine. Neither is a pass.
+running or not started. It is not a pass.
 
 | # | Gate | State |
 | - | - | - |
@@ -19,7 +18,7 @@ an idle machine. Neither is a pass.
 | 5 | [Re-runs on the new island](#gate-5-re-runs-on-the-new-island) | The five climates, the repeat, scarcity and the workshop trip passed. The full suite was stopped at 21 of 177 rows and starts again on another computer: PENDING-GATE |
 | 6 | [Repository checks](#gate-6-repository-checks) | **Passed** |
 | 7 | [The look](#gate-7-the-look) | **Passed.** Approved on 22 December, and again after the animations and without the cutaway |
-| 8 | [Performance on this machine](#gate-8-performance-on-this-machine) | PENDING-PERF. Reported, not blocking |
+| 8 | [Performance on this machine](#gate-8-performance-on-this-machine) | **Measured.** Nothing is more than 20% slower than `main`; the largest slowdown is the idle tick, +13%. Reported, not blocking |
 
 ## What is being judged
 
@@ -192,32 +191,45 @@ in every region, at 6.4% to 19.5%.
 
 ## Gate 8: performance on this machine
 
-An Apple M1 Max with 32 GiB. The method and raw numbers for `main` are in
-[perf-main.md](perf-main.md). The branch must run the same commands under
-the same conditions. A regression above 20% is flagged for a decision.
+**Measured on 23 December:** nothing runs more than 20% slower than on
+`main`. An Apple M2 Pro with 16 GiB measured `main` (`571a476`) and the
+branch (`9358007`) in alternating rounds.
+[Method, every number and the raw output](perf-branch.md). The first
+computer's `main` numbers ([perf-main.md](perf-main.md)) are not compared
+with these.
 
 ```sh
-go test -run '^$' -bench 'IdleTick|Admission' -count 6 ./internal/runtime
-go test -run '^$' -bench 'IslandIndexBuild|RouteSpawnToOak|NavigationSnapshot|ObserveSight|IslandLiquidStep' -count 6 ./internal/world
-go test -run '^$' -bench 'IslandLiquidStep/rest' -benchtime 10000x -count 6 ./internal/world
-go run ./cmd/worldlab vegetation -case island -seed 20261207 -ticks 864000 -out <new dir>      # three times; median ticks / wall time
-node apps/web/src/scene/tools/soak.ts http://127.0.0.1:5173/ --minutes 5      # with the web dev server just started
+go test -run '^$' -bench 'IdleTick|Admission' ./internal/runtime      # six alternating rounds of each command
+go test -run '^$' -bench 'IslandIndexBuild|RouteSpawnToOak|NavigationSnapshot|ObserveSight|IslandLiquidStep/spill' ./internal/world
+go test -run '^$' -bench 'IslandLiquidStep/rest' -benchtime 10000x ./internal/world
+worldlab vegetation -case island -seed 20261207 -ticks 864000 -out <new dir>      # three times; median
 ```
+
+Frame and GPU times come from `window.symbios.scene.metrics` in the Ardia
+browser, on the soak's page. `soak.ts` itself starts its own Chrome.
 
 | Measure | `main` | Branch | Change |
 | - | -: | -: | -: |
-| Cold load | 440 ms | PENDING-PERF | PENDING-PERF |
-| Island headless, ticks per second | 35,954 | PENDING-PERF | PENDING-PERF |
-| GPU p50, island view (minute 1) | 4.84 ms | PENDING-PERF | PENDING-PERF |
-| GPU p50, map view (minute 5) | 5.10 ms | PENDING-PERF | PENDING-PERF |
-| IslandIndexBuild | 49.58 ms | PENDING-PERF | PENDING-PERF |
-| RouteSpawnToOak | 320,054 ns | PENDING-PERF | PENDING-PERF |
-| NavigationSnapshot | 16,183 ns | PENDING-PERF | PENDING-PERF |
-| ObserveSight, spawn | 510,088 ns | PENDING-PERF | PENDING-PERF |
-| IslandLiquidStep, spill | 70,161 ns | PENDING-PERF | PENDING-PERF |
-| IslandLiquidStep, rest (`-benchtime 10000x`) | 15,708 ns | PENDING-PERF | PENDING-PERF |
-| IdleTick, no checkpoint | 8,901 ns | PENDING-PERF | PENDING-PERF |
-| Admission, new | 77,204 ns | PENDING-PERF | PENDING-PERF |
+| Cold load | 340 ms | 307 ms | −9.7% |
+| Island headless, ticks per second | 39,362 | 38,179 | −3.0% |
+| GPU p50, island view | 4.57 ms | 4.54 ms | −0.7% |
+| GPU p50, map view | 4.14 ms | 4.09 ms | −1.2% |
+| IslandIndexBuild | 47.07 ms | 47.12 ms | +0.1% |
+| RouteSpawnToOak | 304,437 ns | 316,103 ns | +3.8% |
+| NavigationSnapshot | 15,371 ns | 8,503 ns | −44.7% |
+| ObserveSight, spawn | 493,812 ns | 521,210 ns | +5.5% |
+| IslandLiquidStep, spill | 65,301 ns | 68,616 ns | +5.1% |
+| IslandLiquidStep, rest (`-benchtime 10000x`) | 14,826 ns | 14,984 ns | +1.1% |
+| IdleTick, no checkpoint | 8,126 ns | 9,166 ns | +12.8% |
+| Admission, new | 73,620 ns | 74,752 ns | +1.5% |
+
+- **The idle tick is really slower:** the cottage opens with seven placed
+  objects where the cabin was one entity. It costs about 1 µs of a 100 ms
+  tick.
+- **One reading crossed the line and did not hold up.** The median CPU time
+  of a frame in the cottage view came out 36% higher. Recording every frame
+  showed the average is the same: 1.80 ms against 1.85 ms on `main`
+  ([why](perf-branch.md#the-cottages-cpu-time)).
 
 **Known already:**
 
