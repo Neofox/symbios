@@ -38,12 +38,15 @@ export interface Walker extends Vec3 {
 /** Whether a world point is inside a block or another object. */
 export type Solid = (x: number, y: number, z: number) => boolean;
 
-/** Open all the way, 10 degrees off the wall. */
-export const WIDE = (170 * Math.PI) / 180;
+/** Open all the way, 5 degrees off the wall. */
+export const WIDE = (175 * Math.PI) / 180;
 /** With less room than this on both sides the leaf stays shut. */
 const LEAST = (80 * Math.PI) / 180;
-/** The axis stands this far inside the jamb, on the face of the wall. */
-const SET_BACK = 1 / 16;
+/**
+ * The axis stands this far beyond the hinge, on the face of the wall. Folded back, the leaf leaves twice as
+ * much of the wall free beside the doorway: room for the shoulders of a creature in the nearer column.
+ */
+const SET_BACK = 0.17;
 /** From a creature's middle to the farthest of its body, in metres. */
 const BODY = 0.5;
 /** Farther above or below the doorway's floor than this it is on another one. */

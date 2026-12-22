@@ -9,6 +9,8 @@ const TURNS = [0, 1, 2, 3];
 const SIDES = [1, -1] as const;
 /** The two columns of blocks that lead through the doorway. */
 const LANES = [-0.25, 0.25];
+/** Half the width of the creature's trunk. */
+const SHOULDERS = 0.35;
 const DT = 1 / 60;
 const free: Solid = () => false;
 
@@ -77,7 +79,7 @@ describe("leafAt", () => {
         for (let x = -0.4; x > -1.5; x -= 0.05) for (const z of [-0.25, -0.1, 0, 0.1, 0.25]) if (i > 0) expect(toLeaf(turn, x, z), `${turn} at ${x}, ${z}`).toBeGreaterThan(0);
       }
       // Open, both ways through are clear of it.
-      for (const x of LANES) for (let z = -2; z <= 2; z += 0.1) expect(toLeaf(side * WIDE, x, z)).toBeGreaterThan(0.125);
+      for (const x of LANES) for (let z = -2; z <= 2; z += 0.1) expect(toLeaf(side * WIDE, x, z)).toBeGreaterThan(SHOULDERS);
     }
   });
 });
@@ -92,9 +94,9 @@ describe("a creature that comes through", () => {
           // Away from the creature, all the way before its middle is at the wall.
           expect(at((p) => p.z * from < 0.2)).toBeCloseTo(-from * WIDE, 6);
           for (const p of frames) {
-            // Its body is half a metre long. The jamb is an eighth of a metre from the nearer column.
+            // Its body reaches half a metre ahead.
             if (p.turn === 0) expect(Math.abs(p.z)).toBeGreaterThan(0.69);
-            expect(toLeaf(p.turn, p.x, p.z), `${p.x}, ${p.z}: ${p.turn}`).toBeGreaterThan(0.125);
+            expect(toLeaf(p.turn, p.x, p.z), `${p.x}, ${p.z}: ${p.turn}`).toBeGreaterThan(SHOULDERS);
           }
           // It waits until the body is out of its way.
           expect(at((p) => p.z * from < -1.2)).toBeCloseTo(-from * WIDE, 6);
@@ -108,7 +110,7 @@ describe("a creature that comes through", () => {
   it("follows the recorded ways: sideways in the doorway, and in from the front of the wall", () => {
     // The home trip, ticks 36,190 to 36,218 and 40,502 to 40,536, in the cottage door's own frame.
     const out = pass(turned(2), [[-0.25, -3.5], [-0.25, 0], [0.25, 0], [0.25, 3]]);
-    for (const p of out.frames) if (Math.abs(p.z) > 0.25) expect(toLeaf(p.turn, p.x, p.z)).toBeGreaterThan(0.125);
+    for (const p of out.frames) if (Math.abs(p.z) > 0.25) expect(toLeaf(p.turn, p.x, p.z)).toBeGreaterThan(SHOULDERS);
     expect(out.at((p) => p.z > 0.3)).toBeCloseTo(WIDE, 6);
     expect(out.stand(2)).toBe(0);
     const into = pass(turned(2), [[-1.25, 1], [-1.25, 0.5], [-0.25, 0.5], [-0.25, -2]]);
@@ -149,7 +151,7 @@ describe("a creature that stops", () => {
       const first = pass(turned(0), [[0.25, from * 3], [0.25, 0]]);
       expect(first.stand(20)).toBeCloseTo(-from * WIDE, 6);
       const back = pass(turned(0), [[0.25, 0], [0.25, from * 3]], { door: first.door });
-      for (const p of back.frames) expect(toLeaf(p.turn, p.x, p.z)).toBeGreaterThan(0.125);
+      for (const p of back.frames) expect(toLeaf(p.turn, p.x, p.z)).toBeGreaterThan(SHOULDERS);
       expect(back.stand(1)).toBe(0);
     }
   });
@@ -211,7 +213,7 @@ describe("room for the leaf", () => {
           // It comes to a stop in the doorway: the wall is in its way too.
           const { frames } = pass(d, [[x, from * 4], [x, 0]], { solid });
           expect(frames.at(-1)!.turn).toBeCloseTo(from * WIDE, 6);
-          for (const p of frames) expect(toLeaf(p.turn, p.x, p.z), `${p.x}, ${p.z}: ${p.turn}`).toBeGreaterThan(0.125);
+          for (const p of frames) expect(toLeaf(p.turn, p.x, p.z), `${p.x}, ${p.z}: ${p.turn}`).toBeGreaterThan(SHOULDERS);
         }
       }
     }
