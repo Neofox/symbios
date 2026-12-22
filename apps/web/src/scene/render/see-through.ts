@@ -1,5 +1,7 @@
 import { type Material, Mesh, type Object3D, Raycaster, Vector3 } from "three";
+import { voxelMaterial } from "./materials.ts";
 import { bubbledMaterial, coverByAlpha, inBubble, type Point, type SightBubble } from "./sight-bubble.ts";
+import { keepCompiled } from "./terrain-lod.ts";
 
 /**
  * What the see-through bubble (sight-bubble.ts) does to a placed object. It is never drawn partly cut:
@@ -29,6 +31,14 @@ function cutCopy(m: Material): Material {
   let copy = cutCopies.get(m);
   if (copy === undefined) cutCopies.set(m, (copy = bubbledMaterial(m)));
   return copy;
+}
+
+/**
+ * Stands for a cut door or window before a bubble first opens (`keepCompiled`): the program with effects (panes
+ * that glow at night). Without them it is the cut terrain's program.
+ */
+export function keepCutCompiled(): Mesh {
+  return keepCompiled(cutCopy(voxelMaterial({ fx: true })), true);
 }
 
 /** A copy of `m` that covers its `opacity` of every pixel: an even veil, still opaque to the sorter. */

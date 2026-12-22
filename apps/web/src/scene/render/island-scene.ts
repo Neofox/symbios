@@ -47,6 +47,7 @@ import { GroundContacts } from "./contact-shadows.ts";
 import { PublicationFeed } from "./publication-gate.ts";
 import { FollowSightline, sightlineFocus } from "./follow-occlusion.ts";
 import { BubbleControl, drawnHit, orbitFeet, writeBubble, type Subject } from "./sight-bubble.ts";
+import { keepCutCompiled } from "./see-through.ts";
 import { ShadowRefresh } from "./shadow-refresh.ts";
 import { blockShadowGround, fitSunShadow, type ShadowGround } from "./sun-shadow.ts";
 
@@ -157,6 +158,10 @@ export class IslandScene {
    * is not drawn in a round hole about it, followed or not. `toggle` forces or clears it.
    */
   readonly bubble = new BubbleControl();
+  /** Stands for the materials that only an open or a shut bubble draws with (`keepCompiled`). */
+  readonly #waiting = new Group();
+  /** How many shader programs there were after the last draw. */
+  #programs: number | undefined;
   selected: string | undefined;
   readonly quality: Quality;
   #dpr: number;
@@ -254,7 +259,8 @@ export class IslandScene {
     lap("manifest");
     // Block regions, meshed from the verified store as it arrives, two colour levels each.
     this.#terrain = new BlockTerrain(compileLooks(world.blocks.materials), voxelMaterial({ fx: false }));
-    this.static.add(this.#terrain.group, this.#terrain.programs);
+    this.#waiting.add(this.#terrain.programs, keepCutCompiled());
+    this.static.add(this.#terrain.group, this.#waiting);
     this.water = createWater();
     this.scene.add(this.water.sky, this.water.group);
     this.falls = createFalls();
@@ -643,6 +649,12 @@ export class IslandScene {
     this.renderer.shadowMap.needsUpdate = refresh;
     const r0 = performance.now();
     this.renderer.render(this.scene, cam);
+    // That draw compiled something, as when the lamps come on: the materials that wait for the bubble follow, in
+    // the background where the GPU allows (KHR_parallel_shader_compile), so its opening compiles nothing.
+    if (this.renderer.info.programs?.length !== this.#programs) {
+      this.renderer.compile(this.#waiting, cam, this.scene);
+      this.#programs = this.renderer.info.programs?.length;
+    }
     // A slow draw (shader compiles, first uploads) shows in the load profile.
     if (performance.now() - r0 > SLOW_RENDER_MILLIS) measure("render", r0);
     const cpu = performance.now() - t0;

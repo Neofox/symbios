@@ -113,20 +113,22 @@ function blockGeometry(m: BlockMesh): BufferGeometry {
 }
 
 /**
- * An invisible triangle without area that draws with `material` in every frame, in the view and in the shadow
- * pass. three.js compiles a program at its first draw, and again when the number of lights changes: so both the
- * plain and the cutting material are ready whenever the bubble opens or closes.
+ * A triangle without area that stands for `material` while it waits for the bubble to open or close; `fx` for a
+ * voxel material that reads the `_fx` attribute. three.js compiles a program at its first draw, and again when
+ * the number of lights changes. The scene compiles this one ahead for the view, in the background, and the
+ * shadow pass draws it at every refresh, so nothing compiles when the bubble opens.
  */
-function keepCompiled(material: Material): Mesh {
+export function keepCompiled(material: Material, fx = false): Mesh {
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(new Float32Array(3), 3));
   g.setAttribute("color", new BufferAttribute(new Float32Array(3), 3));
+  if (fx) g.setAttribute("_fx", new BufferAttribute(new Float32Array(2), 2));
   g.setIndex([0, 0, 0]);
   const m = new Mesh(g, material);
   m.name = `keep_${material.name}`;
   m.frustumCulled = false;
   m.castShadow = m.receiveShadow = true;
-  m.layers.enable(SHADOW_LAYER);
+  m.layers.set(SHADOW_LAYER);
   return m;
 }
 
@@ -148,7 +150,7 @@ const now = (): number => (typeof performance === "undefined" ? Date.now() : per
  */
 export class BlockTerrain {
   readonly group = new Group();
-  /** What keeps the terrain's programs compiled (`keepCompiled`): it goes in the scene beside `group`. */
+  /** Stands for the terrain's two materials, whichever one it draws with (`keepCompiled`). The scene holds it. */
   readonly programs = new Group();
   readonly #regions: BlockRegions;
   readonly #plain: Material;

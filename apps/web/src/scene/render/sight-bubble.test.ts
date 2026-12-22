@@ -789,7 +789,7 @@ describe("sight bubble", () => {
     terrain.dispose();
   });
 
-  it("keeps both of the terrain's programs compiled, whichever one it draws with", () => {
+  it("holds both of the terrain's materials ready to compile, whichever one it draws with", () => {
     const base = voxelMaterial({ fx: false });
     const terrain = drawnTerrain();
     const keepers = terrain.programs.children as Mesh[];
@@ -797,9 +797,9 @@ describe("sight bubble", () => {
     terrain.bubble = bubbleAt(f.ground, standing(local(3, 1, 4)), viewFrom(follow(local(3, 1, 4), 0.45)));
     expect(keepers.map((m) => m.material)).toEqual([base, region.material]);
     for (const m of keepers) {
-      // Drawn in every frame and every shadow refresh, as the regions are, with the same vertex layout: the same programs.
+      // Drawn at every shadow refresh and never in the view, with the regions' vertex layout: the same programs.
       expect([m.visible, m.frustumCulled, m.castShadow, m.receiveShadow]).toEqual([true, false, true, true]);
-      expect([m.layers.isEnabled(0), m.layers.isEnabled(SHADOW_LAYER)]).toEqual([true, true]);
+      expect([m.layers.isEnabled(0), m.layers.isEnabled(SHADOW_LAYER)]).toEqual([false, true]);
       expect(Object.entries(m.geometry.attributes).map(([name, a]) => [name, a.itemSize])).toEqual(Object.entries(region.geometry.attributes).map(([name, a]) => [name, a.itemSize]));
       // It covers nothing.
       expect([...m.geometry.index!.array]).toEqual([0, 0, 0]);
