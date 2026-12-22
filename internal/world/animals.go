@@ -33,6 +33,7 @@ type animalMind struct {
 	Home  c.Vec3     `json:"home"`  // where it opened
 	Goal  c.Vec3     `json:"goal"`  // where its walk or flight ends
 	Until c.Tick     `json:"until"` // when it next chooses what to do
+	Lost  c.Tick     `json:"lost"`  // when it looks for ground again, after finding none
 	RNG   *Rand      `json:"rng"`
 }
 
@@ -103,7 +104,7 @@ func (s *State) restoreAnimals(saved []animalMind) error {
 		if s.entities[id].Kind != c.EntityKindAnimal {
 			continue
 		}
-		if i >= len(saved) || saved[i].ID != id || saved[i].RNG == nil || saved[i].Until < 0 {
+		if i >= len(saved) || saved[i].ID != id || saved[i].RNG == nil || saved[i].Until < 0 || saved[i].Lost < 0 {
 			return fmt.Errorf("world: checkpoint requires the state of animal %s", id)
 		}
 		i++
@@ -123,7 +124,7 @@ func (AnimalSystem) Cadence(*State) int { return 1 }
 func (AnimalSystem) Dirty(*State) []int { return nil }
 func (AnimalSystem) Spec() SystemSpec {
 	return SystemSpec{Version: 1, After: []string{"liquids", "vegetation", "resources", "workshop"},
-		Reads:  []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetVegetation},
+		Reads:  []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation},
 		Writes: []Facet{FacetEntities}}
 }
 
@@ -196,8 +197,9 @@ func (h *herd) live(m *animalMind) {
 	}
 }
 
-// supported is the part of Navigation.Standable an animal checks on every
-// tick. The rest, the boxes of objects, cannot change under it.
+// supported is what an animal checks of its ground on every tick: that it can
+// stand there, and dry. The rest of Navigation.Standable, the boxes of
+// objects, cannot change under it.
 func (h *herd) supported(e *c.Entity) bool {
 	p, ok := cellAt(h.s.volume, e.Transform.Position)
 	if !ok {
@@ -205,7 +207,7 @@ func (h *herd) supported(e *c.Entity) bool {
 	}
 	i := h.s.volume.ChunkOf(p.X, p.Y, p.Z)
 	page := h.s.index[i]
-	return page != nil && page.feet.has(localCell(p)) && !h.s.plantMask().feet[i].has(localCell(p))
+	return page != nil && page.feet.has(localCell(p)) && !h.s.plantMask().feet[i].has(localCell(p)) && h.s.volume.At(p.X, p.Y, p.Z) == 0
 }
 
 // nearest is the closest creature and its distance.
@@ -297,7 +299,7 @@ var animalHeadings = func() (out [16]c.Vec3) {
 }()
 
 // flee runs from creature near along the clearest way that leads away from
-// it. A cornered animal stops and watches.
+// it, or past it when none does. A cornered animal stops and watches.
 func (h *herd) flee(m *animalMind, e *c.Entity, sp c.AnimalSpecies, near *c.Entity) {
 	n := h.nav()
 	if n == nil {
@@ -312,7 +314,7 @@ func (h *herd) flee(m *animalMind, e *c.Entity, sp c.AnimalSpecies, near *c.Enti
 		ways[0], ways[1] = ways[1], ways[0]
 	}
 	reach := min(animalLegMeters, max(1, sp.FleeMeters))
-	for _, way := range ways[:9] {
+	for _, way := range ways {
 		for _, length := range [2]float64{reach, reach / 2} {
 			to := c.Vec3{X: at.X + float64(way.X*length), Z: at.Z + float64(way.Z*length)}
 			if math.Hypot(to.X-m.Home.X, to.Z-m.Home.Z) < 3*sp.HomeRadiusMeters && h.leg(m, e, to, false) {
@@ -363,7 +365,7 @@ func (h *herd) leg(m *animalMind, e *c.Entity, to c.Vec3, roomy bool) bool {
 		if other.ID == m.ID {
 			continue
 		}
-		if dist2(goal, h.s.entities[other.ID].Transform.Position) < animalSpaceMeters*animalSpaceMeters || dist2(goal, other.Goal) < animalSpaceMeters*animalSpaceMeters {
+		if apart2(goal, h.s.entities[other.ID].Transform.Position) < animalSpaceMeters*animalSpaceMeters || apart2(goal, other.Goal) < animalSpaceMeters*animalSpaceMeters {
 			return false
 		}
 	}
@@ -396,17 +398,22 @@ func (h *herd) into(a Cell, x, z int) (Cell, bool) {
 func (h *herd) fair(p Cell) bool {
 	v := h.s.volume
 	top, ok := h.s.rainSurface(p.X, p.Z)
+	// Ice is a fluid's material too, so nothing walks onto a frozen pond.
 	return ok && top.Y == p.Y-1 && v.At(p.X, p.Y, p.Z) == 0 && !h.nav().Ladder(p) &&
-		!h.s.iceCell(top) && v.Category(v.At(top.X, top.Y, top.Z)) != c.BlockCategoryFluid
+		v.Category(v.At(top.X, top.Y, top.Z)) != c.BlockCategoryFluid
 }
+
+// apart2 is the square of the distance between two animals on the map. On a
+// slope they need as much room as on the flat.
+func apart2(a, b c.Vec3) float64 { return float64((a.X-b.X)*(a.X-b.X)) + float64((a.Z-b.Z)*(a.Z-b.Z)) }
 
 // crowded reports whether a step from at to next brings animal id too close
 // to another one. Two that are too close already may part.
 func (h *herd) crowded(id c.EntityID, at, next c.Vec3) bool {
 	return slices.ContainsFunc(h.s.animals, func(m animalMind) bool {
 		other := h.s.entities[m.ID].Transform.Position
-		d := dist2(next, other)
-		return m.ID != id && d < animalSpaceMeters*animalSpaceMeters && d < dist2(at, other)
+		d := apart2(next, other)
+		return m.ID != id && d < animalSpaceMeters*animalSpaceMeters && d < apart2(at, other)
 	})
 }
 
@@ -457,8 +464,11 @@ func (h *herd) taken(id c.EntityID, p Cell) bool {
 // overgrown on the nearest place to stand under the open sky. Without one it
 // waits a second and looks again.
 func (h *herd) settle(m *animalMind, e *c.Entity) {
+	if h.s.Tick < m.Lost {
+		return
+	}
 	n := h.nav()
-	if n == nil || h.s.Tick < m.Until && e.Animal.Mode == c.AnimalModeWatch && m.Goal == e.Transform.Position {
+	if n == nil {
 		return
 	}
 	at := cellFrom(h.s.volume.Spec(), e.Transform.Position)
@@ -478,8 +488,10 @@ func (h *herd) settle(m *animalMind, e *c.Entity) {
 			}
 		}
 	}
-	if nearest < math.MaxInt {
-		e.Transform.Position = n.Centre(best)
+	if nearest == math.MaxInt {
+		m.Lost = h.s.Tick + 10
+		return
 	}
+	e.Transform.Position = n.Centre(best)
 	h.stay(m, e, c.AnimalModeWatch, 10)
 }

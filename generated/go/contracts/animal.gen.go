@@ -39,14 +39,16 @@ func (AnimalBody) SchemaName() string { return "AnimalBody" }
 
 // AnimalSpecies: How one species lives. It is awake while the sun stands
 // between the two elevations, sleeps below them and rests above. It watches a
-// creature within watchMeters and flees one within fleeMeters, half of either
-// when asleep.
+// creature that walks within watchMeters and flees any creature within
+// fleeMeters, half of either when asleep. While a creature is within
+// watchMeters it starts no walk.
 type AnimalSpecies struct {
 	Slug                Slug    `json:"slug"`
 	AssetID             Slug    `json:"assetId"`
 	WalkMetersPerSecond float64 `json:"walkMetersPerSecond"`
 	FleeMetersPerSecond float64 `json:"fleeMetersPerSecond"`
-	// HomeRadiusMeters: It walks to places at most this far from where it opened.
+	// HomeRadiusMeters: It walks to places at most this far from where it opened,
+	// and flees at most three times as far.
 	HomeRadiusMeters float64 `json:"homeRadiusMeters"`
 	WatchMeters      float64 `json:"watchMeters"`
 	// FleeMeters: At most watchMeters.

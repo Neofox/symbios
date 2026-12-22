@@ -171,7 +171,7 @@ func (s *State) sowingLot(seed c.Slug, support c.BlockPos) (seedCohort, bool) {
 	}
 	sprout := sp.stages[c.GrowthStageSprout]
 	box := s.plantBox(&plantRecord{Support: support, AssetID: sprout.Assets[0]}, sprout)
-	if s.checkObstacles(box, "", false) != "" || !s.fitsSeedStock(sp) {
+	if s.checkObstacles(box, "", false, true) != "" || !s.fitsSeedStock(sp) {
 		return seedCohort{}, false
 	}
 	lot := seedCohort{SeedLot: c.SeedLot{Species: sp.Slug, Support: support, Count: 1}, Released: s.Tick}

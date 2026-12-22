@@ -1,6 +1,7 @@
 package world
 
 import (
+	"maps"
 	"math"
 	"os"
 	"slices"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	c "symbios/generated/go/contracts"
+	bt "symbios/internal/blocks/blockstest"
 )
 
 // animalSystems is the part of the schedule an animal depends on.
@@ -45,7 +47,23 @@ func at(s *State, hour float64) {
 // open ground, moves no faster than its species, keeps near its home, shares
 // its block with no other animal, and does each thing it can do.
 func TestAnimalsKeepToGoodGround(t *testing.T) {
-	s := islandState(t)
+	for life := range uint64(4) {
+		t.Run(strconv.FormatUint(life, 10), func(t *testing.T) {
+			t.Parallel()
+			s := islandState(t)
+			// The installed streams, then three other lives.
+			for i := range s.animals {
+				if life > 0 {
+					s.animals[i].RNG = NewRand(life<<32 + uint64(i))
+				}
+			}
+			keepToGoodGround(t, s)
+		})
+	}
+}
+
+func keepToGoodGround(t *testing.T, s *State) {
+	t.Helper()
 	step := animalKernel(t, s)
 	creature := s.Entity("ent_000001").Transform.Position
 	was := map[c.EntityID]c.Vec3{}
@@ -69,7 +87,7 @@ func TestAnimalsKeepToGoodGround(t *testing.T) {
 			}
 			taken[cell] = e.ID
 			for _, other := range s.animals {
-				if q := s.entities[other.ID].Transform.Position; e.Animal.Mode == c.AnimalModeWalk && other.ID != e.ID && dist2(p, q) < 1.1*1.1 && dist2(p, q) < dist2(was[e.ID], was[other.ID])-1e-9 {
+				if q := s.entities[other.ID].Transform.Position; e.Animal.Mode == c.AnimalModeWalk && other.ID != e.ID && apart2(p, q) < 1.1*1.1 && apart2(p, q) < apart2(was[e.ID], was[other.ID])-1e-9 {
 					t.Fatalf("tick %d: %s walks into %s", s.Tick, e.ID, other.ID)
 				}
 			}
@@ -264,6 +282,10 @@ func TestSheepWatchesAWalker(t *testing.T) {
 	sheep := animalsOf(s, "animal.sheep")[0]
 	step := animalKernel(t, s)
 	creature := approach(s, sheep, 3)
+	step()
+	if sheep.Animal.Mode == c.AnimalModeWatch {
+		t.Fatal("a sheep watches a creature that stands")
+	}
 	creature.Activity = &c.Activity{CommandID: "cmd_walk0001", Kind: c.ActionKindMoveTo, Phase: c.ActionPhaseApproach}
 	step()
 	if sheep.Animal.Mode != c.AnimalModeWatch || math.Abs(sheep.Transform.Yaw) > 1e-9 {
@@ -291,8 +313,14 @@ func TestShearing(t *testing.T) {
 		s.SubmitAction(cmd, &StepOutput{})
 		for i := range 80 {
 			step()
+			if i == 0 && len(s.actions) == 1 {
+				approach(s, sheep, 0.6) // near enough to be fled from
+			}
 			if i == 20 && len(s.actions) == 1 {
 				requireRestores(t, s, "halfway through a cut")
+			}
+			if i == 35 {
+				approach(s, sheep, 1.5)
 			}
 			if sheep.Animal.Mode == c.AnimalModeWalk || sheep.Animal.Mode == c.AnimalModeFlee {
 				t.Fatal("the sheep walked off")
@@ -328,13 +356,62 @@ func TestShearing(t *testing.T) {
 	}
 }
 
-// TestAnimalLosesItsGround: a dug, walled or flooded sheep finds the nearest
-// place to stand, and nothing can be built into one.
+// TestAnimalLosesItsGround: a dug, walled, flooded or overgrown sheep finds
+// the nearest place to stand at once, whatever it was doing, and nothing can
+// be built into one.
 func TestAnimalLosesItsGround(t *testing.T) {
+	for name, lose := range map[string]func(*State, Cell){
+		"flooded": func(s *State, p Cell) { s.volume.Set(p.X, p.Y, p.Z, bt.Water) },
+		"walled":  func(s *State, p Cell) { writeCell(s, Cell{p.X, p.Y + 1, p.Z}, bt.Stone) },
+		"overgrown": func(s *State, p Cell) {
+			s.plants.mask = nil
+			mask := *s.plantMask()
+			mask.feet = maps.Clone(mask.feet)
+			page := new(cellBits)
+			page.mark(localCell(p))
+			mask.feet[s.volume.ChunkOf(p.X, p.Y, p.Z)] = page
+			s.plants.mask = &mask
+		},
+		"dug below a roof": func(s *State, p Cell) {
+			writeCell(s, Cell{p.X, p.Y - 1, p.Z}, bt.Air)
+			writeCell(s, Cell{p.X, p.Y + 6, p.Z}, bt.Stone)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := islandState(t)
+			step := animalKernel(t, s)
+			sheep := animalsOf(s, "animal.sheep")
+			// Watching, as after a creature passed. Another sheep stands beside it.
+			i, _ := s.animalIndex(sheep[0].ID)
+			sheep[0].Animal.Mode, s.animals[i].Until = c.AnimalModeWatch, s.Tick+100
+			feet, _ := cellAt(s.volume, sheep[0].Transform.Position)
+			sheep[1].Transform.Position = blockNav(t, s).Centre(Cell{feet.X - 1, feet.Y, feet.Z})
+			lose(s, feet)
+			step()
+			h := herd{s: s}
+			now, _ := cellAt(s.volume, sheep[0].Transform.Position)
+			if now == feet || !h.nav().Standable(now) || !h.fair(now) || h.taken(sheep[0].ID, now) || absInt(now.X-feet.X)+absInt(now.Z-feet.Z) > 2 {
+				t.Errorf("went from %v to %v", feet, now)
+			}
+		})
+	}
 	s := islandState(t)
 	step := animalKernel(t, s)
 	sheep := animalsOf(s, "animal.sheep")[0]
 	feet, _ := cellAt(s.volume, sheep.Transform.Position)
+	support := c.BlockPos{X: int64(feet.X), Y: int64(feet.Y - 1), Z: int64(feet.Z)}
+	if s.wouldUnsupport(support) {
+		t.Error("a sheep keeps the block under it from being dug")
+	}
+	if _, ok := s.sowingLot("seed.berry", support); !ok {
+		t.Error("a sheep keeps a bed from being sown")
+	}
+	if s.checkObstacles(blockBox{min: feet, max: feet}, "", false, false) == "" {
+		t.Error("a workbench can be put into a sheep")
+	}
+	if !s.reserveGrowth([]growthIntent{{owner: "scn_000005", box: blockBox{min: feet, max: feet}}})[0].allowed {
+		t.Error("a sheep keeps a plant from growing")
+	}
 	if !s.placementBlocked(c.BlockPos{X: int64(feet.X), Y: int64(feet.Y), Z: int64(feet.Z)}) {
 		t.Error("a block can be built into a sheep")
 	}
@@ -345,6 +422,94 @@ func TestAnimalLosesItsGround(t *testing.T) {
 	now, _ := cellAt(s.volume, sheep.Transform.Position)
 	if now == feet || !blockNav(t, s).Standable(now) || absInt(now.X-feet.X)+absInt(now.Z-feet.Z) > 1 {
 		t.Errorf("a sheep over a hole went from %v to %v", feet, now)
+	}
+}
+
+// TestFairGround: each thing an animal keeps off, alone.
+func TestFairGround(t *testing.T) {
+	for name, spoil := range map[string]func(*State, Cell){
+		"":         func(*State, Cell) {},
+		"a roof":   func(s *State, p Cell) { writeCell(s, Cell{p.X, p.Y + 6, p.Z}, bt.Stone) },
+		"a puddle": func(s *State, p Cell) { s.volume.Set(p.X, p.Y, p.Z, bt.Water) },
+		"a pond":   func(s *State, p Cell) { s.volume.Set(p.X, p.Y-1, p.Z, bt.Water) },
+		"a ladder": func(s *State, p Cell) {
+			for y := p.Y; y < p.Y+5; y++ {
+				writeCell(s, Cell{p.X, y, p.Z - 1}, bt.Stone)
+			}
+			putWorkshopObject(t, s, s.NewEntityID(), ladderItem, p, 0)
+		},
+	} {
+		s := islandState(t)
+		feet, _ := cellAt(s.volume, animalsOf(s, "animal.sheep")[0].Transform.Position)
+		p := Cell{feet.X - 2, feet.Y, feet.Z}
+		spoil(s, p)
+		if h := (herd{s: s}); h.fair(p) != (name == "") {
+			t.Errorf("ground with %q: fair %t", name, h.fair(p))
+		} else if _, ok := h.into(Cell{p.X + 1, p.Y, p.Z}, p.X, p.Z); ok != (name == "") {
+			t.Errorf("ground with %q: walked onto %t", name, ok)
+		}
+	}
+}
+
+// TestAnimalStopsAtAnother: not even one that flees runs through another.
+func TestAnimalStopsAtAnother(t *testing.T) {
+	s := islandState(t)
+	sheep := animalsOf(s, "animal.sheep")
+	feet, _ := cellAt(s.volume, sheep[0].Transform.Position)
+	n := blockNav(t, s)
+	sheep[1].Transform.Position = n.Centre(Cell{feet.X - 2, feet.Y, feet.Z})
+	i, _ := s.animalIndex(sheep[0].ID)
+	sheep[0].Animal.Mode, s.animals[i].Goal = c.AnimalModeFlee, n.Centre(Cell{feet.X - 6, feet.Y, feet.Z})
+	h := herd{s: s}
+	for range 60 {
+		over := h.walk(&s.animals[i], sheep[0], s.bundle.animals["animal.sheep"])
+		if at, _ := cellAt(s.volume, sheep[0].Transform.Position); at.X <= feet.X-2 {
+			t.Fatalf("ran into another sheep at %v", at)
+		} else if over {
+			return
+		}
+	}
+	t.Fatal("still running")
+}
+
+// TestRabbitsKeepTheirDistance: chased for ten minutes, none goes farther than
+// three times its range from home, none is cornered in the open, and none
+// strolls to a creature that stands still.
+func TestRabbitsKeepTheirDistance(t *testing.T) {
+	for i := range 6 {
+		s := islandState(t)
+		step := animalKernel(t, s)
+		rabbit := animalsOf(s, "animal.rabbit")[i]
+		at, _ := s.animalIndex(rabbit.ID)
+		creature := approach(s, rabbit, 5)
+		held := 0
+		for range 6000 {
+			step()
+			p, q := &creature.Transform.Position, rabbit.Transform.Position
+			away := math.Sqrt(dist2(*p, q))
+			if away > 1 { // it walks at 1.4 m/s, over anything
+				p.X, p.Y, p.Z = p.X+(q.X-p.X)/away*0.14, q.Y, p.Z+(q.Z-p.Z)/away*0.14
+			}
+			if home := s.animals[at].Home; math.Hypot(q.X-home.X, q.Z-home.Z) > 24.8 {
+				t.Fatalf("%s fled %.1f m from home", rabbit.ID, math.Hypot(q.X-home.X, q.Z-home.Z))
+			}
+			if held++; rabbit.Animal.Mode == c.AnimalModeFlee || away > 6 {
+				held = 0
+			}
+			if held > 10 {
+				t.Fatalf("%s stands still with the creature %.1f m away", rabbit.ID, away)
+			}
+		}
+	}
+	s := islandState(t)
+	step := animalKernel(t, s)
+	rabbit := animalsOf(s, "animal.rabbit")[0]
+	creature := approach(s, rabbit, 9.5)
+	for range 36000 {
+		step()
+		if i, _ := s.animalIndex(rabbit.ID); rabbit.Animal.Mode == c.AnimalModeWalk && dist2(s.animals[i].Goal, creature.Transform.Position) < 7*7 {
+			t.Fatal("a rabbit strolls to the creature")
+		}
 	}
 }
 

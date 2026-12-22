@@ -133,14 +133,16 @@ func (s *State) placementSpace(p c.PlaceParams, box blockBox, existing c.EntityI
 			return c.ActionReasonCodeNoSupport
 		}
 	}
-	return s.checkObstacles(box, existing, existing != "" || !box.blocking)
+	shares := existing != "" || !box.blocking
+	return s.checkObstacles(box, existing, shares, shares)
 }
 
 // checkObstacles refuses a box that a solid, a standing plant, blocking
 // scenery or another entity holds. sharesBodies lets a creature's body
 // overlap the box: a restored object's, or a new non-blocking object's. A new
-// stem and a new blocking object must clear every creature.
-func (s *State) checkObstacles(box blockBox, existing c.EntityID, sharesBodies bool) c.ActionReasonCode {
+// stem and a new blocking object must clear every creature. sharesAnimals does
+// the same for animals, which make room for a stem.
+func (s *State) checkObstacles(box blockBox, existing c.EntityID, sharesBodies, sharesAnimals bool) c.ActionReasonCode {
 	// A new stem and a construction exclude the same solids, standing
 	// plants and blocking scenery. Compare dynamic boxes once per entity.
 	if !s.growthClear(growthIntent{box: box}, nil) {
@@ -148,7 +150,7 @@ func (s *State) checkObstacles(box blockBox, existing c.EntityID, sharesBodies b
 	}
 	for _, id := range s.order {
 		e := s.entities[id]
-		if id == existing || e.Kind == c.EntityKindFlora {
+		if id == existing || e.Kind == c.EntityKindFlora || e.Kind == c.EntityKindAnimal && sharesAnimals {
 			continue
 		}
 		other, creature, err := s.obstacleBox(e)
@@ -164,7 +166,7 @@ func (s *State) obstacleBox(e *c.Entity) (blockBox, bool, error) {
 		return body, true, nil
 	}
 	box, err := s.bundle.entityBox(*e)
-	return box, e.Kind == c.EntityKindAnimal, err
+	return box, false, err
 }
 
 // Only a walking creature may share space with existing nonblocking decor.

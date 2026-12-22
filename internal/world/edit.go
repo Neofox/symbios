@@ -93,10 +93,11 @@ func (s *State) neighbourIs(c Cell, categories ...contracts.BlockCategory) bool 
 
 // wouldUnsupport reports whether the cell above p is a creature's feet cell,
 // inside another entity's box, or inside the box of uncleared scenery that
-// stands on the ground, or whether p is the block a ladder is mounted on.
+// stands on the ground, or whether p is the block a ladder is mounted on. An
+// animal finds other ground.
 func (s *State) wouldUnsupport(p contracts.BlockPos) bool {
 	above := Cell{int(p.X), int(p.Y) + 1, int(p.Z)}
-	return s.volume.Inside(above.X, above.Y, above.Z) && s.occupied(above, 0, func(k *contracts.SceneryKind) bool {
+	return s.volume.Inside(above.X, above.Y, above.Z) && s.occupied(above, 0, false, func(k *contracts.SceneryKind) bool {
 		return k.Support == contracts.ScenerySupportGround
 	}) || s.mountsLadder(cellOf(p))
 }
@@ -106,7 +107,7 @@ func (s *State) wouldUnsupport(p contracts.BlockPos) bool {
 // layers on a ladder also crosses), inside another entity's box, or inside
 // the box of uncleared scenery that blocks building.
 func (s *State) placementBlocked(p contracts.BlockPos) bool {
-	return s.occupied(cellOf(p), 3, func(k *contracts.SceneryKind) bool { return k.BlocksBuilding })
+	return s.occupied(cellOf(p), 3, true, func(k *contracts.SceneryKind) bool { return k.BlocksBuilding })
 }
 
 // occupied reports whether cell c, inside the volume, holds a creature's
@@ -115,8 +116,9 @@ func (s *State) placementBlocked(p contracts.BlockPos) bool {
 // creature's feet cell is the one Navigation.CellAt gives; one stopped
 // between layers on a ladder also holds the layer it crosses below its feet
 // cell or above its body (bodyOf). Every other entity reserves its whole box,
-// blocking or not. An entity whose box cannot be computed reserves the cell.
-func (s *State) occupied(c Cell, above int, holds func(*contracts.SceneryKind) bool) bool {
+// blocking or not, and an animal only when animals is set. An entity whose box
+// cannot be computed reserves the cell.
+func (s *State) occupied(c Cell, above int, animals bool, holds func(*contracts.SceneryKind) bool) bool {
 	for _, id := range s.order {
 		e := s.entities[id]
 		if e.Kind == contracts.EntityKindCreature && e.Creature != nil {
@@ -125,7 +127,7 @@ func (s *State) occupied(c Cell, above int, holds func(*contracts.SceneryKind) b
 			}
 			continue
 		}
-		if e.Kind == contracts.EntityKindFlora {
+		if e.Kind == contracts.EntityKindFlora || e.Kind == contracts.EntityKindAnimal && !animals {
 			continue
 		}
 		if box, err := s.bundle.entityBox(*e); err != nil || box.contains(c) {

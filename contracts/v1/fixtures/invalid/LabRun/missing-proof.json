@@ -3,7 +3,7 @@
   "expectPath": "/fork",
   "data": {
     "protocolVersion": "9.5.0",
-    "checkpointVersion": 19,
+    "checkpointVersion": 20,
     "key": {
       "family": "hydrology",
       "caseId": "irrigation",

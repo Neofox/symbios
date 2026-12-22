@@ -844,7 +844,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "AnimalSpecies": {
         "title": "AnimalSpecies",
-        "description": "How one species lives. It is awake while the sun stands between the two elevations, sleeps below them and rests above. It watches a creature within watchMeters and flees one within fleeMeters, half of either when asleep.",
+        "description": "How one species lives. It is awake while the sun stands between the two elevations, sleeps below them and rests above. It watches a creature that walks within watchMeters and flees any creature within fleeMeters, half of either when asleep. While a creature is within watchMeters it starts no walk.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -876,7 +876,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "maximum": 5
           },
           "homeRadiusMeters": {
-            "description": "It walks to places at most this far from where it opened.",
+            "description": "It walks to places at most this far from where it opened, and flees at most three times as far.",
             "type": "number",
             "minimum": 1,
             "maximum": 64
@@ -6997,8 +6997,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "checkpointVersion": {
         "type": "integer",
-        "minimum": 19,
-        "maximum": 19
+        "minimum": 20,
+        "maximum": 20
       },
       "key": {
         "$ref": "#/$defs/LabRunKey"

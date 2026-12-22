@@ -276,15 +276,19 @@ export interface AnimalBody {
 
 /**
  * How one species lives. It is awake while the sun stands between the two elevations, sleeps
- * below them and rests above. It watches a creature within watchMeters and flees one within
- * fleeMeters, half of either when asleep.
+ * below them and rests above. It watches a creature that walks within watchMeters and flees
+ * any creature within fleeMeters, half of either when asleep. While a creature is within
+ * watchMeters it starts no walk.
  */
 export interface AnimalSpecies {
   slug: Slug;
   assetId: Slug;
   walkMetersPerSecond: number;
   fleeMetersPerSecond: number;
-  /** It walks to places at most this far from where it opened. */
+  /**
+   * It walks to places at most this far from where it opened, and flees at most three times as
+   * far.
+   */
   homeRadiusMeters: number;
   watchMeters: number;
   /** At most watchMeters. */
