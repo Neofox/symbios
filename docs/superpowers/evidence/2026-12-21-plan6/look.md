@@ -130,3 +130,4 @@ Looked at frame by frame in Ardia, in the `day` replay and the home trip, from t
 - In the column next to the hinge, an ear and a paw pass through the leaf's edge for a few frames. They pass through the door frame in the same place, because the creature is wider than half the doorway.
 - At tick 40,513 of the home trip the creature turns in from along the wall. The door starts to open only then, twice as fast, and its hood and elbow are already against it.
 - On the recorded walks the feet sink at most 11 cm into a step on the way up. On the way down they are never below the ground.
+- Stepping on and off the ladder at the cottage (home trip, ticks 40,805 to 40,819 and 40,958 to 40,975) was looked at afterwards, at `903444c`. It looks right.

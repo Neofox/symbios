@@ -12,12 +12,12 @@ an idle machine. Neither is a pass.
 
 | # | Gate | State |
 | - | - | - |
-| 1 | [Template tests](#gates-1-to-3-tests) | Passed at `5f922d1`. On the final commit, with gate 6: PENDING-GATE |
-| 2 | [Brush and palette tests](#gates-1-to-3-tests) | Passed at `5f922d1`. On the final commit, with gate 6: PENDING-GATE |
-| 3 | [Walking and action tests](#gates-1-to-3-tests) | Passed at `5f922d1`. On the final commit, with gate 6: PENDING-GATE |
+| 1 | [Template tests](#gates-1-to-3-tests) | **Passed,** last at `96fc296`, with gate 6 |
+| 2 | [Brush and palette tests](#gates-1-to-3-tests) | **Passed,** last at `96fc296`, with gate 6 |
+| 3 | [Walking and action tests](#gates-1-to-3-tests) | **Passed,** last at `96fc296`, with gate 6 |
 | 4 | [The home trip](#gate-4-the-home-trip) | Passed at `5f922d1`: `verify-home` exit 0. Again at the gate commit: PENDING-GATE |
 | 5 | [Re-runs on the new island](#gate-5-re-runs-on-the-new-island) | The five climates, the repeat, scarcity and the workshop trip passed. The full suite was stopped at 21 of 177 rows and starts again on another computer: PENDING-GATE |
-| 6 | [Repository checks](#gate-6-repository-checks) | PENDING-GATE |
+| 6 | [Repository checks](#gate-6-repository-checks) | **Passed** |
 | 7 | [The look](#gate-7-the-look) | **Passed.** Approved on 22 December, and again after the animations and without the cutaway |
 | 8 | [Performance on this machine](#gate-8-performance-on-this-machine) | PENDING-PERF. Reported, not blocking |
 
@@ -167,7 +167,7 @@ in every region, at 6.4% to 19.5%.
 
 | Command | On the final commit | Last recorded run |
 | - | - | - |
-| `make test` | PENDING-GATE | Exit 0 at `9b4b89b`, before the animations. Its parts passed again at `5f922d1` |
+| `make test` | Exit 0 at `96fc296`, Postgres cases skipped there. The one later code change, `903444c`, is in the viewer: all 857 web tests, typecheck and `fixtures:check` pass on it | Exit 0 at `9b4b89b`, before the animations. Its parts passed again at `5f922d1` |
 | `make smoke` | Exit 0 at `41e2b8b` | Exit 0 at `3c27721` |
 | `make race` | Exit 0 at `41e2b8b`, its Postgres cases skipped | None before |
 | `make db-test` with `SYMBIOS_TEST_DATABASE_REQUIRED=1` | Exit 0 at `41e2b8b`, against a local Postgres, nothing skipped | None before. Every earlier run skipped the Postgres tests |
