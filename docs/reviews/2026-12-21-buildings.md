@@ -64,11 +64,10 @@ nothing wrong in the kernel, the contracts or the island.
 - The workshop viewer check (`check-workshop.ts`) was not run again,
   because it starts its own Chrome. The workshop film and stills are from
   19 December and show the old creature movements.
-- **No picture shows the second bubble and the new clips together.** They
-  were built side by side. The clip pictures show the first bubble, with
-  its dotted edge and a cut bed. The second bubble's pictures show the old
-  sleeping pose, on the floor. The final captures must be taken after the
-  merge of the two, `03d5b9c`.
+- The clip pictures show the first bubble, with its dotted edge, and the
+  second bubble's pictures show the old sleeping pose, on the floor. The
+  [final captures](../superpowers/evidence/2026-12-21-plan6/look.md#final-captures-task-15-22-december-2026)
+  show both together.
 - `tired` appears in no recording. Its picture was made by setting the
   energy by hand.
 - The home trip's shrubs give 3 reeds each, not 5. That is the species'
@@ -96,9 +95,21 @@ In another terminal, start the viewer:
 pnpm --filter @symbios/web dev --config src/scene/dev/lab.vite.ts --port 5174
 ```
 
-Open `http://127.0.0.1:5174/?stream=lab&quality=balanced`. Press `3` for
-the creature and `F` to follow it. Enter a tick under **Go to tick**, then
-play at 1×. Ten ticks are one second.
+Open `http://127.0.0.1:5174/?stream=lab&quality=balanced`. The lab viewer
+opens beside the creature's starting place and has no follow key: `3` and `F`
+work only in the ordinary viewer. To follow the creature, paste this in the
+browser's console:
+
+```js
+symbios.scene.rig.follow = { id: "ent_000001", get: () => symbios.scene.entities.object("ent_000001")?.position.toArray() };
+symbios.scene.rig.go({ ...symbios.scene.rig.goal, yaw: 2.6, pitch: 0.7, height: 4.2 });
+```
+
+It lasts until you move the view or reload the page. Drag with the right
+button to turn and with the left to move, and use the wheel to zoom. Enter a
+tick under **Go to tick**, set the speed to 1× (it starts at 1800×), then
+play. Ten ticks are one second. Trees or the hillside hide the creature from
+some sides, so turn the view if you do not see it.
 
 ### The home trip
 
@@ -118,27 +129,32 @@ The ticks come from the recording's `actions.csv`.
 | 40,459 | Home again: it digs a wall block, and builds it back from 40,480. | `dig_ahead`, `build_ahead` |
 | 40,536 | It lifts the table, with the bubble open. | `pick_up` |
 | 40,567 | It digs the floor under the table, builds it back from 40,588 and puts the table back from 40,609. | `dig`, `build` |
-| 40,803 | It climbs the cottage's front ladder, places two more, and climbs again from 40,883. Between moves it holds still on the rungs, for example at 40,892. | `climb`, `ladder_work`, `cling` |
+| 40,803 | It climbs the cottage's front ladder, places two more, and climbs again from 40,883. Between moves it holds still on the rungs. To see that, go to 40,892 and do not play. | `climb`, `ladder_work`, `cling` |
 | 40,893 | It digs an eave tile from the ladder and replaces it from 40,924. | `ladder_work` |
 | 40,955 | It climbs down. The trip ends at 40,987. | `climb` |
 
 ### The bubble
 
-1. Go to tick 30,000 and press `3`. The hole opens round the sleeper.
+1. Go to tick 30,000 with the follow lines above. The hole is open round the
+   sleeper.
 2. Drag to turn and move the view. The hole stays on the creature, not on
-   the middle of the screen.
+   the middle of the screen. Moving the view ends the follow.
 3. Look at the bed and the table: they are whole.
 4. Press `C` to close the hole, and again to open it. After that it works
    by itself as before.
-5. Go to 36,190 and play. The creature leaves by the door, and the hole
-   stays until the house no longer hides it.
+5. Go to 36,190, paste the lines again and play. The creature leaves by the
+   door, and the hole stays until the house no longer hides it: about 36,206
+   from the front or the side, and 36,277 or later from behind. **Known flaw:**
+   from behind, at about 36,250, the creature steps down a block and the hole
+   gets a straight edge that hides about a third of it for half a second
+   ([picture](../superpowers/evidence/2026-12-21-plan6/captures/final/problem-hole-edge-outside.png)).
 
 ### The other clips
 
 | Clip | Where |
 | - | - |
 | `wake`, in full | Run `pnpm --filter @symbios/web dev` and open `http://127.0.0.1:5173/?stream=day&view=creature&seek=35`. It wakes at 36 s. |
-| `sit` | The workshop trip, tick 71,317, on the stool: `go run ./cmd/worldlab view -case workshop -results ~/symbios-lab/plan6/task13e/trip-2` |
+| `sit` | The workshop trip, on the stool. Stop the first lab server, run `go run ./cmd/worldlab view -case workshop -results ~/symbios-lab/plan6/task13e/trip-2` and reload the page. Play from tick 71,317: it sits for one second. Go to 71,321 without playing to hold it. |
 | `tired` | No recording. See the [picture](../superpowers/evidence/2026-12-21-plan6/look.md#animations-task-13e-22-december-2026). |
 
 ## 4. Rulings you have not seen

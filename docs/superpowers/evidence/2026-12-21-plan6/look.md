@@ -123,3 +123,36 @@ The creature slept sitting on the floor beside its bed, slumped forward. It now 
 | ![](captures/animations/tired.png) | `tired`. Workshop trip, tick 9,000, with the page's energy set to 0.2 for this capture (the trip has 0.74). |
 
 The new clips change the asset catalog, so the bundle and every hash that includes it moved. The commands, ticks, cursors and events of the [home trip](home.md), the [workshop trip](../2026-12-15-w6/trip.md) and the [crops walk](../2026-12-15-pre-w6/walk.md) did not.
+
+## Final captures (Task 15, 22 December 2026)
+
+`captures/final/` was taken in Ardia at `20be952`, with the second bubble and the new clips together, at twice the pixel density, then scaled to 1600 px wide. The first 13 repeat the look-1 framings with the camera calls and replay times of look-2. The home trip is `~/symbios-lab/plan6/fix-home-head` and the workshop trip `~/symbios-lab/plan6/task13e/trip-2`.
+
+**Against look-2:** the eight outdoor framings of the `day` replay differ in at most 0.04% of their pixels (more than 4% off), in small specks along foliage and block edges. In the three home-trip framings only the creature's pose and the panel text differ. Against look-1, compared by eye, the only other changes outdoors are the approved trim and altar.
+
+| Capture | What it shows |
+| - | - |
+| ![](captures/final/island.png) | The island at mid-morning. Unchanged. |
+| ![](captures/final/home.png) | Home: cottage, garden, pond and yard. Unchanged. |
+| ![](captures/final/cottage-day.png) | The cottage by day, with the grey trim. |
+| ![](captures/final/inside-follow-dawn.png) | Asleep in the bed at dawn, `seek=30`, default follow camera: the hole is round the sleeper, but the camera looks at the top of its head. |
+| ![](captures/final/inside-follow-night.png) | The same at night, `seek=5`. The head reads as a grey box. |
+| ![](captures/final/watchtower.png) | The watchtower ruin. Unchanged. |
+| ![](captures/final/ruin-wall.png) | The ruin wall the home trip salvages. Unchanged. |
+| ![](captures/final/boulders-spine.png) | Boulders on the stone spine. Unchanged. |
+| ![](captures/final/sea-stacks-arch.png) | Sea stacks and the arch. Unchanged. |
+| ![](captures/final/altar-stone-circle.png) | The stepped altar. |
+| ![](captures/final/home-trip-tower-ladders.png) | Home trip, tick 39,300: the ladder line up the tower, the creature on top. |
+| ![](captures/final/home-trip-tower-top.png) | The same from the south. |
+| ![](captures/final/home-trip-eave-ladder.png) | Home trip, tick 40,930: replacing the eave from the ladder, now with the `ladder_work` clip. |
+| ![](captures/final/inside-dragged-night.png) | Asleep at night after the drag Jérôme reported, `rig.orbit(2.6, -0.05); rig.pan(-0.12, 0)`: the hole is round the body in the bed. |
+| ![](captures/final/climbing-tower-ladders.png) | Home trip, tick 38,997: climbing the tower's ladders. |
+| ![](captures/final/digging-eave-from-ladder.png) | Home trip, tick 40,905: digging the eave from the ladder. The paw strikes the wall at chest height; the tile is above its head. |
+| ![](captures/final/sitting-on-stool.png) | Workshop trip, tick 71,321: sitting on the stool at the workbench. |
+| ![](captures/final/turn-asleep-night.png) | A full turn round the sleeper in steps of 30°, `seek=5`, pitch 0.25 (first two rows) and 1.0. It is visible in 24 of 24. In two of them, 0° and 30° at the low pitch, only the top of its head shows. |
+| ![](captures/final/turn-asleep-day.png) | The same turn by day, home trip, tick 30,000: 24 of 24. |
+| ![](captures/final/zoom.png) | View heights 2.2, 3, 6, 9, 13 and 20 m, from yaw 0.45 and −2.49, by day (first two rows) and at night: 24 of 24. |
+| ![](captures/final/door-out.png) | Walking out, home trip, from tick 36,194 in steps of four: from behind (three rows), the front and the side. |
+| ![](captures/final/door-in.png) | Walking in, from tick 40,510 in steps of three: from behind, the front and the side. Before the doorstep, the house hides the creature from behind. |
+| ![](captures/final/problem-hole-edge-outside.png) | **Problem.** Tick 36,250, from behind (yaw 0.45, pitch 0.48, 7 m): outside, one block down, the hole has a straight edge that hides about a third of the creature, and a second piece shows the inside of the house. It lasts about half a second. |
+| ![](captures/final/problem-corner-post.png) | **Problem.** Tick 36,194, from the side (yaw 1.57): the corner post hides half of the creature as it reaches the door. |
