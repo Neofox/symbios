@@ -45,7 +45,8 @@ jobs:
             go-test-${{ runner.os }}-${{ hashFiles('mise.toml', 'go.sum') }}-
             go-test-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
-      - run: make test
+      # Everything but the World Lab, whose tests have their own job.
+      - run: make test GO_TEST_PKGS="$(go list ./... | grep -v '/cmd/worldlab$' | tr '\n' ' ')"
         env:
           # The restored build cache holds test results too: never report a
           # cached pass, above all for tests that read the database.
@@ -54,6 +55,29 @@ jobs:
       - run: pnpm --filter @symbios/web assets:check
       - run: pnpm --filter @symbios/web fixtures:check
       - run: pnpm --filter @symbios/web build
+
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - id: go-cache
+        run: |
+          echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+          echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ${{ steps.go-cache.outputs.build }}
+            ${{ steps.go-cache.outputs.mod }}
+          key: go-lab-${{ runner.os }}-${{ hashFiles('mise.toml', 'go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-lab-${{ runner.os }}-${{ hashFiles('mise.toml', 'go.sum') }}-
+            go-lab-${{ runner.os }}-
+      - run: make test-lab
+        env:
+          GOFLAGS: -count=1
 
   race:
     runs-on: ubuntu-latest

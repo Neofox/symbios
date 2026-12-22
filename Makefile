@@ -3,7 +3,7 @@
 SHELL := /bin/bash
 GO_FILES := $(shell git ls-files -co --exclude-standard '*.go')
 
-.PHONY: setup gen check-gen fmt fmt-check vet build test test-go test-ts typecheck db-test race smoke ci
+.PHONY: setup gen check-gen fmt fmt-check vet build test test-go test-lab test-ts typecheck db-test race smoke ci
 
 setup:            ## install JS dependencies from the lockfile
 	pnpm install --frozen-lockfile
@@ -30,9 +30,15 @@ build:
 # Run the island's 150 ms decode gate before other test packages compete for CPU.
 # With SYMBIOS_TEST_DATABASE_URL set, `go test ./...` runs the Postgres tests too: CI relies on
 # that to run each of them once, and sets SYMBIOS_TEST_DATABASE_REQUIRED so a lost URL fails.
+# The World Lab's tests replay whole experiments. On CI's small runners they alone take about Go's
+# default limit of ten minutes, so the limit is explicit, and CI runs them in a job of their own (test-lab).
+GO_TEST_PKGS ?= ./...
 test-go:          ## Go unit + contract tests (Postgres tests skip without SYMBIOS_TEST_DATABASE_URL)
 	go test -count=1 -v -run '^TestIslandExportAgrees$$' ./internal/blocks/
-	go test -skip '^TestIslandExportAgrees$$' ./...
+	go test -timeout 20m -skip '^TestIslandExportAgrees$$' $(GO_TEST_PKGS)
+
+test-lab:         ## the World Lab's tests alone
+	go test -timeout 20m ./cmd/worldlab
 
 typecheck:
 	pnpm -r run typecheck
