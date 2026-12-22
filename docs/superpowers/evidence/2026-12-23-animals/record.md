@@ -28,9 +28,11 @@ SYMBIOS_ANIMAL_DAYS=10 go test -count=1 -v -timeout 40m -run TestAnimalsChangeNo
 - A whole idle tick takes about 19 µs, and took 16 µs before
   (`BenchmarkIdleTick`, no checkpoint, three alternating runs). With a
   checkpoint every ten ticks there is no measurable difference.
-- Drawing them changes no view by more than 5% of its GPU time against
-  [light and sky](../2026-12-23-plan7/look.md), and every view holds 120 frames
-  a second (two page loads a side, alternating).
+- Drawing them, with the open sea below, changes no view's median GPU time by
+  more than 5% against [light and sky](../2026-12-23-plan7/look.md), and every
+  view holds 120 frames a second. Seven alternating page loads, three before and
+  four now. One of the four spiked in its last two views, to 6.6 and 8.0 ms; the
+  other three did not.
 
 ## Review
 
@@ -51,6 +53,11 @@ fixed:
   the sun's shadows redraw.
 - Many rules had no test that would fail without them. Twenty deliberate
   breakages of the rules now each fail at least one.
+
+A second, shorter review read the fixes. It found no blocker and three small
+things, also fixed: the sea floor's fade could have tinted a dry pit near the
+coast (the sea itself does it now), an animal with nowhere to go still said it
+was running, and one under a roof could walk into a puddle.
 
 ## Also changed in the viewer
 
