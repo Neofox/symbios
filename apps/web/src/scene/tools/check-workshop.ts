@@ -250,7 +250,7 @@ async function compose(page: Page, tick: number, view: CameraView, bed?: BlockPo
   await page.waitForFunction(() => {
     const { scene } = window.symbios!,
       probe = scene.fieldFrame?.probe;
-    return probe?.status === "ok" && Math.abs(scene.daylight - probe.weather.daylight) < 0.004;
+    return probe?.status === "ok" && Math.abs(scene.clear * (1 - 0.75 * scene.clouds.cover) - probe.weather.daylight) < 0.004;
   });
   await wait(600); // settle the rig, shadows and animation crossfade
 }

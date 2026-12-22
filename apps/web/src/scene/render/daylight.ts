@@ -108,10 +108,15 @@ const LIFT = 0.2;
 const LIFTED_BELOW = 0.35;
 
 /**
- * The light of a moment. `daylight` is the world's: the sun's height, the season, the clouds and any
- * sensor in one number. `cloud` is `cloud_cover`, 0 where the world does not say.
+ * What the world's `daylight` would be without its clouds. It holds the sun's height, the season, the
+ * clouds and any sensor in one number, all of the same moment: take `cloud_cover` out before easing either.
  */
-export function lightingFor(timeOfDay: number, daylight: number, cloud = 0): LightingState {
+export function clearDaylight(daylight: number, cloud: number): number {
+  return Math.min(1, Math.max(0, daylight) / (1 - CLOUD_DEPTH * Math.min(1, Math.max(0, cloud))));
+}
+
+/** The light of a moment, from its `clearDaylight` and its `cloud_cover`, 0 where the world does not say. */
+export function lightingFor(timeOfDay: number, clear: number, cloud = 0): LightingState {
   const sun = sunDirection(timeOfDay);
   const e = sun[1];
   let i = 0;
@@ -123,11 +128,10 @@ export function lightingFor(timeOfDay: number, daylight: number, cloud = 0): Lig
   const lifted = unit(sun[0], e + LIFT * (1 - smooth(0, LIFTED_BELOW, e)), sun[2]);
   const keyDir = e > SWITCH ? lifted : unit(-sun[0] * 0.6, 0.75, 0.35);
 
-  // What is left to dim the day once the sun's height and the clouds are out of `daylight`: a season's
-  // lower sun, or a sensor in the shade. It never brightens a day and never touches the night.
+  // What is left to dim the day once the sun's height is out of it too: a season's lower sun, or a sensor
+  // in the shade. It never brightens a day and never touches the night.
   const cover = Math.min(1, Math.max(0, cloud));
-  const clear = Math.min(1, Math.max(0, daylight) / (1 - CLOUD_DEPTH * cover));
-  const share = lerp(1, Math.min(1, clear / Math.max(e, 0.02)), smooth(0.02, 0.2, e));
+  const share = lerp(1, Math.min(1, Math.max(0, clear) / Math.max(e, 0.02)), smooth(0.02, 0.2, e));
   const keyI = lerp(a.sunI, b.sunI, t) * lerp(0.45, 1, share);
   const skyScale = lerp(0.7, 1, share);
 

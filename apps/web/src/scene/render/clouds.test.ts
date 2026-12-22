@@ -54,9 +54,9 @@ describe("clouds", () => {
   it("shows a moment the same, whether played to or sought", () => {
     const at = 9_000_000;
     const played = new Clouds();
-    for (let t = at - 60_000; t <= at; t += 50) played.update(t, weather(t < at - 30_000 ? 0.9 : 0.4, t < at - 30_000 ? 8 : 3), 0.05, true);
+    for (let t = at - 60_000; t <= at; t += 50) played.update(t, weather(t < at - 30_000 ? 0.9 : 0.4, t < at - 30_000 ? 8 : 3), 0.05, "live");
     const a = shown();
-    new Clouds().update(at, weather(0.4, 3), 0.016, true);
+    new Clouds().update(at, weather(0.4, 3), 0.016, "live");
     const b = shown();
     expect(a.drift).toEqual(b.drift);
     expect(a.banks).toEqual(b.banks);
@@ -91,39 +91,50 @@ describe("clouds", () => {
 
   it("takes a change of weather slowly, and all at once after a seek", () => {
     const c = new Clouds();
-    c.update(1000, weather(0.2, 3), 0.016, true);
+    c.update(1000, weather(0.2, 3), 0.016, "live");
     expect(c.cover).toBeCloseTo(0.2, 9);
     let last = c.cover;
     for (let i = 1; i <= 600; i++) {
-      c.update(1000 + i * 16, weather(1, 3), 0.016, true);
+      c.update(1000 + i * 16, weather(1, 3), 0.016, "live");
       expect(Math.abs(c.cover - last)).toBeLessThan(0.01);
       last = c.cover;
     }
     expect(c.cover).toBeGreaterThan(0.99);
-    c.update(500, weather(0.3, 3), 0.016, true);
+    expect(c.update(500, weather(0.3, 3), 0.016, "live")).toBe(true);
     expect(c.cover).toBeCloseTo(0.3, 9);
   });
 
   it("fades the pattern when played too fast to follow, and brings it back at rest", () => {
     const c = new Clouds();
     let t = 0;
-    const run = (rate: number, playing: boolean, seconds: number) => {
-      for (let i = 0; i < seconds * 60; i++) c.update((t += playing ? (rate * 1000) / 60 : 0), weather(0.4, 4), 1 / 60, playing);
+    const run = (rate: number, pace: "still" | "free", seconds: number) => {
+      for (let i = 0; i < seconds * 60; i++) c.update((t += pace === "free" ? (rate * 1000) / 60 : 0), weather(0.4, 4), 1 / 60, pace);
       return shown().blur;
     };
-    expect(run(1, true, 2)).toBe(0);
-    expect(run(1800, true, 2)).toBe(1);
-    expect(run(0, false, 3)).toBeLessThan(0.01);
+    expect(run(1, "free", 2)).toBe(0);
+    expect(run(1800, "free", 2)).toBe(1);
+    expect(run(0, "still", 3)).toBeLessThan(0.01);
     // A seek of a paused lab is one jump of its time, not speed.
-    c.update((t += 3_600_000), weather(0.4, 4), 1 / 60, false);
+    c.update((t += 3_600_000), weather(0.4, 4), 1 / 60, "still");
     expect(shown().blur).toBeLessThan(0.01);
+  });
+
+  it("takes a gap in a live stream for a jump, not for speed", () => {
+    const c = new Clouds();
+    c.update(0, weather(0.2, 6), 1 / 60, "live");
+    for (let i = 1; i <= 60; i++) expect(c.update(i * 16, weather(0.2, 6), 1 / 60, "live")).toBe(false);
+    // The tab slept ten minutes, in which it clouded over.
+    expect(c.update(600_000, weather(0.9, 6), 0.25, "live")).toBe(true);
+    expect(c.cover).toBeCloseTo(0.9, 9);
+    c.update(600_016, weather(0.9, 6), 1 / 60, "live");
+    expect(shown().blur).toBe(0);
   });
 
   it("has no clouds where the world names none", () => {
     const c = new Clouds();
-    c.update(0, { timeOfDay: 0.5, daylight: 1, variables: [] }, 0.016, true);
+    c.update(0, { timeOfDay: 0.5, daylight: 1, variables: [] }, 0.016, "live");
     expect(c.cover).toBe(0);
-    c.update(16, undefined, 0.016, true);
+    c.update(16, undefined, 0.016, "live");
     expect(c.cover).toBe(0);
   });
 });

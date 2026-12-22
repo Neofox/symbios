@@ -43,7 +43,7 @@ grey sky ([look 0](../evidence/2026-12-23-plan7/look.md)):
 | D4 | When a replay or the lab runs so fast that shadows would streak, the pattern fades into its average. | Nothing flickers at 1,800×. |
 | D5 | The wind comes from the west-south-west, always. | The world has no wind direction. |
 | D6 | Six lamps at most are lit at once, the nearest to the view. Two of them can cast shadows. The six lights always exist, dark or not. | A fixed number of lights means no shader compiles when a lamp comes on. |
-| D7 | A lamp under a roof is lit only if it has one of the two shadows. Farther ones keep their glowing glass but light nothing. | No lamp ever shines through a wall. |
+| D7 | A lamp under a roof is lit only if it has one of the two shadows. Farther ones keep their glowing glass but light nothing. A lamp outdoors beside a house gets a shadow that is left over. | No lamp shines out through a wall, and one beside a house does not shine in while a shadow is free. |
 | D8 | The moonlit grade, which turns colours blue-grey at night, no longer touches what a lamp lights. | Lamplight on wood and grass came out grey. |
 | D9 | The light of a lamp under a roof hangs higher than the lamp and half way between the walls, at most a quarter of its reach away. In the cottage that is the middle of the room, 2.75 m over the floor. | The lantern stands on the floor in a corner, below the window sills. From there, light could only leave the windows upward and never reach the grass, and it burned the two walls beside it. A real room's walls throw light back, which this viewer does not simulate. |
 | D10 | Trees, bushes and grass cast no shadow in lamplight. Blocks, placed objects and creatures do. | They stand outside the walls, and leaving them out makes a lamp's shadow cheap. |
@@ -65,16 +65,18 @@ grey sky ([look 0](../evidence/2026-12-23-plan7/look.md)):
   the cover; no jump between frames; a fast replay fades; the shader patch
   still finds its place in three.js.
 - [x] **T4 Lamps.** New `render/lamp-rig.ts` in place of the light per lamp:
-  the fixed pool, shadows, redraw only on a change in reach (D6–D8).
+  the fixed pool, shadows, redraw only when a block, a placed object or a
+  creature in reach changes (D6–D8).
   *Tests:* no lamplight through a solid wall; light through a window and an
   open door; the budget holds; the number of lights never changes; a still
   room draws no shadow map again.
-- [ ] **T5 The two models.** The window's glass as its own part, see-through
+- [x] **T5 The two models.** The window's glass as its own part, see-through
   and casting no shadow. The lantern's reach and light source (D9). Rebuild
   the assets, record the home and workshop trips again and update their
   identities in one go. **Stop and tell Jérôme if a command, tick or event of
   either trip changes.**
-- [ ] **T6 Review.** A reviewer for T3 and T4, then one for the whole branch.
+- [ ] **T6 Review.** A reviewer for T3 and T4: done, nine findings, all fixed
+  with tests. One for the whole branch at the end.
 - [ ] **T7 Performance.** The five views of
   [plan 6's gate 8](../evidence/2026-12-21-plan6/perf-branch.md), plan 6's
   tip against this branch, alternating, on a quiet machine. Nothing more than

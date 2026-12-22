@@ -45,12 +45,16 @@ the windows: "it would be better if there was actual light in the house".
   a lamp that comes on compiles nothing.
 - **Two of the six cast shadows, and a lamp under a roof is lit only with one
   of them.** A third such lamp keeps its glowing glass and lights nothing. No
-  lamp shines through a wall.
+  lamp shines out through a wall.
+- A lamp outdoors beside a house gets a shadow that no roofed lamp needs, so
+  that it does not shine in through the wall.
 - A lamp's shadow is drawn from the blocks, the placed objects and the
   creatures, not from trees and grass. It is drawn again only when one of
-  those changes, or a creature within reach moves.
+  those changes, or a creature within reach moves, and at most thirty times a
+  second.
 - **A roofed lamp's light hangs toward the middle of its room,** at most a
-  quarter of its reach from the lamp. The cottage's lantern stands on the
+  quarter of its reach from the lamp, and never out through a window, a door or
+  the bend of a room. The cottage's lantern stands on the
   floor in a corner, below the sills, and from there its light would leave
   the windows only upward.
 - At night the viewer turns colours blue-grey. That is moonlight, so it no
@@ -72,6 +76,8 @@ the windows: "it would be better if there was actual light in the house".
 
 - The stream carries the weather of the spawn quadrant only, so the whole
   island shows that quadrant's clouds.
+- With two roofed lamps in view, a lamp outdoors beside a house has no shadow
+  left and shines in through the wall.
 - Water and falls take no lamplight.
 - The sun follows the hour, not the season. Winter days are dimmer, not
   shorter.

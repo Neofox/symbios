@@ -30,6 +30,14 @@ export interface AssetTemplate {
   levels: Map<number, AssetPiece[]>;
 }
 
+/** Gives a loaded mesh its look. Light passes through a part named `glass`, and so does the eye; its mesh hangs under its joint. */
+export function drawAsVoxels(m: Mesh): void {
+  const glass = m.parent?.name === "glass";
+  m.material = glass ? glassMaterial() : voxelMaterial({ fx: m.geometry.getAttribute("_fx") !== undefined });
+  m.castShadow = !glass;
+  m.receiveShadow = true;
+}
+
 export class AssetLibrary {
   readonly base: string;
   manifest: AssetManifest | undefined;
@@ -79,12 +87,7 @@ export class AssetLibrary {
       const gltf = await this.#loader.loadAsync(url);
       gltf.scene.traverse((o) => {
         if ((o as Mesh).isMesh) {
-          const m = o as Mesh;
-          // Light passes through a part named `glass`, and so does the eye. Its mesh hangs under its joint.
-          const glass = m.parent?.name === "glass";
-          m.material = glass ? glassMaterial() : voxelMaterial({ fx: m.geometry.getAttribute("_fx") !== undefined });
-          m.castShadow = !glass;
-          m.receiveShadow = true;
+          drawAsVoxels(o as Mesh);
         }
       });
       return { def, scene: gltf.scene, clips: gltf.animations, placeholder: false, levels: piecesOf(gltf.scene) };

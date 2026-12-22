@@ -1,6 +1,6 @@
 import { Color, SRGBColorSpace } from "three";
 import { describe, expect, it } from "vitest";
-import { CLOUD_DEPTH, lightingFor, type LightingState, shadeRatios, sunDirection } from "./daylight.ts";
+import { clearDaylight, CLOUD_DEPTH, lightingFor, type LightingState, shadeRatios, sunDirection } from "./daylight.ts";
 import { createWater } from "./water.ts";
 import { body, fixture, floor } from "../blocks/test-fixture.ts";
 
@@ -32,14 +32,20 @@ describe("daylight", () => {
   it("leaves what a cloud takes from the sun to its shadow", () => {
     for (const tod of [0.3, 0.5, 0.72]) for (const cloud of [0.2, 0.6, 1]) {
       const clear = Math.max(0, sunDirection(tod)[1]);
-      const l = lightingFor(tod, clear * (1 - CLOUD_DEPTH * cloud), cloud);
+      const l = lightingFor(tod, clearDaylight(clear * (1 - CLOUD_DEPTH * cloud), cloud), cloud);
       expect(l.keyIntensity, `${tod} at ${cloud}`).toBeCloseTo(lightingFor(tod, clear).keyIntensity, 9);
     }
   });
 
+  it("takes the clouds out of the world's daylight by the kernel's law", () => {
+    for (const cloud of [0, 0.35, 1]) expect(clearDaylight(0.6 * (1 - CLOUD_DEPTH * cloud), cloud)).toBeCloseTo(0.6, 9);
+    expect(clearDaylight(1, 1)).toBe(1);
+    expect(clearDaylight(-1, 0)).toBe(0);
+  });
+
   it("greys a covered sky and leaves a fair one blue", () => {
     const spread = (c: readonly number[]) => Math.max(...c) - Math.min(...c);
-    const clear = lightingFor(0.5, 1), fair = lightingFor(0.5, 1 - CLOUD_DEPTH * 0.4, 0.4), grey = lightingFor(0.5, 1 - CLOUD_DEPTH, 1);
+    const clear = lightingFor(0.5, 1), fair = lightingFor(0.5, 1, 0.4), grey = lightingFor(0.5, 1, 1);
     expect(fair.skyZenith).toEqual(clear.skyZenith);
     expect(spread(grey.skyZenith)).toBeLessThan(0.4 * spread(clear.skyZenith));
     expect(grey.fog).toEqual(grey.skyHorizon);
@@ -57,7 +63,7 @@ describe("daylight", () => {
       let last = parts(lightingFor(0, 0, cloud));
       for (let i = 1; i <= steps; i++) {
         const tod = i / steps;
-        const now = parts(lightingFor(tod % 1, Math.max(0, sunDirection(tod)[1]) * (1 - CLOUD_DEPTH * cloud), cloud));
+        const now = parts(lightingFor(tod % 1, Math.max(0, sunDirection(tod)[1]), cloud));
         for (let k = 0; k < now.length; k++) {
           const jump = Math.abs(now[k]! - last[k]!);
           if (jump > worst.jump) Object.assign(worst, { jump, part: k, tod });

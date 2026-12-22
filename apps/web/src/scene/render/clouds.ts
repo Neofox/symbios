@@ -33,8 +33,10 @@ const STREAKS = [40, 200] as const;
 /** Blocks round the horizon, and how many a second the far and the near bank drift per metre per second of wind. */
 const SKY_BLOCKS = 320;
 const SKY_DRIFT = [0.006, 0.014] as const;
-/** How fast shown weather follows the world's, per second. The world's changes in steps. */
-export const WEATHER_RATE = 0.7;
+/** How fast the clouds shown follow the world's, per second. The world's change in steps. */
+const WEATHER_RATE = 0.7;
+/** More of the world's time than this between two frames, in seconds, with no playing to explain it, is a jump. */
+const GAP = 5;
 
 /** One octave of value noise with `cells` cells a tile. */
 function octave(x: number, y: number, cells: number, seed: number): number {
@@ -149,6 +151,9 @@ vec2 skyClouds(vec3 d) {
 const reading = (env: Environment, name: EnvironmentVariable): number =>
   env.variables.find((v) => v.variable === name && v.freshness === "fresh")?.value ?? 0;
 
+/** The `cloud_cover` a moment of the world names. */
+export const cloudCover = (env: Environment): number => MathUtils.clamp(reading(env, "cloud_cover"), 0, 1);
+
 /** Follows the world's weather and time, and writes the uniforms every lit material shares. */
 export class Clouds {
   /** `cloud_cover` as it is shown, eased. */
@@ -169,20 +174,22 @@ export class Clouds {
   }
 
   /**
-   * `simMillis` is the world's time being drawn, `seconds` the time since the last frame. With
-   * `playing` false the world stands still, and a change of its time is a seek.
+   * `simMillis` is the world's time being drawn, `seconds` the time since the last frame. With `pace`
+   * "still" the world does not play, and with "live" it plays no faster than it is watched: a change of
+   * its time that this does not explain is a seek, or a gap in the stream. "free" plays at any speed.
+   * Returns whether the moment was reached by a jump: the weather is then shown as it is, at once.
    */
-  update(simMillis: number, env: Environment | undefined, seconds: number, playing: boolean): void {
+  update(simMillis: number, env: Environment | undefined, seconds: number, pace: "still" | "live" | "free"): boolean {
     const moved = this.#sim === undefined ? 0 : (simMillis - this.#sim) / 1000;
-    const sought = this.#sim === undefined || moved < 0 || (!playing && moved > 0);
+    const sought = this.#sim === undefined || moved < 0 || (pace === "still" && moved > 0) || (pace === "live" && moved > GAP);
     this.#sim = simMillis;
     if (env) {
       const follow = sought ? 1 : 1 - Math.exp(-WEATHER_RATE * seconds);
-      this.cover += (MathUtils.clamp(reading(env, "cloud_cover"), 0, 1) - this.cover) * follow;
+      this.cover += (cloudCover(env) - this.cover) * follow;
       this.#wind += (reading(env, "wind_speed") - this.#wind) * follow;
     }
     // The lab's time comes in bursts, so its rate is taken over about half a second.
-    const rate = playing && !sought && seconds > 0 ? moved / seconds : 0;
+    const rate = pace !== "still" && !sought && seconds > 0 ? moved / seconds : 0;
     this.#rate += (rate - this.#rate) * (1 - Math.exp(-4 * seconds));
 
     const u = cloudUniforms;
@@ -194,5 +201,6 @@ export class Clouds {
     // The banks keep one speed each, for the same reason as the shadows.
     const drift = SKY_DRIFT.map((blocks) => wrap((-blocks * CLOUD_SPEEDS[1] * simMillis) / 1000, SKY_BLOCKS));
     u.uCloudBanks.value.set(drift[0]!, drift[1]!);
+    return sought;
   }
 }

@@ -28,7 +28,7 @@ import { PoseInterpolator } from "../stream/interpolation.ts";
 import { AssetLibrary } from "./assets.ts";
 import { validateBlockAssets } from "./block-assets.ts";
 import { CameraRig } from "./camera.ts";
-import { approachCyclic, lightingFor, type LightingState } from "./daylight.ts";
+import { approachCyclic, clearDaylight, lightingFor, type LightingState } from "./daylight.ts";
 import { VegetationLayer } from "./vegetation.ts";
 import { EntityRegistry } from "./entities.ts";
 import { voxelMaterial, sceneUniforms } from "./materials.ts";
@@ -44,7 +44,7 @@ import { createRain } from "./rain.ts";
 import { createFireflies, type Fireflies } from "./fireflies.ts";
 import { LampRig } from "./lamp-rig.ts";
 import { type Lamp, lampStrength, staticLamps } from "./lamplight.ts";
-import { Clouds, WEATHER_RATE } from "./clouds.ts";
+import { cloudCover, Clouds } from "./clouds.ts";
 import { GroundContacts } from "./contact-shadows.ts";
 import { PublicationFeed } from "./publication-gate.ts";
 import { FollowSightline, sightlineFocus } from "./follow-occlusion.ts";
@@ -156,7 +156,8 @@ export class IslandScene {
   });
   lighting: LightingState;
   timeOfDay = 0.42;
-  daylight = 0.8;
+  /** The world's daylight without its clouds, eased. */
+  clear = 0.8;
   readonly clouds = new Clouds();
   selected: string | undefined;
   readonly quality: Quality;
@@ -198,10 +199,15 @@ export class IslandScene {
     this.#fixedDpr = opts.pixelRatio !== undefined;
     this.#dpr = opts.pixelRatio ?? Math.min(globalThis.devicePixelRatio || 1, QUALITY[this.quality].dprMax);
     this.renderer.setPixelRatio(this.#dpr);
+    // After the renderer's own listener: a new context has empty shadow maps.
+    opts.canvas.addEventListener("webglcontextrestored", () => {
+      this.#shadows.invalidate();
+      this.#lampRig.invalidate();
+    });
     this.metrics = new RenderMetrics(this.renderer);
     this.lib = new AssetLibrary(opts.assetBase);
     this.entities = new EntityRegistry(this.lib, this.world.blocks.volume);
-    this.lighting = lightingFor(this.timeOfDay, this.daylight);
+    this.lighting = lightingFor(this.timeOfDay, this.clear);
 
     const q = QUALITY[this.quality];
     this.key.castShadow = true;
@@ -536,7 +542,6 @@ export class IslandScene {
       this.interp.setFrozen(d.info.phase !== "live");
       const clock = d.store.environment;
       if (clock) this.timeOfDay = approachCyclic(this.timeOfDay, clock.timeOfDay, 2.5, dt);
-      if (env) this.daylight += (env.daylight - this.daylight) * (1 - Math.exp(-dt * WEATHER_RATE));
     }
     this.interp.update(now, lab === "paused" ? 0 : dtMs);
     const effectsDt = lab === "paused" ? 0 : dt;
@@ -547,8 +552,9 @@ export class IslandScene {
     sceneUniforms.uTime.value += effectsDt;
 
     // The time drawn never runs past the world's own: a paused lab's clouds stand still.
-    if (d) this.clouds.update(Math.min(this.interp.renderTime, simMillis), env, dt, d.info.phase === "live" && lab !== "paused");
-    const l = (this.lighting = lightingFor(this.timeOfDay, this.daylight, this.clouds.cover));
+    const jumped = d !== undefined && this.clouds.update(Math.min(this.interp.renderTime, simMillis), env, dt, lab === "paused" ? "still" : lab === "playing" ? "free" : "live");
+    if (env) this.clear += (clearDaylight(env.daylight, cloudCover(env)) - this.clear) * (jumped ? 1 : 1 - Math.exp(-dt * 2));
+    const l = (this.lighting = lightingFor(this.timeOfDay, this.clear, this.clouds.cover));
     sceneUniforms.uNight.value = l.night;
     const lamps = lampStrength(l.sunElevation);
     for (const lamp of this.#propLamps) lamp.strength = lamps;

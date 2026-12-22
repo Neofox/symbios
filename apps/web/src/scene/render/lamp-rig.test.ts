@@ -1,14 +1,15 @@
 import { readFileSync } from "node:fs";
 import { type Construction } from "@symbios/contracts";
-import { Color, Group, type Mesh, Object3D, type PointLight, Raycaster, ShaderLib, Vector3, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
+import { Color, DoubleSide, FrontSide, Group, type Mesh, MeshDepthMaterial, Object3D, OrthographicCamera, PerspectiveCamera, type PointLight, Raycaster, ShaderLib, Vector3, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import { cottage } from "../../../../../assets/source/terrain/templates/cottage.ts";
+import type { Ground } from "../blocks/ground.ts";
 import { compileLooks } from "../blocks/mesher.ts";
-import { COTTAGE_AT, cottageFixture } from "../blocks/test-fixture.ts";
+import { COTTAGE_AT, cottageFixture, fixture, floor } from "../blocks/test-fixture.ts";
 import { AssetLibrary } from "./assets.ts";
 import { type Leaf, leafAt, WIDE } from "./door.ts";
-import { hung, LAMP_LAYER, LampRig, OPEN_LAMPS, roofed, SHADED_LAMPS, shadesLamps } from "./lamp-rig.ts";
+import { besideRoom, hung, LAMP_LAYER, LampRig, OPEN_LAMPS, roofed, SHADED_LAMPS, shadesLamps } from "./lamp-rig.ts";
 import { authoredLamp, type Lamp, type LightHint } from "./lamplight.ts";
 import { voxelMaterial } from "./materials.ts";
 import { objectStance } from "./perch.ts";
@@ -142,6 +143,17 @@ describe("lamplight in the cottage", () => {
     swing(0);
   });
 
+  it("is stopped by the near faces of the blocks too, which the sun's shadow leaves out", () => {
+    // The ground is hollow. Drawn from far faces alone, light slips out under the outer wall's foot.
+    const casters = terrain.group.children.filter((m) => m.castShadow) as Mesh[];
+    expect(casters.length).toBeGreaterThan(0);
+    for (const m of casters) for (const [camera, side] of [[new PerspectiveCamera(), DoubleSide], [new OrthographicCamera(), FrontSide]] as const) {
+      const depth = new MeshDepthMaterial({ side: FrontSide });
+      m.onBeforeShadow(undefined as never, m as never, undefined as never, camera, m.geometry, depth, undefined as never);
+      expect(depth.side).toBe(side);
+    }
+  });
+
   it("needs panes that cast no shadow", () => {
     const panes: Mesh[] = [];
     house.traverse((o) => { if ((o as Mesh).isMesh && o.parent?.name === "glass") panes.push(o as Mesh); });
@@ -175,11 +187,37 @@ describe("where a lamp's light hangs", () => {
     }
   });
 
+  it("never leaves the building, round a corner or through an open window", () => {
+    const ROOF = 10;
+    /** A building of these rooms (x0, x1, z0, z1 in blocks, inclusive), walled and roofed, with gaps in its walls. */
+    const building = (rooms: number[][], gaps: number[][] = []) => fixture((set) => {
+      floor(set);
+      const inside = (x: number, z: number) => rooms.some(([x0, x1, z0, z1]) => x >= x0! && x <= x1! && z >= z0! && z <= z1!);
+      const near = (x: number, z: number) => [-1, 0, 1].some((i) => [-1, 0, 1].some((j) => inside(x + i, z + j)));
+      for (let x = 0; x < 32; x++) for (let z = 0; z < 32; z++) {
+        if (!near(x, z)) continue;
+        set(x, ROOF, z, "plank");
+        if (!inside(x, z)) for (let y = 4; y < ROOF; y++) if (!gaps.some(([gx, gz, low]) => gx === x && gz === z && y >= low!)) set(x, y, z, "plank");
+      }
+    }, []).ground;
+    const at = (x: number, y: number, z: number) => new Vector3(-4 + (x + 0.5) / 2, -2 + (y + 0.5) / 2, -4 + (z + 0.5) / 2);
+    const cases: [string, Ground, Vector3[]][] = [
+      ["an L", building([[5, 14, 5, 6], [5, 6, 5, 14]]), [at(5, 4, 5), at(6, 4, 6), at(14, 4, 5), at(5, 4, 14)]],
+      ["a small room with a window up to the roof", building([[8, 11, 8, 12]], [[12, 10, 6], [12, 11, 6]]), [at(8, 4, 10), at(11, 4, 10), at(8, 4, 8)]],
+      ["a room with a doorway", building([[8, 13, 8, 13]], [[10, 7, 4], [11, 7, 4]]), [at(10, 4, 13), at(11, 4, 8), at(8, 4, 8)]],
+    ];
+    for (const [name, g, places] of cases) for (const from of places) for (const reach of [6, 11, 20]) {
+      const p = hung(g, from, reach);
+      const solid = g.solidAt({ x: Math.floor((p.x + 4) * 2), y: Math.floor((p.y + 2) * 2), z: Math.floor((p.z + 4) * 2) });
+      expect([roofed(g, p), solid], `${name}: ${from.toArray()} to ${p.toArray()}`).toEqual([true, false]);
+    }
+  });
+
   it("is the lamp's own place in the open", () => {
     const from = inHouse(-4, 1.5, 4);
     expect(roofed(ground, from)).toBe(false);
     const rig = new LampRig(64);
-    settle(rig, [lampAt(from)]);
+    settle(rig, [lampAt(from, { distance: 1 })]);
     expect(burning(rig)).toHaveLength(1);
     expect(burning(rig)[0]!.castShadow).toBe(false);
     expect(burning(rig)[0]!.position.toArray()).toEqual(from.toArray());
@@ -188,7 +226,8 @@ describe("where a lamp's light hangs", () => {
 
 describe("the lamp budget", () => {
   const indoors = Array.from({ length: 5 }, (_, i) => lampAt(inHouse(1.5 + i, 1.5, 2.5)));
-  const outdoors = Array.from({ length: 9 }, (_, i) => lampAt(inHouse(-3 - i, 1.5, 4)));
+  // Too weak to reach the house.
+  const outdoors = Array.from({ length: 9 }, (_, i) => lampAt(inHouse(-3 - i, 1.5, 4), { distance: 1 }));
 
   it("lights the nearest few, and a roofed lamp only with a shadow", () => {
     const rig = new LampRig(64);
@@ -199,6 +238,35 @@ describe("the lamp budget", () => {
     const open = on.filter((l) => !l.castShadow).map((l) => l.position.x).sort((a, b) => b - a);
     expect(open).toEqual(outdoors.slice(0, OPEN_LAMPS).map((l) => l.anchor.position.x));
     for (const l of on) if (!l.castShadow) expect(roofed(ground, l.position)).toBe(false);
+  });
+
+  it("gives a lamp beside the house a shadow, unless two inside need them", () => {
+    const beside = lampAt(inHouse(-1.5, 1.5, 4)), far = lampAt(inHouse(-7, 1.5, -7), { distance: 2 });
+    expect(besideRoom(ground, beside.anchor.position, 11)).toBe(true);
+    expect(besideRoom(ground, far.anchor.position, 2)).toBe(false);
+    const rig = new LampRig(64);
+    const shadedAt = () => burning(rig).filter((l) => l.castShadow).map((l) => l.position.toArray().toString());
+    const spot = beside.anchor.position.toArray().toString();
+    let now = settle(rig, [beside, far, indoors[0]!]);
+    expect(shadedAt()).toContain(spot);
+    expect(burning(rig)).toHaveLength(3);
+    now = settle(rig, [beside, far, indoors[0]!, indoors[4]!], now);
+    now = settle(rig, [beside, far, indoors[0]!, indoors[4]!], now);
+    expect(shadedAt()).toHaveLength(2);
+    expect(shadedAt()).not.toContain(spot);
+    // It still burns, without one.
+    expect(burning(rig).map((l) => l.position.toArray().toString())).toContain(spot);
+  });
+
+  it("draws no light for a lamp that is hidden", () => {
+    const lamp = lampAt(inHouse(-4, 1.5, 4), { distance: 1 }), model = new Group();
+    model.add(lamp.anchor);
+    const rig = new LampRig(64);
+    let now = settle(rig, [lamp]);
+    expect(burning(rig)).toHaveLength(1);
+    model.visible = false;
+    now = settle(rig, [lamp], now);
+    expect(burning(rig)).toHaveLength(0);
   });
 
   it("never changes what a shader is compiled for", () => {
@@ -256,6 +324,33 @@ describe("a lamp's shadow", () => {
     expect(draws(rig, () => [creature((x += 0.1), 40)], now + 3000, 3)).toBe(0);
     rig.invalidate();
     expect(draws(rig, () => [], now + 6000, 1)).toBe(1);
+  });
+
+  it("is not drawn for a light no lamp has, however much changes", () => {
+    const rig = new LampRig(64);
+    rig.update({ lamps: [], focus, ground, creatures: [] }, 0, 0.016);
+    drawn(rig);
+    for (let i = 1; i < 50; i++) {
+      rig.invalidate();
+      expect(rig.update({ lamps: [], focus, ground, creatures: [] }, i * 16, 0.016)).toBe(false);
+    }
+  });
+
+  it("follows a door that swings thirty times a second at most, to where it stops", () => {
+    const rig = new LampRig(64);
+    const now = settle(rig, [lamp]);
+    let n = 0, last = 0;
+    for (let i = 0; i < 120; i++) {
+      const t = now + (i * 1000) / 120;
+      if (i < 60) rig.invalidate(); // half a second of swinging
+      if (rig.update({ lamps: [lamp], focus, ground, creatures: [] }, t, 1 / 120)) n++, (last = i);
+      // Only the light in use: the other shadow stays as it is.
+      expect(lights(rig).filter((l) => l.castShadow && l.shadow.needsUpdate).length).toBeLessThanOrEqual(1);
+      drawn(rig);
+    }
+    expect(n).toBeGreaterThan(12);
+    expect(n).toBeLessThanOrEqual(17);
+    expect(last).toBeGreaterThanOrEqual(59);
   });
 
   it("follows a creature in reach, thirty times a second at most, and lets it go", () => {
