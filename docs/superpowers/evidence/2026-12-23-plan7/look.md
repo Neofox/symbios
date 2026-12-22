@@ -1,7 +1,7 @@
 # Plan 7 look: light and sky
 
-**Date:** 23 December 2026 · **Status:** waits for Jérôme · **Branch:**
-`block-world-7`
+**Date:** 23 December 2026 · **Status:** merged at Jérôme's word ("Merge and
+push everything in main as you are doing them"); his look at it is still to come
 
 All pictures were taken in the Ardia browser from the `day` replay, held
 nearly still. Each sheet shows five places (island, home, cottage, door,
@@ -37,6 +37,26 @@ Start the viewer with `pnpm --filter @symbios/web dev`, then open:
 | After sunset, the windows on the grass | `http://127.0.0.1:5173/?stream=day&view=cottage&seek=340` |
 | Clouds drifting at noon | `http://127.0.0.1:5173/?stream=day&view=home&seek=170` |
 | Sunrise from home | `http://127.0.0.1:5173/?stream=day&view=home&seek=30` |
+
+## What it costs
+
+GPU time a frame (p50), plan 6's tip against this branch, in the Ardia browser
+at 1920 × 1080 on an Apple M2 Pro. Two page loads a side, alternating, while
+the World Lab suite kept the processor busy. Every view held 120 frames a
+second.
+
+| View | Plan 6 | First version | Now |
+| - | -: | -: | -: |
+| Island | 4.23 ms | +7% | +3% |
+| Creature | 2.23 ms | +28% | −6% |
+| Cottage | 2.34 ms | +26% | −7% |
+| Spine | 3.76 ms | +8% | +10% |
+| Map | 3.50 ms | +5% | +11% |
+
+The first version broke the design's 20% limit. Every pixel ran three.js's full
+reflective formula for six lamps, five of them dark. Lamplight is matte now,
+skips lamps that are out or out of reach, and looks its shadow up once instead
+of five times. The picture is the same.
 
 ## Points raised for the look
 

@@ -23,10 +23,10 @@ import { withBase } from 'vitepress'
   <div class="done"><strong>W6</strong><span>Workshop · 14 chains verified</span></div>
   <div class="done"><strong>W2.2</strong><span>Island redesign · four seasons</span></div>
   <div class="done"><strong>W7</strong><span>World Lab · 177-run suite</span></div>
-  <div class="ongoing"><strong>Home</strong><span>Cottage and ladders · in review</span></div>
+  <div class="done"><strong>Home</strong><span>Cottage and ladders</span></div>
 </div>
 
-**A home made of blocks.** The cabin is gone. In its place stands a cottage the creature can live in, take apart and repair. The ruins and large rocks are blocks too. The creature can make ladders, stand on them and work from them, and it can pick up what it placed. A [recorded trip](/lab#a-trip-from-the-cottage) does all of this and passes its check. The long checks on the changed island, and Jérôme’s final look, are in the [gate record](/source/docs/superpowers/evidence/2026-12-21-plan6/gate.md.txt). [The creature’s home](/home) · [Review](/source/docs/reviews/2026-12-21-buildings.md.txt) · [ADR 0025](/source/docs/adr/0025-buildings-ladders-pick-up.md.txt)
+**A home made of blocks.** The cabin is gone. In its place stands a cottage the creature can live in, take apart and repair. The ruins and large rocks are blocks too. The creature can make ladders, stand on them and work from them, and it can pick up what it placed. A [recorded trip](/lab#a-trip-from-the-cottage) does all of this and passes its check. The long checks on the changed island are in the [gate record](/source/docs/superpowers/evidence/2026-12-21-plan6/gate.md.txt). [The creature’s home](/home) · [Review](/source/docs/reviews/2026-12-21-buildings.md.txt) · [ADR 0025](/source/docs/adr/0025-buildings-ladders-pick-up.md.txt)
 
 **Four real seasons, in World Lab.** The year keeps its 60 days, with four 15-day seasons: spring, a dry and hot summer, a wet autumn, and a cold, snowy winter. Snow piles up and melts in spring. Ponds and the ground freeze, broadleaf trees go bare while pines stay green, and perennials sleep through the frost. A small lab world passed its independent check over three years on five climates, and on a sixth held back until the end. Jérôme approved the look in the viewer, the final review is closed, and a last cleanup made frozen ponds show their snow and creatures step off thawing ice onto the shore. [Watch a year](/lab#a-year-of-seasons) · [W2.1 review](/source/docs/reviews/2026-12-17-four-seasons.md.txt) · [ADR 0022](/source/docs/adr/0022-four-seasons.md.txt)
 

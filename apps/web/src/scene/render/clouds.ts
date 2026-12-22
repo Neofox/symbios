@@ -113,8 +113,13 @@ uniform float uCloudThreshold;
 uniform float uCloudBlur;
 float cloudLight(vec2 xz) {
   vec2 p = xz / ${CLOUD_TILE.toFixed(1)};
-  vec3 rank = vec3(texture2D(uCloudMap, p + uCloudDrift[0]).r, texture2D(uCloudMap, p + uCloudDrift[1]).g, texture2D(uCloudMap, p + uCloudDrift[2]).b);
-  float shade = dot(smoothstep(vec3(uCloudThreshold - ${CLOUD_EDGE.toFixed(3)}), vec3(uCloudThreshold + ${CLOUD_EDGE.toFixed(3)}), rank), uCloudMix);
+  // A wind shows two noises at most (cloudMix), and a clear sky none.
+  if (uCloudCover <= 0.0) return 1.0;
+  float low = uCloudThreshold - ${CLOUD_EDGE.toFixed(3)}, high = uCloudThreshold + ${CLOUD_EDGE.toFixed(3)};
+  float shade = 0.0;
+  if (uCloudMix.x > 0.0) shade += uCloudMix.x * smoothstep(low, high, texture2D(uCloudMap, p + uCloudDrift[0]).r);
+  if (uCloudMix.y > 0.0) shade += uCloudMix.y * smoothstep(low, high, texture2D(uCloudMap, p + uCloudDrift[1]).g);
+  if (uCloudMix.z > 0.0) shade += uCloudMix.z * smoothstep(low, high, texture2D(uCloudMap, p + uCloudDrift[2]).b);
   return 1.0 - ${CLOUD_DEPTH.toFixed(3)} * mix(shade, uCloudCover, uCloudBlur);
 }`;
 

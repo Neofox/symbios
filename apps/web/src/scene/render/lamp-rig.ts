@@ -38,12 +38,15 @@ const STRONG = 0.8;
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 /** A lamp keeps its light until another is nearer by this share. */
 const KEEPS = 0.8;
+/** Metres from a lamp within which a creature's shadow is large and quick. */
+const CLOSE = 5;
 /** Shares of full strength a second, coming on and going out. */
 const FADE = 4;
 /** Nothing this near a lamp shades it: its own frame and brim. */
 const OWN_BODY = 0.35;
-/** Milliseconds between shadows while something moves, and of a creature that only breathes. */
+/** Milliseconds between shadows while something moves, while it moves far from the lamp, and of a creature that only breathes. */
 const MOVING_MILLIS = 1000 / 30;
+const FAR_MILLIS = 1000 / 10;
 const BREATHING_MILLIS = 1000 / 8;
 
 /** Lets `model`'s solid parts stop lamplight. */
@@ -164,7 +167,6 @@ export class LampRig {
         light.shadow.camera.layers.enable(LAMP_LAYER);
         light.shadow.bias = -0.003;
         light.shadow.normalBias = 0.06;
-        light.shadow.radius = 1.5;
         light.shadow.autoUpdate = false;
         // Drawn once from the start: a program with shadow maps needs them, whatever they hold.
         light.shadow.needsUpdate = true;
@@ -268,11 +270,17 @@ export class LampRig {
   #stirred(s: Slot, creatures: readonly Object3D[], nowMillis: number): boolean {
     const reach = s.light.distance + 1;
     const now: number[] = [];
-    for (const { position: p, rotation: r } of creatures) if (p.distanceTo(s.light.position) < reach) now.push(p.x, p.y, p.z, r.y);
+    let nearest = Infinity;
+    for (const { position: p, rotation: r } of creatures) {
+      const far = p.distanceTo(s.light.position);
+      if (far >= reach) continue;
+      nearest = Math.min(nearest, far);
+      now.push(p.x, p.y, p.z, r.y);
+    }
     const was = s.poses;
     const walked = now.length !== was.length || now.some((v, i) => Math.abs(v - was[i]!) > 0.004);
     if (!walked && now.length === 0) return false;
-    if (nowMillis - s.drawnAt < (walked ? MOVING_MILLIS : BREATHING_MILLIS)) return false;
+    if (nowMillis - s.drawnAt < (walked ? (nearest < CLOSE ? MOVING_MILLIS : FAR_MILLIS) : BREATHING_MILLIS)) return false;
     was.length = 0;
     was.push(...now);
     return true;

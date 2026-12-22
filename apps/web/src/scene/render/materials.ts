@@ -35,17 +35,50 @@ export interface VoxelMaterialOptions {
 
 const cache = new Map<string, MeshStandardMaterial>();
 
-/** The point light section of three's light loop: lit in `lampAlbedo`, and skipped for a light that does not reach. */
+/**
+ * Whether a lamp's shadow leaves `way`, the vector from the lamp, in the light: three's getPointShadow
+ * with one lookup, which the GPU filters over four texels, instead of five.
+ */
+const LAMP_SHADOW = /* glsl */ `
+#if defined( USE_SHADOWMAP ) && NUM_POINT_LIGHT_SHADOWS > 0
+float lampShadow( samplerCubeShadow map, vec3 way, float bias, float near, float far ) {
+  vec3 axes = abs( way );
+  float depth = max( max( axes.x, axes.y ), axes.z );
+  if ( depth < near || depth > far ) return 1.0;
+  return texture( map, vec4( way, far / ( far - near ) + bias - near * far / ( ( far - near ) * depth ) ) );
+}
+#endif`;
+
+/**
+ * Lamplight, in place of the point light section of three's light loop: matte, in a voxel's own colour
+ * (`lampAlbedo`). Every pixel of the island goes through it, so a light that is out, too far or behind the
+ * face costs next to nothing, and none pays for the highlight that these surfaces do not show.
+ */
 const LAMP_LIGHTS = ((): string => {
   const chunk = ShaderChunk.lights_fragment_begin;
   const from = chunk.indexOf("#if ( NUM_POINT_LIGHTS > 0 )"), to = chunk.indexOf("#if ( NUM_SPOT_LIGHTS > 0 )");
   if (from < 0 || to < from) throw new Error("shader patch: three's point light section has moved");
-  const call = "RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );";
   return `${chunk.slice(0, from)}
-vec3 gradedAlbedo = material.diffuseContribution;
-material.diffuseContribution = lampAlbedo;
-${patchOnce(chunk.slice(from, to), call, `if (directLight.visible) { ${call} }`)}
-material.diffuseContribution = gradedAlbedo;
+#if NUM_POINT_LIGHTS > 0
+  vec3 lampWay, lampLight;
+  float lampFar, lampFacing;
+  #pragma unroll_loop_start
+  for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) {
+    if ( pointLights[ i ].color.r > 0.0 ) {
+      lampWay = pointLights[ i ].position - geometryPosition;
+      lampFar = length( lampWay );
+      lampFacing = dot( geometryNormal, lampWay );
+      if ( lampFar < pointLights[ i ].distance && lampFacing > 0.0 ) {
+        lampLight = pointLights[ i ].color * getDistanceAttenuation( lampFar, pointLights[ i ].distance, pointLights[ i ].decay );
+        #if defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_POINT_LIGHT_SHADOWS )
+        if ( receiveShadow ) lampLight *= lampShadow( pointShadowMap[ i ], vPointShadowCoord[ i ].xyz, pointLightShadows[ i ].shadowBias, pointLightShadows[ i ].shadowCameraNear, pointLightShadows[ i ].shadowCameraFar );
+        #endif
+        reflectedLight.directDiffuse += lampLight * ( lampFacing / lampFar ) * BRDF_Lambert( lampAlbedo );
+      }
+    }
+  }
+  #pragma unroll_loop_end
+#endif
 ${chunk.slice(to)}`;
 })();
 
@@ -74,7 +107,8 @@ vec4 cloudAt = vec4(transformed, 1.0);
 cloudAt = instanceMatrix * cloudAt;
 #endif
 vCloudAt = (modelMatrix * cloudAt).xz;`);
-    shader.fragmentShader = patchOnce(shadeSunlight(shader.fragmentShader), "#include <lights_fragment_begin>", LAMP_LIGHTS);
+    shader.fragmentShader = patchOnce(patchOnce(shadeSunlight(shader.fragmentShader), "#include <lights_fragment_begin>", LAMP_LIGHTS),
+      "#include <shadowmap_pars_fragment>", `#include <shadowmap_pars_fragment>\n${LAMP_SHADOW}`);
     if (fx)
       shader.vertexShader = shader.vertexShader
         .replace(
@@ -126,7 +160,7 @@ diffuseColor.rgb *= mix(1.0, 0.62 + 0.38 * uNight, vEmissive);`,
 totalEmissiveRadiance += diffuseColor.rgb * vEmissive * (0.12 + 2.6 * uNight);`,
       );
   };
-  m.customProgramCacheKey = () => `voxel_${key}_v4`;
+  m.customProgramCacheKey = () => `voxel_${key}_v6`;
   cache.set(key, m);
   return m;
 }
