@@ -126,9 +126,9 @@ The new clips change the asset catalog, so the bundle and every hash that includ
 
 ## Final captures (Task 15, 22 December 2026)
 
-`captures/final/` was taken in Ardia at `20be952`, with the second bubble and the new clips together, at twice the pixel density, then scaled to 1600 px wide. The first 13 repeat the look-1 framings with the camera calls and replay times of look-2. The home trip is `~/symbios-lab/plan6/fix-home-head` and the workshop trip `~/symbios-lab/plan6/task13e/trip-2`.
+`captures/final/` was taken in Ardia at `20be952`, with the second bubble and the new clips together, at twice the pixel density, then scaled to 1600 px wide. The first 13 repeat the look-1 framings with the camera calls and replay times of look-2. The home trip is `~/symbios-lab/plan6/fix-home-head` and the workshop trip `~/symbios-lab/plan6/task13e/trip-2`. All lab pictures use the lab's inspection lighting. The sheets of turns, zoom and doors are a selection of small tiles.
 
-**Against look-2:** the eight outdoor framings of the `day` replay differ in at most 0.04% of their pixels (more than 4% off), in small specks along foliage and block edges. In the three home-trip framings only the creature's pose and the panel text differ. Against look-1, compared by eye, the only other changes outdoors are the approved trim and altar.
+**Against look-2:** in the eight outdoor framings of the `day` replay, 0.3% to 1.3% of the pixels differ by more than 10 levels in 255, as one-pixel smoothing along block edges. After a 2-pixel blur at most 0.01% still do, so no shape or colour changed. In the three home-trip framings only the creature's pose and the panel text differ. Against look-1, compared by eye, the only other changes outdoors are the approved trim and altar.
 
 | Capture | What it shows |
 | - | - |
@@ -147,12 +147,12 @@ The new clips change the asset catalog, so the bundle and every hash that includ
 | ![](captures/final/home-trip-eave-ladder.png) | Home trip, tick 40,930: replacing the eave from the ladder, now with the `ladder_work` clip. |
 | ![](captures/final/inside-dragged-night.png) | Asleep at night after the drag Jérôme reported, `rig.orbit(2.6, -0.05); rig.pan(-0.12, 0)`: the hole is round the body in the bed. |
 | ![](captures/final/climbing-tower-ladders.png) | Home trip, tick 38,997: climbing the tower's ladders. |
-| ![](captures/final/digging-eave-from-ladder.png) | Home trip, tick 40,905: digging the eave from the ladder. The paw strikes the wall at chest height; the tile is above its head. |
+| ![](captures/final/digging-eave-from-ladder.png) | Home trip, tick 40,905, with the clip held at the start of its loop: digging the eave from the ladder. The paw strikes the wall at chest height, while the tile is 2 to 2.5 m over its feet. |
 | ![](captures/final/sitting-on-stool.png) | Workshop trip, tick 71,321: sitting on the stool at the workbench. |
 | ![](captures/final/turn-asleep-night.png) | A full turn round the sleeper in steps of 30°, `seek=5`, pitch 0.25 (first two rows) and 1.0. It is visible in 24 of 24. In two of them, 0° and 30° at the low pitch, only the top of its head shows. |
 | ![](captures/final/turn-asleep-day.png) | The same turn by day, home trip, tick 30,000: 24 of 24. |
 | ![](captures/final/zoom.png) | View heights 2.2, 3, 6, 9, 13 and 20 m, from yaw 0.45 and −2.49, by day (first two rows) and at night: 24 of 24. |
 | ![](captures/final/door-out.png) | Walking out, home trip, from tick 36,194 in steps of four: from behind (three rows), the front and the side. |
-| ![](captures/final/door-in.png) | Walking in, from tick 40,510 in steps of three: from behind, the front and the side. Before the doorstep, the house hides the creature from behind. |
-| ![](captures/final/problem-hole-edge-outside.png) | **Problem.** Tick 36,250, from behind (yaw 0.45, pitch 0.48, 7 m): outside, one block down, the hole has a straight edge that hides about a third of the creature, and a second piece shows the inside of the house. It lasts about half a second. |
+| ![](captures/final/door-in.png) | Walking in, ticks 40,510 to 40,534: from behind, the front and the side. Before the doorstep, the house hides the creature from behind. |
+| ![](captures/final/problem-hole-edge-outside.png) | **Problem.** Tick 36,250, from behind (yaw 0.45, pitch 0.48, 7 m): outside, one block down, the hole has a straight edge that hides about a third of the creature, and a second piece shows the inside of the house. Tick by tick (pitch 0.6, 8 m) the edge touches the creature from 36,250 to 36,257, less each tick: up to 0.8 s. |
 | ![](captures/final/problem-corner-post.png) | **Problem.** Tick 36,194, from the side (yaw 1.57): the corner post hides half of the creature as it reaches the door. |

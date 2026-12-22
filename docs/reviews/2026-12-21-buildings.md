@@ -105,8 +105,9 @@ symbios.scene.rig.follow = { id: "ent_000001", get: () => symbios.scene.entities
 symbios.scene.rig.go({ ...symbios.scene.rig.goal, yaw: 2.6, pitch: 0.7, height: 4.2 });
 ```
 
-It lasts until you move the view or reload the page. Drag with the right
-button to turn and with the left to move, and use the wheel to zoom. Enter a
+Drag with the right button to turn and use the wheel to zoom. Dragging with
+the left button moves the view and ends the follow, and so does reloading the
+page; paste the lines again. Enter a
 tick under **Go to tick**, set the speed to 1× (it starts at 1800×), then
 play. Ten ticks are one second. Trees or the hillside hide the creature from
 some sides, so turn the view if you do not see it.
@@ -138,7 +139,7 @@ The ticks come from the recording's `actions.csv`.
 1. Go to tick 30,000 with the follow lines above. The hole is open round the
    sleeper.
 2. Drag to turn and move the view. The hole stays on the creature, not on
-   the middle of the screen. Moving the view ends the follow.
+   the middle of the screen.
 3. Look at the bed and the table: they are whole.
 4. Press `C` to close the hole, and again to open it. After that it works
    by itself as before.
@@ -146,7 +147,7 @@ The ticks come from the recording's `actions.csv`.
    door, and the hole stays until the house no longer hides it: about 36,206
    from the front or the side, and 36,277 or later from behind. **Known flaw:**
    from behind, at about 36,250, the creature steps down a block and the hole
-   gets a straight edge that hides about a third of it for half a second
+   gets a straight edge that hides up to a third of it for up to 0.8 s
    ([picture](../superpowers/evidence/2026-12-21-plan6/captures/final/problem-hole-edge-outside.png)).
 
 ### The other clips
