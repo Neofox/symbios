@@ -63,7 +63,7 @@ interface Visual {
   held: { slug: string; obj: Object3D | undefined } | undefined;
 }
 
-/** Seconds between two seeks. In a fast replay every batch of ticks is one, and a door swings as it does in play. */
+/** Seconds between two seeks of a lab that plays. When it plays fast every batch of ticks is one, and a door swings as it does in play. */
 const APART = 1;
 
 /** Paw position in the arm_r joint frame (metres): just in front of the paw. */
@@ -185,9 +185,9 @@ export class EntityRegistry {
     }
   }
 
-  /** Draws the world `dt` seconds after the last frame. A paused lab passes the seconds its own time went on, for its steps. */
-  sync(store: WorldStore, interp: PoseInterpolator, dt: number, lamplight: number, paused?: { played: number }): void {
-    const played = paused?.played ?? dt;
+  /** Draws the world `dt` seconds after the last frame. A lab says whether it plays, and how many seconds its own time went on. */
+  sync(store: WorldStore, interp: PoseInterpolator, dt: number, lamplight: number, lab?: { playing: boolean; played: number }): void {
+    const played = lab?.played ?? dt;
     const seen = new Set<string>();
     const around: Surroundings = {
       volume: this.volume,
@@ -225,14 +225,14 @@ export class EntityRegistry {
       }
     }
     for (const v of [...this.#visuals.values()]) if (!seen.has(v.id)) this.#remove(v);
-    this.#swingDoors(interp, dt, played, paused !== undefined);
+    this.#swingDoors(interp, dt, played, lab?.playing === true);
   }
 
-  #swingDoors(interp: PoseInterpolator, dt: number, played: number, paused: boolean): void {
-    // One seek is drawn at once. In a run of them, only the last is, when the lab stops there.
-    const atOnce = this.#sought ? paused || this.#calm > APART : this.#swinging && paused;
+  #swingDoors(interp: PoseInterpolator, dt: number, played: number, playing: boolean): void {
+    // A seek is drawn at once. In the run of them that a fast lab plays, only the last is, when it stops there.
+    const atOnce = this.#sought ? !playing || this.#calm > APART : this.#swinging && !playing;
     if (this.#sought) this.#swinging = !atOnce;
-    else if (paused || this.#calm > APART) this.#swinging = false;
+    else if (!playing || this.#calm > APART) this.#swinging = false;
     this.#calm = this.#sought ? dt : this.#calm + dt;
     this.#sought = false;
     let walkers: Walker[] | undefined;

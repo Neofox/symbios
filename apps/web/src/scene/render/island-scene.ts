@@ -557,7 +557,7 @@ export class IslandScene {
     const creatures = this.#creatureRoots;
     creatures.length = 0;
     if (d) {
-      this.entities.sync(d.store, this.interp, dt, lamps, lab === "paused" ? { played: stepped } : undefined);
+      this.entities.sync(d.store, this.interp, dt, lamps, lab && { playing: lab === "playing", played: lab === "playing" ? dt : stepped });
       this.#hideScatterUnderStructures();
       for (const [id, pose] of this.interp.visuals) {
         const creature = this.entities.creature(id);

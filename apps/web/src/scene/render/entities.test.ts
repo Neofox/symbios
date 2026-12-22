@@ -356,7 +356,7 @@ describe("a door", () => {
       v.store.entities.set(door.id, door);
     };
     place(0.25, 8, 0);
-    const frame = (dt = 1 / 60, paused?: { played: number }) => v.registry.sync(v.store, v.interp, dt, 0, paused);
+    const frame = (dt = 1 / 60, lab?: { playing: boolean; played: number }) => v.registry.sync(v.store, v.interp, dt, 0, lab);
     frame();
     await Promise.all([v.lib.get(door.assetId), v.lib.get(actor.assetId)]);
     const root = v.registry.object(door.id)!;
@@ -465,30 +465,54 @@ describe("a door", () => {
     const open = node.rotation.y;
     // Paused, nothing moves it, but its own steps do.
     place(0.25, 6, 0);
-    for (let i = 0; i < 90; i++) frame(1 / 60, { played: 0 });
+    for (let i = 0; i < 90; i++) frame(1 / 60, { playing: false, played: 0 });
     expect(node.rotation.y).toBe(open);
-    for (let i = 0; i < 5; i++) frame(1 / 60, { played: 0.1 });
+    for (let i = 0; i < 5; i++) frame(1 / 60, { playing: false, played: 0.1 });
     expect(Math.abs(node.rotation.y)).toBeLessThan(Math.abs(open));
     expect(node.rotation.y).not.toBe(0);
     wait();
     expect(Math.abs(node.rotation.y)).toBe(0);
-    // Seeks in a row: it swings, once.
+    // Every batch of a lab that plays fast is a seek: it swings, once.
+    const fast = () => frame(1 / 60, { playing: true, played: 1 / 60 });
     registry.settle();
     place(0.25, 6, 0);
-    frame();
+    fast();
     registry.settle();
     place(0.25, 0, -1);
-    frame();
+    fast();
     const first = Math.abs(node.rotation.y);
     expect(first).toBeGreaterThan(0);
     expect(first).toBeLessThan(0.1);
     registry.settle();
     place(0.25, 6, 0);
-    frame();
+    fast();
     expect(Math.abs(node.rotation.y)).toBeGreaterThan(first);
     // Where the lab stops, it is shut at once.
-    frame(1 / 60, { played: 0 });
+    frame(1 / 60, { playing: false, played: 0 });
     expect(Math.abs(node.rotation.y)).toBe(0);
+  });
+
+  it("is in the right state at once each time, for a tab that wakes and then gets its snapshot, or two quick seeks", async () => {
+    const { registry, place, frame, node } = await doorway(2);
+    const turn = () => Math.abs(node.rotation.y);
+    for (let i = 0; i < 90; i++) frame();
+    // Awake, it draws what it had. The snapshot of where the creature is now comes some frames later.
+    registry.settle();
+    place(0.25, 6, 0);
+    frame(0.25);
+    expect(turn()).toBe(0);
+    for (let i = 0; i < 6; i++) frame();
+    registry.settle();
+    place(0.25, 0, -1);
+    frame();
+    const open = turn();
+    expect(open).toBeGreaterThan(3);
+    frame();
+    expect(turn()).toBe(open);
+    registry.settle();
+    place(0.25, 6, 0);
+    frame();
+    expect(turn()).toBe(0);
   });
 });
 
