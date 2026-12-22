@@ -1,22 +1,26 @@
-import { MathUtils, PointLight, type Object3D } from "three";
+import { Color, MathUtils, type Object3D } from "three";
 
-interface LightHint {
+/** An asset part's `light` hint (voxel/asset.ts). */
+export interface LightHint {
   color: string;
   intensity: number;
   distance: number;
 }
 
-export function addAuthoredLight(anchor: Object3D, hint: LightHint) {
-  const light = new PointLight(hint.color, 0, hint.distance, 1.6);
-  light.name = anchor.name + "_point";
-  light.visible = false;
-  anchor.add(light);
-  return { light, base: hint.intensity };
+/** A lamp as the world has it, lit or not. Whether and how it is drawn is the LampRig's. */
+export interface Lamp {
+  /** The part its light comes from. */
+  readonly anchor: Object3D;
+  readonly color: Color;
+  readonly intensity: number;
+  /** Metres it reaches. */
+  readonly distance: number;
+  /** 0 = out, 1 = burning. */
+  strength: number;
 }
 
-export function setLampStrength(lamp: ReturnType<typeof addAuthoredLight>, strength: number): void {
-  lamp.light.intensity = lamp.base * strength;
-  lamp.light.visible = lamp.light.intensity > 0.001;
+export function authoredLamp(anchor: Object3D, hint: LightHint): Lamp {
+  return { anchor, color: new Color(hint.color), intensity: hint.intensity, distance: hint.distance, strength: 0 };
 }
 
 /** Kept separate from the night sky so the lamps come on during twilight. */
@@ -24,11 +28,12 @@ export function lampStrength(sunElevation: number): number {
   return 1 - MathUtils.smoothstep(sunElevation, -0.065, 0.22);
 }
 
-export function lightStaticProps(props: Object3D) {
-  const anchors: { node: Object3D; hint: LightHint }[] = [];
-  props.traverse(node => {
-    const hint = node.userData.symbios?.light as LightHint | undefined;
-    if (hint) anchors.push({ node, hint });
+/** The lamps among the island's own props. */
+export function staticLamps(props: Object3D): Lamp[] {
+  const lamps: Lamp[] = [];
+  props.traverse((node) => {
+    const hint = (node.userData.symbios as { light?: LightHint } | undefined)?.light;
+    if (hint) lamps.push(authoredLamp(node, hint));
   });
-  return anchors.map(({ node, hint }) => addAuthoredLight(node, hint));
+  return lamps;
 }

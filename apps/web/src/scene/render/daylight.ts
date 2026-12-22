@@ -65,9 +65,9 @@ interface Key {
 const SWITCH = -0.05;
 const KEYS: Key[] = [
   { e: -1, zenith: hex(0x0a1430), horizon: hex(0x1b2a4c), sun: hex(0xa99aef), sunI: 1.0, hemiSky: hex(0x173454), hemiGround: hex(0x2a2340), hemiI: 0.58, amb: hex(0x1d4c86), ambI: 0.72 },
-  { e: -0.26, zenith: hex(0x0e1938), horizon: hex(0x22305a), sun: hex(0xa99aef), sunI: 0.85, hemiSky: hex(0x1b3658), hemiGround: hex(0x2a2340), hemiI: 0.55, amb: hex(0x21488a), ambI: 0.66 },
+  { e: -0.26, zenith: hex(0x0e1938), horizon: hex(0x22305a), sun: hex(0xa99aef), sunI: 0.85, hemiSky: hex(0x20395f), hemiGround: hex(0x2a2340), hemiI: 0.62, amb: hex(0x24498c), ambI: 0.7 },
   // The blue hour.
-  { e: -0.13, zenith: hex(0x22305f), horizon: hex(0x62588a), sun: hex(0xa99aef), sunI: 0.35, hemiSky: hex(0x45538a), hemiGround: hex(0x33293f), hemiI: 0.55, amb: hex(0x3f5690), ambI: 0.5 },
+  { e: -0.13, zenith: hex(0x22305f), horizon: hex(0x62588a), sun: hex(0xa99aef), sunI: 0.45, hemiSky: hex(0x55629a), hemiGround: hex(0x3a2e44), hemiI: 0.8, amb: hex(0x4a60a0), ambI: 0.66 },
   { e: SWITCH, zenith: hex(0x3a4a86), horizon: hex(0xd28672), sun: hex(0xff8a50), sunI: 0, hemiSky: hex(0x8a84b8), hemiGround: hex(0x4c3839), hemiI: 0.82, amb: hex(0x7a74a4), ambI: 0.56 },
   // The sun on the horizon.
   { e: 0.03, zenith: hex(0x5c6eac), horizon: hex(0xf6985c), sun: hex(0xff9a50), sunI: 2.1, hemiSky: hex(0xa29cc6), hemiGround: hex(0x5e4636), hemiI: 0.8, amb: hex(0x9a90ae), ambI: 0.52 },
@@ -143,7 +143,7 @@ export function lightingFor(timeOfDay: number, daylight: number, cloud = 0): Lig
   // Water has no normal to light and no shadow to receive: it takes the ambient, by the height of the
   // light, which stands high all night, and at dusk the glow of the horizon it mirrors.
   const height = lerp(0.85, lifted[1], smooth(-0.15, 0.1, e));
-  const water = Math.hypot(toLinear(ambientColor[0]), toLinear(ambientColor[1])) * (height * 0.5 + 0.5);
+  const water = Math.hypot(toLinear(ambientColor[0]), toLinear(ambientColor[1])) * (height * 0.5 + 0.5) * lerp(0.7, 1, smooth(-0.05, 0.3, e));
   const glow = 0.7 * (1 - smooth(0.1, 0.4, e)) * smooth(-0.2, -0.02, e);
   const bright = Math.max(1e-3, lum(horizon));
   const tint = (c: number) => water * lerp(1, toLinear(c) / bright, glow);

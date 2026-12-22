@@ -4,7 +4,8 @@
 // 5 colours). The creature is 33 voxels tall like the study's villager, so the envelope carries
 // over 1:1: 8 × 10 × 8 voxels. The wood and the iron are the study ramp tones nearest the
 // reference lantern's frame and roof colours; the glass is the palette's emissive flame
-// (lantern.glow, glass.glow). Its light matches the placed torch's range.
+// (lantern.glow, glass.glow). Its light fills a room and reaches out of the windows, 11 m. What it does
+// for plants is the workshop rule's, 3 m, not this.
 import type { AssetSource } from "../../../apps/web/src/scene/voxel/asset.ts";
 import { Vol } from "../lib/kit.ts";
 
@@ -29,7 +30,7 @@ export default {
     return {
       parts: [
         v.part("lantern"),
-        { name: "flame", at: [0, 4, 0], hints: { light: { color: "#ffd37c", intensity: 2, distance: 3 } } },
+        { name: "flame", at: [0, 4, 0], hints: { light: { color: "#ffae52", intensity: 7.5, distance: 11 } } },
       ],
     };
   },

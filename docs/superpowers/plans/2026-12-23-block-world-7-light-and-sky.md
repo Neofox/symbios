@@ -12,8 +12,8 @@ grass.
 **How it runs.** The design has Jérôme look at each part before the next one
 starts. On the night of 22 to 23 December he asked for the plan to be carried
 out while he slept ("feel free to continue and execute plan 7"). So the
-sky with its clouds, the lamps and the two models are separate commits, with
-their own pictures, and each can be taken back.
+sky with its clouds, and the lamps with the two models, are separate commits
+with their own pictures, and each can be taken back.
 **Nothing merges into `main` until he has seen it and said yes.**
 
 Only the viewer and two models change. The kernel, the contracts and the
@@ -45,7 +45,9 @@ grey sky ([look 0](../evidence/2026-12-23-plan7/look.md)):
 | D6 | Six lamps at most are lit at once, the nearest to the view. Two of them can cast shadows. The six lights always exist, dark or not. | A fixed number of lights means no shader compiles when a lamp comes on. |
 | D7 | A lamp under a roof is lit only if it has one of the two shadows. Farther ones keep their glowing glass but light nothing. | No lamp ever shines through a wall. |
 | D8 | The moonlit grade, which turns colours blue-grey at night, no longer touches what a lamp lights. | Lamplight on wood and grass came out grey. |
-| D9 | The lantern's light starts above the lantern, not in its glass. | The lantern stands on the floor in a corner, below the window sills. From there, light could only leave the windows upward and never reach the grass. |
+| D9 | The light of a lamp under a roof hangs higher than the lamp and half way between the walls, at most a quarter of its reach away. In the cottage that is the middle of the room, 2.75 m over the floor. | The lantern stands on the floor in a corner, below the window sills. From there, light could only leave the windows upward and never reach the grass, and it burned the two walls beside it. A real room's walls throw light back, which this viewer does not simulate. |
+| D10 | Trees, bushes and grass cast no shadow in lamplight. Blocks, placed objects and creatures do. | They stand outside the walls, and leaving them out makes a lamp's shadow cheap. |
+| D11 | The light of a low sun comes from a little higher than its disc, at most 11 degrees. | A sun on the horizon lights no level ground at all. |
 
 ## Tasks
 
@@ -62,7 +64,7 @@ grey sky ([look 0](../evidence/2026-12-23-plan7/look.md)):
   *Tests:* the same moment gives the same clouds; the covered share equals
   the cover; no jump between frames; a fast replay fades; the shader patch
   still finds its place in three.js.
-- [ ] **T4 Lamps.** New `render/lamp-rig.ts` in place of the light per lamp:
+- [x] **T4 Lamps.** New `render/lamp-rig.ts` in place of the light per lamp:
   the fixed pool, shadows, redraw only on a change in reach (D6–D8).
   *Tests:* no lamplight through a solid wall; light through a window and an
   open door; the budget holds; the number of lights never changes; a still

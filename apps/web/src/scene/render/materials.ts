@@ -1,4 +1,4 @@
-import { MeshStandardMaterial, type Material, type WebGLProgramParametersWithUniforms } from "three";
+import { MeshStandardMaterial, type Material, ShaderChunk, type WebGLProgramParametersWithUniforms } from "three";
 import { CLOUD_PARS, cloudUniforms, shadeSunlight } from "./clouds.ts";
 import { patchOnce } from "./shader-patch.ts";
 
@@ -10,7 +10,8 @@ import { patchOnce } from "./shader-patch.ts";
  * Voxel material: matte vertex colours with flat shading (GLBs carry no
  * normals), plus two optional vertex effects read from the `_fx` attribute:
  * x = wind sway weight, y = emissive (windows, lanterns) scaled by night.
- * Clouds pass over the key light (clouds.ts).
+ * Clouds pass over the key light (clouds.ts). Lamps (lamp-rig.ts) light a voxel in its own colour, at
+ * night too: the moonlit grade is the sky's and the moon's alone.
  */
 
 export interface SceneUniforms {
@@ -33,6 +34,20 @@ export interface VoxelMaterialOptions {
 }
 
 const cache = new Map<string, MeshStandardMaterial>();
+
+/** The point light section of three's light loop: lit in `lampAlbedo`, and skipped for a light that does not reach. */
+const LAMP_LIGHTS = ((): string => {
+  const chunk = ShaderChunk.lights_fragment_begin;
+  const from = chunk.indexOf("#if ( NUM_POINT_LIGHTS > 0 )"), to = chunk.indexOf("#if ( NUM_SPOT_LIGHTS > 0 )");
+  if (from < 0 || to < from) throw new Error("shader patch: three's point light section has moved");
+  const call = "RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );";
+  return `${chunk.slice(0, from)}
+vec3 gradedAlbedo = material.diffuseContribution;
+material.diffuseContribution = lampAlbedo;
+${patchOnce(chunk.slice(from, to), call, `if (directLight.visible) { ${call} }`)}
+material.diffuseContribution = gradedAlbedo;
+${chunk.slice(to)}`;
+})();
 
 export function voxelMaterial(opts: VoxelMaterialOptions): MeshStandardMaterial {
   const key = `${opts.fx ? "fx" : "plain"}`;
@@ -59,7 +74,7 @@ vec4 cloudAt = vec4(transformed, 1.0);
 cloudAt = instanceMatrix * cloudAt;
 #endif
 vCloudAt = (modelMatrix * cloudAt).xz;`);
-    shader.fragmentShader = shadeSunlight(shader.fragmentShader);
+    shader.fragmentShader = patchOnce(shadeSunlight(shader.fragmentShader), "#include <lights_fragment_begin>", LAMP_LIGHTS);
     if (fx)
       shader.vertexShader = shader.vertexShader
         .replace(
@@ -100,6 +115,7 @@ ${fx ? "varying float vEmissive;" : "const float vEmissive = 0.0;"}`,
         `#include <color_fragment>
 // Moonlit grade: cooler and less saturated at night (emissive voxels keep their colour);
 // lamps and windows read as a dim warm interior by day.
+vec3 lampAlbedo = diffuseColor.rgb;
 float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lum) * vec3(0.74, 0.86, 1.12), uNight * 0.6 * (1.0 - vEmissive));
 diffuseColor.rgb *= mix(1.0, 0.62 + 0.38 * uNight, vEmissive);`,
@@ -110,8 +126,19 @@ diffuseColor.rgb *= mix(1.0, 0.62 + 0.38 * uNight, vEmissive);`,
 totalEmissiveRadiance += diffuseColor.rgb * vEmissive * (0.12 + 2.6 * uNight);`,
       );
   };
-  m.customProgramCacheKey = () => `voxel_${key}_v3`;
+  m.customProgramCacheKey = () => `voxel_${key}_v4`;
   cache.set(key, m);
+  return m;
+}
+
+/** A window's panes: thin, a little blue, and nothing to a shadow. */
+export function glassMaterial(): MeshStandardMaterial {
+  const hit = cache.get("glass");
+  if (hit) return hit;
+  const m = voxelMaterial({ fx: false }).clone();
+  const { onBeforeCompile, customProgramCacheKey } = voxelMaterial({ fx: false });
+  Object.assign(m, { name: "voxel_glass", transparent: true, opacity: 0.3, depthWrite: false, onBeforeCompile, customProgramCacheKey });
+  cache.set("glass", m);
   return m;
 }
 

@@ -42,7 +42,8 @@ import { createWater, type WaterRig } from "./water.ts";
 import { createFalls, type FallsRig } from "./falls.ts";
 import { createRain } from "./rain.ts";
 import { createFireflies, type Fireflies } from "./fireflies.ts";
-import { lampStrength, lightStaticProps, setLampStrength } from "./lamplight.ts";
+import { LampRig } from "./lamp-rig.ts";
+import { type Lamp, lampStrength, staticLamps } from "./lamplight.ts";
 import { Clouds, WEATHER_RATE } from "./clouds.ts";
 import { GroundContacts } from "./contact-shadows.ts";
 import { PublicationFeed } from "./publication-gate.ts";
@@ -83,10 +84,11 @@ function freeze(o: Object3D): void {
   });
 }
 
-const QUALITY: Record<Quality, { dprMax: number; shadow: number }> = {
-  high: { dprMax: 2, shadow: 4096 },
-  balanced: { dprMax: 1.5, shadow: 2048 },
-  low: { dprMax: 1, shadow: 1024 },
+/** Texels a side of the sun's shadow map, and of each of a lamp's six. */
+const QUALITY: Record<Quality, { dprMax: number; shadow: number; lampShadow: number }> = {
+  high: { dprMax: 2, shadow: 4096, lampShadow: 512 },
+  balanced: { dprMax: 1.5, shadow: 2048, lampShadow: 512 },
+  low: { dprMax: 1, shadow: 1024, lampShadow: 256 },
 };
 
 /**
@@ -170,7 +172,8 @@ export class IslandScene {
   readonly #focus = new Vector3();
   #casterRevision = -1;
   #contacts: GroundContacts | undefined;
-  #propLights: ReturnType<typeof lightStaticProps> = [];
+  readonly #lampRig: LampRig;
+  #propLamps: Lamp[] = [];
   props: PropField | undefined;
   vegetation: VegetationLayer | undefined;
   #building = false;
@@ -213,7 +216,10 @@ export class IslandScene {
     this.key.shadow.camera.updateProjectionMatrix();
     // The shadow pass also sees the coarse terrain (terrain-lod.ts).
     this.key.shadow.camera.layers.enable(SHADOW_LAYER);
-    this.scene.add(this.key, this.key.target, this.hemi, this.ambient);
+    // The sun's map and the lamps' are drawn each when they need it.
+    this.key.shadow.autoUpdate = false;
+    this.#lampRig = new LampRig(q.lampShadow);
+    this.scene.add(this.key, this.key.target, this.hemi, this.ambient, this.#lampRig.group);
     this.scene.fog = new FogExp2(0xcfe6f5, 0.0);
     this.scene.background = this.#background;
     this.scene.add(this.static, this.entities.group);
@@ -283,7 +289,10 @@ export class IslandScene {
   updateLabLayer(run: LabTransport): void { this.#layerRun = run; }
 
   #processTerrain(): void {
-    if (this.#readiness.terrainFrame(this.#terrain, this.ground !== undefined, TERRAIN_BUDGETS)) this.#shadows.invalidate();
+    if (this.#readiness.terrainFrame(this.#terrain, this.ground !== undefined, TERRAIN_BUDGETS)) {
+      this.#shadows.invalidate();
+      this.#lampRig.invalidate();
+    }
   }
 
   /** Prepare the replacement off screen. Leave the previous canvas untouched
@@ -433,10 +442,6 @@ export class IslandScene {
         scatter.dispose();
         return;
       }
-      // Lit as the next frame lights them: a lamp that is on adds a point light to every program.
-      const lights = lightStaticProps(props.group);
-      const lamps = lampStrength(this.lighting.sunElevation);
-      for (const lamp of lights) setLampStrength(lamp, lamps);
       start = performance.now();
       await this.#precompile(props.group, scatter.group);
       measure("precompile", start);
@@ -461,7 +466,7 @@ export class IslandScene {
       this.static.add(props.group, scatter.group, vegetation.group);
       freeze(props.group);
       freeze(scatter.group);
-      this.#propLights = lights;
+      this.#propLamps = staticLamps(props.group);
       this.#footprintKey = "";
       this.#readiness.staticBuilt(generation);
       this.#shadows.invalidate();
@@ -477,24 +482,13 @@ export class IslandScene {
   /**
    * Compiles the shader programs that drawing `incoming` will need before it joins the scene, in
    * parallel where the GPU allows (KHR_parallel_shader_compile), so the swap frame does not stall
-   * on compiles. Its lamps change the light count of every lit material, so the drawn world's
-   * materials are compiled again with the new lights, the outgoing props' lamps left out.
+   * on compiles. Lamps never change a program: their lights are always there (lamp-rig.ts).
    */
   async #precompile(...incoming: Object3D[]): Promise<void> {
     const staged = new Scene();
     staged.fog = this.scene.fog;
     staged.add(...incoming);
-    const outgoing = this.props?.group;
-    const shown = outgoing?.visible ?? false;
-    if (outgoing !== undefined) outgoing.visible = false; // its lamps are not gathered
-    let compiled: Promise<unknown>[];
-    try {
-      const cam = this.rig.active;
-      compiled = [this.renderer.compileAsync(this.scene, cam, staged), this.renderer.compileAsync(staged, cam, this.scene)];
-    } finally {
-      if (outgoing !== undefined) outgoing.visible = shown;
-    }
-    await Promise.all(compiled);
+    await this.renderer.compileAsync(staged, this.rig.active, this.scene);
     for (const o of incoming) staged.remove(o);
   }
 
@@ -557,7 +551,7 @@ export class IslandScene {
     const l = (this.lighting = lightingFor(this.timeOfDay, this.daylight, this.clouds.cover));
     sceneUniforms.uNight.value = l.night;
     const lamps = lampStrength(l.sunElevation);
-    for (const lamp of this.#propLights) setLampStrength(lamp, lamps);
+    for (const lamp of this.#propLamps) lamp.strength = lamps;
     const creatures = this.#creatureRoots;
     creatures.length = 0;
     if (d) {
@@ -620,6 +614,7 @@ export class IslandScene {
     this.#scatter?.update(cam, this.renderer.domElement.height);
     if (this.entities.shadowRevision !== this.#casterRevision) {
       this.#shadows.invalidate();
+      this.#lampRig.invalidate();
       this.#casterRevision = this.entities.shadowRevision;
     }
     // Any creature on screen animates its shadow, so the map refreshes at the close-up rate.
@@ -636,7 +631,9 @@ export class IslandScene {
     const refresh = this.#shadows.shouldRefresh(now, this.rig.cur, l.keyDir, creatureVisible);
     // The sun (direction and shadow box) moves only with a refreshed map, so the map always matches it.
     if (refresh && this.#sunGround !== undefined) this.#placeSun(l, cam, this.#sunGround);
-    this.renderer.shadowMap.needsUpdate = refresh;
+    if (refresh) this.key.shadow.needsUpdate = true;
+    const lampsStirred = this.#lampRig.update({ lamps: [...this.#propLamps, ...this.entities.lamps()], focus: this.rig.cur.target, ground: this.ground, creatures }, now, dt);
+    this.renderer.shadowMap.needsUpdate = refresh || lampsStirred;
     const r0 = performance.now();
     this.renderer.render(this.scene, cam);
     // A slow draw (shader compiles, first uploads) shows in the load profile.
@@ -740,6 +737,7 @@ export class IslandScene {
     this.#contacts?.dispose();
     this.water?.dispose();
     this.falls?.dispose();
+    this.#lampRig.dispose();
     this.#rain?.dispose();
     this.#fields?.dispose();
     this.renderer.dispose();

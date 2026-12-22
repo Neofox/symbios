@@ -1,11 +1,12 @@
 import type { BlockVolumeSpec, Entity, GrowthStage, LabPlant, Vec3, WorkshopRules } from "@symbios/contracts";
-import { Box3, Group, type Material, Matrix4, Mesh, type Object3D, type PointLight, type Raycaster, Vector3 } from "three";
+import { Box3, Group, type Material, Matrix4, Mesh, type Object3D, type Raycaster, Vector3 } from "three";
 import type { PoseInterpolator, VisualPose } from "../stream/interpolation.ts";
 import type { WorldStore } from "../stream/world-store.ts";
 import type { Ground } from "../blocks/ground.ts";
 import { AssetLibrary, type AssetTemplate } from "./assets.ts";
 import { approachCoverage, canopyMaterial, type FollowSightline, isCanopy } from "./follow-occlusion.ts";
-import { addAuthoredLight, setLampStrength } from "./lamplight.ts";
+import { shadesLamps } from "./lamp-rig.ts";
+import { authoredLamp, type Lamp, type LightHint } from "./lamplight.ts";
 import { CreatureController } from "./creature.ts";
 import { Door, DOOR_AHEAD, type Doorway, type Leaf, leafAt, type Solid, type Walker } from "./door.ts";
 import { Feet, type Floor, LOOK_AHEAD } from "./feet.ts";
@@ -31,7 +32,7 @@ interface Hints {
   /** The part rides on its entity's water body surface (lily pads). */
   float?: true;
   variant?: { station?: ReturnType<typeof stationVariant>; growthStage?: GrowthStage; fill?: "full" | "partial" | "empty" };
-  light?: { color: string; intensity: number; distance: number };
+  light?: LightHint;
 }
 
 interface Visual {
@@ -52,7 +53,7 @@ interface Visual {
   floats: { node: Object3D; rest: number; base: number }[];
   canopy?: { material: Material; mesh: Mesh };
   occlusion?: { line?: FollowSightline; revision: number; matrix: Matrix4; blocksCanopy: boolean };
-  lights: { light: PointLight; base: number }[];
+  lights: Lamp[];
   placementWarned: boolean;
   /** Stepping off a ladder: where it left the rungs, until it is on the floor beside it. */
   offLadder: Vec3 | undefined;
@@ -283,6 +284,11 @@ export class EntityRegistry {
     };
   }
 
+  /** Every lamp among the entities, burning or not. */
+  *lamps(): Iterable<Lamp> {
+    for (const v of this.#visuals.values()) yield* v.lights;
+  }
+
   #create(e: Entity): Visual {
     const root = new Group();
     root.name = `entity_${e.id}`;
@@ -299,6 +305,7 @@ export class EntityRegistry {
     const model = AssetLibrary.instantiate(t);
     v.model = model;
     v.root.add(model);
+    shadesLamps(model);
     this.shadowRevision++;
     model.traverse((o) => {
       if (isCanopy(o.name) && o instanceof Mesh) {
@@ -310,7 +317,7 @@ export class EntityRegistry {
       if (!h) return;
       if (h.variant) v.variants.push({ node: o, hints: h });
       if (h.float) v.floats.push(floatingPart(o));
-      if (h.light) v.lights.push(addAuthoredLight(o, h.light));
+      if (h.light) v.lights.push(authoredLamp(o, h.light));
     });
     if (v.entity.kind === "flora") {
       const stages = v.variants.filter(part => part.hints.variant?.growthStage).map(part => part.node);
@@ -397,7 +404,7 @@ export class EntityRegistry {
         const rule = this.workshop?.objects.find(obj => obj.itemType === e.placedItemType && obj.assetId === e.assetId);
         strength = e.construction?.state === "complete" && rule?.lightPermille ? 1 : 0;
       }
-      for (const lamp of v.lights) setLampStrength(lamp, strength);
+      for (const lamp of v.lights) lamp.strength = strength;
     }
     if (!v.variants.length) return;
     const stage = e.growth?.stage;
@@ -458,6 +465,7 @@ export class EntityRegistry {
         o.position.z += HAND_OFFSET[2];
       }
       hand.add(o);
+      shadesLamps(o);
       held.obj = o;
       this.shadowRevision++;
     });

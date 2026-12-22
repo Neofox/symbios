@@ -1,5 +1,5 @@
 import { CHUNK_SIZE, type BlockVolumeSpec } from "@symbios/contracts";
-import { Box3, BufferAttribute, BufferGeometry, type Camera, Frustum, Group, Matrix4, Mesh, MeshBasicMaterial, type Material, type OrthographicCamera, type PerspectiveCamera, PlaneGeometry, Sphere, Vector3 } from "three";
+import { Box3, BufferAttribute, BufferGeometry, type Camera, DoubleSide, Frustum, Group, type Material, Matrix4, Mesh, MeshBasicMaterial, type OrthographicCamera, type PerspectiveCamera, PlaneGeometry, Sphere, Vector3 } from "three";
 import { BlockRegions, chunkOrigin, quadIndices, type BlockLooks, type BlockMesh, type BlockRegionsOptions, type RegionBatch, type RegionStats } from "../blocks/mesher.ts";
 import type { BlockPublication } from "../blocks/sync.ts";
 
@@ -110,6 +110,15 @@ function blockGeometry(m: BlockMesh): BufferGeometry {
  * A dark floor under the whole block volume. The block meshes are hollow, so a camera inside a wall looks down
  * through it past the ground, and would see the bright sky below. From anywhere else the ground hides it.
  */
+/**
+ * The sun's shadow is drawn from the blocks' far faces. There are none under the ground, which is
+ * hollow, so from a room lamplight would slip out below the outer wall's foot. A lamp's shadow, the only
+ * one with a perspective camera, takes the near faces too.
+ */
+const solidToLamps: Mesh["onBeforeShadow"] = (_renderer, _object, _camera, shadowCamera, _geometry, depthMaterial) => {
+  if ((shadowCamera as PerspectiveCamera).isPerspectiveCamera) depthMaterial.side = DoubleSide;
+};
+
 export function underground({ origin, size, blockMeters }: BlockVolumeSpec): Mesh {
   const w = size.x * blockMeters, d = size.z * blockMeters;
   const m = new Mesh(new PlaneGeometry(w, d).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0x1c1610, fog: false }));
@@ -298,6 +307,7 @@ export class BlockTerrain {
     coarse.receiveShadow = true;
     coarse.matrixAutoUpdate = false;
     coarse.layers.set(SHADOW_LAYER);
+    coarse.onBeforeShadow = solidToLamps;
     // Until a view chooses, the cheaper level.
     fine.visible = false;
     coarse.layers.enable(0);
