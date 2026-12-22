@@ -72,7 +72,7 @@ mise exec -- go test -count=1 -run '^TestWorkshop(Script|Smoke)$' ./cmd/runtime 
 SYMBIOS_STORE=memory SYMBIOS_COMMAND_FILE=scripts/examples/workshop.json mise exec -- go run ./cmd/runtime
 ```
 
-For all fourteen chains, run the [298 recorded commands](superpowers/evidence/2026-12-15-w6/commands.jsonl) with the private Lab. The full verifier replays from spawn and checks each saved interval. Look for exit code zero and `verified 14 chains from spawn, 68 windows, cursor=14575`. The [trial record](superpowers/evidence/2026-12-15-w6/trip.md#reproduce-and-verify) includes a fresh survey and the final hash.
+For all fourteen chains, run the [298 recorded commands](superpowers/evidence/2026-12-15-w6/commands.jsonl) with the private Lab. The full verifier replays from spawn and checks each saved interval. Look for exit code zero and `verified 14 chains from spawn, 68 windows, cursor=14759`. The [trial record](superpowers/evidence/2026-12-15-w6/trip.md#reproduce-and-verify) includes a fresh survey and the final hash.
 
 ```sh
 out=$(mktemp -d)

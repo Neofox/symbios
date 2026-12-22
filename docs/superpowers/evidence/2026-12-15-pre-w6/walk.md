@@ -1,6 +1,8 @@
 # Six ingredients in one walk
 
-**Re-recorded on the redesigned island, 19 December 2026.** At tick
+**Re-recorded on the island of block world plan 6, 22 December 2026.** The
+walk of 19 December still holds: the same commands, owners, ticks and events.
+Only the bundle, the opening fingerprint and the final state changed. At tick
 **2,831** the island creature held all six ingredients. The walk started
 at spawn (0.5, 6.5, 2.5) with three berries and two carrot seeds. Both
 stacks remained intact. This checks the opening harvest on seed
@@ -40,8 +42,8 @@ go run ./cmd/worldlab geology -case crops -seed 20261207 2> .data/pre-w6/walk.lo
 grep '^{' .data/pre-w6/walk.log | cmp - docs/superpowers/evidence/2026-12-15-pre-w6/walk.jsonl
 ```
 
-On 19 December the command lines of one run matched
-[walk.jsonl](walk.jsonl) byte for byte, with protocol 9.2.0, actions law 8
+On 22 December the command lines of one run matched
+[walk.jsonl](walk.jsonl) byte for byte, with protocol 9.4.0, actions law 9
 and checkpoint 19. Restoring during the first gather at tick 610 (cursor
 6) reproduced the remaining events and the final state at tick 2,900
 (cursor 43). Look for `resume=true checkpoint=610 cursor=6` and
@@ -52,12 +54,12 @@ inventory and state.
 
 | Record | Value |
 | --- | --- |
-| Bundle | `11e12bfa0a52ac86cef7716f99673948a143e477aacf8328d7835cf1d19891c7` |
-| Opening block fingerprint | `98ad73bf18b58032` |
+| Bundle | `f57e1a1d05beaf07f522a1f4226d351e9af02f999cc96458ca3f7bd203dcf4c9` |
+| Opening block fingerprint | `0a934a588af3a329` |
 | Command log SHA-256 | `c4964effe50d4402294fa5b037c00f0e11f7441fc829ef8be62cc29753d389ff` |
 | All events | `e21f30846b878278799ee3b1555dbce43a324acd5fab40ecde1ef7028c8c219d` |
 | Events after checkpoint | `dc4d82ef4a1f0df77ce2a741afa0d5f17b4cab0b27146c5a3668714b3a8986be` |
-| Final state | `f7ec5a7b4ea18f8cb122e50fd4e6ee49f37b4ba8c861f1ccaba3b0dca4bc3196` |
+| Final state | `76ed27c043b7994d6f41f83e5e82f47742bbfc47fc47574fd8c3400b22ac908e` |
 
 ## Pre-W2.2 record · 15 December 2026
 

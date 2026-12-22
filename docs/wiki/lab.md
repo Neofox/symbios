@@ -28,7 +28,7 @@ SYMBIOS_STORE=memory SYMBIOS_COMMAND_FILE=scripts/examples/workshop.json \
   mise exec -- go run ./cmd/runtime
 ```
 
-For the **whole trip**, run the recorded 298 commands on a fresh island. This writes a new private recording. The full check replays from spawn and tests all 68 saved intervals. Look for a zero exit, all 14 chains and cursor 14,575.
+For the **whole trip**, run the recorded 298 commands on a fresh island. This writes a new private recording. The full check replays from spawn and tests all 68 saved intervals. Look for a zero exit, all 14 chains and cursor 14,759.
 
 ```sh
 out=$(mktemp -d)

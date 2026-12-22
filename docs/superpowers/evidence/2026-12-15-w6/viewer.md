@@ -7,6 +7,12 @@ night, the three stages of the same crops, the axe, the shelter and the
 southwest shower come from the same recording. The record of the first
 island is kept [below](#pre-w22-record--16-december-2026).
 
+**These shots predate block world plan 6.** The films, stills, event numbers,
+cursors, fingerprints and run digest on this page belong to the recording of
+19 December. The [trip](trip.md) was recorded again on 22 December with the
+same commands and ticks, but other event numbers and hashes. The viewer
+check was not rerun on it.
+
 ## Reproduce the views
 
 Use an absolute `run_dir` with the verified `trip` from the

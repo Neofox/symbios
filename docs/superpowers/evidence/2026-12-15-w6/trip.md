@@ -1,6 +1,14 @@
-# One workshop from spawn · re-recorded 19 December 2026
+# One workshop from spawn · re-recorded 22 December 2026
 
-**All fourteen chains pass on the redesigned island.** The [island
+**All fourteen chains pass on the island of block world plan 6.** That plan
+rebuilt the buildings and moved the protocol to 9.4.0, yet the route needed
+no re-scout. The 298 commands of 19 December, their ticks and their 68
+intervals all hold, and a fresh survey wrote the same command list. Only the
+event numbers and the hashes changed. In the [action index](chains.csv) the
+event numbers first differ during the sleep **0081** (ticks 9,098–71,098),
+and the trip closes at cursor 14,759 instead of 14,575.
+
+The route itself dates from 19 December. The [island
 redesign](../../../adr/0023-island-redesign.md) (W2.2) moved every source,
 so the route was re-scouted and the trip recorded again from spawn. The
 full verifier replayed the frozen list and checked all 68 intervals from
@@ -98,7 +106,7 @@ half a day, and loaded the last batch at 7,214,842. The glue was ready at
 - **Shelter.** The roof is in the southwest weather region. At tick
   6,134,308 work light under the thatch measured 337‰ with regional
   daylight 0.674044. A scratch probe of the
-  same recorded history, not committed, found rain first reaching the
+  19 December recording, not committed and not repeated, found rain first reaching the
   thatch at tick 6,213,750, in a half-day with 1 mm in the southwest.
 - **Closing balance.** The 11 occupied slots held 3 logs, 3 planks, the
   bag, 1 bark, 2 flax fibre, 3 saplings, 2 wheat, 2 carrot seeds and the
@@ -131,14 +139,14 @@ env GOMAXPROCS=1 "$run_dir/worldlab" verify-workshop -out "$run_dir/trip"
 
 Look for `surveyed 298 commands, 68 windows`, then
 `recorded 298 commands through 7215708, 68 windows`, then
-`verified 14 chains from spawn, 68 windows, cursor=14575` and a zero exit.
+`verified 14 chains from spawn, 68 windows, cursor=14759` and a zero exit.
 On 19 December the survey took about 3 minutes, the recording about 3.5
 and the verification about 7.5, each on one core. `-window N` replays one
 interval; window 36 is the tick the kiln becomes ready.
 
-**Survey regeneration.** A survey built at `863558d`, after the last
-change to the route source, wrote a `commands.jsonl` identical byte for
-byte to the committed one, and the same 69 boundaries.
+**Survey regeneration.** On 22 December a survey built at `4d3cae5`, on the
+plan 6 island, wrote a `commands.jsonl` identical byte for byte to the
+committed one, and the same 69 boundaries.
 
 The scout and frozen trial agreed on these boundaries. Interval 1 spans
 (0,1814] and interval 68 spans (7215454,7215708]. In addition to daily
@@ -172,26 +180,25 @@ python3 -I docs/superpowers/evidence/2026-12-15-w6/make_index.py "$run_dir/trip"
 cmp "$run_dir/chains.csv" docs/superpowers/evidence/2026-12-15-w6/chains.csv
 ```
 
-On 19 December this rebuilt the committed index byte for byte from the
-recorded trial.
+The committed index is this output for the trial of 22 December. Against the
+index of 19 December only the event ranges (`seqFirst`, `seqLast`) differ.
 
-Protocol 9.2.0, block format 3, checkpoint 19. Island seed 20261207.
-[ADR 0023](../../../adr/0023-island-redesign.md#versions) specifies the
-100 ms schedule. In order, the law versions and periods in ticks were
+Protocol 9.4.0, block format 3, checkpoint 19. Island seed 20261207, opening
+block fingerprint `0a934a588af3a329`. The step is 100 ms. In order, the law versions and periods in ticks were
 weather 2/3000, rain 3/5, soil 6/3000, liquids 10/5, vegetation 5/3000,
-resources 1/1, workshop 1/1 and actions 8/1. All phases were zero. The
+resources 1/1, workshop 1/1 and actions 9/1. All phases were zero. The
 recording used Go 1.27.4 on darwin/arm64 with `GOMAXPROCS=1`.
 
 | Identity | Value |
 | --- | --- |
-| Bundle | `11e12bfa0a52ac86cef7716f99673948a143e477aacf8328d7835cf1d19891c7` |
+| Bundle | `f57e1a1d05beaf07f522a1f4226d351e9af02f999cc96458ca3f7bd203dcf4c9` |
 | Commands SHA-256 | `4df341851f5650ddc69d8a821ebc236677e7b725202496ef54fe9eb8fda1b2da` |
-| Inputs and boundaries | `495a865225c15c5392ddd3383e3cace67ea2b7b3cfba08e71edb773f67e267d6` |
-| Run including opening entities | `96225189142bbef19b08233ee848de735a72a723c6ff3876c9c4a13a8492d7ac` |
-| Ordered event digest | `f3c90d6a66b55068ddbf10269c3b01d6e8cb77c86b99e70462717d3154752e7e` |
-| Events JSONL SHA-256 | `20a039182f96d6ff00ff0a0ffe8e5b248287adb69efdced19365cb9f7b998442` |
-| Windows CSV SHA-256 | `273fbdc06cbc571f948c65fed9fb41c6f188d9a25ca59f2ed430952b81899b65` |
-| Closing state at tick 7,215,708, cursor 14,575 | `715b8fd2bb7c80a350a8377478db74cdb4a9ff0710feb742acc9399f2f74f46f` |
+| Inputs and boundaries | `f172823acde3018864bf52b595d797103a88ae7ceaa0f6ccd27788a60dc8048c` |
+| Run including opening entities | `a6eff43a08e00c188febd047eab518a00575317e7ef077bbc00ece9a10179640` |
+| Ordered event digest | `2e12071719de1c5f1e7201aeaeb29f63b3f2a73b46ac047603264b7e13e8cb61` |
+| Events JSONL SHA-256 | `f0ebe31e323aa73e61990ff57bf191cf69f45287fb67c207009510a0f05b693a` |
+| Windows CSV SHA-256 | `b639ce1d5b0cc725ed6c90a3800eb4f98f314a42f13741b6ff92932b7a020e1d` |
+| Closing state at tick 7,215,708, cursor 14,759 | `d4ad23ea99159f0e08764faf98b49e337720c471e23c77a11f048921d9f681a1` |
 
 ## Pre-W2.2 record · 16 December 2026
 
