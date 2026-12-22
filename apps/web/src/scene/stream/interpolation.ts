@@ -380,7 +380,8 @@ export class PoseInterpolator {
     const points = track.samples.filter((s) => s === last || s.t > this.#renderTime).map(({ x, z }) => ({ x, z }));
     if (last.activity?.phase !== "approach") return points;
     const sin = Math.sin(last.yaw), cos = Math.cos(last.yaw);
-    const goal = last.activity.targetPosition;
+    const { targetPosition, targetEntityId } = last.activity;
+    const goal = targetPosition ?? this.tracks.get(targetEntityId ?? "")?.latest();
     const left = goal ? (goal.x - last.x) * sin + (goal.z - last.z) * cos : Infinity;
     // Heading away from its goal it is on a detour, and goes on.
     const on = left < -0.01 ? metres : Math.max(0, Math.min(metres, left));

@@ -392,4 +392,18 @@ describe("a walk over half-metre steps", () => {
     interp.onSnapshot({ ...base, simMillis: 600, entities: [{ ...e, activity: go(5, { x: -3, y: 5, z: 0 }) }] }, 100);
     expect(interp.way(CREATURE, 0.5).at(-1)!.x).toBeCloseTo(1.1, 9);
   });
+
+  it("does not expect it past the object it goes to, which the action names without a place", () => {
+    const interp = new PoseInterpolator();
+    const object = { ...EntityFixtures["ready-kiln"]!, id: "ent_000050" };
+    const e = { ...body, transform: at(5), activity: { ...go(5), targetEntityId: object.id } };
+    const to = (x: number) => interp.onSnapshot({ ...base, simMillis: 500, entities: [e, { ...object, transform: { position: { x, y: 5, z: 0.3 }, yaw: 0 } }] }, 0);
+    to(0.9);
+    expect(interp.way(CREATURE, 0.5).at(-1)!.x).toBeCloseTo(0.9, 9);
+    to(4);
+    expect(interp.way(CREATURE, 0.5).at(-1)!.x).toBeCloseTo(1.1, 9);
+    // One the stream does not show leaves only the heading.
+    interp.onSnapshot({ ...base, simMillis: 500, entities: [e] }, 0);
+    expect(interp.way(CREATURE, 0.5).at(-1)!.x).toBeCloseTo(1.1, 9);
+  });
 });

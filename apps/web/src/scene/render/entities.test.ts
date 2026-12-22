@@ -341,13 +341,16 @@ describe("a door", () => {
     door.transform = { position: { x: at.x, y: at.y, z: at.z }, yaw: at.yaw };
     const actor = structuredClone(EntityFixtures["creature-with-inventory"]!);
     /** `dz` is the way it walks through the doorway, 0 to stand. */
-    const place = (x: number, z: number, dz: number) => {
+    const place = (x: number, z: number, dz: number, to?: { id: string; z: number }) => {
       const yaw = at.yaw + (dz < 0 ? Math.PI : 0);
-      const position = { x: at.x + x * Math.cos(at.yaw) + z * Math.sin(at.yaw), y: at.y, z: at.z - x * Math.sin(at.yaw) + z * Math.cos(at.yaw) };
+      const world = (z: number) => ({ x: at.x + x * Math.cos(at.yaw) + z * Math.sin(at.yaw), y: at.y, z: at.z - x * Math.sin(at.yaw) + z * Math.cos(at.yaw) });
+      const position = world(z);
       actor.transform = { position, yaw };
       const { activity: _, ...still } = actor;
-      const e: Entity = dz === 0 ? still : { ...still, activity };
-      v.interp.onSnapshot({ ...WorldSnapshotFixtures["island-midmorning"]!, simMillis: 0, entities: [door, e] }, 0);
+      const e: Entity = dz === 0 ? still : { ...still, activity: { ...activity, ...(to ? { targetEntityId: to.id } : {}) } };
+      const { construction: _c, ...loose } = door;
+      const target: Entity[] = to ? [{ ...loose, id: to.id, assetId: "furniture.stool", transform: { position: world(to.z), yaw: 0 } }] : [];
+      v.interp.onSnapshot({ ...WorldSnapshotFixtures["island-midmorning"]!, simMillis: 0, entities: [door, e, ...target] }, 0);
       v.interp.visuals.set(actor.id, { ...position, yaw, speed: 0, visualSpeed: dz === 0 ? 0 : 1.2, catchingUp: false, heldItem: undefined, activity: e.activity });
       v.store.entities.set(actor.id, e);
       v.store.entities.set(door.id, door);
@@ -406,6 +409,23 @@ describe("a door", () => {
     for (let i = 0; i < 60; i++) frame();
     expect(node.position.toArray()).toEqual(authored);
     expect(node.rotation.y).toBe(0);
+  });
+
+  it("stays shut for a creature on its way to an object just short of it, and opens for one behind it", async () => {
+    const { place, frame, node } = await doorway(1);
+    const walk = (z: number) => {
+      place(0.25, -4, 0);
+      for (let i = 0; i < 120; i++) frame();
+      let most = 0;
+      for (let i = 0; i < 40; i++) {
+        place(0.25, -1.5 + i * 0.02, 1, { id: "ent_000050", z });
+        frame();
+        most = Math.max(most, Math.abs(node.rotation.y));
+      }
+      return most;
+    };
+    expect(walk(-0.4)).toBe(0);
+    expect(walk(2)).toBeGreaterThan(1);
   });
 
   it("goes to the other side of a wall or an object in its way", async () => {
