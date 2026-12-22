@@ -395,10 +395,29 @@ func TestAnimalLosesItsGround(t *testing.T) {
 			}
 		})
 	}
+	// With nowhere to go it waits, and does not seem to run on.
 	s := islandState(t)
-	step := animalKernel(t, s)
 	sheep := animalsOf(s, "animal.sheep")[0]
 	feet, _ := cellAt(s.volume, sheep.Transform.Position)
+	for dz := -animalSettleCells; dz <= animalSettleCells; dz++ {
+		for dx := -animalSettleCells; dx <= animalSettleCells; dx++ {
+			if top, ok := s.rainSurface(feet.X+dx, feet.Z+dz); ok {
+				s.volume.Set(top.X, top.Y+1, top.Z, bt.Water)
+			}
+		}
+	}
+	i, _ := s.animalIndex(sheep.ID)
+	sheep.Animal.Mode = c.AnimalModeFlee
+	h := herd{s: s}
+	h.live(&s.animals[i])
+	if sheep.Animal.Mode != c.AnimalModeWatch || s.animals[i].Lost != s.Tick+10 {
+		t.Errorf("without ground a sheep does %s and looks again at %d", sheep.Animal.Mode, s.animals[i].Lost)
+	}
+
+	s = islandState(t)
+	step := animalKernel(t, s)
+	sheep = animalsOf(s, "animal.sheep")[0]
+	feet, _ = cellAt(s.volume, sheep.Transform.Position)
 	support := c.BlockPos{X: int64(feet.X), Y: int64(feet.Y - 1), Z: int64(feet.Z)}
 	if s.wouldUnsupport(support) {
 		t.Error("a sheep keeps the block under it from being dug")
@@ -470,6 +489,24 @@ func TestAnimalStopsAtAnother(t *testing.T) {
 		}
 	}
 	t.Fatal("still running")
+}
+
+// TestAnimalUnderARoof: from a place it should not be in, it walks out over any
+// ground but water.
+func TestAnimalUnderARoof(t *testing.T) {
+	s := islandState(t)
+	feet, _ := cellAt(s.volume, animalsOf(s, "animal.sheep")[0].Transform.Position)
+	for x := feet.X - 2; x <= feet.X; x++ {
+		writeCell(s, Cell{x, feet.Y + 6, feet.Z}, bt.Stone)
+	}
+	h := herd{s: s}
+	if _, ok := h.into(feet, feet.X-1, feet.Z); !ok {
+		t.Error("it stays under its roof")
+	}
+	s.volume.Set(feet.X-1, feet.Y, feet.Z, bt.Water)
+	if _, ok := h.into(feet, feet.X-1, feet.Z); ok {
+		t.Error("it walks into a puddle")
+	}
 }
 
 // TestRabbitsKeepTheirDistance: chased for ten minutes, none goes farther than

@@ -374,8 +374,8 @@ func (h *herd) leg(m *animalMind, e *c.Entity, to c.Vec3, roomy bool) bool {
 }
 
 // into is the cell an animal in cell a comes to in column x, z, the same one
-// or one of the eight around it. It walks by the creature's step rule, and
-// from fair ground only onto fair ground.
+// or one of the eight around it. It walks by the creature's step rule, never
+// into water, and from fair ground only onto fair ground.
 func (h *herd) into(a Cell, x, z int) (Cell, bool) {
 	dx, dz := x-a.X, z-a.Z
 	switch {
@@ -391,7 +391,7 @@ func (h *herd) into(a Cell, x, z int) (Cell, bool) {
 		return h.into(side, x, z)
 	}
 	b, ok := h.nav().neighbour(a, Cell{X: dx, Z: dz})
-	return b, ok && (h.fair(b) || !h.fair(a))
+	return b, ok && h.s.volume.At(b.X, b.Y, b.Z) == 0 && (h.fair(b) || !h.fair(a))
 }
 
 // fair ground is dry, solid and under the open sky.
@@ -490,6 +490,7 @@ func (h *herd) settle(m *animalMind, e *c.Entity) {
 	}
 	if nearest == math.MaxInt {
 		m.Lost = h.s.Tick + 10
+		h.stay(m, e, c.AnimalModeWatch, 10)
 		return
 	}
 	e.Transform.Position = n.Centre(best)

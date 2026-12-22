@@ -1,4 +1,4 @@
-import { Color, MeshStandardMaterial, type Material, ShaderChunk, Vector4, type WebGLProgramParametersWithUniforms } from "three";
+import { MeshStandardMaterial, type Material, ShaderChunk, type WebGLProgramParametersWithUniforms } from "three";
 import { CLOUD_PARS, cloudUniforms, shadeSunlight } from "./clouds.ts";
 import { patchOnce } from "./shader-patch.ts";
 
@@ -28,24 +28,8 @@ export const sceneUniforms: SceneUniforms = {
   uNight: { value: 0 },
 };
 
-/**
- * The world's own sea floor ends at the edge of its volume, and the far sea has none: there the water lies
- * over the sky's horizon colour. The floor fades into that colour on its way to the edge, so no edge shows.
- */
-export const seaFloorUniforms = {
-  /** The volume's footprint: least x and z, then greatest. */
-  uSeaEdge: { value: new Vector4(-Infinity, -Infinity, Infinity, Infinity) },
-  /** The sea's surface, in metres. Only what lies under it fades. */
-  uSeaLevel: { value: -Infinity },
-  uSeaFar: { value: new Color() },
-};
-/** Metres from the edge at which the floor is gone, and from which it is whole. */
-const FLOOR_FADE = [2, 30] as const;
-
 export interface VoxelMaterialOptions {
   fx: boolean;
-  /** The ground itself, whose sea floor fades toward the edge of the world. */
-  ground?: boolean;
   instanced?: boolean;
 }
 
@@ -99,7 +83,7 @@ ${chunk.slice(to)}`;
 })();
 
 export function voxelMaterial(opts: VoxelMaterialOptions): MeshStandardMaterial {
-  const key = opts.ground ? "ground" : opts.fx ? "fx" : "plain";
+  const key = `${opts.fx ? "fx" : "plain"}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const m = new MeshStandardMaterial({
@@ -125,17 +109,6 @@ cloudAt = instanceMatrix * cloudAt;
 vCloudAt = (modelMatrix * cloudAt).xz;`);
     shader.fragmentShader = patchOnce(patchOnce(shadeSunlight(shader.fragmentShader), "#include <lights_fragment_begin>", LAMP_LIGHTS),
       "#include <shadowmap_pars_fragment>", `#include <shadowmap_pars_fragment>\n${LAMP_SHADOW}`);
-    if (opts.ground) {
-      Object.assign(shader.uniforms, seaFloorUniforms);
-      shader.vertexShader = patchOnce(patchOnce(shader.vertexShader, "varying vec2 vCloudAt;", "varying vec2 vCloudAt;\nvarying float vHeight;"),
-        "vCloudAt = (modelMatrix * cloudAt).xz;", "vCloudAt = (modelMatrix * cloudAt).xz;\nvHeight = (modelMatrix * cloudAt).y;");
-      shader.fragmentShader = patchOnce(patchOnce(shader.fragmentShader, "#include <common>", "#include <common>\nuniform vec4 uSeaEdge;\nuniform float uSeaLevel;\nuniform vec3 uSeaFar;\nvarying float vHeight;"),
-        "#include <opaque_fragment>", `#include <opaque_fragment>
-if (vHeight < uSeaLevel) {
-  vec4 off = vec4(vCloudAt - uSeaEdge.xy, uSeaEdge.zw - vCloudAt);
-  gl_FragColor.rgb = mix(uSeaFar, gl_FragColor.rgb, smoothstep(${FLOOR_FADE[0].toFixed(1)}, ${FLOOR_FADE[1].toFixed(1)}, min(min(off.x, off.y), min(off.z, off.w))));
-}`);
-    }
     if (fx)
       shader.vertexShader = shader.vertexShader
         .replace(
@@ -187,7 +160,7 @@ diffuseColor.rgb *= mix(1.0, 0.62 + 0.38 * uNight, vEmissive);`,
 totalEmissiveRadiance += diffuseColor.rgb * vEmissive * (0.12 + 2.6 * uNight);`,
       );
   };
-  m.customProgramCacheKey = () => `voxel_${key}_v7`;
+  m.customProgramCacheKey = () => `voxel_${key}_v6`;
   cache.set(key, m);
   return m;
 }
