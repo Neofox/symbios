@@ -40,3 +40,16 @@ The captures were taken in the Ardia browser, not with `pnpm --filter @symbios/w
 22 December 2026: "looks good, but if you have ways to improve it you can go for it"
 
 The look is approved. The improvements taken up are the ones proposed with the question: a lower cut while the creature lies down, a lighter cottage front, a floor that reads as boards, and a stepped altar. The boulders and the cottage's height stay as they are. The question did not ask him to confirm flora density again, so ADR 0015 simply stands.
+
+## Improvements (Task 13b, 22 December 2026)
+
+`captures/look-2/` repeats the look-1 framings on the improved tree, and adds `inside-floor-day.png`. The two inside captures ran the replay at 0.02× so that the creature is still asleep in both. In look-1 the replay ran on while the page loaded.
+
+| Change | Before | After |
+| - | - | - |
+| **Sleeper:** while the followed creature sleeps, walls are cut 1 m over its feet instead of 2 m. When a cut is drawn has not changed. | ![](captures/look-1/inside-follow-night.png) | ![](captures/look-2/inside-follow-night.png) |
+| **Cottage front:** the jambs and sills of the wattle openings are a limewashed grey (`study_clay_5`) instead of the dark post tone. | ![](captures/look-1/cottage-day.png) | ![](captures/look-2/cottage-day.png) |
+| **Floor:** planks show their boards from above, near only. They drew one flat top-edge tone. | none taken | ![](captures/look-2/inside-floor-day.png) |
+| **Altar:** a cut-stone base with a narrower slab on it, in the same 4 × 2 × 2 box. | ![](captures/look-1/altar-stone-circle.png) | ![](captures/look-2/altar-stone-circle.png) |
+
+The altar changes the export: its fingerprint is now `0a934a588af3a329` (was `066625d21cbeeda4`). `worlds/island` is unchanged. The [home trip](home.md) keeps its 92 commands and its events, with new bundle, run and state hashes.
