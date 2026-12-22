@@ -1,7 +1,7 @@
 import { type AssetDefinition, type AssetManifest, parse } from "@symbios/contracts";
 import { type AnimationClip, BoxGeometry, type BufferGeometry, Group, type Material, type Matrix4, Mesh, MeshStandardMaterial, type Object3D } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { voxelMaterial } from "./materials.ts";
+import { glassMaterial, voxelMaterial } from "./materials.ts";
 
 /**
  * Loads the AssetManifest and the runtime GLBs it lists, and hands out cheap
@@ -28,6 +28,14 @@ export interface AssetTemplate {
    * `scene`, so clones never draw them.
    */
   levels: Map<number, AssetPiece[]>;
+}
+
+/** Gives a loaded mesh its look. Light passes through a part named `glass`, and so does the eye; its mesh hangs under its joint. */
+export function drawAsVoxels(m: Mesh): void {
+  const glass = m.parent?.name === "glass";
+  m.material = glass ? glassMaterial() : voxelMaterial({ fx: m.geometry.getAttribute("_fx") !== undefined });
+  m.castShadow = !glass;
+  m.receiveShadow = true;
 }
 
 export class AssetLibrary {
@@ -79,10 +87,7 @@ export class AssetLibrary {
       const gltf = await this.#loader.loadAsync(url);
       gltf.scene.traverse((o) => {
         if ((o as Mesh).isMesh) {
-          const m = o as Mesh;
-          m.material = voxelMaterial({ fx: m.geometry.getAttribute("_fx") !== undefined });
-          m.castShadow = true;
-          m.receiveShadow = true;
+          drawAsVoxels(o as Mesh);
         }
       });
       return { def, scene: gltf.scene, clips: gltf.animations, placeholder: false, levels: piecesOf(gltf.scene) };

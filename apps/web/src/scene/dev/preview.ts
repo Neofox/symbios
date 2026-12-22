@@ -39,7 +39,8 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { compileAsset } from "../pipeline/compile.ts";
 import { lightingFor } from "../render/daylight.ts";
-import { sceneUniforms, voxelMaterial } from "../render/materials.ts";
+import { drawAsVoxels } from "../render/assets.ts";
+import { sceneUniforms } from "../render/materials.ts";
 import type { AssetSource } from "../voxel/asset.ts";
 import { islandPalette } from "../voxel/palette.ts";
 
@@ -123,11 +124,7 @@ function atLevel(scene: Group, level: number): Object3D {
     const m = o as Mesh;
     if (!m.isMesh) return;
     if (levelOf(m) !== level) m.geometry = empty;
-    else {
-      m.material = voxelMaterial({ fx: m.geometry.getAttribute("_fx") !== undefined });
-      m.castShadow = true;
-      m.receiveShadow = true;
-    }
+    else drawAsVoxels(m);
   });
   return copy;
 }

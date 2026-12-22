@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { parse, type Entity } from "@symbios/contracts";
 import { EntityFixtures, WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
-import { Box3, PointLight, Raycaster, Vector3 } from "three";
+import { Box3, Raycaster, Vector3 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import { body, DEFAULT_ORIGIN, DEFAULT_SIZE, fixture, floor, rulesFor } from "../blocks/test-fixture.ts";
@@ -92,23 +92,22 @@ describe("authoritative workshop models", () => {
     expect(pick(1.1, 2.75)).toBeUndefined();
   });
 
-  it.each(["material.torch", "material.candle"])("keeps the placed %s lamp on under the roof by day", async assetId => {
-    const { lib, draw } = await viewer();
+  it.each(["material.torch", "material.candle"])("keeps the placed %s lamp on under the roof by day, outshone by the sun", async assetId => {
+    const { lib, registry, draw } = await viewer();
     const e: Entity = { ...placed, assetId, placedItemType: assetId,
       construction: { ...placed.construction!, footprint: { width: 1, depth: 1 } },
       transform: { position: { x: 0.25, y: 1, z: 2.25 }, yaw: 0 } };
     delete e.job;
     const root = draw(e);
     await lib.get(assetId);
-    const light = root.getObjectByName("flame_point") as PointLight;
-    expect(light).toBeInstanceOf(PointLight);
-    expect(light.visible).toBe(true);
-    const intensity = light.intensity;
-    expect(intensity).toBeGreaterThan(0);
+    const lamps = [...registry.lamps()];
+    expect(lamps.map(({ anchor }) => anchor)).toEqual([root.getObjectByName("flame")]);
+    expect(lamps[0]!.intensity).toBeGreaterThan(0);
+    expect(lamps[0]!.strength).toBeCloseTo(0.15, 9);
     draw(e, 1);
-    expect(light.intensity).toBe(intensity);
+    expect(lamps[0]!.strength).toBe(1);
     draw({ ...e, placedItemType: "decoration" }, 0);
-    expect(light.visible).toBe(false);
+    expect(lamps[0]!.strength).toBe(0);
   });
 
   it("turns the working model toward the sampled target without moving the entity", async () => {

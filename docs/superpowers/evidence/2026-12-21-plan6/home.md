@@ -105,20 +105,22 @@ The trip was recorded again on 22 December 2026, first after the altar in
 the stone circle became a stepped one (Task 13b), then after the creature's
 asset gained its new clips (Task 13e, [look](look.md#animations-task-13e-22-december-2026)).
 Both times the survey wrote the same 92 commands and the ordered events were
-the same. The bundle names the asset catalog, so it changed, and with it the
+the same. On 23 December it was recorded once more, on
+[plan 7](../2026-12-23-plan7/look.md)'s window and lantern: commands, actions
+and all 540 events are byte-identical. The bundle names the asset catalog, so it changed, and with it the
 trial input, the run digests and the state hashes.
 
 | | |
 | - | - |
 | Protocol, checkpoint format | 9.4.0, 19 |
-| Bundle | `3c1a27ee48b9bf6b15f97a07ceafa28f4f06fe1baa1d1a131ba341235fd27035` |
+| Bundle | `90bf36c01aa2e8e01c2e8b038d873e0d73d9103ee52111197c807d3e8fa9c612` |
 | Frozen commands (SHA-256) | `441a4d543f8e5473b61263af41f56ced120e4c1591d942846a7448ae04ad70d6` |
-| Trial input | `376ec4a087a490a2aea0a7ca69d973193687d3c0f3f8c581abbf27423d1415dd` |
-| Native run digest | `309fa302b6fa9b49aac1b9b0fd9d8ce840fbd1d3644ec5a1833590a70cfd869e` |
-| Closing cursor, state hash | 540, `16c0af7ea1ddcf26c74650b69b68fd0120e1df043f77057ad60ce810f2eaf0bc` |
+| Trial input | `c19a5b0b8cc7fb552a5c780418789fbb4d4feb64e015ab844b933ef5bf2a5b64` |
+| Native run digest | `bc4f1b66b0b66f8297c3ae975dabdcde4c3ef5d1ab8fcb87c21cc91d6605b343` |
+| Closing cursor, state hash | 540, `13d063dd5758541f7df5e5c202ed5672f961554606154e567b00456ab14b1951` |
 | Ordered events | `5d8057f3a50f5b5c1729764c90f5c6c02cc2335f5ff7473b8dd8708394b93023` |
 | Checkpoints (ticks) | 0, 168 (asleep), 38,689, 38,881, 38,992 (mid-climb past y 48), 39,099, 39,206, 39,251, 40,567 (table lifted), 40,808, 40,888, 40,987 |
-| W7 run digest (`record -family workshop -case home`) | `1a97e081472d982ee8df4856f76d7381692ee8b376059b30c5109250bdb5f98e` |
+| W7 run digest (`record -family workshop -case home`) | `22392ede039b2b635a1a7ddc999ea25c9124e9319696c67ec3c715d99ac30e15` |
 
 The trial input also binds the case, so `verify-workshop` refuses this
 home trial (`workshop checkpoint identity mismatch`, exit 1).
@@ -145,7 +147,7 @@ go test -count=1 -run 'TestHome|TestAudit|TestW7' ./cmd/worldlab
 ```
 
 `verify-home` printed `verified 8 home milestones from spawn, 11 windows,
-cursor=540 hash=16c0af7e…f0bc`, and the replay printed `Verified cold and
+cursor=540 hash=13d063dd…1951`, and the replay printed `Verified cold and
 checkpoint replay`. In the full suite the trip is row 177, `workshop/home`
 in directory `home`, run for 40,987 ticks and checked by `verify-home`.
 

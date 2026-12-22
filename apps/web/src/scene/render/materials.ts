@@ -1,4 +1,6 @@
-import { MeshStandardMaterial, type Material, type WebGLProgramParametersWithUniforms } from "three";
+import { MeshStandardMaterial, type Material, ShaderChunk, type WebGLProgramParametersWithUniforms } from "three";
+import { CLOUD_PARS, cloudUniforms, shadeSunlight } from "./clouds.ts";
+import { patchOnce } from "./shader-patch.ts";
 
 /**
  * Material factory. Every voxel surface in the scene uses one of these, so a
@@ -8,6 +10,8 @@ import { MeshStandardMaterial, type Material, type WebGLProgramParametersWithUni
  * Voxel material: matte vertex colours with flat shading (GLBs carry no
  * normals), plus two optional vertex effects read from the `_fx` attribute:
  * x = wind sway weight, y = emissive (windows, lanterns) scaled by night.
+ * Clouds pass over the key light (clouds.ts). Lamps (lamp-rig.ts) light a voxel in its own colour, at
+ * night too: the moonlit grade is the sky's and the moon's alone.
  */
 
 export interface SceneUniforms {
@@ -31,6 +35,53 @@ export interface VoxelMaterialOptions {
 
 const cache = new Map<string, MeshStandardMaterial>();
 
+/**
+ * Whether a lamp's shadow leaves `way`, the vector from the lamp, in the light: three's getPointShadow
+ * with one lookup, which the GPU filters over four texels, instead of five.
+ */
+const LAMP_SHADOW = /* glsl */ `
+#if defined( USE_SHADOWMAP ) && NUM_POINT_LIGHT_SHADOWS > 0
+float lampShadow( samplerCubeShadow map, vec3 way, float bias, float near, float far ) {
+  vec3 axes = abs( way );
+  float depth = max( max( axes.x, axes.y ), axes.z );
+  if ( depth < near || depth > far ) return 1.0;
+  return texture( map, vec4( way, far / ( far - near ) + bias - near * far / ( ( far - near ) * depth ) ) );
+}
+#endif`;
+
+/**
+ * Lamplight, in place of the point light section of three's light loop: matte, in a voxel's own colour
+ * (`lampAlbedo`). Every pixel of the island goes through it, so a light that is out, too far or behind the
+ * face costs next to nothing, and none pays for the highlight that these surfaces do not show.
+ */
+const LAMP_LIGHTS = ((): string => {
+  const chunk = ShaderChunk.lights_fragment_begin;
+  const from = chunk.indexOf("#if ( NUM_POINT_LIGHTS > 0 )"), to = chunk.indexOf("#if ( NUM_SPOT_LIGHTS > 0 )");
+  if (from < 0 || to < from) throw new Error("shader patch: three's point light section has moved");
+  return `${chunk.slice(0, from)}
+#if NUM_POINT_LIGHTS > 0
+  vec3 lampWay, lampLight;
+  float lampFar, lampFacing;
+  #pragma unroll_loop_start
+  for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) {
+    if ( pointLights[ i ].color.r > 0.0 ) {
+      lampWay = pointLights[ i ].position - geometryPosition;
+      lampFar = length( lampWay );
+      lampFacing = dot( geometryNormal, lampWay );
+      if ( lampFar < pointLights[ i ].distance && lampFacing > 0.0 ) {
+        lampLight = pointLights[ i ].color * getDistanceAttenuation( lampFar, pointLights[ i ].distance, pointLights[ i ].decay );
+        #if defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_POINT_LIGHT_SHADOWS )
+        if ( receiveShadow ) lampLight *= lampShadow( pointShadowMap[ i ], vPointShadowCoord[ i ].xyz, pointLightShadows[ i ].shadowBias, pointLightShadows[ i ].shadowCameraNear, pointLightShadows[ i ].shadowCameraFar );
+        #endif
+        reflectedLight.directDiffuse += lampLight * ( lampFacing / lampFar ) * BRDF_Lambert( lampAlbedo );
+      }
+    }
+  }
+  #pragma unroll_loop_end
+#endif
+${chunk.slice(to)}`;
+})();
+
 export function voxelMaterial(opts: VoxelMaterialOptions): MeshStandardMaterial {
   const key = `${opts.fx ? "fx" : "plain"}`;
   const hit = cache.get(key);
@@ -48,6 +99,16 @@ export function voxelMaterial(opts: VoxelMaterialOptions): MeshStandardMaterial 
     shader.uniforms.uTime = sceneUniforms.uTime;
     shader.uniforms.uWind = sceneUniforms.uWind;
     shader.uniforms.uNight = sceneUniforms.uNight;
+    Object.assign(shader.uniforms, cloudUniforms);
+    shader.vertexShader = patchOnce(patchOnce(shader.vertexShader, "#include <common>", "#include <common>\nvarying vec2 vCloudAt;"),
+      "#include <project_vertex>", `#include <project_vertex>
+vec4 cloudAt = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+cloudAt = instanceMatrix * cloudAt;
+#endif
+vCloudAt = (modelMatrix * cloudAt).xz;`);
+    shader.fragmentShader = patchOnce(patchOnce(shadeSunlight(shader.fragmentShader), "#include <lights_fragment_begin>", LAMP_LIGHTS),
+      "#include <shadowmap_pars_fragment>", `#include <shadowmap_pars_fragment>\n${LAMP_SHADOW}`);
     if (fx)
       shader.vertexShader = shader.vertexShader
         .replace(
@@ -79,6 +140,8 @@ if (_fx.x > 0.0) {
         "#include <common>",
         `#include <common>
 uniform float uNight;
+varying vec2 vCloudAt;
+${CLOUD_PARS}
 ${fx ? "varying float vEmissive;" : "const float vEmissive = 0.0;"}`,
       )
       .replace(
@@ -86,6 +149,7 @@ ${fx ? "varying float vEmissive;" : "const float vEmissive = 0.0;"}`,
         `#include <color_fragment>
 // Moonlit grade: cooler and less saturated at night (emissive voxels keep their colour);
 // lamps and windows read as a dim warm interior by day.
+vec3 lampAlbedo = diffuseColor.rgb;
 float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lum) * vec3(0.74, 0.86, 1.12), uNight * 0.6 * (1.0 - vEmissive));
 diffuseColor.rgb *= mix(1.0, 0.62 + 0.38 * uNight, vEmissive);`,
@@ -96,8 +160,19 @@ diffuseColor.rgb *= mix(1.0, 0.62 + 0.38 * uNight, vEmissive);`,
 totalEmissiveRadiance += diffuseColor.rgb * vEmissive * (0.12 + 2.6 * uNight);`,
       );
   };
-  m.customProgramCacheKey = () => `voxel_${key}_v2`;
+  m.customProgramCacheKey = () => `voxel_${key}_v6`;
   cache.set(key, m);
+  return m;
+}
+
+/** A window's panes: thin, a little blue, and nothing to a shadow. */
+export function glassMaterial(): MeshStandardMaterial {
+  const hit = cache.get("glass");
+  if (hit) return hit;
+  const m = voxelMaterial({ fx: false }).clone();
+  const { onBeforeCompile, customProgramCacheKey } = voxelMaterial({ fx: false });
+  Object.assign(m, { name: "voxel_glass", transparent: true, opacity: 0.3, depthWrite: false, onBeforeCompile, customProgramCacheKey });
+  cache.set("glass", m);
   return m;
 }
 

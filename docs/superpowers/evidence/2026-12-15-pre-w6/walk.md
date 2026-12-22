@@ -56,12 +56,12 @@ inventory and state.
 
 | Record | Value |
 | --- | --- |
-| Bundle | `3c1a27ee48b9bf6b15f97a07ceafa28f4f06fe1baa1d1a131ba341235fd27035` |
+| Bundle | `90bf36c01aa2e8e01c2e8b038d873e0d73d9103ee52111197c807d3e8fa9c612` |
 | Opening block fingerprint | `0a934a588af3a329` |
 | Command log SHA-256 | `c4964effe50d4402294fa5b037c00f0e11f7441fc829ef8be62cc29753d389ff` |
 | All events | `e21f30846b878278799ee3b1555dbce43a324acd5fab40ecde1ef7028c8c219d` |
 | Events after checkpoint | `dc4d82ef4a1f0df77ce2a741afa0d5f17b4cab0b27146c5a3668714b3a8986be` |
-| Final state | `ead67d567b883a44dfaab717578ba4bd7b644221da8936d68e60b85d2a0891df` |
+| Final state | `ce223474cc4287e6aad9484a5a49c098b2b584b20a11c3f17b6a767cc8f0d126` |
 
 ## Pre-W2.2 record · 15 December 2026
 

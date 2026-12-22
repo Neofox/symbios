@@ -372,12 +372,10 @@ describe("fall emitters (plan 5, V3)", () => {
     for (const l of [lightingFor(0.5, 1), lightingFor(0.0, 0.1)]) {
       rig.update(1_000, l);
       water.update(l);
-      const u = water.material.uniforms;
-      const ambient = u.uAmbient!.value as Color;
-      const key = u.uKeyDir!.value as { y: number };
-      const intensity = Math.hypot(ambient.r, ambient.g) * (key.y * 0.5 + 0.5);
+      const surface = water.material.uniforms.uLight!.value as Color;
       const c = (cubes(rig).material as MeshLambertMaterial).color;
-      expect([c.r, c.g, c.b].map((v) => +v.toFixed(6))).toEqual([intensity, intensity, intensity].map((v) => +v.toFixed(6)));
+      expect(surface.toArray()).not.toEqual([0, 0, 0]);
+      expect(c.toArray()).toEqual(surface.toArray());
     }
     rig.dispose();
     water.dispose();

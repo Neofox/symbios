@@ -1981,7 +1981,7 @@
       },
       "runtime": {
         "path": "assets/runtime/props/furniture.lantern.glb",
-        "sizeBytes": 13740,
+        "sizeBytes": 13744,
         "triangles": 266
       },
       "dimensionsVoxels": {
@@ -2153,8 +2153,8 @@
       },
       "runtime": {
         "path": "assets/runtime/props/furniture.window.glb",
-        "sizeBytes": 36724,
-        "triangles": 768
+        "sizeBytes": 31292,
+        "triangles": 632
       },
       "dimensionsVoxels": {
         "x": 16,

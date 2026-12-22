@@ -26,7 +26,7 @@ import { fallLook, type FallLook } from "./liquid-looks.ts";
  * same cubes.
  *
  * All cubes are one `InstancedMesh` of unit cubes in an unlit material, lit like the water surface
- * (`water.ts`) from the shared ambient and key direction. They cast and receive no shadow, are not
+ * (`water.ts`) with the light daylight.ts gives water. They cast and receive no shadow, are not
  * emissive and stay on the default layer.
  */
 
@@ -336,12 +336,9 @@ export function createFalls(): FallsRig {
       refreshSupply(last);
     },
     update(nowMs, light) {
-      // The water surface's light (water.ts), for an upward face.
-      const a = light.ambientColor;
-      scratch.setRGB(a[0], a[1], a[2], SRGBColorSpace);
-      // Math.sqrt, not Math.hypot: V8 allocates for hypot's arguments.
-      const intensity = Math.sqrt(scratch.r * scratch.r + scratch.g * scratch.g) * (light.keyDir[1] * 0.5 + 0.5);
-      if (material.color.r !== intensity || material.color.g !== intensity || material.color.b !== intensity) material.color.setScalar(intensity);
+      // The water surface's light (water.ts), without the clouds' shadow.
+      const [r, g, b] = light.waterLight;
+      if (material.color.r !== r || material.color.g !== g || material.color.b !== b) material.color.setRGB(r, g, b);
       if (nowMs >= expires) refreshSupply(nowMs);
       place(nowMs);
     },
