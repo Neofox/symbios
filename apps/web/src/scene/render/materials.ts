@@ -1,4 +1,4 @@
-import { MeshStandardMaterial, type Material, ShaderChunk, type WebGLProgramParametersWithUniforms } from "three";
+import { MeshStandardMaterial, ShaderChunk, type WebGLProgramParametersWithUniforms } from "three";
 import { CLOUD_PARS, cloudUniforms, shadeSunlight } from "./clouds.ts";
 import { patchOnce } from "./shader-patch.ts";
 
@@ -176,7 +176,3 @@ export function glassMaterial(): MeshStandardMaterial {
   return m;
 }
 
-export function disposeMaterials(): void {
-  for (const m of cache.values()) (m as Material).dispose();
-  cache.clear();
-}

@@ -38,24 +38,6 @@ func diagnosticTrial(p runPlan, d design) *trial {
 	return t
 }
 
-// A cold prefix supplies the observer's cumulative counters. The kernel
-// continuation always comes from the original authenticated checkpoint file.
-func verifyResume(dir string) error {
-	p, r, err := loadRun(dir)
-	if err != nil {
-		return err
-	}
-	in, err := freezeRun(&p)
-	if err != nil {
-		return err
-	}
-	a := newPass(p, &in, &recordedRun{dir, r})
-	if err := a.run(r.CheckpointTicks[a.restore]); err != nil {
-		return err
-	}
-	return a.resume()
-}
-
 func (a *runPass) resume() error {
 	r := a.source.index
 	ref := r.Checkpoints[a.restore]
