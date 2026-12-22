@@ -57,6 +57,9 @@ const INSIDE = 0.3;
 const AHEAD = 0.5;
 /** A creature walks at least this fast, however slowly it has begun (m/s). */
 const WALK = 1.2;
+/** A creature nearer than it could have come since the last frame, at this speed (m/s) and this far off (metres), turned in. */
+const HURRY = 3;
+const LATE = 0.15;
 /** How long the leaf waits before it closes, opens and closes, in seconds. */
 const HOLD = 0.35;
 const OPENS = 0.45;
@@ -164,13 +167,15 @@ export class Door {
         const passed = atOnce && l.leaving <= this.#sweep(door) + BODY;
         if (!inside && !passed && l.coming > reach + this.#sweep(door)) continue;
         const away = roomFor(door, l.facing, solid), toward = roomFor(door, -l.facing as 1 | -1, solid);
-        const wide = Math.max(away, toward);
-        if (wide < LEAST) continue;
-        // Toward it, the leaf has to be past before the body is there.
-        if (away < toward) reach += this.#sweep(door);
+        if (Math.max(away, toward) < LEAST) continue;
+        // Toward it, the leaf has to be past before the body is there. For one that turned in nearer than that it
+        // is too late: away from it, any room to open will do.
+        const past = reach + this.#sweep(door), late = !atOnce && (inside || l.coming < past - LATE - seconds * HURRY);
+        const back = away < toward && !(late && away >= LEAST);
+        if (back) reach = past;
         if (!inside && !passed && l.coming > reach) continue;
-        this.#side = away < toward ? (-l.facing as 1 | -1) : l.facing;
-        this.#wide = wide;
+        this.#side = back ? (-l.facing as 1 | -1) : l.facing;
+        this.#wide = back ? toward : away;
         wanted = true;
       } else if (inside || l.coming <= reach || !this.#clear(door, l)) wanted = true;
       if (inside) soonest = 0;

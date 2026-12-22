@@ -219,6 +219,31 @@ describe("room for the leaf", () => {
     }
   });
 
+  it.each(TURNS)("never swings toward one that is already at it, turned %i quarters", (rotation) => {
+    const d = turned(rotation);
+    for (const from of SIDES) {
+      // Something against the wall beside the far side of the door: there is room to open, but not all the way.
+      const [a, b] = from > 0 ? [-0.7, -0.3] : [0.3, 0.7];
+      const thing = boxed(d, -1.5, -1.05, a, b), walls = wall(d);
+      const solid: Solid = (x, y, z) => thing(x, y, z) || walls(x, y, z);
+      const far = roomFor(d, -from as 1 | -1, solid);
+      expect(far).toBeGreaterThan(1.4);
+      expect(far).toBeLessThan(WIDE);
+      for (const along of SIDES) for (const x of LANES) {
+        // In from along the wall, or from a stand right before the door.
+        for (const path of [[[along * 3, from * 0.5], [x, from * 0.5], [x, -from * 3]], [[x, from * 0.8], [x, -from * 3]]] as [number, number][][]) {
+          const { frames } = pass(d, path, { solid });
+          for (const p of frames) expect(p.turn * from, `${p.x}, ${p.z}`).toBeLessThanOrEqual(0);
+          expect(Math.max(...frames.map((p) => Math.abs(p.turn)))).toBeCloseTo(far, 6);
+        }
+        // One that comes straight on from afar still has the leaf out of its way in time, on its own side.
+        const { frames } = pass(d, [[x, from * 4], [x, 0]], { solid });
+        expect(frames.at(-1)!.turn).toBeCloseTo(from * WIDE, 6);
+        for (const p of frames) expect(toLeaf(p.turn, p.x, p.z)).toBeGreaterThan(SHOULDERS);
+      }
+    }
+  });
+
   it("opens as far as there is room, and stays shut with none", () => {
     const d = turned(0);
     const walls = wall(d);
