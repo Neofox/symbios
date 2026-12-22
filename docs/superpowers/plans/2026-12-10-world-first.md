@@ -450,6 +450,8 @@ The [installed recipes](../../wiki/recipes.md) and [tool and station rules](../.
 - Options: (a) Add a minimal fauna system in the world phase (one herbivore, one pollinator, simple movement and eating). (b) Add flora species only in the world phase (W4), defer all fauna to the creature phase or later. (c) Add neither; make the world living through plants, water, and climate only.
 - Pick: (b). W4 follows the Genesis Ecology proposal and starts with a complete lifecycle. The old `regenPerHour` and `plantedTick` fields have given way to founder ages and finite inventories. Fauna requires movement, eating, reproduction, and population dynamics that no plan specifies, and it would compete with the creature for the mind's attention. A world with seasons, water, soil, and plants that grow, seed, and die is already living without creatures; fauna can be the first creature-phase-adjacent extension, not a world-phase shortcut.
 
+**23 December 2026.** Jérôme asked for sheep and rabbits. The first step is in: they live by the sun and change nothing but themselves ([ADR 0027](../../adr/0027-animals.md)). Food, births and deaths still need a plan.
+
 ## 7. Design questions recorded before W2
 
 The following notes preserve the original questions and branch state. See the phase summaries above, [ADR 0014](../../adr/0014-complete-worlds.md), [ADR 0015](../../adr/0015-vegetation.md) and the ledger below for subsequent decisions. Record any remaining rulings in the relevant spec, ADR or roadmap.
