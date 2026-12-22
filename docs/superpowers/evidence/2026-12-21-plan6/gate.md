@@ -1,0 +1,205 @@
+# Block world plan 6: the eight gates · 22 December 2026
+
+The gates of the
+[design](../../specs/2026-12-21-block-world-6-buildings-design.md#gates), by
+its own numbers. Only a zero exit counts. A failed criterion is reported,
+not loosened.
+
+**Status: not finished.** `PENDING-GATE` marks a result that is still
+running or not started. `PENDING-PERF` marks a measurement that waits for
+an idle machine. Neither is a pass.
+
+| # | Gate | State |
+| - | - | - |
+| 1 | [Template tests](#gates-1-to-3-tests) | Passed in the last recorded run; again on the final commit with gate 6 |
+| 2 | [Brush and palette tests](#gates-1-to-3-tests) | Same |
+| 3 | [Walking and action tests](#gates-1-to-3-tests) | Same |
+| 4 | [The home trip](#gate-4-the-home-trip) | Passed: `verify-home` exit 0 |
+| 5 | [Re-runs on the new island](#gate-5-re-runs-on-the-new-island) | Workshop trip passed. The rest: PENDING-GATE |
+| 6 | [Repository checks](#gate-6-repository-checks) | PENDING-GATE |
+| 7 | [The look](#gate-7-the-look) | Approved on 22 December. The later bubble and animations wait for Jérôme |
+| 8 | [Performance on this machine](#gate-8-performance-on-this-machine) | PENDING-PERF. Reported, not blocking |
+
+## What is being judged
+
+| Identity | Value |
+| - | - |
+| Gate commit | `03d5b9c`. Later commits on the branch must change only docs, captures and records, or the affected gates run again |
+| Protocol, checkpoint, block format | 9.4.0, 19, 3 |
+| Schedule | weather 2, rain 3, soil 6, liquids 10, vegetation 5, resources 1, workshop 1, actions 9 |
+| Navigation rules | `symbios-navigation-v3` |
+| Island export | `0a934a588af3a329` |
+| Bundle | `3c1a27ee48b9bf6b15f97a07ceafa28f4f06fe1baa1d1a131ba341235fd27035` |
+| `worldlab` binary (SHA-256) | PENDING-GATE |
+
+**The cheap screen came first.** At `b262abc` the full suite, stopped at
+ten island days a run, exited 0: 26 rows passed, 118 were too short to
+judge, and the one failure is the control that must fail (the irrigation
+case with its dig removed). A 30-day island run also exited 0. These are
+screens, not gates. They were not repeated after the creature's asset
+changed. The kernel reads only footprints from the asset catalog, and the
+home and workshop trips kept every event.
+
+## Gates 1 to 3: tests
+
+```sh
+pnpm --filter @symbios/web test     # gates 1 and 2
+go test -count=1 -run 'TestLadder|TestPickUp|TestWalkingWithoutLadders|TestIslandOpeningObjects|TestWatchtower' ./internal/world   # gate 3
+```
+
+| Gate | What the design asks | Tests |
+| - | - | - |
+| 1 | Stepped roof with a one-block overhang, corner posts, top plate, axis-aligned blocks, clear doorway, door ratio 1.2–1.4 | `cottage.test.ts`, `templates.test.ts`, `furniture-assets.test.ts`. The door is 2.8125 m to the creature's 2.0625 m, a ratio of 1.36 |
+| 2 | 2–4 colours a pattern, a repeat of 3–8 blocks, anchored to world coordinates, ends that differ in hue | `mesher.test.ts` |
+| 3 | The door, the ladder cases, digging and building from a ladder, an interrupted climb, picking up each object and digging under it, refusals, determinism, restore, every new refusal reason | `ladder_test.go`, `pick_up_test.go`, `island_objects_test.go`, `reasons_test.go` |
+
+**Last recorded run.** All passed in the checks at `5f922d1`: the Go tests,
+and 591 contract, 63 Mind and 803 web tests. On the merge `03d5b9c` the web
+tests (809), typecheck, `make check-gen` and the Go tests under `internal`
+and `cmd/runtime` passed again. The Postgres tests were **skipped** both
+times.
+
+## Gate 4: the home trip
+
+**Passed.** The [record](home.md) has every command, check and identity.
+
+```sh
+go run ./cmd/worldlab home -seed 20261207 -commands docs/superpowers/evidence/2026-12-21-plan6/home-commands.jsonl -out <new dir>
+go run ./cmd/worldlab verify-home -out <dir>
+```
+
+- `verify-home` exited 0: `verified 8 home milestones from spawn, 11
+  windows, cursor=540 hash=16c0af7e…f0bc`.
+- 92 commands run from spawn to tick 40,987. All 1,800 cells of the
+  cottage's box end as they opened.
+- The World Lab recording also replays cold and from its checkpoints.
+- Five negative controls fail, each naming its milestone.
+
+## Gate 5: re-runs on the new island
+
+### Three years on five climates
+
+```sh
+worldlab vegetation -case island -seed <climate> -out <dir>   # five climates, and 20261207 twice
+worldlab verify-island -out <dir>
+worldlab verify-island -out <20261207> -repeat <second 20261207>
+```
+
+| Climate | Recording | `verify-island` | Final hash |
+| - | - | - | - |
+| 20261207 | PENDING-GATE | PENDING-GATE | PENDING-GATE |
+| 20261207, repeat | PENDING-GATE | PENDING-GATE | PENDING-GATE |
+| 20261208 | PENDING-GATE | PENDING-GATE | PENDING-GATE |
+| 20261211 | PENDING-GATE | PENDING-GATE | PENDING-GATE |
+| 20261219 | PENDING-GATE | PENDING-GATE | PENDING-GATE |
+| 20261220 | PENDING-GATE | PENDING-GATE | PENDING-GATE |
+
+The held-out climate 20261231 is not part of this gate. It was used once,
+for the [previous island](../2026-12-18-island/gate.md#held-out-climate-20261231).
+
+The thinnest value over the five climates, beside the previous island's.
+[`gate_margins.py`](../2026-12-18-island/gate_margins.py) prints them from
+the files `verify-island` writes.
+
+| Criterion | Limit | Previous island | This island |
+| - | - | - | - |
+| 1 Trapped columns and pools | 0 | 0 | PENDING-GATE |
+| 2 Temperature and precipitation rows failing | 0 | 0 | PENDING-GATE |
+| 3 Fewest living plants plus seeds on a daily sample | > 0 | 6 oak | PENDING-GATE |
+| 3 Fewest living perennials at a year's end | > 0 | 11 oak | PENDING-GATE |
+| 4 Fewest spring germinations, years 2–3 | > 0 | 23 carrot | PENDING-GATE |
+| 4 Fewest soil steps with a fruiting plant | > 0 | 412 carrot | PENDING-GATE |
+| 5 Gated winter deaths | 0 | 0 | PENDING-GATE |
+| 6 Lowest perennial adults, day 179 ÷ day 119 | ≥ 0.5 | 0.73 berry | PENDING-GATE |
+| 6 Shortest spread of a spring's germinations | ≥ 30 m | 94.4 m | PENDING-GATE |
+| 7 Most flooded beds on a sample | ≤ 1% | 2 of 157,512 | PENDING-GATE |
+| 7 Longest flooded run (samples, four a day) | ≤ 15 days | 4 | PENDING-GATE |
+| 8 Soil water per region, year means | ±10% | +9.0% | PENDING-GATE |
+| 8 Groundwater per region, year means | ±10% | +5.1% | PENDING-GATE |
+| 8 Soil nutrients | ±10% | −0.7% | PENDING-GATE |
+| 8 Pond, lake and sea levels, year means | ±50 mm | +0 | PENDING-GATE |
+| 9 Repeat of 20261207 | every checkpoint | 181 of 181 | PENDING-GATE |
+
+Reported, not gated: summer drying, which failed in every region of the
+previous island (up to 19.4% of open bed-days against under 5%):
+PENDING-GATE.
+
+### The other re-runs
+
+| Run | Command | Result |
+| - | - | - |
+| Workshop trip | `worldlab workshop -seed 20261207 -commands docs/superpowers/evidence/2026-12-15-w6/commands.jsonl -out <dir>`, then `worldlab verify-workshop -out <dir>` | **Passed**, exit 0: 14 chains, 68 windows, cursor 14,759, closing state `0f584ede…fdad` |
+| Scarcity, twice | `worldlab geology -case scarcity -seed 20261207`, the two logs compared with `cmp` | PENDING-GATE |
+| Full suite, 177 rows | `worldlab suite -profile full -workers 5 -out <dir>` | PENDING-GATE |
+
+- **The workshop trip was not scouted again.** Its 298 commands and its end
+  tick, 7,215,708, are the 19 December trip's. It has 184 more events than
+  on the old island. All are block changes from water flow; the 894 action
+  events are identical ([trip](../2026-12-15-w6/trip.md)).
+- **Scarcity cannot see the ruins.** Its trial runs on a separate small
+  plot. The [stone census](stone-census.json) counts the island instead:
+  exposed stone blocks plus the yield of loose rocks, by distance from the
+  cottage door. It is a report, not a criterion.
+
+  | Distance | Before | After |
+  | - | -: | -: |
+  | 0–16 m | 0 | 32 |
+  | 16–32 m | 111 | 111 |
+  | 32–64 m | 1,939 | 1,981 |
+  | 64–128 m | 30,039 | 30,438 |
+  | 128 m and beyond | 1,577 | 2,049 |
+
+## Gate 6: repository checks
+
+| Command | On the final commit | Last recorded run |
+| - | - | - |
+| `make test` | PENDING-GATE | Exit 0 at `9b4b89b`, before the bubble and the animations. Its parts passed again at `5f922d1` |
+| `make smoke` | PENDING-GATE | Exit 0 at `3c27721` |
+| `make race` | PENDING-GATE | Not run in this plan |
+| `make db-test` with `SYMBIOS_TEST_DATABASE_REQUIRED=1` | PENDING-GATE | Not run in this plan. Every earlier run skipped the Postgres tests |
+
+## Gate 7: the look
+
+- **Approved on 22 December**, on the first captures: "looks good, but if
+  you have ways to improve it you can go for it". Four small improvements
+  followed ([look](look.md)).
+- **The cutaway was then replaced twice** at Jérôme's request: a
+  see-through bubble instead of the level slice, and a second version after
+  he found the first "not working very well". The creature also got a bed
+  pose and eleven new clips, which he asked for.
+- He has not yet judged the second bubble or the clips.
+- Captures of the final branch, in `captures/final/`: PENDING-GATE.
+- Jérôme's answer on the final look: PENDING-GATE.
+
+## Gate 8: performance on this machine
+
+An Apple M1 Max with 32 GiB. The method and raw numbers for `main` are in
+[perf-main.md](perf-main.md). The branch must run the same commands under
+the same conditions. A regression above 20% is flagged for a decision.
+
+| Measure | `main` | Branch | Change |
+| - | -: | -: | -: |
+| Cold load | 440 ms | PENDING-PERF | PENDING-PERF |
+| Island headless, ticks per second | 35,954 | PENDING-PERF | PENDING-PERF |
+| GPU p50, island view (minute 1) | 4.84 ms | PENDING-PERF | PENDING-PERF |
+| GPU p50, map view (minute 5) | 5.10 ms | PENDING-PERF | PENDING-PERF |
+| IslandIndexBuild | 49.58 ms | PENDING-PERF | PENDING-PERF |
+| RouteSpawnToOak | 320,054 ns | PENDING-PERF | PENDING-PERF |
+| NavigationSnapshot | 16,183 ns | PENDING-PERF | PENDING-PERF |
+| ObserveSight, spawn | 510,088 ns | PENDING-PERF | PENDING-PERF |
+| IslandLiquidStep, spill | 70,161 ns | PENDING-PERF | PENDING-PERF |
+| IslandLiquidStep, rest (`-benchtime 10000x`) | 15,708 ns | PENDING-PERF | PENDING-PERF |
+| IdleTick, no checkpoint | 8,901 ns | PENDING-PERF | PENDING-PERF |
+| Admission, new | 77,204 ns | PENDING-PERF | PENDING-PERF |
+
+**Known already:**
+
+- **The bubble costs about 21% more GPU time** in the sleeping view: 1.23 ms
+  a render against 1.02 ms at `4d3cae5`, which had the level slice. Other
+  work was running. This is just over the flag, and the full comparison
+  against `main` is still to come.
+- **The rest benchmark fails on `main`** at its default length: "the island
+  moved at rest". It passes up to 30,000 steps and fails from 45,000. The
+  cause was not investigated. The row above uses 10,000 steps.
+- **The soak's fourth view was the cabin** and is now the cottage, so that
+  view has no like-for-like baseline.

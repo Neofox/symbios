@@ -26,5 +26,6 @@
 | [0022](0022-four-seasons.md) | Four seasons: climate law 2, snow, frozen ground, ice, dormancy, block format 3 and checkpoint 18 | Accepted 2026-12-17; finite-water check amended 2026-12-19 by 0023 |
 | [0023](0023-island-redesign.md) | Island redesign: the four-season island, baseflow (soil 6), transpiration (vegetation 5), land sheets (liquids 10), the island gate and checkpoint 19 | Accepted 2026-12-19 |
 | [0024](0024-world-lab.md) | World Lab recordings, deterministic forks and private comparisons | Accepted 2026-12-21 |
+| [0025](0025-buildings-ladders-pick-up.md) | A home of blocks: stamped templates, ladders, `pick_up`, the see-through bubble; protocol 9.4.0, actions law 9 and navigation v3 | Proposed 2026-12-22, awaiting Jérôme |
 
 New ADRs: copy the structure of an existing one (Context, Decision, Consequences, Alternatives, Open). Number sequentially. Never rewrite an accepted decision; supersede it with a new ADR. Resolving one of an ADR's open items is the exception: append a dated `Decided` section to that ADR.
