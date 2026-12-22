@@ -15,7 +15,7 @@ an idle machine. Neither is a pass.
 | 2 | [Brush and palette tests](#gates-1-to-3-tests) | Passed at `5f922d1`. On the final commit, with gate 6: PENDING-GATE |
 | 3 | [Walking and action tests](#gates-1-to-3-tests) | Passed at `5f922d1`. On the final commit, with gate 6: PENDING-GATE |
 | 4 | [The home trip](#gate-4-the-home-trip) | Passed at `5f922d1`: `verify-home` exit 0. Again at the gate commit: PENDING-GATE |
-| 5 | [Re-runs on the new island](#gate-5-re-runs-on-the-new-island) | Workshop trip passed at `5f922d1`. The rest: PENDING-GATE |
+| 5 | [Re-runs on the new island](#gate-5-re-runs-on-the-new-island) | The five climates, the repeat, scarcity and the workshop trip passed. The full suite: PENDING-GATE |
 | 6 | [Repository checks](#gate-6-repository-checks) | PENDING-GATE |
 | 7 | [The look](#gate-7-the-look) | Approved on 22 December. The later bubble and animations wait for Jérôme: PENDING-GATE |
 | 8 | [Performance on this machine](#gate-8-performance-on-this-machine) | PENDING-PERF. Reported, not blocking |
@@ -30,7 +30,7 @@ an idle machine. Neither is a pass.
 | Navigation rules | `symbios-navigation-v3` |
 | Island export | `0a934a588af3a329` |
 | Bundle | `3c1a27ee48b9bf6b15f97a07ceafa28f4f06fe1baa1d1a131ba341235fd27035` |
-| `worldlab` binary (SHA-256) | PENDING-GATE |
+| `worldlab` binary (SHA-256) | Island and scarcity runs: `75c1c599…1638`, built at `03d5b9c`. Full suite: `8583a74e…da30`, built at `41e2b8b` |
 
 **The cheap screen came first.** At `b262abc` the suite, limited to ten
 island days a run, exited 0. It ran 145 rows, not all 177: 26 rows passed, 118 were too short to
@@ -94,12 +94,12 @@ worldlab verify-island -out <20261207> -repeat <second 20261207>
 
 | Climate | Recording | `verify-island` | Final hash |
 | - | - | - | - |
-| 20261207 | PENDING-GATE | PENDING-GATE | PENDING-GATE |
-| 20261207, repeat | PENDING-GATE | PENDING-GATE | PENDING-GATE |
-| 20261208 | PENDING-GATE | PENDING-GATE | PENDING-GATE |
-| 20261211 | PENDING-GATE | PENDING-GATE | PENDING-GATE |
-| 20261219 | PENDING-GATE | PENDING-GATE | PENDING-GATE |
-| 20261220 | PENDING-GATE | PENDING-GATE | PENDING-GATE |
+| 20261207 | Exit 0 | Exit 0, 8 of 8 criteria | `06315d9d…c997` |
+| 20261207, repeat | Exit 0 | Equal on all 181 checkpoints | `06315d9d…c997` |
+| 20261208 | Exit 0 | Exit 0, 8 of 8 criteria | `4a19eb80…23d2` |
+| 20261211 | Exit 0 | Exit 0, 8 of 8 criteria | `39bd3a97…87f4` |
+| 20261219 | Exit 0 | Exit 0, 8 of 8 criteria | `72be094c…a96b` |
+| 20261220 | Exit 0 | Exit 0, 8 of 8 criteria | `ebcb08da…151d` |
 
 The held-out climate 20261231 is not part of this gate. It was used once,
 for the [previous island](../2026-12-18-island/gate.md#held-out-climate-20261231).
@@ -113,33 +113,34 @@ Criterion 1 is now judged by the changed trap screen
 
 | Criterion | Limit | Previous island | This island |
 | - | - | - | - |
-| 1 Trapped columns and pools | 0 | 0 | PENDING-GATE |
-| 2 Temperature and precipitation rows failing | 0 | 0 | PENDING-GATE |
-| 3 Fewest living plants plus seeds on a daily sample | > 0 | 6 oak | PENDING-GATE |
-| 3 Fewest living perennials at a year's end | > 0 | 11 oak | PENDING-GATE |
-| 4 Fewest spring germinations, years 2–3 | > 0 | 23 carrot | PENDING-GATE |
-| 4 Fewest soil steps with a fruiting plant | > 0 | 412 carrot | PENDING-GATE |
-| 5 Gated winter deaths | 0 | 0 | PENDING-GATE |
-| 6 Lowest perennial adults, day 179 ÷ day 119 | ≥ 0.5 | 0.73 berry | PENDING-GATE |
-| 6 Shortest spread of a spring's germinations | ≥ 30 m | 94.4 m | PENDING-GATE |
-| 7 Most flooded beds on a sample | ≤ 1% | 2 of 157,512 | PENDING-GATE |
-| 7 Longest flooded run (samples, four a day) | ≤ 15 days | 4 | PENDING-GATE |
-| 8 Soil water per region, year means | ±10% | +9.0% | PENDING-GATE |
-| 8 Groundwater per region, year means | ±10% | +5.1% | PENDING-GATE |
-| 8 Soil nutrients | ±10% | −0.7% | PENDING-GATE |
-| 8 Pond, lake and sea levels, year means | ±50 mm | +0 | PENDING-GATE |
-| 9 Repeat of 20261207 | every checkpoint | 181 of 181 | PENDING-GATE |
+| 1 Trapped columns and pools | 0 | 0 | 0 |
+| 2 Temperature and precipitation rows failing | 0 | 0 | 0 |
+| 3 Fewest living plants plus seeds on a daily sample | > 0 | 6 oak | 6 oak |
+| 3 Fewest living perennials at a year's end | > 0 | 11 oak | 11 oak (20261219) |
+| 4 Fewest spring germinations, years 2–3 | > 0 | 23 carrot | 22 carrot (20261220) |
+| 4 Fewest soil steps with a fruiting plant | > 0 | 412 carrot | 845 carrot (20261207) |
+| 5 Gated winter deaths | 0 | 0 | 0 |
+| 6 Lowest perennial adults, day 179 ÷ day 119 | ≥ 0.5 | 0.73 berry | 0.72 berry (20261208) |
+| 6 Shortest spread of a spring's germinations | ≥ 30 m | 94.4 m | 94.4 m |
+| 7 Most flooded beds on a sample | ≤ 1% | 2 of 157,512 | 2 of 157,586 |
+| 7 Longest flooded run (samples, four a day) | ≤ 15 days | 4 | 4 |
+| 8 Soil water per region, year means | ±10% | +9.0% | +9.1% (20261208, northwest) |
+| 8 Groundwater per region, year means | ±10% | +5.1% | +5.1% (20261220, southeast) |
+| 8 Soil nutrients | ±10% | −0.7% | −0.6% |
+| 8 Pond, lake and sea levels, year means | ±50 mm | +0 | +0 |
+| 9 Repeat of 20261207 | every checkpoint | 181 of 181 | 181 of 181 |
 
 Reported, not gated: summer drying, which failed in every region of the
 previous island (up to 19.4% of open bed-days against under 5%):
-PENDING-GATE.
+it fails again
+in every region, at 6.4% to 19.5%.
 
 ### The other re-runs
 
 | Run | Command | Result |
 | - | - | - |
 | Workshop trip | `worldlab workshop -seed 20261207 -commands docs/superpowers/evidence/2026-12-15-w6/commands.jsonl -out <dir>`, then `worldlab verify-workshop -out <dir>` | **Passed** at `5f922d1`, exit 0: 14 chains, 68 windows, cursor 14,759, closing state `0f584ede…fdad`. Again in the full suite: PENDING-GATE |
-| Scarcity, twice | `worldlab geology -case scarcity -seed 20261207`, the two logs compared with `cmp` | PENDING-GATE |
+| Scarcity, twice | `worldlab geology -case scarcity -seed 20261207`, the two logs compared with `cmp` | **Passed** at `03d5b9c`: both exit 0, identical logs |
 | Full suite, 177 rows | `worldlab suite -profile full -workers 5 -out <dir>` | PENDING-GATE |
 
 - **The workshop trip was not scouted again.** Its 298 commands and its end
