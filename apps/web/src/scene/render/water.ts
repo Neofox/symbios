@@ -23,7 +23,7 @@ import { covered, layerTopMm, levelLayer } from "./action-contact.ts";
 import { CLOUD_PARS, cloudUniforms, SKY_CLOUDS } from "./clouds.ts";
 import type { LightingState } from "./daylight.ts";
 import { liquidLook, type LiquidLook } from "./liquid-looks.ts";
-import { sceneUniforms } from "./materials.ts";
+import { sceneUniforms, seaFloorUniforms } from "./materials.ts";
 
 /**
  * Flat liquid from verified bodies, and the sky dome. Water is cosmetic: a body's surface is a flat
@@ -578,6 +578,9 @@ export function createWater(): WaterRig {
         stats.regionsBuilt = touched.size;
         if (sea) setHorizon(ground);
       }
+      const { origin, size, blockMeters } = ground.store.volume;
+      seaFloorUniforms.uSeaEdge.value.set(origin.x, origin.z, origin.x + size.x * blockMeters, origin.z + size.z * blockMeters);
+      seaFloorUniforms.uSeaLevel.value = (ground.store.water.find((b) => b.kind === "sea")?.levelMm ?? -Infinity) / 1000;
       applied = ground;
       stats.moved = moved;
       stats.meshes = group.children.length;
@@ -586,6 +589,7 @@ export function createWater(): WaterRig {
       for (const m of materials.values()) (m.uniforms.uLight!.value as Color).setRGB(...l.waterLight);
       (skyMat.uniforms.uZenith!.value as Color).setRGB(...l.skyZenith, SRGBColorSpace);
       (skyMat.uniforms.uHorizon!.value as Color).setRGB(...l.skyHorizon, SRGBColorSpace);
+      seaFloorUniforms.uSeaFar.value.copy(skyMat.uniforms.uHorizon!.value as Color);
       (skyMat.uniforms.uSunDir!.value as Vector3).set(...l.sunDir);
       (skyMat.uniforms.uSunColor!.value as Color).setRGB(...l.keyColor, SRGBColorSpace);
       (skyMat.uniforms.uCloudLit!.value as Color).setRGB(...l.cloudLit, SRGBColorSpace);

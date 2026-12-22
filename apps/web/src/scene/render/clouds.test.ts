@@ -2,7 +2,7 @@ import type { Environment } from "@symbios/contracts";
 import { MathUtils, ShaderLib, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
 import { describe, expect, it } from "vitest";
 import { CLOUD_EDGE, CLOUD_MAP, CLOUD_SPEEDS, CLOUD_TILE, cloudDrift, cloudMix, cloudPattern, Clouds, cloudThreshold, cloudUniforms } from "./clouds.ts";
-import { voxelMaterial } from "./materials.ts";
+import { seaFloorUniforms, voxelMaterial } from "./materials.ts";
 import { patchOnce } from "./shader-patch.ts";
 
 const weather = (cloud: number, wind: number): Environment => ({
@@ -140,9 +140,9 @@ describe("clouds", () => {
 });
 
 describe("shader patches", () => {
-  const compiled = (fx: boolean) => {
+  const compiled = (fx: boolean, ground = false) => {
     const shader = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader } as WebGLProgramParametersWithUniforms;
-    voxelMaterial({ fx }).onBeforeCompile(shader, undefined as unknown as WebGLRenderer);
+    voxelMaterial({ fx, ground }).onBeforeCompile(shader, undefined as unknown as WebGLRenderer);
     return shader;
   };
 
@@ -154,6 +154,15 @@ describe("shader patches", () => {
       expect(s.vertexShader).toContain("vCloudAt = (modelMatrix * cloudAt).xz");
       expect(s.uniforms.uCloudMap).toBe(cloudUniforms.uCloudMap);
     }
+  });
+
+  it("fades the ground's sea floor toward the edge of the world, and nothing else's", () => {
+    const ground = compiled(false, true), other = compiled(false);
+    expect(ground.fragmentShader).toMatch(/#include <opaque_fragment>\nif \(vHeight < uSeaLevel\)/);
+    expect(ground.vertexShader).toContain("vHeight = (modelMatrix * cloudAt).y;");
+    expect(ground.uniforms.uSeaFar).toBe(seaFloorUniforms.uSeaFar);
+    expect(other.fragmentShader).not.toContain("uSeaLevel");
+    expect(voxelMaterial({ fx: false, ground: true })).not.toBe(voxelMaterial({ fx: false }));
   });
 
   it("fails when three.js moves what a patch replaces", () => {

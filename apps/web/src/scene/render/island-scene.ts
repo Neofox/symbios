@@ -262,7 +262,7 @@ export class IslandScene {
     this.#catalog = catalog;
     lap("manifest");
     // Block regions, meshed from the verified store as it arrives, two colour levels each.
-    this.#terrain = new BlockTerrain(compileLooks(world.blocks.materials), voxelMaterial({ fx: false }));
+    this.#terrain = new BlockTerrain(compileLooks(world.blocks.materials), voxelMaterial({ fx: false, ground: true }));
     this.static.add(this.#terrain.group, underground(world.blocks.volume));
     this.water = createWater();
     this.scene.add(this.water.sky, this.water.group);
@@ -595,7 +595,7 @@ export class IslandScene {
       }
     }
     this.#contacts?.trackFeet(creatures);
-    this.fireflies?.update(effectsDt, l.night);
+    this.fireflies?.update(effectsDt, l.night, this.renderer.domElement.height);
     this.rig.update(dt);
     if (lab) this.#labTime += effectsDt * 1000;
     if (!this.#rain) {
