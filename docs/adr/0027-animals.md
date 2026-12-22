@@ -41,11 +41,13 @@ is being gathered from it stands still.
 
 An animal eats no plants and drinks no water. Growing plants, geology, liquids
 and the creature's paths ignore it. Only a new block or a new blocking object
-cannot be put where it stands. Every animal draws from a random stream of its
+cannot be put where it stands. The block under it can be dug and the bed
+under it sown: it finds other ground. Every animal draws from a random stream of its
 own, seeded from the world's seed and its ID.
 
 So the climate gates of [ADR 0023](0023-island-redesign.md) still hold for the
-island. `TestAnimalsChangeNothingElse` runs the island with and without its
+island. World Lab leaves the animals out of its climate experiments, as it does
+the creature. `TestAnimalsChangeNothingElse` runs the island with and without its
 animals side by side and compares the state hash of everything else.
 
 ### Wool

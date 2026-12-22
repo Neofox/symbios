@@ -144,8 +144,11 @@ func weatherWorld(worldDir, assets string) (runtime.WorldData, error) {
 	if err != nil {
 		return runtime.WorldData{}, err
 	}
-	// Preserve every installed non-creature entity, including resources and scenery.
-	data.Entities = slices.DeleteFunc(data.Entities, func(e contracts.Entity) bool { return e.Kind == contracts.EntityKindCreature })
+	// Preserve every installed entity but the creature and the animals, which
+	// change nothing in a climate (ADR 0027).
+	data.Entities = slices.DeleteFunc(data.Entities, func(e contracts.Entity) bool {
+		return e.Kind == contracts.EntityKindCreature || e.Kind == contracts.EntityKindAnimal
+	})
 	return data, nil
 }
 

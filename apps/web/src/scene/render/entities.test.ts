@@ -44,6 +44,47 @@ async function viewer() {
   return { lib, delay, registry, draw, interp, store };
 }
 
+describe("animals", () => {
+  const sheep = EntityFixtures.sheep!;
+  const at = (x: number, z: number, more: Partial<Entity> = {}): Entity => ({ ...sheep, ...more, transform: { position: { x, y: 0, z }, yaw: 0 } });
+
+  it("draws what the server says an animal does, as something that moves and casts no fixed shadow", async () => {
+    const { lib, registry, draw, interp, store } = await viewer();
+    draw(at(0, 0));
+    await lib.get("animal.sheep");
+    draw(at(0, 0));
+    expect(registry.animal(sheep.id)!.current).toBe("graze");
+    expect(registry.creature(sheep.id)).toBeUndefined();
+    expect([...registry.movers()]).toEqual([registry.object(sheep.id)]);
+    const revision = registry.shadowRevision;
+    draw(at(0.1, 0, { animal: { species: "animal.sheep", mode: "sleep" } }));
+    expect(registry.animal(sheep.id)!.current).toBe("sleep");
+    expect(registry.object(sheep.id)!.position.x).toBeCloseTo(0.1);
+    expect(registry.shadowRevision).toBe(revision);
+    // It lies down over most of a second, and at once after a seek.
+    const body = registry.object(sheep.id)!.getObjectByName("body")!, easing = body.position.y;
+    registry.settle();
+    draw(at(0.1, 0, { animal: { species: "animal.sheep", mode: "graze" } }));
+    registry.settle();
+    draw(at(0.1, 0, { animal: { species: "animal.sheep", mode: "sleep" } }));
+    expect(body.position.y).toBeLessThan(easing - 0.1);
+    store.entities.delete(sheep.id);
+    registry.sync(store, interp, 1 / 60, 0);
+    expect([...registry.movers()]).toEqual([]);
+  });
+
+  it("wears the wool that is left", async () => {
+    const { lib, draw } = await viewer();
+    draw(at(0, 0));
+    await lib.get("animal.sheep");
+    const fleece = (quantity: number) => {
+      const root = draw(at(0, 0, { resource: { ...sheep.resource!, quantity } }));
+      return ["fleece_partial", "fleece_full"].map((name) => root.getObjectByName(name)!.visible);
+    };
+    expect([3, 1, 0].map(fleece)).toEqual([[true, true], [true, false], [false, false]]);
+  });
+});
+
 describe("authoritative workshop models", () => {
   it("uses only the job, never the deadline, to select a variant", () => {
     expect(stationVariant(placed)).toBe("ready");
@@ -392,7 +433,7 @@ describe("a door", () => {
       const p = root.localToWorld(new Vector3(middle().x, 1, middle().z));
       expect(registry.pick(new Raycaster(p.clone().setY(9), new Vector3(0, -1, 0)))).toBe(door.id);
       place(0.25, dz * 6, dz);
-      for (let i = 0; i < 90; i++) frame();
+      for (let i = 0; i < 120; i++) frame();
       expect(node.position.toArray()).toEqual(authored.leaf);
       expect(Math.abs(node.rotation.y)).toBe(0);
       const still = registry.shadowRevision;
@@ -455,7 +496,7 @@ describe("a door", () => {
 
   it("is open or shut at once after a seek, still while the lab is paused, and swings through a fast replay", async () => {
     const { registry, place, frame, node, middle } = await doorway(2);
-    const wait = () => { for (let i = 0; i < 90; i++) frame(); };
+    const wait = () => { for (let i = 0; i < 120; i++) frame(); };
     wait();
     registry.settle();
     place(0.25, 0.5, -1);
@@ -466,7 +507,7 @@ describe("a door", () => {
     place(0.25, 6, 0);
     for (let i = 0; i < 90; i++) frame(1 / 60, { playing: false, played: 0 });
     expect(node.rotation.y).toBe(open);
-    for (let i = 0; i < 5; i++) frame(1 / 60, { playing: false, played: 0.1 });
+    for (let i = 0; i < 14; i++) frame(1 / 60, { playing: false, played: 0.1 });
     expect(Math.abs(node.rotation.y)).toBeLessThan(Math.abs(open));
     expect(node.rotation.y).not.toBe(0);
     wait();

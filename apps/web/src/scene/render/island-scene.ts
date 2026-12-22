@@ -48,7 +48,7 @@ import { cloudCover, Clouds } from "./clouds.ts";
 import { GroundContacts } from "./contact-shadows.ts";
 import { PublicationFeed } from "./publication-gate.ts";
 import { FollowSightline, sightlineFocus } from "./follow-occlusion.ts";
-import { ShadowRefresh } from "./shadow-refresh.ts";
+import { ShadowRefresh, shadowSeen } from "./shadow-refresh.ts";
 import { blockShadowGround, fitSunShadow, type ShadowGround } from "./sun-shadow.ts";
 
 export type Quality = "high" | "balanced" | "low";
@@ -627,9 +627,10 @@ export class IslandScene {
       this.#lampRig.invalidate();
       this.#casterRevision = this.entities.shadowRevision;
     }
-    // Any creature or animal on screen animates its shadow, so the map refreshes at the close-up rate.
+    // Any creature on screen, and an animal near the view's middle, animates its shadow, so the map refreshes at the close-up rate.
     let moverVisible = false;
     for (const root of this.#movers) {
+      if (!creatures.includes(root) && !shadowSeen(root.position.x, root.position.z, this.rig.cur)) continue;
       this.#screen.copy(root.position);
       this.#screen.y += .8;
       this.#screen.project(cam);
