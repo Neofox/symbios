@@ -7,10 +7,12 @@ import type { Ground } from "../blocks/ground.ts";
  * follows. The rest of the roof and walls stays drawn, so a house still looks like one. It is one rule for any
  * building, including one the creature builds itself, since nothing marks walls or roofs in the chunk meshes.
  *
- * It opens when the creature is enclosed: covered overhead in its column and in the four columns two blocks
- * away along ±x and ±z. Under a one-block eave, or on a ladder against an outer wall, the outward column is
- * open, so the roof stays drawn while the creature repairs it from outside. In a doorway and on its step it
- * opens while the house hides the creature, and once open it stays so outside too, until nothing hides it.
+ * It opens when the creature is enclosed: covered overhead, and closed on each side along ±x and ±z, either by
+ * cover two blocks away or by a wall right beside it. Under a one-block eave, or on a ladder against an outer
+ * wall, the outward side is open, so the roof stays drawn while the creature repairs it from outside. In a
+ * doorway and on its step it opens while the house hides the creature, and once open it stays so outside too,
+ * until nothing hides it. When the house itself goes (its roof is taken off, another world is loaded), the hole
+ * and its light go in the same frame.
  *
  * What is cut is a cone about the line from the camera to the drawn body (a cylinder in the orthographic view),
  * so the hole is round on screen. Where it ends is set by the room, not by a plane at the creature: the largest
@@ -70,7 +72,7 @@ const EASE_SECONDS = 0.2;
 const HEADROOM_BLOCKS = 4;
 /** How far out the enclosure is probed, in blocks: past a one-block eave. */
 const PROBE_BLOCKS = 2;
-const PROBES = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const;
+const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 /** How far from the creature's block its room reaches, in blocks: past the hole at any pitch but the lowest. */
 const ROOM_BLOCKS = 8;
 /** What belongs to a house round its room, in blocks: a wall and an eave. */
@@ -94,16 +96,24 @@ export function viewFrom(camera: Camera, out = new Vector4()): Vector4 {
 }
 
 /**
- * Whether a target at `feet` is enclosed: the highest solid top (`ground.exterior`) is above its standing
- * head (feet + 4 blocks) in its own column and in the four columns two blocks away along ±x and ±z.
+ * Whether a target at `feet` is enclosed: a solid top (`ground.exterior`) lies above its standing head (feet + 4
+ * blocks), and each side along ±x and ±z is closed. A side is closed by such a top two blocks away, or by a
+ * wall right beside the target, solid from its feet to its headroom: a house needs no eaves.
  */
 export function enclosed(ground: Ground, feet: Point): boolean {
-  const head = feet.y + HEADROOM_BLOCKS * ground.store.volume.blockMeters;
-  const reach = PROBE_BLOCKS * ground.store.volume.blockMeters;
-  return PROBES.every(([dx, dz]) => {
-    const top = ground.exterior(feet.x + dx * reach, feet.z + dz * reach)?.topY;
+  const { origin, blockMeters: bm } = ground.store.volume;
+  const head = feet.y + HEADROOM_BLOCKS * bm;
+  const covered = (x: number, z: number): boolean => {
+    const top = ground.exterior(x, z)?.topY;
     return top !== undefined && top > head;
-  });
+  };
+  if (!covered(feet.x, feet.z)) return false;
+  const cx = Math.floor((feet.x - origin.x) / bm), cy = Math.floor((feet.y - origin.y) / bm + 1e-6), cz = Math.floor((feet.z - origin.z) / bm);
+  const wall = (dx: number, dz: number): boolean => {
+    for (let y = cy; y < cy + HEADROOM_BLOCKS; y++) if (!ground.solidAt({ x: cx + dx, y, z: cz + dz })) return false;
+    return true;
+  };
+  return SIDES.every(([dx, dz]) => covered(feet.x + dx * PROBE_BLOCKS * bm, feet.z + dz * PROBE_BLOCKS * bm) || wall(dx, dz));
 }
 
 /**
@@ -163,18 +173,18 @@ export function bubbleAt(ground: Ground, at: Subject, view: Vector4): SightBubbl
 
 /**
  * The feet two blocks inside the house whose doorway or step the target stands on, if it does: a way in at
- * standing height, at most one block up, along ±x or ±z.
+ * standing height, level or one block up, along ±x or ±z.
  */
 export function insideDoor(ground: Ground, feet: Point): Point | undefined {
   const { origin, blockMeters: bm } = ground.store.volume;
-  const cy = Math.floor((feet.y - origin.y) / bm + 1e-6);
-  for (const [dx, dz] of PROBES) {
-    if (dx === 0 && dz === 0) continue;
-    let clear = true;
-    for (let i = 1; i <= PROBE_BLOCKS && clear; i++)
-      for (let y = cy + 1; y <= cy + HEADROOM_BLOCKS && clear; y++)
-        clear = !ground.solidAt({ x: Math.floor((feet.x - origin.x) / bm) + dx * i, y, z: Math.floor((feet.z - origin.z) / bm) + dz * i });
-    if (!clear) continue;
+  const cx = Math.floor((feet.x - origin.x) / bm), cy = Math.floor((feet.y - origin.y) / bm + 1e-6), cz = Math.floor((feet.z - origin.z) / bm);
+  const clear = (dx: number, dz: number, floor: number): boolean => {
+    for (let i = 1; i <= PROBE_BLOCKS; i++)
+      for (let y = floor; y < floor + HEADROOM_BLOCKS; y++) if (ground.solidAt({ x: cx + dx * i, y, z: cz + dz * i })) return false;
+    return true;
+  };
+  for (const [dx, dz] of SIDES) {
+    if (!clear(dx, dz, cy) && !clear(dx, dz, cy + 1)) continue;
     const x = feet.x + dx * PROBE_BLOCKS * bm, z = feet.z + dz * PROBE_BLOCKS * bm;
     const inside = { x, y: ground.supportBelow(x, feet.y + bm, z)?.topY ?? feet.y, z };
     if (enclosed(ground, inside)) return inside;
@@ -397,6 +407,13 @@ export function bubbledMaterial<M extends Material>(base: M): M {
  */
 export type BubbleMode = "auto" | "forced" | "cleared";
 
+/** What a bubble looks into, and the house among it: an enclosed cell inside it, and the room round that cell. */
+interface Look {
+  readonly rooms: SightBubble["rooms"];
+  readonly feet: Point;
+  readonly house: Room;
+}
+
 /** Chooses the bubble drawn each frame, eases it open and closed, and turns the manual toggle into a mode. */
 export class BubbleControl {
   mode: BubbleMode = "auto";
@@ -405,10 +422,16 @@ export class BubbleControl {
   #shown = false;
   /** 0 closed, 1 fully open. */
   #opened = 0;
-  /** The bubble it last opened, which closes in its place. */
+  /** The bubble it last opened, which closes in its place, and the enclosed cell of the house it looked into. */
   #last: SightBubble | undefined;
-  /** The room the creature was last in, or is about to enter: the house that may hide it. */
-  #house: Room | undefined;
+  #lastHouse: Point | undefined;
+  /**
+   * What the automatic rule opens on the creature, in every mode; undefined when it opens nothing. Its house is
+   * remembered until it no longer hides the creature.
+   */
+  #auto: Look | undefined;
+  /** Whether that automatic bubble would be on screen. */
+  #autoShown = false;
   readonly #centre = new Vector3();
   /** Rooms measured on this verified store, by block: only a few last ones. */
   readonly #rooms = new Map<string, Room>();
@@ -422,29 +445,23 @@ export class BubbleControl {
   /**
    * The bubble to draw after `dt` seconds: on `creature`, wherever `camera` looks, or on `orbit` (the feet of
    * the orbit target) when forced without a creature on screen. `height` is the view height in metres.
-   * Without a verified ground there is none at once.
+   * Without a verified ground there is none at once, nor when the house it looked into is gone.
    */
   update(ground: Ground | undefined, creature: Subject | undefined, orbit: Point, camera: Camera, height: number, dt: number): SightBubble | undefined {
-    if (ground === undefined) {
-      this.#open = false;
-      this.#opened = 0;
-      return (this.#last = undefined);
-    }
+    if (ground === undefined) return this.#forget();
+    const gone = ground.store !== this.#store && this.#follow(ground);
     const view = viewFrom(camera);
-    const forced = this.mode === "forced";
-    const at = forced ? (creature && onScreen(creature.body, camera) ? creature : standing(orbit)) : this.mode === "auto" && height <= NEAR_HEIGHT_METERS ? creature : undefined;
-    let rooms: SightBubble["rooms"] | undefined;
-    if (at !== undefined) {
-      if (enclosed(ground, at.feet)) rooms = [(this.#house = this.#roomAt(ground, at.feet))];
-      else {
-        if (!this.#open) {
-          const inside = insideDoor(ground, at.feet);
-          this.#house = inside && this.#roomAt(ground, inside);
-        }
-        const hidden = this.#house !== undefined && hiddenByHouse(ground, this.#house, at.body, view);
-        if (hidden) rooms = [this.#roomAt(ground, at.feet), this.#house!];
-        else if (forced) rooms = [this.#roomAt(ground, at.feet)];
-      }
+    const look = creature && this.#look(ground, creature, view, this.#auto);
+    this.#auto = height <= NEAR_HEIGHT_METERS ? look : undefined;
+    const seen = creature !== undefined && onScreen(creature.body, camera);
+    this.#autoShown = this.#auto !== undefined && seen;
+    let at = creature;
+    let on = this.mode === "auto" ? this.#auto : undefined;
+    let rooms = on?.rooms;
+    if (this.mode === "forced") {
+      at = seen ? creature! : standing(orbit);
+      on = seen ? look : this.#look(ground, at, view);
+      rooms = on?.rooms ?? [this.#roomAt(ground, at.feet)];
     }
     this.#open = rooms !== undefined;
     this.#shown = at !== undefined && onScreen(at.body, camera);
@@ -454,25 +471,65 @@ export class BubbleControl {
       if (this.#opened === 0) this.#centre.set(x, y, z);
       else if (away > LEASH_METERS) this.#centre.lerp(at.body as Vector3, 1 - LEASH_METERS / away);
       this.#last = { view, body: this.#centre.clone(), radius: RADIUS_METERS, rooms };
-    }
+      this.#lastHouse = on?.feet;
+    } else if (gone) this.#opened = 0;
     // Sums of frame times fall a rounding short of a whole ease.
     const next = this.#opened + ((this.#open ? 1 : -1) * Math.max(0, dt)) / EASE_SECONDS;
     this.#opened = next > 1 - 1e-6 ? 1 : next < 1e-6 ? 0 : next;
-    if (this.#opened === 0 || this.#last === undefined) return (this.#last = undefined);
+    if (this.#opened === 0) this.#last = this.#lastHouse = undefined;
+    if (this.#last === undefined) return undefined;
     const k = this.#opened;
     return { ...this.#last, view, radius: RADIUS_METERS * k * k * (3 - 2 * k) };
   }
 
-  /** The manual toggle: closes a bubble open on screen, enclosed or not, and forces one where there is none. */
+  /**
+   * The manual toggle: closes a bubble open on screen, and opens one where there is none. It returns to `auto`
+   * whenever the automatic rule already gives what the press asks for, so no press switches that rule off for good.
+   */
   toggle(): void {
-    this.mode = this.open ? "cleared" : "forced";
+    if (this.open) this.mode = this.#autoShown ? "cleared" : "auto";
+    else this.mode = this.#autoShown ? "auto" : "forced";
+  }
+
+  #forget(): undefined {
+    this.#open = this.#autoShown = false;
+    this.#opened = 0;
+    this.#store = this.#auto = this.#last = this.#lastHouse = undefined;
+  }
+
+  /**
+   * Takes another verified store. The house it remembers is measured again, or forgotten when its cell is no
+   * longer enclosed or the store is of another epoch. Returns whether the bubble drawn last has lost its house.
+   */
+  #follow(ground: Ground): boolean {
+    const restarted = this.#store !== undefined && this.#store.epoch !== ground.store.epoch;
+    this.#store = ground.store;
+    this.#rooms.clear();
+    const stands = (feet: Point): boolean => !restarted && enclosed(ground, feet);
+    if (this.#auto) this.#auto = stands(this.#auto.feet) ? { ...this.#auto, house: this.#roomAt(ground, this.#auto.feet) } : undefined;
+    return this.#lastHouse !== undefined && !stands(this.#lastHouse);
+  }
+
+  /**
+   * What a bubble on `at` looks into by the automatic rule, if it opens: indoors the target's own room, else that
+   * and the house that hides it, which is `held`'s or the one whose doorway or step it stands on.
+   */
+  #look(ground: Ground, at: Subject, view: Vector4, held?: Look): Look | undefined {
+    const cell = ({ x, y, z }: Point): Point => ({ x, y, z });
+    if (enclosed(ground, at.feet)) {
+      const house = this.#roomAt(ground, at.feet);
+      return { rooms: [house], feet: cell(at.feet), house };
+    }
+    const feet = held?.feet ?? insideDoor(ground, at.feet);
+    if (feet === undefined) return undefined;
+    const house = held?.house ?? this.#roomAt(ground, feet);
+    return hiddenByHouse(ground, house, at.body, view) ? { rooms: [this.#roomAt(ground, at.feet), house], feet: cell(feet), house } : undefined;
   }
 
   #roomAt(ground: Ground, feet: Point): Room {
     const { origin, blockMeters: bm } = ground.store.volume;
     const key = `${Math.floor((feet.x - origin.x) / bm)},${feet.y},${Math.floor((feet.z - origin.z) / bm)}`;
-    if (this.#store !== ground.store || this.#rooms.size > 8) this.#rooms.clear();
-    this.#store = ground.store;
+    if (this.#rooms.size > 8) this.#rooms.clear();
     let room = this.#rooms.get(key);
     if (room === undefined) this.#rooms.set(key, (room = roomAt(ground, feet)));
     return room;

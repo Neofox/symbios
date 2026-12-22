@@ -12,7 +12,7 @@ import { COTTAGE, cottage } from "../../../../../assets/source/terrain/templates
 import { compileLooks } from "../blocks/mesher.ts";
 import { Ground } from "../blocks/ground.ts";
 import { BlockStore } from "../blocks/store.ts";
-import { COTTAGE_AT, cottageFixture } from "../blocks/test-fixture.ts";
+import { COTTAGE_AT, cottageFixture, DEFAULT_ORIGIN, DEFAULT_SIZE, editFixture, fixture, floor, type Setter } from "../blocks/test-fixture.ts";
 import { PoseInterpolator } from "../stream/interpolation.ts";
 import { WorldStore } from "../stream/world-store.ts";
 import { AssetLibrary } from "./assets.ts";
@@ -32,12 +32,13 @@ const eave = t.cells.find((c) => c.material === ROOF && c.x === LADDER.x && c.z 
 /** The ladder's rungs: from the ground to the highest cell with four clear body cells under the eave. */
 const RUNG_TOP = eave.y - 4;
 
-const f = cottageFixture((set) => {
+const scenery = (set: Setter): void => {
   // A 3 × 3 block canopy, as wide as a small crown, four blocks above the open floor at x 25–27, z 4–6.
   for (let x = 25; x <= 27; x++) for (let z = 4; z <= 6; z++) set(x, 9, z, "plank");
   // A stone hill, its top at block 13 (4.5 m), at x 22–30, z 22–30.
   for (let x = 22; x <= 30; x++) for (let z = 22; z <= 30; z++) for (let y = 4; y <= 12; y++) set(x, y, z, "stone");
-});
+};
+const f = cottageFixture(scenery);
 const { origin, blockMeters: bm } = f.store.volume;
 /** The feet on block (bx, by, bz): the centre of its floor, in world metres. */
 const feetAt = (bx: number, by: number, bz: number) => new Vector3(origin.x + (bx + 0.5) * bm, origin.y + by * bm, origin.z + (bz + 0.5) * bm);
@@ -261,10 +262,98 @@ describe("sight bubble", () => {
     // The ground under the eave is level with the cottage's plinth, so the line has six rungs.
     expect(ground).toBe(islandLocal(LADDER.x, 0, LADDER.z).y);
     for (let y = 0; y <= RUNG_TOP; y++) expect(enclosed(island, islandLocal(LADDER.x, y, LADDER.z)), `island rung ${y}`).toBe(false);
-    for (const [x, z] of [[-1, 4], [8, 4], [3, 10], [-1, -1]] as const) {
-      const p = islandLocal(x, 0, z);
-      const feet = island.supportBelow(p.x, p.y + 2, p.z)!.topY;
-      expect(enclosed(island, new Vector3(p.x, feet, p.z)), `island eave ${x},${z}`).toBe(false);
+    for (let z = -1; z <= D; z++)
+      for (let x = -1; x <= W; x++) {
+        if (inFootprint(x, z)) continue;
+        const p = islandLocal(x, 0, z);
+        const feet = island.supportBelow(p.x, p.y + 2, p.z)!.topY;
+        expect(enclosed(island, new Vector3(p.x, feet, p.z)), `island eave ${x},${z}`).toBe(false);
+      }
+  });
+
+  it("opens at every standing cell inside the cottage", () => {
+    expect(interior).toHaveLength(48);
+    const homes = [
+      { ground: f.ground, cell: local },
+      { ground: island, cell: islandLocal },
+    ];
+    for (const [i, { ground, cell }] of homes.entries())
+      for (const [x, z] of interior) {
+        const feet = cell(x, 1, z);
+        expect(enclosed(ground, feet), `cottage ${i}, cell ${x},${z}`).toBe(true);
+        for (const yaw of YAWS)
+          for (const pitch of [0.25, 0.48, 1.2]) {
+            // A control that has seen nothing yet, as after a seek.
+            const s = new BubbleControl().update(ground, standing(feet), feet, follow(feet, yaw, pitch), 4.2, 1);
+            const at = `cottage ${i}, cell ${x},${z} yaw ${yaw} pitch ${pitch}`;
+            expect(s?.radius, at).toBe(RADIUS_METERS);
+            expect(s!.rooms.map((r) => r.indoors), at).toEqual([true]);
+          }
+      }
+  });
+
+  /**
+   * A flat-roofed plank hut on the stone floor: `w` × `d` blocks inside, one-block walls, no overhang, and a
+   * doorway two blocks wide in the middle of its −Z wall. `clear` blocks are free under the roof.
+   */
+  const hutFixture = (w: number, d: number, clear: number) => {
+    const at = { x: 12, y: 4, z: 12 }, gap = Math.floor((w - 2) / 2);
+    const doorway = (x: number) => x === gap || x === gap + 1;
+    const built = fixture((set) => {
+      floor(set);
+      for (let x = -1; x <= w; x++)
+        for (let z = -1; z <= d; z++) {
+          set(at.x + x, at.y + clear, at.z + z, "plank");
+          const wall = x < 0 || x === w || z < 0 || z === d;
+          if (wall && !(z < 0 && doorway(x))) for (let y = 0; y < clear; y++) set(at.x + x, at.y + y, at.z + z, "plank");
+        }
+    }, []);
+    const cells: [number, number][] = [];
+    for (let z = 0; z < d; z++) for (let x = 0; x < w; x++) cells.push([x, z]);
+    return { built, at, ground: built.ground, w, d, doorway, cells, feet: (x: number, z: number, y = 0) => feetAt(at.x + x, at.y + y, at.z + z) };
+  };
+  const HUTS = [[2, 3], [3, 3], [4, 4], [5, 5]].flatMap(([w, d]) => [4, 6].map((clear) => ({ name: `${w} × ${d}, ${clear} high`, ...hutFixture(w!, d!, clear) })));
+
+  it("opens in a house without eaves too, at every cell and all along its walls", () => {
+    for (const h of HUTS) {
+      for (const [x, z] of h.cells) {
+        const feet = h.feet(x, z);
+        // A wall right beside the creature closes that side. Only the two cells that face the doorway stay open to it...
+        expect(enclosed(h.ground, feet), `${h.name}, cell ${x},${z}`).toBe(!(z === 0 && h.doorway(x)));
+        // ...and there the house behind the creature opens the bubble, as it does on the doorstep.
+        for (const yaw of YAWS)
+          for (const pitch of [0.25, 0.48, 1.2]) {
+            const s = new BubbleControl().update(h.ground, standing(feet), feet, follow(feet, yaw, pitch), 4.2, 1);
+            expect(s?.radius, `${h.name}, cell ${x},${z} yaw ${yaw} pitch ${pitch}`).toBe(RADIUS_METERS);
+            expect(s!.rooms.at(-1)!.indoors, `${h.name}, cell ${x},${z}`).toBe(true);
+          }
+      }
+      // In by the door, then along the walls: the hole opens in the doorway and never shuts.
+      const door = h.w === 2 ? 0 : Math.floor((h.w - 2) / 2);
+      const round = [...h.cells.filter(([x, z]) => x === 0 || z === 0 || x === h.w - 1 || z === h.d - 1)].sort(([ax, az], [bx, bz]) => Math.atan2(az - h.d / 2, ax - h.w / 2) - Math.atan2(bz - h.d / 2, bx - h.w / 2));
+      const walk = [[door, -5], [door, -1], [door, 0], ...round].map(([x, z]) => h.feet(x!, z!));
+      for (const yaw of YAWS) {
+        const control = new BubbleControl();
+        const open = walk.map((feet) => control.update(h.ground, standing(feet), feet, follow(feet, yaw), 4.2, 1) !== undefined);
+        expect(open, `${h.name}, yaw ${yaw}`).toEqual(walk.map((_, i) => i > 0));
+      }
+    }
+  });
+
+  it("stays closed outside a house without eaves: beside its walls, on a ladder against them and on its roof", () => {
+    for (const h of HUTS) {
+      const closed = (feet: Vector3, at: string) => {
+        expect(enclosed(h.ground, feet), `${h.name}, ${at}`).toBe(false);
+        for (const yaw of YAWS) expect(new BubbleControl().update(h.ground, standing(feet), feet, follow(feet, yaw), 4.2, 1), `${h.name}, ${at} yaw ${yaw}`).toBeUndefined();
+      };
+      for (let z = -2; z <= h.d + 1; z++)
+        for (let x = -2; x <= h.w + 1; x++) {
+          if (x > -2 && x < h.w + 1 && z > -2 && z < h.d + 1) continue;
+          if (z === -2 && h.doorway(x)) continue; // the doorstep
+          for (let y = 0; y <= 6; y++) closed(h.feet(x, z, y), `outside ${x},${z} at ${y}`);
+        }
+      const roof = h.ground.exterior(h.feet(0, 1).x, h.feet(0, 1).z)!.topY;
+      closed(h.feet(0, 1).setY(roof), "on the roof");
     }
   });
 
@@ -385,12 +474,17 @@ describe("sight bubble", () => {
     expect(s.got).toEqual(s.full(inside));
     expect(control.open).toBe(true);
 
-    // Open: the toggle clears it, enclosed or not.
+    // Open by itself: the toggle clears it, and a second press hands it back to the automatic rule.
     control.toggle();
     expect(control.mode).toBe("cleared");
     expect(step(inside, inside).got).toBeUndefined();
     expect(control.open).toBe(false);
-    // Closed: the toggle forces one on the creature, in open air too, also when the camera looks beside it.
+    control.toggle();
+    expect(control.mode).toBe("auto");
+    expect(step(inside, inside).got).toEqual(s.full(inside));
+    // Closed where it would not open by itself: the toggle forces one on the creature, in open air too, also when
+    // the camera looks beside it.
+    expect(step(outside, outside).got).toBeUndefined();
     control.toggle();
     expect(control.mode).toBe("forced");
     s = step(outside, feetAt(5, 4, 3), panned(outside, 0.45, 1));
@@ -407,12 +501,154 @@ describe("sight bubble", () => {
     expect(step(inside, inside).got).toBeDefined();
     control.toggle();
     expect(control.mode).toBe("cleared");
+    // Closing a forced one where none would open by itself leaves nothing to clear: it is automatic again.
+    const forced = new BubbleControl();
+    const at = (creature: Vector3) => forced.update(f.ground, standing(creature), creature, follow(creature, 0.45), 4.2, 1);
+    at(outside);
+    forced.toggle();
+    expect(at(outside)).toBeDefined();
+    forced.toggle();
+    expect(forced.mode).toBe("auto");
+    expect(at(outside)).toBeUndefined();
+    expect(at(inside)).toBeDefined();
     // A creature indoors but off screen holds no bubble open that a press would close: the press forces one here.
     const away = new BubbleControl();
     away.update(f.ground, standing(inside), feetAt(26, 4, 20), follow(feetAt(26, 4, 20), Math.PI), 4.2, 1);
     expect(away.open).toBe(false);
     away.toggle();
     expect(away.mode).toBe("forced");
+  });
+
+  it("has no mode a few presses cannot leave: one always leads to the automatic bubble", () => {
+    const places = { indoors: local(3, 1, 4), outdoors: feetAt(3, 4, 3) };
+    const visit = (control: BubbleControl, feet: Vector3) => control.update(f.ground, standing(feet), feet, follow(feet, 0.45), 4.2, 1);
+    for (const mode of ["auto", "forced", "cleared"] as const)
+      for (const [name, feet] of Object.entries(places)) {
+        const control = new BubbleControl();
+        control.mode = mode;
+        visit(control, feet);
+        const seen = [mode as string];
+        for (let press = 0; press < 3; press++) {
+          const was = control.open;
+          control.toggle();
+          visit(control, feet);
+          // Every press does what it shows: it opens a closed one and closes an open one.
+          expect(control.open, `${mode} ${name}, press ${press}`).toBe(!was);
+          seen.push(control.mode);
+        }
+        expect(seen.slice(1), `${mode} ${name}`).toContain("auto");
+      }
+  });
+
+  it("follows the review page: closed and opened again indoors, it still shuts once the creature has left", () => {
+    // Asleep, C twice, then out by the door: the same as without a press.
+    const path = [4, 3, 2, 1, 0, -1, -2, -3, -4, -6, -9].map((z) => local(3, z >= 0 ? 1 : 0, z));
+    let shut = 0;
+    for (const yaw of YAWS) {
+      const run = (presses: number) => {
+        const control = new BubbleControl();
+        const update = (feet: Vector3) => control.update(f.ground, standing(feet), feet, follow(feet, yaw), 4.2, 1) !== undefined;
+        update(path[0]!);
+        for (let i = 0; i < presses; i++) {
+          control.toggle();
+          update(path[0]!);
+        }
+        return path.map(update);
+      };
+      expect(run(2), `yaw ${yaw}`).toEqual(run(0));
+      expect(run(2)[0], `yaw ${yaw}`).toBe(true);
+      if (!run(2).at(-1)) shut++; // the other cameras look over the house, which still hides it
+      // Closed once, it stays closed.
+      expect(run(1), `yaw ${yaw}`).toEqual(path.map(() => false));
+      // Also when both presses come on the way out, while the house still hides the creature.
+      const control = new BubbleControl();
+      const open = path.map((feet) => {
+        const cam = follow(feet, yaw);
+        const update = () => control.update(f.ground, standing(feet), feet, cam, 4.2, 1) !== undefined;
+        if (update()) for (let i = 0; i < 2; i++) {
+          control.toggle();
+          update();
+        }
+        return update();
+      });
+      expect(open, `yaw ${yaw}`).toEqual(run(0));
+      expect(control.mode, `yaw ${yaw}`).toBe("auto");
+    }
+    expect(shut).toBeGreaterThan(YAWS.length / 2);
+  });
+
+  it("shuts at once, light and all, when its house is gone, and keeps still through any other change", () => {
+    const inside = local(3, 1, 4), doorstep = local(3, 0, -1);
+    const roof: { pos: { x: number; y: number; z: number }; to: string }[] = t.cells.filter((c) => c.y > 4).map((c) => ({ pos: { x: COTTAGE_AT.x + c.x, y: COTTAGE_AT.y + c.y, z: COTTAGE_AT.z + c.z }, to: "air" }));
+    const unroofed = editFixture(f, roof).ground;
+    const elsewhere = editFixture(f, [{ pos: { x: 2, y: 4, z: 2 }, to: "stone" }]).ground;
+    // The runtime restarted: the same world in another epoch, or open ground.
+    const restarted = cottageFixture(scenery, "epo_b").ground;
+    const open = fixture((set) => floor(set), []).ground;
+    const openRestarted = fixture((set) => floor(set), [], DEFAULT_SIZE, DEFAULT_ORIGIN, [], "epo_b").ground;
+    const frame = 1 / 60;
+    const lit = (s: SightBubble | undefined) => {
+      writeBubble(s, follow(inside, 0));
+      const u = bubbleUniforms.uBubble.value;
+      return u[0]!.w > 0 && (u[3]!.w > 0 || (u[4]!.w > 0 && u[5]!.w > 0));
+    };
+    for (const yaw of YAWS)
+      for (const feet of [inside, doorstep]) {
+        const cam = follow(feet, yaw);
+        const start = (elapsed = 1) => {
+          const control = new BubbleControl();
+          // In through the house, so that on the doorstep the bubble is open from inside.
+          control.update(f.ground, standing(inside), inside, follow(inside, yaw), 4.2, 1);
+          return { control, before: control.update(f.ground, standing(feet), feet, cam, 4.2, elapsed) };
+        };
+        const at = `yaw ${yaw} ${feet === inside ? "inside" : "doorstep"}`;
+        const { control, before } = start();
+        if (before === undefined) continue; // the camera sees the doorstep
+        expect(lit(before), at).toBe(true);
+        // An edit elsewhere, or a new epoch of the same house around the creature, changes nothing.
+        expect(control.update(elsewhere, standing(feet), feet, cam, 4.2, frame), at).toEqual(before);
+        if (feet === inside) expect(control.update(restarted, standing(feet), feet, cam, 4.2, frame), at).toEqual(before);
+        for (const [name, gone] of [["roof taken off", unroofed], ["open ground", open], ["open ground in a new epoch", openRestarted]] as const) {
+          const { control } = start();
+          const after = control.update(gone, standing(feet), feet, cam, 4.2, frame);
+          expect(after, `${name}, ${at}`).toBeUndefined();
+          expect(lit(after), `${name}, ${at}`).toBe(false);
+          expect(control.open, `${name}, ${at}`).toBe(false);
+          // As a control that never saw the house.
+          expect(new BubbleControl().update(gone, standing(feet), feet, cam, 4.2, 1), `${name}, ${at}`).toBeUndefined();
+        }
+      }
+    // A hole that is still closing goes with its house too, but not for an edit elsewhere.
+    const away = feetAt(3, 4, 3), cam = follow(away, 0.45);
+    for (const [ground, stays] of [[elsewhere, true], [unroofed, false], [restarted, false]] as const) {
+      const control = new BubbleControl();
+      control.update(f.ground, standing(inside), inside, follow(inside, 0.45), 4.2, 1);
+      expect(control.update(f.ground, standing(away), away, cam, 4.2, frame)!.radius).toBeLessThan(RADIUS_METERS);
+      expect(control.update(ground, standing(away), away, cam, 4.2, frame) !== undefined).toBe(stays);
+    }
+    // A forced bubble stays, without the light of the room that is gone.
+    const forced = new BubbleControl();
+    forced.mode = "forced";
+    const see = (g: typeof f.ground) => forced.update(g, standing(inside), inside, follow(inside, 0.45), 4.2, 1);
+    expect(lit(see(f.ground))).toBe(true);
+    expect(see(open)?.radius).toBe(RADIUS_METERS);
+    expect(lit(see(open))).toBe(false);
+    writeBubble(undefined, cam);
+  });
+
+  it("stays open while the creature works on the walls of a hut round it", () => {
+    // It digs the wall block beside it and builds it back (the home trip's repair): two edits, no blink.
+    const h = hutFixture(5, 5, 4);
+    const feet = h.feet(4, 3);
+    const cam = follow(feet, 0.45);
+    const control = new BubbleControl();
+    const update = (g: typeof h.built.ground) => control.update(g, standing(feet), feet, cam, 4.2, 1 / 60);
+    for (let i = 0; i < 20; i++) update(h.built.ground);
+    expect(update(h.built.ground)?.radius).toBe(RADIUS_METERS);
+    const dug = editFixture(h.built, [{ pos: { x: h.at.x + 5, y: h.at.y + 1, z: h.at.z + 3 }, to: "air" }]);
+    expect(enclosed(dug.ground, feet)).toBe(false);
+    expect(update(dug.ground)?.radius).toBe(RADIUS_METERS);
+    expect(update(h.built.ground)?.radius).toBe(RADIUS_METERS);
   });
 
   it("eases fully open and fully closed over about 0.2 s", () => {
@@ -441,7 +677,8 @@ describe("sight bubble", () => {
     control.toggle();
     run(inside, 3);
     control.toggle();
-    expect(control.mode).toBe("forced");
+    expect(control.mode).toBe("auto");
+    expect(run(inside, 14).at(-1)).toBe(RADIUS_METERS);
   });
 
   it("stands an orbit target on the floor below it, or on top of the hill a pan buried it in", () => {

@@ -124,6 +124,7 @@ export function fixture(
   size: Size = DEFAULT_SIZE,
   origin: BlockPos = DEFAULT_ORIGIN,
   extra: readonly BlockMaterial[] = [],
+  epoch?: string,
 ): Fixture {
   const rules = rulesFor(size, origin, extra);
   const slugs = rules.materials.map((m) => m.slug);
@@ -162,6 +163,7 @@ export function fixture(
   const world: BlockWorld = {
     format: 3, plants: [],
     worldId: "wld_test",
+    ...(epoch === undefined ? {} : { epoch }),
     eventCursor: 0,
     volume: structuredClone(rules.volume),
     materials: slugs,
@@ -187,12 +189,12 @@ export const COTTAGE_AT: BlockPos = { x: 10, y: 4, z: 10 };
  * The cottage template (plan 6) stamped at quarter turn 0 at COTTAGE_AT on the stone floor, as the island
  * stamps it, then `extra` written over it. Its overhang ring reaches x 9–18 and z 9–20.
  */
-export function cottageFixture(extra?: (set: Setter) => void): Fixture {
+export function cottageFixture(extra?: (set: Setter) => void, epoch?: string): Fixture {
   return fixture((set) => {
     floor(set);
     for (const c of stampCells({ template: cottage(), anchor: COTTAGE_AT, rotation: 0 })) set(c.x, c.y, c.z, c.material);
     extra?.(set);
-  }, []);
+  }, [], DEFAULT_SIZE, DEFAULT_ORIGIN, [], epoch);
 }
 
 /**
