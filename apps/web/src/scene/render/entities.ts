@@ -6,8 +6,6 @@ import type { Ground } from "../blocks/ground.ts";
 import { AssetLibrary, type AssetTemplate } from "./assets.ts";
 import { approachCoverage, canopyMaterial, type FollowSightline, isCanopy } from "./follow-occlusion.ts";
 import { addAuthoredLight, setLampStrength } from "./lamplight.ts";
-import { SeeThrough } from "./see-through.ts";
-import { MIDDLE_METERS, type SightBubble } from "./sight-bubble.ts";
 import { CreatureController } from "./creature.ts";
 import { ladderAt, objectStance, perchFor, type Surroundings } from "./perch.ts";
 import { wrapAngle } from "../stream/interpolation.ts";
@@ -57,12 +55,7 @@ interface Visual {
   plantParts?: { node: Object3D; roll: number; height: number }[];
   /** Held item slug and its visual, parented to the right paw. */
   held: { slug: string; obj: Object3D | undefined } | undefined;
-  /** How a placed object draws with the see-through bubble; none for what was not built or placed. */
-  seeThrough?: SeeThrough;
 }
-
-/** From the rig's `body` joint, at the hips, to the middle of the creature along its spine, in metres. */
-const SPINE_METERS = 0.65;
 
 /** Paw position in the arm_r joint frame (metres): just in front of the paw. */
 const HAND_OFFSET: [number, number, number] = [0, -4 / 16, 1.2 / 16];
@@ -91,7 +84,6 @@ export class EntityRegistry {
   readonly #conditions = new Map<string, number>();
   shadowRevision = 0;
   readonly #surface = new Vector3();
-  #bubble: SightBubble | undefined;
   readonly warnings: string[] = [];
 
   constructor(lib: AssetLibrary, volume: BlockVolumeSpec) {
@@ -134,28 +126,9 @@ export class EntityRegistry {
     for (const hit of ray.intersectObject(this.group, true)) {
       if (hit.distance > maxDistance) break;
       const id = visibleEntityId(hit.object);
-      if (id === undefined) continue;
-      // A pick passes through what the bubble cuts or fades.
-      if (this.#visuals.get(id)?.seeThrough?.passes(this.#bubble, hit.point)) continue;
-      return { id, distance: hit.distance };
+      if (id !== undefined) return { id, distance: hit.distance };
     }
     return undefined;
-  }
-
-  /** Draws the placed objects as the bubble needs them (see-through.ts), easing over `dt` seconds. */
-  setBubble(s: SightBubble | undefined, dt: number): void {
-    this.#bubble = s;
-    for (const v of this.#visuals.values()) v.seeThrough?.update(s, dt);
-  }
-
-  /** The middle of an entity's body as it is drawn, which may lie on a bed away from its feet; over its feet until its model is there. */
-  drawnBody(id: string, out: Vector3): Vector3 | undefined {
-    const v = this.#visuals.get(id);
-    if (v === undefined) return undefined;
-    const body = v.model?.getObjectByName("body");
-    if (body === undefined) return out.copy(v.root.position).setY(v.root.position.y + MIDDLE_METERS);
-    body.updateWorldMatrix(true, false);
-    return body.localToWorld(out.set(0, SPINE_METERS, 0));
   }
 
   creature(id: string): CreatureController | undefined {
@@ -268,7 +241,6 @@ export class EntityRegistry {
     if (t.def?.category === "creature" || t.clips.length) v.creature = new CreatureController(model, t.clips);
     this.#applyAppearance(v);
     if (v.creature) this.#applyHeld(v);
-    if (v.entity.construction) v.seeThrough = new SeeThrough(model, v.entity.assetId);
   }
 
   #place(v: Visual, e: Entity, around: Surroundings): void {
@@ -413,7 +385,6 @@ export class EntityRegistry {
     this.group.remove(v.root);
     if (v.model) this.shadowRevision++;
     v.canopy?.material.dispose();
-    v.seeThrough?.dispose();
     v.creature?.mixer.stopAllAction();
     this.#visuals.delete(v.id);
   }

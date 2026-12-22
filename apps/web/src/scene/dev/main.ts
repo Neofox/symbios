@@ -15,7 +15,7 @@ import { loadLabStart, resumeLab } from "../stream/field-session.ts";
 import { sampleView } from "../render/field-overlay.ts";
 import type { mountComparison } from "./comparison-panel.ts";
 import { Hud } from "./hud.ts";
-import { loadCharts } from "./vegetation-charts.ts";
+import { hasVegetationSamples, loadCharts } from "./vegetation-charts.ts";
 import { calendarLabel } from "./readings.ts";
 import { bindCameraInput } from "./input.ts";
 
@@ -42,6 +42,8 @@ const live = replayName === null || (replayName === "lab" && !labEnabled);
 const streamName = live ? "live" : replayName;
 /** The live observer's world: explicit, never guessed. */
 const LIVE_WORLD = "wld_island";
+/** The creature that key 3 and F follow. */
+const CREATURE = "ent_000001";
 const base = "./";
 
 declare global {
@@ -162,9 +164,9 @@ async function main(): Promise<void> {
   scene.rig.go(restoredView ?? view, true);
   const followCreature = () => {
     scene.rig.follow = {
-      id: "ent_000001",
+      id: CREATURE,
       get: () => {
-        const o = scene.entities.object("ent_000001");
+        const o = scene.entities.object(CREATURE);
         return o ? [o.position.x, o.position.y, o.position.z] : undefined;
       },
     };
@@ -270,8 +272,7 @@ async function main(): Promise<void> {
         target.max = String(run.end);
         switchStarted = performance.now();
       }, restoredComparison);
-    } else if (import.meta.env.DEV && start?.runDigest && (start.capabilities?.includes("vegetation") ||
-        (!start.runs && !start.capabilities && start.experiment.caseId !== "workshop"))) {
+    } else if (import.meta.env.DEV && start && hasVegetationSamples(start)) {
       const panel = document.createElement("details");
       panel.className = "card ecology";
       panel.open = !matchMedia("(max-width: 760px)").matches;
@@ -342,11 +343,6 @@ async function main(): Promise<void> {
       active: () => !!scene.rig.follow,
     },
     perspective: { onClick: () => scene.rig.togglePerspective(), active: () => scene.rig.goal.perspective },
-    // The see-through bubble: closes an open one, or opens one at the creature or orbit target.
-    bubble: {
-      onClick: () => scene.bubble.toggle(),
-      active: () => scene.bubble.open,
-    },
     cinematic: {
       onClick: () => {
         scene.rig.cinematic = !scene.rig.cinematic;
@@ -362,7 +358,8 @@ async function main(): Promise<void> {
     views.add(new Option(`View · ${name}`, name, false, BOOKMARKS[name] === view));
   }
   const go = (name: string) => {
-    if (lab || !Object.hasOwn(BOOKMARKS, name)) return;
+    // A lab has its own ground, so only its creature has a place there.
+    if (!Object.hasOwn(BOOKMARKS, name) || (lab && !(name === "creature" && scene.entities.object(CREATURE)))) return;
     scene.rig.follow = undefined;
     scene.rig.go(BOOKMARKS[name]!);
     if (name === "creature") followCreature();
@@ -384,9 +381,8 @@ async function main(): Promise<void> {
     const k = e.key.toLowerCase();
     if (k === "q") scene.rig.rotate(Math.PI / 4);
     else if (k === "e") scene.rig.rotate(-Math.PI / 4);
-    else if (k === "f" && !lab) scene.rig.follow ? (scene.rig.follow = undefined) : followCreature();
+    else if (k === "f") scene.rig.follow ? (scene.rig.follow = undefined) : followCreature();
     else if (k === "p") scene.rig.togglePerspective();
-    else if (k === "c") scene.bubble.toggle();
     else if (k === "h") hud.visible = !hud.visible;
     else if (k === "g") void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
     else if (k === "tab") {
@@ -482,10 +478,10 @@ async function main(): Promise<void> {
         calendar: store.environment?.region ? calendarLabel(store.simMillis, world.clock, world.climate.yearLengthDays) : undefined,
         environment: store.environment,
         water: sync.store?.water,
-        creature: store.entities.get("ent_000001"),
+        creature: store.entities.get(CREATURE),
         events: store.recentEvents,
         metrics: scene.metrics.snapshot(scene.renderer),
-        clip: scene.entities.creature("ent_000001")?.current,
+        clip: scene.entities.creature(CREATURE)?.current,
         warnings: [...scene.lib.warnings, ...scene.entities.warnings],
         workshop: world.workshop,
         selected: scene.selected ? store.entities.get(scene.selected) : undefined,

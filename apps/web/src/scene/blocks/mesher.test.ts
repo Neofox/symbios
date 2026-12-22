@@ -15,7 +15,7 @@ import {
   type WaterBody,
 } from "@symbios/contracts";
 import vectors from "../../../../../tests/contracts/testdata/block-vectors.json" with { type: "json" };
-import { PerspectiveCamera } from "three";
+import { Box3, PerspectiveCamera, Raycaster, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import fieldManifest from "../../../../../worlds/fieldlab/manifest.json" with { type: "json" };
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
@@ -24,7 +24,7 @@ import { AO_CURVE, BAND_LAYERS, BLOCK_LOOKS, LIP_VOXELS, VOXELS_PER_BLOCK } from
 import { COTTAGE_MATERIALS, cottage } from "../../../../../assets/source/terrain/templates/cottage.ts";
 import { ruinedArch, ruinWall, stoneAltar, watchtower } from "../../../../../assets/source/terrain/templates/ruins.ts";
 import { voxelMaterial } from "../render/materials.ts";
-import { BlockTerrain, SHADOW_LAYER } from "../render/terrain-lod.ts";
+import { BlockTerrain, SHADOW_LAYER, underground } from "../render/terrain-lod.ts";
 import { islandPalette } from "../voxel/palette.ts";
 import {
   BlockRegions,
@@ -1342,6 +1342,20 @@ describe("block terrain", () => {
     expect(disposed).toHaveLength(4);
     expect(t.group.children).toHaveLength(0);
   });
+});
+
+it("lays a dark floor under the whole volume, seen only from above it", () => {
+  const { volume } = islandManifest.blocks;
+  const floor = underground(volume);
+  floor.updateMatrixWorld();
+  const box = new Box3().setFromObject(floor);
+  const { origin, size, blockMeters: bm } = volume;
+  expect([box.min.x, box.max.x, box.min.z, box.max.z]).toEqual([origin.x, origin.x + size.x * bm, origin.z, origin.z + size.z * bm]);
+  expect(box.max.y).toBeLessThan(origin.y);
+  expect(origin.y - box.max.y).toBeLessThan(0.1);
+  const from = (y: number, dy: number) => new Raycaster(new Vector3(3, y, 5), new Vector3(0, dy, 0)).intersectObject(floor).length;
+  expect([from(10, -1), from(origin.y - 10, 1)]).toEqual([1, 0]);
+  expect(floor.castShadow).toBe(false);
 });
 
 describe("block terrain replacement", () => {

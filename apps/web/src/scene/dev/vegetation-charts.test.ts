@@ -7,7 +7,7 @@ import { LabFrameFixtures, LabStartFixtures, LabVegetationPageFixtures, streamFi
 import type { LabVegetationSample } from "@symbios/contracts";
 import { FieldSession, resumeLab } from "../stream/field-session.ts";
 import { fieldReadings } from "./readings.ts";
-import { checkPage, loadCharts, pickSample } from "./vegetation-charts.ts";
+import { checkPage, hasVegetationSamples, loadCharts, pickSample } from "./vegetation-charts.ts";
 
 const start = LabStartFixtures.plot!;
 const frame = LabFrameFixtures["dry-bank"]!;
@@ -28,6 +28,20 @@ describe("W4 charts", () => {
       vi.unstubAllGlobals();
     }
   }, 1000);
+  it("charts only a recording whose server has samples, and still reports one it cannot read", async () => {
+    expect(hasVegetationSamples({ runDigest: page.runDigest, capabilities: ["vegetation"] })).toBe(true);
+    // The home and workshop trips are recordings without samples. A live experiment is no recording.
+    expect(hasVegetationSamples({ runDigest: page.runDigest })).toBe(false);
+    expect(hasVegetationSamples({ runDigest: page.runDigest, capabilities: ["history", "layers"] })).toBe(false);
+    expect(hasVegetationSamples({})).toBe(false);
+    const checkpoints = [{tick:0,eventCursor:1,runDigest:page.runDigest,inputDigest:page.runDigest,hash:page.runDigest,fileDigest:page.runDigest,file:"local"}];
+    vi.stubGlobal("fetch", async () => new Response("", { status: 500 }));
+    try {
+      await expect(loadCharts({} as HTMLElement, {...start, runDigest:page.runDigest, checkpoints}, () => {})).rejects.toThrow("Cannot read vegetation samples");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it("selects a real sample and rejects wrong runs, gaps and misordered samples", () => {
     let selectedTick = -1;
     const samples = [0,72000,144000].map(tick => ({tick} as LabVegetationSample));

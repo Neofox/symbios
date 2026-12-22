@@ -34,6 +34,11 @@ function point(s: LabVegetationSample) {
 }
 type Point = ReturnType<typeof point>;
 
+/** Whether the lab server holds vegetation samples of this recording: it says so. A trip, for one, has none. */
+export function hasVegetationSamples(start: Pick<LabStart, "runDigest" | "capabilities">): boolean {
+  return start.runDigest !== undefined && start.capabilities?.includes("vegetation") === true;
+}
+
 export async function loadCharts(host: HTMLElement, start: LabStart, seek: (tick: number) => void, timeoutMillis = DEFAULT_BLOCKS_TIMEOUT_MILLIS) {
   const digest = start.runDigest!;
   const end = start.checkpoints!.at(-1)!.tick;

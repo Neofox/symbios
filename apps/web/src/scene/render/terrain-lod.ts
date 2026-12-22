@@ -1,8 +1,7 @@
-import { CHUNK_SIZE } from "@symbios/contracts";
-import { Box3, BufferAttribute, BufferGeometry, type Camera, Frustum, Group, Matrix4, Mesh, type Material, type OrthographicCamera, type PerspectiveCamera, Sphere, Vector3 } from "three";
+import { CHUNK_SIZE, type BlockVolumeSpec } from "@symbios/contracts";
+import { Box3, BufferAttribute, BufferGeometry, type Camera, Frustum, Group, Matrix4, Mesh, MeshBasicMaterial, type Material, type OrthographicCamera, type PerspectiveCamera, PlaneGeometry, Sphere, Vector3 } from "three";
 import { BlockRegions, chunkOrigin, quadIndices, type BlockLooks, type BlockMesh, type BlockRegionsOptions, type RegionBatch, type RegionStats } from "../blocks/mesher.ts";
 import type { BlockPublication } from "../blocks/sync.ts";
-import { bubbledMaterial, type SightBubble } from "./sight-bubble.ts";
 
 /**
  * Terrain drawn at two colour levels with identical geometry, so switching never pops the
@@ -15,11 +14,6 @@ import { bubbledMaterial, type SightBubble } from "./sight-bubble.ts";
  *   visible level.
  *
  * The source is the verified block world: block regions (BlockTerrain, blocks/mesher.ts).
- *
- * Both levels draw with the shared voxel material, and only while the see-through bubble is open with the
- * terrain's own copy, which the bubble cuts (sight-bubble.ts): its discard costs time on every fragment. The
- * shadow pass draws the coarse mesh with three's depth material instead, so a roof with a hole in it still
- * shades the room below it.
  */
 
 export const SHADOW_LAYER = 1;
@@ -113,22 +107,14 @@ function blockGeometry(m: BlockMesh): BufferGeometry {
 }
 
 /**
- * A triangle without area that stands for `material` while it waits for the bubble to open or close; `fx` for a
- * voxel material that reads the `_fx` attribute. three.js compiles a program at its first draw, and again when
- * the number of lights changes. The scene compiles this one ahead for the view, in the background, and the
- * shadow pass draws it at every refresh, so nothing compiles when the bubble opens.
+ * A dark floor under the whole block volume. The block meshes are hollow, so a camera inside a wall looks down
+ * through it past the ground, and would see the bright sky below. From anywhere else the ground hides it.
  */
-export function keepCompiled(material: Material, fx = false): Mesh {
-  const g = new BufferGeometry();
-  g.setAttribute("position", new BufferAttribute(new Float32Array(3), 3));
-  g.setAttribute("color", new BufferAttribute(new Float32Array(3), 3));
-  if (fx) g.setAttribute("_fx", new BufferAttribute(new Float32Array(2), 2));
-  g.setIndex([0, 0, 0]);
-  const m = new Mesh(g, material);
-  m.name = `keep_${material.name}`;
-  m.frustumCulled = false;
-  m.castShadow = m.receiveShadow = true;
-  m.layers.set(SHADOW_LAYER);
+export function underground({ origin, size, blockMeters }: BlockVolumeSpec): Mesh {
+  const w = size.x * blockMeters, d = size.z * blockMeters;
+  const m = new Mesh(new PlaneGeometry(w, d).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0x1c1610, fog: false }));
+  m.name = "underground";
+  m.position.set(origin.x + w / 2, origin.y - 0.01, origin.z + d / 2);
   return m;
 }
 
@@ -150,12 +136,8 @@ const now = (): number => (typeof performance === "undefined" ? Date.now() : per
  */
 export class BlockTerrain {
   readonly group = new Group();
-  /** Stands for the terrain's two materials, whichever one it draws with (`keepCompiled`). The scene holds it. */
-  readonly programs = new Group();
   readonly #regions: BlockRegions;
-  readonly #plain: Material;
-  readonly #cut: Material;
-  #bubble: SightBubble | undefined;
+  readonly #material: Material;
   readonly #shown = new Map<number, Region>();
   /** A replacement being built aside (region -> its geometry, or null when it has none). */
   #staged: Map<number, Region | null> | undefined;
@@ -170,26 +152,7 @@ export class BlockTerrain {
   constructor(looks: BlockLooks, material: Material, options?: BlockRegionsOptions) {
     this.group.name = "blocks";
     this.#regions = new BlockRegions(looks, options);
-    this.#plain = material;
-    this.#cut = bubbledMaterial(material);
-    this.programs.name = "blocks_programs";
-    this.programs.add(keepCompiled(this.#plain), keepCompiled(this.#cut));
-  }
-
-  /** The bubble the terrain is seen through, if any. The drawn hole follows the shared uniforms (`writeBubble`). */
-  get bubble(): SightBubble | undefined {
-    return this.#bubble;
-  }
-
-  set bubble(s: SightBubble | undefined) {
-    const before = this.#material;
-    this.#bubble = s;
-    if (this.#material === before) return;
-    for (const r of [...this.#shown.values(), ...(this.#staged?.values() ?? [])]) if (r) r.fine.material = r.coarse.material = this.#material;
-  }
-
-  get #material(): Material {
-    return this.#bubble === undefined ? this.#plain : this.#cut;
+    this.#material = material;
   }
 
   /** True once a store is published and every pending chunk is meshed, uploaded and drawn. */
@@ -271,14 +234,11 @@ export class BlockTerrain {
     };
   }
 
-  /** Removes every region, disposes its buffers and the terrain's own material, and drops the store. */
+  /** Removes every region, disposes its buffers and drops the store. */
   dispose(): void {
     this.#dropStaged();
     this.#clear();
     this.#regions.clear();
-    for (const m of this.programs.children) (m as Mesh).geometry.dispose();
-    this.programs.clear();
-    this.#cut.dispose();
   }
 
   #dropStaged(): void {
