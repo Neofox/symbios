@@ -93,7 +93,7 @@
   - `structure.cabin.small` and `prop.{ruin_wall,watchtower_ruin,ruined_arch,stone_altar,boulder,sea_stack}`: sources, GLBs and catalog entries;
   - their manifest scenery entries (the `scenery.boulder` kind goes);
   - the viewer's per-asset cutaway (`hints.cutaway`, `setCutaway`, `blocksCottage`, `interior`);
-  - the `cover` case's shelter entity.
+  - the `cover` case's shelter entity. *(Corrected 22 December: only its cabin asset goes. The entity is what the case's `entity_cover` criterion tests, so it stays, with the asset `furniture.table`.)*
 
   The `structure` entity kind stays.
 - **Order around the look:** Jérôme sees the cottage (Task 13) before the workshop re-scout and the long gates. His approval freezes the bundle.
@@ -390,13 +390,13 @@
 **Files:**
 - Create:
   - `apps/web/src/scene/pipeline/island-stamps.ts`: `islandStamps(terrain: TerrainData): Stamp[]` returns the cottage stamp at the cabin anchor and the ruin, boulder and sea stack stamps that the terrain source now emits.
-  - `apps/web/src/scene/pipeline/stone-census.ts`: prints stone obtainable by material and distance band from the cottage door, before and after.
+  - `apps/web/src/scene/pipeline/stone-census.ts` (moved on 22 December beside its output, to `docs/superpowers/evidence/2026-12-21-plan6/_census/`): prints stone obtainable by material and distance band from the cottage door, before and after.
   - `cmd/islandobjects/main.go`: reads the manifest, the catalog and `[{entityId, itemType, cell, rotation}]` as JSON lines, and prints `Bundle.PlacedObject` entities.
   - `docs/superpowers/evidence/2026-12-21-plan6/_confine/confine_test.go`: an overlay test, like `_close-w4`.
 - Delete:
   - `assets/source/structures/structure.cabin.small.asset.ts`, `assets/source/ruins/prop.{ruin_wall,watchtower_ruin,ruined_arch,stone_altar}.asset.ts`, `assets/source/props/prop.boulder.asset.ts`, `assets/source/coast/prop.sea_stack.asset.ts`, with their GLBs and catalog entries;
   - their manifest scenery entries;
-  - the `ent_shelter` entity in `cmd/worldlab/experiments.go` (`cover` case).
+  - the `ent_shelter` entity in `cmd/worldlab/experiments.go` (`cover` case). *(Corrected 22 December: it is back, with the asset `furniture.table`.)*
 
   Update `assets/README.md`, `assets/voxel-study-audit.md` and the invalid `WorldManifest` fixtures that copy the manifest.
 - Modify:

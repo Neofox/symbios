@@ -71,7 +71,7 @@ Determinism: colour variation comes from hashed coordinates (`ctx.hash3`, `ctx.n
 
 ## Asset catalog
 
-Version 2.0.0 contains 81 assets, 179,420 full-detail triangles across all authored parts and 13,406,784 bytes of GLB including LODs. The shipwreck has the most triangles (19,244). These are catalog totals. The viewer selects the parts and detail level for each instance.
+Version 2.0.0 contains 81 assets, 179,420 full-detail triangles across all authored parts and 13,458,640 bytes of GLB including LODs. The shipwreck has the most triangles (19,244). These are catalog totals. The viewer selects the parts and detail level for each instance.
 
 | Asset | Notes |
 | - | - |

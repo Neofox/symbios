@@ -429,7 +429,7 @@ Wave 0B added `assets/` and `apps/web/src/scene/`. Firmware belongs to Wave 1F a
 
 | Decision | Owner | ADR |
 | - | - | - |
-| Shared terrain and outdoor obstacles agreed. An asset revision must define cabin entry before indoor navigation ships. | 1A + 3D lead | [0011](adr/0011-shared-island-terrain.md) |
+| Shared terrain and outdoor obstacles agreed. ~~Cabin entry~~: the cabin is gone, and the creature walks into a cottage of blocks. **Decided** once ADR 0025 is accepted | 1A + 3D lead | [0011](adr/0011-shared-island-terrain.md), [0025](adr/0025-buildings-ladders-pick-up.md) |
 | ~~Models and efforts~~: **decided**: Terra 6.2 `low` (deliberation), Sol 6.2 `high` (reflection); Terra API ID to confirm | Jérôme | 0006 |
 | Output caps per mode; verified prices; credit reset date and time zone; final thresholds; per-mode budget share | Jérôme (operator) + 1D | 0006, 0007 |
 | Tokenizer-based input estimate vs byte bound | 1C/1D | 0006 |

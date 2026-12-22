@@ -125,7 +125,11 @@ None of this is world state, and the server never sees it.
   tone from the neighbouring blocks.
 - **The see-through bubble.** While the creature is indoors and the camera
   is near, a round hole opens round it in the walls and roof between it
-  and the camera. It opens whether or not the camera follows. Doors and
+  and the camera. It opens whether or not the camera follows, in any
+  building with a roof and walls, with or without eaves. When the house
+  goes, for example because its roof is taken off, the hole and its light
+  go at once. The `C` key closes an open hole, or opens one anywhere, and
+  another press returns to the automatic rule. Doors and
   windows are cut with their wall. Other furniture is never drawn partly
   cut: it stays whole, or fades as a whole when it hides the creature.
   Shadows keep the whole house. The plan had a level slice instead, which
@@ -193,7 +197,13 @@ saves are refused, and there is no migration.
 - **A closed door is drawn across the doorway,** and the creature walks
   through it.
 - **The bubble is for indoors and the doorstep.** A creature that stands
-  outside behind a house stays hidden. Trees and other props are not cut.
+  outside behind a house stays hidden.
+- **Only walls, roofs, doors and windows are cut.** Trees, other props,
+  plants, and the ladders on a cut wall stay whole.
+- **A very small hut can stay closed.** In a hut two blocks deep and at most
+  three wide, the cells in front of the doorway open only when the creature
+  walked in, not right after a seek or a page load. A hut one block deep
+  never opens. No bed fits in either.
 - **The ruins' extra stone is counted, not tested.** A census finds about
   2.8% more exposed stone blocks and rock yields on the island, and 32
   more blocks within 16 m of the door, all in the cottage's own base. The

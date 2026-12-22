@@ -24,7 +24,7 @@ an idle machine. Neither is a pass.
 
 | Identity | Value |
 | - | - |
-| Gate commit | `03d5b9c`. Later commits on the branch must change only docs, captures and records, or the affected gates run again |
+| Gate commit | `03d5b9c` for the island and scarcity runs. The fixes after the final review changed the viewer and two World Lab checks (`cover` and `verify-home`), but nothing in `internal/` outside its tests, `worlds/`, `assets/runtime/`, `contracts/v1/` or `generated/`. So those runs stay valid, and the full suite runs from the fixed commit: PENDING-GATE |
 | Protocol, checkpoint, block format | 9.4.0, 19, 3 |
 | Schedule | weather 2, rain 3, soil 6, liquids 10, vegetation 5, resources 1, workshop 1, actions 9 |
 | Navigation rules | `symbios-navigation-v3` |
@@ -56,8 +56,8 @@ go test -count=1 -run 'TestLadder|TestPickUp|TestWalkingWithoutLadders|TestIslan
 **Last recorded run.** All passed in the checks at `5f922d1`: the Go tests,
 and 591 contract, 63 Mind and 803 web tests. On the merge `03d5b9c` the web
 tests (809), typecheck, `make check-gen` and the Go tests under `internal`
-and `cmd/runtime` passed again. The Go tests under `cmd/worldlab` were not
-recorded there. The Postgres tests were **skipped** both times.
+and `cmd/runtime` passed again, and so did those under `cmd/worldlab`, in a
+separate run. The Postgres tests were **skipped** both times.
 
 ## Gate 4: the home trip
 
@@ -77,7 +77,10 @@ go run ./cmd/worldlab verify-home -out <dir>
 - 92 commands run from spawn to tick 40,987. All 1,800 cells of the
   cottage's box end as they opened.
 - The World Lab recording also replays cold and from its checkpoints.
-- Five negative controls fail, each naming its milestone.
+- Six negative controls fail, each naming its milestone. The sixth came with
+  the final review: ladders that start on the tower's own wall no longer count
+  as a climb from the ground. The frozen trip records the same bytes and
+  verifies with the same hashes under the stricter check.
 
 ## Gate 5: re-runs on the new island
 
@@ -144,7 +147,8 @@ PENDING-GATE.
   on the old island. All are block changes from water flow; the 894 action
   events are identical ([trip](../2026-12-15-w6/trip.md)).
 - **Scarcity cannot see the ruins.** Its trial runs on a separate small
-  plot. The [stone census](stone-census.json) counts the island instead:
+  plot. The [stone census](stone-census.json) counts the island instead
+  ([script](_census/stone-census.ts)):
   exposed stone blocks plus the yield of loose rocks, by distance from the
   cottage door. It is a report, not a criterion.
 

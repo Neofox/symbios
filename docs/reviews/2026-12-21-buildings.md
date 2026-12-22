@@ -51,11 +51,16 @@ v3. Checkpoint 19 and block format 3 are unchanged.
 | `make test`, `make smoke`, `make race`, `make db-test` on the final commit (gate 6) | PENDING-GATE |
 | Performance against `main` (gate 8) | PENDING-PERF |
 
+**The final whole-branch review is done, and its findings are fixed.** It
+found one test that would have failed in CI, a bubble that stayed shut in a
+house without eaves, a `C` key that switched the automatic bubble off for
+good, and two World Lab checks that passed when they should not. It found
+nothing wrong in the kernel, the contracts or the island.
+
 **Not proven, or not run:**
 
 - Every test run so far **skipped** the Postgres tests. `make race` has not
   run in this plan.
-- No final whole-branch review is recorded yet.
 - The workshop viewer check (`check-workshop.ts`) was not run again,
   because it starts its own Chrome. The workshop film and stills are from
   19 December and show the old creature movements.
@@ -66,8 +71,8 @@ v3. Checkpoint 19 and block format 3 are unchanged.
   merge of the two, `03d5b9c`.
 - `tired` appears in no recording. Its picture was made by setting the
   energy by hand.
-- One question stays open: the home trip's shrubs held 3 reeds each when
-  picked, against 5 at the opening. The cause was not found.
+- The home trip's shrubs give 3 reeds each, not 5. That is the species'
+  rule: gathering leaves 2 of the 5, which only clearing the shrub gives.
 
 ## 3. Watch it
 
@@ -123,7 +128,8 @@ The ticks come from the recording's `actions.csv`.
 2. Drag to turn and move the view. The hole stays on the creature, not on
    the middle of the screen.
 3. Look at the bed and the table: they are whole.
-4. Press `C` to close the hole, and again to open it.
+4. Press `C` to close the hole, and again to open it. After that it works
+   by itself as before.
 5. Go to 36,190 and play. The creature leaves by the door, and the hole
    stays until the house no longer hides it.
 
@@ -152,8 +158,9 @@ to you as a question. Each has its cost if it is wrong.
 3. **The cover rule** leaves out blocks that would cover open ground beside
    a stamp, so ore stays where it was. It costs 56 blocks on 12 stamps. You
    saw the small boulders with the look, but not the rule itself.
-4. **The tower milestone needs a full ladder line.** A short ladder and a
-   walk along the broken walls no longer counts.
+4. **The tower milestone needs a full ladder line from the ground.** A short
+   ladder and a walk along the broken walls no longer counts, nor do ladders
+   that start on the tower's own walls.
 5. **The freeze was lifted for the creature's asset** when you asked for
    better animations. The two short screens before the gates were not
    repeated. If wrong, the long gates show it instead.
@@ -187,7 +194,9 @@ to you as a question. Each has its cost if it is wrong.
     the study's reference models,** which the design forbids. The next
     commit, `f894ff6`, redrew the door, ladder and lantern. The first
     version, `a16476b`, is still in the branch's history. The final review
-    should compare the shipped assets with the reference.
+    compared the shipped voxels with the references and judged the shapes
+    original: about 95% sure for the door, ladder, table and bed, and 90% for
+    the lantern. Their tones follow the reference models' colours.
 15. **A liquid benchmark fails on `main`,** outside this plan:
     `BenchmarkIslandLiquidStep/rest` reports that the island moved at rest
     after 45,000 steps or more. The cause is unknown.
@@ -204,14 +213,17 @@ animations.
       a job for ladders, or add steps? Steps change the island, so its
       gates would run again.
 - [ ] **The bubble's cost:** about 21% more GPU time in the sleeping view,
-      just over the 20% flag. The comparison with `main`: PENDING-PERF.
+      just over the 20% flag. Since then the terrain draws the plain
+      material while no hole is open, which is not measured yet. The
+      comparison with `main`: PENDING-PERF.
 - [ ] **The rulings** in section 4, above all 1, 3 and 7.
 - [ ] **The gates,** once they have finished: PENDING-GATE.
 - [ ] **ADR 0025.**
 - [ ] **The merge.** `main` publishes the field guide, so the merge also
       puts the [home page](../wiki/home.md) online.
 - [ ] **Cleaning up.** The `plan6-bubble` worktree holds one uncommitted
-      test of the first bubble's rule, which no longer applies. Some
+      test: that the bubble opens from every cell of the cottage. The branch
+      now has its own test of that, for the new rule. Some
       recordings are superseded. Nothing was deleted. May both go?
       - **Superseded,** in `~/symbios-lab/plan6/`: `home-2`, `home-3`,
         `home-w7`, `home-w7-3`, `task13e/home`, `task13e/survey`,

@@ -26,7 +26,7 @@ The captures were taken in the Ardia browser, not with `pnpm --filter @symbios/w
 
 1. **The slice and the sleeper.** The cut sits 4 blocks above the creature's feet. When it lies in bed, 2 m of wall stays, and at night the low follow camera sees only walls. Options: cut at the creature's head height for its pose (lower when lying), a lower fixed cut, or raise the follow camera while sliced.
 2. **The cottage is tall.** It is 15 blocks (7.5 m) on an 8 × 10 footprint; the old cabin model was 4.6 m. The study's door ratio sets the height: a 5.5-block door needs a 6-block doorway and walls of 7 blocks or more.
-3. **The boulders are small.** The cover rule left out 56 cells across 12 stamps. One boulder keeps 1 of its 6 cells and six lose about half. On the stone spine they read as one- or two-block lumps.
+3. **The boulders are small.** The cover rule left out 56 cells across 12 stamps. One boulder keeps 1 of its 6 cells, five lose about half and one a quarter. On the stone spine they read as one- or two-block lumps.
 4. **The altar is a plain slab.** It is two layers of cut stone among standing stones that are still fine-voxel props.
 5. **Cottage details:**
    - the door and window jambs are drawn as corners, so the front is mostly dark timber;

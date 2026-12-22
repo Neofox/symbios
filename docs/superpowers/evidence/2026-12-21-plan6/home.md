@@ -35,7 +35,7 @@ cell y has its feet at that cell's floor.
 | 2 | Salvage cut stone from a ruin wall | **0002** walks to the ruin wall north of home (x 224–229, z 158). **0003** digs the top block of its east post, (229, 33, 158). | 36,757 | The dug block was `cut_stone` in a masonry mass one block thick: a ruin wall, not the tower. The dig credits exactly one `block.cut_stone`. |
 | 3 | Gather reeds, make rope, cut a log and make planks | **0005** fells pine `scn_000480` beside the wall: four logs and a bark. **0006–0009** make 16 planks. **0011–0033** take 18 reeds, three from each of six shrubs. **0034–0039** make six ropes. | 37,656 (the first rope) | The milestone needs four steps: a reed gathered, a rope made after it, a log from a clear, and a plank made after the log. Payments and yields go through the workshop ledger. |
 | 4 | Craft ladders | **0040–0045** make 24 ladders, each from 2 planks and 1 rope. | 37,802 (the first batch) | A completed `recipe.ladder`. |
-| 5 | Place and climb ladders on the watchtower to its top | **0047–0049** place three ladders up the plateau cliff. **0051–0068** place fourteen ladders on the tower, climbing three rungs at a time (**0055, 0059, 0063, 0067**). **0069** steps onto the top. | 39,255 | The ladders' backs rest on the tower's masonry mass, whose footprint spans at least six blocks both ways. On each tick the feet stand up a line of these ladders, the audit keeps the highest rung. A walk then completes with the feet on the tower's highest course, and the kept rung must be level with that course: the trip's own ladder line reaches the top. |
+| 5 | Place and climb ladders on the watchtower to its top | **0047–0049** place three ladders up the plateau cliff. **0051–0068** place fourteen ladders on the tower, climbing three rungs at a time (**0055, 0059, 0063, 0067**). **0069** steps onto the top. | 39,255 | The ladders' backs rest on the tower's masonry mass, whose footprint spans at least six blocks both ways. On each tick the feet stand up a line of these ladders that runs unbroken down to natural ground, the audit keeps the highest rung. A walk then completes with the feet on the tower's highest course, and the kept rung must be level with that course: the trip's own ladder line reaches from the ground to the top. |
 | 6 | Dig and rebuild a cottage wall block | **0071** walks home to (238, 29, 270), outside the front wall. **0072** digs the wattle panel (238, 31, 272). **0073** builds `block.wattle_wall` back. | 40,500 | The dug cell is a cottage wall cell. The rebuild fills the same cell with the material it opened with. |
 | 7 | Pick up the table, dig and rebuild its floor block, and place the table | **0074** stands at (236, 30, 276). **0075** picks up table `ent_000037`. **0076** digs the plank (234, 29, 276) under its middle. **0077** builds the plank back. **0078** places the table at (233, 30, 275), rotation 0. | 40,639 | The pick-up removes the opening table and credits one `furniture.table`. The floor cell lies under the table's footprint and is rebuilt in its own material. The new table, `ent_000039`, has the opening anchor, rotation and transform. |
 | 8 | Climb a cottage ladder and replace an eave block | **0080–0086** place six ladders on the front wall at x 233, z 271, half turn, rungs y 29–34. **0084** and **0087** climb them. **0088** digs the eave tile (233, 38, 271) from the top rung. **0089** builds `block.clay_tile` back. | 40,954 | The eave is a clay tile on the roof's lowest course. Both the dig and the rebuild are made with the feet up a line of the trip's cottage ladders. |
@@ -48,7 +48,8 @@ bounding box with the opening, and every one matches. The door, three
 windows, bed and lantern (`ent_000032`–`ent_000036`, `ent_000038`) keep
 their anchors, rotations and transforms. The table `ent_000039` stands
 where `ent_000037` stood. All 23 placed ladders still stand: 3 on the
-cliff, 14 on the tower and 6 on the cottage. The creature closes with one
+cliff, 14 on the tower and 6 on the cottage. Nothing else that the trip
+placed is left anywhere. The creature closes with one
 spare ladder, four planks, the salvaged cut stone, the bark and its
 opening berries and seeds. No entity ID was reused: the first object
 placed, a cliff ladder, is `ent_000002`.
@@ -88,8 +89,15 @@ cold, and must fail with a judgment that names its milestone
 | Sleep removed | Delete **0001**. | `cmd_trial0003: milestone 1 (sleep in the bed) not done before a step of milestone 2 (salvage cut stone from a ruin wall) at tick 36757` |
 | Wall rebuilt in another material | **0073** builds `block.plank` instead. | `cmd_trial0073: milestone 6 (dig and rebuild a cottage wall block): {238 31 272} rebuilt in plank, not wattle_wall` |
 | Table not put back | Delete **0078**. | `cmd_trial0088: milestone 7 (pick up the table, dig and rebuild its floor block and place the table) not done before a step of milestone 8 (climb a cottage ladder and replace an eave block) at tick 40923` |
-| Climb stops below the tower top | **0069** stops on the top rung (150, 57, 114) instead of stepping onto the top. | `cmd_trial0072: milestone 5 (place and climb ladders on the watchtower to its top) not done before a step of milestone 6 (dig and rebuild a cottage wall block) at tick 40479; the trip's tower ladders were climbed to y 57` |
-| Short tower ladders, top reached on the walls | The scout takes another tower leg, which the kernel accepts. Two ladders at (155, 45–46, 123) climb from the rubble onto the broken south wall, and a walk up the stepped wall tops reaches the top course at (149, 58, 115). The trip's tower ladders stop eleven rungs below it. | `cmd_trial0056: milestone 5 (place and climb ladders on the watchtower to its top) not done before a step of milestone 6 (dig and rebuild a cottage wall block) at tick 40101; the trip's tower ladders were climbed to y 46` |
+| Climb stops below the tower top | **0069** stops on the top rung (150, 57, 114) instead of stepping onto the top. | `cmd_trial0072: milestone 5 (place and climb ladders on the watchtower to its top) not done before a step of milestone 6 (dig and rebuild a cottage wall block) at tick 40479; the trip's tower ladder line was climbed from the ground to y 57` |
+| Short tower ladders, top reached on the walls | The scout takes another tower leg, which the kernel accepts. Two ladders at (155, 45–46, 123) climb from the rubble onto the broken south wall, and a walk up the stepped wall tops reaches the top course at (149, 58, 115). The two ladders stop eleven rungs below it, and they stand on the tower's rubble, not on the ground. | `cmd_trial0056: milestone 5 (place and climb ladders on the watchtower to its top) not done before a step of milestone 6 (dig and rebuild a cottage wall block) at tick 40101; no line of the trip's tower ladders was climbed from the ground` |
+| Two ladders in a notch under the top | The same walk along the wall tops, to (152, 56, 115). The creature digs the tower block (151, 56, 115), places two ladders there, climbs them to y 57 and steps onto the top. The first form of the check accepted this trip with all eight milestones. The two ladders stand on the tower's own masonry, twelve blocks up. | `cmd_trial0061: milestone 5 (place and climb ladders on the watchtower to its top) not done before a step of milestone 6 (dig and rebuild a cottage wall block) at tick 40230; no line of the trip's tower ladders was climbed from the ground` |
+
+Two more tests cover the audit itself. `TestHomeClosingRejectsStrays` carries
+the lantern into the yard: all eight milestones pass, and the closing check
+names the missing lantern and the stray one.
+`TestAuditNoticesRemovalWithoutCommand` turns one of the kernel's own events
+into a removal that no command ordered, and the audit stops there.
 
 ## Identities
 
@@ -132,8 +140,8 @@ go run ./cmd/worldlab verify-home -out <dir> -window 5
 go run ./cmd/worldlab record -family workshop -case home -seed 20261207 -out <new dir>
 go run ./cmd/worldlab replay -run <recording> -out <new dir>
 
-# The tests: the committed log, the four controls and a mid-climb resume.
-go test -count=1 -run 'TestHome|TestW7' ./cmd/worldlab
+# The tests: the committed log, the six controls, the closing check and a mid-climb resume.
+go test -count=1 -run 'TestHome|TestAudit|TestW7' ./cmd/worldlab
 ```
 
 `verify-home` printed `verified 8 home milestones from spawn, 11 windows,

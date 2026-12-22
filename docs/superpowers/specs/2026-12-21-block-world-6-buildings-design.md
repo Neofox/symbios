@@ -179,7 +179,7 @@ The code contradicts five lines above. These are my calls unless Jérôme overri
     - the cabin asset and the six converted prop assets;
     - their manifest scenery entries: the `scenery.boulder` kind goes, and the others leave the landmark and decor lists;
     - the viewer's per-asset roof cutaway, which only the cabin used;
-    - the decorative shelter entity in the World Lab hydrology `cover` case.
+    - the cabin that stood as the shelter entity in the World Lab hydrology `cover` case. *(Corrected 22 December: this line called the entity decorative. It is the subject of the `entity_cover` criterion, which asks whether an entity alone keeps rain off its ground. The entity is back, with the asset `furniture.table`.)*
 
     The `structure` entity kind stays as a contract category.
   - **Placement and geology without the old props:**
