@@ -150,7 +150,7 @@
     },
     {
       "assetId": "creature.prototype",
-      "version": 5,
+      "version": 6,
       "category": "creature",
       "source": {
         "path": "assets/source/creatures/creature.prototype.asset.ts",
@@ -158,7 +158,7 @@
       },
       "runtime": {
         "path": "assets/runtime/creatures/creature.prototype.glb",
-        "sizeBytes": 172372,
+        "sizeBytes": 176280,
         "triangles": 1442
       },
       "dimensionsVoxels": {
@@ -218,6 +218,11 @@
           "name": "rest",
           "loop": true,
           "durationMillis": 3600
+        },
+        {
+          "name": "fish",
+          "loop": true,
+          "durationMillis": 4800
         },
         {
           "name": "sleep",
@@ -2577,6 +2582,135 @@
       }
     },
     {
+      "assetId": "item.food.fish",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.food.fish.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.food.fish.glb",
+        "sizeBytes": 9564,
+        "triangles": 178
+      },
+      "dimensionsVoxels": {
+        "x": 11,
+        "y": 5,
+        "z": 3
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.375,
+          "y": -0.125,
+          "z": -0.0625
+        },
+        "max": {
+          "x": 0.3125,
+          "y": 0.1875,
+          "z": 0.125
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "item.food.grilled_fish",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.food.grilled_fish.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.food.grilled_fish.glb",
+        "sizeBytes": 12348,
+        "triangles": 238
+      },
+      "dimensionsVoxels": {
+        "x": 15,
+        "y": 5,
+        "z": 3
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.5,
+          "y": -0.125,
+          "z": -0.0625
+        },
+        "max": {
+          "x": 0.4375,
+          "y": 0.1875,
+          "z": 0.125
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "item.material.reed",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.material.reed.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.material.reed.glb",
+        "sizeBytes": 6900,
+        "triangles": 120
+      },
+      "dimensionsVoxels": {
+        "x": 3,
+        "y": 2,
+        "z": 11
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.0625,
+          "y": -0.0625,
+          "z": -0.3125
+        },
+        "max": {
+          "x": 0.125,
+          "y": 0.0625,
+          "z": 0.375
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
       "assetId": "item.material.twig",
       "version": 2,
       "category": "item",
@@ -2821,6 +2955,68 @@
             "x": 0,
             "y": 0.125,
             "z": 0
+          },
+          "yaw": 0
+        }
+      ],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "item.tool.rod",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.tool.rod.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.tool.rod.glb",
+        "sizeBytes": 9096,
+        "triangles": 168
+      },
+      "dimensionsVoxels": {
+        "x": 4,
+        "y": 29,
+        "z": 4
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.125,
+          "y": 0,
+          "z": -0.0625
+        },
+        "max": {
+          "x": 0.125,
+          "y": 1.8125,
+          "z": 0.1875
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [
+        {
+          "name": "grip",
+          "position": {
+            "x": 0,
+            "y": 0.1875,
+            "z": 0
+          },
+          "yaw": 0
+        },
+        {
+          "name": "tip",
+          "position": {
+            "x": -0.03125,
+            "y": 1.78125,
+            "z": 0.15625
           },
           "yaw": 0
         }

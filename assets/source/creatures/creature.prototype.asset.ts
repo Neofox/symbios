@@ -227,6 +227,24 @@ function clips(): ClipDef[] {
       ],
     },
     {
+      // Sitting at the water with the rod held out in both paws, its butt under the right one. How far the
+      // rod is raised to throw and to draw in comes on top of this (render/creature.ts).
+      name: "fish",
+      loop: true,
+      durationMillis: 4800,
+      tracks: [
+        pos("body", [[0, [0, -2.4, 0]], [0.5, [0, -2.6, 0]]]),
+        rot("body", hold([-5, 0, 0])),
+        rot("leg_l", [[0, [-83, 0, 9]], [0.3, [-76, 0, 9]], [0.6, [-83, 0, 9]]]),
+        rot("leg_r", [[0, [-83, 0, -9]], [0.7, [-83, 0, -9]], [0.85, [-77, 0, -9]]]),
+        rot("arm_r", [[0, [-52, 0, 14]], [0.5, [-53.5, 0, 14]]]),
+        rot("arm_l", [[0, [-64, 0, -34]], [0.5, [-65.5, 0, -34]]]),
+        rot("head", [[0, [5, -5, 0]], [0.4, [3, 5, -2]], [0.75, [6, 2, 2]]]),
+        rot("tail", [[0, [0, -10, 0]], [0.5, [0, 10, 0]]]),
+        rot("sprout", [[0, [0, 0, -4]], [0.5, [0, 0, 4]]]),
+      ],
+    },
+    {
       // Curled up on its back: chin tucked, so the head rests on a pillow and clears the headboard,
       // boots over the hem and both paws on the belly, which rises with each slow breath. The crown
       // points along −Z, as a bed's head does, and the back lies on the pivot's plane.
@@ -532,7 +550,7 @@ function clips(): ClipDef[] {
 
 export default {
   assetId: "creature.prototype",
-  version: 5,
+  version: 6,
   category: "creature",
   footprint: { width: 2, depth: 2 },
   blocksNavigation: false,
