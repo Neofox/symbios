@@ -2505,8 +2505,8 @@
       },
       "runtime": {
         "path": "assets/runtime/props/furniture.terminal.glb",
-        "sizeBytes": 17476,
-        "triangles": 332
+        "sizeBytes": 47296,
+        "triangles": 962
       },
       "dimensionsVoxels": {
         "x": 16,

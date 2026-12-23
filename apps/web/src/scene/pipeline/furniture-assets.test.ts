@@ -12,7 +12,7 @@ import { buildContext } from "./compile.ts";
 
 const repo = new URL("../../../../../", import.meta.url);
 const BLOCK = 0.5;
-const NEW = ["furniture.ladder", "furniture.door", "furniture.bed", "furniture.table", "furniture.lantern", "furniture.window"];
+const NEW = ["furniture.ladder", "furniture.door", "furniture.bed", "furniture.table", "furniture.lantern", "furniture.terminal", "furniture.window"];
 /** The lantern's emissive flame colours, the only names outside the study ramps. */
 const FLAME = new Set(["glass.glow", "lantern.glow"]);
 
@@ -77,7 +77,7 @@ describe("plan 6 furniture", () => {
   });
 
   it("colours new objects only from study ramps", async () => {
-    for (const id of NEW.slice(0, 5)) {
+    for (const id of NEW.slice(0, 6)) {
       const names = await colourNames(id);
       expect(names.length, id).toBeGreaterThan(0);
       // The study's budget: a prop over about ten colours is over-detailed.
@@ -85,6 +85,14 @@ describe("plan 6 furniture", () => {
       expect(names.filter(n => !n.startsWith("study_") && !FLAME.has(n)), id).toEqual([]);
     }
     expect((await colourNames("furniture.lantern")).filter(n => FLAME.has(n))).not.toEqual([]);
+  });
+
+  it("stands the machine's desk within three blocks, with a screen and a stool for the viewer to move", async () => {
+    const a = asset("furniture.terminal");
+    expect([a.footprint, a.blocksNavigation]).toEqual([{ width: 2, depth: 1 }, true]);
+    expect(height(a)).toBeLessThanOrEqual(3 * BLOCK);
+    const mod = (await import(new URL(a.source.path, repo).href)) as { default: AssetSource };
+    expect(mod.default.build(buildContext(islandPalette)).parts.map((p) => p.name)).toEqual(["desk", "screen", "stool"]);
   });
 
   it("copies the study ramps verbatim", () => {
