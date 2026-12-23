@@ -4,6 +4,8 @@
 // person has confirmed, it can ask language models.
 //
 //	mind             lives
+//	mind -move       lives, and moves to the world that runs now if its own is no
+//	                 more. It keeps itself, and what it built stays behind
 //	mind -ask FILE   puts the questions of FILE to the models, and says what
 //	                 each cost (worldlab questions writes such a file)
 package main
@@ -37,6 +39,7 @@ func main() {
 
 func run(log *slog.Logger) (err error) {
 	file := flag.String("ask", "", "put the questions of this file to the models and end")
+	move := flag.Bool("move", false, "go on in the world that runs now, if this life belongs to one that is no more")
 	flag.Parse()
 	key, dir, url := os.Getenv("SYMBIOS_CREATURE_KEY"), os.Getenv("SYMBIOS_MIND_DIR"), os.Getenv("SYMBIOS_MIND_DATABASE_URL")
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -80,7 +83,7 @@ func run(log *slog.Logger) (err error) {
 	}
 	defer func() { err = errors.Join(err, j.Close()) }()
 	log.Info("mind: awake", "inputs", m.Inputs, "tick", m.Tick)
-	l := live.Life{Mind: m, Journal: j, URL: env("SYMBIOS_RUNTIME_URL", "http://127.0.0.1:8080"), Key: key, Log: log}
+	l := live.Life{Mind: m, Journal: j, URL: env("SYMBIOS_RUNTIME_URL", "http://127.0.0.1:8080"), Key: key, Log: log, Move: *move}
 	if thinker != nil {
 		l.Think, l.Spending, l.Models = thinker.Think, thinker.Ledger.Status, contracts.PanelModels{On: true}
 		log.Info("mind: it can ask models", "judgements", thinker.Quick.ID, "small", thinker.Small.ID, "deep", thinker.Deep.ID)

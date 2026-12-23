@@ -37,6 +37,7 @@ type place struct {
 	wires *wires
 	dead  *atomic.Bool
 	done  chan struct{}
+	step  time.Duration // between two ticks, when the mind is to keep up
 }
 
 type wires struct {
@@ -116,7 +117,7 @@ func (p *place) start() {
 			if rt.Tick(context.Background()) != nil {
 				return
 			}
-			time.Sleep(200 * time.Microsecond)
+			time.Sleep(max(p.step, 200*time.Microsecond))
 		}
 	}(p.rt, p.dead, p.done)
 }

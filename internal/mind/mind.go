@@ -31,6 +31,8 @@ type Input struct {
 	Lost  bool                 `json:"lost,omitzero"`  // the connection ended
 	// Answer is what a model said, or that it said nothing.
 	Answer *Answer `json:"answer,omitzero"`
+	// Move says that its world is no more, and that it goes on in another one.
+	Move bool `json:"move,omitzero"`
 }
 
 // Birth is all that chance and Jérôme give a mind. Everything else it lives.
@@ -67,6 +69,10 @@ type Mind struct {
 	SavedTick contracts.Tick        `json:"savedTick"`
 	StepMS    int64                 `json:"stepMs"`
 	Connected bool                  `json:"connected"`
+	// Ahead is how far its own clock is ahead of the world's (move.go), and Moving
+	// that it is between two worlds.
+	Ahead  contracts.Tick `json:"ahead,omitzero"`
+	Moving bool           `json:"moving,omitzero"`
 
 	// What it is about.
 	Commands int64  `json:"commands"` // how many it has thought of, for their names
@@ -139,8 +145,10 @@ func (m *Mind) Take(in Input) (Want, error) {
 		if m.Doing != nil {
 			m.Doing.Asked = false
 		}
+	case in.Move:
+		m.moves()
 	case in.Reply != nil:
-		if err := m.reply(*in.Reply); err != nil {
+		if err := m.reply(m.hither(*in.Reply)); err != nil {
 			return Want{}, err
 		}
 	case in.Answer != nil:
@@ -169,6 +177,13 @@ func (m *Mind) reply(r contracts.MindReply) error {
 	switch {
 	case r.MindWelcome != nil:
 		w := r.MindWelcome
+		if m.Moving {
+			world := w.Tick - m.Ahead
+			m.arrives(world)
+			moved := *w
+			moved.Tick, moved.SavedTick = world+m.Ahead, w.SavedTick-w.Tick+world+m.Ahead
+			w = &moved
+		}
 		if m.Beginning != nil && *m.Beginning != w.Beginning {
 			return errors.New("mind: welcomed to another world")
 		}
@@ -316,7 +331,7 @@ func (m *Mind) finish(status contracts.ActionStatus, reason *contracts.ActionRea
 	if idea.Verb == Gather && came == Good {
 		m.gathered(idea.Kind, d.Got)
 	}
-	m.Lately = append(m.Lately, Did{d.Command.ObservedTick, idea, came})
+	m.Lately = append(m.Lately, Did{d.Command.ObservedTick + m.Ahead, idea, came})
 	m.Lately = m.Lately[max(0, len(m.Lately)-roomLately):]
 	m.Known.learn(idea, came, d.Got, m.Tick, m.ticks(m.patience()))
 	if idea.Verb == Eat && idea.Kind != "" && (came == Good || came == Result(contracts.ActionReasonCodeNotFood)) {
@@ -429,7 +444,7 @@ func (m *Mind) do(idea Idea, action contracts.ActionParams, o contracts.Observat
 	m.Commands++
 	m.Doing = &Doing{Idea: idea, At: o.Self.Transform.Position, Command: contracts.ActionCommand{
 		CommandID: contracts.CommandID(fmt.Sprintf("cmd_%s%010x", m.mark(), m.Commands)), WorldID: m.Birth.WorldID, CreatureID: m.Birth.CreatureID,
-		Issuer: contracts.CommandIssuerMind, ObservedTick: o.Tick, ExpiresAtTick: o.Tick + m.ticks(30_000),
+		Issuer: contracts.CommandIssuerMind, ObservedTick: m.yonder(o.Tick), ExpiresAtTick: m.yonder(o.Tick) + m.ticks(30_000),
 		// The mind has no clock but the world's.
 		IssuedAtUnixMillis: contracts.UnixMillis(o.SimMillis), Action: action, SupersedesCommandID: m.Leaves,
 	}}

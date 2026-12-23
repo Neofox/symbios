@@ -21,6 +21,13 @@ import (
 // place. A world that stops, or is not up yet, is an ordinary error.
 var ErrRefused = errors.New("link: refused by the world")
 
+// ErrOtherWorld is the refusal of a mind whose world is no more: another one
+// runs in its place. It wraps ErrRefused.
+var ErrOtherWorld = fmt.Errorf("%w: %s", ErrRefused, otherWorld)
+
+// otherWorld is what the door says to it.
+const otherWorld = "this mind belongs to another world"
+
 const (
 	// maxReply bounds one message from the world. A page of 500 events is the
 	// largest.
@@ -97,6 +104,9 @@ func Dial(ctx context.Context, o Options) (*Link, contracts.MindWelcome, error) 
 func refusal(r *contracts.MindRefusal) error {
 	if r.Error.Code == contracts.ErrorCodeUnavailable {
 		return fmt.Errorf("link: %s", r.Error.Message)
+	}
+	if r.Error.Code == contracts.ErrorCodeConflict && r.Error.Message == otherWorld {
+		return ErrOtherWorld
 	}
 	return fmt.Errorf("%w: %s: %s", ErrRefused, r.Error.Code, r.Error.Message)
 }

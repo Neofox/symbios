@@ -105,6 +105,8 @@ type Place struct {
 	// Own is what it made there itself: a bed it has sown, or a building. It
 	// does not look for these among the things it sees.
 	Own bool `json:"own,omitzero"`
+	// Before says that it knows this from another island and has not seen it here.
+	Before bool `json:"before,omitzero"`
 	// Shows is that one can see what there is to take, as with a bush and not
 	// with a quarry.
 	Shows bool `json:"shows,omitzero"`

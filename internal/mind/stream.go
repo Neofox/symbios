@@ -495,6 +495,9 @@ func (m *Mind) scene(o contracts.Observation, p *pending) (Scene, map[string]Ref
 			what += " with " + strings.Join(place.Had, ", ")
 			name(place.Had...)
 		}
+		if place.Before {
+			what += " (as you know it from the other island)"
+		}
 		s.Remembers = append(s.Remembers, mark+" "+what+", "+where(place.At))
 	}
 	s.Doing = "nothing"

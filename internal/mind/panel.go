@@ -26,7 +26,7 @@ const roomLately = 12
 // program adds, since the mind does not know.
 func (m *Mind) Panel() contracts.MindPanel {
 	k := &m.Known
-	p := contracts.MindPanel{Tick: m.Tick, Character: contracts.PanelCharacterSealed, Lately: []contracts.PanelDeed{}, Next: []contracts.PanelText{}, PastProjects: []contracts.PanelPastProject{}, Notes: []contracts.PanelMemory{}, Thoughts: []contracts.PanelThought{},
+	p := contracts.MindPanel{Tick: m.yonder(m.Tick), Character: contracts.PanelCharacterSealed, Lately: []contracts.PanelDeed{}, Next: []contracts.PanelText{}, PastProjects: []contracts.PanelPastProject{}, Notes: []contracts.PanelMemory{}, Thoughts: []contracts.PanelThought{},
 		Supposes: []contracts.PanelGuess{}, Foods: []contracts.PanelText{}, Rules: []contracts.PanelRule{}, Makes: []contracts.PanelSkill{}, Remembers: []contracts.PanelMemory{},
 		Counts: contracts.PanelCounts{Kinds: int64(len(k.Kinds)), Places: int64(len(k.Places)), Moments: int64(len(k.Moments)), Deeds: m.Commands}}
 	if d := m.Doing; d != nil {
@@ -34,13 +34,13 @@ func (m *Mind) Panel() contracts.MindPanel {
 		p.Asleep = d.Idea.Verb == Sleep
 	}
 	for _, d := range slices.Backward(m.Lately) {
-		p.Lately = append(p.Lately, contracts.PanelDeed{Tick: d.Tick, What: text(d.Idea.now()), Why: text(d.Idea.Why), Layer: d.Idea.Layer.word(), Came: new(text(d.Came.words()))})
+		p.Lately = append(p.Lately, contracts.PanelDeed{Tick: m.yonder(d.Tick), What: text(d.Idea.now()), Why: text(d.Idea.Why), Layer: d.Idea.Layer.word(), Came: new(text(d.Came.words()))})
 	}
 	if a := m.Thinking.Asking; a != nil {
-		p.Asking = &contracts.PanelQuestion{Tick: a.At, Layer: a.Layer.word(), About: text(puts(a.About, a.Of))}
+		p.Asking = &contracts.PanelQuestion{Tick: m.yonder(a.At), Layer: a.Layer.word(), About: text(puts(a.About, a.Of))}
 	}
 	for _, n := range slices.Backward(m.Thinking.Notes) {
-		t := contracts.PanelThought{Tick: n.Tick, Layer: n.Layer.word(), About: text(n.About.words()), Text: text(n.Thought)}
+		t := contracts.PanelThought{Tick: m.yonder(n.Tick), Layer: n.Layer.word(), About: text(n.About.words()), Text: text(n.Thought)}
 		if n.Said != "" {
 			t.Said = new(text(n.Said))
 		}
@@ -94,7 +94,7 @@ func (m *Mind) Panel() contracts.MindPanel {
 	}
 	for _, e := range slices.Backward(k.Moments) {
 		if e.Weight >= mattered {
-			p.Remembers = append(p.Remembers, contracts.PanelMemory{Tick: e.Tick, Text: text(e.words())})
+			p.Remembers = append(p.Remembers, contracts.PanelMemory{Tick: m.yonder(e.Tick), Text: text(e.words())})
 		}
 	}
 	p.Thoughts, p.Supposes, p.Foods = first(p.Thoughts, 20), first(p.Supposes, 60), first(p.Foods, 60)
@@ -130,10 +130,10 @@ func (m *Mind) inside(p *contracts.MindPanel) {
 		}
 	}
 	for _, d := range slices.Backward(in.Past) {
-		p.PastProjects = append(p.PastProjects, contracts.PanelPastProject{Title: text(d.Title), Tick: d.Tick, Finished: d.Finished})
+		p.PastProjects = append(p.PastProjects, contracts.PanelPastProject{Title: text(d.Title), Tick: m.yonder(d.Tick), Finished: d.Finished})
 	}
 	for _, n := range slices.Backward(in.Memos) {
-		p.Notes = append(p.Notes, contracts.PanelMemory{Tick: n.Tick, Text: text(n.Text)})
+		p.Notes = append(p.Notes, contracts.PanelMemory{Tick: m.yonder(n.Tick), Text: text(n.Text)})
 	}
 }
 
@@ -294,6 +294,8 @@ func (e Moment) words() string {
 		did = "It sent a letter to the visitors"
 	case "letter":
 		return "It read a letter from " + e.Kind + "."
+	case "moved":
+		return "It woke up on another island, and began again."
 	case Plant:
 		did = "It planted " + what
 	case Water:

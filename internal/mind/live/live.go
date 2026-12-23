@@ -38,6 +38,9 @@ type Life struct {
 	// cost. Spending may be nil.
 	Models   contracts.PanelModels
 	Spending func(context.Context) (contracts.BudgetStatus, error)
+	// Move lets it go on in another world, once, when its own is no more. A
+	// person says so. Without it, it is refused there and stays away.
+	Move bool
 
 	spent atomic.Pointer[contracts.BudgetStatus] // the last that Spending said
 
@@ -71,6 +74,14 @@ func (l *Life) Run(ctx context.Context) error {
 			return nil
 		}
 		var broken *brokenLife
+		if l.Move && errors.Is(err, link.ErrOtherWorld) {
+			l.Move = false
+			l.Log.Info("mind: its world is no more, so it moves to the one that runs now")
+			if _, err := l.take(mind.Input{Move: true}); err != nil {
+				return err
+			}
+			continue
+		}
 		if errors.Is(err, link.ErrRefused) || errors.As(err, &broken) {
 			return err
 		}
