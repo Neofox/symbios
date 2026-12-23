@@ -25,6 +25,7 @@ creature then does with its days comes next.
 | C5 | There is one creature. More may come later, by a later decision, and nothing is built for them now. | "We still start with only one creator [...] maybe later we will decide to add more, but that's not the point yet." |
 | C6 | When it first wakes it knows its body only: how to walk, take, eat, dig and build, and the names of what it sees. It knows nothing about this island. | "Its body only" |
 | C7 | Chance decides its character. A few basic leanings are drawn once, when it first wakes, and stay for life. | "Chance" |
+| C8 | It forgets like a person. What mattered stays, ordinary days fade into what they taught it, and what it has not seen for a while grows uncertain. | "Forget like a person" |
 
 Earlier decisions still hold: creating comes before surviving, no permanent
 death, a language model is a tool and not the creature, visitors never command
@@ -122,6 +123,53 @@ not drawn: those come from what it lives through.
 Whether Jérôme can look the leanings up, or finds out by watching, belongs to
 the question of what he can look into.
 
+## What it remembers
+
+- **Moments that mattered stay:** a first discovery, a failure, something it made.
+- **Ordinary ones fade while it sleeps.** What they taught it stays, such as "the
+  pond is a short walk from the cottage", with a note of what it rests on.
+- **What it has not seen for a while grows uncertain.** So it can be wrong, and
+  walk back to a bush that has since been picked clean.
+- **Some things never fade:** its name, its character, and what it is in the
+  middle of doing.
+
+The world already keeps every event for good
+([ADR 0008](../../adr/0008-persistence-and-migrations.md)). The mind also keeps
+a record of what it thought, chose and forgot. Both are for Jérôme and for
+tests. The creature has no way to look anything up in them.
+
+## When it asks a model
+
+The [cognitive design](<../../brainstorming/Symbios Cognitive Architecture and Emergent Intelligence.md>)
+already says when. Daily life runs on the creature's own rules, at no cost. It
+asks a model when it meets something new, keeps failing, wants to make something,
+or thinks back over its day. When nothing meaningful changed, it does not ask.
+Without a model, or with the money spent, it lives on by its own rules.
+
+What $90 a month allows is about $3 a day of ours, which is two days on the
+island. Prices are from
+[OpenAI's page](https://developers.openai.com/api/docs/pricing) on 23 December
+2026. The size of a thought is an estimate, not a measurement: today's view of
+the world and some memories, about 6,600 tokens in, with 1,000 out for a small
+thought and 8,000 for a deep one.
+
+| Thought | Model | Cost, about | For $3, about |
+| - | - | -: | -: |
+| Small | GPT-6.1 Terra | $0.009 | 330 |
+| Small | GPT-6.2 Sol | $0.018 | 165 |
+| Deep | GPT-6.2 Sol | $0.09 | 34 |
+
+Proposed, not yet asked:
+
+- **The mind makes the call itself, in Go.** ADR 0001 kept model calls in
+  TypeScript because Go had no official library. It has one now
+  ([openai-go](https://github.com/openai/openai-go)), with the same Responses
+  API. The mind is then one program, and `apps/mind` goes once its tests' cases
+  are covered in Go.
+- **The spending ledger moves with it.** The ledger is Go already. It reserves the
+  worst case before each call and refuses what does not fit. What a quiet day
+  does not spend is kept for later days in the same month.
+
 ## Keeping memory and world in step
 
 The world numbers its events and tells no one about an event before it is
@@ -170,12 +218,11 @@ alone. Speed did not decide between languages.
 
 ## Open, in the order we take them
 
-1. What it remembers and how it forgets.
-2. When it may ask a model, who keeps the shared budget, and which program makes
-   the call. The working TypeScript adapter is about 600 lines.
-3. What Jérôme can look into: its character, its thoughts, its memories, its
+1. Which model does the small thinking. The earlier choice names Terra 6.2, which
+   OpenAI does not list; the newest Terra is 6.1.
+2. What Jérôme can look into: its character, its thoughts, its memories, its
    costs.
-4. What proves the foundations are done.
+3. What proves the foundations are done.
 
 ## Not in this phase
 
