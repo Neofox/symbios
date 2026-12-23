@@ -100,7 +100,7 @@ type Thinker struct {
 
 // Defaults are the models of the design (C9, C12). Settings can name others.
 func Defaults() (quick, small, deep Model) {
-	return Model{ID: "gpt-6-luna", MaxInput: 32_000, MaxOutput: 4096, Timeout: 30 * time.Second},
+	return Model{ID: "gpt-6-luna", MaxInput: budget.MaxInputTokens, MaxOutput: 4096, Timeout: 30 * time.Second},
 		Model{ID: "gpt-6.1-terra", Effort: "low", MaxInput: 40_000, MaxOutput: 4000, Timeout: 2 * time.Minute},
 		Model{ID: "gpt-6.2-sol", Effort: "high", MaxInput: 40_000, MaxOutput: 16_000, Timeout: 8 * time.Minute}
 }
@@ -302,6 +302,9 @@ func quote(s string) string {
 func bound(instructions, evidence string, judges []mind.Judge, schema map[string]any, l mind.Layer) int64 {
 	n := 512 + len(instructions) + len(evidence)
 	if l == mind.Judgement {
+		// OpenAI does not say whether the evidence counts once or for each
+		// question, so there is room for the second.
+		n *= max(1, len(judges))
 		for _, j := range judges {
 			n += 64 + len(j.Name) + len(j.Ask)
 			for _, o := range j.Options {

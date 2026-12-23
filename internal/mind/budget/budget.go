@@ -61,6 +61,20 @@ func LoadPriceTable(path string) (PriceTable, error) {
 	if err := json.Unmarshal(raw, &t, json.RejectUnknownMembers(true)); err != nil {
 		return t, fmt.Errorf("budget: %s: %w", path, err)
 	}
+	// A price that was left out would read as nothing, and no limit would hold.
+	var there struct {
+		Models []map[string]any `json:"models"`
+	}
+	if err := json.Unmarshal(raw, &there); err != nil {
+		return t, fmt.Errorf("budget: %s: %w", path, err)
+	}
+	for i, m := range there.Models {
+		for _, price := range []string{"inputPerMTok", "cachedInputPerMTok", "cacheWriteInputPerMTok", "outputPerMTok"} {
+			if m[price] == nil {
+				return PriceTable{}, fmt.Errorf("budget: %s: %q has no %s; write 0 if it is free", path, t.Models[i].Model, price)
+			}
+		}
+	}
 	if err := t.validate(); err != nil {
 		return t, fmt.Errorf("%s: %w", path, err)
 	}
@@ -69,8 +83,13 @@ func LoadPriceTable(path string) (PriceTable, error) {
 
 func (t PriceTable) validate() error {
 	// Leave room for the largest request and for the rounding in ceilDiv.
-	const maxRate = (math.MaxInt64 - 999_999) / (MaxInputTokens + MaxOutputTokens)
+	const maxRate = (math.MaxInt64 - 999_999) / (2 * mostTokens)
+	seen := map[string]bool{}
 	for _, m := range t.Models {
+		if seen[m.Model] {
+			return fmt.Errorf("budget: two prices for %q", m.Model)
+		}
+		seen[m.Model] = true
 		if m.Model == "" || min(m.InputPerMTok, m.CachedInputPerMTok, m.CacheWriteInputPerMTok, m.OutputPerMTok) < 0 ||
 			max(m.InputPerMTok, m.CachedInputPerMTok, m.CacheWriteInputPerMTok, m.OutputPerMTok) > maxRate {
 			return fmt.Errorf("budget: invalid price entry for %q", m.Model)
@@ -95,6 +114,9 @@ func ceilDiv(n, d int64) int64 { return (n + d - 1) / d }
 const (
 	MaxInputTokens  = 200_000
 	MaxOutputTokens = 64_000
+	// mostTokens is more than any request can use. Below it no cost overflows,
+	// by validate's limit on the rates.
+	mostTokens = 10_000_000
 )
 
 // Usage is what the provider says a request used.
@@ -109,9 +131,8 @@ type Usage struct {
 // sane says whether the numbers can be true. A request can turn out larger
 // than was thought, but its parts cannot be larger than the whole.
 func (u Usage) sane() bool {
-	const most = 1 << 40 // no price overflows below it, by validate's limit on the rates
 	return min(u.Input, u.Cached, u.CacheWrite, u.Output, u.Reasoning) >= 0 && u.Input > 0 &&
-		u.Cached+u.CacheWrite <= u.Input && u.Reasoning <= u.Output && max(u.Input, u.Output) < most
+		u.Cached+u.CacheWrite <= u.Input && u.Reasoning <= u.Output && max(u.Input, u.Output) <= mostTokens
 }
 
 // Cost prices what was used, rounded up to a whole microdollar.

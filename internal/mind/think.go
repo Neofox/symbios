@@ -184,7 +184,7 @@ func (m *Mind) wonder(o contracts.Observation) {
 		if m.Tick-t.Asking.At <= m.ticks(answerMillis) {
 			return
 		}
-		m.unanswered(*t.Asking)
+		m.unanswered(*t.Asking, true)
 	}
 	p := t.Next
 	t.Next = nil
@@ -323,7 +323,7 @@ func (m *Mind) answered(a Answer) {
 	}
 	t.Micros[q.Layer] += a.Micros
 	if a.Failed != "" {
-		m.unanswered(*q)
+		m.unanswered(*q, a.Micros > 0 || a.Failed == "late")
 		return
 	}
 	t.Asking, t.Fails[q.Layer] = nil, 0
@@ -377,13 +377,18 @@ func (m *Mind) judged(q Asking, a Answer) {
 }
 
 // unanswered lets go of a question. A layer that gives no answers is left
-// alone, longer each time, and the mind lives on by the ones below.
-func (m *Mind) unanswered(q Asking) {
+// alone, longer each time, and the mind lives on by the ones below. If it may
+// have been paid for, what it was about counts as asked: the same question does
+// not come again under another name.
+func (m *Mind) unanswered(q Asking, paid bool) {
 	t := &m.Thinking
 	t.Asking = nil
 	wait := int64(5*60_000) << min(t.Fails[q.Layer], 7) // from five minutes to most of a day
 	t.Fails[q.Layer]++
 	t.After[q.Layer] = m.Tick + m.ticks(wait)
+	if paid {
+		return
+	}
 	// What it wondered about is as strange as before.
 	switch q.About {
 	case Strange:
@@ -530,6 +535,9 @@ func (m *Mind) tried(name string, right bool) {
 // its family that is settled by the first exception, or once it knows itself.
 func (m *Mind) tasted(kind string, good bool) {
 	of := family(kind)
+	if of != "" {
+		m.Known.Tested[of] = m.Tick
+	}
 	own := m.Known.Families()[of]
 	for _, says := range []Saying{Food, NotFood} {
 		right := (says == Food) == good
@@ -634,12 +642,11 @@ func (m *Mind) facts(o contracts.Observation, p *pending) Facts {
 	slices.SortStableFunc(names, func(a, b string) int { return cmp.Compare(k.Kinds[b].Last, k.Kinds[a].Last) })
 	for _, name := range names {
 		switch k.Kinds[name].Tried[Eat] {
-		case "":
 		case Good:
 			if len(f.Eaten) < room {
 				f.Eaten = append(f.Eaten, name)
 			}
-		default:
+		case Result(contracts.ActionReasonCodeNotFood):
 			if len(f.NotFood) < room {
 				f.NotFood = append(f.NotFood, name)
 			}

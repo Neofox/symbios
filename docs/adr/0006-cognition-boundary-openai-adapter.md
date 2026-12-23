@@ -12,7 +12,7 @@ The creature lives by its own rules and by what it learned. A language model is 
 
 - The core of the mind is a pure function of what reaches it. A question goes out with what it wants from the world. The answer is one more input, some seconds or minutes later, or never. The journal keeps it like any other, so a life with models can be lived again exactly and unpaid.
 - It asks one thing at a time. After ten minutes of its time it no longer waits, and a later answer counts for nothing.
-- A question that a crash cut off is never asked again, because it may have been paid for.
+- A question that may have been paid for and got no answer, after a crash or a timeout, counts as asked. What it was about is not asked again under another name. If nothing was spent, it may ask again later.
 
 **Plain rules decide when, and which layer.** No model and nothing learned can change them.
 
@@ -27,12 +27,13 @@ The creature lives by its own rules and by what it learned. A language model is 
 - A layer that gives no answer is left alone, from five minutes to most of a day, doubling each time. It never goes up a layer because the one below is broken, only because it is unsure.
 - An island day has at most 400 judgements, 90 small and 5 deep thoughts. The [ledger](0007-credit-aware-usage-ledger.md) has the last word.
 
-**What a model says is a hunch.** It can take four forms: a kind is food, it is not, an item can be taken from a kind, or something comes of some items together. A hunch may name only what the question named. It is kept apart from kinds, rules and skills, tips a choice, and ends when the creature has tried it. Then only the world's answer counts.
+**What a model says is a hunch.** It can take four forms: a kind is food, it is not, an item can be taken from a kind, or something comes of some items together. A hunch may name only what the question named. It is kept apart from kinds, rules and skills, tips a choice, and ends when the creature has tried it. Then only the world's answer counts. A bite that never happened, because the request came too late or was withdrawn, settles nothing.
 
 **The question never holds the character.** So no model can give it away.
 
 **One file knows the library,** `internal/mind/models/openai.go`, behind two small interfaces, `Judger` and `Writer`. Its settings are fixed:
 
+- OpenAI's own address, and only the key it is given: what the shell has set for other tools (`OPENAI_BASE_URL`, an organization, extra headers) does not count;
 - no retries by the library: each request is reserved and paid for on its own;
 - `store: false`, the default service tier, strict output in the form of the contract `ThoughtDraft`;
 - judgements go to the Decisions API, thoughts to the Responses API;
@@ -40,7 +41,7 @@ The creature lives by its own rules and by what it learned. A language model is 
 
 | Layer | Default model | Effort | Most tokens in and out | Time |
 | - | - | - | -: | -: |
-| 2, judgement | `gpt-6-luna` | — | 32,000 · 4,096 (not charged) | 30 s |
+| 2, judgement | `gpt-6-luna` | — | 200,000 · 4,096 (not charged) | 30 s |
 | 3, small thought | `gpt-6.1-terra` | low | 40,000 · 4,000 | 2 min |
 | 4, deep thought | `gpt-6.2-sol` | high | 40,000 · 16,000 | 8 min |
 

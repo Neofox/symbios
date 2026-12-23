@@ -128,6 +128,10 @@ func (m *Mind) decide(o contracts.Observation) {
 		if p.TargetEntityID != nil {
 			idea.Thing = string(*p.TargetEntityID)
 		}
+		if m.Known.Avoid[idea.about()] > m.Tick {
+			m.Still = m.Tick + m.ticks(5000) // it lies awake
+			return
+		}
 		m.do(idea, contracts.ActionParams{SleepParams: p}, o)
 		return
 	}
@@ -153,8 +157,14 @@ func (m *Mind) decide(o contracts.Observation) {
 	add(min(up*25, 700), Idea{Verb: Rest, Why: "It has been up for a while."},
 		contracts.ActionParams{RestParams: &contracts.RestParams{DurationMillis: 20_000 + 60*int64(c.Patient)}})
 	if len(options) == 0 {
+		// It may be that even resting came to nothing just now.
+		m.Still = m.Tick + m.ticks(5000)
 		add(1, Idea{Verb: Rest, Why: "Nothing comes to mind."}, contracts.ActionParams{RestParams: &contracts.RestParams{DurationMillis: 5000 + 20*int64(c.Patient)}})
 	}
+	if len(options) == 0 {
+		return
+	}
+	m.Still = 0
 	best := slices.MaxFunc(options, func(a, b option) int { return a.score - b.score })
 	if best.idea.Verb == Practise || best.idea.Verb == Combine {
 		m.Known.Plan = &Plan{Skill: best.idea.Recipe, Began: m.Tick}
@@ -369,6 +379,11 @@ func (m *Mind) taste(kind string, score int, why string) (int, Layer, string) {
 	case Food:
 		return score + 250, by, "It supposes that " + plain(kind) + " is good to eat."
 	case NotFood:
+		// Its own rule it puts to the test now and then. A few bad tastes say
+		// little about a family with many kinds in it.
+		if by == Experience && m.Tick-m.Known.Tested[family(kind)] > m.ticks(6*3_600_000) {
+			return score, by, "Such things are not good to eat, as far as it knows. It makes sure with " + plain(kind) + "."
+		}
 		return score - 300, BuiltIn, why
 	}
 	return score, BuiltIn, why

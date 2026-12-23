@@ -3,6 +3,9 @@ package budget_test
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -213,5 +216,52 @@ func TestUpperBoundCoversCachedInput(t *testing.T) {
 	p := budget.Price{InputPerMTok: 10, CachedInputPerMTok: 20, CacheWriteInputPerMTok: 15}
 	if got := p.UpperBound(200_000, 16); got < p.Cost(budget.Usage{Input: 200_000, Cached: 200_000}) {
 		t.Fatalf("bound %d below a fully cached request", got)
+	}
+}
+
+// A price that is not there is no price of nothing. A person leaves one out
+// easily, and then no limit would hold.
+func TestAMissingPriceIsRefused(t *testing.T) {
+	const whole = `{"model":"m","inputPerMTok":1,"cachedInputPerMTok":1,"cacheWriteInputPerMTok":1,"outputPerMTok":0}`
+	file := filepath.Join(t.TempDir(), "pricing.json")
+	for name, c := range map[string]struct {
+		models string
+		ok     bool
+	}{
+		"whole, and output free": {whole, true},
+		"no output price":        {strings.Replace(whole, `,"outputPerMTok":0`, "", 1), false},
+		"no cache write price":   {strings.Replace(whole, `"cacheWriteInputPerMTok":1,`, "", 1), false},
+		"only a name":            {`{"model":"m"}`, false},
+		"twice":                  {whole + "," + whole, false},
+	} {
+		raw := `{"verified":true,"verifiedBy":"","verifiedAt":"","source":"","notes":"","models":[` + c.models + `]}`
+		if err := os.WriteFile(file, []byte(raw), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := budget.LoadPriceTable(file); (err == nil) != c.ok {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// Numbers beyond anything a request can use leave the whole charge in place.
+func TestAbsurdUsageIsNotBelieved(t *testing.T) {
+	prices := budgettest.Prices()
+	prices.Models[0].OutputPerMTok = 10_000_000
+	l, err := budget.NewLedger(budgettest.Lasting(), prices, budget.DefaultPolicy(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, n := range []int64{20_000_000, 1_000_000_000_000, 1 << 62} {
+		q := budget.Request{ID: fmt.Sprintf("req_absurd%04d", i), CreatureID: "ent_000001", Mode: contracts.CognitionModeJudgement, Model: "made-up-quick", MaxInput: 1000, MaxOutput: 10}
+		if err := l.Reserve(t.Context(), q); err != nil {
+			t.Fatal(err)
+		}
+		if r, err := l.Settle(t.Context(), q, budget.Usage{Input: 1000, Output: n}, 0); err == nil {
+			t.Errorf("%d tokens out were believed: %+v", n, r)
+		}
+	}
+	if st, err := l.Status(t.Context()); err != nil || st.ReservedMicrodollars != 3*1350 || st.SettledMicrodollars != 0 {
+		t.Errorf("%+v, %v", st, err)
 	}
 }

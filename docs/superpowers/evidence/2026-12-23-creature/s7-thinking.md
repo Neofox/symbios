@@ -63,6 +63,31 @@ late answers and refusals included, was the same.
   animals it had not met. Now it is.
 - It bit a sheep, which walked away. It leaves animals alone now.
 
+- When everything it wanted came to nothing for a while, resting included, the mind
+  crashed, and crashed again at every start. It now waits a moment instead.
+- "No plant is food" could hold for good after three bad ones, though one in six is.
+  It now puts a rule of its own to the test about twice a day. Of 12 creatures 8 came
+  to that rule, and all 8 found out better within ten days.
+
+## A second review
+
+A reviewer who had not seen the reasoning read the code for money, keys and saving. It
+found seven defects, and reproduced most. All are fixed, each with a test that failed
+first, except the third, which is a setting and a rule in the documents.
+
+1. The crash above.
+2. A price left out of the price file read as free, and then no limit held.
+3. Nothing said how to begin a new life without dropping the ledger.
+4. The library took its address from the shell. A setting meant for another tool would
+   have sent the key there.
+5. A bite that came too late counted as "not food".
+6. A question cut off by a crash was asked again under a new name.
+7. Absurd usage numbers overflowed the cost.
+
+With these changes rules about crops are learned as before: over 16 creatures 7.6
+trusted rules on average in step 6, 7.7 before the review and 6.8 now, from 2 to 15 in
+single ones. The test of rules had used one lucky creature. It now takes three.
+
 ## Still open
 
 - What a thought really costs, how good the ideas are, and whether 0.8 and 0.2 are the

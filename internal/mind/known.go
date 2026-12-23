@@ -27,6 +27,7 @@ type Known struct {
 	Skills  map[string]*Skill         `json:"skills"`  // by the recipe of their last step
 	Plan    *Plan                     `json:"plan,omitzero"`
 	Hunches map[string]*Hunch         `json:"hunches"` // what it only supposes (think.go)
+	Tested  map[string]contracts.Tick `json:"tested"`  // families, by when it last tasted a new kind of one
 	Bygone  map[string]bool           `json:"bygone"`  // things it put together already
 	Trail   []string                  `json:"trail"`   // the items it came by last, in order
 	Been    map[string]contracts.Tick `json:"been"`    // squares of ground, by when it was last there
@@ -136,7 +137,7 @@ type Verb string
 type Result string
 
 func newKnown() Known {
-	return Known{Kinds: map[string]*Kind{}, Places: map[string]*Place{}, Moments: []Moment{}, Rules: map[string]*Rule{}, Skills: map[string]*Skill{}, Hunches: map[string]*Hunch{}, Bygone: map[string]bool{}, Trail: []string{}, Been: map[string]contracts.Tick{},
+	return Known{Kinds: map[string]*Kind{}, Places: map[string]*Place{}, Moments: []Moment{}, Rules: map[string]*Rule{}, Skills: map[string]*Skill{}, Hunches: map[string]*Hunch{}, Tested: map[string]contracts.Tick{}, Bygone: map[string]bool{}, Trail: []string{}, Been: map[string]contracts.Tick{},
 		Avoid: map[string]contracts.Tick{}, Unsaved: []glimpse{}, Doubted: []glimpse{}}
 }
 
@@ -270,6 +271,9 @@ func (k *Known) learn(i Idea, came Result, got []Stack, now, wait contracts.Tick
 		}
 	}
 	maps.DeleteFunc(k.Avoid, func(_ string, until contracts.Tick) bool { return until <= now })
+	if !lived(i.Verb, came) {
+		return
+	}
 	if i.Kind == "" || i.Verb == Watch || i.Verb == Stay {
 		return
 	}
@@ -286,6 +290,27 @@ func (k *Known) learn(i Idea, came Result, got []Stack, now, wait contracts.Tick
 		kind.Met++
 	}
 	k.remember(Moment{Tick: now, Verb: i.Verb, Kind: i.Kind, Thing: i.Thing, Came: came, Weight: weight})
+}
+
+// lived says whether the creature did the thing at all, so that what came of it
+// says something about the thing. A request that was too late, was withdrawn or
+// never arrived says nothing. And of eating and drinking only the taste counts.
+func lived(v Verb, came Result) bool {
+	if came == Good {
+		return true
+	}
+	switch v {
+	case Eat:
+		return came == Result(contracts.ActionReasonCodeNotFood)
+	case Drink:
+		return came == Result(contracts.ActionReasonCodeNotDrink)
+	}
+	switch contracts.ActionReasonCode(came) {
+	case "refused", contracts.ActionReasonCodeExpired, contracts.ActionReasonCodeStaleObservation, contracts.ActionReasonCodeBusy, contracts.ActionReasonCodeInterrupted,
+		contracts.ActionReasonCodeSuperseded, contracts.ActionReasonCodeCancelledByIssuer, contracts.ActionReasonCodeWorldPaused, contracts.ActionReasonCodeInternalError:
+		return false
+	}
+	return true
 }
 
 // weigh says how much a moment matters. What is new matters, more so if it is

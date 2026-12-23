@@ -90,12 +90,15 @@ func run(log *slog.Logger) (err error) {
 	return l.Run(ctx)
 }
 
-// begin opens the life where the settings keep it, in d if there is one.
+// begin opens the life where the settings keep it, in d if there is one. One
+// database can hold several lives, and one ledger for all of them. So a new life
+// takes a new name there, and never a new database, which would forget what was
+// spent this month.
 func begin(ctx context.Context, d *db.DB, dir string, birth mind.Birth) (*mind.Mind, live.Journal, error) {
 	if d == nil {
 		return live.Begin(dir, birth)
 	}
-	j, m, err := d.OpenLife(ctx, string(birth.WorldID)+"/"+string(birth.CreatureID))
+	j, m, err := d.OpenLife(ctx, env("SYMBIOS_LIFE", string(birth.WorldID)+"/"+string(birth.CreatureID)))
 	if err != nil {
 		return nil, nil, err
 	}

@@ -345,3 +345,89 @@ func TestWithHelpAndThenWithout(t *testing.T) {
 		t.Fatalf("it did not go on by itself: %d more, %+v", len(d.toys)-before, s)
 	}
 }
+
+// For two days nothing it wants comes to anything, resting and sleeping
+// included. It gets over that, does not ask without pause, and has learned
+// nothing from it: a bite that never happened says nothing about the food.
+func TestWhenNothingWorks(t *testing.T) {
+	t.Parallel()
+	for _, reason := range []contracts.ActionReasonCode{contracts.ActionReasonCodeExpired, contracts.ActionReasonCodeCancelledByIssuer, contracts.ActionReasonCodeWorldPaused} {
+		d := newDreamland(t, 8, mind.Character{Curious: 700, Careful: 300, Patient: 300, Playful: 300})
+		d.refuse = reason
+		d.liveUntil(24 * hour)
+		if n := d.m.Commands; n < 100 || n > 24*hour/20 {
+			t.Errorf("%s: it wanted %d things in two days", reason, n)
+		}
+		for name, kind := range d.m.Known.Kinds {
+			if len(kind.Tried) > 0 || len(kind.Times) > 0 {
+				t.Errorf("%s: it thinks it tried %s: %v", reason, name, kind.Tried)
+			}
+		}
+		if raw := save(t, d.m); len(raw) == 0 {
+			t.Error("no save")
+		}
+		d.refuse = ""
+		d.liveUntil(48 * hour)
+		tasted := 0
+		for _, kind := range d.m.Known.Kinds {
+			if kind.Tried[mind.Eat] != "" {
+				tasted++
+			}
+		}
+		if tasted < 5 || len(d.toys) == 0 {
+			t.Errorf("%s: afterwards it tasted %d things and made %d toys", reason, tasted, len(d.toys))
+		}
+	}
+}
+
+// A question that got no answer may have been paid for all the same. It does
+// not come again under another name.
+func TestALostQuestionIsNotAskedAgain(t *testing.T) {
+	t.Parallel()
+	d := newDreamland(t, 5, mind.Character{Curious: 700, Careful: 300, Patient: 300, Playful: 300})
+	asked, idle := map[string]int{}, 0
+	d.hold = func(q mind.Question) {
+		for _, of := range q.Of {
+			asked[string(q.About)+" "+of]++
+		}
+		if q.About == mind.Idle {
+			idle++
+		}
+	}
+	d.liveUntil(5 * 12 * hour)
+	for what, n := range asked {
+		if n > 1 && what[:6] != string(mind.Failing)[:6] {
+			t.Errorf("it asked %d times about %s", n, what)
+		}
+	}
+	if len(asked) < 4 || idle > 6 {
+		t.Errorf("in five days it asked about %d things, and %d times what to make", len(asked), idle)
+	}
+}
+
+// A rule about a whole family can be wrong: here one plant in six is food, and
+// three bad ones make it think that none is. It puts the rule to the test now
+// and then, and one exception ends it.
+func TestARuleOfAFamilyIsPutToTheTest(t *testing.T) {
+	t.Parallel()
+	held, ended := 0, 0
+	for seed := range uint64(12) {
+		d := newDreamland(t, 40+seed, mind.Character{Curious: 700, Careful: 300, Patient: 300, Playful: 300})
+		was := false
+		for h := 1; h <= 10*12; h++ {
+			d.liveUntil(contracts.Tick(h * hour))
+			now := d.m.Known.Families()["scenery.*"] == mind.NotFood
+			if now && !was {
+				held++
+			}
+			if was && !now {
+				ended++
+			}
+			was = now
+		}
+	}
+	t.Logf("of 12 creatures %d came to think that no plant is food, and %d of them found out better in ten days", held, ended)
+	if held < 4 || ended*3 < held*2 {
+		t.Errorf("%d held it and %d found out", held, ended)
+	}
+}

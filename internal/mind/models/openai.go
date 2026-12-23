@@ -17,7 +17,10 @@ import (
 
 // OpenAI asks OpenAI's models. This file is the only one that knows its
 // library. No test and no CI run calls the real one.
-type OpenAI struct{ client openai.Client }
+type OpenAI struct {
+	decisions openai.DecisionService
+	responses responses.ResponseService
+}
 
 var (
 	_ Judger = (*OpenAI)(nil)
@@ -25,9 +28,12 @@ var (
 )
 
 // NewOpenAI returns a client with the operator's key. It never tries a
-// request twice by itself: each one is paid for on its own.
+// request twice by itself: each one is paid for on its own. The library's usual
+// client also takes an address, an organization and headers from the
+// environment, which may be there for another tool. This one does not.
 func NewOpenAI(key string, opts ...option.RequestOption) *OpenAI {
-	return &OpenAI{openai.NewClient(append([]option.RequestOption{option.WithAPIKey(key), option.WithMaxRetries(0)}, opts...)...)}
+	opts = append([]option.RequestOption{option.WithEnvironmentProduction(), option.WithAPIKey(key), option.WithMaxRetries(0)}, opts...)
+	return &OpenAI{openai.NewDecisionService(opts...), responses.NewResponseService(opts...)}
 }
 
 // Judge asks the Decisions API.
@@ -48,7 +54,7 @@ func (o *OpenAI) Judge(ctx context.Context, q JudgeRequest) (JudgeResult, error)
 		}
 		body.Questions = append(body.Questions, openai.DecisionNewParamsQuestionUnion{OfChoice: choice})
 	}
-	res, err := o.client.Decisions.New(ctx, body)
+	res, err := o.decisions.New(ctx, body)
 	if err != nil {
 		return JudgeResult{}, plainError(err)
 	}
@@ -81,7 +87,7 @@ func permille(p float64) int {
 // Write asks the Responses API. It keeps nothing at the provider, and pays no
 // more to be served first.
 func (o *OpenAI) Write(ctx context.Context, q WriteRequest) (WriteResult, error) {
-	res, err := o.client.Responses.New(ctx, responses.ResponseNewParams{
+	res, err := o.responses.New(ctx, responses.ResponseNewParams{
 		Model:           q.Model,
 		Instructions:    param.NewOpt(q.Instructions),
 		Input:           responses.ResponseNewParamsInputUnion{OfString: param.NewOpt(q.Input)},

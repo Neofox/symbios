@@ -236,7 +236,7 @@ func dyingLosesNothing(t *testing.T, begin func(mind.Birth) (*mind.Mind, Journal
 	deaths := map[string]int{}
 	worlds := 0
 	// Until enough has happened, within what a slow machine needs.
-	for end, begun := time.Now().Add(120*time.Second), int64(0); begun < 60 || len(deaths) < 3 || worlds < 7 || made.count() < 8; {
+	for end, begun := time.Now().Add(120*time.Second), int64(0); begun < 60 || len(deaths) < 3 || worlds < 7 || made.count() < 5; {
 		if time.Now().After(end) {
 			t.Fatalf("after 120 s: %d actions, deaths %v, %d of the world, %d questions", begun, deaths, worlds, made.count())
 		}

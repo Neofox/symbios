@@ -66,11 +66,14 @@ type Mind struct {
 	Connected bool                  `json:"connected"`
 
 	// What it is about.
-	Commands int64                  `json:"commands"` // how many it has thought of, for their names
-	Doing    *Doing                 `json:"doing,omitzero"`
-	Looking  bool                   `json:"looking"` // a look is under way
-	LookedAt contracts.Tick         `json:"lookedAt"`
-	View     *contracts.Observation `json:"view,omitzero"` // the last look
+	Commands int64          `json:"commands"` // how many it has thought of, for their names
+	Doing    *Doing         `json:"doing,omitzero"`
+	Looking  bool           `json:"looking"` // a look is under way
+	LookedAt contracts.Tick `json:"lookedAt"`
+	// Still is until when it does nothing, not even look: what it wanted came to
+	// nothing, or nothing comes to mind.
+	Still contracts.Tick         `json:"still"`
+	View  *contracts.Observation `json:"view,omitzero"` // the last look
 
 	Known    Known    `json:"known"`
 	Thinking Thinking `json:"thinking"`
@@ -270,6 +273,9 @@ func (m *Mind) finish(status contracts.ActionStatus, reason *contracts.ActionRea
 		m.Known.dream(m.Tick, m.StepMS)
 	}
 	m.Doing, m.View, m.LookedAt = nil, nil, 0
+	if !lived(idea.Verb, came) {
+		m.Still = m.Tick + m.ticks(1000)
+	}
 }
 
 // want is what it needs next: to ask for its action, or to look around.
@@ -293,7 +299,7 @@ func (m *Mind) want() Want {
 // nextLook is when it looks around again.
 func (m *Mind) nextLook() contracts.Tick {
 	if m.Doing == nil {
-		return 0
+		return m.Still
 	}
 	switch contracts.ActionKind(m.Doing.Command.Action.Kind()) {
 	case contracts.ActionKindSleep:

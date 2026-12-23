@@ -326,3 +326,47 @@ func TestACancelledThoughtIsStillPaidFor(t *testing.T) {
 		t.Fatal("a busy provider took the request")
 	}
 }
+
+// wire hears what would go out, and answers with nothing.
+type wire struct{ got []*http.Request }
+
+func (w *wire) RoundTrip(r *http.Request) (*http.Response, error) {
+	w.got = append(w.got, r)
+	return nil, errors.New("nothing goes out")
+}
+
+// The key and the questions go to OpenAI and nowhere else, whatever the shell
+// has set for other tools.
+func TestTheKeyGoesToOpenAIAlone(t *testing.T) {
+	t.Setenv("OPENAI_BASE_URL", "https://elsewhere.invalid/v1")
+	t.Setenv("OPENAI_ORG_ID", "org-another")
+	t.Setenv("OPENAI_PROJECT_ID", "proj-another")
+	t.Setenv("OPENAI_CUSTOM_HEADERS", "X-Another: yes")
+	t.Setenv("OPENAI_API_KEY", "another-key")
+	out := &wire{}
+	api := NewOpenAI("made-up-key", option.WithHTTPClient(&http.Client{Transport: out}))
+	if _, err := api.Judge(t.Context(), JudgeRequest{Model: "m", Evidence: "x", Questions: []mind.Judge{{Name: "a", Ask: "b"}}}); err == nil {
+		t.Fatal("an answer out of nothing")
+	}
+	if _, err := api.Write(t.Context(), WriteRequest{Model: "m", Input: "x", Schema: thoughtSchema(), SchemaName: "thought", MaxOutput: 16}); err == nil {
+		t.Fatal("an answer out of nothing")
+	}
+	if len(out.got) != 2 {
+		t.Fatalf("%d requests for two questions", len(out.got))
+	}
+	for i, r := range out.got {
+		want := "https://api.openai.com/v1/" + []string{"decisions", "responses"}[i]
+		if r.URL.String() != want || r.Header.Get("Authorization") != "Bearer made-up-key" || r.Header.Get("OpenAI-Organization")+r.Header.Get("OpenAI-Project")+r.Header.Get("X-Another") != "" {
+			t.Errorf("request to %s with %v", r.URL, r.Header)
+		}
+	}
+}
+
+// If shared input is charged once for each question, the reservation covers it.
+func TestAJudgementIsReservedForEachOfItsQuestions(t *testing.T) {
+	q := question(mind.Judgement)
+	facts := strings.Repeat("x", 1000)
+	if one, two := bound("", facts, q.Judge[:1], nil, mind.Judgement), bound("", facts, q.Judge, nil, mind.Judgement); two < one+1000 {
+		t.Errorf("one question %d tokens at most, two %d", one, two)
+	}
+}
