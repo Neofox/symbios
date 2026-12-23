@@ -4,7 +4,7 @@
 
 ## Context
 
-The operator receives $100 a month of OpenAI API credit. Going over is not authorized. The limit is ours to enforce; the provider does not guarantee it.
+The operator receives $100 a month of OpenAI API credit. Going over is not authorized. The key in use since 23 December 2026 has a limit of $50 a month at the provider, so the operator's setting is 50. The limit is ours to enforce; the provider does not guarantee it.
 
 ## Decision
 
@@ -18,7 +18,7 @@ The operator receives $100 a month of OpenAI API credit. Going over is not autho
 
 | Limit | Default | Setting |
 | - | - | - |
-| The month, open requests included | $90 of $100 | — |
+| The month, open requests included. It stops a tenth before the whole | $90 of $100 | `SYMBIOS_MONTH_USD` |
 | The day: what is left of the month, over the days that are left | about $3 | — |
 | One trial, however many days and months it touches. It takes the place of the day's limit | none | `SYMBIOS_TRIAL`, `SYMBIOS_TRIAL_USD` |
 
