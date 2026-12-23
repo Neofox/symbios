@@ -86,6 +86,17 @@ code from before.
 Open: a closed door does not stop the warmth of a fire outside, because sight ignores
 the things that stand about.
 
+## Its first fire
+
+On its own island, with the real models, it first finished a ten-minute rest. Its next
+thought came at once:
+
+> "I wasted enough twigs on that stool. The rain can keep falling; a fire would be a
+> better use for what I have."
+
+It made a campfire beside its shelter, lit three logs and sat down by it. The air had
+4 °C, it felt like 1 °C before, and 19 °C by the fire. [Picture](s9c-first-fire.png)
+
 ## Found on the way
 
 - At first one of the three lives caught nothing in five hours. It fished in the nearest
