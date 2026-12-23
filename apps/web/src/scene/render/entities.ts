@@ -1,9 +1,10 @@
-import type { BlockVolumeSpec, Entity, GrowthStage, LabPlant, Vec3, WorkshopRules } from "@symbios/contracts";
+import type { BlockVolumeSpec, Entity, GrowthStage, LabPlant, Vec3, Work, WorkshopRules } from "@symbios/contracts";
 import { Box3, Group, type Material, MathUtils, Matrix4, Mesh, type Object3D, type Raycaster, Vector3 } from "three";
 import type { PoseInterpolator, VisualPose } from "../stream/interpolation.ts";
 import type { WorldStore } from "../stream/world-store.ts";
 import type { Ground } from "../blocks/ground.ts";
 import { AssetLibrary, type AssetTemplate } from "./assets.ts";
+import { type DrawnWork, drawWork, PLACE } from "./works.ts";
 import { approachCoverage, canopyMaterial, type FollowSightline, isCanopy } from "./follow-occlusion.ts";
 import { shadesLamps } from "./lamp-rig.ts";
 import { authoredLamp, type Lamp, type LightHint } from "./lamplight.ts";
@@ -65,8 +66,12 @@ interface Visual {
   /** A door's leaf, as authored and as its creatures move it, and the turn it is drawn at. */
   door?: { node: Object3D; leaf: Leaf; motion: Door; turn: number; seen: boolean };
   plantParts?: { node: Object3D; roll: number; height: number }[];
-  /** Held item slug and its visual, parented to the right paw. */
-  held: { slug: string; obj: Object3D | undefined } | undefined;
+  /** Held item slug and its visual, parented to the right paw, or to the mouth while it plays on it. */
+  held: { slug: string; playing: boolean; obj: Object3D | undefined } | undefined;
+  /** What was written, painted or carved on it: as last seen, and as drawn. */
+  work?: { seen: Work | undefined; key: string | undefined; drawn: DrawnWork | undefined };
+  /** A letter box's flag, and how far up it is: 0 to 1. */
+  flag?: { hinge: Object3D; up: number };
 }
 
 /** Seconds between two seeks of a lab that plays. When it plays fast every batch of ticks is one, and a door swings as it does in play. */
@@ -74,6 +79,14 @@ const APART = 1;
 
 /** Paw position in the arm_r joint frame (metres): just in front of the paw. */
 const HAND_OFFSET: [number, number, number] = [0, -4 / 16, 1.2 / 16];
+/** Where a flute is blown, up its shaft from the low end, and that place's distance from the tip of the snout (metres). */
+const BLOWN = 11.5 / 16;
+const AT_MOUTH: [number, number, number] = [0, -1.4 / 16, 0.7 / 16];
+/** The flute lies across the mouth, its low end out past the right paw and a little down. */
+const ACROSS = -84 * Math.PI / 180;
+
+/** Seconds for a letter box's flag to go up or down. */
+const FLAG_SECONDS = 0.6;
 
 /**
  * Cosmetic foot placement, never authoritative: the top of the block support near an interpolated
@@ -110,6 +123,8 @@ export class EntityRegistry {
   #calm = Infinity;
   #swinging = false;
   readonly warnings: string[] = [];
+  /** A visitor's letter waits to be read. Every letter box opens on the same letters, so all their flags are up. */
+  letterWaits = false;
 
   constructor(lib: AssetLibrary, volume: BlockVolumeSpec) {
     this.volume = volume;
@@ -158,6 +173,12 @@ export class EntityRegistry {
 
   creature(id: string): CreatureController | undefined {
     return this.#visuals.get(id)?.creature;
+  }
+
+  /** The far end of the flute that it holds to its mouth, in the world. */
+  fluteEnd(id: string, out: Vector3): Vector3 | undefined {
+    const mouth = this.#visuals.get(id)?.model?.getObjectByName("muzzle");
+    return mouth?.localToWorld(out.set(-BLOWN, 0, AT_MOUTH[2]));
   }
 
   animal(id: string): AnimalController | undefined {
@@ -232,6 +253,8 @@ export class EntityRegistry {
       if (!v.feet && (x !== v.root.position.x || y !== v.root.position.y || z !== v.root.position.z || yaw !== v.root.rotation.y)) this.shadowRevision++;
       this.#float(v);
       this.#applyAppearance(v);
+      this.#applyWork(v);
+      this.#raiseFlag(v, dt);
       if (v.creature) {
         if (v.pose) {
           const target = v.pose.activity && store.targetPosition(v.pose.activity, interp.visuals);
@@ -343,10 +366,14 @@ export class EntityRegistry {
     const leaf = v.entity.construction && model.getObjectByName("frame") && model.getObjectByName("leaf");
     if (leaf) v.door = { node: leaf, leaf: authoredLeaf(leaf), motion: new Door(), turn: 0, seen: false };
     if (v.canopy) v.occlusion = { revision: -1, matrix: new Matrix4(), blocksCanopy: false };
+    const flag = this.workshop?.objects.find((o) => o.itemType === v.entity.placedItemType)?.letterBox && model.getObjectByName("flag");
+    if (flag) v.flag = { hinge: hinged(flag), up: this.letterWaits ? 1 : 0 };
     this.#float(v);
     if (t.def?.category === "animal") v.animal = new AnimalController(model, t.clips, v.id);
     else if (t.def?.category === "creature" || t.clips.length) v.creature = new CreatureController(model, t.clips);
     this.#applyAppearance(v);
+    this.#applyWork(v);
+    this.#raiseFlag(v, Infinity);
     if (v.creature) this.#applyHeld(v);
   }
 
@@ -449,21 +476,67 @@ export class EntityRegistry {
     }
   }
 
-  /** Shows the held item (asset `item.<slug>`) in the right paw; nothing when the item has no asset. */
+  /** Draws what is written, painted or carved on the object, once that changed. */
+  #applyWork(v: Visual): void {
+    const { work } = v.entity;
+    if (!v.model || (v.work ? v.work.seen === work : !work)) return;
+    // A snapshot brings the same work as a new object.
+    const key = work && JSON.stringify(work);
+    const same = v.work?.key === key;
+    v.work = { seen: work, key, drawn: v.work?.drawn };
+    if (same) return;
+    v.work.drawn?.dispose();
+    const points = this.#lib.definition(v.entity.assetId)?.attachmentPoints ?? [];
+    v.work.drawn = work && drawWork(work, (kind) => points.find((p) => p.name === PLACE[kind])?.position);
+    if (v.work.drawn) v.model.add(v.work.drawn.group);
+    // The carved shape stands in the place of the rough stone.
+    const rough = v.model.getObjectByName("rough");
+    if (rough) rough.visible = !work?.shape;
+    this.shadowRevision++;
+  }
+
+  #raiseFlag(v: Visual, dt: number): void {
+    const { flag } = v;
+    if (!flag) return;
+    const goal = this.letterWaits ? 1 : 0;
+    flag.up = MathUtils.clamp(goal, flag.up - dt / FLAG_SECONDS, flag.up + dt / FLAG_SECONDS);
+    // Down, it lies along the side of the box.
+    const turn = (1 - MathUtils.smoothstep(flag.up, 0, 1)) * (Math.PI / 2);
+    if (flag.hinge.rotation.x === turn) return;
+    flag.hinge.rotation.x = turn;
+    this.shadowRevision++;
+  }
+
+  /** Shows the held item (asset `item.<slug>`) in the right paw, or at the mouth while it plays; nothing when the item has no asset. */
   #applyHeld(v: Visual): void {
     const slug = v.pose ? v.pose.heldItem : v.entity.creature?.heldItem;
-    if ((v.held?.slug ?? undefined) === slug) return;
+    const playing = v.pose?.activity?.kind === "play";
+    if (v.held?.slug === slug && (!v.held || v.held.playing === playing)) return;
     if (v.held?.obj) {
       v.held.obj.removeFromParent();
       this.shadowRevision++;
     }
-    v.held = slug ? { slug, obj: undefined } : undefined;
+    v.held = slug ? { slug, playing, obj: undefined } : undefined;
     if (!slug) return;
     const assetId = `item.${slug}`;
     if (!this.#lib.definition(assetId)) return;
     const held = v.held!;
     void this.#lib.get(assetId).then((t) => {
       if (this.#visuals.get(v.id) !== v || v.held !== held || t.placeholder) return;
+      const mouth = playing ? v.model?.getObjectByName("muzzle") : undefined;
+      if (mouth) {
+        const o = AssetLibrary.instantiate(t);
+        o.rotation.z = ACROSS;
+        o.position.set(0, -BLOWN, 0).applyQuaternion(o.quaternion);
+        o.position.x += AT_MOUTH[0];
+        o.position.y += AT_MOUTH[1];
+        o.position.z += AT_MOUTH[2];
+        mouth.add(o);
+        shadesLamps(o);
+        held.obj = o;
+        this.shadowRevision++;
+        return;
+      }
       const grip = v.model?.getObjectByName("grip_r");
       const hand = grip ?? v.model?.getObjectByName("arm_r");
       if (!hand) return;
@@ -492,6 +565,7 @@ export class EntityRegistry {
     this.group.remove(v.root);
     if (v.model) this.shadowRevision++;
     v.canopy?.material.dispose();
+    v.work?.drawn?.dispose();
     v.creature?.mixer.stopAllAction();
     v.animal?.mixer.stopAllAction();
     this.#visuals.delete(v.id);
@@ -511,16 +585,36 @@ function floatingPart(node: Object3D): Visual["floats"][number] {
   return { node, rest: node.position.y, base };
 }
 
-/** A door's leaf as authored: where it hangs in the model, and its box about its hinge. */
-function authoredLeaf(node: Object3D): Leaf {
-  node.updateWorldMatrix(true, true);
-  const toHinge = node.matrixWorld.clone().invert();
+/** Hangs a letter box's flag on the foot of its pole, where it turns down. */
+function hinged(flag: Object3D): Object3D {
+  const { parent } = flag;
+  const hinge = new Group();
+  if (!parent) return hinge;
+  parent.updateWorldMatrix(true, true);
+  const { min, max } = boxIn(parent.matrixWorld.clone().invert(), flag);
+  const half = (max.x - min.x) / 2;
+  hinge.position.set(min.x + half, min.y + half, min.z + half);
+  flag.position.sub(hinge.position);
+  parent.add(hinge);
+  hinge.add(flag);
+  return hinge;
+}
+
+/** The box of everything drawn at and under `node`, whose matrices are up to date, in the frame that `into` leads to. */
+function boxIn(into: Matrix4, node: Object3D): Box3 {
   const box = new Box3();
   node.traverse((o) => {
     if (!(o instanceof Mesh)) return;
     o.geometry.computeBoundingBox();
-    box.union(o.geometry.boundingBox!.clone().applyMatrix4(new Matrix4().multiplyMatrices(toHinge, o.matrixWorld)));
+    box.union(o.geometry.boundingBox!.clone().applyMatrix4(new Matrix4().multiplyMatrices(into, o.matrixWorld)));
   });
+  return box;
+}
+
+/** A door's leaf as authored: where it hangs in the model, and its box about its hinge. */
+function authoredLeaf(node: Object3D): Leaf {
+  node.updateWorldMatrix(true, true);
+  const box = boxIn(node.matrixWorld.clone().invert(), node);
   return { hinge: { x: node.position.x, z: node.position.z }, min: box.min, max: box.max };
 }
 

@@ -32,6 +32,17 @@ it("shows what was clicked, and keeps ids and assets for its details", () => {
   expect(raw!.html).toContain("ent_000001");
 });
 
+it("tells what it plays, and that a sign is still bare", () => {
+  const tune = { title: "<b>Dawn</b>", eighthMillis: 200, notes: [{ pitch: 72, eighths: 1 }] };
+  const plays = html({ ...state, creature: { ...creature, activity: { ...creature.activity!, kind: "play", phase: "perform", tune } } });
+  expect(plays).toContain("Playing “&lt;b&gt;Dawn&lt;/b&gt;”");
+  const rule = { itemType: "furniture.sign", assetId: "furniture.sign", kind: "furniture", affordances: ["inspect"], bears: ["words"] };
+  const sign = { id: "ent_000070", kind: "furniture", assetId: "furniture.sign", placedItemType: "furniture.sign", construction: { state: "complete" } } as Entity;
+  const picked = (e: Entity) => pickedBlocks(e, { ...state, workshop: { stations: [], objects: [rule] } } as unknown as HudState)[0]!.html;
+  expect(picked(sign)).toContain("Nothing is written on it yet");
+  expect(picked({ ...sign, work: { words: "Hello" } })).not.toContain("Nothing");
+});
+
 it("escapes a label that the stream sends", () => {
   expect(pickedBlocks({ ...creature, creature: undefined, label: "<b>x" } as unknown as Entity, state)[0]!.html).not.toContain("<b>");
 });

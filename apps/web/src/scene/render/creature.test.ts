@@ -31,6 +31,12 @@ describe("clipForActivity", () => {
     expect(clipForActivity(performing("dig"), 0, false, { ahead: false })).toBe("dig");
   });
 
+  it("plays, and works at what it writes, paints, carves and posts", () => {
+    expect(clipForActivity(performing("play"), 0, false)).toBe("play");
+    expect(clipForActivity(performing("inscribe"), 0, false)).toBe("work");
+    expect(clipForActivity(performing("post_letter"), 0, false)).toBe("work");
+  });
+
   it("sits on a seat and rests on the ground", () => {
     expect(clipForActivity(performing("rest"), 0, false, { perch: "seat" })).toBe("sit");
     expect(clipForActivity(performing("rest"), 0, false)).toBe("rest");
@@ -113,6 +119,28 @@ describe("CreatureController", () => {
     near(r.frame(false), [stand.x, stand.y, stand.z]);
     r.c.settle();
     near(r.frame(true, inBed), [inBed.x, inBed.y, inBed.z]);
+  });
+
+  it("sways in the time of the tune that it plays, with its boots on the ground", async () => {
+    const sways = async (eighthMillis: number) => {
+      const r = await rig();
+      const activity = { ...performing("play"), tune: { eighthMillis, notes: [{ pitch: 72, eighths: 16 }] } };
+      const body = r.model.getObjectByName("body")!, sole = r.model.getObjectByName("sole_l")!, at = new Vector3();
+      let turns = 0, was = 0;
+      for (let i = 0; i < 480; i++) {
+        r.frame(false, undefined, { activity });
+        if (i < 60) continue;
+        const lean = Math.sign(body.rotation.z);
+        if (lean !== was && was) turns++;
+        was = lean || was;
+        expect(Math.abs(sole.getWorldPosition(at).y - stand.y)).toBeLessThan(0.03);
+      }
+      expect(r.c.current).toBe("play");
+      return turns;
+    };
+    // Twice a loop, which is eight eighths, in seven seconds.
+    expect(await sways(250)).toBe(7);
+    expect(await sways(125)).toBe(14);
   });
 
   it("dozes where it stands while its mind is away, and holds on to a ladder", async () => {
