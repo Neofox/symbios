@@ -66,7 +66,7 @@ func newLibrary(t http.RoundTripper) *Library {
 		if len(via) > 3 {
 			return errors.New("it sends one from page to page")
 		}
-		if _, why := allowed(r.URL.String()); why != "" {
+		if _, why := allowed(r.URL.String()); why != "" && !searches(r.URL) {
 			return errors.New(why)
 		}
 		r.Header.Del("Referer")
@@ -93,6 +93,16 @@ func allowed(page string) (*url.URL, string) {
 	}
 	u.Fragment, u.RawFragment = "", ""
 	return u, ""
+}
+
+// searches says whether a site sends one on to its own search, which is the one
+// address with a question mark that is followed. The words are those that stood
+// in the address before.
+func searches(u *url.URL) bool {
+	plain := *u
+	plain.RawQuery = ""
+	_, why := allowed(plain.String())
+	return why == "" && u.Path == "/w/index.php" && u.Query().Get("title") == "Special:Search" && len(u.RawQuery) < 400
 }
 
 // page is what one gets to read.
@@ -169,6 +179,9 @@ func (l *Library) Open(ctx context.Context, address string) (page, string, error
 // fileName makes a plain name for a file out of an address.
 func fileName(u *url.URL) string {
 	name := path.Base(u.Path)
+	if searches(u) {
+		name = "search_" + u.Query().Get("search")
+	}
 	if name == "." || name == "/" || name == "" {
 		name = u.Host
 	}
@@ -285,7 +298,7 @@ func find(n *html.Node, want func(*html.Node) bool, depth int) *html.Node {
 func tidied(s string) string {
 	var out []string
 	empty := true
-	for line := range strings.Lines(strings.ReplaceAll(s, "\r", "\n")) {
+	for line := range strings.Lines(strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\r", "\n")) {
 		line = strings.Map(func(r rune) rune {
 			if r == '\n' {
 				return -1
