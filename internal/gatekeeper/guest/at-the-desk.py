@@ -23,9 +23,9 @@ ROOM = [
     "CPUQuota=80%", "CPUWeight=10", "KillSignal=SIGKILL", "TimeoutStopSec=3", "OOMPolicy=kill",
     "NoNewPrivileges=yes", "CapabilityBoundingSet=", "RestrictSUIDSGID=yes", "RestrictNamespaces=yes", "LockPersonality=yes", "RestrictRealtime=yes",
     "ProtectSystem=strict", "ProtectHome=tmpfs", "BindPaths=" + HOME, "TemporaryFileSystem=/tmp:size=64M,mode=1777 /var/tmp:size=64M,mode=1777 /dev/shm:size=64M,mode=1777",
-    "InaccessiblePaths=-/mnt/lima-cidata -/var/lib/cloud -/run/cloud-init -/etc/ssh -/run/log -/var/log -/run/dbus -/run/ssh-unix-local -/run/systemd/journal -/run/systemd/notify -/run/systemd/private -/run/uuidd",
+    "InaccessiblePaths=-/mnt/lima-cidata -/var/lib/cloud -/run/cloud-init -/etc/ssh -/run/log -/var/log -/run/dbus",
     "PrivateDevices=yes", "PrivateIPC=yes", "ProtectClock=yes", "ProtectControlGroups=yes", "ProtectKernelLogs=yes", "ProtectKernelModules=yes", "ProtectKernelTunables=yes",
-    "ProtectHostname=yes", "ProtectProc=invisible", "SystemCallArchitectures=native", "SystemCallFilter=@system-service", "SystemCallErrorNumber=EPERM", "UMask=0077",
+    "ProtectHostname=yes", "ProtectProc=invisible", "SystemCallArchitectures=native", "SystemCallFilter=@system-service", "SystemCallFilter=~socket connect bind listen accept accept4", "SystemCallErrorNumber=EPERM", "UMask=0077",
 ]
 
 WRITE = "import os,sys\np=sys.argv[1]\nos.makedirs(os.path.dirname(p) or '.',exist_ok=True)\nopen(p,'wb').write(sys.stdin.buffer.read())\nprint(os.path.getsize(p),'bytes')"
