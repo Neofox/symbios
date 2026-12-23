@@ -38,6 +38,8 @@ the creature then does with its days comes next.
 | C17 | It can be as creative as possible: build high, with doors, windows and furniture, write, paint, carve and play music. | "I also want to make sure that he can be creative as much as possible." |
 | C18 | It can write to Jérôme and he to it, through a letter box on the island. A letter is never an order. | "I also want him to be able to communicate with me, so if he wants something, I can look into making it. like a letter box or something?" |
 | C19 | It gets a computer of its own with a repository and access to the internet. How, Jérôme decides first ([design](2026-12-23-creature-computer-design.md)). | "I also want him to have a github repo he can use maybe even an internet access (through a virtual computer?)" |
+| C20 | It does not think all the time. It has quiet hours: it rests, naps and goes fishing. | "It should also have time of inactivities, like rest, take a nap, go fishing?? (Let's do that !!) instead of thinking all of the time" |
+| C21 | It feels warmth where there is some: indoors, in bed and by a fire that it makes. | "We don't have any way to make heat right now, do we? And being indoor doesn't seem to change the felt temperature" |
 
 Earlier decisions still hold: creating comes before surviving, no permanent
 death, a language model is a tool and not the creature, visitors never command

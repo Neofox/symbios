@@ -175,6 +175,11 @@ func TestItIsNotAlwaysBusy(t *testing.T) {
 				}
 			}
 			share := calm * 100 / awake
+			for id, p := range l.mind.Known.Places {
+				if p.Casts > 0 {
+					t.Logf("life %d: %d casts into %s, %d blocks wide, %d bites", seed, p.Casts, id, p.Wide, p.Bites)
+				}
+			}
 			t.Logf("life %d: quiet for %d%% of five hours, in %d breaks and %d ways, caught %v, asked %d questions", seed, share, breaks, len(ways), l.mind.Known.Caught, asked)
 			if share < 12 || share > 45 || len(ways) < 2 || during > 0 || asked < 60 {
 				t.Errorf("life %d: quiet for %d%%, %d ways, %d of %d questions in its quiet time", seed, share, len(ways), during, asked)

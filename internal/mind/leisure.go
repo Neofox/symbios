@@ -310,7 +310,7 @@ func (m *Mind) cast(o contracts.Observation, seen []thing, s *Step) (outcome, Re
 }
 
 // fishingPlace is the water to fish in: the one that a step names, else the
-// nearest, the ones where something bit before the others.
+// nearest. For wide water, and for one where something bit, it goes farther.
 func (m *Mind) fishingPlace(o contracts.Observation, seen []thing, s *Step) (string, *thing) {
 	k, from := &m.Known, o.Self.Transform.Position
 	best, most := "", -1<<30
@@ -322,7 +322,7 @@ func (m *Mind) fishingPlace(o contracts.Observation, seen []thing, s *Step) (str
 			if p.Casts >= barrenAfter && p.Bites == 0 && !p.Before {
 				return
 			}
-			w += min(p.Bites, 5) * 1000
+			w += min(p.Bites, 5)*1000 + min(p.Wide, 150)*40
 		}
 		if id == s.Thing {
 			w += 1 << 20
@@ -346,6 +346,15 @@ func (m *Mind) fishingPlace(o contracts.Observation, seen []thing, s *Step) (str
 		}
 	}
 	return best, there
+}
+
+// waters remembers how wide the waters are that it sees.
+func (m *Mind) waters(o contracts.Observation) {
+	for _, w := range o.Water {
+		if p := m.Known.Places[string(w.BodyID)]; p != nil {
+			p.Wide = max(p.Wide, int(w.CellsInRange))
+		}
+	}
 }
 
 // fished takes in how a cast went.

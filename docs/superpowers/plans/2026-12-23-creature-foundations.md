@@ -54,12 +54,35 @@ laws changed, and a push.
   spending. The character stays sealed. *Proof 10.*
 - [x] **S9 The model leads, with many hands.** Asked for by Jérôme on 23 December,
   while S8 was running. See below. *Proofs 14 and 15.*
-- [ ] **S9b More to create, and letters.** Asked for by Jérôme on 23 December. See
+- [x] **S9b More to create, and letters.** Asked for by Jérôme on 23 December. See
   below. *Proofs 16 and 17.*
-- [ ] **S10 A fresh island.** Moving it on purpose, and it stays itself. All
-  seventeen proofs in one command, the wiki, a final review. *Proof 13.*
+- [x] **S9c Quiet time, fishing and warmth.** Asked for by Jérôme on 23 December.
+  See below. *Proof 18.*
+- [x] **S10 A fresh island.** Moving it on purpose, and it stays itself. All
+  proofs in one command, the wiki, a final review. *Proof 13.*
 - [ ] **S11 The trial.** One island day on the real models, $3 at most. Waits for
   Jérôme's key and prices.
+
+## S9c: quiet time, fishing and warmth
+
+> "It should also have time of inactivities, like rest, take a nap, go fishing??
+> (Let's do that !!)" · "Looks like pip is complaining that's it's cold even inside"
+
+- **D20 It stops by itself.** After 18 to 26 busy minutes it takes a break between two
+  steps, whatever its thoughts want. How long depends on who it is. A thought can ask
+  for one too. What it meant to do waits, and it goes on with that afterwards.
+- **D21 Nothing is asked meanwhile.** No thought, no judgement, no drawing. A thought
+  that was already on its way is kept for later. The bell of the letter box ends a rest
+  and the fishing, and not a nap.
+- **D22 It learns where fish live.** It counts what bit in each water. After twelve
+  casts for nothing it leaves that one alone.
+- **D23 It knows the cold and what helps.** The moment tells it how warm it feels and
+  why. When it is cold it rests by a fire, or in the house that it remembers. It
+  lights the campfire itself if it has the wood.
+
+18. **It is not always busy.** Left to itself for five hours it is quiet for an eighth
+    to not quite half of the time, in more than one way, and no question goes out
+    meanwhile. It fishes as long as it meant to, and lights a fire and is warm by it.
 
 ## S9b: more to create, and letters
 
@@ -257,3 +280,6 @@ was taken for dead. Also, the doors now close before the event log does.
 | S7 | done | Proofs 9 and 11, and the halves of 6 and 12 that need a model. [Record](../evidence/2026-12-23-creature/s7-thinking.md) |
 | S8 | done | Proof 10. [Record](../evidence/2026-12-23-creature/s8-panel.md) |
 | S9 | done | Proofs 14 and 15, a second review and the viewer's new look. [Record](../evidence/2026-12-23-creature/s9-thoughts.md) |
+| S9b | done | Proofs 16 and 17, and a third review with thirteen findings, all fixed. [Record](../evidence/2026-12-23-creature/s9b-works.md) |
+| S9c | done | Proof 18. [Record](../evidence/2026-12-23-creature/s9c-quiet.md) |
+| S10 | done | Proof 13, and all proofs in one command. The living creature moved to a fresh island and stayed itself. [Record](../evidence/2026-12-23-creature/s9b-works.md) |

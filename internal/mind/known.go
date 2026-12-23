@@ -123,6 +123,8 @@ type Place struct {
 	// something hung on it.
 	Casts int `json:"casts,omitzero"`
 	Bites int `json:"bites,omitzero"`
+	// Wide is the most blocks of its surface that it has seen at once.
+	Wide int `json:"wide,omitzero"`
 }
 
 // Ground is a spot of some kind of ground.

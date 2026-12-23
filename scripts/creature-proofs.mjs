@@ -32,6 +32,7 @@ const PROOFS = [
   [15, "Its thoughts lead", [["internal/mind", "TestItsThoughtsLead"]]],
   [16, "It expresses itself", [["internal/mind", "TestItExpressesItself|TestItBuildsHigh|TestItDrawsWhenItBegins"]]],
   [17, "Letters go both ways", [["internal/mind", "TestLettersGoBothWays|TestTheBellNeedsNoThought"], ["internal/api", "TestAVisitorsLetter|TestLettersAreRefused"]]],
+  [18, "It is not always busy", [["internal/mind", "TestItIsNotAlwaysBusy|TestItGoesFishing|TestWhatEndsItsRest|TestItLightsAFire"], ["internal/world", "TestAHouseKeepsTheColdOut|TestACampfire|TestWhatALineBringsUp"]]],
 ];
 const TRIPS = [
   ["home", "docs/superpowers/evidence/2026-12-21-plan6/home-commands.jsonl"],
