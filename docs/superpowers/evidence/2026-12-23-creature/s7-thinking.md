@@ -125,9 +125,9 @@ thing, as rope is of reeds. The same life was asked again, 13 questions for $0.0
 | Shrub | 0.46 | 0.12 |
 | Round tree | 0.49 | 0.11 |
 
-Of 15 ideas of what goes together one can be made here, thatch and rope. The others,
-like a basket of reeds and twigs, are sensible and this island has no such recipe. The
-creature finds that out by trying.
+Of 16 ideas of what goes together, some of them the same, two can be made here: many
+twigs, a stool, and thatch and rope, a roof. The others, like a basket of reeds and twigs,
+are sensible, and this island has no such recipe. The creature finds that out by trying.
 
 ## Still open
 
