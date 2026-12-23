@@ -204,7 +204,8 @@ func run(log *slog.Logger) error {
 	}
 	rt.AfterTick(func(ctx context.Context) error { return script.Pump(ctx, rt) })
 
-	srv := api.NewHTTPServer(cfg.addr, (&api.Server{Runtime: rt, Events: events, Budget: ledger, AdminToken: cfg.adminToken, CreatureKey: cfg.creatureKey, Logger: log}).Handler())
+	server := &api.Server{Runtime: rt, Events: events, Budget: ledger, AdminToken: cfg.adminToken, CreatureKey: cfg.creatureKey, Logger: log}
+	srv := api.NewHTTPServer(cfg.addr, server.Handler())
 	ran, served := make(chan error, 1), make(chan error, 1)
 	go func() { ran <- rt.Run(ctx) }()
 	go func() {
@@ -227,6 +228,8 @@ func run(log *slog.Logger) error {
 	if serr := srv.Shutdown(shutdown); serr != nil && err == nil {
 		err = serr
 	}
+	// A mind that leaves is an event, so the doors close before the log does.
+	server.CloseDoors()
 	// The loop finishes its tick before the deferred release closes the log.
 	// The wait is bounded: a tick's commit runs under runtime.Config's
 	// CommitTimeout, after which Run returns the failure (the file store's

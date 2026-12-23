@@ -254,10 +254,11 @@ func (ActionSystem) Dirty(*State) []int { return nil }
 // the ice of a frozen pool (liquids law 9), and a dig that takes a snowy
 // patch's last support publishes the patch bare. Law 9: pick_up returns a
 // placed object to the pack and removes its entity. Law 10: gather takes
-// from an animal.
+// from an animal. Law 11: a creature may try to eat or drink anything it holds
+// or reaches, wild scenery too, and learns at the end whether it was food.
 func (ActionSystem) Spec() SystemSpec {
 	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation}
-	return SystemSpec{Version: 10, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop", "animals", "minds"}, Reads: append(all, FacetWeather), Writes: all,
+	return SystemSpec{Version: 11, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop", "animals", "minds"}, Reads: append(all, FacetWeather), Writes: all,
 		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "entity_removed", "station_job_changed", "water_transferred", "inspected", "snow_cover_changed"}}
 }
 

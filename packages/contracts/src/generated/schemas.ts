@@ -249,7 +249,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "EatParams": {
         "title": "EatParams",
-        "description": "Eat a carried item or directly from an entity. Exactly one of itemType or targetEntityId.",
+        "description": "Try to eat a carried item, or directly from something in reach: an entity or wild scenery. Exactly one of the three. The world takes any try. What is food is eaten and the action completes. Anything else fails with not_food after the same time, uses nothing up and does no harm.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -265,6 +265,11 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "required": [
               "targetEntityId"
             ]
+          },
+          {
+            "required": [
+              "sceneryId"
+            ]
           }
         ],
         "properties": {
@@ -276,11 +281,15 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "targetEntityId": {
             "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "sceneryId": {
+            "$ref": "common.schema.json#/$defs/SceneryId"
           }
         }
       },
       "DrinkParams": {
         "title": "DrinkParams",
+        "description": "Try to drink a carried item, or water in reach. As for eat, any carried item may be tried: what is no drink fails with not_drink and is not used up.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -801,7 +810,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "depleted",
           "not_pickable",
           "in_use",
-          "job_pending"
+          "job_pending",
+          "not_food",
+          "not_drink"
         ]
       }
     }

@@ -83,7 +83,9 @@
         "depleted",
         "not_pickable",
         "in_use",
-        "job_pending"
+        "job_pending",
+        "not_food",
+        "not_drink"
       ]
     }
   }

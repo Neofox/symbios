@@ -330,16 +330,21 @@ func (v GatherParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, p)
 }
 
-// EatParams: Eat a carried item or directly from an entity. Exactly one of
-// itemType or targetEntityId.
+// EatParams: Try to eat a carried item, or directly from something in reach:
+// an entity or wild scenery. Exactly one of the three. The world takes any
+// try. What is food is eaten and the action completes. Anything else fails
+// with not_food after the same time, uses nothing up and does no harm.
 //
 // Exactly one of itemType must be set.
 //
 // Exactly one of targetEntityId must be set.
+//
+// Exactly one of sceneryId must be set.
 type EatParams struct {
-	Kind           string    `json:"kind"`
-	ItemType       *Slug     `json:"itemType,omitzero"`
-	TargetEntityID *EntityID `json:"targetEntityId,omitzero"`
+	Kind           string     `json:"kind"`
+	ItemType       *Slug      `json:"itemType,omitzero"`
+	TargetEntityID *EntityID  `json:"targetEntityId,omitzero"`
+	SceneryID      *SceneryID `json:"sceneryId,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
@@ -353,6 +358,10 @@ func (v EatParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, p)
 }
 
+// DrinkParams: Try to drink a carried item, or water in reach. As for eat, any
+// carried item may be tried: what is no drink fails with not_drink and is not
+// used up.
+//
 // Exactly one of targetEntityId must be set.
 //
 // Exactly one of itemType must be set.

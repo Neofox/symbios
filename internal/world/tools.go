@@ -96,11 +96,7 @@ func (s *State) validateTiming(a activeAction, cmd c.ActionCommand) error {
 	var base int64
 	switch a.Kind {
 	case c.ActionKindInspect, c.ActionKindEat, c.ActionKindDrink, c.ActionKindRest, c.ActionKindSleep, c.ActionKindWait:
-		// A founder survives the disappearance of a named plant. Only
-		// recovery can consult it without a prior visibility check.
-		if e := p.EatParams; e == nil || e.TargetEntityID == nil || b.edibleProduct(*e.TargetEntityID) != "" {
-			base = b.personalMillis(p)
-		}
+		base = b.personalMillis(p)
 	case c.ActionKindMoveTo:
 		return nil // restoreMove verifies the timeout and route.
 	case c.ActionKindDig:

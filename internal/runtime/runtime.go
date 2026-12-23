@@ -80,6 +80,7 @@ type Runtime struct {
 	beginning    contracts.Epoch // the world's first epoch (Beginning)
 	savedTick    contracts.Tick  // see Progress
 	saved        chan struct{}   // closed and replaced by markSaved
+	senses       senses          // what a mind is told (senses.go)
 
 	// Stream observers (stream.go). published is the projection the last
 	// delta described; it is nil while nobody subscribes.
@@ -148,6 +149,9 @@ func build(cfg Config, data WorldData, systems []world.System, events EventLog, 
 	r := &Runtime{cfg: cfg, manifest: data.Manifest, kernel: kernel, events: events, epoch: NewEpoch(), state: s, bundle: data.Bundle,
 		cognition: contracts.CognitionStateDisabled, saved: make(chan struct{})}
 	r.beginning = r.epoch
+	if r.senses, err = newSenses(data.Manifest); err != nil {
+		return nil, err
+	}
 	return r, nil
 }
 

@@ -80,6 +80,7 @@ func copyCommand(c contracts.ActionCommand) contracts.ActionCommand {
 	if p := a.EatParams; p != nil {
 		p.ItemType = copyPtr(p.ItemType)
 		p.TargetEntityID = copyPtr(p.TargetEntityID)
+		p.SceneryID = copyPtr(p.SceneryID)
 	}
 	a.DrinkParams = copyPtr(a.DrinkParams)
 	if p := a.DrinkParams; p != nil {

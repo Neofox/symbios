@@ -53,6 +53,21 @@ func submitScenario(name string, action contracts.ActionParams, setup func(t *te
 	}}
 }
 
+// tasteScenario tries a log to its end.
+func tasteScenario(kind string, action contracts.ActionParams) reasonScenario {
+	return reasonScenario{kind + "/a_log", func(t *testing.T) contracts.ActionOutcome {
+		s := personalWorld(t)
+		setItems(t, s, "ent_000001", stack("block.log", 1))
+		c := workCommand(s, "cmd_reasontaste", action)
+		s.SubmitAction(c, &StepOutput{})
+		step := scheduledSteps(t, s, productionTestSystems()...)
+		for range 20 {
+			step()
+		}
+		return outcomeOf(t, s, c.CommandID)
+	}}
+}
+
 // The generic checks, today's move and lifecycle cases, and every kind's
 // refusals (TestDigRefusals, TestBuildRefusals, TestClearAndGatherRefusals,
 // TestGatherTakesOneUse, TestCraftRefusals and TestPickUpRefusals).
@@ -122,6 +137,8 @@ var reasonScenarios = map[contracts.ActionReasonCode]reasonScenario{
 		requireOutcome(t, runAction(t, s, workCommand(s, "cmd_reason000", clearAction("scn_000001"))), contracts.ActionStatusCompleted, "")
 		c.ObservedTick, c.ExpiresAtTick = s.Tick, s.Tick+10
 	}),
+	contracts.ActionReasonCodeNotFood:       tasteScenario("eat", eatItem("block.log")),
+	contracts.ActionReasonCodeNotDrink:      tasteScenario("drink", contracts.ActionParams{DrinkParams: &contracts.DrinkParams{ItemType: new(contracts.Slug("block.log"))}}),
 	contracts.ActionReasonCodeNotGatherable: submitScenario("gather/gather_tree", gatherAction("scn_000001"), nil),
 	contracts.ActionReasonCodeDepleted: submitScenario("gather/a third gather of a two-use bush", gatherAction("scn_000002"), func(t *testing.T, s *State, c *contracts.ActionCommand) {
 		for _, id := range []contracts.CommandID{"cmd_reason00a", "cmd_reason00b"} {

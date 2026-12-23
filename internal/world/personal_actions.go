@@ -38,11 +38,18 @@ func (b *Bundle) personalMillis(p c.ActionParams) int64 {
 	case p.InspectParams != nil:
 		return 1000
 	case p.EatParams != nil:
+		// Any known item may be tried. The body answers when the try ends.
 		e := p.EatParams
-		if (e.ItemType == nil) == (e.TargetEntityID == nil) || !b.personalAdmits(c.ActionKindEat, e.TargetEntityID != nil) {
+		chosen := 0
+		for _, set := range []bool{e.ItemType != nil, e.TargetEntityID != nil, e.SceneryID != nil} {
+			if set {
+				chosen++
+			}
+		}
+		if chosen != 1 || !b.personalAdmits(c.ActionKindEat, e.ItemType == nil) {
 			return 0
 		}
-		if e.ItemType != nil && !b.serving(c.ActionKindEat, *e.ItemType) {
+		if e.ItemType != nil && !b.knownItem(*e.ItemType) {
 			return 0
 		}
 		return 2000
@@ -59,7 +66,7 @@ func (b *Bundle) personalMillis(p c.ActionParams) int64 {
 			if (d.ItemType == nil) == (d.Source == nil) {
 				return 0
 			}
-			if d.ItemType != nil && !b.serving(c.ActionKindDrink, *d.ItemType) {
+			if d.ItemType != nil && !b.knownItem(*d.ItemType) {
 				return 0
 			}
 			if d.Source != nil && !b.inVolume(d.Source.Cell) {
@@ -120,6 +127,11 @@ func (b *Bundle) inVolume(pos c.BlockPos) bool {
 	return b.start.Inside(at.X, at.Y, at.Z)
 }
 
+func (b *Bundle) knownItem(item c.Slug) bool {
+	_, ok := b.itemRule(item)
+	return ok
+}
+
 func (b *Bundle) serving(kind c.ActionKind, item c.Slug) bool {
 	rule, ok := b.itemRule(item)
 	if !ok {
@@ -151,6 +163,8 @@ func (s *State) personalEntity(actor *c.Entity, visible c.ObservedEntity, kind c
 	if err != nil || !s.inHarvestReach(actor.Transform.Position, kind, box) {
 		return c.ActionReasonCodeTargetOutOfRange
 	}
+	// The world's own list of meals. It is a hint for scripts: a mind's view
+	// leaves it out, and admission takes any try (tryEntity).
 	if kind == c.ActionKindEat {
 		item := s.bundle.edibleProduct(e.ID)
 		p, ok := s.plant(c.PlantKey(e.ID))
@@ -161,6 +175,47 @@ func (s *State) personalEntity(actor *c.Entity, visible c.ObservedEntity, kind c
 		return why
 	}
 	return ""
+}
+
+// tryEntity admits a bite of anything the creature sees and reaches.
+func (s *State) tryEntity(actor *c.Entity, visible c.ObservedEntity) c.ActionReasonCode {
+	e := s.Entity(visible.EntityID)
+	box, err := s.bundle.entityBox(*e)
+	if p, ok := s.plant(c.PlantKey(e.ID)); ok {
+		box, err = s.plantBox(p, s.bundle.species[p.Species].stages[p.Stage]), nil
+	}
+	if err != nil || !s.inHarvestReach(actor.Transform.Position, c.ActionKindEat, box) {
+		return c.ActionReasonCodeTargetOutOfRange
+	}
+	return ""
+}
+
+// tryScenery is tryEntity for wild scenery, by the rules of gathering it.
+func (s *State) tryScenery(actor *c.Entity, id c.SceneryID) c.ActionReasonCode {
+	from := actor.Transform.Position
+	o, why := s.sceneryOwner(id)
+	if why != "" {
+		return s.sceneryRefusal(from, o, why)
+	}
+	return s.checkHarvestReach(from, c.ActionKindEat, o)
+}
+
+// bite eats one serving straight from a plant. Anything without a ripe
+// serving, a stone as much as a bush without berries, is not food.
+func (s *State) bite(id c.PlantKey, cmd c.ActionCommand, out *StepOutput) c.ActionReasonCode {
+	p, ok := s.plant(id)
+	if !ok {
+		return c.ActionReasonCodeNotFood
+	}
+	sp := s.bundle.species[p.Species]
+	item := s.bundle.mealOf(sp)
+	if item == "" {
+		return c.ActionReasonCodeNotFood
+	}
+	if _, _, why := p.gatherOffer(sp, item, 1); why != "" {
+		return c.ActionReasonCodeNotFood
+	}
+	return s.takeProduct(id, c.ItemStack{ItemType: item, Quantity: 1}, c.BlockChangeCauseEat, cmd, out)
 }
 
 func (s *State) planServing(actor *c.Entity, kind c.ActionKind, item c.Slug) ([]c.ItemStack, []c.InventoryChangedEvent, c.ActionReasonCode) {
@@ -177,7 +232,7 @@ func (a activeAction) admitPersonal(s *State, actor *c.Entity, cmd c.ActionComma
 	// Check possession before the catalog, leaving mixed targets to the
 	// shape checks and immutable selections to personalMillis on restore.
 	var carried *c.Slug
-	if e := p.EatParams; e != nil && e.TargetEntityID == nil {
+	if e := p.EatParams; e != nil && e.TargetEntityID == nil && e.SceneryID == nil {
 		carried = e.ItemType
 	} else if d := p.DrinkParams; d != nil && d.TargetEntityID == nil && d.Source == nil {
 		carried = d.ItemType
@@ -198,15 +253,23 @@ func (a activeAction) admitPersonal(s *State, actor *c.Entity, cmd c.ActionComma
 			if v.EntityID != *id {
 				continue
 			}
-			if p.DrinkParams != nil {
+			switch kind {
+			case c.ActionKindDrink:
 				why = a.checkMarker(s, actor, v)
-			} else {
+			case c.ActionKindEat:
+				why = s.tryEntity(actor, v)
+			default:
 				why = s.personalEntity(actor, v, kind)
 			}
 			break
 		}
+	case p.EatParams != nil && p.EatParams.SceneryID != nil:
+		why = s.tryScenery(actor, *p.EatParams.SceneryID)
 	case carried != nil:
-		_, _, why = s.planServing(actor, kind, *carried)
+		// A drop to drink must fit the ledger of water before it is tried.
+		if s.bundle.serving(kind, *carried) {
+			_, _, why = s.planServing(actor, kind, *carried)
+		}
 	case p.DrinkParams != nil:
 		_, why = s.checkDraw(actor, *p.DrinkParams.Source, kind)
 	}
@@ -292,7 +355,10 @@ func (a activeAction) completePersonal(s *State, actor *c.Entity, cmd c.ActionCo
 		return c.ActionReasonCodeUnknownTarget
 	case p.EatParams != nil:
 		if id := p.EatParams.TargetEntityID; id != nil {
-			return s.takeProduct(c.PlantKey(*id), c.ItemStack{ItemType: s.bundle.edibleProduct(*id), Quantity: 1}, c.BlockChangeCauseEat, cmd, out)
+			return s.bite(c.PlantKey(*id), cmd, out)
+		}
+		if id := p.EatParams.SceneryID; id != nil {
+			return s.bite(c.PlantKey(*id), cmd, out)
 		}
 		item = *p.EatParams.ItemType
 	case p.DrinkParams != nil:
@@ -309,6 +375,12 @@ func (a activeAction) completePersonal(s *State, actor *c.Entity, cmd c.ActionCo
 		item = *d.ItemType
 	default:
 		return ""
+	}
+	if !s.bundle.serving(a.Kind, item) {
+		if a.Kind == c.ActionKindDrink {
+			return c.ActionReasonCodeNotDrink
+		}
+		return c.ActionReasonCodeNotFood
 	}
 	items, changes, why := s.planServing(actor, a.Kind, item)
 	if why != "" {

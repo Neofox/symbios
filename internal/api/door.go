@@ -6,9 +6,9 @@ import (
 	"crypto/subtle"
 	"errors"
 	"net/http"
-	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -32,6 +32,7 @@ import (
 const (
 	doorRequestsPerSecond = 20
 	doorBurst             = 5
+	doorHelloCost         = 5 // a connection writes events, so it costs more than a look
 	maxMindRequest        = 64 << 10
 	doorHelloWait         = 10 * time.Second
 	doorWriteWait         = 5 * time.Second
@@ -40,32 +41,74 @@ const (
 	doorNews              = time.Second // the longest silence about the saved tick
 )
 
-// errMindReplaced ends a connection whose place another one took.
-var errMindReplaced = errors.New("another connection of this mind took its place")
+// The reasons to end a visit from this side. The mind is told each of them.
+var (
+	errMindReplaced = &doorRefusal{Code: contracts.ErrorCodeConflict, Message: "another connection of this mind took its place"}
+	errWorldStops   = &doorRefusal{Code: contracts.ErrorCodeUnavailable, Message: "the world stops"}
+)
 
-// doorway keeps which connection is each creature's mind. Its lock also
-// orders the presence the world is told.
+// doorway keeps which connection is each creature's mind, and how fast each
+// mind may ask, over all its connections. Its lock also orders the presence
+// the world is told.
 type doorway struct {
-	mu    sync.Mutex
-	minds map[contracts.EntityID]*visit
+	mu     sync.Mutex
+	minds  map[contracts.EntityID]*visit
+	shut   bool
+	visits sync.WaitGroup
+
+	paceMu sync.Mutex
+	due    map[contracts.EntityID]time.Time
 }
 
-type visit struct{ leave context.CancelCauseFunc }
+// visit is one connection. end takes the first reason to end it.
+type visit struct{ end chan *doorRefusal }
+
+func newVisit() *visit { return &visit{end: make(chan *doorRefusal, 1)} }
+
+func (v *visit) finish(why *doorRefusal) {
+	select {
+	case v.end <- why:
+	default:
+	}
+}
+
+// turn books cost requests for the creature's mind and returns how long it
+// has to wait for them. An idle mind saves up doorBurst requests.
+func (d *doorway) turn(id contracts.EntityID, cost int) time.Duration {
+	const each = time.Second / doorRequestsPerSecond
+	d.paceMu.Lock()
+	defer d.paceMu.Unlock()
+	if d.due == nil {
+		d.due = map[contracts.EntityID]time.Time{}
+	}
+	now := time.Now()
+	due := d.due[id]
+	if saved := now.Add(-doorBurst * each); due.Before(saved) {
+		due = saved
+	}
+	due = due.Add(time.Duration(cost) * each)
+	d.due[id] = due
+	return due.Sub(now)
+}
 
 // enter makes v the creature's mind, in place of any other.
 func (d *doorway) enter(ctx context.Context, rt *runtime.Runtime, id contracts.EntityID, v *visit) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if d.shut {
+		return errWorldStops
+	}
 	if err := rt.SetMindPresence(ctx, id, contracts.MindPresenceConnected); err != nil {
 		return err
 	}
 	if old := d.minds[id]; old != nil {
-		old.leave(errMindReplaced)
+		old.finish(errMindReplaced)
 	}
 	if d.minds == nil {
 		d.minds = map[contracts.EntityID]*visit{}
 	}
 	d.minds[id] = v
+	d.visits.Add(1)
 	return nil
 }
 
@@ -73,26 +116,41 @@ func (d *doorway) enter(ctx context.Context, rt *runtime.Runtime, id contracts.E
 func (d *doorway) exit(rt *runtime.Runtime, id contracts.EntityID, v *visit) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	defer d.visits.Done()
 	if d.minds[id] != v {
 		return nil
 	}
 	delete(d.minds, id)
-	ctx, cancel := context.WithTimeout(context.Background(), doorWriteWait)
-	defer cancel()
-	return rt.SetMindPresence(ctx, id, contracts.MindPresenceAway)
+	// However long the store takes: a leaving that is not recorded would keep
+	// the body awake. The commit has a time limit of its own.
+	return rt.SetMindPresence(context.Background(), id, contracts.MindPresenceAway)
+}
+
+// CloseDoors sends every mind away and waits until the world has recorded it.
+// Nothing comes in after it. Call it before the event log closes:
+// http.Server.Shutdown does not wait for WebSockets.
+func (s *Server) CloseDoors() {
+	s.doors.mu.Lock()
+	s.doors.shut = true
+	for _, v := range s.doors.minds {
+		v.finish(errWorldStops)
+	}
+	s.doors.mu.Unlock()
+	s.doors.visits.Wait()
 }
 
 // noticed reports whether e is something creature id's own body notices. A
 // mind must learn everything else by looking: a kiln that is done far away, a
 // tree's exact crop, the blocks of a landslide.
 func noticed(e contracts.WorldEvent, id contracts.EntityID) bool {
-	if (e.ActorID == nil || *e.ActorID != id) && !slices.Contains(e.SubjectIDs, id) {
-		return false
-	}
 	switch p := e.Payload; {
-	case p.ActionStatusChangedEvent != nil, p.InspectedEvent != nil, p.WaterTransferredEvent != nil,
-		p.MindPresenceChangedEvent != nil, p.DozeChangedEvent != nil:
-		return true
+	case p.ActionStatusChangedEvent != nil, p.InspectedEvent != nil, p.WaterTransferredEvent != nil:
+		// Its own doing. Another's action may name it as a target.
+		return e.ActorID != nil && *e.ActorID == id
+	case p.MindPresenceChangedEvent != nil:
+		return p.MindPresenceChangedEvent.CreatureID == id
+	case p.DozeChangedEvent != nil:
+		return p.DozeChangedEvent.CreatureID == id
 	case p.InventoryChangedEvent != nil:
 		return p.InventoryChangedEvent.EntityID == id
 	}
@@ -133,24 +191,16 @@ func (s *Server) mind(w http.ResponseWriter, r *http.Request) {
 	}
 	defer func() { _ = conn.CloseNow() }()
 	conn.SetReadLimit(maxMindRequest)
-	ctx, leave := context.WithCancelCause(r.Context())
-	defer leave(nil)
 
 	d := &doorVisit{s: s, conn: conn, id: id}
-	err = d.serve(ctx, &visit{leave: leave})
-	if cause := context.Cause(ctx); cause != nil && !errors.Is(cause, context.Canceled) {
-		err = cause
-	}
+	err = d.serve(r.Context(), newVisit())
 	code, reason := websocket.StatusInternalError, "the door closed"
 	var refused *doorRefusal
 	switch {
 	case websocket.CloseStatus(err) == websocket.StatusNormalClosure, websocket.CloseStatus(err) == websocket.StatusGoingAway:
 		return
-	case errors.Is(err, errMindReplaced):
-		code, reason = websocket.StatusPolicyViolation, errMindReplaced.Error()
 	case errors.As(err, &refused):
 		code, reason = websocket.StatusPolicyViolation, refused.Message
-		_ = d.write(r.Context(), contracts.MindReply{MindRefusal: &contracts.MindRefusal{Error: contracts.APIError(*refused)}})
 	case errors.Is(err, errContractFrame):
 		s.logger().Error("api: mind reply violates contract", "err", err)
 	}
@@ -164,18 +214,38 @@ type doorRefusal contracts.APIError
 func (e *doorRefusal) Error() string { return e.Message }
 
 type doorVisit struct {
-	s    *Server
-	conn *websocket.Conn
-	id   contracts.EntityID
+	s     *Server
+	conn  *websocket.Conn
+	id    contracts.EntityID
+	alive atomic.Int64 // when the last message came in, in Unix nanoseconds
+}
+
+// refuse tells the mind why its connection ends. It must come before the
+// connection's reads are cancelled, because that cuts the socket.
+func (d *doorVisit) refuse(why *doorRefusal) error {
+	_ = d.write(context.Background(), contracts.MindReply{MindRefusal: &contracts.MindRefusal{Error: contracts.APIError(*why)}})
+	return why
 }
 
 func (d *doorVisit) serve(ctx context.Context, v *visit) error {
 	rt := d.s.Runtime
 	hello, err := d.hello(ctx)
-	if err != nil {
+	if err == nil {
+		select {
+		case <-time.After(d.s.doors.turn(d.id, doorHelloCost)):
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	var refused *doorRefusal
+	if errors.As(err, &refused) {
+		return d.refuse(refused)
+	} else if err != nil {
 		return err
 	}
-	if err := d.s.doors.enter(ctx, rt, d.id, v); err != nil {
+	if err := d.s.doors.enter(ctx, rt, d.id, v); errors.As(err, &refused) {
+		return d.refuse(refused)
+	} else if err != nil {
 		return err
 	}
 	defer func() {
@@ -196,10 +266,20 @@ func (d *doorVisit) serve(ctx context.Context, v *visit) error {
 	for _, part := range []func(context.Context) error{d.answer, func(ctx context.Context) error { return d.tell(ctx, hello.After) }, d.ping} {
 		go func() { ended <- part(ctx) }()
 	}
-	err = <-ended
+	left := 3
+	select {
+	case why := <-v.end:
+		err = why
+	case err = <-ended:
+		left--
+	}
+	if errors.As(err, &refused) {
+		err = d.refuse(refused)
+	}
 	stop()
-	<-ended
-	<-ended
+	for range left {
+		<-ended
+	}
 	return err
 }
 
@@ -211,6 +291,7 @@ func (d *doorVisit) hello(ctx context.Context) (*contracts.MindHello, error) {
 	if err != nil {
 		return nil, err
 	}
+	d.alive.Store(time.Now().UnixNano())
 	m, err := contracts.Decode[contracts.MindRequest](data)
 	if err != nil || m.MindHello == nil {
 		return nil, &doorRefusal{Code: contracts.ErrorCodeInvalidContract, Message: "the first message must be a hello"}
@@ -232,21 +313,14 @@ func (d *doorVisit) hello(ctx context.Context) (*contracts.MindHello, error) {
 
 // answer takes the mind's requests one by one, never faster than the limit.
 func (d *doorVisit) answer(ctx context.Context) error {
-	const each = time.Second / doorRequestsPerSecond
-	var due time.Time // when the next request may reach the world
 	for {
 		_, data, err := d.conn.Read(ctx)
 		if err != nil {
 			return err
 		}
-		// An idle mind saves up doorBurst requests.
-		now := time.Now()
-		if saved := now.Add(-doorBurst * each); due.Before(saved) {
-			due = saved
-		}
-		due = due.Add(each)
+		d.alive.Store(time.Now().UnixNano())
 		select {
-		case <-time.After(due.Sub(now)):
+		case <-time.After(d.s.doors.turn(d.id, 1)):
 		case <-ctx.Done():
 			return ctx.Err()
 		}
@@ -267,7 +341,7 @@ func (d *doorVisit) answer(ctx context.Context) error {
 func (d *doorVisit) reply(ctx context.Context, m contracts.MindRequest) (contracts.MindReply, error) {
 	rt := d.s.Runtime
 	if look := m.MindLook; look != nil {
-		seen, err := rt.Observe(d.id)
+		seen, err := rt.See(d.id)
 		if err != nil {
 			return contracts.MindReply{}, err
 		}
@@ -279,8 +353,13 @@ func (d *doorVisit) reply(ctx context.Context, m contracts.MindRequest) (contrac
 		return contracts.MindReply{MindRefusal: &contracts.MindRefusal{ID: &act.ID,
 			Error: contracts.APIError{Code: contracts.ErrorCodeForbidden, Message: "a mind acts for its own creature, in its own name"}}}, nil
 	}
+	cmd, known := rt.Mean(act.Command)
+	if !known {
+		return contracts.MindReply{MindRefusal: &contracts.MindRefusal{ID: &act.ID,
+			Error: contracts.APIError{Code: contracts.ErrorCodeBadRequest, Message: "there is no item of that name"}}}, nil
+	}
 	// Once the world takes the command it finishes, even if the mind is gone.
-	o, err := rt.SubmitAction(context.WithoutCancel(ctx), act.Command)
+	o, err := rt.SubmitAction(context.WithoutCancel(ctx), cmd)
 	if err != nil {
 		return contracts.MindReply{}, err
 	}
@@ -307,7 +386,7 @@ func (d *doorVisit) tell(ctx context.Context, cursor contracts.EventCursor) erro
 			for _, e := range page {
 				cursor = contracts.EventCursor(e.Seq)
 				if noticed(e, d.id) {
-					events = append(events, e)
+					events = append(events, rt.Hear(e))
 				}
 			}
 		}
@@ -341,7 +420,8 @@ func (d *doorVisit) tell(ctx context.Context, cursor contracts.EventCursor) erro
 	}
 }
 
-// ping finds a mind that vanished without a word.
+// ping finds a mind that vanished without a word. A mind whose requests still
+// come in is alive, though its pong may wait behind them.
 func (d *doorVisit) ping(ctx context.Context) error {
 	t := time.NewTicker(doorPing)
 	defer t.Stop()
@@ -351,7 +431,7 @@ func (d *doorVisit) ping(ctx context.Context) error {
 			wait, cancel := context.WithTimeout(ctx, doorPing)
 			err := d.conn.Ping(wait)
 			cancel()
-			if err != nil {
+			if err != nil && time.Since(time.Unix(0, d.alive.Load())) > doorPing {
 				return err
 			}
 		case <-ctx.Done():

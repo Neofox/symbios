@@ -279,7 +279,6 @@ func TestW6Personal(t *testing.T) {
 	t.Run("ineligible", func(t *testing.T) {
 		s := personalWorld(t)
 		for i, p := range []c.ActionParams{
-			{EatParams: &c.EatParams{TargetEntityID: sit}},
 			{DrinkParams: &c.DrinkParams{TargetEntityID: sit}},
 			{SleepParams: &c.SleepParams{TargetEntityID: new(c.EntityID("ent_000002"))}},
 			eat("block.stone"), drink("food.apple"),
@@ -352,8 +351,16 @@ func TestW6Personal(t *testing.T) {
 		if m, n, _, err := s.LabHarvestBalance(); m != 14 || n != 7 || err != nil {
 			t.Fatal(m, n, err)
 		}
-		if o := s.SubmitAction(workCommand(s, "cmd_noeight1", p), &StepOutput{}); o.Status != "rejected" {
-			t.Fatal(o)
+		// The eighth try finds an empty bush. It takes as long, and is not food.
+		eighth := workCommand(s, "cmd_noeight1", p)
+		requireOutcome(t, s.SubmitAction(eighth, &StepOutput{}), "accepted", "")
+		step := jobClockStep(t, s)
+		for range 20 {
+			step()
+		}
+		requireOutcome(t, outcomeOf(t, s, eighth.CommandID), "failed", "not_food")
+		if m, n, _, err := s.LabHarvestBalance(); m != 14 || n != 7 || err != nil {
+			t.Fatal("a try that took something", m, n, err)
 		}
 		requireRestores(t, s, "eaten")
 	})

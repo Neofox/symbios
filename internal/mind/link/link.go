@@ -16,7 +16,9 @@ import (
 	"symbios/generated/go/contracts"
 )
 
-// ErrRefused is wrapped by every refusal of the door, with its message.
+// ErrRefused is wrapped by every refusal that asking again would not change,
+// with its message. Among them is that another connection took this one's
+// place. A world that stops, or is not up yet, is an ordinary error.
 var ErrRefused = errors.New("link: refused by the world")
 
 const (
@@ -25,7 +27,6 @@ const (
 	maxReply  = 8 << 20
 	dialWait  = 10 * time.Second
 	writeWait = 5 * time.Second
-	heardRoom = 64
 )
 
 // Options say which creature the mind belongs to, and where it left off.
@@ -48,9 +49,11 @@ type Link struct {
 	mu      sync.Mutex
 	next    int64
 	waiting map[int64]chan contracts.MindReply
-	err     error         // why the link ended
-	ended   chan struct{} // closed once err is set
-	closing chan struct{} // closed by Close
+	news    []contracts.MindHeard // heard and not yet taken
+	wake    chan struct{}         // there is news
+	err     error                 // why the link ended
+	ended   chan struct{}         // closed once err is set
+	closing chan struct{}         // closed by Close
 	leave   sync.Once
 }
 
@@ -63,13 +66,13 @@ func Dial(ctx context.Context, o Options) (*Link, contracts.MindWelcome, error) 
 	conn, resp, err := websocket.Dial(ctx, fmt.Sprintf("%s/v1/worlds/%s/creatures/%s/mind", o.URL, o.WorldID, o.CreatureID),
 		&websocket.DialOptions{HTTPHeader: http.Header{"Authorization": {"Bearer " + o.Key}}})
 	if err != nil {
-		if resp != nil && resp.StatusCode != http.StatusSwitchingProtocols {
+		if resp != nil && resp.StatusCode >= 400 && resp.StatusCode < 500 {
 			return nil, none, fmt.Errorf("%w: status %d", ErrRefused, resp.StatusCode)
 		}
 		return nil, none, fmt.Errorf("link: connect: %w", err)
 	}
 	conn.SetReadLimit(maxReply)
-	l := &Link{conn: conn, heard: make(chan contracts.MindHeard, heardRoom), waiting: map[int64]chan contracts.MindReply{}, ended: make(chan struct{}), closing: make(chan struct{})}
+	l := &Link{conn: conn, heard: make(chan contracts.MindHeard), wake: make(chan struct{}, 1), waiting: map[int64]chan contracts.MindReply{}, ended: make(chan struct{}), closing: make(chan struct{})}
 	hello := contracts.MindRequest{MindHello: &contracts.MindHello{ProtocolVersion: contracts.CurrentProtocolVersion, Beginning: o.Beginning, After: o.After}}
 	if err := l.write(ctx, hello); err != nil {
 		_ = conn.CloseNow()
@@ -87,16 +90,20 @@ func Dial(ctx context.Context, o Options) (*Link, contracts.MindWelcome, error) 
 		return nil, none, err
 	}
 	go l.listen()
+	go l.deliver()
 	return l, *first.MindWelcome, nil
 }
 
 func refusal(r *contracts.MindRefusal) error {
+	if r.Error.Code == contracts.ErrorCodeUnavailable {
+		return fmt.Errorf("link: %s", r.Error.Message)
+	}
 	return fmt.Errorf("%w: %s: %s", ErrRefused, r.Error.Code, r.Error.Message)
 }
 
 // Heard delivers what happened to the creature, in order. It closes when the
-// link ends. The reader must keep up: a full queue holds the link's replies,
-// and the world drops a link that stays silent.
+// link has ended and all is told. A mind deep in thought may leave it unread:
+// the news waits, and holds up nothing else. Always Close the link.
 func (l *Link) Heard() <-chan contracts.MindHeard { return l.heard }
 
 // Ended closes when the link ends; Err then says why.
@@ -189,11 +196,7 @@ func (l *Link) listen() {
 		var id int64
 		switch {
 		case m.MindHeard != nil:
-			select {
-			case l.heard <- *m.MindHeard:
-			case <-l.closing:
-				err = errors.New("the mind left")
-			}
+			l.keep(*m.MindHeard)
 			continue
 		case m.MindSeen != nil:
 			id = int64(m.MindSeen.ID)
@@ -218,7 +221,56 @@ func (l *Link) listen() {
 	l.err = fmt.Errorf("link: ended: %w", err)
 	l.mu.Unlock()
 	close(l.ended)
-	close(l.heard)
+}
+
+// keep queues news. A message without events only moves the marks of the one
+// before it, so a long silence costs no memory.
+func (l *Link) keep(h contracts.MindHeard) {
+	l.mu.Lock()
+	if n := len(l.news); n > 0 && len(h.Events) == 0 {
+		last := &l.news[n-1]
+		last.Cursor, last.Tick, last.SavedTick = h.Cursor, h.Tick, h.SavedTick
+	} else {
+		l.news = append(l.news, h)
+	}
+	l.mu.Unlock()
+	select {
+	case l.wake <- struct{}{}:
+	default:
+	}
+}
+
+// deliver hands the news to whoever reads Heard, until Close, or until the
+// link has ended and nothing is left.
+func (l *Link) deliver() {
+	defer close(l.heard)
+	for {
+		l.mu.Lock()
+		var h contracts.MindHeard
+		n := len(l.news)
+		if n > 0 {
+			h, l.news = l.news[0], l.news[1:]
+		}
+		over := l.err != nil
+		l.mu.Unlock()
+		switch {
+		case n > 0:
+			select {
+			case l.heard <- h:
+			case <-l.closing:
+				return
+			}
+		case over:
+			return
+		default:
+			select {
+			case <-l.wake:
+			case <-l.ended:
+			case <-l.closing:
+				return
+			}
+		}
+	}
 }
 
 func (l *Link) read(ctx context.Context) (contracts.MindReply, error) {

@@ -3,6 +3,7 @@ package api_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -32,18 +33,21 @@ type island struct {
 	wires *wires
 	rt    *runtime.Runtime
 	srv   *httptest.Server
+	api   *api.Server
 }
 
 // disk is a process's hold on the log. Once cut, nothing more is saved.
 type disk struct {
 	runtime.EventLog
-	cut atomic.Bool
+	cut   atomic.Bool
+	stall atomic.Int64 // nanoseconds the next commit takes
 }
 
 func (d *disk) Commit(ctx context.Context, c runtime.Commit) error {
 	if d.cut.Load() {
 		return errors.New("the process is dead")
 	}
+	time.Sleep(time.Duration(d.stall.Swap(0)))
 	return d.EventLog.Commit(ctx, c)
 }
 
@@ -108,7 +112,8 @@ func (w *island) start() {
 	if err := w.rt.Start(w.t.Context()); err != nil {
 		w.t.Fatal(err)
 	}
-	w.srv = httptest.NewUnstartedServer((&api.Server{Runtime: w.rt, Events: w.disk, CreatureKey: creatureKey, Logger: slog.New(slog.DiscardHandler)}).Handler())
+	w.api = &api.Server{Runtime: w.rt, Events: w.disk, CreatureKey: creatureKey, Logger: slog.New(slog.DiscardHandler)}
+	w.srv = httptest.NewUnstartedServer(w.api.Handler())
 	w.wires = &wires{Listener: w.srv.Listener}
 	w.srv.Listener = w.wires
 	w.srv.Start()
@@ -337,6 +342,10 @@ func TestANewConnectionTakesThePlaceOfTheOld(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("two minds in one body")
 	}
+	// It is told why, so that it does not come back and take the place again.
+	if err := first.Err(); !errors.Is(err, link.ErrRefused) || !strings.Contains(err.Error(), "took its place") {
+		t.Fatalf("the first mind learned only %v", err)
+	}
 	if _, err := second.Look(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -502,4 +511,181 @@ func TestNonsenseClosesTheDoor(t *testing.T) {
 		}
 	}
 	w.ticks(1)
+}
+
+// A mind finds out what is food by trying, through the door as in life.
+func TestAMindLearnsFoodByTasting(t *testing.T) {
+	w := newIsland(t)
+	l, _ := w.dial(w.options())
+	try := func(id contracts.CommandID, item contracts.Slug) contracts.ActionStatusChangedEvent {
+		t.Helper()
+		seen, err := l.Look(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := walkFrom(seen, id, 0)
+		cmd.Action = contracts.ActionParams{EatParams: &contracts.EatParams{ItemType: &item}}
+		if o, err := l.Act(t.Context(), cmd); err != nil || o.Status != contracts.ActionStatusAccepted {
+			t.Fatalf("%s: %+v, %v", item, o, err)
+		}
+		w.ticks(21)
+		events, _ := listen(t, l, func(e []contracts.WorldEvent, _ contracts.MindHeard) bool {
+			a := e[max(0, len(e)-1):]
+			return len(a) == 1 && a[0].Payload.ActionStatusChangedEvent != nil && a[0].Payload.ActionStatusChangedEvent.CommandID == id &&
+				a[0].Payload.ActionStatusChangedEvent.Status != contracts.ActionStatusAccepted && a[0].Payload.ActionStatusChangedEvent.Status != contracts.ActionStatusRunning
+		})
+		return *events[len(events)-1].Payload.ActionStatusChangedEvent
+	}
+	pack := func() map[contracts.Slug]int64 {
+		t.Helper()
+		seen, err := l.Look(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[contracts.Slug]int64{}
+		for _, i := range seen.Observation.Self.Inventory.Items {
+			out[i.ItemType] += i.Quantity
+		}
+		return out
+	}
+	if p := pack(); p["material.berry"] != 3 || p["seed.carrot"] != 2 || len(p) != 2 {
+		t.Fatalf("it opens with %v", p)
+	}
+	if a := try("cmd_tasteberry01", "material.berry"); a.Status != contracts.ActionStatusCompleted {
+		t.Fatalf("a berry: %+v", a)
+	}
+	if a := try("cmd_tasteseed001", "seed.carrot"); a.Status != contracts.ActionStatusFailed || a.ReasonCode == nil || *a.ReasonCode != contracts.ActionReasonCodeNotFood {
+		t.Fatalf("a seed: %+v", a)
+	}
+	if p := pack(); p["material.berry"] != 2 || p["seed.carrot"] != 2 {
+		t.Fatalf("after tasting both it holds %v", p)
+	}
+	seen, err := l.Look(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := walkFrom(seen, "cmd_tasteguess01", 0)
+	cmd.Action = contracts.ActionParams{EatParams: &contracts.EatParams{ItemType: new(contracts.Slug("food.berry"))}}
+	if _, err := l.Act(t.Context(), cmd); !errors.Is(err, link.ErrRefused) {
+		t.Fatalf("a name it was never told: %v", err)
+	}
+}
+
+// A mind deep in thought leaves its news unread. Its looks still work, and
+// nothing it missed is lost.
+func TestAMindMayLeaveItsNewsUnread(t *testing.T) {
+	t.Parallel()
+	w := newIsland(t)
+	l, _ := w.dial(w.options())
+	seen, err := l.Look(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	const asked = 90 // each refusal is an event, and a message of its own
+	for i := range asked {
+		cmd := walkFrom(seen, contracts.CommandID(fmt.Sprintf("cmd_unread%04d", i)), 0)
+		cmd.Action = contracts.ActionParams{EatParams: &contracts.EatParams{ItemType: new(contracts.Slug("block.stone"))}}
+		if o, err := l.Act(ctx, cmd); err != nil || o.Status != contracts.ActionStatusRejected {
+			t.Fatalf("%d: %+v, %v", i, o, err)
+		}
+	}
+	if _, err := l.Look(ctx); err != nil {
+		t.Fatalf("its own news blocks its eyes: %v", err)
+	}
+	events, _ := listen(t, l, func(e []contracts.WorldEvent, _ contracts.MindHeard) bool { return len(e) >= asked+1 })
+	for i := 1; i < len(events); i++ {
+		if events[i].Seq <= events[i-1].Seq {
+			t.Fatalf("event %d after %d", events[i].Seq, events[i-1].Seq)
+		}
+	}
+}
+
+// A store that stalls while the mind leaves must not leave the body awake.
+func TestALeavingIsRecordedHoweverSlowTheStore(t *testing.T) {
+	t.Parallel()
+	w := newIsland(t)
+	l, _ := w.dial(w.options())
+	w.ticks(9)
+	w.disk.stall.Store(int64(5500 * time.Millisecond))
+	ticked := make(chan error, 1)
+	go func() { ticked <- w.rt.Tick(context.Background()) }() // tick 10 saves, slowly
+	eventually(t, "the store stalls", func() bool { return w.disk.stall.Load() == 0 })
+	l.Close()
+	if err := <-ticked; err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the leaving is recorded", func() bool { return len(w.presences()) == 2 })
+	w.ticks(55)
+	if w.body().Creature.DozingSince == nil {
+		t.Fatal("the body waits for a mind that left")
+	}
+}
+
+// Coming and going does not buy a mind more requests.
+func TestReconnectingBuysNoMoreLooks(t *testing.T) {
+	t.Parallel()
+	w := newIsland(t)
+	looks := 0
+	for end := time.Now().Add(2 * time.Second); time.Now().Before(end); {
+		l, _, err := link.Dial(t.Context(), w.options())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for range 5 {
+			if _, err := l.Look(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			looks++
+		}
+		l.Close()
+	}
+	if looks > 35 {
+		t.Fatalf("%d looks in two seconds", looks)
+	}
+}
+
+// A mind that asks for a great deal at once waits for it. It is not taken for
+// dead because its pong waits behind its own requests.
+func TestAFloodOfRequestsIsAnswered(t *testing.T) {
+	t.Parallel()
+	w := newIsland(t)
+	l, _ := w.dial(w.options())
+	const flood = 120
+	errs := make(chan error, flood)
+	for range flood {
+		go func() {
+			_, err := l.Look(t.Context())
+			errs <- err
+		}()
+	}
+	for i := range flood {
+		if err := <-errs; err != nil {
+			t.Fatalf("answered %d of %d: %v", i, flood, err)
+		}
+	}
+	if got := w.presences(); len(got) != 1 {
+		t.Fatalf("the world saw %v", got)
+	}
+}
+
+// Before the log closes, every mind is sent away and its leaving recorded.
+func TestAWorldThatStopsSendsItsMindAway(t *testing.T) {
+	w := newIsland(t)
+	l, _ := w.dial(w.options())
+	w.api.CloseDoors()
+	if got := w.presences(); len(got) != 2 || got[1] != contracts.MindPresenceAway {
+		t.Fatalf("when the doors had closed the log held %v", got)
+	}
+	<-l.Ended()
+	if err := l.Err(); errors.Is(err, link.ErrRefused) || !strings.Contains(err.Error(), "the world stops") {
+		t.Fatalf("the mind should come back later, it was told %v", err)
+	}
+	if _, _, err := link.Dial(t.Context(), w.options()); err == nil || errors.Is(err, link.ErrRefused) {
+		t.Fatalf("a mind came in after the doors closed: %v", err)
+	}
+	if len(w.presences()) != 2 {
+		t.Fatal("an event after the doors closed")
+	}
 }

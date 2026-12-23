@@ -69,15 +69,26 @@ export interface GatherParams {
   maxQuantity?: number;
 }
 
-/** Eat a carried item or directly from an entity. Exactly one of itemType or targetEntityId. */
+/**
+ * Try to eat a carried item, or directly from something in reach: an entity or wild scenery.
+ * Exactly one of the three. The world takes any try. What is food is eaten and the action
+ * completes. Anything else fails with not_food after the same time, uses nothing up and does
+ * no harm.
+ */
 // Exactly one of itemType must be set (enforced by schema validation).
 // Exactly one of targetEntityId must be set (enforced by schema validation).
+// Exactly one of sceneryId must be set (enforced by schema validation).
 export interface EatParams {
   kind: "eat";
   itemType?: Slug;
   targetEntityId?: EntityId;
+  sceneryId?: SceneryId;
 }
 
+/**
+ * Try to drink a carried item, or water in reach. As for eat, any carried item may be tried:
+ * what is no drink fails with not_drink and is not used up.
+ */
 // Exactly one of targetEntityId must be set (enforced by schema validation).
 // Exactly one of itemType must be set (enforced by schema validation).
 // Exactly one of source must be set (enforced by schema validation).
@@ -256,8 +267,8 @@ export const ActionStatusValues = ["requested", "accepted", "running", "complete
 export type ActionPhase = "approach" | "perform" | "finish";
 export const ActionPhaseValues = ["approach", "perform", "finish"] as const satisfies readonly ActionPhase[];
 
-export type ActionReasonCode = "invalid_params" | "unknown_creature" | "unknown_target" | "target_out_of_range" | "precondition_failed" | "not_permitted" | "expired" | "stale_observation" | "busy" | "insufficient_resources" | "inventory_full" | "placement_blocked" | "out_of_bounds" | "path_not_found" | "interrupted" | "superseded" | "cancelled_by_issuer" | "timeout" | "world_paused" | "internal_error" | "not_diggable" | "would_unsupport" | "not_placeable" | "cell_not_empty" | "no_support" | "not_clearable" | "already_cleared" | "not_gatherable" | "depleted" | "not_pickable" | "in_use" | "job_pending";
-export const ActionReasonCodeValues = ["invalid_params", "unknown_creature", "unknown_target", "target_out_of_range", "precondition_failed", "not_permitted", "expired", "stale_observation", "busy", "insufficient_resources", "inventory_full", "placement_blocked", "out_of_bounds", "path_not_found", "interrupted", "superseded", "cancelled_by_issuer", "timeout", "world_paused", "internal_error", "not_diggable", "would_unsupport", "not_placeable", "cell_not_empty", "no_support", "not_clearable", "already_cleared", "not_gatherable", "depleted", "not_pickable", "in_use", "job_pending"] as const satisfies readonly ActionReasonCode[];
+export type ActionReasonCode = "invalid_params" | "unknown_creature" | "unknown_target" | "target_out_of_range" | "precondition_failed" | "not_permitted" | "expired" | "stale_observation" | "busy" | "insufficient_resources" | "inventory_full" | "placement_blocked" | "out_of_bounds" | "path_not_found" | "interrupted" | "superseded" | "cancelled_by_issuer" | "timeout" | "world_paused" | "internal_error" | "not_diggable" | "would_unsupport" | "not_placeable" | "cell_not_empty" | "no_support" | "not_clearable" | "already_cleared" | "not_gatherable" | "depleted" | "not_pickable" | "in_use" | "job_pending" | "not_food" | "not_drink";
+export const ActionReasonCodeValues = ["invalid_params", "unknown_creature", "unknown_target", "target_out_of_range", "precondition_failed", "not_permitted", "expired", "stale_observation", "busy", "insufficient_resources", "inventory_full", "placement_blocked", "out_of_bounds", "path_not_found", "interrupted", "superseded", "cancelled_by_issuer", "timeout", "world_paused", "internal_error", "not_diggable", "would_unsupport", "not_placeable", "cell_not_empty", "no_support", "not_clearable", "already_cleared", "not_gatherable", "depleted", "not_pickable", "in_use", "job_pending", "not_food", "not_drink"] as const satisfies readonly ActionReasonCode[];
 
 // ---- animal.schema.json ----
 

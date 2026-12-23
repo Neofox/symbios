@@ -35,7 +35,7 @@ Genesis Island (`worlds/island`) has 512 × 80 × 512 half-metre blocks and 46 m
 
 ## Storage
 
-**Use a fresh store** after a change to the bundle, schedule, protocol or checkpoint format. Keep old saves with their matching runtime and bundle. The current build uses [checkpoint 21](adr/0028-a-mind-outside-the-world.md#versions), block format 3 and protocol 9.6.0, with weather law 2, rain law 3, soil law 6, liquids law 10, vegetation law 5, animals law 1, minds law 1, actions law 10 and navigation rules v3. The checkpoint and the protocol changed with [dozing](adr/0028-a-mind-outside-the-world.md#versions). See the [compatibility policy](../contracts/README.md#compatibility-policy).
+**Use a fresh store** after a change to the bundle, schedule, protocol or checkpoint format. Keep old saves with their matching runtime and bundle. The current build uses [checkpoint 21](adr/0028-a-mind-outside-the-world.md#versions), block format 3 and protocol 9.6.0, with weather law 2, rain law 3, soil law 6, liquids law 10, vegetation law 5, animals law 1, minds law 1, actions law 11 and navigation rules v3. The checkpoint, the protocol and the actions law changed with [dozing and tasting](adr/0028-a-mind-outside-the-world.md#versions). See the [compatibility policy](../contracts/README.md#compatibility-policy).
 
 To use local PostgreSQL, copy `.env.example` to a new `.env` if needed, configure the local password and start the database with `docker compose -f infra/compose.yaml --env-file .env up -d`. Set `SYMBIOS_DATABASE_URL` in the runtime shell to a fresh database before launching Go. Each running world uses one dedicated PostgreSQL writer connection in addition to the read pool. Keep credentials out of Git.
 

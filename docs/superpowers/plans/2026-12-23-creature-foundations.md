@@ -35,7 +35,7 @@ laws changed, and a push.
   limit on requests, the world's beginning and the saved mark on each look. A small
   Go client, and a trial mind of a few lines that walks about.
   *Proof 2, and the world's half of 3.*
-- [ ] **S3 Tasting.** The body answers a try to eat or drink. The view stops
+- [x] **S3 Tasting.** The body answers a try to eat or drink. The view stops
   marking what is edible. Wild plants can be tried. Actions law 11.
   *The world's half of proof 6.*
 - [ ] **S4 The mind's core.** `cmd/mind` and `internal/mind`: a pure core that
@@ -57,6 +57,13 @@ laws changed, and a push.
 - [ ] **S10 The trial.** One island day on the real models, $3 at most. Waits for
   Jérôme's key and prices.
 
+## S3 as built
+
+A try needs no new event. Food completes the action, and anything else fails with
+`not_food` or `not_drink`. So the recorded trips, which only ever ate what was
+food, keep every event. The mind's view is made at the door (`Runtime.See`) and
+not in the kernel, so the lab's own recordings do not change either.
+
 ## S2 as built
 
 One WebSocket is the whole door: while it is open the mind is connected, so
@@ -68,6 +75,14 @@ it:
   would not notice them from afar. The door passes on six kinds of event.
 - **A second connection takes the place of the first.** After a lost network the
   first one is most likely a dead half, and the body should not doze for it.
+
+The second reviewer ran 609 random lives with 5,925 restarts: the world came back
+the same each time, and `savedTick` never promised too much. The door had five
+bugs, all fixed: a mind that left its news unread blocked its own looks; a mind
+whose place was taken was not told, so two minds took turns for ever; a store
+that stalled for five seconds could keep a left body awake; the limit on requests
+began anew with each connection; and a mind that asked for a great deal at once
+was taken for dead. Also, the doors now close before the event log does.
 
 ## S1 in detail
 
@@ -95,4 +110,5 @@ it:
 | Step | State | Evidence |
 | - | - | - |
 | S1 | done | 722 kernel, 103 runtime, 220 World Lab, 597 contract, 63 mind and 912 web tests. The home trip's 540 events and the workshop trip's 14,759 are byte for byte those of `main`, and both verify with exit 0. Live: dozing at 5.0 s, still dozing after `kill -9`. [Picture](../evidence/2026-12-23-creature/s1-dozing.png) |
-| S2 | done | 27 interface tests, the door's also with the race detector. Live: the trial mind woke the creature and strolled; `kill -9` of the mind and then of the world each left the other in order |
+| S2 | done | 27 interface tests, the door's also with the race detector. Live: the trial mind woke the creature and strolled; `kill -9` of the mind and then of the world each left the other in order. A second reviewer then found five bugs in the door and two weak spots; each is fixed and has a test |
+| S3 | done | 725 kernel, 105 runtime, 220 World Lab and 34 interface tests. Both trips keep every event |

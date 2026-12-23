@@ -27,6 +27,11 @@ creature, and a mind that is a program of its own.
   mind left and its action ended.
 - **A look says how far the world is saved.** The mind keeps a look as a memory
   only once the world is saved that far.
+- **A mind is not told what is food.** Any carried item, anything in reach and any
+  wild plant may be tried. Food is eaten and the action completes. Anything else
+  fails with `not_food` or `not_drink` after the same time, with nothing used up.
+  The mind's view leaves out the world's three hints: the `eat` and `drink`
+  offers, those affordances, and the names that begin with `food.`
 - **The mind owns what it is:** memories, rules, skills, character, the record of
   its life and the ledger of its spending, in a database of its own. It cannot
   read the world's.
@@ -49,6 +54,7 @@ Each of those pages keeps its text until the step that changes the code.
 | Step | Protocol | Checkpoint | Laws |
 | - | - | - | - |
 | 1, dozing | 9.6.0 | 21, with the section `minds` | minds 1 |
+| 3, tasting | the same, not yet released | the same | actions 11 |
 
 ## Consequences
 

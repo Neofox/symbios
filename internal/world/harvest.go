@@ -158,8 +158,12 @@ func (b *Bundle) edibleProduct(id c.EntityID) c.Slug {
 	if founder == nil {
 		return ""
 	}
+	return b.mealOf(b.species[founder.Species])
+}
+
+func (b *Bundle) mealOf(sp *speciesProfile) c.Slug {
 	var item c.Slug
-	for _, y := range b.species[founder.Species].Yields {
+	for _, y := range sp.Yields {
 		if y.Mode == c.PlantYieldModeGather && b.serving(c.ActionKindEat, y.ItemType) {
 			if item != "" || b.toolMillis(c.ActionKindGather, y.ItemType, nil, y.DurationMs) == 0 {
 				return ""
