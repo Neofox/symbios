@@ -134,8 +134,14 @@ func TestItMovesWithoutLosingItself(t *testing.T) {
 	if err := journal.Relive(dir, func(in mind.Input) error { _, err := twin.Take(in); return err }); err != nil {
 		t.Fatal(err)
 	}
-	a, _ := json.Marshal(m, json.Deterministic(true))
-	b, _ := json.Marshal(twin, json.Deterministic(true))
+	a, err := m.Save()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := twin.Save()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if string(a) != string(b) {
 		t.Error("lived again from the record, it is another")
 	}

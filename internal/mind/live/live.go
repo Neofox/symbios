@@ -71,7 +71,7 @@ func (l *Life) Run(ctx context.Context) error {
 		began := time.Now()
 		err := l.visit(ctx)
 		if ctx.Err() != nil {
-			return nil
+			return l.leave()
 		}
 		var broken *brokenLife
 		if l.Move && errors.Is(err, link.ErrOtherWorld) {
@@ -91,11 +91,21 @@ func (l *Life) Run(ctx context.Context) error {
 		l.Log.Info("mind: away from its body", "err", err, "retryIn", wait.String())
 		select {
 		case <-ctx.Done():
-			return nil
+			return l.leave()
 		case <-time.After(wait):
 		}
 		wait = min(2*wait, 15*first)
 	}
+}
+
+// leave writes the whole mind down when it is told to stop. Otherwise the next
+// program relives what came since the last save, and one with other rules would
+// live that in another way: it would come back with thoughts it never had.
+func (l *Life) leave() error {
+	if err := l.Journal.Save(l.Mind); err != nil {
+		return &brokenLife{err}
+	}
+	return nil
 }
 
 // brokenLife is a fault of the mind or its journal. Going on could do an

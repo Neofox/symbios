@@ -3,10 +3,13 @@ package live
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"math/rand/v2"
 	"net"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -446,6 +449,13 @@ func TestLeavingAndComingBack(t *testing.T) {
 		}
 		inputs, character = m.Inputs, m.Character
 		_ = j.Close()
+		// It wrote itself down whole, so nothing is left to relive.
+		if _, err := os.Stat(filepath.Join(dir, fmt.Sprintf("mind-%d.json", inputs))); err != nil {
+			t.Fatalf("after %d inputs: %v", inputs, err)
+		}
+		if rest, err := os.Stat(filepath.Join(dir, fmt.Sprintf("life-%d.jsonl", inputs))); err != nil || rest.Size() != 0 {
+			t.Fatalf("there is something left to relive: %v, %v", rest, err)
+		}
 	}
 	if _, _, err := Begin(dir, mind.Birth{WorldID: "wld_island", CreatureID: "ent_000002"}); err == nil {
 		t.Fatal("one creature woke in another's life")

@@ -105,3 +105,11 @@ a restart does: 3,551 events of three hours, each compared with the logged one, 
 the same. The blocks, the things and its pack were identical too. That works as long as
 new laws only add something, and it takes no code: a store with the old log and the new
 opening as its only checkpoint.
+
+**Its mind did not come through so well at first.** A mind is saved whole every 5,000
+inputs, and relives the rest after a restart. The new rules lived that rest in another
+way: its last thoughts were a quarter of an hour old, and its next questions had numbers
+that were taken. It was stopped at once, and the old rules relived the same inputs, to
+the last thought. Now a mind writes itself down whole when it is stopped
+(`TestLeavingAndComingBack`). Earlier updates of the living creature had the same fault,
+and nobody noticed.

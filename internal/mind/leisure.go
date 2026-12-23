@@ -175,7 +175,7 @@ func feels(o contracts.Observation) string {
 	if w == nil {
 		return ""
 	}
-	return strings.Join(strings.Fields(fmt.Sprintf("%s %s, %.0f °C", heat(w.FeltCelsius), shelter(*w), w.FeltCelsius)), " ")
+	return strings.TrimSpace(heat(w.FeltCelsius)+" "+shelter(*w)) + fmt.Sprintf(", %.0f °C", w.FeltCelsius)
 }
 
 // burning is the nearest fire in sight.

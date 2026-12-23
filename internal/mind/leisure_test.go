@@ -121,7 +121,7 @@ func TestItLightsAFire(t *testing.T) {
 	}
 	s.l.run(t, 9000)
 	t.Logf("%s; %s", felt, news)
-	if felt == "" || !strings.Contains(news, "light a fire: the fire burns") || !strings.Contains(news, "You are by the fire") {
+	if strings.Contains(felt, " ,") || felt == "" || !strings.Contains(news, "light a fire: the fire burns") || !strings.Contains(news, "You are by the fire") {
 		t.Errorf("it felt %q and heard %q", felt, news)
 	}
 	news = ""
