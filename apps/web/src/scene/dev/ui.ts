@@ -25,10 +25,21 @@ const PICTURES = {
   mind: ".#######./#########/#.##.##.#/#########/.#######./..##...../..#....../........./.........",
   tools: "..##...../#########/..##...../.....##../#########/.....##../..##...../#########/..##.....",
   close: "........./.#.....#./..#...#../...#.#.../....#..../...#.#.../..#...#../.#.....#./.........",
+  letter: "........./#########/##.....##/#.#...#.#/#..#.#..#/#...#...#/#.......#/#########/.........",
+  sound: "...#...../..##..#../.###...#./####.#.#./####.#.#./####.#.#./.###...#./..##..#../...#.....",
+  silence: "...#...../..##...../.###...../####.#.#./####..#../####.#.#./.###...../..##...../...#.....",
   grow: "........./........./....#..../...###.../..##.##../.##...##./##.....##/........./.........",
 } as const;
 
 export type Picture = keyof typeof PICTURES;
+
+/** An element that holds only text, whoever wrote it. */
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = ""): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  if (text) e.textContent = text;
+  return e;
+}
 
 /** A picture in the colour of the text around it. Whoever uses it says in words what it means. */
 export function picture(name: Picture): string {

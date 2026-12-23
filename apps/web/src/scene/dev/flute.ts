@@ -1,0 +1,215 @@
+import { type Playing, type Sound, soundsOf } from "../tune.ts";
+
+/**
+ * The voice of the creature's flute, made from oscillators and a little breath, without a recording.
+ * It keeps time with the world: each frame says how far the tune is, and the tones of the next moment
+ * are laid out from there. So whoever comes late, or turns the sound on, hears it from the right place.
+ *
+ * A browser lets a page sound only once somebody clicked or pressed a key: `wake` is for that moment.
+ */
+
+/** Seconds of the tune that are laid out ahead of the ear. */
+const AHEAD = 0.25;
+/** The world's clock and the ear's may drift this far apart, in seconds, before the tune is set right. */
+const SLACK = 0.06;
+/** A tone with less than this left is not worth beginning, in seconds. */
+const SHORTEST = 0.08;
+/** After this long without a tune the audio device is given back, in seconds. */
+const IDLE = 3;
+const LOUDNESS = 0.2;
+
+export const hertz = (pitch: number): number => 440 * 2 ** ((pitch - 69) / 12);
+
+/** How loud the flute is over a distance in metres: near by whole, over the yard still clear, and nothing from above the island. */
+export function hearing(distance: number): number {
+  const loud = 1 / (1 + (distance / 26) ** 2);
+  return loud < 0.01 ? 0 : loud;
+}
+
+/** What is heard now, and from where. */
+export interface Heard extends Playing {
+  readonly distance: number;
+  /** -1 is left and 1 is right. */
+  readonly pan: number;
+}
+
+interface Tone {
+  /** Lets it die away from this moment on. */
+  end(at: number): void;
+}
+
+/** What the tones run through: how far away and where the player is, and a little of the air around it. */
+interface Way {
+  readonly into: AudioNode;
+  readonly level: GainNode;
+  readonly pan: StereoPannerNode;
+  readonly breath: AudioBuffer;
+}
+
+function noise(ctx: BaseAudioContext, seconds: number, channels: number, shape: (t: number) => number): AudioBuffer {
+  const buffer = ctx.createBuffer(channels, Math.ceil(seconds * ctx.sampleRate), ctx.sampleRate);
+  for (let c = 0; c < channels; c++) {
+    const data = buffer.getChannelData(c);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * shape(i / data.length);
+  }
+  return buffer;
+}
+
+function wayTo(ctx: AudioContext): Way {
+  const into = ctx.createGain(), level = ctx.createGain(), pan = ctx.createStereoPanner(), air = ctx.createConvolver(), wet = ctx.createGain();
+  level.gain.value = 0;
+  wet.gain.value = 0.3;
+  air.buffer = noise(ctx, 1.4, 2, (t) => (1 - t) ** 4);
+  into.connect(level);
+  into.connect(air).connect(wet).connect(level);
+  level.connect(pan).connect(ctx.destination);
+  return { into, level, pan, breath: noise(ctx, 1, 1, () => 1) };
+}
+
+/** One tone: it swells, trembles a little once it stands, and has the breath in it that made it. */
+function blow(ctx: AudioContext, way: Way, pitch: number, from: number, until: number): Tone {
+  const f = hertz(pitch), length = until - from;
+  const swell = ctx.createGain();
+  // High tones pierce, and low ones hardly carry on small loudspeakers.
+  const loud = Math.min(1.5, Math.max(0.5, (660 / f) ** 0.4));
+  const attack = Math.min(0.07, length / 3);
+  swell.gain.value = 0;
+  swell.gain.setValueAtTime(0, from);
+  swell.gain.linearRampToValueAtTime(loud, from + attack);
+  swell.gain.setTargetAtTime(loud * 0.78, from + attack, 0.18);
+  swell.connect(way.into);
+
+  const sources: AudioScheduledSourceNode[] = [];
+  const tremble = ctx.createOscillator(), depth = ctx.createGain();
+  tremble.frequency.value = 5.1;
+  depth.gain.setValueAtTime(0, from);
+  depth.gain.setTargetAtTime(11, from + 0.22, 0.25);
+  tremble.connect(depth);
+  sources.push(tremble);
+  for (const [times, share] of [[1, 0.8], [2, 0.15], [3, 0.06]] as const) {
+    const osc = ctx.createOscillator(), part = ctx.createGain();
+    osc.frequency.value = f * times;
+    part.gain.value = share;
+    depth.connect(osc.detune);
+    osc.connect(part).connect(swell);
+    sources.push(osc);
+  }
+  const breath = ctx.createBufferSource(), mouth = ctx.createBiquadFilter(), hiss = ctx.createGain();
+  breath.buffer = way.breath;
+  breath.loop = true;
+  mouth.type = "bandpass";
+  mouth.frequency.value = Math.min(6000, f * 2);
+  mouth.Q.value = 0.9;
+  hiss.gain.setValueAtTime(0.2, from);
+  hiss.gain.setTargetAtTime(0.055, from + 0.03, 0.05);
+  breath.connect(mouth).connect(hiss).connect(swell);
+  sources.push(breath);
+
+  const end = (at: number) => {
+    swell.gain.setTargetAtTime(0, at, 0.045);
+    for (const s of sources) s.stop(at + 0.4);
+  };
+  for (const s of sources) s.start(from);
+  // A breath between two tones, so that the same one twice is heard as two.
+  end(until - Math.min(0.05, length * 0.15));
+  return {
+    end(at) {
+      if (at >= until) return;
+      // Firefox cannot hold a gain where it is, and there the end can click softly.
+      if ("cancelAndHoldAtTime" in swell.gain) swell.gain.cancelAndHoldAtTime(at);
+      else (swell.gain as AudioParam).cancelScheduledValues(at);
+      end(at);
+    },
+  };
+}
+
+export class Flute {
+  readonly #make: () => AudioContext;
+  #on: boolean;
+  #ctx: AudioContext | undefined;
+  #way: Way | undefined;
+  #waking = false;
+  /** The browser has let it sound once, so it can take the device again by itself. */
+  #allowed = false;
+  /** There is something to hear now. */
+  #heard = false;
+  #key: string | undefined;
+  #sounds: Sound[] = [];
+  #next = 0;
+  #at = 0;
+  /** When the tune began, on the ear's clock. */
+  #began = 0;
+  #tone: Tone | undefined;
+  #quietSince: number | undefined;
+
+  constructor(on: boolean, make: () => AudioContext = () => new AudioContext()) {
+    this.#on = on;
+    this.#make = make;
+  }
+
+  get on(): boolean {
+    return this.#on;
+  }
+
+  set on(v: boolean) {
+    this.#on = v;
+    this.wake();
+  }
+
+  /** Somebody clicked or pressed a key. */
+  wake(): void {
+    if (!this.#on) return;
+    this.#ctx ??= this.#make();
+    this.#way ??= wayTo(this.#ctx);
+    // Later clicks leave a device alone that was given back for want of a tune.
+    if (!this.#allowed || this.#heard) this.#resume(this.#ctx);
+  }
+
+  #resume(ctx: AudioContext): void {
+    if (ctx.state === "running" || this.#waking) return;
+    this.#waking = true;
+    // It can be refused, and then the next click tries again.
+    void ctx.resume().then(() => { this.#allowed = true; }, () => {}).finally(() => { this.#waking = false; });
+  }
+
+  /** Call it every frame, with what is heard then or nothing. */
+  frame(heard: Heard | undefined): void {
+    const ctx = this.#ctx, way = this.#way;
+    this.#heard = heard !== undefined && this.#on;
+    if (!ctx || !way) return;
+    if (!heard || !this.#on) {
+      this.#hush();
+      if (ctx.state !== "running") return;
+      this.#quietSince ??= ctx.currentTime;
+      if (ctx.currentTime - this.#quietSince > IDLE) void ctx.suspend();
+      return;
+    }
+    this.#quietSince = undefined;
+    if (ctx.state !== "running") return this.#resume(ctx);
+    const now = ctx.currentTime, at = heard.at / 1000;
+    way.level.gain.setTargetAtTime(LOUDNESS * hearing(heard.distance), now, 0.08);
+    way.pan.pan.setTargetAtTime(heard.pan * 0.7, now, 0.08);
+    if (heard.key !== this.#key || at < this.#at - AHEAD) {
+      this.#hush();
+      this.#key = heard.key;
+      this.#sounds = soundsOf(heard.tune);
+      this.#began = now - at;
+    }
+    this.#at = at;
+    if (Math.abs(now - at - this.#began) > SLACK) this.#began = now - at;
+    for (let s = this.#sounds[this.#next]; s && s.from / 1000 <= at + AHEAD; s = this.#sounds[++this.#next]) {
+      const from = Math.max(now, this.#began + s.from / 1000), until = this.#began + s.until / 1000;
+      if (until - from < SHORTEST) continue;
+      // It has one voice.
+      this.#tone?.end(from);
+      this.#tone = blow(ctx, way, s.pitch, from, until);
+    }
+  }
+
+  #hush(): void {
+    if (this.#ctx) this.#tone?.end(this.#ctx.currentTime);
+    this.#tone = undefined;
+    this.#key = undefined;
+    this.#next = 0;
+  }
+}

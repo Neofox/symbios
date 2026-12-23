@@ -19,6 +19,9 @@ import { MindCard, nameOf, watchMind } from "./mind-panel.ts";
 import { hasVegetationSamples, loadCharts } from "./vegetation-charts.ts";
 import { calendarLabel, seasonLabel } from "./readings.ts";
 import { bindCameraInput } from "./input.ts";
+import { Flute, hearing } from "./flute.ts";
+import { LetterCard, Mailbox } from "./letters.ts";
+import { WorkView } from "./work-view.ts";
 import { PHONE, upper } from "./ui.ts";
 import { Voice } from "./voice.ts";
 import "./ui.css";
@@ -52,6 +55,8 @@ const CREATURE = "ent_000001";
 /** The heights that its words float over: just above its hat, and lower when it lies down. */
 const HAT_METERS = 2.1;
 const LYING_METERS = 1;
+/** Whether its flute is heard, as this browser remembers it. */
+const SOUND = "symbios.sound";
 const base = "./";
 
 declare global {
@@ -380,7 +385,7 @@ async function main(): Promise<void> {
     hud.addButton({ label: "Full screen", hint: "G", onClick: toggleFullscreen, active: () => !!document.fullscreenElement }, true);
     const help = document.createElement("details");
     help.innerHTML = `<summary>Keys and mouse</summary><dl>${[
-      ["F", "Follow the creature"], ["M", "Its mind"], ["R", "Its last words again"], ["1 to 9", "Places"], ["W A S D", "Move"], ["Q E", "Turn"], ["P", "Perspective or map"],
+      ["F", "Follow the creature"], ["M", "Its mind"], ...(live ? [["L", "Letters"]] : []), ["R", "Its last words again"], ["1 to 9", "Places"], ["W A S D", "Move"], ["Q E", "Turn"], ["P", "Perspective or map"],
       ["Tab", "Cinematic"], ["G", "Full screen"], ["H", "Hide or show the cards"], ["Esc", "Close what you clicked"], ["Drag", "Move, or turn with the right button"], ["Wheel", "Nearer or farther"],
     ].map(([k, v]) => `<div><dt>${v}</dt><dd>${k}</dd></div>`).join("")}</dl>`;
     hud.addNote(help);
@@ -391,6 +396,9 @@ async function main(): Promise<void> {
   let mind: MindCard | undefined;
   let voice: Voice | undefined;
   let again: (() => void) | undefined;
+  let letters: LetterCard | undefined;
+  /** What the page calls it in the middle of a sentence. */
+  const itsName = () => heard?.panel?.name ?? "the creature";
   const madeUp = import.meta.env.DEV ? params.get("mind") : null;
   if (live || (madeUp && !lab)) {
     const observer = new ObserverClient(location.origin);
@@ -400,7 +408,7 @@ async function main(): Promise<void> {
     const words = voice = new Voice(document.body);
     // Its words keep clear of the cards, and so does what the camera looks at.
     const clear = () => {
-      const { left, top, right, bottom } = words.free = hud.free(mind?.el);
+      const { left, top, right, bottom } = words.free = hud.free(mind?.el, letters?.el);
       // On a phone it stands lower, so that there is room for its words above it.
       const down = matchMedia(PHONE).matches ? 0.7 : 0.5;
       scene.rig.offset = { x: (left + right) / 2 / innerWidth - 0.5, y: (top + (bottom - top) * down) / innerHeight - 0.5 };
@@ -412,30 +420,83 @@ async function main(): Promise<void> {
     };
     const card = mind = new MindCard(hud.root, world.clock, { again, changed: clear });
     hud.addButton({ label: "Mind", picture: "mind", hint: "What it thinks and knows (M)", onClick: () => card.toggle(), active: () => card.open });
-    hud.onResize(clear, card.el);
+    // Only a world that lives now has somebody who reads a letter.
+    if (live) {
+      const box = new Mailbox(observer, LIVE_WORLD, localStorage, () => {
+        scene.entities.letterWaits = box.waiting;
+        letters?.update();
+      });
+      const shown = letters = new LetterCard(box, world.clock, () => {
+        // Tools stands in the same place.
+        if (shown.open && hud.toolsOpen) hud.toggleTools();
+        clear();
+        hud.refreshButtons();
+      });
+      hud.addCard(shown.el);
+      hud.addButton({ label: "Letters", picture: "letter", phone: "picture", hint: "Write to it, and read what it writes (L)", onClick: () => { shown.open = !shown.open; }, active: () => shown.open,
+        news: () => ({ count: box.unopened, what: `new from ${itsName()}` }) });
+      driver.addListener({
+        event: (e) => box.hear(e),
+        eventBaseline: (_, reason) => { if (reason !== "start") void box.load(reason === "reset"); },
+      });
+      void box.load();
+    }
+    hud.onResize(clear, card.el, ...(letters ? [letters.el] : []));
     watchMind(read, (p) => {
       if (!(p instanceof Error)) words.hear(heard = p);
       card.show(p);
+      if (letters && heard) letters.name = nameOf(heard);
     });
   }
-  hud.addButton({ label: "Tools", picture: "tools", hint: "Camera, recordings, keys and all the numbers", onClick: () => hud.toggleTools(), active: () => hud.toolsOpen });
+  hud.addButton({ label: "Tools", picture: "tools", hint: "Camera, recordings, keys and all the numbers", onClick: () => {
+    hud.toggleTools();
+    if (hud.toolsOpen && letters) letters.open = false;
+  }, active: () => hud.toolsOpen });
+
+  // ---- its flute. A recording that plays faster or stands still would only squeak.
+  const flute = live ? new Flute(localStorage.getItem(SOUND) !== "off") : undefined;
+  if (flute) {
+    const sound = { label: "Sound", hint: "The sound of its flute", active: () => flute.on, onClick: () => {
+      flute.on = !flute.on;
+      localStorage.setItem(SOUND, flute.on ? "on" : "off");
+    } };
+    // A phone's bar has no room for it, so there it is one of the tools.
+    hud.addButton({ ...sound, picture: "sound", off: "silence", small: true, phone: "never" });
+    hud.addButton({ ...sound, phone: "only" }, true);
+    // A browser lets a page sound once somebody touched it. A finger counts when it is lifted.
+    for (const touch of ["pointerdown", "pointerup", "keydown"]) addEventListener(touch, () => flute.wake(), { capture: true, passive: true });
+  }
+
+  const work = new WorkView(document.body);
 
   bindCameraInput(canvas, scene.rig, (x, y) => {
     if (lab) {
       const bed = scene.pickSupport(x, y);
       if (bed) lab.probe(bed);
     } else {
-      scene.selected = scene.pick(x, y);
+      const id = scene.pick(x, y);
+      const picked = id === undefined ? undefined : driver.store.entities.get(id);
+      const rule = world.workshop.objects.find((o) => o.itemType === picked?.placedItemType);
+      if (picked?.work || (rule?.letterBox && letters)) {
+        scene.selected = undefined;
+        if (picked?.work) work.show(picked, itsName());
+        else {
+          hud.visible = true;
+          letters!.open = true;
+        }
+        return;
+      }
+      scene.selected = id;
       // Asked by a click, it says its last words again.
       if (scene.selected === CREATURE) again?.();
     }
   });
   addEventListener("keydown", (e) => {
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (work.open || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement || e.metaKey || e.ctrlKey || e.altKey) return;
     // Inside a card, Tab moves the focus, and the arrows move through its tabs or scroll its text.
     const inCard = e.target instanceof Element && e.target.closest(".card");
     if (e.key === "Tab" && (comparison || inCard || e.shiftKey)) return;
-    if (e.key.startsWith("Arrow") && inCard && e.target.closest("[role=tablist],[role=tabpanel]")) return;
+    if (e.key.startsWith("Arrow") && inCard && e.target.closest("[role=tablist],[role=tabpanel],[role=log]")) return;
     const k = e.key.toLowerCase();
     if (k === "q") scene.rig.rotate(Math.PI / 4);
     else if (k === "e") scene.rig.rotate(-Math.PI / 4);
@@ -445,8 +506,15 @@ async function main(): Promise<void> {
     else if (k === "m") mind?.toggle();
     else if (k === "r") again?.();
     else if (k === "g") toggleFullscreen();
-    else if (k === "escape") scene.selected = undefined;
-    else if (k === "tab") {
+    else if (k === "l" && letters) {
+      // The letter must not land in the field that takes the focus.
+      e.preventDefault();
+      if (!letters.open) hud.visible = true;
+      letters.open = !letters.open;
+    } else if (k === "escape") {
+      if (letters?.open) letters.open = false;
+      else scene.selected = undefined;
+    } else if (k === "tab") {
       e.preventDefault();
       toggleCinematic();
       hud.visible = !scene.rig.cinematic;
@@ -519,10 +587,15 @@ async function main(): Promise<void> {
       const shown = scene.ready && (hud.visible || (scene.rig.cinematic && params.get("hud") !== "0"));
       voice.frame(now, shown ? scene.spotOf(CREATURE, lying ? LYING_METERS : HAT_METERS) : undefined);
     }
+    if (flute) {
+      const { playing } = scene, ear = playing && scene.hear(playing.id);
+      flute.frame(ear && hearing(ear.distance) > 0 ? { ...playing, ...ear } : undefined);
+    }
     if (now - statusTimer > 250 || (lab && scene.fieldFrame !== hudFrame)) {
       statusTimer = now;
       banner(...describe());
       if (!lab) dressFor(driver.store.environment?.daylight);
+      work.update(driver.store.entities, itsName());
     }
     if (hud.visible && (now - hudTimer > 250 || scene.fieldFrame !== hudFrame)) {
       hudFrame = scene.fieldFrame;

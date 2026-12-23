@@ -42,7 +42,7 @@
 .hud .card{pointer-events:auto;background:var(--slab);padding:14px 16px;border-radius:8px;corner-shape:notch;box-shadow:0 5px 0 var(--side);
   overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--side) transparent}
 
-.hud :is(button,select,input){font:600 15px/1.2 var(--plain);color:var(--ink);background:var(--well);border:0;border-radius:4px;corner-shape:notch;min-height:36px;padding:0 12px;max-width:100%}
+.hud :is(button,select,input,textarea){font:600 15px/1.2 var(--plain);color:var(--ink);background:var(--well);border:0;border-radius:4px;corner-shape:notch;min-height:36px;padding:0 12px;max-width:100%}
 .hud button{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;white-space:nowrap}
 .hud button:disabled{opacity:.55;cursor:default}
 .hud button:not(:disabled):hover,.hud select:hover{background:color-mix(in oklab,var(--well),var(--ink) 12%)}
@@ -104,7 +104,7 @@
 .hud .picked h1{padding-right:34px;margin-bottom:4px}
 .hud .close{position:absolute;top:8px;right:8px;z-index:1;padding:0;width:36px;background:none}
 .hud .picked details{margin-top:6px}
-.hud .tools{flex:0 1 auto;width:340px;max-width:100%;min-height:120px;margin-top:auto}
+.hud .tools{flex:0 1 auto;width:340px;max-width:100%;min-height:120px}
 .hud .tools>.row{display:flex;flex-wrap:wrap;gap:8px}
 .hud .tools>.row>select{flex:1 1 100%}
 .hud .tools>.row>button{padding:0 10px}
@@ -112,7 +112,42 @@
 .hud .tools>details{margin-top:10px}
 .hud .dock{flex:none;display:flex;gap:8px;padding:8px;width:max-content}
 .hud .dock>*{flex:none}
-.hud .tools[hidden]+.dock{margin-top:auto}
+/* The bar stands at the foot, and Tools or the letters stand on it. */
+.hud .left>:is(.tools,.letters,.dock){margin-top:auto}
+.hud .left>:is(.tools,.letters):not([hidden])~.dock{margin-top:0}
+.hud .phone-only{display:none}
+.hud .small{width:42px;padding:0}
+.hud .small[aria-pressed]{background:var(--well);color:var(--ink)}
+.hud .small[aria-pressed=false]{color:var(--soft)}
+.hud .badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;margin-right:-3px;font-size:13px;line-height:1;font-variant-numeric:tabular-nums;background:var(--bad);color:var(--slab);border-radius:3px;corner-shape:notch}
+
+/* ---- on the bar: the letters. The creature's are on its own paper, in its own hand. */
+.hud .letters{position:relative;flex:0 1 auto;width:340px;max-width:100%;min-height:250px;max-height:680px;display:flex;flex-direction:column;padding:0;overflow:hidden}
+.hud .letters>h1{padding:13px 52px 10px 16px;border-bottom:2px solid var(--well)}
+.hud .letters .page{padding:14px 16px 18px}
+.hud .letters ol{margin:0}
+.hud .letter{width:fit-content;min-width:58%;max-width:94%}
+.hud .letter+.letter{margin-top:16px}
+.hud .letter.visitor{margin-left:auto}
+.hud .letter .who{display:flex;justify-content:space-between;align-items:baseline;gap:14px;font-size:14px;font-weight:600;margin-bottom:3px}
+.hud .letter .who span{overflow-wrap:anywhere}
+.hud .letter .words{padding:9px 13px 10px;white-space:pre-wrap;border-radius:6px;corner-shape:notch;background:var(--well)}
+.hud .letter.creature .words{font-weight:600;font-size:16px;background:var(--say);color:var(--say-ink);box-shadow:0 3px 0 var(--say-side)}
+.hud .letter .fate{display:flex;justify-content:flex-end;margin-top:4px;font-weight:500;color:var(--soft)}
+.hud .state.waiting{--mark:var(--low)}.hud .state.read{--mark:var(--good)}
+.hud .letters form{flex:none;display:grid;gap:8px;padding:10px 16px 12px;border-top:2px solid var(--well)}
+.hud .letters .top{display:flex;justify-content:space-between;align-items:baseline;font-size:14px}
+.hud .letters label{font-weight:600;color:var(--soft)}
+.hud textarea{display:block;width:100%;padding:8px 12px;font-weight:500;line-height:1.4;resize:none;field-sizing:content;min-height:calc(2lh + 16px);max-height:calc(5lh + 16px)}
+.hud :is(input,textarea)::placeholder{color:var(--soft);font-weight:500;opacity:1}
+.hud textarea[aria-invalid=true]{box-shadow:inset 0 0 0 2px var(--warn)}
+.hud .sign{display:flex;gap:8px}
+.hud .sign input{flex:1;min-width:0;font-weight:500}
+.hud .send:not(:disabled){background:var(--glow);color:var(--on-glow)}
+.hud .send:not(:disabled):hover{background:color-mix(in oklab,var(--glow),var(--slab) 25%)}
+.hud .answer{font-size:14px;line-height:1.35;font-weight:600}
+.hud .answer:empty,.hud .answer:not(:empty)+p{display:none}
+.hud .answer:is([data-kind=wrong],[data-kind=failed]){color:var(--warn)}
 
 /* ---- right: its mind */
 .hud .mind{position:absolute;top:var(--gap);right:var(--gap);width:clamp(352px,27vw,420px);display:flex;flex-direction:column;padding:0;overflow:hidden}
@@ -176,6 +211,23 @@
 .hud .page .dated .own time{font-family:var(--plain)}
 .hud .big dd{font-size:19px}
 
+/* ---- in the middle: what it made, seen large. Board and cloth have the island's own colours, dimmer by night. */
+.hud .work{position:fixed;inset:0;margin:auto;width:fit-content;min-width:min(300px,100vw - 32px);max-width:min(720px,100vw - 32px);height:fit-content;max-height:calc(100dvh - 32px);padding:52px 24px 18px;border:0;color:var(--ink);text-align:center}
+.hud .work::backdrop{background:#0b171c8c}
+.hud .work h1{margin-top:20px;font-size:23px;text-wrap:balance;overflow-wrap:anywhere}
+.hud .work .shown{display:grid;justify-items:center;gap:14px}
+.hud .board{padding:30px 34px;font-size:clamp(20px,calc(46px - var(--long)*.13px),44px);line-height:1.3;font-weight:700;white-space:pre-wrap;text-wrap:balance;overflow-wrap:anywhere;color:#3d2415;
+  background:repeating-linear-gradient(#bca16c 0 60px,#ae9460 0 64px);border-radius:6px;corner-shape:notch;box-shadow:0 6px 0 #745c3f}
+.hud .cloth{background:#f2ead8;border:10px solid #745c3f;padding:14px}
+.hud .cells{display:block;image-rendering:pixelated;--cell:round(down,min(64px,(min(720px,100vw - 32px) - 96px)/var(--across),(100dvh - 260px)/var(--down)),1px);width:calc(var(--cell)*var(--across));height:calc(var(--cell)*var(--down))}
+.hud .carved{display:block;width:min(420px,100vw - 80px,100dvh - 220px);aspect-ratio:1;cursor:grab;touch-action:none}
+.hud .carved:active{cursor:grabbing}
+:root[data-light=night] .hud :is(.board,.cloth,.carved){filter:brightness(.86)}
+@media(prefers-reduced-motion:no-preference){
+  .hud .work[open]{animation:come .18s ease-out}
+}
+@keyframes come{from{opacity:0;translate:0 8px}}
+
 /* ---- over its head */
 .voice{position:fixed;inset:0 auto auto 0;z-index:4;pointer-events:none;will-change:transform}
 .voice .bubble{position:relative;width:max-content;max-width:min(330px,100vw - 32px);opacity:0;transition:opacity .25s}
@@ -204,6 +256,13 @@
 #scene-status.error{color:var(--warn);font-weight:600}
 .retry{position:fixed;left:12px;top:12px;padding:9px 14px;font:600 15px var(--plain)}
 
+/* Between the two there is no room for the words on the bar, beside its mind. */
+@media(min-width:761px) and (max-width:1080px){
+  .hud .dock button:has(>.pic){min-width:42px;padding:0 8px}
+  .hud .dock .label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+@media(min-width:761px) and (max-width:880px){.hud .dock{gap:6px}.hud .dock select{width:104px}}
+
 /* ---- a phone: the island on top, its mind as a sheet above the bar. PHONE in ui.ts has the same width. */
 @media(max-width:760px){
   .hud{--gap:8px}
@@ -225,7 +284,15 @@
   .hud .tools{width:100%;max-height:56dvh;z-index:2}
   .hud .dock{width:100%;z-index:2}
   .hud .dock>button{flex:0 1 auto;padding:0 11px}
-  .hud .dock .pic{display:none}
+  .hud .dock :not(.phone-picture)>.pic{display:none}
+  .hud .phone-picture>.label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .hud .phone-never{display:none}
+  .hud .phone-only{display:inline-flex}
+  .hud .letters{width:100%;min-height:0;max-height:66dvh;z-index:2}
+  .hud .letters>h1{padding:10px 52px 8px 16px}
+  .hud .work{padding:50px 14px 14px}
+  .hud .cloth{border-width:6px;padding:8px}
+  .hud .board{padding:22px 18px}
   .hud .dock select{flex:1 1 0;min-width:0}
   .hud .mind,.hud .mind[data-mind]{top:auto;right:var(--gap);left:var(--gap);bottom:calc(max(var(--gap),env(safe-area-inset-bottom)) + 80px);width:auto;height:auto;max-height:36dvh}
   .hud .mind[data-mind]{height:36dvh}
@@ -240,6 +307,15 @@
   .voice [data-kind=said] p{font-size:17px}
   .voice [data-kind=thought] p{font-size:15px}
 }
-@media(pointer:coarse){.hud :is(button,select,input){min-height:44px}}
-/* A phone on its side has no room for both. */
-@media(max-height:520px){.hud .world [data-key=body]{display:none}}
+@media(pointer:coarse){
+  .hud :is(button,select,input){min-height:44px}
+  /* A smaller field makes the phone zoom in. */
+  .hud :is(input,textarea){font-size:16px}
+}
+/* A phone on its side has no room for both, and a low window none for the letters below it. */
+@media(max-height:520px){
+  .hud .world [data-key=body],.hud .left:has(>.letters:not([hidden]))>.world,.hud .letters form>.soft{display:none}
+  .hud .letters{min-height:0}
+  .hud .letters>h1{padding-block:8px 5px}
+}
+@media(max-height:720px){.hud .left:has(>.letters:not([hidden])) [data-key=body]{display:none}}

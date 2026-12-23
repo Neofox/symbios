@@ -1,0 +1,131 @@
+import { describe, expect, it, vi } from "vitest";
+import { Flute, hearing, hertz } from "./flute.ts";
+
+const tune = { eighthMillis: 200, notes: [{ pitch: 69, eighths: 2 }, { eighths: 1 }, { pitch: 72, eighths: 1 }, { pitch: 76, eighths: 4 }] };
+const near = { distance: 5, pan: 0 };
+
+interface Source { frequency: { value: number }; from: number; until: number }
+
+/** An audio device whose clock the test turns. It remembers every tone's first oscillator. */
+function device() {
+  const tones: Source[] = [];
+  const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {}, cancelAndHoldAtTime() {} });
+  const node = (more = {}) => ({ connect: (to: unknown) => to, gain: param(), pan: param(), Q: param(), frequency: param(), detune: param(), ...more });
+  const source = (more = {}): Source => {
+    const s = node({ from: NaN, until: NaN, start(t: number) { s.from = t; }, stop(t: number) { s.until = t; }, ...more }) as unknown as Source;
+    return s;
+  };
+  let made = 0;
+  const ctx = {
+    currentTime: 100, state: "suspended", sampleRate: 100, destination: {},
+    createGain: node, createStereoPanner: node, createConvolver: node, createBiquadFilter: node, createBufferSource: source,
+    createBuffer: (_: number, length: number) => ({ getChannelData: () => new Float32Array(length) }),
+    // A tone has four: the tremble, and its first, second and third part.
+    createOscillator: () => {
+      const s = source();
+      if (made++ % 4 === 1) tones.push(s);
+      return s;
+    },
+    resume: vi.fn(async () => { ctx.state = "running"; }),
+    suspend: vi.fn(async () => { ctx.state = "suspended"; }),
+  };
+  const make = vi.fn(() => ctx as unknown as AudioContext);
+  /** Runs the flute's frames from `from` to `until` of the tune, with the clock beside it. */
+  const run = (flute: Flute, from: number, until: number, key = "cmd_a", rate = 1) => {
+    for (let at = from; at < until; at += 20) {
+      flute.frame({ key, tune, at, ...near });
+      ctx.currentTime += 0.02 / rate;
+    }
+  };
+  const heard = () => tones.map((t) => [Math.round(t.frequency.value), Math.round((t.from - 100) * 1000)]);
+  return { ctx, make, tones, run, heard };
+}
+const woken = async (d: ReturnType<typeof device>, on = true) => {
+  const flute = new Flute(on, d.make);
+  flute.wake();
+  await new Promise((done) => setTimeout(done));
+  return flute;
+};
+
+describe("Flute", () => {
+  it("makes no device before somebody clicked, and none while the sound is off", async () => {
+    const d = device();
+    const flute = new Flute(true, d.make);
+    d.run(flute, 0, 500);
+    expect(d.make).not.toHaveBeenCalled();
+    expect(await woken(d, false)).toMatchObject({ on: false });
+    expect(d.make).not.toHaveBeenCalled();
+  });
+
+  it("plays each tone at its time and pitch", async () => {
+    const d = device();
+    d.run(await woken(d), 0, 1600);
+    expect(d.heard()).toEqual([[440, 0], [523, 600], [659, 800]]);
+  });
+
+  it("joins a tune at the place where it is", async () => {
+    const d = device();
+    d.run(await woken(d), 700, 1600);
+    // The first one is over, the second one sounds from now on, and the third one comes at its time.
+    expect(d.heard()).toEqual([[523, 0], [659, 100]]);
+  });
+
+  it("stops within a moment when the creature does", async () => {
+    const d = device();
+    const flute = await woken(d);
+    d.run(flute, 0, 900);
+    const { currentTime } = d.ctx;
+    flute.frame(undefined);
+    expect(d.tones.at(-1)!.until - currentTime).toBeLessThan(0.5);
+    // The next tune begins from its own start.
+    d.run(flute, 0, 100, "cmd_b");
+    expect(d.heard().at(-1)![0]).toBe(440);
+  });
+
+  it("stops when it is turned off, and comes back in the middle", async () => {
+    const d = device();
+    const flute = await woken(d);
+    d.run(flute, 0, 300);
+    flute.on = false;
+    d.run(flute, 300, 900);
+    expect(d.tones).toHaveLength(1);
+    flute.on = true;
+    d.run(flute, 900, 1600);
+    expect(d.heard().map(([hz]) => hz)).toEqual([440, 659]);
+  });
+
+  it("gives the device back after a while without a tune, and takes it again", async () => {
+    const d = device();
+    const flute = await woken(d);
+    flute.frame(undefined);
+    d.ctx.currentTime += 2;
+    flute.frame(undefined);
+    expect(d.ctx.suspend).not.toHaveBeenCalled();
+    d.ctx.currentTime += 2;
+    flute.frame(undefined);
+    expect(d.ctx.state).toBe("suspended");
+    // A click elsewhere on the page is no reason to take it.
+    flute.wake();
+    expect(d.ctx.resume).toHaveBeenCalledTimes(1);
+    flute.frame({ key: "cmd_a", tune, at: 0, ...near });
+    await new Promise((done) => setTimeout(done));
+    expect(d.ctx.state).toBe("running");
+    d.run(flute, 20, 1600);
+    expect(d.tones).toHaveLength(3);
+  });
+
+  it("plays each tone once, even in a world that runs faster than the ear's clock", async () => {
+    const d = device();
+    d.run(await woken(d), 0, 1600, "cmd_a", 4);
+    expect(d.tones).toHaveLength(3);
+  });
+});
+
+it("knows its pitches, and is not heard from above the island", () => {
+  expect(hertz(69)).toBe(440);
+  expect(hertz(81)).toBeCloseTo(880);
+  expect(hearing(0)).toBe(1);
+  expect(hearing(7)).toBeGreaterThan(0.9);
+  expect(hearing(80)).toBeLessThan(0.15);
+  expect(hearing(410)).toBe(0);
+});
