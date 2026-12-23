@@ -37,7 +37,7 @@ export default {
     /** Pointed, brightest in the middle of its height, and reddest at the tip. */
     const tongue = (name: string, at: V3, high: number, wide: number): PartDef => {
       const t = new Vol(ctx, [-4, 0, -4], [3, high + 1, 3]);
-      t.cyl(0, 0, (y) => Math.max(0.6, wide * (1 - (y / high) ** 1.4)), 0, high - 1, (_x, y) => {
+      t.cyl(0, 0, (y) => Math.max(0.75, wide * (1 - (y / high) ** 1.4)), 0, high - 1, (_x, y) => {
         const up = y / high;
         return c(up < 0.16 ? "flame.deep" : up < 0.3 ? "flame.mid" : up < 0.58 ? "lantern.glow" : up < 0.72 ? "glass.glow" : up < 0.88 ? "flame.mid" : "flame.deep");
       });

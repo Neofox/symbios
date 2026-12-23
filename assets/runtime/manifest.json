@@ -158,7 +158,7 @@
       },
       "runtime": {
         "path": "assets/runtime/creatures/creature.prototype.glb",
-        "sizeBytes": 176280,
+        "sizeBytes": 177888,
         "triangles": 1442
       },
       "dimensionsVoxels": {
@@ -4067,8 +4067,8 @@
       },
       "runtime": {
         "path": "assets/runtime/props/station.campfire.glb",
-        "sizeBytes": 71860,
-        "triangles": 1376
+        "sizeBytes": 75816,
+        "triangles": 1462
       },
       "dimensionsVoxels": {
         "x": 15,

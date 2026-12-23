@@ -2,7 +2,7 @@ import type { Activity, BlockPos, Slug, Vec3, WorldEvent } from "@symbios/contra
 
 /**
  * A cast of the fishing line laid out in time, for whoever draws it (render/tackle.ts, render/creature.ts)
- * and whoever sounds it (dev/splash.ts). It depends on nothing but the world's time, what the creature
+ * and whoever sounds it (dev/flute.ts). It depends on nothing but the world's time, what the creature
  * does then and how its last cast ended, so a late viewer, a seek and a pause all see the right moment.
  *
  * Nobody knows before a cast is over whether something bites. So the line is drawn in after its end, and

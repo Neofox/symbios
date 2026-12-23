@@ -69,7 +69,7 @@ export const STATES: Readonly<Record<string, CreaturePanel | undefined>> = {
     project: { ...thinking.project!, title: "A long wall from the old oak to the pond, with a gate that opens by itself", why: long.slice(0, 200), steps: Array.from({ length: 12 }, (_, i) => ({ text: `carry the stones of row ${i + 1} from the quarry to the wall`, done: i < 5 })), blocks: { placed: 3, all: 960 } },
   }),
   asleep: connected({ ...rich, asleep: true, doing: { tick: NOW - 900, what: "sleeps", why: "It is tired, and it is dark.", layer: "rules" } }),
-  quiet: connected({ ...rich, quiet: true, feels: "warm by the fire, 14 °C", doing: { tick: NOW - 1_300, what: "fishes in the pond", why: "It likes to sit by the water and think of nothing.", layer: "rules" } }),
+  quiet: connected({ ...rich, quiet: true, feels: "cool by the water, 11 °C", doing: { tick: NOW - 1_300, what: "fishes in the pond", why: "It likes to sit by the water and think of nothing.", layer: "rules" } }),
   away: { ...base, presence: "away", panel: rich },
   newborn: connected(MindPanelFixtures.newborn!),
   nobody: CreaturePanelFixtures["nobody-yet"]!,
