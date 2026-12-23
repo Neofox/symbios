@@ -24,6 +24,7 @@ creature then does with its days comes next.
 | C4 | Jérôme places each creature himself: where it starts and what it carries. | "I place each one" |
 | C5 | There is one creature. More may come later, by a later decision, and nothing is built for them now. | "We still start with only one creator [...] maybe later we will decide to add more, but that's not the point yet." |
 | C6 | When it first wakes it knows its body only: how to walk, take, eat, dig and build, and the names of what it sees. It knows nothing about this island. | "Its body only" |
+| C7 | Chance decides its character. A few basic leanings are drawn once, when it first wakes, and stay for life. | "Chance" |
 
 Earlier decisions still hold: creating comes before surviving, no permanent
 death, a language model is a tool and not the creature, visitors never command
@@ -104,6 +105,23 @@ Proposed, not yet asked:
   idea from a model starts as a guess, and becomes knowledge only when the
   creature has tried it.
 
+## Its character
+
+The mind draws a few leanings when it first wakes and saves them with
+everything else it is. They never change. Its tastes, habits and interests are
+not drawn: those come from what it lives through.
+
+- **Within limits.** The draw keeps it curious enough to explore. No draw gives
+  a creature that sits still for life.
+- **Only leanings that show.** One is added only if it changes something that can
+  be seen in what the creature does. Proposed to begin with: how curious, how
+  careful, how patient and how playful it is.
+- **Repeatable in the lab.** The draw comes from a seed that is saved, so World
+  Lab can live the same life again, or the same start with another character.
+
+Whether Jérôme can look the leanings up, or finds out by watching, belongs to
+the question of what he can look into.
+
 ## Keeping memory and world in step
 
 The world numbers its events and tells no one about an event before it is
@@ -152,12 +170,12 @@ alone. Speed did not decide between languages.
 
 ## Open, in the order we take them
 
-1. Who decides its character at birth.
-2. What a mind remembers and how it forgets.
-3. When it may ask a model, who keeps the shared budget, and which program makes
+1. What it remembers and how it forgets.
+2. When it may ask a model, who keeps the shared budget, and which program makes
    the call. The working TypeScript adapter is about 600 lines.
-4. What Jérôme can look into: its thoughts, its memories, its costs.
-5. What proves the foundations are done.
+3. What Jérôme can look into: its character, its thoughts, its memories, its
+   costs.
+4. What proves the foundations are done.
 
 ## Not in this phase
 
