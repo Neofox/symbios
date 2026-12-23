@@ -1,8 +1,9 @@
 # Creature foundations — a world with hooks, and minds outside it
 
 **Date:** 23 December 2026 · **Status:** every question is
-settled with Jérôme; the whole waits for a check against the code and for his
-approval. Nothing here is built, and nothing is built before he approves it.
+settled with Jérôme but one: what becomes of the creature when the world starts
+over. It has been checked against the code by a second reviewer. Nothing here is
+built, and nothing is built before he approves the whole.
 
 ## Goal
 
@@ -64,8 +65,9 @@ Around them:
   can see through the creature or move it.
 - **Contracts first.** The hooks are generated contracts like every other
   message, so any program that speaks them can be a mind.
-- **Limits.** One action at a time, and a bounded number of looks a second. A
-  greedy or broken mind cannot slow the world.
+- **Limits.** One action at a time, and a bounded number of requests of any kind a
+  second, counted before they reach the world. The world saves every action it
+  refuses, so without this a broken mind could slow it and fill its log.
 - **Connecting is part of history.** The world records when a mind connects and
   leaves, as it records commands, because dozing changes the world and a replay
   must doze too. Replay knows three kinds of input today; this is a fourth.
@@ -76,6 +78,16 @@ When a mind has been gone for a few seconds and its creature's action has
 ended, the body dozes. A short hiccup does not put it to sleep. When its mind
 returns it wakes, and hears from when until when it dozed. Once bodies tire and
 hunger, dozing makes nothing worse.
+
+- Dozing is a state of its own, saved with the body. The sleep that exists today
+  is an action the creature chooses, and the world refuses a sleeping body without
+  one.
+- The wait before it dozes is counted in the world's steps, so a replay dozes at
+  the same step.
+- When the world itself starts, no mind is connected until one says so. The same
+  holds in a replay.
+- A script that gives commands, as in the recorded trips, is there from the start
+  and is not an event. So the trips keep their event numbers.
 
 ### Where it starts
 
@@ -101,10 +113,14 @@ when it holds what they need, which is how it is meant to learn them.
 
 Proposed, and told to Jérôme on 23 December. To confirm with the whole design:
 
-- **What is edible is no longer given away.** Today "eat" is offered only when it
-  holds or can reach something edible, so it knows before it tastes. It should
-  be able to try anything it holds or reaches, and learn from what happens.
-  This changes the world's rules for eating, so it needs a fresh store.
+- **What can be eaten or drunk is no longer given away.** Today the view marks it
+  in three ways: "eat" is offered only when something edible is at hand, things in
+  sight carry an "eat" or "drink" mark, and a berry is called `food.berry`. All
+  three go. It can try anything it holds or reaches, wild plants too.
+- **The body answers.** Today eating only takes the thing away and nothing is felt,
+  so there would be nothing to learn. A try ends in "this is good to eat" or "this
+  is not food". What is not food is not used up, and a try never harms it. This
+  changes the world's rules, so it needs a fresh store.
 - **A model's own knowledge counts as a guess.** A language model already knows
   that berries can be eaten and what a kiln is for. No door can hide that. So
   the mind keeps two things apart: what it has lived, and what it supposes. An
@@ -131,6 +147,9 @@ be opened if a test or a fault needs them.
 ## What it remembers
 
 - **Moments that mattered stay:** a first discovery, a failure, something it made.
+  There is room for many, but not for endless ones. When it is full, the one that
+  matters least fades into what it taught. The size is set in the plan, from lab
+  runs.
 - **Ordinary ones fade while it sleeps.** What they taught it stays, such as "the
   pond is a short walk from the cottage", with a note of what it rests on.
 - **What it has not seen for a while grows uncertain.** So it can be wrong, and
@@ -152,7 +171,7 @@ more often it is used.
 | Layer | What it is | What it does | Runs on | Cost each, about |
 | - | - | - | - | -: |
 | 0 | Built-in rules | Walking a known way, resting, carrying on with what it was doing | Its own code | nothing |
-| 1 | What it has learned | Rules of thumb it worked out itself and has tested | Its own code | nothing |
+| 1 | What it has learned | Rules of thumb and skills it worked out itself and has tested | Its own code | nothing |
 | 2 | Quick judgements | Yes or no, one of these, or how much: "Is this new to me? Does it matter to what I am doing? Do I know enough? Is a bigger thought worth it?" | OpenAI's Decisions API, `gpt-6-luna` | $0.0005 |
 | 3 | Small thoughts | What is this? What could I try? What did today teach me? | `gpt-6.1-terra`, low effort | $0.009 |
 | 4 | Deep thoughts | A hard failure, an invention, a plan over days | `gpt-6.2-sol`, high effort | $0.09 |
@@ -237,7 +256,9 @@ Proposed, and told to Jérôme on 23 December. To confirm with the whole design:
   are covered in Go.
 - **The spending ledger moves with it.** The ledger is Go already. It reserves the
   worst case before each call and refuses what does not fit. What a quiet day
-  does not spend is kept for later days in the same month.
+  does not spend is kept for later days in the same month. Three things are added:
+  quick judgements as a third kind of call, a limit for one whole trial, and a
+  refusal of paid calls when the ledger is not lasting.
 
 ## What Jérôme can see
 
@@ -250,26 +271,49 @@ A panel in the viewer, for reading only:
 - whether it is awake, thinking, or dozing because its mind is away.
 
 It does not show its character. It says that the character is sealed, so that a
-missing line is not taken for a fault. The mind serves the panel itself, because
-the world does not know any of this. Like the viewer, it stays on the home network
-([ADR 0009](../../adr/0009-security-baseline.md)). The reasons are short notes and
-not a model's full reasoning, which the provider does not show.
+missing line is not taken for a fault. Its reasons are written without the
+leanings at hand, so that "because I am curious" does not give them away. The mind
+provides the panel's content, because the world does not know any of this, and the
+viewer's own server passes it on for reading. Like the viewer, it stays on the
+home network ([ADR 0009](../../adr/0009-security-baseline.md)). The reasons are
+short notes and not a model's full reasoning, which the provider does not show.
 
 ## Keeping memory and world in step
 
-The world numbers its events and tells no one about an event before it is
-saved. A mind saves, with its memories, the number of the last event it took in.
-After a crash on either side it asks for everything since that number. So it can
-be behind for a moment, and it can never remember something that did not happen.
+**What happened.** The world numbers its events and tells no one about an event
+before it is saved. A mind saves, with its memories, the number of the last event
+it took in. After a crash on either side it asks for everything since that number.
 
-An action carries an ID the mind chose. If a mind is not sure whether a request
-arrived, it sends it again, and the world does it once.
+**What it saw.** Looks are different. The world saves about once a second, and
+after a crash it goes on from its last save. So the last second or so may never
+have been. Each look therefore says up to where the world is saved, and the mind
+turns a look into a memory only once the world has saved that far.
+
+**What it did.** The mind saves what it is about to do, with an ID, before it asks.
+If it is not sure that a request arrived, it sends the same one again, and the
+world does it once. After a restart of the world it looks again and decides again
+with a new ID, because the world refuses a plan made on a moment it has lost.
+
+**Which world.** Each world names its beginning. A mind remembers which one it
+belongs to and does not go on in another by mistake.
+
+## Where the mind is saved
+
+The mind has a database of its own, with its own login. It cannot read the
+world's, which would show it the whole island. It holds its memories, rules,
+skills, character, the record of its life, and the ledger of what it has spent.
+Without a lasting ledger it makes no paid call, because it would forget what it
+has spent.
 
 ## Lab
 
 World Lab uses the same hooks without the network, in one process, faster than
-real time. A mind that decides by its own rules lives the same life again from
-the same start. Answers from a model are recorded and played back.
+real time. Today it takes a list of commands before it starts, so a mind that
+decides as it goes needs a new way in.
+
+The mind records everything that reaches it, each with the world's step: what it
+saw, what it heard, each model's answer and each refusal for money. A live life
+can so be lived again exactly, with nothing paid.
 
 ## The world has room
 
@@ -300,6 +344,14 @@ alone. Speed did not decide between languages.
   run on `gpt-6.1-terra` (C9).
 - `DecisionRequest`, `DecisionResult` and the goal, memory and journal records
   leave the world's contracts.
+- [ADR 0007](../../adr/0007-credit-aware-usage-ledger.md): the mind reserves
+  money and keeps the ledger, in its own database. The runtime no longer does.
+- [ADR 0009](../../adr/0009-security-baseline.md): the world's hooks need the
+  creature's key, and the viewer's server passes the panel on.
+- [Architecture](../../architecture.md): the mind keeps its own records. The
+  runtime no longer does.
+- `AGENTS.md`, rule 5: model calls are mocked in the Go mind instead of
+  `apps/mind`. No live calls in tests stays as it is.
 - The command issuers `reflex` and `rule_fallback` go: the world has no thinking
   part.
 
@@ -314,22 +366,28 @@ remembers, and sleeps. That is enough to test each part.
    that gives commands counts as a mind, so its creature does not doze.
 2. **One key, one creature.** Without the right key, a program can neither see
    through the creature nor move it.
-3. **A mind that dies loses nothing.** Stopped at any moment, it comes back with
-   its memories, hears what it missed, and remembers nothing that did not happen.
-   The same holds when the world is the one that stops.
+3. **A mind that dies loses nothing.** Stopped at any moment, also between
+   deciding, saving and asking, it comes back with its memories, hears what it
+   missed, and remembers nothing that did not happen. Counted in the world, no
+   action was done twice and none was lost without its knowing. The same holds when
+   the world is the one that stops, also with looks it had not saved yet.
 4. **The body dozes and wakes** as C3 says, and a replay dozes at the same ticks.
 5. **The same start gives the same life.** World Lab lives several island days
-   twice, with model answers played back, and both runs are identical.
+   twice and both runs are identical. A life recorded live, with made-up answers
+   that arrive late and some refused, is also lived again exactly.
 6. **It learns only by living.** Nothing it has not seen or tried is ever marked
    as known, and a model's idea stays a guess until it is tried.
 7. **It forgets in bounds.** After many island days its memory has stopped
-   growing, and the moments that mattered are still there.
-8. **Character shows.** Across many starts, a curious draw and a careful draw
-   behave measurably differently.
+   growing. The moments chosen beforehand as mattering most are still there, and
+   what fades leaves what it taught.
+8. **Character shows.** With the same start and the same luck, changing one leaning
+   alone changes what it does, in the direction the leaning says, across many
+   starts.
 9. **Money cannot run away.** With made-up prices and failing calls, spending
    never passes the limit, and the creature lives on by its own rules.
 10. **The panel tells the truth.** What it shows matches the mind's save, and the
-    character is not in anything it sends. For each choice it names the layer.
+    character is not in anything it sends, its reasons included. For each choice it
+    names the layer.
 11. **Every layer does its share.** With recorded answers, each of the five handles
     what it is for. With layers 2 to 4 cut off, the creature lives on. Something
     that took a model the first time is later handled by a rule it learned, with
@@ -344,14 +402,20 @@ No test and no CI run calls a real model.
 ### The trial
 
 When these checks pass, the creature lives one island day, 12 hours of ours, on
-the real models. The limit is $3, enforced by the ledger like any other limit.
-Jérôme puts his key in the settings himself and confirms the prices, as the
-project requires of a person. The trial answers three questions: what a
+the real models. The limit is $3 for the whole trial, however many calendar days
+it touches, and the ledger enforces it. Jérôme puts his key in the settings
+himself and confirms the prices, as the project requires of a person. The trial answers three questions: what a
 judgement, a small thought and a deep one really cost, how often it asked and
 why, and whether its ideas made sense. The numbers go back into the table above,
 and he sees them before the next phase is designed.
 
+## Open
+
+When the world starts over on a fresh store, as each change of its laws needs
+today: does the creature keep its memories, or does a new one begin?
+
 ## Not in this phase
 
 Hunger and tiredness that change, a day of its own, projects, drawing and
-writing, skills built from other skills, creatures that talk to each other, visitors.
+writing, skills built from other skills, creatures that talk to each other,
+visitors.
