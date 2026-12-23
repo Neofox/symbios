@@ -80,10 +80,24 @@ func TestLettersAreRefused(t *testing.T) {
 		"too long":            {`{"words":"` + strings.Repeat("a", 601) + `"}`, nil, http.StatusBadRequest},
 		"with an order":       {`{"words":"Hi","command":"dig"}`, nil, http.StatusBadRequest},
 		"no JSON":             {`Hello`, nil, http.StatusBadRequest},
+		"with a zero byte":    {`{"words":"a\u0000b"}`, nil, http.StatusBadRequest},
+		"from an odd name":    {`{"name":"J\u0000","words":"Hi"}`, nil, http.StatusBadRequest},
 	} {
 		if status, raw := w.letter(tc.body, tc.header...); status != tc.want {
 			t.Errorf("%s: %d %s, want %d", name, status, raw, tc.want)
 		}
+	}
+	// A page that has pointed its own name at this computer.
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, w.srv.URL+"/v1/worlds/wld_island/letters", strings.NewReader(good))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Host = "evil.example:8080"
+	for k, v := range map[string]string{"Content-Type": "application/json", "Origin": "http://evil.example:8080", "Sec-Fetch-Site": "same-origin"} {
+		req.Header.Set(k, v)
+	}
+	if resp, err := http.DefaultClient.Do(req); err != nil || resp.StatusCode != http.StatusForbidden {
+		t.Errorf("by a borrowed name: %v, %v", resp, err)
 	}
 	if l := w.box(); len(l) != 0 {
 		t.Errorf("the box holds %+v", l)

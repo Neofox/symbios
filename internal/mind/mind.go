@@ -88,8 +88,12 @@ type Mind struct {
 	LookedAt contracts.Tick      `json:"lookedAt"`
 	// Still is until when it does nothing, not even look: what it wanted came to
 	// nothing, or nothing comes to mind.
-	Still contracts.Tick         `json:"still"`
-	View  *contracts.Observation `json:"view,omitzero"` // the last look
+	Still contracts.Tick `json:"still"`
+	// Rush counts what came to nothing within one tick, at RushAt. After some of
+	// that it takes a breath, or it would ask for one thing after the other for ever.
+	Rush   int                    `json:"rush,omitzero"`
+	RushAt contracts.Tick         `json:"rushAt,omitzero"`
+	View   *contracts.Observation `json:"view,omitzero"` // the last look
 
 	Known    Known    `json:"known"`
 	Thinking Thinking `json:"thinking"`
@@ -372,6 +376,14 @@ func (m *Mind) finish(status contracts.ActionStatus, reason *contracts.ActionRea
 	m.Doing, m.View, m.LookedAt = nil, nil, 0
 	if !lived(idea.Verb, came) {
 		m.Still = m.Tick + m.ticks(1000)
+	}
+	if m.RushAt != m.Tick {
+		m.Rush, m.RushAt = 0, m.Tick
+	}
+	if came != Good {
+		if m.Rush++; m.Rush >= 20 {
+			m.Rush, m.Still = 0, m.Tick+m.ticks(1000)
+		}
 	}
 }
 

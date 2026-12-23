@@ -383,7 +383,7 @@ func (m *Mind) scene(o contracts.Observation, p *pending) (Scene, map[string]Ref
 	if j := in.Project; j != nil {
 		s.Project = &Plans{Title: j.Title, Why: j.Why, Since: m.moment(j.Since), Steps: j.Steps}
 		if b := j.Building; b != nil {
-			laid, all := b.placed()
+			laid, all := b.Done()
 			s.Project.Drawing = b.Layers
 			need := map[string]int64{}
 			for i, d := range b.drawn() {
@@ -779,7 +779,7 @@ func (m *Mind) change(c Change, q Asking) {
 		}
 		m.Known.remember(Moment{Tick: m.Tick, Verb: "project", Kind: in.Project.Title, Came: map[bool]Result{true: Good, false: "let_go"}[finished], Weight: weight})
 		if b := in.Project.Building; b != nil && b.Site != nil {
-			if laid, _ := b.placed(); laid > 0 && m.Known.Places[cellName(*b.Site)] == nil && m.View != nil {
+			if laid, _ := b.Done(); laid > 0 && m.Known.Places[cellName(*b.Site)] == nil && m.View != nil {
 				m.built(*m.View)
 			}
 		}
@@ -1006,7 +1006,18 @@ func (m *Mind) unsaid(text string) string {
 // names says whether a text calls a leaning by its name.
 func names(text string) bool {
 	text = strings.ToLower(text)
-	return slices.ContainsFunc([]string{"curious", "curiosity", "careful", "cautious", "patien", "playful", "my nature", "my character", "my personality"}, func(t string) bool { return strings.Contains(text, t) })
+	return slices.ContainsFunc(leanings, func(t string) bool { return strings.Contains(text, t) })
+}
+
+// leanings are the words for its four leanings, in the languages that a visitor
+// may write to it in. The model is told not to use them. This only catches a slip:
+// in other words, a creature can always give itself away, as anybody can.
+var leanings = []string{
+	"curious", "curiosity", "careful", "cautious", "patien", "playful", "my nature", "my character", "my personality",
+	"curieu", "curiosité", "prudent", "prudence", "joueur", "joueuse", "espiègle", "de nature", "mon caractère", "ma nature",
+	"neugier", "vorsicht", "geduld", "verspielt", "mein wesen", "mein charakter",
+	"curios", "cuidados", "cautelos", "pacien", "juguet", "brincalh", "mi carácter", "pazien", "prudente", "giocos", "nieuwsgierig", "voorzichtig", "speels",
+	"호기심", "조심스", "신중", "참을성", "인내심", "장난기", "好奇", "慎重", "用心深", "忍耐", "我慢強", "遊び好き", "谨慎", "耐心", "爱玩",
 }
 
 // repeats says whether a text has five words in a row of what the model was

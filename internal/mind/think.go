@@ -110,12 +110,13 @@ func (g Guess) name() string {
 
 // Thinking is its dealings with the models.
 type Thinking struct {
-	Count  int64   `json:"count"` // questions so far, for their names
-	Asking *Asking `json:"asking,omitzero"`
-	Day    int64   `json:"day"`
-	Today  [5]int  `json:"today"` // questions of this island day, by layer
-	Asked  [5]int  `json:"asked"` // of its life
-	Fails  [5]int  `json:"fails"` // in a row
+	Count    int64   `json:"count"` // questions so far, for their names
+	Asking   *Asking `json:"asking,omitzero"`
+	Day      int64   `json:"day"`
+	Today    [5]int  `json:"today"`             // questions of this island day, by layer
+	Sketched int     `json:"sketched,omitzero"` // drawings among them
+	Asked    [5]int  `json:"asked"`             // of its life
+	Fails    [5]int  `json:"fails"`             // in a row
 	// After is when it may ask a layer again that gave no answer.
 	After [5]contracts.Tick `json:"after"`
 	// Right and Wrong count the hunches that were tried, by layer.
@@ -166,7 +167,8 @@ type Note struct {
 const (
 	perDayJudgement = 600
 	perDaySmall     = 700
-	perDayDeep      = 24
+	perDayDeep      = 8          // long thoughts and the thought at the end of a day
+	perDayDrawings  = 16         // these cost a tenth of one
 	answerMillis    = 5 * 60_000 // then it no longer waits for one
 	roomHunches     = 100
 	roomNotes       = 20
@@ -193,14 +195,20 @@ func (m *Mind) may(l Layer) bool {
 	if l != SmallThought && t.Fails[SmallThought] >= 3 {
 		return false
 	}
-	return t.Today[l] < [5]int{0, 0, perDayJudgement, perDaySmall, perDayDeep}[l] && m.Tick >= t.After[l]
+	return t.Today[l] < [5]int{0, 0, perDayJudgement, perDaySmall, perDayDeep + t.Sketched}[l] && m.Tick >= t.After[l]
+}
+
+// maySketch is may for a drawing: it has a number of its own.
+func (m *Mind) maySketch() bool {
+	t := &m.Thinking
+	return t.Sketched < perDayDrawings && t.Fails[SmallThought] < 3 && m.Tick >= t.After[DeepThought]
 }
 
 // wonder looks for something worth a question, and asks it.
 func (m *Mind) wonder(o contracts.Observation) {
 	t := &m.Thinking
 	if day := int64(m.Tick) * m.StepMS / dayMillis; day != t.Day {
-		t.Day, t.Today = day, [5]int{}
+		t.Day, t.Today, t.Sketched = day, [5]int{}, 0
 	}
 	if t.Asking != nil {
 		if m.Tick-t.Asking.At <= m.ticks(answerMillis) {
@@ -226,7 +234,11 @@ func (m *Mind) wonder(o contracts.Observation) {
 			s = s.forArt()
 		}
 		q.Scene, t.Asking.Refs, t.Asking.Names, t.Asking.News = &s, refs, names, m.Inner.News
-		m.Inner.News = []string{}
+		if p.About == Drawing {
+			t.Asking.News = nil // it is for its next thought
+		} else {
+			m.Inner.News = []string{}
+		}
 	}
 	switch p.About {
 	case Strange:
@@ -245,6 +257,7 @@ func (m *Mind) wonder(o contracts.Observation) {
 		m.Inner.Ponder = ""
 	case Drawing:
 		m.Inner.Steps[0].Drawn = m.Tick
+		t.Sketched++
 	case DayOver:
 		t.DayAt = m.Tick
 	}
@@ -272,7 +285,7 @@ func (m *Mind) occasion(o contracts.Observation) *pending {
 			return p
 		}
 	}
-	if ask := m.sketches(); ask != "" && m.may(DeepThought) {
+	if ask := m.sketches(); ask != "" && m.maySketch() {
 		return &pending{Layer: DeepThought, About: Drawing, Ask: ask}
 	}
 	if m.Inner.Ponder != "" && m.may(DeepThought) {

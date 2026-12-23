@@ -69,6 +69,7 @@ type Step struct {
 	// what that looks like, and Drawn when it asked for that.
 	Sketch *Piece         `json:"sketch,omitzero"`
 	Drawn  contracts.Tick `json:"drawn,omitzero"`
+	Ready  bool           `json:"ready,omitzero"` // it stands before what it is going to paint or carve
 }
 
 // outcome is how a step stands.
@@ -1171,8 +1172,15 @@ func (m *Mind) wayOut(o contracts.Observation) bool {
 		}
 	}
 	if best == nil {
-		// Nothing to dig. If it is up on something, it lays itself a step.
+		// Nothing to dig. If it is up on blocks of its own, it takes them away under
+		// its feet, and else it lays itself a step.
 		m.Known.Walled = 0
+		if at := under(o); m.Known.Built[cellName(at)] && m.Known.Avoid[cellName(at)] <= m.Tick {
+			m.Known.Avoid[cellName(at)] = m.Tick + m.ticks(60_000)
+			m.Known.Walled = walledIn // there may be more of them below
+			m.do(Idea{Verb: Sink, Thing: cellName(at), Kind: groundGroup + solid[at], Why: "It is too high up to climb down, so it takes away what it stands on."}, contracts.ActionParams{DigParams: &contracts.DigParams{Cell: at}}, o)
+			return true
+		}
 		for _, d := range [][2]int64{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
 			at := contracts.BlockPos{X: here.X + d[0], Y: here.Y - 2, Z: here.Z + d[1]}
 			over := contracts.BlockPos{X: at.X, Y: here.Y - 1, Z: at.Z}

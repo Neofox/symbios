@@ -140,7 +140,7 @@ func (m *Mind) sketches() string {
 	}
 	s := in.Steps[0]
 	switch {
-	case s.Sketch != nil && s.Work == nil:
+	case s.Sketch != nil && s.Work == nil && s.Ready:
 		what := s.Sketch.Words
 		if s.Sketch.Title != "" {
 			what = strings.TrimSpace(strconv.Quote(s.Sketch.Title) + ". " + what)
@@ -158,7 +158,7 @@ func (m *Mind) sketches() string {
 // mayDraw says whether a drawing for this step is on its way or can be asked for.
 func (m *Mind) mayDraw(s *Step) bool {
 	a := m.Thinking.Asking
-	return a != nil && a.About == Drawing || s.Drawn == 0 && (m.may(DeepThought) || a != nil)
+	return a != nil && a.About == Drawing || s.Drawn == 0 && (m.maySketch() || a != nil && m.Thinking.Sketched < perDayDrawings)
 }
 
 // drew takes over a drawing. Whatever else the answer says it leaves aside.
@@ -364,6 +364,7 @@ func (m *Mind) express(o contracts.Observation, seen []thing, s *Step, last Verb
 		return how, why
 	}
 	if s.Work == nil {
+		s.Ready = true
 		if m.mayDraw(s) {
 			return m.act(s, Idea{Verb: Think, Why: "It stands before the " + plain(t.kind) + " and thinks about what it should look like."}, contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: 3000}}, o), ""
 		}
@@ -401,6 +402,9 @@ func (m *Mind) mail(o contracts.Observation, seen []thing, s *Step, last Verb, c
 		return done, ""
 	case s.Do == DoSend && s.Acts == 0 && m.sentInVain() >= mostUnanswered && m.Tick-in.Mail[len(in.Mail)-1].Tick < m.ticks(dayMillis):
 		return stuck, "no_answer_yet"
+	}
+	if p := m.Known.Places[s.Thing]; p == nil || p.Kind != letterBox {
+		s.Thing = "" // whatever it named, letters are in the letter box
 	}
 	s.Kind = letterBox
 	t, how, why := m.reach(o, seen, s, last, came)
@@ -520,7 +524,10 @@ func (k *Known) knowsA(kind string) bool {
 
 // says is the same step with the same thing to say.
 func (s Step) says(t Step) bool {
-	return s.Words == t.Words && reflect.DeepEqual(s.Work, t.Work) && reflect.DeepEqual(s.Sketch, t.Sketch) && reflect.DeepEqual(s.Tune, t.Tune)
+	if s.Sketch != nil || t.Sketch != nil {
+		return reflect.DeepEqual(s.Sketch, t.Sketch) // the same idea, drawn already or not
+	}
+	return s.Words == t.Words && reflect.DeepEqual(s.Work, t.Work) && reflect.DeepEqual(s.Tune, t.Tune)
 }
 
 // subject is what a step has to say, in a few words.
@@ -587,6 +594,12 @@ func (m *Mind) itches(o contracts.Observation, seen []thing) []string {
 		if most >= 24 {
 			out = append(out, fmt.Sprintf("you carry %d %s and have drawn nothing to build with them", most, item))
 		}
+	}
+	switch n := len(in.Works); {
+	case n == 0:
+		out = append(out, "you have never yet made a sign, a picture, a carving or a tune, and do not know what you would need for it")
+	case m.Tick-in.Works[n-1].Tick > m.ticks(3*3_600_000):
+		out = append(out, "it is long ago that you wrote, painted, carved or played something")
 	}
 	return out
 }

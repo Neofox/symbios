@@ -15,6 +15,7 @@ import (
 
 	"symbios/generated/go/contracts"
 	"symbios/internal/runtime"
+	"symbios/internal/world"
 )
 
 // The door for a creature's mind (ADR 0028):
@@ -343,6 +344,11 @@ func (d *doorVisit) reply(ctx context.Context, m contracts.MindRequest) (contrac
 	if !known {
 		return contracts.MindReply{MindRefusal: &contracts.MindRefusal{ID: &act.ID,
 			Error: contracts.APIError{Code: contracts.ErrorCodeBadRequest, Message: "there is no item of that name"}}}, nil
+	}
+	if !world.ReadableAction(cmd.Action) {
+		// Not even a refusal of it could be kept in every store.
+		return contracts.MindReply{MindRefusal: &contracts.MindRefusal{ID: &act.ID,
+			Error: contracts.APIError{Code: contracts.ErrorCodeBadRequest, Message: "there is something unreadable in the text"}}}, nil
 	}
 	// Once the world takes the command it finishes, even if the mind is gone.
 	o, err := rt.SubmitAction(context.WithoutCancel(ctx), cmd)

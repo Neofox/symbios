@@ -26,7 +26,7 @@ func (e *echo) Write(context.Context, models.WriteRequest) (models.WriteResult, 
 	if e.calls++; e.calls > 2 {
 		return models.WriteResult{}, models.ErrBusy
 	}
-	return models.WriteResult{Text: `{"thought":"It is sweet.","say":"Mm!","mood":null,"keepGoing":true,"steps":[],"project":[],"remember":null,"keepInMind":[],"name":null,"ponder":null,"guesses":[{"says":"food","kind":"material.plum","items":[]}]}`, Usage: &budget.Usage{Input: 3000, Output: 500, Reasoning: 300}}, nil
+	return models.WriteResult{Text: `{"thought":"It is sweet.","say":"Mm!","mood":null,"keepGoing":true,"steps":[],"project":[],"work":[],"tune":[],"letter":null,"remember":null,"keepInMind":[],"name":null,"ponder":null,"guesses":[{"says":"food","kind":"material.plum","items":[]}]}`, Usage: &budget.Usage{Input: 3000, Output: 500, Reasoning: 300}}, nil
 }
 
 func TestAskSaysWhatEachThoughtCost(t *testing.T) {

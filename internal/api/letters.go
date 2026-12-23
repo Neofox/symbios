@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"mime"
+	"net"
 	"net/http"
 	"strings"
 
@@ -29,6 +30,13 @@ func (s *Server) postLetter(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := http.NewCrossOriginProtection().Check(r); err != nil {
 		s.fail(w, http.StatusForbidden, contracts.ErrorCodeForbidden, "letters from another site are not taken")
+		return
+	}
+	// A page can point a name of its own at this computer. Then its letters look
+	// as if they came from here, and only the name gives it away. With a token the
+	// token decides, because then the runtime may have a name.
+	if s.AdminToken == "" && !loopback(r.Host) {
+		s.fail(w, http.StatusForbidden, contracts.ErrorCodeForbidden, "letters are taken at localhost only")
 		return
 	}
 	if s.AdminToken != "" {
@@ -56,7 +64,7 @@ func (s *Server) postLetter(w http.ResponseWriter, r *http.Request) {
 	case err == nil:
 		s.write(w, http.StatusCreated, posted)
 	case errors.Is(err, world.ErrNoLetter):
-		s.fail(w, http.StatusBadRequest, contracts.ErrorCodeBadRequest, "the letter is empty")
+		s.fail(w, http.StatusBadRequest, contracts.ErrorCodeBadRequest, "there is nothing to read in the letter")
 	case errors.Is(err, world.ErrNoLetterBox):
 		s.fail(w, http.StatusNotFound, contracts.ErrorCodeNotFound, "this world has no letter box")
 	case errors.Is(err, world.ErrLetterBoxFull):
@@ -65,4 +73,18 @@ func (s *Server) postLetter(w http.ResponseWriter, r *http.Request) {
 		s.logger().Error("api: letter", "err", err)
 		s.fail(w, http.StatusServiceUnavailable, contracts.ErrorCodeUnavailable, "the simulation is not running")
 	}
+}
+
+// loopback reports whether a request was made to this computer by its own
+// name or address.
+func loopback(hostport string) bool {
+	host := hostport
+	if h, _, err := net.SplitHostPort(hostport); err == nil {
+		host = h
+	}
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(strings.Trim(host, "[]"))
+	return ip != nil && ip.IsLoopback()
 }

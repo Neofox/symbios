@@ -3,6 +3,7 @@ package mind
 import (
 	"cmp"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 
@@ -54,8 +55,12 @@ type Building struct {
 	// Fails counts what went wrong with the block it is at.
 	At    int `json:"at"`
 	Fails int `json:"fails"`
-	// Hidden are the blocks that it could not lay from where it is up on its pile.
-	Hidden []int `json:"hidden,omitzero"`
+	// Hidden are the blocks that it could not lay from where it is up on its pile,
+	// and Misses how often it failed with each block, from wherever it was.
+	Hidden []int       `json:"hidden,omitzero"`
+	Misses map[int]int `json:"misses,omitzero"`
+	// Down says that it is done up there, and comes all the way down.
+	Down bool `json:"down,omitzero"`
 	// Again says that it is going round once more for what it had given up.
 	Again bool `json:"again,omitzero"`
 }
@@ -156,8 +161,8 @@ func (b *Building) size() (across, deep int64) {
 	return across, deep
 }
 
-// placed says how many blocks are laid, of how many.
-func (b *Building) placed() (laid, all int) {
+// Done says how many blocks are laid, of how many.
+func (b *Building) Done() (laid, all int) {
 	for _, state := range b.Laid {
 		if state == 'x' {
 			laid++
@@ -202,6 +207,15 @@ func (m *Mind) build(o contracts.Observation, seen []thing, s *Step, last Verb, 
 		}
 		b.Laid = slices.Repeat([]byte{'.'}, len(all))
 	}
+	if last == Build && came != Good && came != Result(contracts.ActionReasonCodeCellNotEmpty) && b.At < len(all) && b.Laid[b.At] == '.' && s.Spot == cellName(plus(*b.Site, all[b.At].at)) && lived(Build, came) {
+		if b.Misses == nil {
+			b.Misses = map[int]int{}
+		}
+		// What nothing holds it need not try from every side.
+		if b.Misses[b.At]++; b.Misses[b.At] >= mostMisses || came == Result(contracts.ActionReasonCodeNoSupport) {
+			b.Laid[b.At], b.Fails = '-', 0
+		}
+	}
 	switch full := last == Build && came == Result(contracts.ActionReasonCodeCellNotEmpty); {
 	case (last == Build || last == SetDown) && (came == Good || full):
 		// What it laid below the drawing, to fill a dip, is no part of it.
@@ -231,6 +245,9 @@ func (m *Mind) build(o contracts.Observation, seen []thing, s *Step, last Verb, 
 	}
 	if came == Result(contracts.ActionReasonCodeInventoryFull) && len(m.Known.Scaffold) == 0 && m.unload(o, s, all) {
 		return acting, ""
+	}
+	if b.Down = b.Down && len(m.Known.Scaffold) > 0; b.Down {
+		return m.sink(o, s), ""
 	}
 	from := o.Self.Transform.Position
 	solid := map[contracts.BlockPos]string{}
@@ -297,7 +314,7 @@ func (m *Mind) build(o contracts.Observation, seen []thing, s *Step, last Verb, 
 		if len(m.Known.Scaffold) > 0 && slices.Contains(b.Hidden, next) {
 			// Something hides it from here. From higher up it may see over the edge,
 			// and else it tries another side.
-			if at := plus(*b.Site, all[next].at); here.Y <= at.Y && level2(here, at) <= 2 && (last != Rise || came == Good) {
+			if at := plus(*b.Site, all[next].at); here.Y <= at.Y && level2(here, at) <= wide && (last != Rise || came == Good) {
 				if held(o, all[next].item) > 1 {
 					b.At = next
 					return m.rise(o, seen, s, all[next].item, 1)
@@ -311,7 +328,7 @@ func (m *Mind) build(o contracts.Observation, seen []thing, s *Step, last Verb, 
 	}
 	if next < 0 && !b.Again && slices.Contains(b.Laid, '-') {
 		// What it could not lay it tries once more, now that the rest stands.
-		b.Again = true
+		b.Again, b.Misses = true, nil
 		for i := range b.Laid {
 			if b.Laid[i] == '-' {
 				b.Laid[i] = '.'
@@ -323,7 +340,7 @@ func (m *Mind) build(o contracts.Observation, seen []thing, s *Step, last Verb, 
 		return m.sink(o, s), ""
 	}
 	if next < 0 {
-		laid, _ := b.placed()
+		laid, _ := b.Done()
 		if laid > 0 {
 			m.built(o)
 		}
@@ -369,15 +386,15 @@ func (m *Mind) build(o contracts.Observation, seen []thing, s *Step, last Verb, 
 	}
 	if !m.reaches(o, *b.Site, all[next]) {
 		// From the ground right by it, or from a pile of blocks under its feet.
-		if up := at.Y - here.Y; up > 4 && level2(here, at) <= 2 && (last == GoTo || last == Rise || last == "") && came == Good {
-			return m.rise(o, seen, s, item, up-4)
+		if up := at.Y - here.Y - above(here, at); up > 0 && level2(here, at) <= wide && (last == GoTo || last == Rise || last == "") && came == Good {
+			return m.rise(o, seen, s, item, up)
 		} else if len(m.Known.Scaffold) > 0 {
 			if last == Rise && came != Good {
 				b.At, b.Fails = next, b.Fails+1
 			}
 			return m.sink(o, s), ""
 		}
-	} else if b.Fails >= 2 && at.Y >= b.Site.Y+3 && len(m.Known.Scaffold) == 0 && last == GoTo && came == Good && level2(here, at) <= 2 {
+	} else if b.Fails >= 2 && at.Y > b.Site.Y && len(m.Known.Scaffold) == 0 && last == GoTo && came == Good && level2(here, at) <= wide {
 		return m.rise(o, seen, s, item, 1) // it cannot see it from down here
 	}
 	inside := here.X == at.X && here.Z == at.Z && at.Y >= here.Y-1 && at.Y < here.Y+4
@@ -488,12 +505,30 @@ func (b *Building) next(all []block, far func(int) int) int {
 		}
 		return 2
 	}
+	// Of what stands on something, the innermost goes first: once the edge stands
+	// it hides the middle.
+	drawn := map[contracts.BlockPos]bool{}
+	for _, d := range all {
+		drawn[d.at] = !d.thing()
+	}
+	inner := func(i int) int {
+		deep := 0
+		for holds(i) == 0 && !all[i].thing() {
+			for _, n := range []contracts.BlockPos{{X: 1}, {X: -1}, {Z: 1}, {Z: -1}} {
+				if at := all[i].at; !drawn[contracts.BlockPos{X: at.X + n.X*int64(deep+1), Y: at.Y, Z: at.Z + n.Z*int64(deep+1)}] {
+					return deep
+				}
+			}
+			deep++
+		}
+		return deep
+	}
 	best := -1
 	for i, d := range all {
 		if b.Laid[i] != '.' || far(i) < 0 {
 			continue
 		}
-		if best < 0 || cmp.Or(cmp.Compare(d.size[0], all[best].size[0]), cmp.Compare(d.at.Y, all[best].at.Y), cmp.Compare(holds(i), holds(best)), cmp.Compare(far(i), far(best))) < 0 {
+		if best < 0 || cmp.Or(cmp.Compare(d.size[0], all[best].size[0]), cmp.Compare(d.at.Y, all[best].at.Y), cmp.Compare(holds(i), holds(best)), cmp.Compare(inner(best), inner(i)), cmp.Compare(far(i), far(best))) < 0 {
 			best = i
 		}
 	}
@@ -503,6 +538,15 @@ func (b *Building) next(all []block, far func(int) int) int {
 // level2 is how many blocks lie between two cells, not counting the height.
 func level2(a, b contracts.BlockPos) int64 {
 	return max(a.X-b.X, b.X-a.X, a.Z-b.Z, b.Z-a.Z)
+}
+
+// wide is how many blocks away it can lay one at all, if it stands high enough.
+const wide = 4
+
+// above is how much higher than its feet it can lay a block that is so far away.
+func above(here, at contracts.BlockPos) int64 {
+	dx, dz := at.X-here.X, at.Z-here.Z
+	return min(4, int64(math.Floor(math.Sqrt(float64(max(0, 25-dx*dx-dz*dz)))-0.5)))
 }
 
 // placeReach is how far it can set a thing down, in centimetres.
@@ -560,6 +604,7 @@ func under(o contracts.Observation) contracts.BlockPos {
 
 // sink takes away the block it stands on, and comes down with it.
 func (m *Mind) sink(o contracts.Observation, s *Step) outcome {
+	m.Inner.Project.Building.Down = true
 	idea := Idea{Verb: Sink, Thing: cellName(under(o)), Kind: groundGroup + "blocks", Why: "It comes down again, and takes its blocks along."}
 	return m.act(s, idea, contracts.ActionParams{DigParams: &contracts.DigParams{Cell: under(o)}}, o)
 }
@@ -677,8 +722,12 @@ func (m *Mind) unload(o contracts.Observation, s *Step, all []block) bool {
 	return false
 }
 
-// sides is how many places it tries to lay one block from.
-const sides = 6
+// sides is how many places it tries to lay one block from, and mostMisses how
+// often in all, counting every height of its pile.
+const (
+	sides      = 10
+	mostMisses = 12
+)
 
 // beside goes to where it can lay a block from: another place each time. A
 // block of the roof it lays from right below, or, where that is a wall, from two
@@ -701,20 +750,30 @@ func (m *Mind) beside(o contracts.Observation, s *Step, b *Building, at contract
 		way [2]int64
 		far int64
 	}
-	tries := [sides]stand{{out, 2}, {other, 2}, {out, -1}, {other, -1}, {out, 1}, {out, -2}}
+	tries := []stand{{out, 2}, {other, 2}, {out, -1}, {other, -1}, {out, 1}, {out, -2}}
 	if at.Y >= b.Site.Y+4 {
-		tries = [sides]stand{{out, 0}, {out, 2}, {other, 2}, {out, -2}, {other, -2}, {out, 1}}
+		tries = []stand{{out, 0}, {out, 2}, {other, 2}, {out, -2}, {other, -2}, {out, 1}}
 	}
 	// Where the drawing has a wall it does not stand, nor in a room that has no
 	// way out when it is done.
 	free := b.free()
-	to := contracts.BlockPos{X: at.X, Y: b.Site.Y, Z: at.Z}
-	for i := range sides {
-		t := tries[(b.Fails+i)%sides]
-		if to.X, to.Z = at.X+t.way[0]*t.far, at.Z+t.way[1]*t.far; free([2]int64{to.X, to.Z}) {
-			break
+	var stands [][2]int64
+	for _, t := range tries {
+		if c := [2]int64{at.X + t.way[0]*t.far, at.Z + t.way[1]*t.far}; free(c) {
+			stands = append(stands, c)
 		}
 	}
+	// Into the middle of something solid it reaches from right outside.
+	x, z := at.X-b.Site.X, at.Z-b.Site.Z
+	outside := []struct{ x, z, far int64 }{{-1, z, x + 1}, {across, z, across - x}, {x, -1, z + 1}, {x, deep, deep - z}}
+	slices.SortStableFunc(outside, func(a, b struct{ x, z, far int64 }) int { return cmp.Compare(a.far, b.far) })
+	for i, out := range outside {
+		if c := [2]int64{b.Site.X + out.x, b.Site.Z + out.z}; (out.far <= wide || i == 0) && !slices.Contains(stands, c) {
+			stands = append(stands, c)
+		}
+	}
+	c := stands[b.Fails%len(stands)]
+	to := contracts.BlockPos{X: c[0], Y: b.Site.Y, Z: c[1]}
 	spot, within := middle(o, to), 0.1
 	spot.Y -= o.Blocks.BlockMeters / 2
 	return m.act(s, Idea{Verb: GoTo, Thing: besideCell + cellName(at), Why: "It goes to the other side of what it builds."}, contracts.ActionParams{MoveToParams: &contracts.MoveToParams{Position: &spot, ArriveWithinMeters: &within}}, o)

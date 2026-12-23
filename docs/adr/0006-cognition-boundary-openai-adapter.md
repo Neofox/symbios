@@ -22,23 +22,24 @@ Jérôme wants a creature with a train of thought that says things, "not just a 
 | - | - | - |
 | Its steps are done | Small thought | 20 seconds after the last one, and 80 an hour over time |
 | A step failed, or something new is worth a stop | Small thought | 60 seconds |
-| It is at the last step | Small thought, so that it can go on without a pause | 75 seconds |
-| In the middle of long work | Small thought | 3 minutes |
+| It is at the last step | Small thought, so that it can go on without a pause | 45 seconds |
+| In the middle of long work | Small thought | 100 seconds |
 | Two thoughts in a row wanted what cannot even begin, or nothing at all | Its own rules for a while, then a small thought | 90 seconds |
-| A small thought names a question worth a long one, such as the drawing of a house | Deep thought | 8 an island day, with the next line |
+| A small thought names a question worth a long one | Deep thought | 8 an island day, with the next line |
+| It stands before an easel or a stone, or begins to build, and has only the idea | A drawing: Deep thought with little effort, instructions of its own and only what bears on it | 16 an island day |
 | It falls asleep on a day with something in it: what was it like, and what does it want to keep in mind | Deep thought | Once a night |
 | Things in its hands or within five metres that it knows nothing of | Judgement: is each good to eat? | 20 seconds |
 | It is busy and sees something for the first time | Judgement: is it worth a stop? | 60 seconds |
 
 - While it waits for a thought it stands and thinks, up to 25 seconds. Its rules may pass the time and do nothing with its things.
 - A layer that gives no answer is left alone, from 45 seconds, or five minutes where there is no model or no money, doubling each time up to half an hour. After three thoughts in a row that never came it asks for nothing else, and lives by its rules. Its project waits.
-- An island day has at most 600 judgements, 700 small and 8 deep thoughts. That is a guard against a fault that asks without end. What they cost is in the [ledger](0007-credit-aware-usage-ledger.md).
+- An island day has at most 600 judgements, 700 small thoughts, 8 deep ones and 16 drawings. That is a guard against a fault that asks without end. What they cost is in the [ledger](0007-credit-aware-usage-ledger.md).
 
-**What a model wants is a wish, and what it says of the world is a hunch.** A wish is one of 18 deeds, about things the question named, and the world still checks every action. A hunch can take four forms: a kind is food, it is not, an item can be taken from a kind, or something comes of some items together. It is kept apart from kinds, rules and skills, and ends when the creature has tried it. Then only the world's answer counts.
+**What a model wants is a wish, and what it says of the world is a hunch.** A wish is one of 24 deeds, about things the question named, and the world still checks every action. A hunch can take four forms: a kind is food, it is not, an item can be taken from a kind, or something comes of some items together. It is kept apart from kinds, rules and skills, and ends when the creature has tried it. Then only the world's answer counts.
 
-**A question tells a moment** (`Scene`) in plain words: what it carries, sees and remembers, what it can make, what could be made right here, what happened since its last thought, its last thoughts and its project. No recipe it has not seen, no map, nothing it has not come across. What seldom changes comes first, so that the provider can keep it.
+**A question tells a moment** (`Scene`) in plain words: what it carries, sees and remembers, what it can make, what could be made right here, what happened since its last thought, its last thoughts, its project, its works and letters, and what its hands itch to do with what lies ready. No recipe it has not seen, no map, nothing it has not come across. What seldom changes comes first, so that the provider can keep it.
 
-**A thought hears how it feels to be this creature,** in four sentences and never by a name or a number, and is told never to put that into words. A sentence that names a leaning or repeats five words of those four is cut. A judgement hears nothing of it.
+**A thought hears how it feels to be this creature,** in four sentences and never by a name or a number, and is told never to put that into words. A sentence that names a leaning, in one of ten languages, or repeats five words of those four is cut. That catches a slip. In other words any creature can give itself away. A judgement hears nothing of it.
 
 **One file knows the library,** `internal/mind/models/openai.go`, behind two small interfaces, `Judger` and `Writer`. Its settings are fixed:
 
@@ -52,11 +53,11 @@ Jérôme wants a creature with a train of thought that says things, "not just a 
 | - | - | - | -: | -: |
 | 2, judgement | `gpt-6-luna` | — | 200,000 · 4,096 (not charged) | 30 s |
 | 3, small thought | `gpt-6-luna` | low | 40,000 · 4,000 | 2 min |
-| 4, deep thought | `gpt-6.2-sol` | high | 40,000 · 16,000 | 8 min |
+| 4, deep thought | `gpt-6.2-sol` | high, and low for a drawing | 40,000 · 16,000 | 8 min |
 
 `SYMBIOS_QUICK_MODEL`, `SYMBIOS_SMALL_MODEL`, `SYMBIOS_DEEP_MODEL` and the two `_EFFORT` settings replace them.
 
-**The answer is checked** against `ThoughtDraft`, cut to 480 letters and made printable. Text from the world goes to the model as data and never as instructions.
+**The answer is checked** against `ThoughtDraft`, cut to 480 letters and made printable. Text from the world, a visitor's letter too, goes to the model as data and never as instructions.
 
 ## Consequences
 

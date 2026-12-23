@@ -295,12 +295,16 @@ func (m *Mind) compare(o contracts.Observation) {
 		}
 	}
 	m.Known.Beside = ""
-	if at := o.Self.Transform.Position; distance(at, p.At) > 100 && (p.Stood == nil || distance(at, *p.Stood) > 60) {
+	near := 100
+	if p.Before {
+		near = 200 // of what it knows from another island it is less sure
+	}
+	if at := o.Self.Transform.Position; distance(at, p.At) > near && (p.Stood == nil || distance(at, *p.Stood) > 60) {
 		// From where it stands now a ledge or a bush may hide it. That it is gone
 		// it knows only right there, or where it once stood and saw it.
 		return
 	}
-	if p.Bed {
+	if p.Bed && !p.Before {
 		// Beds do not walk off. There is a wall between, and it tries again.
 		m.Known.Avoid[id] = m.Tick + m.ticks(5*60_000)
 		return

@@ -258,6 +258,12 @@ func TestAMindActsForItsOwnCreatureOnly(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
+	// What no store can keep does not even get as far as a refusal by the world.
+	zero := walkFrom(seen, "cmd_doorzero001", 1)
+	zero.Action = contracts.ActionParams{PostLetterParams: &contracts.PostLetterParams{TargetEntityID: "ent_letterbox", Words: "a\x00b"}}
+	if _, err := l.Act(t.Context(), zero); !errors.Is(err, link.ErrRefused) {
+		t.Errorf("a zero byte: %v", err)
+	}
 	if o, err := l.Act(t.Context(), walkFrom(seen, "cmd_doorown0001", 1)); err != nil || o.Status != contracts.ActionStatusAccepted {
 		t.Fatalf("its own action: %+v, %v", o, err)
 	}

@@ -37,8 +37,9 @@ type Known struct {
 	Built   map[string]bool           `json:"built,omitzero"` // the cells of the blocks it laid itself
 	// Scaffold is the pile of blocks that it put under its feet, from the ground up.
 	Scaffold []contracts.BlockPos      `json:"scaffold,omitzero"`
-	Been     map[string]contracts.Tick `json:"been"`  // squares of ground, by when it was last there
-	Avoid    map[string]contracts.Tick `json:"avoid"` // things that did not work, until when it leaves them
+	Stranded int                       `json:"stranded,omitzero"` // how often in a row it could not come down from it
+	Been     map[string]contracts.Tick `json:"been"`              // squares of ground, by when it was last there
+	Avoid    map[string]contracts.Tick `json:"avoid"`             // things that did not work, until when it leaves them
 
 	Beside string         `json:"beside"` // the thing it went to last, while it stays there
 	Hoped  bool           `json:"hoped"`  // it came back there for what it remembered of it
@@ -184,8 +185,13 @@ func (k *Known) piled(idea Idea, came Result) {
 			k.Scaffold = append(k.Scaffold, at)
 		}
 	case idea.Verb == Sink && came == Good && n > 0:
-		k.Scaffold = k.Scaffold[:n-1]
-	case idea.Verb == Sink:
+		k.Scaffold, k.Stranded = k.Scaffold[:n-1], 0
+	case idea.Verb == Sink && lived(Sink, came):
+		// That it broke off by itself says nothing: it still stands up there.
+		if k.Stranded++; k.Stranded < 3 {
+			return
+		}
+		k.Stranded = 0
 		for _, at := range k.Scaffold {
 			k.own(cellName(at))
 		}

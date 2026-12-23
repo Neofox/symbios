@@ -3,6 +3,7 @@ package world
 import (
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	c "symbios/generated/go/contracts"
@@ -22,6 +23,31 @@ const (
 	maxTuneMillis     = 60_000
 )
 
+// Readable reports whether a text can stand in the world: letters, signs and
+// spaces, and line breaks. Control characters say nothing to anybody, and some
+// stores refuse them.
+func Readable(texts ...*string) bool {
+	for _, t := range texts {
+		if t != nil && strings.ContainsFunc(*t, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' }) {
+			return false
+		}
+	}
+	return true
+}
+
+// ReadableAction is Readable for all that a creature says with an action.
+func ReadableAction(p c.ActionParams) bool {
+	switch {
+	case p.InscribeParams != nil:
+		return Readable(p.InscribeParams.Work.Title, p.InscribeParams.Work.Words)
+	case p.PlayParams != nil:
+		return Readable(p.PlayParams.Tune.Title)
+	case p.PostLetterParams != nil:
+		return Readable(&p.PostLetterParams.Words)
+	}
+	return true
+}
+
 // bears is what can be put on a placed object. It is nil for most.
 func (s *State) bears(e *c.Entity) []c.WorkKind {
 	if e == nil || e.PlacedItemType == nil {
@@ -35,6 +61,9 @@ func (s *State) bears(e *c.Entity) []c.WorkKind {
 // shape with equally large layers.
 func workMillis(w c.Work) int64 {
 	ms, some := int64(0), false
+	if !Readable(w.Title, w.Words) {
+		return 0
+	}
 	if w.Words != nil {
 		if strings.TrimSpace(*w.Words) == "" {
 			return 0
@@ -177,7 +206,7 @@ func tuneMillis(t c.Tune) int64 {
 			notes++
 		}
 	}
-	if ms := eighths * t.EighthMillis; notes > 0 && ms <= maxTuneMillis {
+	if ms := eighths * t.EighthMillis; notes > 0 && ms <= maxTuneMillis && Readable(t.Title) {
 		return ms
 	}
 	return 0

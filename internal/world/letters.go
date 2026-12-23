@@ -28,8 +28,8 @@ var (
 	ErrNoLetterBox = errors.New("world: there is no letter box")
 	// ErrLetterBoxFull: the creatures have not read the last ones yet.
 	ErrLetterBoxFull = errors.New("world: the letter box is full")
-	// ErrNoLetter: it says nothing.
-	ErrNoLetter = errors.New("world: the letter is empty")
+	// ErrNoLetter: it says nothing, or nothing that one could read.
+	ErrNoLetter = errors.New("world: there is nothing to read in the letter")
 )
 
 // savedLetters is the box of the whole world: every letter box opens on it.
@@ -53,6 +53,12 @@ func (s *State) letterBox(e *c.Entity) bool {
 
 func (s *State) hasLetterBox() bool {
 	return slices.ContainsFunc(s.order, func(id c.EntityID) bool { return s.letterBox(s.entities[id]) })
+}
+
+// lastLetterBox reports whether e is the only letter box there is. Nobody can
+// carry that one off: the visitors would have no way left to the creatures.
+func (s *State) lastLetterBox(e *c.Entity) bool {
+	return s.letterBox(e) && !slices.ContainsFunc(s.order, func(id c.EntityID) bool { return id != e.ID && s.letterBox(s.entities[id]) })
 }
 
 func waits(l c.Letter) bool { return l.From == c.LetterFromVisitor && l.ReadTick == nil }
@@ -92,7 +98,7 @@ func (s *State) putLetter(l c.Letter, actor *c.EntityID, correlation *c.Correlat
 // RefuseLetter says why a visitor's letter cannot be delivered now, if so.
 func (s *State) RefuseLetter(n c.NewLetter) error {
 	switch {
-	case strings.TrimSpace(n.Words) == "":
+	case strings.TrimSpace(n.Words) == "" || !Readable(n.Name, &n.Words):
 		return ErrNoLetter
 	case !s.hasLetterBox():
 		return ErrNoLetterBox
@@ -111,7 +117,7 @@ func (s *State) DeliverLetter(n c.NewLetter, out *StepOutput) (c.Letter, error) 
 }
 
 func letterPostMillis(words string) int64 {
-	if strings.TrimSpace(words) == "" {
+	if strings.TrimSpace(words) == "" || !Readable(&words) {
 		return 0
 	}
 	return min(postMillis+letterMillis*int64(utf8.RuneCountInString(words)), maxPostMillis)
@@ -183,7 +189,7 @@ func (s *State) restoreLetters(saved savedLetters) error {
 		}
 		byCreature := l.From == c.LetterFromCreature
 		if l.ID <= last || l.WrittenTick < 0 || l.WrittenTick > s.Tick || byCreature != (l.CreatureID != nil) || byCreature && l.ReadTick != nil ||
-			l.ReadTick != nil && (*l.ReadTick < l.WrittenTick || *l.ReadTick > s.Tick) || strings.TrimSpace(l.Words) == "" {
+			l.ReadTick != nil && (*l.ReadTick < l.WrittenTick || *l.ReadTick > s.Tick) || strings.TrimSpace(l.Words) == "" || !Readable(l.Name, &l.Words) {
 			return fmt.Errorf("world: checkpoint letter %d is inconsistent", l.ID)
 		}
 		last = l.ID

@@ -141,6 +141,13 @@ func TestWorks(t *testing.T) {
 			t.Errorf("%s takes %d ms", name, ms)
 		}
 	}
+	zero := "a\x00b"
+	for name, p := range map[string]c.ActionParams{"words": inscribe(sign.ID, c.Work{Words: &zero}), "title": inscribe(easel.ID, c.Work{Title: &zero, Picture: rows("b")})} {
+		refused(t, s, "cmd_zero"+name, p, c.ActionReasonCodeInvalidParams)
+		if ReadableAction(p) {
+			t.Errorf("a zero byte in the %s counts as readable", name)
+		}
+	}
 	refused(t, s, "cmd_uneven01", inscribe(easel.ID, c.Work{Picture: rows("bb", "b")}), c.ActionReasonCodeInvalidParams)
 	refused(t, s, "cmd_wrong001", inscribe(sign.ID, c.Work{Picture: rows("bb")}), c.ActionReasonCodeNotASurface)
 	refused(t, s, "cmd_both0001", inscribe(sign.ID, c.Work{Words: new("Hi"), Picture: rows("bb")}), c.ActionReasonCodeNotASurface)
@@ -306,8 +313,14 @@ func TestLetters(t *testing.T) {
 		t.Errorf("it kept %d letters, the first is number %d, not %d", len(l), l[0].ID, waitingID)
 	}
 
+	// Nobody carries off the last box. With a second one, either can go.
+	refused(t, s, "cmd_carryoff", pickUpAction(box.ID), c.ActionReasonCodeNotPickable)
+	second := placeAtFree(t, s, "cmd_second01", "furniture.letter_box")
+	o, _ = finishWork(t, s, workCommand(s, "cmd_carryof2", pickUpAction(box.ID)))
+	requireOutcome(t, o, c.ActionStatusCompleted, "")
+
 	// Without a box nothing arrives.
-	s.Remove(box.ID)
+	s.Remove(second.ID)
 	if _, err := deliver("Hello?"); !errors.Is(err, ErrNoLetterBox) {
 		t.Errorf("without a box: %v", err)
 	}

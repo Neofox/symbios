@@ -210,7 +210,7 @@ func TestACloudDoesNotStand(t *testing.T) {
 		func(q mind.Question) mind.Answer { said = strings.Join(q.Scene.News, " "); return goOn(q) })
 	s.l.over = func() bool { return said != "" }
 	s.l.run(t, 18000)
-	if n := len(s.l.standing("block.plank")); n != 0 || strings.Contains(said, "stands as it was drawn") || !strings.Contains(said, "4 of its blocks would not hold") {
+	if n := len(s.l.standing("block.plank")); n != 0 || strings.Contains(said, "stands as it was drawn") || !strings.Contains(said, "4 of its blocks could not be laid") {
 		t.Errorf("%d planks hang in the air, and it heard: %s", n, said)
 	}
 	for id, p := range s.l.mind.Known.Places {

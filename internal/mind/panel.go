@@ -125,7 +125,7 @@ func (m *Mind) inside(p *contracts.MindPanel) {
 			p.Project.Steps = append(p.Project.Steps, contracts.PanelStep{Text: text(s.Text), Done: s.Done})
 		}
 		if j.Building != nil {
-			laid, all := j.Building.placed()
+			laid, all := j.Building.Done()
 			p.Project.Blocks = &contracts.PanelBlocks{Placed: int64(laid), All: int64(all)}
 		}
 	}
@@ -339,7 +339,7 @@ func (r Result) words() string {
 		return "it will become " + plain(item) + ", and that takes a while"
 	}
 	if n, ok := strings.CutPrefix(string(r), "missing:"); ok {
-		return "it stands, but " + n + " of its blocks would not hold where they were drawn"
+		return "it stands, but " + n + " of its blocks could not be laid where they were drawn"
 	}
 	if item, ok := strings.CutPrefix(string(r), "lacks:"); ok {
 		return "there was not enough " + plain(item) + ", and it knows nowhere to get more"
