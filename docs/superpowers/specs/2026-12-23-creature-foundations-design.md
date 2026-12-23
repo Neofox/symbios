@@ -8,10 +8,10 @@ approves the whole.
 
 The world runs whether or not anyone lives in it. A creature's mind is a
 program of its own. It plugs into the world through a few hooks, sees what its
-creature can see, hears what happened to it and asks it to act. With no
-creature the world is fine, and with a hundred it is fine too.
+creature can see, hears what happened to it and asks it to act.
 
-This phase builds that door and the core of one mind behind it. What the
+**There is one creature,** with its own mind, its own thoughts and its own
+actions. This phase builds the door and the core of that one mind behind it. What the
 creature then does with its days comes next.
 
 ## Settled
@@ -19,9 +19,10 @@ creature then does with its days comes next.
 | # | Decision | In Jérôme's words |
 | - | - | - |
 | C1 | The first milestone is the mind's foundations, before a day of its own and before a first project. | "The mind's foundations first" |
-| C2 | The mind is a separate program in Go. The world offers hooks to see, to interact and to do things. Many creatures can connect, each on its own. | "separate from the world. So if there is no creator, the world is fine. If there is 100 creators, the world is also fine." |
+| C2 | The mind is a separate program in Go. The world offers hooks to see, to interact and to do things. | "separate from the world. So if there is no creator, the world is fine. If there is 100 creators, the world is also fine." |
 | C3 | While no mind is connected, the body finishes what it is doing and dozes where it is until its mind returns. | "Doze where it is" |
 | C4 | Jérôme places each creature himself: where it starts and what it carries. | "I place each one" |
+| C5 | There is one creature. More may come later, by a later decision, and nothing is built for them now. | "We still start with only one creator [...] maybe later we will decide to add more, but that's not the point yet." |
 
 Earlier decisions still hold: creating comes before surviving, no permanent
 death, a language model is a tool and not the creature, visitors never command
@@ -51,8 +52,8 @@ reads the world except through its own creature.
 
 Around them:
 
-- **A key per creature.** A key opens one body. It cannot see through another
-  creature or move one.
+- **A key.** The creature's mind proves it is the one with a key. No one else
+  can see through the creature or move it.
 - **Contracts first.** The hooks are generated contracts like every other
   message, so any program that speaks them can be a mind.
 - **Limits.** One action at a time, and a bounded number of looks a second. A
@@ -68,23 +69,17 @@ ended, the body dozes. A short hiccup does not put it to sleep. When its mind
 returns it wakes, and hears from when until when it dozed. Once bodies tire and
 hunger, dozing makes nothing worse.
 
-### Placing a creature
+### Where it starts
 
-Jérôme places a body on ground where a creature can stand, chooses what is in
-its pack, and gets the key for its mind. Until a mind connects, the body dozes,
-like any body without one. The world records the placing in its history.
+Jérôme decides where the creature starts and what it carries. The island's
+opening already says both, and that is enough for one: the creature on the yard
+today, with three berries and two carrot seeds. No tool for placing more is
+built.
 
-This is an exception to "nobody plays god"
-([architecture](../../architecture.md#direction-creative-first-agreed-2026-12-09)),
-and the only one: he decides that a creature exists and how it starts, and from
-then on he cannot move it or tell it what to do. What it carries at the start is
-the one thing in the live world that does not come from the world, so the pack
-stays small.
+### Room for more, at no cost
 
-The creature that stands on the yard today becomes the first one placed.
-
-Proposed, not yet asked: he can also take a creature off the island. Its pack
-stays where it stood, and its mind keeps its memories.
+Every hook names the creature it is for, as the world's actions already do. That
+is all this phase does for a second creature.
 
 ## Keeping memory and world in step
 
@@ -102,9 +97,10 @@ World Lab uses the same hooks without the network, in one process, faster than
 real time. A mind that decides by its own rules lives the same life again from
 the same start. Answers from a model are recorded and played back.
 
-## What a hundred creatures cost
+## The world has room
 
-Measured on 23 December 2026 on an Apple M2 Pro: creatures on the installed
+One creature is the plan. This only shows that the choice of hooks does not stand
+in the way of more. Measured on 23 December 2026 on an Apple M2 Pro: creatures on the installed
 island for five simulated minutes, each walking to places within 12 m and
 looking around every two seconds. A step has 100 ms.
 
@@ -115,7 +111,7 @@ looking around every two seconds. A step has 100 ms.
 | 100 | 1.65 ms | 4.1 ms | 27 ms | 0.47 ms |
 
 It does not cover saving, the network, other actions or thinking. The test was
-a scratch file; the plan turns it into a benchmark.
+a scratch file.
 
 Today's separate TypeScript mind answers a request in about 1 ms with its rules
 alone. Speed did not decide between languages.
