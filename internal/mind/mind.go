@@ -19,7 +19,7 @@ import (
 )
 
 // Version is the format of a saved mind. Another version is refused.
-const Version = 1
+const Version = 2
 
 // Input is one thing that reached the mind. Exactly one field is set.
 type Input struct {
@@ -186,6 +186,7 @@ func (m *Mind) see(o contracts.Observation) {
 	m.Tick, m.LookedAt, m.View = max(m.Tick, o.Tick), o.Tick, &o
 	m.Known.glimpse(o, m.SavedTick)
 	if m.Doing == nil {
+		m.compare(o)
 		m.decide(o)
 	}
 }
@@ -223,7 +224,11 @@ func (m *Mind) finish(status contracts.ActionStatus, reason *contracts.ActionRea
 			came = Result(*reason)
 		}
 	}
-	m.Known.learn(m.Doing.Idea, came, m.Tick, m.ticks(m.patience()))
+	idea := m.Doing.Idea
+	m.Known.learn(idea, came, m.Tick, m.ticks(m.patience()))
+	if idea.Verb == Sleep && came == Good {
+		m.Known.dream(m.Tick, m.StepMS)
+	}
 	m.Doing, m.View, m.LookedAt = nil, nil, 0
 }
 

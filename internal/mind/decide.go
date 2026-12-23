@@ -27,6 +27,8 @@ const (
 	Wander  Verb = "wander"
 	Rest    Verb = "rest"
 	Sleep   Verb = "sleep"
+	Return  Verb = "return"
+	Home    Verb = "home"
 )
 
 // Idea is something it thought of doing, and why.
@@ -94,11 +96,25 @@ func (m *Mind) decide(o contracts.Observation) {
 			options = append(options, option{idea, action, score + m.chance(120)})
 		}
 	}
+	seen := things(o)
 	if night(o) {
-		m.do(Idea{Verb: Sleep, Why: "It is dark."}, contracts.ActionParams{SleepParams: &contracts.SleepParams{MaxDurationMillis: new(int64(20 * 60_000))}}, o)
+		p := &contracts.SleepParams{MaxDurationMillis: new(int64(20 * 60_000))}
+		why := "It is dark."
+		for _, t := range seen {
+			if t.id == m.Known.Beside && t.entity != nil && slices.Contains(t.entity.Affordances, contracts.ActionKindSleep) && m.Known.Avoid[t.id] <= m.Tick {
+				p.TargetEntityID, why = &t.entity.EntityID, "It is dark, and the "+plain(t.kind)+" is right here."
+			}
+		}
+		idea := Idea{Verb: Sleep, Why: why}
+		if p.TargetEntityID != nil {
+			idea.Thing = string(*p.TargetEntityID)
+		}
+		m.do(idea, contracts.ActionParams{SleepParams: p}, o)
 		return
 	}
-	seen := things(o)
+	if evening(o) && m.goHome(o) {
+		return
+	}
 	for _, t := range seen {
 		if m.Known.Avoid[t.id] <= m.Tick {
 			m.about(t, add)
@@ -106,6 +122,7 @@ func (m *Mind) decide(o contracts.Observation) {
 	}
 	m.pack(o, add)
 	m.elsewhere(o, seen, add)
+	m.recall(o, seen, add)
 
 	// It rests the more willingly the longer it has been up.
 	c := m.Character
@@ -125,6 +142,94 @@ func night(o contracts.Observation) bool {
 	return o.Environment.Daylight < 0.02 && (t > 0.5 || t < 0.22)
 }
 
+// evening is when the light goes.
+func evening(o contracts.Observation) bool {
+	return o.Environment.TimeOfDay > 0.6 && o.Environment.Daylight < 0.12
+}
+
+// goHome sets out for a bed it remembers, while there is light to see by.
+func (m *Mind) goHome(o contracts.Observation) bool {
+	from := o.Self.Transform.Position
+	best, far := "", 25_000             // a quarter of a kilometre
+	for id, p := range m.Known.Places { // in any order: the nearest is the nearest
+		// Only a bed it has been to: of another it does not know the way.
+		if cm := distance(from, p.At); p.Bed && p.Went > 0 && (cm < far || cm == far && id < best) && m.Known.Avoid[id] <= m.Tick {
+			best, far = id, cm
+		}
+	}
+	if best == "" {
+		return false
+	}
+	p := m.Known.Places[best]
+	if far <= 220 {
+		m.do(Idea{Verb: Rest, Why: "It is home, and waits for the night."}, contracts.ActionParams{RestParams: &contracts.RestParams{DurationMillis: 60_000}}, o)
+		return true
+	}
+	to, id := &contracts.MoveToParams{ArriveWithinMeters: new(1.0)}, contracts.EntityID(best)
+	if to.TargetEntityID = &id; !slices.ContainsFunc(o.VisibleEntities, func(e contracts.ObservedEntity) bool { return e.EntityID == id }) {
+		at := p.At
+		to.TargetEntityID, to.Position, to.ArriveWithinMeters = nil, &at, new(1.2)
+		if p.Stood != nil {
+			to.Position, to.ArriveWithinMeters = p.Stood, new(0.3)
+		}
+	}
+	m.do(Idea{Verb: Home, Thing: best, Kind: p.Kind, Why: "The light goes, and it remembers a " + plain(p.Kind) + "."}, contracts.ActionParams{MoveToParams: to}, o)
+	return true
+}
+
+// compare holds what it sees against what it remembered of the thing it just
+// went to.
+func (m *Mind) compare(o contracts.Observation) {
+	id := m.Known.Beside
+	p := m.Known.Places[id]
+	if id == "" || p == nil || p.Went == 0 || p.Moves {
+		return
+	}
+	hoped := m.Known.Hoped
+	m.Known.Hoped = false
+	for _, t := range things(o) {
+		if t.id == id {
+			if hoped && len(t.products()) == 0 {
+				m.Known.missed(id, Bare, m.Tick)
+			}
+			return
+		}
+	}
+	m.Known.Beside = ""
+	if p.Bed {
+		// Beds do not walk off. There is a wall between, and it tries again.
+		m.Known.Avoid[id] = m.Tick + m.ticks(5*60_000)
+		return
+	}
+	m.Known.missed(id, Gone, m.Tick)
+}
+
+// recall thinks of going back to something it remembers and does not see.
+func (m *Mind) recall(o contracts.Observation, seen []thing, add adder) {
+	from := o.Self.Transform.Position
+	var best *Place
+	name, most := "", 0
+	for id, p := range m.Known.Places { // in any order: the best is the best
+		if p.Good == 0 || p.Moves || m.Known.Avoid[id] > m.Tick || m.Tick-p.Went < m.ticks(2*3_600_000) ||
+			slices.ContainsFunc(seen, func(t thing) bool { return t.id == id }) {
+			continue
+		}
+		sure := m.Known.sure(p, m.Tick, m.StepMS)
+		if score := 200 + min(300, 60*p.Good)*sure/1000 - m.effort(distance(from, p.At))/4; score > most || score == most && score > 0 && id < name {
+			best, name, most = p, id, score
+		}
+	}
+	if best == nil {
+		return
+	}
+	at, within := best.At, 1.5
+	if best.Stood != nil {
+		at, within = *best.Stood, 0.3
+	}
+	add(most, Idea{Verb: Return, Thing: name, Kind: best.Kind, Why: "It remembers that something good came of the " + plain(best.Kind) + " there."},
+		contracts.ActionParams{MoveToParams: &contracts.MoveToParams{Position: &at, ArriveWithinMeters: &within}})
+}
+
 type adder func(score int, idea Idea, action contracts.ActionParams)
 
 // about thinks of what to do with one thing in sight.
@@ -139,7 +244,7 @@ func (m *Mind) about(t thing, add adder) {
 	fresh := 1000 / (1 + 2*kind.Met + len(kind.Tried))
 	name := plain(t.kind)
 	// The patient stay a while with what they came to see.
-	if t.id == m.Known.Beside && int(int64(m.Tick-m.Known.Went[t.id])*m.StepMS) < 150*c.Patient {
+	if p := m.Known.Places[t.id]; t.id == m.Known.Beside && p != nil && int(int64(m.Tick-p.Went)*m.StepMS) < 150*c.Patient {
 		add(150+c.Patient/2, Idea{Verb: Stay, Thing: t.id, Kind: t.kind, Why: "It stays with the " + name + " for a while."},
 			contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: 8000}})
 	}
@@ -153,9 +258,9 @@ func (m *Mind) about(t thing, add adder) {
 			return
 		}
 		score := c.Curious*fresh/1000 - m.effort(t.cm)
-		if last, went := m.Known.Went[t.id]; !went {
+		if p := m.Known.Places[t.id]; p == nil || p.Went == 0 {
 			score += c.Curious / 5
-		} else if m.Tick-last < m.ticks(3_600_000) {
+		} else if m.Tick-p.Went < m.ticks(3_600_000) {
 			score = 0 // it was just there
 		}
 		add(score, Idea{Verb: GoTo, Thing: t.id, Kind: t.kind, Why: "It wants to see the " + name + " up close."}, t.approach(1.2))
@@ -184,6 +289,15 @@ func (m *Mind) about(t thing, add adder) {
 		}
 		add(c.Curious/2-c.Careful/4+60, Idea{Verb: Eat, Thing: t.id, Kind: t.kind, Why: "It wonders whether the " + name + " is good to eat."}, contracts.ActionParams{EatParams: p})
 	}
+	if kind.Tried[Eat] == Good && m.peckish() && (len(t.products()) > 0 || t.scenery == nil) {
+		p := &contracts.EatParams{}
+		if t.entity != nil {
+			p.TargetEntityID = &t.entity.EntityID
+		} else {
+			p.SceneryID = &t.scenery.ID
+		}
+		add(420, Idea{Verb: Eat, Thing: t.id, Kind: t.kind, Why: "It likes " + name + "."}, contracts.ActionParams{EatParams: p})
+	}
 	if t.offersGather() && (untried(Gather) || kind.Tried[Gather] == Good) {
 		p := &contracts.GatherParams{}
 		if t.entity != nil {
@@ -197,6 +311,10 @@ func (m *Mind) about(t thing, add adder) {
 		add((c.Curious*3/5+100)/(1+kind.Times[Gather]), Idea{Verb: Gather, Thing: t.id, Kind: t.kind, Why: "It takes something from the " + name + " along."}, contracts.ActionParams{GatherParams: p})
 	}
 }
+
+// peckish is some while after its last meal. Its body does not hunger yet, so
+// it eats for the taste of it.
+func (m *Mind) peckish() bool { return m.Tick-m.Known.Fed > m.ticks(90*60_000) }
 
 // effort is what a walk costs. The careful like far places less.
 func (m *Mind) effort(cm int) int { return cm * (200 + m.Character.Careful) / 2500 }
@@ -223,6 +341,9 @@ func (t thing) products() []contracts.PlantProduct {
 	if t.entity != nil {
 		return t.entity.Products
 	}
+	if t.scenery == nil {
+		return nil
+	}
 	return t.scenery.Products
 }
 
@@ -237,7 +358,9 @@ func (m *Mind) pack(o contracts.Observation, add adder) {
 		name := plain(string(item.ItemType))
 		slug := item.ItemType
 		tried := func(v Verb) bool { return kind != nil && kind.Tried[v] != "" }
-		if !tried(Eat) {
+		if tried(Eat) && kind.Tried[Eat] == Good && m.peckish() {
+			add(400, Idea{Verb: Eat, Kind: string(slug), Why: "It likes " + name + ", and has some."}, contracts.ActionParams{EatParams: &contracts.EatParams{ItemType: &slug}})
+		} else if !tried(Eat) {
 			add(c.Curious*3/5-c.Careful/6+80, Idea{Verb: Eat, Kind: string(slug), Why: "It has " + name + " and wonders whether it is good to eat."},
 				contracts.ActionParams{EatParams: &contracts.EatParams{ItemType: &slug}})
 		} else if !tried(Drink) && kind.Tried[Eat] != Good {

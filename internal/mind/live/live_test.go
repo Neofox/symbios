@@ -296,6 +296,11 @@ func TestDyingLosesNothing(t *testing.T) {
 					t.Errorf("it remembers %s at tick %d; the world went on from %d", name, tick, *w.RestoredFromTick)
 				}
 			}
+			for name, place := range again.Known.Places {
+				if never[place.Seen] {
+					t.Errorf("it remembers %s as it was at tick %d; the world went on from %d", name, place.Seen, *w.RestoredFromTick)
+				}
+			}
 			for name, kind := range again.Known.Kinds {
 				if never[kind.Last] || never[kind.First] {
 					t.Errorf("it remembers a %s at tick %d; the world went on from %d", name, kind.Last, *w.RestoredFromTick)

@@ -1,6 +1,7 @@
 package mind
 
 import (
+	"cmp"
 	"maps"
 	"math"
 	"slices"
@@ -8,20 +9,34 @@ import (
 	"symbios/generated/go/contracts"
 )
 
-// Known is what the mind has lived: the kinds of things it has met and what
-// came of trying them, and where it has been. Step 5 makes a memory of it.
+// Known is the mind's memory (C8). It has three parts that forget each in its
+// own way:
+//
+//   - Kinds is what it has learned of each kind of thing. It lasts.
+//   - Places are the single things it remembers, and where. What it has not
+//     seen for a while grows uncertain, and is let go in the end.
+//   - Moments are what happened to it. Those that mattered stay. The ordinary
+//     ones fade while it sleeps, and leave behind what they taught, in Kinds.
+//
+// Each part has room for much, but not for everything.
 type Known struct {
-	Kinds  map[string]*Kind          `json:"kinds"`
-	Been   map[string]contracts.Tick `json:"been"`   // squares of ground, by when it was last there
-	Went   map[string]contracts.Tick `json:"went"`   // the things it went to, by when
-	Beside string                    `json:"beside"` // the thing it went to last, while it stays there
-	Avoid  map[string]contracts.Tick `json:"avoid"`  // things that did not work, until when it leaves them
-	Rested contracts.Tick            `json:"rested"` // when it last rested or slept
-	Dozed  contracts.Tick            `json:"dozed"`  // how long its body has waited for it
-	News   contracts.Tick            `json:"news"`   // when it last came upon something new
+	Kinds   map[string]*Kind          `json:"kinds"`
+	Places  map[string]*Place         `json:"places"`
+	Moments []Moment                  `json:"moments"` // in order
+	Been    map[string]contracts.Tick `json:"been"`    // squares of ground, by when it was last there
+	Avoid   map[string]contracts.Tick `json:"avoid"`   // things that did not work, until when it leaves them
+
+	Beside string         `json:"beside"` // the thing it went to last, while it stays there
+	Hoped  bool           `json:"hoped"`  // it came back there for what it remembered of it
+	Rested contracts.Tick `json:"rested"` // when it last rested or slept
+	Dozed  contracts.Tick `json:"dozed"`  // how long its body has waited for it
+	Fed    contracts.Tick `json:"fed"`    // when it last ate something good
+	News   contracts.Tick `json:"news"`   // when it last came upon something new
+	Dreamt contracts.Tick `json:"dreamt"` // when it last slept over its memories
 	// Heading is the way it goes, of 12 round the compass, when all in sight
 	// is familiar.
 	Heading int `json:"heading"`
+
 	// Unsaved is what it saw at ticks the world has not saved yet.
 	Unsaved []glimpse `json:"unsaved"`
 	// Doubted is what it saw last before the world stopped. The world went on
@@ -29,20 +44,69 @@ type Known struct {
 	Doubted []glimpse `json:"doubted"`
 }
 
+// The room in its memory.
+const (
+	roomKinds   = 400
+	roomPlaces  = 300
+	roomMoments = 200
+	roomBeen    = 1500
+)
+
 // Kind is what it knows of one kind of thing.
 type Kind struct {
 	First contracts.Tick  `json:"first"` // when it first saw one
 	Last  contracts.Tick  `json:"last"`
 	Met   int             `json:"met"`   // how often it went to one
 	Tried map[Verb]Result `json:"tried"` // the last result of each thing it did with one
-	Times map[Verb]int    `json:"times"`
+	Times map[Verb]int    `json:"times"` // how often it did it
+	Well  map[Verb]int    `json:"well"`  // how often that went well
 }
+
+// Place is one thing, where it is, and how it was when last seen.
+type Place struct {
+	Kind string         `json:"kind"`
+	At   contracts.Vec3 `json:"at"`
+	Seen contracts.Tick `json:"seen"`
+	Went contracts.Tick `json:"went,omitzero"` // when it last went there
+	// Stood is where it stood when it was beside it. That is how it finds back:
+	// near it in a straight line may be the wrong side of a wall.
+	Stood *contracts.Vec3 `json:"stood,omitzero"`
+	Good  int             `json:"good"`         // how often something good came of it
+	Had   []string        `json:"had,omitzero"` // what there was to take from it
+	Moves bool            `json:"moves,omitzero"`
+	Bed   bool            `json:"bed,omitzero"` // one can sleep in it
+}
+
+// Moment is something that happened to it.
+type Moment struct {
+	Tick   contracts.Tick `json:"tick"`
+	Verb   Verb           `json:"verb"`
+	Kind   string         `json:"kind,omitzero"`
+	Thing  string         `json:"thing,omitzero"`
+	Came   Result         `json:"came"`
+	Weight int            `json:"weight"` // how much it mattered, from 0 to 1000
+}
+
+// Results that only the mind itself can come to.
+const (
+	// Good means that it worked.
+	Good Result = "good"
+	// Gone means that a remembered thing was not there.
+	Gone Result = "gone"
+	// Bare means that it was there, with nothing left to take.
+	Bare Result = "bare"
+)
+
+// mattered is the weight from which a moment does not fade with time.
+const mattered = 500
 
 // glimpse is what one look leaves behind.
 type glimpse struct {
-	Tick   contracts.Tick `json:"tick"`
-	Kinds  []string       `json:"kinds"`
-	Square string         `json:"square"`
+	Tick   contracts.Tick   `json:"tick"`
+	Square string           `json:"square"`
+	At     contracts.Vec3   `json:"at"`
+	Beside string           `json:"beside,omitzero"` // what it had gone to
+	Saw    map[string]Place `json:"saw"`
 }
 
 // Verb is something it can do with a thing.
@@ -51,20 +115,26 @@ type Verb string
 // Result is what came of it: Good, or the world's reason.
 type Result string
 
-// Good means that it worked.
-const Good Result = "good"
-
 func newKnown() Known {
-	return Known{Kinds: map[string]*Kind{}, Been: map[string]contracts.Tick{}, Went: map[string]contracts.Tick{}, Avoid: map[string]contracts.Tick{}, Unsaved: []glimpse{}, Doubted: []glimpse{}}
+	return Known{Kinds: map[string]*Kind{}, Places: map[string]*Place{}, Moments: []Moment{}, Been: map[string]contracts.Tick{},
+		Avoid: map[string]contracts.Tick{}, Unsaved: []glimpse{}, Doubted: []glimpse{}}
 }
 
 // glimpse notes what a look showed. It counts once the world has saved it.
 func (k *Known) glimpse(o contracts.Observation, saved contracts.Tick) {
-	g := glimpse{Tick: o.Tick, Square: square(o.Self.Transform.Position)}
+	g := glimpse{Tick: o.Tick, At: o.Self.Transform.Position, Square: square(o.Self.Transform.Position), Beside: k.Beside, Saw: map[string]Place{}}
 	for _, t := range things(o) {
-		if !slices.Contains(g.Kinds, t.kind) {
-			g.Kinds = append(g.Kinds, t.kind)
+		p := Place{Kind: t.kind, At: t.at, Seen: o.Tick}
+		if t.water == nil {
+			for _, had := range t.products() {
+				p.Had = append(p.Had, string(had.ItemType))
+			}
 		}
+		if t.entity != nil {
+			p.Moves = t.entity.Animal != nil
+			p.Bed = slices.Contains(t.entity.Affordances, contracts.ActionKindSleep)
+		}
+		g.Saw[t.id] = p
 	}
 	k.Unsaved = append(k.Unsaved, g)
 	k.keepSaved(saved)
@@ -83,9 +153,17 @@ func (k *Known) keep(seen []glimpse, saved contracts.Tick) []glimpse {
 			k.News = g.Tick
 		}
 		k.Been[g.Square] = g.Tick
-		for _, name := range g.Kinds {
-			kind := k.kind(name, g.Tick)
+		for _, id := range slices.Sorted(maps.Keys(g.Saw)) {
+			now := g.Saw[id]
+			kind := k.kind(now.Kind, g.Tick)
 			kind.Last = max(kind.Last, g.Tick)
+			if was := k.Places[id]; was != nil {
+				now.Went, now.Good, now.Stood = was.Went, was.Good, was.Stood
+			}
+			if id == g.Beside && !now.Moves {
+				now.Stood = &g.At
+			}
+			k.Places[id] = &now
 		}
 	}
 	return append([]glimpse{}, seen[n:]...)
@@ -107,7 +185,7 @@ func (k *Known) kind(name string, now contracts.Tick) *Kind {
 	kind := k.Kinds[name]
 	if kind == nil {
 		k.News = now
-		kind = &Kind{First: now, Last: now, Tried: map[Verb]Result{}, Times: map[Verb]int{}}
+		kind = &Kind{First: now, Last: now, Tried: map[Verb]Result{}, Times: map[Verb]int{}, Well: map[Verb]int{}}
 		k.Kinds[name] = kind
 	}
 	return kind
@@ -118,30 +196,186 @@ func (k *Known) learn(i Idea, came Result, now, wait contracts.Tick) {
 	if i.Verb == Rest || i.Verb == Sleep {
 		k.Rested = now
 	}
-	if came != Good && i.Thing != "" && came != Result(contracts.ActionReasonCodeNotFood) && came != Result(contracts.ActionReasonCodeNotDrink) {
+	answered := came == Good || came == Result(contracts.ActionReasonCodeNotFood) || came == Result(contracts.ActionReasonCodeNotDrink)
+	if !answered && i.Thing != "" {
 		k.Avoid[i.Thing] = now + wait
 	}
+	place := k.Places[i.Thing]
 	switch i.Verb {
-	case GoTo, Follow, Wander:
+	case GoTo, Follow, Wander, Return, Home:
 		k.Beside = ""
-		if i.Verb == GoTo && came == Good {
-			k.Beside, k.Went[i.Thing] = i.Thing, now
+		k.Hoped = came == Good && i.Verb == Return && place != nil && len(place.Had) > 0
+		if came == Good && i.Kind != "" {
+			k.Beside = i.Thing
 		}
-	}
-	if i.Verb == Wander && came == Good {
-		k.Been[i.Thing] = now // it came as near as it could
+		if came == Good && place != nil {
+			place.Went = now
+		}
+		if came == Good && i.Verb == Wander {
+			k.Been[i.Thing] = now // it came as near as it could
+		}
+	case Eat, Drink, Gather:
+		if came == Good && place != nil {
+			place.Good++
+		}
+		if came == Good && i.Verb == Eat {
+			k.Fed = now
+		}
 	}
 	maps.DeleteFunc(k.Avoid, func(_ string, until contracts.Tick) bool { return until <= now })
 	if i.Kind == "" || i.Verb == Watch || i.Verb == Stay {
 		return
 	}
 	kind := k.kind(i.Kind, now)
+	weight := k.weigh(kind, i.Verb, came)
 	if kind.Tried[i.Verb] == "" {
 		k.News = now
 	}
 	kind.Tried[i.Verb], kind.Times[i.Verb] = came, kind.Times[i.Verb]+1
+	if came == Good {
+		kind.Well[i.Verb]++
+	}
 	if i.Verb == GoTo && came == Good {
 		kind.Met++
+	}
+	k.remember(Moment{Tick: now, Verb: i.Verb, Kind: i.Kind, Thing: i.Thing, Came: came, Weight: weight})
+}
+
+// weigh says how much a moment matters. What is new matters, more so if it is
+// good, and what goes against all it knew of a kind matters most. What it has
+// done many times matters little.
+func (k *Known) weigh(kind *Kind, v Verb, came Result) int {
+	times, well := kind.Times[v], kind.Well[v]
+	switch {
+	case times == 0 && came == Good && (v == Eat || v == Drink):
+		return 900
+	case times >= 2 && (came == Good && well == 0 || came != Good && well == times):
+		return 700 // it had always gone the other way
+	case times == 0 && came == Good && v == GoTo:
+		return 450 // it will know the kind, not the day
+	case times == 0 && came == Good:
+		return 600
+	case times == 0:
+		return 300
+	case came != Good:
+		return 150
+	}
+	return max(20, 120-10*times)
+}
+
+func (k *Known) remember(m Moment) {
+	k.Moments = append(k.Moments, m)
+	if len(k.Moments) > 2*roomMoments {
+		k.fade(m.Tick, 0) // a very full day: it cannot wait for the night
+	}
+}
+
+// missed notes that a remembered thing is not where it was, or has nothing
+// left. It remembers better next time.
+func (k *Known) missed(id string, came Result, now contracts.Tick) {
+	p := k.Places[id]
+	if p == nil {
+		return
+	}
+	weight := 250
+	if p.Good > 0 {
+		weight = 650 // it counted on this one
+	}
+	k.remember(Moment{Tick: now, Verb: Return, Kind: p.Kind, Thing: id, Came: came, Weight: weight})
+	if came == Gone {
+		delete(k.Places, id)
+	} else {
+		p.Had = nil
+	}
+}
+
+// How long it takes until it is no longer sure of a thing it does not see.
+const (
+	sureOfAnimal = 3_600_000       // an hour
+	sureOfCrop   = 3 * 43_200_000  // three island days
+	sureOfThing  = 60 * 43_200_000 // sixty
+	forgetsBeen  = 20 * 43_200_000 // the way it went
+	fadesAfter   = 43_200_000      // one night's distance
+)
+
+// sure is how certain it is that the place still is as it remembers it: 1000
+// right after a look, 0 when it no longer knows.
+func (k *Known) sure(p *Place, now contracts.Tick, stepMS int64) int {
+	life := int64(sureOfThing)
+	switch {
+	case p.Moves:
+		life = sureOfAnimal
+	case len(p.Had) > 0:
+		life = sureOfCrop
+	}
+	return int(max(0, 1000-int64(now-p.Seen)*stepMS*1000/life))
+}
+
+// dream is what sleep does to its memory: the ordinary fades, the uncertain is
+// let go, and each part comes back within its room.
+func (k *Known) dream(now contracts.Tick, stepMS int64) {
+	k.Dreamt = now
+	k.fade(now, contracts.Tick(fadesAfter/stepMS))
+
+	// Of what is left of the crops it saw long ago, it still knows the plant.
+	for _, p := range k.Places {
+		if len(p.Had) > 0 && k.sure(p, now, stepMS) == 0 {
+			p.Had = nil
+		}
+	}
+	maps.DeleteFunc(k.Places, func(_ string, p *Place) bool { return k.sure(p, now, stepMS) == 0 })
+	shrink(k.Places, roomPlaces, func(p *Place) int64 {
+		worth := int64(k.sure(p, now, stepMS)) + 400*int64(min(p.Good, 5))
+		if p.Bed {
+			worth += 5000
+		}
+		if p.Went > 0 {
+			worth += 300
+		}
+		return worth
+	})
+	maps.DeleteFunc(k.Been, func(_ string, at contracts.Tick) bool { return int64(now-at)*stepMS > forgetsBeen })
+	shrink(k.Been, roomBeen, func(at contracts.Tick) int64 { return int64(at) })
+	shrink(k.Kinds, roomKinds, func(kind *Kind) int64 { return int64(kind.Last) + int64(len(kind.Tried))<<40 })
+}
+
+// fade lets go of the ordinary moments that are older than after, and then of
+// the lightest, until they fit. What each of them taught is in Kinds already:
+// how often it was done, and how often it went well.
+func (k *Known) fade(now, after contracts.Tick) {
+	k.Moments = slices.DeleteFunc(k.Moments, func(m Moment) bool { return m.Weight < mattered && now-m.Tick > after })
+	over := len(k.Moments) - roomMoments
+	if over <= 0 {
+		return
+	}
+	order := make([]int, len(k.Moments))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(k.Moments[a].Weight, k.Moments[b].Weight) })
+	drop := map[int]bool{}
+	for _, i := range order[:over] {
+		drop[i] = true
+	}
+	kept := k.Moments[:0]
+	for i, m := range k.Moments {
+		if !drop[i] {
+			kept = append(kept, m)
+		}
+	}
+	k.Moments = kept
+}
+
+// shrink drops the entries of least worth until room is enough. Equal ones go
+// in the order of their names.
+func shrink[V any](m map[string]V, room int, worth func(V) int64) {
+	if len(m) <= room {
+		return
+	}
+	names := slices.Sorted(maps.Keys(m))
+	slices.SortStableFunc(names, func(a, b string) int { return cmp.Compare(worth(m[a]), worth(m[b])) })
+	for _, name := range names[:len(m)-room] {
+		delete(m, name)
 	}
 }
 

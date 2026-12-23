@@ -43,7 +43,7 @@ laws changed, and a push.
   they are asked for, built-in rules (layer 0), curiosity and the drawn character.
   World Lab gets a way in for a mind that decides as it goes.
   *Proofs 3, 5 and 8.*
-- [ ] **S5 Memory.** Places, moments, what they taught, fading while it sleeps, and
+- [x] **S5 Memory.** Places, moments, what they taught, fading while it sleeps, and
   growing uncertain. *Proofs 6 and 7.*
 - [ ] **S6 Learning.** Rules of thumb, then skills (layer 1). *Proof 12.*
 - [ ] **S7 Models and money.** The ledger moves to the mind, with a limit for one
@@ -56,6 +56,14 @@ laws changed, and a push.
   thirteen proofs in one command, the wiki, a final review. *Proof 13.*
 - [ ] **S10 The trial.** One island day on the real models, $3 at most. Waits for
   Jérôme's key and prices.
+
+## S5 as built
+
+Kinds, places and moments forget each in its own way, and sleep does the work. The
+mind can now be wrong: it goes back for plums that are gone. It eats what it likes
+now and then, because nothing makes it hungry yet, and it goes home for the night.
+Lessons are counts, how often it did a thing and how often that went well. S6 makes
+rules of them.
 
 ## S4 as built
 
@@ -71,7 +79,7 @@ same messages in one process (`RunLabLife`), at some 15 minutes of life a second
   of the crash test led to it.
 - **Its store is a directory** for now, as the world has for development. The
   database of its own comes with the ledger in S7.
-- **What it knows grows without bound** until S5 makes a memory of it.
+- **What it knew grew without bound** until S5 made a memory of it.
 
 ## S3 as built
 
@@ -129,3 +137,4 @@ was taken for dead. Also, the doors now close before the event log does.
 | S2 | done | 27 interface tests, the door's also with the race detector. Live: the trial mind woke the creature and strolled; `kill -9` of the mind and then of the world each left the other in order. A second reviewer then found five bugs in the door and two weak spots; each is fixed and has a test |
 | S3 | done | 725 kernel, 105 runtime, 220 World Lab and 34 interface tests. Both trips keep every event |
 | S4 | done | Proofs 3, 5 and 8 below. [Record](../evidence/2026-12-23-creature/s4-mind.md) |
+| S5 | done | Proof 7, and the way home. [Record](../evidence/2026-12-23-creature/s5-memory.md) |

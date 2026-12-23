@@ -117,6 +117,13 @@ func TestWatchALife(t *testing.T) {
 		}
 	}
 	t.Log(verbs)
+	k := l.mind.Known
+	t.Logf("remembers %d places, %d moments, %d squares", len(k.Places), len(k.Moments), len(k.Been))
+	for _, m := range k.Moments {
+		if m.Weight >= 500 {
+			t.Logf("  %6.1f h %-7s %-24s %-10s %d", float64(m.Tick)/36000, m.Verb, m.Kind+" "+m.Thing, m.Came, m.Weight)
+		}
+	}
 	var ends []string
 	for k, n := range l.came {
 		ends = append(ends, fmt.Sprintf("%s ×%d", k, n))
@@ -346,5 +353,36 @@ func TestItForgetsWhatNeverWas(t *testing.T) {
 	}
 	if !been(20) || been(30) || !been(40) {
 		t.Fatalf("it should know the look at 12, not the one at 18, and the new one: %v", m.Known.Been)
+	}
+}
+
+// By evening it goes back to the bed it came to know, and sleeps in it.
+func TestItFindsItsWayHome(t *testing.T) {
+	t.Parallel()
+	home, seeds := 0, 4
+	var each sync.Mutex
+	var all sync.WaitGroup
+	for seed := range seeds {
+		all.Go(func() {
+			l := live(t, mind.Birth{Seed: uint64(1 + seed)}, 8*36000, false) // into the first night
+			bed, ground := 0, 0
+			for _, i := range l.ideas {
+				if i.Verb == mind.Sleep && i.Thing != "" {
+					bed++
+				} else if i.Verb == mind.Sleep {
+					ground++
+				}
+			}
+			each.Lock()
+			defer each.Unlock()
+			t.Logf("start %d: %d sleeps in a bed, %d on the ground", seed+1, bed, ground)
+			if bed > ground {
+				home++
+			}
+		})
+	}
+	all.Wait()
+	if home < seeds-1 {
+		t.Errorf("%d of %d slept in a bed", home, seeds)
 	}
 }
