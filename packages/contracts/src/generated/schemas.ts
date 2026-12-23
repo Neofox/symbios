@@ -5814,8 +5814,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "checkpointVersion": {
         "type": "integer",
-        "minimum": 21,
-        "maximum": 21
+        "minimum": 22,
+        "maximum": 22
       },
       "key": {
         "$ref": "#/$defs/LabRunKey"
