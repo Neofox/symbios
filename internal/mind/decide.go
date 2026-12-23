@@ -110,9 +110,14 @@ func squareName(x, z int) string { return fmt.Sprintf("%d,%d", x, z) }
 
 func (m *Mind) decide(o contracts.Observation) {
 	var options []option
+	var walks []option // the ways it could go if nothing else came to mind
 	add := func(score int, idea Idea, action contracts.ActionParams) {
-		if score > 0 && m.Known.Avoid[idea.about()] <= m.Tick {
+		switch {
+		case m.Known.Avoid[idea.about()] > m.Tick:
+		case score > 0:
 			options = append(options, option{idea, action, score + m.chance(120)})
+		case idea.Verb == Wander:
+			walks = append(walks, option{idea, action, score})
 		}
 	}
 	seen := things(o)
@@ -154,8 +159,14 @@ func (m *Mind) decide(o contracts.Observation) {
 	// It rests the more willingly the longer it has been up.
 	c := m.Character
 	up := int(int64(m.Tick-m.Known.Rested) * m.StepMS / 60_000)
-	add(min(up*25, 700), Idea{Verb: Rest, Why: "It has been up for a while."},
+	add(min((up-8)*25, 700), Idea{Verb: Rest, Why: "It has been up for a while."},
 		contracts.ActionParams{RestParams: &contracts.RestParams{DurationMillis: 20_000 + 60*int64(c.Patient)}})
+	if len(options) == 0 && len(walks) > 0 {
+		// No walk seems worth the way, but sitting about is worth less.
+		walk := slices.MaxFunc(walks, func(a, b option) int { return a.score - b.score })
+		walk.idea.Why = "Nothing here holds it, so it takes a walk."
+		options = append(options, walk)
+	}
 	if len(options) == 0 {
 		// It may be that even resting came to nothing just now.
 		m.Still = m.Tick + m.ticks(5000)
@@ -286,8 +297,8 @@ func (m *Mind) about(t thing, add adder) {
 	// How new this kind is to it: 1000 for one it never went near.
 	fresh := 1000 / (1 + 2*kind.Met + len(kind.Tried))
 	name := plain(t.kind)
-	// The patient stay a while with what they came to see.
-	if p := m.Known.Places[t.id]; t.id == m.Known.Beside && p != nil && int(int64(m.Tick-p.Went)*m.StepMS) < 150*c.Patient {
+	// The patient stay a while with what they came to see for the first time.
+	if t.id == m.Known.Beside && m.Known.Places[t.id] != nil && kind.Stays*8000 < 40*c.Patient {
 		add(150+c.Patient/2, Idea{Verb: Stay, Thing: t.id, Kind: t.kind, Why: "It stays with the " + name + " for a while."},
 			contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: 8000}})
 	}
@@ -295,7 +306,18 @@ func (m *Mind) about(t thing, add adder) {
 	if t.cm > near && t.id != m.Known.Beside {
 		// The careful watch a strange thing before they go near it.
 		watched := int(int64(m.Tick-kind.First) * m.StepMS)
-		if kind.Met == 0 && watched < 60*c.Careful {
+		if t.alive() && kind.runs() {
+			// It cannot catch these. The playful make a dash for one all the same,
+			// until it is plain who is faster, and now and then again.
+			add(c.Playful*3/4/(1+kind.Times[Follow]/4)-150-m.effort(t.cm), Idea{Verb: Follow, Thing: t.id, Kind: t.kind, Why: "It makes a dash for the " + name + ", for fun."}, t.approach(2))
+			// Otherwise it looks at them from where it is.
+			if m.Known.Avoid[watching(t.id)] <= m.Tick && t.cm < 1500 {
+				add(200+c.Curious/4+c.Playful/8-t.cm/10, Idea{Verb: Watch, Thing: t.id, Kind: t.kind, Why: "The " + name + " is faster, so it watches it from here."},
+					contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: 8000}})
+			}
+			return
+		}
+		if kind.Met == 0 && watched < 40*c.Careful {
 			add(250+c.Careful/2-t.cm/20, Idea{Verb: Watch, Thing: t.id, Kind: t.kind, Why: "It does not know the " + name + " yet, and watches it from here."},
 				contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: 4000}})
 			return
@@ -328,7 +350,7 @@ func (m *Mind) about(t thing, add adder) {
 		return
 	}
 	// It tastes all kinds of things, but it does not bite what lives.
-	if untried(Eat) && !t.alive() {
+	if untried(Eat) && !t.alive() && (t.entity == nil || t.cm <= near) {
 		p := &contracts.EatParams{}
 		if t.entity != nil {
 			p.TargetEntityID = &t.entity.EntityID
@@ -349,6 +371,9 @@ func (m *Mind) about(t thing, add adder) {
 	}
 	if t.offersGather() && (untried(Gather) || kind.Tried[Gather] == Good) {
 		p := &contracts.GatherParams{}
+		if m.View != nil {
+			p.ToolItemType = t.tool(*m.View)
+		}
 		if t.entity != nil {
 			p.TargetEntityID = &t.entity.EntityID
 		} else {
@@ -375,13 +400,16 @@ func (m *Mind) about(t thing, add adder) {
 // it. A no makes it less likely and not impossible: a rule can be wrong, and
 // only a try can tell.
 func (m *Mind) taste(kind string, score int, why string) (int, Layer, string) {
+	if m.ponders(kind) {
+		return 0, BuiltIn, why
+	}
 	switch says, by := m.Known.supposes(kind); says {
 	case Food:
 		return score + 250, by, "It supposes that " + plain(kind) + " is good to eat."
 	case NotFood:
 		// Its own rule it puts to the test now and then. A few bad tastes say
 		// little about a family with many kinds in it.
-		if by == Experience && m.Tick-m.Known.Tested[family(kind)] > m.ticks(6*3_600_000) {
+		if by == Experience && m.Tick-m.Known.Tested[m.Known.sort(kind)] > m.ticks(6*3_600_000) {
 			return score, by, "Such things are not good to eat, as far as it knows. It makes sure with " + plain(kind) + "."
 		}
 		return score - 300, BuiltIn, why
@@ -420,6 +448,20 @@ func (t thing) is() string {
 		return "thing"
 	}
 	return "part of the landscape"
+}
+
+// tool is what it takes in hand to take something from an animal: what it has
+// made for cutting. An animal lets it have nothing otherwise.
+func (t thing) tool(o contracts.Observation) *contracts.Slug {
+	if !t.alive() || o.Self.Inventory == nil {
+		return nil
+	}
+	for _, s := range o.Self.Inventory.Items {
+		if strings.HasPrefix(string(s.ItemType), "tool.") {
+			return &s.ItemType
+		}
+	}
+	return nil
 }
 
 func (t thing) alive() bool { return t.entity != nil && t.entity.Animal != nil }

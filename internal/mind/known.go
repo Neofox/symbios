@@ -69,6 +69,7 @@ type Kind struct {
 	Times map[Verb]int    `json:"times"`          // how often it did it
 	Well  map[Verb]int    `json:"well"`           // how often that went well
 	Asked bool            `json:"asked,omitzero"` // it has thought about this kind
+	Stays int             `json:"stays,omitzero"` // how often it stayed a moment with one, to get to know it
 	// What sort of thing it is by its looks, and what it has seen on one.
 	Is  string   `json:"is,omitzero"`
 	Has []string `json:"has,omitzero"`
@@ -118,6 +119,8 @@ const (
 	Gone Result = "gone"
 	// Bare means that it was there, with nothing left to take.
 	Bare Result = "bare"
+	// GotAway means that it was faster.
+	GotAway Result = "got_away"
 	// Learned means that it can do this from now on.
 	Learned Result = "learned"
 )
@@ -283,6 +286,12 @@ func (k *Known) learn(i Idea, came Result, got []Stack, now, wait contracts.Tick
 	if !lived(i.Verb, came) {
 		return
 	}
+	if i.Verb == Watch && place != nil && place.Moves {
+		k.Avoid[watching(i.Thing)] = now + wait/2 // it has seen enough of it for now
+	}
+	if i.Verb == Stay && i.Kind != "" {
+		k.kind(i.Kind, now).Stays++
+	}
 	if i.Kind == "" || i.Verb == Watch || i.Verb == Stay {
 		return
 	}
@@ -301,6 +310,14 @@ func (k *Known) learn(i Idea, came Result, got []Stack, now, wait contracts.Tick
 	k.remember(Moment{Tick: now, Verb: i.Verb, Kind: i.Kind, Thing: i.Thing, Came: came, Weight: weight})
 }
 
+// watching is the name under which it leaves off watching a thing for a while.
+func watching(id string) string { return "watch " + id }
+
+// runs says that a kind has run away from it twice, and that it never got near one.
+func (kind *Kind) runs() bool {
+	return kind.Tried[GoTo] == GotAway && kind.Times[GoTo] >= 2 && kind.Well[GoTo] == 0 || kind.Tried[Follow] == GotAway && kind.Times[Follow]-kind.Well[Follow] >= 2
+}
+
 // lived says whether the creature did the thing at all, so that what came of it
 // says something about the thing. A request that was too late, was withdrawn or
 // never arrived says nothing. And of eating and drinking only the taste counts.
@@ -312,7 +329,8 @@ func lived(v Verb, came Result) bool {
 	case Eat:
 		return came == Result(contracts.ActionReasonCodeNotFood)
 	case Drink:
-		return came == Result(contracts.ActionReasonCodeNotDrink)
+		// The world does not know the sea as a thing to drink from at all.
+		return came == Result(contracts.ActionReasonCodeNotDrink) || came == Result(contracts.ActionReasonCodeUnknownTarget)
 	}
 	switch contracts.ActionReasonCode(came) {
 	case "refused", contracts.ActionReasonCodeExpired, contracts.ActionReasonCodeStaleObservation, contracts.ActionReasonCodeBusy, contracts.ActionReasonCodeInterrupted,
@@ -379,6 +397,7 @@ const (
 	sureOfThing  = 60 * 43_200_000 // sixty
 	forgetsBeen  = 20 * 43_200_000 // the way it went
 	fadesAfter   = 43_200_000      // one night's distance
+	unconfirmed  = 15 * 43_200_000 // fifteen days without a rule being borne out
 )
 
 // sure is how certain it is that the place still is as it remembers it: 1000
@@ -418,6 +437,13 @@ func (k *Known) dream(now contracts.Tick, stepMS int64) {
 		return worth
 	})
 	maps.DeleteFunc(k.Been, func(_ string, at contracts.Tick) bool { return int64(now-at)*stepMS > forgetsBeen })
+	// A rule about crops that nothing has borne out for a long time fades too,
+	// a little each night: it may have forgotten the plants that taught it.
+	for _, r := range k.Rules {
+		if r.Says == Returns && r.Right > 0 && int64(now-r.Last)*stepMS > unconfirmed {
+			r.Right--
+		}
+	}
 	// An idea it never got round to trying was not worth much.
 	maps.DeleteFunc(k.Hunches, func(_ string, h *Hunch) bool { return int64(now-h.Since)*stepMS > 10*dayMillis })
 	shrink(k.Hunches, roomHunches, func(h *Hunch) int64 { return int64(h.Since) })

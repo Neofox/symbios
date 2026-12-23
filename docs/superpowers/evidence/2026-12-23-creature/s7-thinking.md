@@ -129,6 +129,35 @@ Of 16 ideas of what goes together, some of them the same, two can be made here: 
 twigs, a stool, and thatch and rope, a roof. The others, like a basket of reeds and twigs,
 are sensible, and this island has no such recipe. The creature finds that out by trying.
 
+## A day worth watching
+
+The first creature with real models lived in the viewer, and Jérôme saw it "running
+around trying to catch the bunny that walk faster than him". Its record agreed: one
+attempt to get near a rabbit ran for ten minutes, and after it the creature sat down 33
+times in a row because no walk seemed worth the way. The tests had asked whether it
+learns and survives, and never what its day looks like.
+
+`TestItsDayIsWorthWatching` now does: nine creatures, two of them at the far ends of
+their leanings, three hours each.
+
+| | Before | Now |
+| - | -: | -: |
+| Longest chase | 600 s | 30 s |
+| Longest run of idle rests | 50 | 0 |
+| Time standing by things | 0–63% | 1–19% |
+| Way it went | 1.3–12.6 km | 7.6–12.5 km |
+
+- It gives up when it comes no nearer for ten seconds, and does something else instead.
+  A kind that got away twice it watches from where it is. The playful still make a dash.
+- When nothing holds it, it takes a walk. It rests after eight minutes up, not before.
+- It asks about a thing when it stands near it and can see what grows on it, and holds
+  off its bite for the third of a second that an answer takes.
+- What bears something is a family of its own: that rocks are no food says nothing about
+  a tree full of plums.
+- It uses its knife on a sheep. Four of nine creatures had shorn one within three hours,
+  with a knife that they had made themselves.
+- A rule about crops that nothing has borne out for fifteen days fades.
+
 ## Still open
 
 - Eleven questions are few. Whether 0.8 and 0.2 are the right limits for a judgement

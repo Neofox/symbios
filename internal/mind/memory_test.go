@@ -33,10 +33,12 @@ type dreamland struct {
 	taken  map[string]int // how often it took from each thing
 	toys   []contracts.Tick
 	craft  bool // the world has its recipe
-	// hidden shows the recipe only to who brings its things together on purpose.
+	// hidden shows the recipe only to who has had the idea.
 	hidden bool
 	// strings adds a recipe that takes many of one thing.
 	strings bool
+	// scarce makes food of one bearing kind in five, and not of every other.
+	scarce bool
 	// refuse is a reason for which every action comes to nothing.
 	refuse contracts.ActionReasonCode
 
@@ -62,7 +64,7 @@ func (d *dreamland) answer(q mind.Question) (mind.Answer, contracts.Tick) {
 func (d *dreamland) edible(kind string) bool {
 	var n int
 	_, err := fmt.Sscanf(kind, "scenery.k%d", &n)
-	return err == nil && n%6 == 0
+	return err == nil && (!d.scarce && n%6 == 0 || n%18 == 0)
 }
 
 const crop = 18 * hour // until a picked thing has its crop again
@@ -94,7 +96,7 @@ func (d *dreamland) inventory() *contracts.Inventory {
 
 func (d *dreamland) workshop() *contracts.WorkshopView {
 	w := &contracts.WorkshopView{Recipes: []contracts.RecipeOffer{}}
-	if p := d.m.Known.Plan; d.hidden && (p == nil || p.Together == "") {
+	if d.hidden && d.m.Known.Hunches["together material.p3+material.p6"] == nil {
 		return w
 	}
 	// Five of one thing make a string. It seldom has that many by chance.
@@ -215,9 +217,7 @@ func (d *dreamland) liveUntil(end contracts.Tick) {
 		case a.EatParams != nil && a.EatParams.ItemType != nil:
 			status, reason = contracts.ActionStatusFailed, contracts.ActionReasonCodeNotFood
 		case a.EatParams != nil:
-			var kind int
-			fmt.Sscanf(idea.Kind, "scenery.k%d", &kind)
-			if kind%6 != 0 || idea.Kind == d.food && d.soured > 0 && d.tick > d.soured {
+			if !d.edible(idea.Kind) || idea.Kind == d.food && d.soured > 0 && d.tick > d.soured {
 				status, reason = contracts.ActionStatusFailed, contracts.ActionReasonCodeNotFood
 			} else if d.food == "" {
 				d.food = idea.Kind
@@ -254,8 +254,8 @@ func TestItForgetsInBounds(t *testing.T) {
 	var sizes []int
 	lived, faded := 0, 0
 	for n := range 40 {
-		if n == 3 {
-			d.soured = d.tick // what was food for three days is food no more
+		if d.soured == 0 && n >= 3 && d.well[d.food+" eat"] >= 3 {
+			d.soured = d.tick // what was food for days is food no more
 		}
 		before := d.seq
 		d.liveUntil(contracts.Tick(n+1) * day)

@@ -19,7 +19,7 @@ import (
 )
 
 // Version is the format of a saved mind. Another version is refused.
-const Version = 5
+const Version = 6
 
 // Input is one thing that reached the mind. Exactly one field is set.
 type Input struct {
@@ -66,10 +66,13 @@ type Mind struct {
 	Connected bool                  `json:"connected"`
 
 	// What it is about.
-	Commands int64          `json:"commands"` // how many it has thought of, for their names
-	Doing    *Doing         `json:"doing,omitzero"`
-	Looking  bool           `json:"looking"` // a look is under way
-	LookedAt contracts.Tick `json:"lookedAt"`
+	Commands int64  `json:"commands"` // how many it has thought of, for their names
+	Doing    *Doing `json:"doing,omitzero"`
+	// Leaves is the action it has let go of while its body is still at it. The
+	// next one takes its place.
+	Leaves   *contracts.CommandID `json:"leaves,omitzero"`
+	Looking  bool                 `json:"looking"` // a look is under way
+	LookedAt contracts.Tick       `json:"lookedAt"`
 	// Still is until when it does nothing, not even look: what it wanted came to
 	// nothing, or nothing comes to mind.
 	Still contracts.Tick         `json:"still"`
@@ -94,6 +97,10 @@ type Doing struct {
 	// At is where it was when it had the idea, and Got how its pack changed.
 	At  contracts.Vec3 `json:"at"`
 	Got []Stack        `json:"got,omitzero"`
+	// Near is how close it has come so far to something that moves, in
+	// centimetres, and NearAt when.
+	Near   int            `json:"near,omitzero"`
+	NearAt contracts.Tick `json:"nearAt,omitzero"`
 }
 
 var errOrder = errors.New("mind: a life begins with one birth")
@@ -200,6 +207,11 @@ func (m *Mind) saved(tick contracts.Tick) {
 func (m *Mind) see(o contracts.Observation) {
 	m.Tick, m.LookedAt, m.View = max(m.Tick, o.Tick), o.Tick, &o
 	m.Known.glimpse(o, m.SavedTick)
+	if m.outrun(o) {
+		left := m.Doing.Command.CommandID
+		m.finish(contracts.ActionStatusCancelled, new(contracts.ActionReasonCode(GotAway)))
+		m.Leaves, m.View, m.LookedAt = &left, &o, o.Tick
+	}
 	if m.Doing == nil {
 		m.compare(o)
 		m.wonder(o)
@@ -243,9 +255,13 @@ func (m *Mind) finish(status contracts.ActionStatus, reason *contracts.ActionRea
 		if reason != nil {
 			came = Result(*reason)
 		}
+		if m.Doing.Command.SupersedesCommandID != nil && came == Result(contracts.ActionReasonCodePreconditionFailed) {
+			came = "refused" // what it wanted to leave off was over already
+		}
 	}
 	d := m.Doing
 	idea := d.Idea
+	m.Leaves = nil // whatever its body was at before, that is over now
 	if idea.Verb == Gather && came == Good {
 		m.gathered(idea.Kind, d.Got)
 	}
@@ -321,8 +337,38 @@ func (m *Mind) do(idea Idea, action contracts.ActionParams, o contracts.Observat
 		CommandID: contracts.CommandID(fmt.Sprintf("cmd_%016x%010x", m.Birth.Seed, m.Commands)), WorldID: m.Birth.WorldID, CreatureID: m.Birth.CreatureID,
 		Issuer: contracts.CommandIssuerMind, ObservedTick: o.Tick, ExpiresAtTick: o.Tick + m.ticks(30_000),
 		// The mind has no clock but the world's.
-		IssuedAtUnixMillis: contracts.UnixMillis(o.SimMillis), Action: action,
+		IssuedAtUnixMillis: contracts.UnixMillis(o.SimMillis), Action: action, SupersedesCommandID: m.Leaves,
 	}}
+}
+
+// How long it runs after something without coming nearer, in milliseconds, and
+// how much nearer counts, in centimetres.
+const (
+	chaseMillis = 10_000
+	chaseGain   = 100
+)
+
+// outrun says that it runs after something alive and does not come any nearer,
+// or does not see it any more.
+func (m *Mind) outrun(o contracts.Observation) bool {
+	d := m.Doing
+	if d == nil || !d.Asked || d.Idea.Verb != GoTo && d.Idea.Verb != Follow {
+		return false
+	}
+	place := m.Known.Places[d.Idea.Thing]
+	if place == nil || !place.Moves {
+		return false
+	}
+	for _, t := range things(o) {
+		if t.id == d.Idea.Thing && (d.NearAt == 0 || t.cm <= d.Near-chaseGain) {
+			d.Near, d.NearAt = t.cm, o.Tick
+			return false
+		}
+	}
+	if d.NearAt == 0 {
+		d.Near, d.NearAt = 1<<30, o.Tick
+	}
+	return o.Tick-d.NearAt > m.ticks(chaseMillis)
 }
 
 // chance draws a number in [0, n) from its own stream.

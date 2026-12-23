@@ -168,6 +168,16 @@ const (
 	dayMillis       = 43_200_000
 )
 
+// closeBy is how near it must be to a thing to see what it is, in centimetres.
+const closeBy = 500
+
+// ponders says that it has just asked whether a kind is good to eat. It holds
+// off its bite for a moment: an answer takes no longer than that.
+func (m *Mind) ponders(kind string) bool {
+	a := m.Thinking.Asking
+	return a != nil && a.Layer == Judgement && a.About == Strange && slices.Contains(a.Of, kind) && m.Tick-a.At < m.ticks(5000)
+}
+
 // may says whether it can ask this layer now.
 func (m *Mind) may(l Layer) bool {
 	t := &m.Thinking
@@ -263,13 +273,15 @@ func (m *Mind) occasion(o contracts.Observation) *pending {
 			consider(string(s.ItemType))
 		}
 	}
+	// Of what stands about, only what it has come near: from afar it cannot tell
+	// what grows on it.
 	for _, s := range things(o) {
-		if !s.alive() {
+		if !s.alive() && s.cm < closeBy {
 			consider(s.kind)
 		}
 	}
-	// Several go together in one question, which costs hardly more than one.
-	if len(strange) >= 4 || len(strange) > 0 && m.Tick-t.StrangeAt > m.ticks(3_600_000) {
+	// A judgement costs next to nothing and takes no time, so it asks at once.
+	if len(strange) > 0 && (t.StrangeAt == 0 || m.Tick-t.StrangeAt > m.ticks(20_000)) {
 		return &pending{Layer: Judgement, About: Strange, Of: strange}
 	}
 	t.Unsure = slices.DeleteFunc(t.Unsure, func(kind string) bool {
@@ -427,13 +439,27 @@ func family(kind string) string {
 	return group + ".*"
 }
 
+// bearing marks the part of a family that something grows on.
+const bearing = " with something growing on it"
+
+// sort is the family that its own rules are about. What bears something is a
+// matter of its own: that rocks and stumps are no food says nothing about a tree
+// full of plums.
+func (k *Known) sort(kind string) string {
+	of := family(kind)
+	if have := k.Kinds[kind]; of != "" && have != nil && len(have.Has) > 0 {
+		return of + bearing
+	}
+	return of
+}
+
 // Families are its rules of thumb about whole families: when it has tried
 // three kinds of one, and all were food or none was, it expects the same of the
 // next. They are read off what it tried each time, so one exception ends one.
 func (k *Known) Families() map[string]Saying {
 	good, bad := map[string]int{}, map[string]int{}
 	for name, kind := range k.Kinds {
-		switch of := family(name); {
+		switch of := k.sort(name); {
 		case of == "":
 		case kind.Tried[Eat] == Good:
 			good[of]++
@@ -458,7 +484,7 @@ func (k *Known) Families() map[string]Saying {
 // supposes says what it thinks of eating a kind it never tried, and which
 // layer says so. What it learned itself goes before any hunch.
 func (k *Known) supposes(kind string) (Saying, Layer) {
-	if says := k.Families()[family(kind)]; says != "" {
+	if says := k.Families()[k.sort(kind)]; says != "" {
 		return says, Experience
 	}
 	for _, of := range []string{kind, family(kind)} {
@@ -543,11 +569,11 @@ func (m *Mind) tried(name string, right bool) {
 // tasted settles what it supposed about eating a kind, now that it has. About
 // its family that is settled by the first exception, or once it knows itself.
 func (m *Mind) tasted(kind string, good bool) {
-	of := family(kind)
-	if of != "" {
-		m.Known.Tested[of] = m.Tick
+	of, sort := family(kind), m.Known.sort(kind)
+	if sort != "" {
+		m.Known.Tested[sort] = m.Tick
 	}
-	own := m.Known.Families()[of]
+	own := m.Known.Families()[sort]
 	for _, says := range []Saying{Food, NotFood} {
 		right := (says == Food) == good
 		m.tried(Guess{Says: says, Kind: kind}.name(), right)

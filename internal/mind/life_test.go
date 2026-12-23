@@ -33,8 +33,9 @@ type life struct {
 	inputs []mind.Input
 	keep   bool // keep the inputs
 	ideas  []mind.Idea
-	came   map[string]int // how its actions ended
-	digest string         // of every event of its world
+	since  []contracts.Tick // when it had each
+	came   map[string]int   // how its actions ended
+	digest string           // of every event of its world
 	path   float64
 	been   map[[2]int]bool
 }
@@ -42,7 +43,7 @@ type life struct {
 func (l *life) Take(r contracts.MindReply) (runtime.LabWant, error) {
 	want, err := l.Life.Take(r)
 	if want.Act != nil {
-		l.ideas = append(l.ideas, l.mind.Doing.Idea)
+		l.ideas, l.since = append(l.ideas, l.mind.Doing.Idea), append(l.since, l.mind.Tick)
 	}
 	return runtime.LabWant{Look: want.Look, Act: want.Act}, err
 }
@@ -224,7 +225,7 @@ func TestItAsksForWhatCanBe(t *testing.T) {
 		asked += n
 		if strings.Contains(how, "rejected") {
 			refused += n
-			if !strings.Contains(how, "path_not_found") && !strings.Contains(how, "unknown_target") {
+			if !strings.Contains(how, "path_not_found") && !strings.Contains(how, "unknown_target") && !strings.Contains(how, "out_of_bounds") {
 				t.Errorf("%s ×%d", how, n)
 			}
 		}
@@ -420,4 +421,72 @@ func TestItFindsItsWayHome(t *testing.T) {
 	if knew < 2 {
 		t.Errorf("only %d of 4 had been to a bed", knew)
 	}
+}
+
+// A life should be worth watching. Whatever its character, a creature does not
+// run after something for minutes that runs faster, does not sit about because
+// no walk seems worth it, and does not stand by one thing for ever.
+func TestItsDayIsWorthWatching(t *testing.T) {
+	t.Parallel()
+	const hours = 3
+	births := []mind.Birth{{Seed: 1}, {Seed: 2}, {Seed: 3}, {Seed: 4}, {Seed: 5}, {Seed: 6},
+		{Seed: 7, Character: &mind.Character{Curious: 400, Careful: 900, Patient: 900, Playful: 900}},
+		{Seed: 8, Character: &mind.Character{Curious: 400, Careful: 900, Patient: 900, Playful: 100}},
+		{Seed: 9, Character: &mind.Character{Curious: 950, Careful: 100, Patient: 100, Playful: 900}}}
+	var all sync.WaitGroup
+	for n, b := range births {
+		all.Go(func() {
+			l := live(t, b, hours*36000, false)
+			spent, longest := map[string]contracts.Tick{}, map[string]contracts.Tick{}
+			idle, most, stood, mostStood := 0, 0, contracts.Tick(0), contracts.Tick(0)
+			for i, idea := range l.ideas {
+				end := contracts.Tick(hours * 36000)
+				if i+1 < len(l.since) {
+					end = l.since[i+1]
+				}
+				took := end - l.since[i]
+				what := string(idea.Verb)
+				if (idea.Verb == mind.GoTo || idea.Verb == mind.Follow) && (idea.Kind == "rabbit" || idea.Kind == "sheep") {
+					what = "chase"
+				}
+				if idea.Verb == mind.Rest && idea.Why == "Nothing comes to mind." {
+					what = "idle"
+				}
+				spent[what] += took
+				longest[what] = max(longest[what], took)
+				if idle++; what != "idle" {
+					idle = 0
+				}
+				most = max(most, idle)
+				if stood += took; idea.Verb != mind.Stay && idea.Verb != mind.Watch {
+					stood = 0
+				}
+				mostStood = max(mostStood, stood)
+			}
+			share := func(what string) int { return int(spent[what] * 100 / (hours * 36000)) }
+			t.Logf("creature %d: %.0f m; chasing %d%%, at most %d s at a time; sitting idle %d%%, at most %d times in a row; standing by things %d%%, at most %d s", n, l.path,
+				share("chase"), longest["chase"]/10, share("idle"), most, share("stay")+share("watch"), mostStood/10)
+			var day []string
+			for what, ticks := range spent {
+				if n := int(ticks * 100 / (hours * 36000)); n > 0 {
+					day = append(day, fmt.Sprintf("%2d%% %s", n, what))
+				}
+			}
+			sort.Sort(sort.Reverse(sort.StringSlice(day)))
+			t.Logf("creature %d, its day: %s; made %d things, met %d kinds, shorn %v", n, strings.Join(day, ", "), len(l.mind.Known.Skills), len(l.mind.Known.Kinds), l.mind.Known.Rules["sheep gives material.wool"] != nil)
+			if longest["chase"] > 60*10 || share("chase") > 10 {
+				t.Errorf("creature %d: it ran after an animal for %d s, and %d%% of its time", n, longest["chase"]/10, share("chase"))
+			}
+			if most > 2 || share("idle") > 3 {
+				t.Errorf("creature %d: it sat about %d times in a row, and %d%% of its time", n, most, share("idle"))
+			}
+			if share("rest") > 30 {
+				t.Errorf("creature %d: it rested %d%% of a morning", n, share("rest"))
+			}
+			if mostStood > 90*10 || share("stay")+share("watch") > 25 {
+				t.Errorf("creature %d: it stood by things for %d s, and %d%% of its time", n, mostStood/10, share("stay")+share("watch"))
+			}
+		})
+	}
+	all.Wait()
 }

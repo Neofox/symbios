@@ -149,8 +149,12 @@ func TestEveryLayerDoesItsShare(t *testing.T) {
 				}
 				for _, kind := range q.Of {
 					group, _, _ := strings.Cut(kind, ".")
-					if says := l.mind.Known.Families()[group+".*"]; says != "" {
-						t.Errorf("start %d: it asked about %s although it holds that %s.* is %s", seed, kind, group, says)
+					sort := group + ".*"
+					if have := l.mind.Known.Kinds[kind]; have != nil && len(have.Has) > 0 {
+						sort += " with something growing on it"
+					}
+					if says := l.mind.Known.Families()[sort]; says != "" {
+						t.Errorf("start %d: it asked about %s although it holds that %s is %s", seed, kind, sort, says)
 					}
 				}
 			}
@@ -161,8 +165,18 @@ func TestEveryLayerDoesItsShare(t *testing.T) {
 			for _, i := range l.ideas {
 				did[i.Layer]++
 			}
+			// Its rule about blocks came with the third kind that it tasted. How
+			// many kinds did it first come by after that, and never asked about?
+			tasted, ruled := map[string]bool{}, contracts.Tick(0)
+			for n, i := range l.ideas {
+				if i.Verb == mind.Eat && strings.HasPrefix(i.Kind, "block.") && !tasted[i.Kind] {
+					if tasted[i.Kind] = true; len(tasted) == 3 {
+						ruled = l.since[n]
+					}
+				}
+			}
 			for name, kind := range l.mind.Known.Kinds {
-				if strings.HasPrefix(name, "block.") && !kind.Asked && l.mind.Known.Families()["block.*"] == mind.NotFood && kind.First > day/2 {
+				if strings.HasPrefix(name, "block.") && ruled > 0 && kind.First > ruled && !kind.Asked {
 					byRule++
 				}
 			}
@@ -212,7 +226,7 @@ func TestItLivesOnWithoutModels(t *testing.T) {
 				t.Errorf("%s: an idea from layer %d", why, i.Layer)
 			}
 		}
-		if len(w.asked) == 0 || len(w.asked) > 14 || len(l.mind.Known.Hunches) > 0 || len(l.ideas) < 200 || len(l.mind.Known.Kinds) < 30 {
+		if len(w.asked) == 0 || len(w.asked) > 20 || len(l.mind.Known.Hunches) > 0 || len(l.ideas) < 200 || len(l.mind.Known.Kinds) < 30 {
 			t.Errorf("%s: it asked %d times in six hours, did %d things and met %d kinds", why, len(w.asked), len(l.ideas), len(l.mind.Known.Kinds))
 		}
 	}
@@ -395,23 +409,28 @@ func TestALostQuestionIsNotAskedAgain(t *testing.T) {
 			t.Errorf("it asked %d times about %s", n, what)
 		}
 	}
-	if len(asked) < 4 || idle > 6 {
+	if len(asked) < 3 || idle > 6 {
 		t.Errorf("in five days it asked about %d things, and %d times what to make", len(asked), idle)
 	}
 }
 
-// A rule about a whole family can be wrong: here one plant in six is food, and
-// three bad ones make it think that none is. It puts the rule to the test now
+// A rule about a whole family can be wrong: here one in five
+// kinds that bear something is food, and three bad ones make it think that none is. It puts the rule to the test now
 // and then, and one exception ends it.
 func TestARuleOfAFamilyIsPutToTheTest(t *testing.T) {
 	t.Parallel()
 	held, ended := 0, 0
-	for seed := range uint64(12) {
+	const creatures = 12
+	for seed := range uint64(creatures) {
 		d := newDreamland(t, 40+seed, mind.Character{Curious: 700, Careful: 300, Patient: 300, Playful: 300})
+		d.scarce = true
 		was := false
 		for h := 1; h <= 10*12; h++ {
 			d.liveUntil(contracts.Tick(h * hour))
-			now := d.m.Known.Families()["scenery.*"] == mind.NotFood
+			now := false // of either sort: with something on it, or bare
+			for of, says := range d.m.Known.Families() {
+				now = now || says == mind.NotFood && strings.HasPrefix(of, "scenery.* with")
+			}
 			if now && !was {
 				held++
 			}
@@ -421,7 +440,7 @@ func TestARuleOfAFamilyIsPutToTheTest(t *testing.T) {
 			was = now
 		}
 	}
-	t.Logf("of 12 creatures %d came to think that no plant is food, and %d of them found out better in ten days", held, ended)
+	t.Logf("of %d creatures %d came to think that nothing that grows is food, and %d of them found out better in ten days", creatures, held, ended)
 	if held < 4 || ended*3 < held*2 {
 		t.Errorf("%d held it and %d found out", held, ended)
 	}
@@ -478,7 +497,9 @@ func TestAQuestionDescribesWhatItIsAbout(t *testing.T) {
 			}
 		}
 	}
-	liveWith(t, mind.Birth{Seed: 3}, 4*36000, false, w.think)
+	for _, seed := range []uint64{1, 3, 6} {
+		liveWith(t, mind.Birth{Seed: seed}, 2*36000, false, w.think)
+	}
 	if with < 2 || plants < 3 {
 		t.Errorf("%d questions about something with fruit on it, and %d about plants", with, plants)
 	}

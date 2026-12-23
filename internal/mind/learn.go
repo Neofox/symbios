@@ -27,6 +27,8 @@ type Rule struct {
 	// years can still be unlearned in days.
 	Right int `json:"right"`
 	Wrong int `json:"wrong"`
+	// Last is when it was last right.
+	Last contracts.Tick `json:"last"`
 }
 
 // After is how long it waits for a crop, by all it has seen.
@@ -67,7 +69,7 @@ func (k *Known) saw(kind string, says Saying, item string, right bool, now contr
 		if r.Right++; r.Right == 3 && r.Wrong == 0 {
 			k.News = now
 		}
-		r.Right, r.Wrong = min(r.Right, 10), max(0, r.Wrong-1)
+		r.Right, r.Wrong, r.Last = min(r.Right, 10), max(0, r.Wrong-1), now
 	} else {
 		r.Right, r.Wrong = max(0, r.Right-2), r.Wrong+1
 		if r.wrong() {
@@ -404,7 +406,7 @@ func (m *Mind) fetch(o contracts.Observation, seen []thing, item, what string, b
 			m.do(idea, best.approach(1.2), o)
 			return true
 		}
-		g := &contracts.GatherParams{}
+		g := &contracts.GatherParams{ToolItemType: best.tool(o)}
 		if best.entity != nil {
 			g.TargetEntityID = &best.entity.EntityID
 		} else {
@@ -536,8 +538,13 @@ func (m *Mind) free(o contracts.Observation) *contracts.BlockPos {
 				ok = ok && ground[at] && !blocked[at]
 			}
 		}
+		at := contracts.BlockPos{X: here.X + d[0], Y: here.Y, Z: here.Z + d[1]}
+		// Nor where something stands, as far as it can see.
+		for _, t := range things(o) {
+			ok = ok && distance(corner(o, contracts.BlockPos{X: at.X, Y: at.Y - 1, Z: at.Z}), t.at) > 150
+		}
 		if ok {
-			return &contracts.BlockPos{X: here.X + d[0], Y: here.Y, Z: here.Z + d[1]}
+			return &at
 		}
 	}
 	return nil

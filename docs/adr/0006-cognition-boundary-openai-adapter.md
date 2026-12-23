@@ -18,7 +18,7 @@ The creature lives by its own rules and by what it learned. A language model is 
 
 | Occasion | First asked | Then |
 | - | - | - |
-| Four or more kinds of things it knows nothing of, or one for an hour | Judgement: is each good to eat? | A small thought once five are still unsure, at most every two hours |
+| Things in its hands or within five metres that it knows nothing of, at most every 20 seconds | Judgement: is each good to eat? It holds off its bite for up to five seconds | A small thought once five are still unsure, at most every two hours |
 | Skills that failed three times in a row, all in one question, at most once a day | Judgement: how much thought is it worth? | Small or deep, as judged |
 | A quiet moment, once a day, if it came by new things | Judgement: how much thought is it worth? | Small or deep, as judged |
 | It goes to sleep on a day with something in it | Small thought | — |
