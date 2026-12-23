@@ -26,6 +26,7 @@ creature then does with its days comes next.
 | C6 | When it first wakes it knows its body only: how to walk, take, eat, dig and build, and the names of what it sees. It knows nothing about this island. | "Its body only" |
 | C7 | Chance decides its character. A few basic leanings are drawn once, when it first wakes, and stay for life. | "Chance" |
 | C8 | It forgets like a person. What mattered stays, ordinary days fade into what they taught it, and what it has not seen for a while grows uncertain. | "Forget like a person" |
+| C9 | Small thoughts run on GPT-6.1 Terra. Deep ones stay on GPT-6.2 Sol, as chosen before. | "Terra 6.1" |
 
 Earlier decisions still hold: creating comes before surviving, no permanent
 death, a language model is a tool and not the creature, visitors never command
@@ -155,9 +156,12 @@ thought and 8,000 for a deep one.
 
 | Thought | Model | Cost, about | For $3, about |
 | - | - | -: | -: |
-| Small | GPT-6.1 Terra | $0.009 | 330 |
-| Small | GPT-6.2 Sol | $0.018 | 165 |
-| Deep | GPT-6.2 Sol | $0.09 | 34 |
+| Small | GPT-6.1 Terra, low effort | $0.009 | 330 |
+| Small, the choice not taken | GPT-6.2 Sol, low effort | $0.018 | 165 |
+| Deep | GPT-6.2 Sol, high effort | $0.09 | 34 |
+
+So an island day has room for about five deep thoughts and 115 small ones. Both
+models are settings, so World Lab can compare others later.
 
 Proposed, not yet asked:
 
@@ -211,6 +215,8 @@ alone. Speed did not decide between languages.
   [ADR 0006](../../adr/0006-cognition-boundary-openai-adapter.md): the runtime
   calls a TypeScript mind and holds the creature's goals and memories. Now the
   mind calls the world, in Go, and holds them itself.
+- ADR 0006 names Terra 6.2 for small thoughts. OpenAI does not list it, so they
+  run on `gpt-6.1-terra` (C9).
 - `DecisionRequest`, `DecisionResult` and the goal, memory and journal records
   leave the world's contracts.
 - The command issuers `reflex` and `rule_fallback` go: the world has no thinking
@@ -218,11 +224,9 @@ alone. Speed did not decide between languages.
 
 ## Open, in the order we take them
 
-1. Which model does the small thinking. The earlier choice names Terra 6.2, which
-   OpenAI does not list; the newest Terra is 6.1.
-2. What Jérôme can look into: its character, its thoughts, its memories, its
+1. What Jérôme can look into: its character, its thoughts, its memories, its
    costs.
-3. What proves the foundations are done.
+2. What proves the foundations are done.
 
 ## Not in this phase
 
