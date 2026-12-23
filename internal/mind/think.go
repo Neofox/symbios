@@ -164,7 +164,7 @@ type Note struct {
 // ask without end.
 const (
 	perDayJudgement = 600
-	perDaySmall     = 300
+	perDaySmall     = 700
 	perDayDeep      = 8
 	answerMillis    = 5 * 60_000 // then it no longer waits for one
 	roomHunches     = 100

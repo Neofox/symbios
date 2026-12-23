@@ -103,7 +103,7 @@ type Thinker struct {
 // Defaults are the models of the design (C9, C12). Settings can name others.
 func Defaults() (quick, small, deep Model) {
 	return Model{ID: "gpt-6-luna", MaxInput: budget.MaxInputTokens, MaxOutput: 4096, Timeout: 30 * time.Second},
-		Model{ID: "gpt-6.1-terra", Effort: "low", MaxInput: 40_000, MaxOutput: 4000, Timeout: 2 * time.Minute},
+		Model{ID: "gpt-6-luna", Effort: "low", MaxInput: 40_000, MaxOutput: 4000, Timeout: 2 * time.Minute},
 		Model{ID: "gpt-6.2-sol", Effort: "high", MaxInput: 40_000, MaxOutput: 16_000, Timeout: 8 * time.Minute}
 }
 

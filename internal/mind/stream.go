@@ -61,16 +61,16 @@ const (
 
 	soonMillis  = 20_000  // after its steps are done
 	stuckMillis = 60_000  // when one of them failed and there are others left
-	aheadMillis = 75_000  // while it is at the last of them
-	quietMillis = 180_000 // in the middle of a long one
+	aheadMillis = 45_000  // while it is at the last of them
+	quietMillis = 100_000 // in the middle of a long one
 	emptyMillis = 90_000  // when it wanted nothing the last time
 	thinkMillis = 25_000  // how long it stands and thinks at most
 
 	// Over some time it has a thought every breathMillis at most, and breaths of
 	// them close together when much is going on. That sets what a day costs: an
-	// island day has some six hours of light, so about 220 small thoughts.
-	breathMillis = 100_000
-	breaths      = 4
+	// island day has some six hours of light, so about 500 small thoughts.
+	breathMillis = 45_000
+	breaths      = 5
 )
 
 // heard notes what happened, for its next thought.
@@ -145,6 +145,7 @@ type Scene struct {
 	Past      []string `json:"yourPastProjects,omitzero"`
 	Project   *Plans   `json:"yourProject"`
 	Thoughts  []string `json:"yourLastThoughts"`
+	Silent    int      `json:"thoughtsSinceYouSpoke"`
 	Time      string   `json:"now"`
 	Holds     []string `json:"inYourPack"`
 	Offers    []string `json:"couldBeMadeRightHere"`
@@ -380,6 +381,11 @@ func (m *Mind) scene(o contracts.Observation, p *pending) (Scene, map[string]Ref
 				s.Project.Building += fmt.Sprintf("; still needs %d %s", need[item], item)
 				name(item)
 			}
+		}
+	}
+	for i := len(m.Thinking.Notes) - 1; i >= 0 && m.Thinking.Notes[i].Said == ""; i-- {
+		if m.Thinking.Notes[i].About == Musing {
+			s.Silent++
 		}
 	}
 	for _, n := range m.Thinking.Notes[max(0, len(m.Thinking.Notes)-5):] {

@@ -293,16 +293,26 @@ func TestTheNightDoesNotCount(t *testing.T) {
 // a few more when much happens at once. A model costs money each time.
 func TestItsThoughtsKeepAPace(t *testing.T) {
 	t.Parallel()
-	turn := 0
+	turn, silent := 0, 0
 	s := script(t, nil, func(q mind.Question) mind.Answer {
+		if q.About != mind.Musing {
+			return steps()(q)
+		}
 		turn++
+		if q.Scene.Silent != silent {
+			t.Errorf("thought %d: it has been silent for %d thoughts, and is told %d", turn, silent, q.Scene.Silent)
+		}
+		silent++
 		a := steps(mind.Wish{Do: mind.DoExplore, What: []string{"north", "east", "south", "west"}[turn%4], Count: 1})(q)
 		a.Inwards.Ponder = "What is all this for?"
+		if turn%3 == 0 {
+			a.Inwards.Said, silent = "Hello, sea!", 0
+		}
 		return a
 	})
 	const hours = 3
 	s.l.run(t, hours*36000)
-	if n := s.asked[mind.SmallThought]; n > 36*hours+4 || n < 25*hours || s.asked[mind.DeepThought] > 8 {
+	if n := s.asked[mind.SmallThought]; n > 80*hours+5 || n < 45*hours || s.asked[mind.DeepThought] > 8 {
 		t.Errorf("in %d hours it asked for %d small thoughts and %d deep ones", hours, n, s.asked[mind.DeepThought])
 	}
 }

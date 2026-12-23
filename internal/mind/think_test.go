@@ -367,27 +367,31 @@ func TestWhenNothingWorks(t *testing.T) {
 // not come again under another name.
 func TestALostQuestionIsNotAskedAgain(t *testing.T) {
 	t.Parallel()
-	d := newDreamland(t, 5, mind.Character{Curious: 700, Careful: 300, Patient: 300, Playful: 300})
-	asked := map[string]int{}
-	d.think = func(q mind.Question) mind.Answer { return mind.Answer{ID: q.ID, Thought: "Hm."} }
-	d.hold = func(q mind.Question) bool {
-		for _, of := range q.Of {
-			asked[string(q.About)+" "+of]++
+	things := 0
+	for seed := uint64(5); seed < 8; seed++ {
+		d := newDreamland(t, seed, mind.Character{Curious: 700, Careful: 300, Patient: 300, Playful: 300})
+		asked := map[string]int{}
+		d.think = func(q mind.Question) mind.Answer { return mind.Answer{ID: q.ID, Thought: "Hm."} }
+		d.hold = func(q mind.Question) bool {
+			for _, of := range q.Of {
+				asked[string(q.About)+" "+of]++
+			}
+			return q.Layer == mind.Judgement
 		}
-		return q.Layer == mind.Judgement
-	}
-	d.liveUntil(5 * 12 * hour)
-	for what, n := range asked {
-		if n > 1 {
-			t.Errorf("it asked %d times about %s", n, what)
+		d.liveUntil(5 * 12 * hour)
+		for what, n := range asked {
+			if n > 1 {
+				t.Errorf("creature %d asked %d times about %s", seed, n, what)
+			}
 		}
+		things += len(asked)
 	}
-	if len(asked) < 3 {
-		t.Errorf("in five days it asked about %d things", len(asked))
+	if things < 6 {
+		t.Errorf("in five days three of them asked about %d things", things)
 	}
 	// Where no thought ever comes, it looks for one about twice an hour while it
 	// is awake, and asks for nothing else.
-	d = newDreamland(t, 5, mind.Character{Curious: 700, Careful: 300, Patient: 300, Playful: 300})
+	d := newDreamland(t, 5, mind.Character{Curious: 700, Careful: 300, Patient: 300, Playful: 300})
 	mused, others := 0, 0
 	d.hold = func(q mind.Question) bool {
 		if q.Layer == mind.SmallThought {

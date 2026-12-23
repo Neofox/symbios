@@ -3,7 +3,7 @@
   "verifiedBy": "",
   "verifiedAt": "",
   "source": "SYNTHETIC EXAMPLE - not real prices. Copy to config/pricing.json, replace models and prices from the provider's current pricing page, then set verified/verifiedBy/verifiedAt.",
-  "notes": "Microdollars per one million tokens. The model IDs here are placeholders and the provider will refuse them. The mind asks three kinds of model: quick judgements (gpt-6-luna), small thoughts (gpt-6.1-terra, low effort) and deep thoughts (gpt-6.2-sol, high effort). Price all three.",
+  "notes": "Microdollars per one million tokens. The model IDs here are placeholders and the provider will refuse them. The mind asks three kinds of model: quick judgements and small thoughts (both gpt-6-luna) and deep thoughts (gpt-6.2-sol, high effort). Price all three.",
   "models": [
     {
       "model": "example-quick-model",
