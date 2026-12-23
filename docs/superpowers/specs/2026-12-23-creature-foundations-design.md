@@ -1,8 +1,8 @@
 # Creature foundations — a world with hooks, and minds outside it
 
-**Date:** 23 December 2026 · **Status:** draft. One question is
-open: how much of layer 1, what it learns by itself, is built now. Nothing here is
-built, and nothing is built before Jérôme approves the whole.
+**Date:** 23 December 2026 · **Status:** every question is
+settled with Jérôme; the whole waits for a check against the code and for his
+approval. Nothing here is built, and nothing is built before he approves it.
 
 ## Goal
 
@@ -30,6 +30,7 @@ the creature then does with its days comes next.
 | C10 | Jérôme can see everything in its mind but its character, which he learns by watching. | "All but its character" |
 | C11 | The phase ends with one island day on the real models, spending at most $3. | "Yes, one day" |
 | C12 | Its intelligence has five layers, and the decision API is one of them. | "Don't forget that we have the intelligence in like 4 or 5 layers, including the decision API." |
+| C13 | In this phase it learns both rules of thumb and skills. | "Skills too" |
 
 Earlier decisions still hold: creating comes before surviving, no permanent
 death, a language model is a tool and not the creature, visitors never command
@@ -167,14 +168,35 @@ more often it is used.
 
 ### What it learns by itself
 
-Layer 1 can start small. Proposed for this phase: **rules of thumb**, such as "a
-picked bush has berries again after some days". A rule says when it applies and
-what to expect or try. It is data in a fixed, simple form and never program code.
-It starts as a guess, counts how often it was right, is trusted only after it has
-held up, and is dropped when it stops being right.
+Layer 1 holds two kinds of things. Both are data in a fixed, simple form and
+never program code, and a newborn creature has neither.
 
-Learned **skills**, whole series of steps such as "how I make a plank", use the
-same place and come with the first project.
+**Rules of thumb,** such as "a picked bush has berries again after some days". A
+rule says when it applies and what to expect or try. It starts as a guess, counts
+how often it was right, is trusted only after it has held up, and is dropped when
+it stops being right.
+
+**Skills,** a series of steps that gets something done, such as making a knife:
+fetch a stone, fetch a twig, put them together. A skill has:
+
+- what must be true before it starts;
+- blanks to fill in each time, such as which place and which material;
+- its steps, each one an action the world already knows, with a limit on how many;
+- how it can tell that it worked;
+- what to do when a step fails, and when to give up;
+- its record: how often it worked, how often not, and where.
+
+Where a skill comes from: the creature managed something, by trying or with an
+idea from a model, and managed it again. Then it keeps the steps that mattered.
+A series suggested by a model is only an idea until the creature has done it.
+
+Limits in this phase: a skill cannot call another skill, the world checks every
+step like any other action, and a skill that keeps failing goes back to being an
+idea.
+
+This phase has no projects, so what gives skills a purpose is curiosity: it wants
+to try what it has not done, and to do again what worked. That is enough to learn
+by, and no more than that.
 
 ### Quick judgements
 
@@ -284,8 +306,8 @@ alone. Speed did not decide between languages.
 ## What proves the foundations are done
 
 In this phase the creature does little: it wakes, looks around, walks to things
-it does not know, tries them, remembers, and sleeps. That is enough to test each
-part.
+it does not know, tries them, makes what it can, does again what worked,
+remembers, and sleeps. That is enough to test each part.
 
 1. **The world needs no mind.** With none connected, everything but the dozing
    body runs exactly as before. Both recorded trips keep every event; a script
@@ -312,6 +334,10 @@ part.
     what it is for. With layers 2 to 4 cut off, the creature lives on. Something
     that took a model the first time is later handled by a rule it learned, with
     fewer paid calls, and in a case the rule was not made from.
+12. **A skill is really learned.** A creature that managed something with help does
+    it again without a paid call, from another place and with other pieces. When
+    something it relies on is moved or missing, it copes or gives up, and does not
+    try forever. A creature that never managed it does not have the skill.
 
 No test and no CI run calls a real model.
 
@@ -328,4 +354,4 @@ and he sees them before the next phase is designed.
 ## Not in this phase
 
 Hunger and tiredness that change, a day of its own, projects, drawing and
-writing, learned skills of several steps, creatures that talk to each other, visitors.
+writing, skills built from other skills, creatures that talk to each other, visitors.
