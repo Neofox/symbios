@@ -23,7 +23,7 @@ ROOM = [
     "CPUQuota=80%", "CPUWeight=10", "KillSignal=SIGKILL", "TimeoutStopSec=3", "OOMPolicy=kill",
     "NoNewPrivileges=yes", "CapabilityBoundingSet=", "RestrictSUIDSGID=yes", "RestrictNamespaces=yes", "LockPersonality=yes", "RestrictRealtime=yes",
     "ProtectSystem=strict", "ProtectHome=tmpfs", "BindPaths=" + HOME, "TemporaryFileSystem=/tmp:size=64M,mode=1777 /var/tmp:size=64M,mode=1777 /dev/shm:size=64M,mode=1777",
-    "InaccessiblePaths=-/mnt/lima-cidata -/var/lib/cloud -/run/cloud-init -/etc/ssh -/run/log -/var/log -/run/dbus -/run/ssh-unix-local -/run/systemd/journal -/run/systemd/notify -/run/systemd/private",
+    "InaccessiblePaths=-/mnt/lima-cidata -/var/lib/cloud -/run/cloud-init -/etc/ssh -/run/log -/var/log -/run/dbus -/run/ssh-unix-local -/run/systemd/journal -/run/systemd/notify -/run/systemd/private -/run/uuidd",
     "PrivateDevices=yes", "PrivateIPC=yes", "ProtectClock=yes", "ProtectControlGroups=yes", "ProtectKernelLogs=yes", "ProtectKernelModules=yes", "ProtectKernelTunables=yes",
     "ProtectHostname=yes", "ProtectProc=invisible", "SystemCallArchitectures=native", "SystemCallFilter=@system-service", "SystemCallErrorNumber=EPERM", "UMask=0077",
 ]
