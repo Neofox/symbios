@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -27,20 +28,21 @@ type provider struct {
 	status int
 	body   string
 	wait   time.Duration
-	calls  int
+	calls  atomic.Int32
 	path   string
 	got    map[string]any
 }
 
 func (p *provider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	raw, _ := io.ReadAll(r.Body)
-	p.calls, p.path, p.got = p.calls+1, r.URL.Path, nil
+	p.path, p.got = r.URL.Path, nil
 	if err := json.Unmarshal(raw, &p.got); err != nil {
 		p.t.Error(err)
 	}
 	if r.Header.Get("Authorization") != "Bearer made-up-key" {
 		p.t.Errorf("authorization %q", r.Header.Get("Authorization"))
 	}
+	p.calls.Add(1) // after the rest is written, and before it lets anyone wait
 	if p.wait > 0 {
 		select {
 		case <-time.After(p.wait):
@@ -181,8 +183,8 @@ func TestWhenAThoughtFails(t *testing.T) {
 			p.status, p.body, p.wait = c.status, c.body, c.wait
 			a := th.Think(t.Context(), question(mind.SmallThought))
 			settled, reserved := spent(t, l)
-			if a.Failed != c.failed || p.calls != 1 || settled != c.settled || (reserved > 0) != c.kept || a.Micros != settled+reserved {
-				t.Errorf("answer %+v after %d calls; settled %d, still reserved %d", a, p.calls, settled, reserved)
+			if a.Failed != c.failed || p.calls.Load() != 1 || settled != c.settled || (reserved > 0) != c.kept || a.Micros != settled+reserved {
+				t.Errorf("answer %+v after %d calls; settled %d, still reserved %d", a, p.calls.Load(), settled, reserved)
 			}
 			if out := log.String(); strings.Contains(out, "made-up-key") || strings.Contains(out, "secret") || strings.Contains(out, "plum") {
 				t.Errorf("the log tells too much: %s", out)
@@ -199,8 +201,8 @@ func TestAnOverrunStopsEverything(t *testing.T) {
 	if a := th.Think(t.Context(), question(mind.SmallThought)); a.Micros != cost-1000+900_000 {
 		t.Fatalf("answer %+v", a)
 	}
-	if a := th.Think(t.Context(), question(mind.Judgement)); a.Failed != "off" || p.calls != 1 {
-		t.Fatalf("asked on: %+v after %d calls", a, p.calls)
+	if a := th.Think(t.Context(), question(mind.Judgement)); a.Failed != "off" || p.calls.Load() != 1 {
+		t.Fatalf("asked on: %+v after %d calls", a, p.calls.Load())
 	}
 	if settled, _ := spent(t, l); settled != cost-1000+900_000 {
 		t.Fatalf("settled %d", settled)
@@ -209,13 +211,13 @@ func TestAnOverrunStopsEverything(t *testing.T) {
 
 func TestNothingIsAskedWithoutMoney(t *testing.T) {
 	th, p, _ := setup(t, 1000) // a tenth of a cent for the whole trial
-	if a := th.Think(t.Context(), question(mind.SmallThought)); a.Failed != "no_money" || p.calls != 0 {
-		t.Fatalf("answer %+v after %d calls", a, p.calls)
+	if a := th.Think(t.Context(), question(mind.SmallThought)); a.Failed != "no_money" || p.calls.Load() != 0 {
+		t.Fatalf("answer %+v after %d calls", a, p.calls.Load())
 	}
 	long := question(mind.SmallThought)
 	long.Facts.Items = []string{strings.Repeat("x", int(th.Small.MaxInput))}
-	if a := th.Think(t.Context(), long); a.Failed != "unusable" || p.calls != 0 {
-		t.Fatalf("too long: %+v after %d calls", a, p.calls)
+	if a := th.Think(t.Context(), long); a.Failed != "unusable" || p.calls.Load() != 0 {
+		t.Fatalf("too long: %+v after %d calls", a, p.calls.Load())
 	}
 	var none *Thinker
 	if a := none.Think(t.Context(), question(mind.SmallThought)); a.Failed != "off" {
@@ -225,7 +227,7 @@ func TestNothingIsAskedWithoutMoney(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if th.Ledger = ledger; th.Think(t.Context(), question(mind.SmallThought)).Failed != "off" || p.calls != 0 {
+	if th.Ledger = ledger; th.Think(t.Context(), question(mind.SmallThought)).Failed != "off" || p.calls.Load() != 0 {
 		t.Fatal("paid without a lasting ledger")
 	}
 }
@@ -244,7 +246,7 @@ func TestMoneyCannotRunAway(t *testing.T) {
 	for i := range 2000 {
 		b := bodies[i%len(bodies)]
 		p.status, p.body = b.status, b.body
-		before := p.calls
+		before := p.calls.Load()
 		a := th.Think(t.Context(), question(mind.Layer(2+i%3)))
 		s, err := l.Status(t.Context())
 		if err != nil {
@@ -255,7 +257,7 @@ func TestMoneyCannotRunAway(t *testing.T) {
 		}
 		if a.Failed == "no_money" {
 			refused++
-			if p.calls != before {
+			if p.calls.Load() != before {
 				t.Fatal("asked although there was no money")
 			}
 		}
