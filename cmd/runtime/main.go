@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -31,6 +32,7 @@ type config struct {
 	commandFile string
 	databaseURL string
 	adminToken  string
+	viewerHosts []string
 	creatureKey string
 	timeScale   float64
 	// store is the world's event log (J1): storePostgres, storeFile or
@@ -55,6 +57,7 @@ func loadConfig() (config, error) {
 		commandFile:     os.Getenv("SYMBIOS_COMMAND_FILE"),
 		databaseURL:     os.Getenv("SYMBIOS_DATABASE_URL"),
 		adminToken:      os.Getenv("SYMBIOS_ADMIN_TOKEN"),
+		viewerHosts:     strings.FieldsFunc(os.Getenv("SYMBIOS_VIEWER_HOSTS"), func(r rune) bool { return r == ',' || r == ' ' }),
 		creatureKey:     os.Getenv("SYMBIOS_CREATURE_KEY"),
 		timeScale:       1,
 		store:           os.Getenv("SYMBIOS_STORE"),
@@ -159,7 +162,7 @@ func run(log *slog.Logger) error {
 	}
 	rt.AfterTick(func(ctx context.Context) error { return script.Pump(ctx, rt) })
 
-	server := &api.Server{Runtime: rt, Events: events, CreatureKey: cfg.creatureKey, AdminToken: cfg.adminToken, Logger: log}
+	server := &api.Server{Runtime: rt, Events: events, CreatureKey: cfg.creatureKey, AdminToken: cfg.adminToken, Hosts: cfg.viewerHosts, Logger: log}
 	srv := api.NewHTTPServer(cfg.addr, server.Handler())
 	ran, served := make(chan error, 1), make(chan error, 1)
 	go func() { ran <- rt.Run(ctx) }()

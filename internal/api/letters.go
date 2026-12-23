@@ -7,6 +7,7 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 
 	"symbios/generated/go/contracts"
@@ -35,8 +36,8 @@ func (s *Server) postLetter(w http.ResponseWriter, r *http.Request) {
 	// A page can point a name of its own at this computer. Then its letters look
 	// as if they came from here, and only the name gives it away. With a token the
 	// token decides, because then the runtime may have a name.
-	if s.AdminToken == "" && !loopback(r.Host) {
-		s.fail(w, http.StatusForbidden, contracts.ErrorCodeForbidden, "letters are taken at localhost only")
+	if s.AdminToken == "" && !s.known(r.Host) {
+		s.fail(w, http.StatusForbidden, contracts.ErrorCodeForbidden, "letters are not taken at this address")
 		return
 	}
 	if s.AdminToken != "" {
@@ -75,14 +76,14 @@ func (s *Server) postLetter(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// loopback reports whether a request was made to this computer by its own
-// name or address.
-func loopback(hostport string) bool {
+// known reports whether a request was made to this computer by its own name or
+// address, or by a name that its owner has given to the viewer.
+func (s *Server) known(hostport string) bool {
 	host := hostport
 	if h, _, err := net.SplitHostPort(hostport); err == nil {
 		host = h
 	}
-	if host == "localhost" {
+	if host == "localhost" || slices.ContainsFunc(s.Hosts, func(h string) bool { return strings.EqualFold(h, host) }) {
 		return true
 	}
 	ip := net.ParseIP(strings.Trim(host, "[]"))

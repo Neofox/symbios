@@ -14,11 +14,14 @@ const runtime = process.env.SYMBIOS_RUNTIME_URL ?? "http://127.0.0.1:8080";
 // A visitor's letter is a POST that the proxy hands on as it came. The runtime takes it only from its own
 // origin, and reads that from Sec-Fetch-Site, or from Origin and Host, so none of the three may be rewritten.
 const api = { target: runtime, ws: true, changeOrigin: false };
+// The names under which the built viewer (`vite preview`) is served to the owner's other devices, for
+// example through Tailscale. The runtime takes letters there too. The development server stays at home.
+const allowedHosts = (process.env.SYMBIOS_VIEWER_HOSTS ?? "").split(/[\s,]+/).filter(Boolean);
 
 export default defineConfig({
   publicDir: runtimeAssets,
   server: { host: "127.0.0.1", port: 5173, strictPort: true, proxy: { "/v1": api } },
-  preview: { host: "127.0.0.1", port: 4173, strictPort: true, proxy: { "/v1": api } },
+  preview: { host: "127.0.0.1", port: 4173, strictPort: true, proxy: { "/v1": api }, allowedHosts },
   build: {
     target: "es2024",
     sourcemap: true,

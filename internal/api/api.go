@@ -39,7 +39,10 @@ type Server struct {
 	CreatureKey string
 	// AdminToken, when set, is needed to post a letter (letters.go).
 	AdminToken string
-	Logger     *slog.Logger
+	// Hosts are the names, besides this computer's own, at which the viewer is
+	// served to its owner's devices. Letters are taken there too (letters.go).
+	Hosts  []string
+	Logger *slog.Logger
 	// StreamHeartbeat is the stream's heartbeat interval; zero means 2 s.
 	// It must stay within hello's 100 ms to 60 s.
 	StreamHeartbeat time.Duration

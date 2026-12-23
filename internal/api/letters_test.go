@@ -102,10 +102,25 @@ func TestLettersAreRefused(t *testing.T) {
 	if l := w.box(); len(l) != 0 {
 		t.Errorf("the box holds %+v", l)
 	}
+	// The owner may serve the viewer under a name. Then that one is no stranger.
+	w.api.Hosts = []string{"viewer.example.ts.net"}
+	for host, want := range map[string]int{"Viewer.example.ts.net:8446": http.StatusCreated, "evil.example:8446": http.StatusForbidden} {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, w.srv.URL+"/v1/worlds/wld_island/letters", strings.NewReader(good))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Host = host
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Origin", "https://"+host)
+		req.Header.Set("Sec-Fetch-Site", "same-origin")
+		if resp, err := http.DefaultClient.Do(req); err != nil || resp.StatusCode != want {
+			t.Errorf("at %s: %v, %v, want %d", host, resp, err, want)
+		}
+	}
 	if status, _ := w.letter(good, "Sec-Fetch-Site", "same-origin"); status != http.StatusCreated {
 		t.Errorf("from the viewer's own page: %d", status)
 	}
-	for range 19 {
+	for range 18 {
 		w.letter(good)
 	}
 	if status, raw := w.letter(good); status != http.StatusConflict || len(w.box()) != 20 {

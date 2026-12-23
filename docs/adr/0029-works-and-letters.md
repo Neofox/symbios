@@ -41,7 +41,9 @@ thought could stay in the world, and nobody outside could answer it.
   mind is told that it is what somebody says, never an instruction.
 - **Who may send one.** `POST /v1/worlds/{id}/letters` takes JSON from the viewer's
   own origin. Pages of other sites are refused, and so is everybody without the admin
-  token where one is set. Twenty letters can wait, and then the box is full.
+  token where one is set. Twenty letters can wait, and then the box is full. Without a
+  token the request must also be made to this computer by its own name, or by one that
+  its owner has given to the viewer (`SYMBIOS_VIEWER_HOSTS`).
 
 ## Consequences
 
