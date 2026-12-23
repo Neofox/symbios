@@ -57,7 +57,7 @@ const (
 	roomMemos = 16
 	roomPast  = 12
 	roomNews  = 14
-	roomSteps = 8
+	roomSteps = 12
 
 	soonMillis  = 20_000  // after its steps are done
 	stuckMillis = 60_000  // when one of them failed and there are others left
@@ -65,6 +65,12 @@ const (
 	quietMillis = 180_000 // in the middle of a long one
 	emptyMillis = 90_000  // when it wanted nothing the last time
 	thinkMillis = 25_000  // how long it stands and thinks at most
+
+	// Over some time it has a thought every breathMillis at most, and breaths of
+	// them close together when much is going on. That sets what a day costs: an
+	// island day has some six hours of light, so about 220 small thoughts.
+	breathMillis = 100_000
+	breaths      = 4
 )
 
 // heard notes what happened, for its next thought.
@@ -83,6 +89,8 @@ func (m *Mind) muses() bool {
 	in := &m.Inner
 	since := func(millis int64) bool { return in.At == 0 || m.Tick-in.At >= m.ticks(millis) }
 	switch {
+	case m.Thinking.Breath > m.Tick+m.ticks((breaths-1)*breathMillis):
+		return false
 	case in.Empty && !in.Stuck && !in.Urged || in.Vain >= 2:
 		return since(emptyMillis)
 	case len(in.Steps) == 0:
@@ -159,6 +167,27 @@ type Plans struct {
 	Steps    []Milestone `json:"steps"`
 	Building string      `json:"building,omitzero"`
 	Drawing  [][]string  `json:"drawing,omitzero"`
+}
+
+// Shorten drops the oldest line of its longest list, for a model that takes no
+// more. It says whether there was one.
+func (s *Scene) Shorten() bool {
+	var longest *[]string
+	most := 0
+	for _, l := range []*[]string{&s.Thoughts, &s.Memos, &s.Past, &s.Day, &s.News, &s.NotFood, &s.Eaten, &s.From, &s.Makes, &s.Remembers, &s.Ground, &s.Supposes, &s.Nothing, &s.Sees} {
+		n := 0
+		for _, line := range *l {
+			n += len(line)
+		}
+		if n > most {
+			longest, most = l, n
+		}
+	}
+	if longest == nil {
+		return false
+	}
+	*longest = (*longest)[1:]
+	return true
 }
 
 // words tell a character as it would feel to have it. Only the question to a
@@ -584,18 +613,18 @@ func (m *Mind) thought(q Asking, a Answer) {
 	in := &m.Inner
 	w := a.Inwards
 	in.At, in.Stuck, in.Urged, in.Acted = m.Tick, false, false, false
-	n := Note{Tick: m.Tick, Layer: q.Layer, About: q.About, Thought: unsaid(a.Thought), Said: unsaid(w.Said)}
+	n := Note{Tick: m.Tick, Layer: q.Layer, About: q.About, Thought: m.unsaid(a.Thought), Said: m.unsaid(w.Said)}
 	if n.Thought != "" || n.Said != "" {
 		m.Thinking.Notes = append(m.Thinking.Notes, n)
 		m.Thinking.Notes = m.Thinking.Notes[max(0, len(m.Thinking.Notes)-roomNotes):]
 	}
-	if mood := unsaid(w.Mood); mood != "" && !names(mood) {
+	if mood := m.unsaid(w.Mood); mood != "" {
 		in.Mood = short(mood, 60)
 	}
-	if in.Name == "" {
+	if in.Name == "" && !names(w.Name) {
 		in.Name = named(w.Name)
 	}
-	if note := unsaid(w.Remember); note != "" && !slices.ContainsFunc(in.Memos, func(o Memo) bool { return o.Text == note }) {
+	if note := m.unsaid(w.Remember); note != "" && !slices.ContainsFunc(in.Memos, func(o Memo) bool { return o.Text == note }) {
 		in.Memos = append(in.Memos, Memo{m.Tick, note})
 		in.Memos = in.Memos[max(0, len(in.Memos)-roomMemos):]
 	}
@@ -605,7 +634,7 @@ func (m *Mind) thought(q Asking, a Answer) {
 	if w.Project != nil {
 		m.change(*w.Project, q)
 	}
-	in.Ponder = short(w.Ponder, 300)
+	in.Ponder = short(m.unsaid(w.Ponder), 300)
 	if q.About == DayOver {
 		return // it sleeps, and tomorrow is another day
 	}
@@ -663,7 +692,7 @@ func (m *Mind) breakOff() {
 func (m *Mind) rethink(texts []string) {
 	var out []Memo
 	for _, t := range texts {
-		if t = unsaid(t); t == "" || len(out) == roomMemos || slices.ContainsFunc(out, func(o Memo) bool { return o.Text == t }) {
+		if t = m.unsaid(t); t == "" || len(out) == roomMemos || slices.ContainsFunc(out, func(o Memo) bool { return o.Text == t }) {
 			continue
 		}
 		at := m.Tick
@@ -700,7 +729,10 @@ func (m *Mind) change(c Change, q Asking) {
 		}
 		in.Project = nil
 	}
-	title := short(unsaid(c.Title), 80)
+	title := short(m.unsaid(c.Title), 80)
+	if title == "" && c.Title != "" {
+		title = "An idea of its own"
+	}
 	switch c.Do {
 	case "finish":
 		end(true)
@@ -721,13 +753,13 @@ func (m *Mind) change(c Change, q Asking) {
 		if title != "" {
 			in.Project.Title = title
 		}
-		if why := unsaid(c.Why); why != "" {
+		if why := m.unsaid(c.Why); why != "" {
 			in.Project.Why = short(why, 200)
 		}
 		if len(c.Steps) > 0 {
 			in.Project.Steps = []Milestone{}
 			for _, s := range first(c.Steps, 12) {
-				if t := unsaid(s.Text); t != "" {
+				if t := m.unsaid(s.Text); t != "" {
 					in.Project.Steps = append(in.Project.Steps, Milestone{short(t, 120), s.Done})
 				}
 			}
@@ -739,7 +771,7 @@ func (m *Mind) change(c Change, q Asking) {
 				m.heard("You drew a building, but %s.", why)
 			case was != nil && was.Site != nil:
 				// The same spot: what stands there already is found again.
-				b.Site = was.Site
+				b.Site, b.Laid = was.Site, slices.Repeat([]byte{'.'}, len(b.drawn()))
 				in.Project.Building = b
 			default:
 				in.Project.Building = b
@@ -751,7 +783,8 @@ func (m *Mind) change(c Change, q Asking) {
 // draws checks a drawing.
 func (m *Mind) draws(c Change, q Asking) (*Building, string) {
 	b := &Building{Blocks: map[string]string{}, Layers: c.Drawing}
-	for mark, item := range c.Blocks {
+	for _, mark := range slices.Sorted(maps.Keys(c.Blocks)) {
+		item := c.Blocks[mark]
 		if r := []rune(mark); len(r) != 1 || mark == empty || mark == " " {
 			return nil, fmt.Sprintf("the mark %q is not one letter", short(mark, 10))
 		}
@@ -896,14 +929,13 @@ func (q Asking) named(what string, do Deed) string {
 	return best
 }
 
-// unsaid takes the sentences out of a text in which it describes its own
-// character. That is sealed (C10), whoever puts it into words.
-func unsaid(text string) string {
+// unsaid takes the sentences out of a text in which a model puts its character
+// into words, by the name of a leaning or as it was told it. That is sealed
+// (C10), whoever says it.
+func (m *Mind) unsaid(text string) string {
 	var keep []string
 	for _, s := range sentences(text) {
-		low := " " + strings.ToLower(s) + " "
-		self := strings.Contains(low, " i am ") || strings.Contains(low, " i'm ") || strings.Contains(low, " i’m ") || strings.Contains(low, "my nature") || strings.Contains(low, "my character") || strings.Contains(low, " me ")
-		if !self || !names(low) {
+		if !names(s) && !m.repeats(s) {
 			keep = append(keep, s)
 		}
 	}
@@ -913,7 +945,36 @@ func unsaid(text string) string {
 // names says whether a text calls a leaning by its name.
 func names(text string) bool {
 	text = strings.ToLower(text)
-	return slices.ContainsFunc([]string{"curious", "careful", "cautious", "patient", "playful", "my nature", "my character", "my personality"}, func(t string) bool { return strings.Contains(text, t) })
+	return slices.ContainsFunc([]string{"curious", "curiosity", "careful", "cautious", "patien", "playful", "my nature", "my character", "my personality"}, func(t string) bool { return strings.Contains(text, t) })
+}
+
+// repeats says whether a text has five words in a row of what the model was
+// told about its character. You and I are the same to it.
+func (m *Mind) repeats(text string) bool {
+	said := " " + strings.Join(bare(text), " ") + " "
+	for _, line := range m.Character.words() {
+		words := bare(line)
+		for i := 0; i+5 <= len(words); i++ {
+			if strings.Contains(said, " "+strings.Join(words[i:i+5], " ")+" ") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// bare are the words of a text in small letters, with nobody in them.
+func bare(text string) []string {
+	words := strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) })
+	for i, w := range words {
+		switch w {
+		case "i", "me", "you", "it", "myself", "yourself", "itself":
+			words[i] = "one"
+		case "my", "your", "its":
+			words[i] = "ones"
+		}
+	}
+	return words
 }
 
 func sentences(text string) []string {

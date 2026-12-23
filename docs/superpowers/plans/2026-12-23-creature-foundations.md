@@ -52,7 +52,7 @@ laws changed, and a push.
   go. *Proofs 9 and 11.*
 - [x] **S8 The panel.** What it does and why, what it remembers and supposes, its
   spending. The character stays sealed. *Proof 10.*
-- [ ] **S9 The model leads, with many hands.** Asked for by Jérôme on 23 December,
+- [x] **S9 The model leads, with many hands.** Asked for by Jérôme on 23 December,
   while S8 was running. See below. *Proofs 14 and 15.*
 - [ ] **S10 A fresh island.** Moving it on purpose, and it stays itself. All
   fifteen proofs in one command, the wiki, a final review. *Proof 13.*
@@ -71,7 +71,7 @@ block and do not get stuck. When no model answers it lives by its rules, as befo
 
 | # | Decision, open to a veto | Why |
 | - | - | - |
-| D6 | About once a minute while it is awake, and whenever its steps are done or fail, a small thought (Terra) says what goes through its head, now and then something aloud, and up to eight steps. | A train of thought needs a rhythm. One request for thought and deed costs half of two. |
+| D6 | About once a minute while it is awake, and whenever its steps are done or fail, a small thought (Terra) says what goes through its head, now and then something aloud, and eight to twelve steps. | A train of thought needs a rhythm. One request for thought and deed costs half of two. |
 | D7 | It works on one project at a time: a title, a reason, steps, and a building if it wants one. It starts, changes, ends and drops it itself. | "Projects of its own" makes many small abilities add up to something. |
 | D8 | It draws its buildings itself, layer by layer, as rows of marks. The hands choose the spot, fetch the blocks and lay them. | Free design, not a list of ready houses. |
 | D9 | A deep thought (Sol) comes at the end of a day, and when a small one asks for it, eight a day at most. At night it looks back and rewrites what it wants to keep in mind. | The dear model for what lasts. |
@@ -219,3 +219,4 @@ was taken for dead. Also, the doors now close before the event log does.
 | S6 | done | Proof 12, and rules of thumb. [Record](../evidence/2026-12-23-creature/s6-learning.md) |
 | S7 | done | Proofs 9 and 11, and the halves of 6 and 12 that need a model. [Record](../evidence/2026-12-23-creature/s7-thinking.md) |
 | S8 | done | Proof 10. [Record](../evidence/2026-12-23-creature/s8-panel.md) |
+| S9 | done | Proofs 14 and 15, a second review and the viewer's new look. [Record](../evidence/2026-12-23-creature/s9-thoughts.md) |

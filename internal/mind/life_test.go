@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -43,6 +44,8 @@ type life struct {
 	path     float64
 	been     map[[2]int]bool
 	over     func() bool // ends the life early
+	// carries is what it wakes with, instead of three berries and two seeds.
+	carries []contracts.ItemStack
 	// blocks are the cells that were built or dug, as the world has them now.
 	blocks map[contracts.BlockPos]string
 }
@@ -93,6 +96,15 @@ func (l *life) run(t testing.TB, ticks contracts.Tick) {
 	data, err := installed()
 	if err != nil {
 		t.Fatal(err)
+	}
+	if l.carries != nil {
+		data.Entities = slices.Clone(data.Entities)
+		for i, e := range data.Entities {
+			if e.ID == "ent_000001" {
+				e.Inventory = &contracts.Inventory{Capacity: e.Inventory.Capacity, Items: l.carries}
+				data.Entities[i] = e
+			}
+		}
 	}
 	sum := sha256.New()
 	var last contracts.Vec3

@@ -2,6 +2,7 @@ package mind
 
 import (
 	"cmp"
+	"fmt"
 	"slices"
 
 	"symbios/generated/go/contracts"
@@ -123,19 +124,6 @@ func (p *Project) holds(at contracts.BlockPos) bool {
 	return p.covers([2]int64{at.X, at.Z}) && at.Y >= p.Building.Site.Y-3
 }
 
-// laid says whether it laid the block in a cell itself.
-func (p *Project) laid(at contracts.BlockPos) bool {
-	if !p.covers([2]int64{at.X, at.Z}) {
-		return false
-	}
-	for i, b := range p.Building.drawn() {
-		if i < len(p.Building.Laid) && p.Building.Laid[i] == 'x' && plus(*p.Building.Site, b.at) == at {
-			return true
-		}
-	}
-	return false
-}
-
 // build lays the next block of its building.
 func (m *Mind) build(o contracts.Observation, seen []thing, s *Step, last Verb, came Result) (outcome, Result) {
 	p := m.Inner.Project
@@ -146,7 +134,7 @@ func (m *Mind) build(o contracts.Observation, seen []thing, s *Step, last Verb, 
 	all := b.drawn()
 	if b.Laid == nil {
 		if how := m.pace(o, s, b, last, came); how != done {
-			return how, Result(contracts.ActionReasonCodePlacementBlocked)
+			return how, "no_level_ground"
 		}
 		b.Laid = slices.Repeat([]byte{'.'}, len(all))
 	}
@@ -201,7 +189,7 @@ func (m *Mind) build(o contracts.Observation, seen []thing, s *Step, last Verb, 
 	}
 	for _, n := range o.Blocks.Nearby {
 		if x, y, z := n.B.X-b.Site.X, n.B.Y-b.Site.Y, n.B.Z-b.Site.Z; x >= 0 && z >= 0 && y >= 0 && x < across && z < deep && y < int64(len(b.Layers)) && !want[n.B] &&
-			natural[string(n.Material)] && distance(from, middle(o, n.B)) <= digReach && m.Known.Avoid[cellName(n.B)] <= m.Tick && (n.B.X != o.Blocks.Cell.X || n.B.Z != o.Blocks.Cell.Z) {
+			(natural[string(n.Material)] || m.Known.Built[cellName(n.B)]) && distance(from, middle(o, n.B)) <= digReach && m.Known.Avoid[cellName(n.B)] <= m.Tick && (n.B.X != o.Blocks.Cell.X || n.B.Z != o.Blocks.Cell.Z) {
 			return m.act(s, Idea{Verb: Dig, Thing: cellName(n.B), Kind: groundGroup + string(n.Material), Why: "It makes room for its building."}, contracts.ActionParams{DigParams: &contracts.DigParams{Cell: n.B}}, o), ""
 		}
 	}
@@ -222,7 +210,13 @@ func (m *Mind) build(o contracts.Observation, seen []thing, s *Step, last Verb, 
 		return m.build(o, seen, s, "", "")
 	}
 	if next < 0 {
-		m.built(o)
+		laid, _ := b.placed()
+		if laid > 0 {
+			m.built(o)
+		}
+		if n := len(all) - laid; n > 0 {
+			return stuck, Result(fmt.Sprintf("missing:%d", n))
+		}
 		return done, "it_stands"
 	}
 	if next != b.At {
@@ -246,11 +240,12 @@ func (m *Mind) build(o contracts.Observation, seen []thing, s *Step, last Verb, 
 				need++
 			}
 		}
-		if how, why := m.obtain(o, seen, s, item, min(need, 12), 1); how == acting {
-			return how, why
+		how, lack := m.obtain(o, seen, s, item, min(need, 12), 1)
+		if how == acting {
+			return how, ""
 		}
 		if held(o, item) == 0 {
-			return stuck, Result("lacks:" + m.lacks)
+			return stuck, lack
 		}
 	}
 	here := o.Blocks.Cell
@@ -277,12 +272,9 @@ func (m *Mind) build(o contracts.Observation, seen []thing, s *Step, last Verb, 
 	return m.act(s, Idea{Verb: Build, Thing: cellName(at), Kind: item, Why: "It builds: " + p.Title + "."}, contracts.ActionParams{BuildBlockParams: &contracts.BuildBlockParams{ItemType: contracts.Slug(item), Cell: at}}, o), ""
 }
 
-// levelSites is how many sites it looks at for level ground before a step up or
-// down will do, and mostSites when it gives up.
-const (
-	levelSites = 10
-	mostSites  = 16
-)
+// mostSites is how many sites it looks at before it says that the ground here is
+// nowhere level. On a slope a door leads against a bank, or into the air.
+const mostSites = 16
 
 // pace finds a site and walks round it before the first block is laid: from
 // where it stands it cannot see whether the ground goes on level, and a house on
@@ -291,11 +283,7 @@ func (m *Mind) pace(o contracts.Observation, s *Step, b *Building, last Verb, ca
 	level := o.Blocks.Cell.Y
 	if b.Site != nil && last == GoTo {
 		b.Low, b.High = min(b.Low, level), max(b.High, level)
-		slope := int64(0)
-		if b.Sites >= levelSites {
-			slope = 1
-		}
-		if b.Paced++; came != Good || b.High-b.Low > slope {
+		if b.Paced++; came != Good || b.High != b.Low || !b.level(o) {
 			m.Known.Avoid[cellName(*b.Site)] = m.Tick + m.ticks(dayMillis)
 			b.Site, s.Tries = nil, 0
 			if b.Sites++; b.Sites >= mostSites {
@@ -311,10 +299,9 @@ func (m *Mind) pace(o contracts.Observation, s *Step, b *Building, last Verb, ca
 	}
 	across, deep := b.size()
 	// Two blocks off, where it will stand to lay the highest ones.
-	corners := [][2]int64{{-2, -2}, {across + 1, -2}, {across + 1, deep + 1}, {-2, deep + 1}, {across / 2, deep / 2}}
+	// The middle comes first, so that it does not end up inside.
+	corners := [][2]int64{{across / 2, deep / 2}, {-2, -2}, {across + 1, -2}, {across + 1, deep + 1}, {-2, deep + 1}}
 	if b.Paced == len(corners) {
-		// On the lower level: from there it reaches the roof, and what stands
-		// higher it digs away.
 		b.Site.Y = b.Low
 		return done
 	}
@@ -323,6 +310,27 @@ func (m *Mind) pace(o contracts.Observation, s *Step, b *Building, last Verb, ca
 	to.Y -= o.Blocks.BlockMeters / 2
 	within := 0.4
 	return m.act(s, Idea{Verb: GoTo, Thing: "corner " + cellName(contracts.BlockPos{X: b.Site.X + c[0], Z: b.Site.Z + c[1]}), Why: "It paces out the ground for its building."}, contracts.ActionParams{MoveToParams: &contracts.MoveToParams{Position: &to, ArriveWithinMeters: &within}}, o)
+}
+
+// level says whether all the ground it can see inside its outline is as high as
+// where it stands. A path sunk into the grass is easily stepped over.
+func (b *Building) level(o contracts.Observation) bool {
+	across, deep := b.size()
+	top := map[[2]int64]int64{}
+	for _, n := range o.Blocks.Nearby {
+		if x, z := n.B.X-b.Site.X, n.B.Z-b.Site.Z; x >= -1 && z >= -1 && x <= across && z <= deep {
+			c := [2]int64{x, z}
+			if y, ok := top[c]; !ok || n.B.Y > y {
+				top[c] = n.B.Y
+			}
+		}
+	}
+	for _, y := range top { // in any order: one is enough
+		if y != o.Blocks.Cell.Y-1 {
+			return false
+		}
+	}
+	return true
 }
 
 // next is the nearest block still to lay in the lowest layer that has one.
@@ -352,6 +360,21 @@ func (b *Building) next(all []block, far func(int) int) int {
 		}
 	}
 	return best
+}
+
+// besideCell begins the name of a place that it lays a block from.
+const besideCell = "beside "
+
+// lost notes that a block of its drawing is gone, as when it had to break out.
+func (p *Project) lost(cell string) {
+	if p == nil || p.Building == nil || p.Building.Site == nil {
+		return
+	}
+	for i, b := range p.Building.drawn() {
+		if i < len(p.Building.Laid) && cellName(plus(*p.Building.Site, b.at)) == cell {
+			p.Building.Laid[i] = '-'
+		}
+	}
 }
 
 // sides is how many places it tries to lay one block from.
@@ -400,7 +423,7 @@ func (m *Mind) beside(o contracts.Observation, s *Step, b *Building, at contract
 	}
 	spot, within := middle(o, to), 0.1
 	spot.Y -= o.Blocks.BlockMeters / 2
-	return m.act(s, Idea{Verb: GoTo, Thing: "beside " + cellName(at), Why: "It goes to the other side of what it builds."}, contracts.ActionParams{MoveToParams: &contracts.MoveToParams{Position: &spot, ArriveWithinMeters: &within}}, o)
+	return m.act(s, Idea{Verb: GoTo, Thing: besideCell + cellName(at), Why: "It goes to the other side of what it builds."}, contracts.ActionParams{MoveToParams: &contracts.MoveToParams{Position: &spot, ArriveWithinMeters: &within}}, o)
 }
 
 // site finds where a building goes: beside where it stands, on the side where

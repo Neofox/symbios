@@ -595,9 +595,9 @@ func TestAThoughtKeepsTheSecret(t *testing.T) {
 		a := mind.Answer{ID: q.ID, Judged: map[string]mind.Judged{"worth": {Permille: 100}}}
 		if q.Layer != mind.Judgement {
 			told += len(q.Scene.Nature)
-			a.Thought = "The stone is warm. I am so curious about everything. On I go!"
-			a.Inwards = mind.Inwards{Said: "I'm a playful one, you know.", Mood: "I am not very patient", Remember: "It is my nature to be careful of nothing.", Name: "Moss 2000",
-				Project: &mind.Change{Do: "start", Title: "Look at every stone", Why: "I am curious.", Steps: []mind.Milestone{{Text: "I am too playful for steps"}}}}
+			a.Thought = "The stone is warm. I am so curious about everything. What I don't know pulls at me, and I can hardly leave it alone. On I go!"
+			a.Inwards = mind.Inwards{Said: "I'm a playful one, you know.", Mood: "I am not very patient", Remember: "It is my nature to be careful of nothing.", Name: "Patient Pip", Ponder: "Why am I so playful?",
+				Project: &mind.Change{Do: "start", Title: "Curious paws", Why: "I jump in first and think afterwards.", Steps: []mind.Milestone{{Text: "I am too playful for steps"}}}}
 		}
 		return a
 	}

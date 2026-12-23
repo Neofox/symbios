@@ -126,7 +126,9 @@ type Thinking struct {
 	// end of a day.
 	StrangeAt contracts.Tick `json:"strangeAt"`
 	NoticedAt contracts.Tick `json:"noticedAt"`
-	DayAt     contracts.Tick `json:"dayAt"`
+	// Breath is until when the thoughts it has had would last at an even pace.
+	Breath contracts.Tick `json:"breath,omitzero"`
+	DayAt  contracts.Tick `json:"dayAt"`
 }
 
 // Asking is the question under way.
@@ -162,7 +164,7 @@ type Note struct {
 // ask without end.
 const (
 	perDayJudgement = 600
-	perDaySmall     = 700
+	perDaySmall     = 300
 	perDayDeep      = 8
 	answerMillis    = 5 * 60_000 // then it no longer waits for one
 	roomHunches     = 100
@@ -233,6 +235,8 @@ func (m *Mind) wonder(o contracts.Observation) {
 		for _, k := range p.Of {
 			m.Known.kind(k, m.Tick).Noticed = true
 		}
+	case Musing:
+		t.Breath = max(t.Breath, m.Tick) + m.ticks(breathMillis)
 	case Pondering:
 		m.Inner.Ponder = ""
 	case DayOver:
@@ -503,6 +507,7 @@ func (k *Known) suppose(g Guess, by Layer, names []string, now contracts.Tick) b
 		if !isStation(g.Kind) || !known(g.Kind) {
 			g.Kind = ""
 		}
+		g.Items = slices.Clone(g.Items)
 		slices.Sort(g.Items)
 		g.Items = slices.Compact(g.Items)
 		if len(g.Items) < 1 || len(g.Items) > 4 || slices.ContainsFunc(g.Items, func(i string) bool { return !known(i) }) || k.Bygone[g.name()] {

@@ -8082,7 +8082,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "steps": {
         "description": "What it wants to do next, in order.",
         "type": "array",
-        "maxItems": 8,
+        "maxItems": 12,
         "items": {
           "$ref": "#/$defs/ThoughtStep"
         }

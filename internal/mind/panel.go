@@ -304,6 +304,9 @@ func (r Result) words() string {
 	if item, ok := strings.CutPrefix(string(r), "at_work:"); ok {
 		return "it will become " + plain(item) + ", and that takes a while"
 	}
+	if n, ok := strings.CutPrefix(string(r), "missing:"); ok {
+		return "it stands, but " + n + " of its blocks would not hold where they were drawn"
+	}
 	if item, ok := strings.CutPrefix(string(r), "lacks:"); ok {
 		return "there was not enough " + plain(item) + ", and it knows nowhere to get more"
 	}
@@ -336,6 +339,14 @@ func (r Result) words() string {
 		return "nothing came of it"
 	case "nothing_new":
 		return "it had tried that before, and nothing came of it"
+	case "getting_nowhere":
+		return "it went there again and again and got no further"
+	case "no_level_ground":
+		return "the ground round here is nowhere level enough for it"
+	case "no_seed":
+		return "it is no seed, and only seeds grow"
+	case Result(contracts.ActionReasonCodeInUse):
+		return "it is still at work on something else"
 	case "in_its_paws":
 		return "it is in its pack, and looks as it always did"
 	case "it_was_good":

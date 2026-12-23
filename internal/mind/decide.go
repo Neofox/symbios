@@ -140,6 +140,9 @@ func (m *Mind) decide(o contracts.Observation) {
 		}
 	}
 	seen := things(o)
+	if at := o.Self.Transform.Position; m.Known.Walled == 0 || distance(at, m.Known.WalledAt) > 300 {
+		m.Known.Walled, m.Known.WalledAt = 0, at
+	}
 	if night(o) {
 		m.Inner.Slept = true
 		p := &contracts.SleepParams{MaxDurationMillis: new(int64(20 * 60_000))}
@@ -165,6 +168,9 @@ func (m *Mind) decide(o contracts.Observation) {
 	}
 	if m.Inner.Slept {
 		m.Inner.Slept = false
+		if len(m.Inner.Steps) > 0 && m.Inner.Steps[0].Began > 0 {
+			m.Inner.Steps[0].Began = m.Tick // the night does not count
+		}
 		m.heard("You slept, and it is light again.")
 	}
 	// What its thoughts want goes first. The rules below are for when it wants
@@ -283,6 +289,11 @@ func (m *Mind) compare(o contracts.Observation) {
 		}
 	}
 	m.Known.Beside = ""
+	if at := o.Self.Transform.Position; distance(at, p.At) > 100 && (p.Stood == nil || distance(at, *p.Stood) > 60) {
+		// From where it stands now a ledge or a bush may hide it. That it is gone
+		// it knows only right there, or where it once stood and saw it.
+		return
+	}
 	if p.Bed {
 		// Beds do not walk off. There is a wall between, and it tries again.
 		m.Known.Avoid[id] = m.Tick + m.ticks(5*60_000)

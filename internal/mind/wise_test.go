@@ -94,8 +94,8 @@ func (w *wise) wants(s *mind.Scene) mind.Inwards {
 	if all := tastes(s, 1); len(all) > 1 {
 		in.Steps = append(in.Steps, all[0])
 	}
-	if all := tries(s, 1); len(all) > 1 {
-		in.Steps = append(in.Steps, all[0])
+	if all := tries(s, 9); len(all) > 1 && w.turn%3 == 0 {
+		in.Steps = append(in.Steps, all[w.turn/3%(len(all)-1)]) // not the same idea all day
 	}
 	if m := mark(s.Sees, "to take"); m != "" && w.turn%2 == 0 {
 		step(mind.DoGet, m, 3)
@@ -126,5 +126,18 @@ func (w *wise) wants(s *mind.Scene) mind.Inwards {
 		in.Project = &mind.Change{Do: "finish"}
 	}
 	step(mind.DoExplore, []string{"", "north", "", "west", "", "south", "", "east"}[w.turn%8], 3)
+	// It is asked for eight to twelve steps, so that they last until the next
+	// thought.
+	for i, m := range []string{mark(s.Remembers, ""), mark(s.Sees, "plant")} {
+		if m != "" && i == w.turn%2 {
+			step(mind.DoLook, m, 1)
+		}
+	}
+	// What it can make already it makes again now and then.
+	if n := len(s.Makes); n > 0 && w.turn%3 == 1 {
+		item, _, _ := strings.Cut(s.Makes[w.turn%n], ":")
+		step(mind.DoMake, item, 1)
+	}
+	step(mind.DoExplore, []string{"east", "", "north", "", "west", "", "south", ""}[w.turn%8], 4)
 	return in
 }

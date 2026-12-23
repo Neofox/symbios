@@ -8,7 +8,7 @@ Jérôme wants a creature with a train of thought that says things, "not just a 
 
 ## Decision
 
-**A thought leads, and the hands carry out.** About every two minutes while it is awake a small thought tells what goes through its head, now and then something it says aloud, how it feels, and up to eight steps. It starts, changes, finishes and drops its projects itself, draws its buildings, and notes what it wants to keep in mind. `internal/mind/stream.go` tells the moment and takes the answer over. `internal/mind/hands.go` and `building.go` do the steps: they find the way, fetch what is missing and lay the blocks. They have no wish of their own and say plainly when something cannot be done. The next thought hears that.
+**A thought leads, and the hands carry out.** About every two minutes while it is awake a small thought tells what goes through its head, now and then something it says aloud, how it feels, and eight to twelve steps. It starts, changes, finishes and drops its projects itself, draws its buildings, and notes what it wants to keep in mind. `internal/mind/stream.go` tells the moment and takes the answer over. `internal/mind/hands.go` and `building.go` do the steps: they find the way, fetch what is missing and lay the blocks. They have no wish of their own and say plainly when something cannot be done. The next thought hears that.
 
 **The mind asks and lives on.**
 
@@ -20,7 +20,7 @@ Jérôme wants a creature with a train of thought that says things, "not just a 
 
 | Occasion | Layer | How often at most |
 | - | - | - |
-| Its steps are done | Small thought | 20 seconds after the last one |
+| Its steps are done | Small thought | 20 seconds after the last one, and 36 an hour over time |
 | A step failed, or something new is worth a stop | Small thought | 60 seconds |
 | It is at the last step | Small thought, so that it can go on without a pause | 75 seconds |
 | In the middle of long work | Small thought | 3 minutes |
@@ -32,13 +32,13 @@ Jérôme wants a creature with a train of thought that says things, "not just a 
 
 - While it waits for a thought it stands and thinks, up to 25 seconds. Its rules may pass the time and do nothing with its things.
 - A layer that gives no answer is left alone, from 45 seconds, or five minutes where there is no model or no money, doubling each time up to half an hour. After three thoughts in a row that never came it asks for nothing else, and lives by its rules. Its project waits.
-- An island day has at most 600 judgements, 700 small and 8 deep thoughts. That is a guard against a fault that asks without end. What they cost is in the [ledger](0007-credit-aware-usage-ledger.md).
+- An island day has at most 600 judgements, 300 small and 8 deep thoughts. That is a guard against a fault that asks without end. What they cost is in the [ledger](0007-credit-aware-usage-ledger.md).
 
 **What a model wants is a wish, and what it says of the world is a hunch.** A wish is one of 18 deeds, about things the question named, and the world still checks every action. A hunch can take four forms: a kind is food, it is not, an item can be taken from a kind, or something comes of some items together. It is kept apart from kinds, rules and skills, and ends when the creature has tried it. Then only the world's answer counts.
 
 **A question tells a moment** (`Scene`) in plain words: what it carries, sees and remembers, what it can make, what could be made right here, what happened since its last thought, its last thoughts and its project. No recipe it has not seen, no map, nothing it has not come across. What seldom changes comes first, so that the provider can keep it.
 
-**A thought hears how it feels to be this creature,** in four sentences and never by a name or a number, and is told never to put that into words. A sentence that does so all the same is cut. A judgement hears nothing of it.
+**A thought hears how it feels to be this creature,** in four sentences and never by a name or a number, and is told never to put that into words. A sentence that names a leaning or repeats five words of those four is cut. A judgement hears nothing of it.
 
 **One file knows the library,** `internal/mind/models/openai.go`, behind two small interfaces, `Judger` and `Writer`. Its settings are fixed:
 

@@ -244,7 +244,8 @@ func (m *Mind) pursue(o contracts.Observation, seen []thing) bool {
 		return false
 	}
 	if p.Together != "" {
-		return m.together(o, seen, p)
+		how, _ := m.together(o, seen, p)
+		return how == acting
 	}
 	giveUp := func(why Result) bool {
 		m.Known.failed(p, why, m.Tick)
@@ -262,9 +263,9 @@ func (m *Mind) pursue(o contracts.Observation, seen []thing) bool {
 
 // together takes the next step of trying a hunch: it gathers the things, and
 // looks whether the world has something to make of them that it never made.
-func (m *Mind) together(o contracts.Observation, seen []thing, p *Plan) bool {
+func (m *Mind) together(o contracts.Observation, seen []thing, p *Plan) (outcome, Result) {
 	h := m.Known.Hunches[p.Together]
-	stop := func() bool {
+	stop := func(why Result) (outcome, Result) {
 		m.Known.Plan = nil
 		if h != nil {
 			// It did not get enough of the things to know. What it has it keeps.
@@ -279,26 +280,35 @@ func (m *Mind) together(o contracts.Observation, seen []thing, p *Plan) bool {
 			}
 			m.Known.Avoid[p.Together] = m.Tick + m.ticks(4*3_600_000)
 		}
-		return false
+		return stuck, why
 	}
 	if h == nil || p.Tries > planTries || p.Steps > planSteps || m.Tick-p.Began > m.ticks(planMillis) {
-		return stop()
+		return stop("gave_up")
 	}
 	p.Steps++
 	as := &Step{Do: DoTry, Items: h.Guess.Items, Count: 1, By: h.Layer}
 	for _, item := range h.Guess.Items {
-		switch how, _ := m.obtain(o, seen, as, item, p.Each+1, 1); how {
+		switch how, why := m.obtain(o, seen, as, item, p.Each+1, 1); how {
 		case acting:
-			return true
+			return acting, ""
 		case stuck:
-			return stop()
+			return stop(why)
 		}
 	}
-	if where := h.Guess.Kind; where != "" && at(seen, where) == nil {
-		if how, _ := m.toStation(o, seen, as, where, 1); how == acting {
-			return true
+	if where := h.Guess.Kind; where != "" {
+		// A station at work on something else shows nothing of what could come of
+		// these. It is emptied first, or waited for.
+		t := at(seen, where)
+		if t == nil || t.entity != nil && t.entity.StationState != nil && *t.entity.StationState != contracts.ObservedStationStateIdle {
+			if t != nil && m.collect(o, as, "") {
+				return acting, ""
+			}
+			how, why := m.toStation(o, seen, as, where, 1)
+			if how == acting {
+				return acting, ""
+			}
+			return stop(why)
 		}
-		return stop()
 	}
 	knew := false // something comes of them, and it can make that already
 	if o.Workshop != nil {
@@ -313,7 +323,7 @@ func (m *Mind) together(o contracts.Observation, seen []thing, p *Plan) bool {
 				continue
 			}
 			m.craft(o, as, r, "Something does come of them: "+plain(string(r.Outputs[0].ItemType))+".")
-			return true
+			return acting, ""
 		}
 	}
 	most := int64(eachAtMost)
@@ -331,7 +341,7 @@ func (m *Mind) together(o contracts.Observation, seen []thing, p *Plan) bool {
 		m.tried(p.Together, false)
 	}
 	m.Known.Plan = nil
-	return false
+	return done, ""
 }
 
 func several(items []string) string {

@@ -73,10 +73,13 @@ type Mind struct {
 	Doing    *Doing `json:"doing,omitzero"`
 	// Leaves is the action it has let go of while its body is still at it. The
 	// next one takes its place.
-	Leaves   *contracts.CommandID `json:"leaves,omitzero"`
-	Lately   []Did                `json:"lately"`  // what it did last, for the panel
-	Looking  bool                 `json:"looking"` // a look is under way
-	LookedAt contracts.Tick       `json:"lookedAt"`
+	Leaves *contracts.CommandID `json:"leaves,omitzero"`
+	// Twice is one that it could not take the place of. If the world refuses the
+	// next try as well, the refusal is about what it wanted.
+	Twice    contracts.CommandID `json:"twice,omitzero"`
+	Lately   []Did               `json:"lately"`  // what it did last, for the panel
+	Looking  bool                `json:"looking"` // a look is under way
+	LookedAt contracts.Tick      `json:"lookedAt"`
 	// Still is until when it does nothing, not even look: what it wanted came to
 	// nothing, or nothing comes to mind.
 	Still contracts.Tick         `json:"still"`
@@ -87,9 +90,6 @@ type Mind struct {
 	Inner    Inner    `json:"inner"`
 
 	whim *rand.PCG
-	// lacks is the last item it knew no way to get. It is set and read within one
-	// input, so it needs no saving.
-	lacks string
 	// question goes out with the next Want. A crash before that loses it, and
 	// then it waits for an answer in vain, as for any that never comes.
 	question *Question
@@ -272,18 +272,32 @@ func (m *Mind) finish(status contracts.ActionStatus, reason *contracts.ActionRea
 		if reason != nil {
 			came = Result(*reason)
 		}
-		if m.Doing.Command.SupersedesCommandID != nil && came == Result(contracts.ActionReasonCodePreconditionFailed) {
-			// What it wanted to leave off was over already. That says nothing about
-			// what it wanted to do, so it simply wants it again.
-			m.Leaves, m.Doing, m.View, m.LookedAt, m.Still = nil, nil, nil, 0, 0
+		// Either what it wanted to leave off was over already, which says nothing
+		// about what it wants, or that itself cannot be. The world gives one reason
+		// for both. So it wants it once more, a moment later.
+		if left := m.Doing.Command.SupersedesCommandID; left != nil && came == Result(contracts.ActionReasonCodePreconditionFailed) && (m.Leaves == nil || m.Twice != *left) {
+			m.Twice = *left
+			m.Doing, m.View, m.LookedAt, m.Still = nil, nil, 0, m.Tick+m.ticks(1000)
 			return
 		}
 	}
 	d := m.Doing
 	idea := d.Idea
-	m.Leaves = nil // whatever its body was at before, that is over now
-	if status == contracts.ActionStatusRejected {
-		m.Leaves = d.Command.SupersedesCommandID // or not: the world never let go of it
+	if status != contracts.ActionStatusRejected {
+		// Whatever its body was at before is over now. If the world refused this
+		// one, it is not, and stays until its end is heard.
+		m.Leaves = nil
+	}
+	switch idea.Verb {
+	case Build:
+		if came == Good {
+			m.Known.own(idea.Thing)
+		}
+	case Dig:
+		if came == Good {
+			delete(m.Known.Built, idea.Thing)
+			m.Inner.Project.lost(idea.Thing)
+		}
 	}
 	if d.Step && len(m.Inner.Steps) > 0 {
 		s := &m.Inner.Steps[0]

@@ -284,6 +284,28 @@ func TestMoneyCannotRunAway(t *testing.T) {
 	}
 }
 
+// A creature with too much on its mind tells the newest of it, and is not silent
+// for good. Letters that take several bytes fill the room sooner.
+func TestTooMuchOnItsMind(t *testing.T) {
+	th, p, _ := setup(t, 0)
+	p.body = written(draft(`{}`))
+	q := question(mind.SmallThought)
+	for i := range 40 {
+		q.Scene.Memos = append(q.Scene.Memos, fmt.Sprintf("%d %s", i, strings.Repeat("池の水は思ったより冷たくて", 40)))
+		q.Scene.Thoughts = append(q.Scene.Thoughts, fmt.Sprintf("%d %s", i, strings.Repeat("The pond was colder than it looked. ", 10)))
+	}
+	if a := th.Think(t.Context(), q); a.Failed != "" {
+		t.Fatalf("no answer: %s", a.Failed)
+	}
+	var told mind.Scene
+	if err := json.Unmarshal([]byte(p.got["input"].(string)), &told); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(told.Memos); n < 3 || n >= 40 || !strings.HasPrefix(told.Memos[n-1], "39 ") || !strings.HasPrefix(told.Thoughts[len(told.Thoughts)-1], "39 ") {
+		t.Errorf("it told %d notes and %d thoughts, and the last is not the newest", n, len(told.Thoughts))
+	}
+}
+
 // A model hears how it feels to be this creature, and is told to keep it to
 // itself. A judgement hears nothing of it, and nobody hears a name or a number.
 func TestTheModelKeepsTheSecret(t *testing.T) {
@@ -304,7 +326,7 @@ func TestTheModelKeepsTheSecret(t *testing.T) {
 			t.Errorf("layer %d was told %v", layer, told)
 		}
 	}
-	if !strings.Contains(Instructions, "Never put it into words.") {
+	if !strings.Contains(Instructions, "Never put it into words, and never use the words") {
 		t.Error("nobody told the model to keep it to itself")
 	}
 }

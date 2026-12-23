@@ -39,7 +39,11 @@ for $0.30.
 | Small thought | 3,661 | 2,470 | 252 | $0.0029 | 4.6 |
 | Judgement | 536 | 0 | 0 | $0.00005 | 0.3 |
 
-At one thought every two minutes while it is awake, a real day costs about a dollar.
+The live creature had 21 small thoughts in its first 27 minutes, for 5.4 cents. An island day
+of twelve hours has some six hours of light, so that would be about $1.45 a real day, and
+the reviewer measured up to $4.30 for one that wants short things. It now has 36 thoughts
+an hour at most, over time, and plans further ahead with each: about $1.30 a real day, or
+$40 a month of the $50 that the key allows.
 
 Two of them, in their own words:
 
@@ -70,3 +74,28 @@ Nobody asked for a border or a pattern.
 - **News that came while it was thinking** was lost. It now belongs to the next thought.
 - It saw "landmark" for a shipwreck and a signpost alike. The world now says what such a
   thing looks like.
+
+## A second review
+
+A reviewer who had not seen the reasoning read the step, ran 15 lives with nonsense for
+thoughts, and reproduced eleven defects. All are fixed, each with a test that failed first
+(`internal/mind/nonsense_test.go`).
+
+1. **A step to eat what it had sown** ended the mind, and ended it again at every start.
+2. **A closed wall** round itself was a prison for good. It now ends its pacing outside,
+   knows every block it ever laid, and breaks out within a minute.
+3. A changed drawing moved the building somewhere else.
+4. An idea tried at a kiln that was busy counted as wrong. It now waits for the kiln.
+5. A cloud of planks "stood as it was drawn" with nothing laid.
+6. It dug sand out of its own finished wall of sand.
+7. Two faults in one drawing were reported in random order, so the same inputs could
+   give two minds.
+8. What it lacked was kept outside the save, so a restarted mind said something else.
+9. After a refusal it could forget that its body was still busy.
+10. A leaning could reach the panel in a name, a title or the model's own words.
+11. Long texts in letters of several bytes silenced it for good.
+12. The night counted for how long a step took.
+
+Fixing these turned up three more: it accepted building sites with a sunken path in them,
+it called a thing gone that a ledge hid from it, and it set out for the sea hundreds of
+times to draw water that cannot be drawn there.

@@ -59,6 +59,7 @@ type Step struct {
 	Last  Verb           `json:"last,omitzero"`  // its last action, what came of it, and what it was about
 	Came  Result         `json:"came,omitzero"`
 	Spot  string         `json:"spot,omitzero"`
+	Again int            `json:"again,omitzero"` // how often in a row it set out for the same place
 }
 
 // outcome is how a step stands.
@@ -113,6 +114,11 @@ func (m *Mind) carry(o contracts.Observation, seen []thing) bool {
 		} else if s.Tries >= stepTries {
 			why = s.Came
 		}
+		if how == acting && s.Again >= 3 {
+			// It gets there each time and is no further. It leaves that place alone.
+			m.Known.Avoid[s.Spot] = m.Tick + m.ticks(20*60_000)
+			m.Doing, how, why = nil, stuck, "getting_nowhere"
+		}
 		if how == acting {
 			s.Acts++
 			in.Acted, in.Vain = true, 0
@@ -147,6 +153,11 @@ func (m *Mind) act(s *Step, idea Idea, action contracts.ActionParams, o contract
 	}
 	if idea.Why == "" {
 		idea.Why = "It wants to " + s.words() + "."
+	}
+	if (idea.Verb == GoTo || idea.Verb == Return) && idea.Thing == s.Spot && !strings.HasPrefix(idea.Thing, besideCell) {
+		s.Again++
+	} else {
+		s.Again = 0
 	}
 	m.do(idea, action, o)
 	m.Doing.Step = len(m.Inner.Steps) > 0 && s == &m.Inner.Steps[0]
@@ -399,7 +410,14 @@ func (m *Mind) reach(o contracts.Observation, seen []thing, s *Step, last Verb, 
 		if p := m.Known.Places[s.Thing]; p != nil && p.Own {
 			// What it made there itself is no thing in sight, but it is there.
 			return &thing{id: s.Thing, kind: p.Kind, at: p.At}, done, ""
+		} else if p != nil && s.Tries < stepTries/2 {
+			// A ledge or a bush can hide it from where it stands. It goes closer once.
+			s.Tries += stepTries / 2
+			within := 0.6
+			return nil, m.act(s, Idea{Verb: Return, Thing: s.Thing, Kind: p.Kind}, contracts.ActionParams{MoveToParams: &contracts.MoveToParams{Position: &p.At, ArriveWithinMeters: &within}}, o), ""
 		}
+		return nil, stuck, Gone
+	case walked && s.Tries > stepTries/2:
 		return nil, stuck, Gone
 	case walked && s.Tries >= 2:
 		return nil, stuck, came
@@ -436,7 +454,7 @@ func (m *Mind) head(o contracts.Observation, s *Step) (outcome, Result) {
 	if to, ok := ways[s.Way]; ok {
 		// Straight on first, and if there is no way, a little to either side.
 		turn := [6]float64{0, 0.5, -0.5, 1, -1, 0}[s.Tries%6]
-		far := 14.0 - 2*float64(s.Tries)
+		far := max(8, 14-2*float64(s.Tries)) // always farther than how near will do
 		sin, cos := math.Sincos(turn)
 		at := contracts.Vec3{X: from.X + far*(to[0]*cos-to[1]*sin), Y: from.Y, Z: from.Z + far*(to[0]*sin+to[1]*cos)}
 		within := 4.0
@@ -486,8 +504,8 @@ func (m *Mind) taking(o contracts.Observation, seen []thing, s *Step, last Verb,
 		return m.act(s, idea, contracts.ActionParams{DrinkParams: &contracts.DrinkParams{Source: &contracts.WaterSource{BodyID: t.water.BodyID, Cell: t.water.Nearest}}}, o), ""
 	case t.entity != nil && verb == Drink:
 		return m.act(s, idea, contracts.ActionParams{DrinkParams: &contracts.DrinkParams{TargetEntityID: &t.entity.EntityID}}, o), ""
-	case t.alive() || t.water != nil || verb == Drink:
-		return stuck, "cannot"
+	case t.alive() || t.water != nil || verb == Drink || t.entity == nil && t.scenery == nil:
+		return stuck, "cannot" // the last is a bed it has sown, or a building
 	}
 	p := &contracts.EatParams{}
 	if t.entity != nil {
@@ -569,7 +587,6 @@ func (m *Mind) obtain(o contracts.Observation, seen []thing, s *Step, item strin
 		s.Walks++
 		return acting, ""
 	}
-	m.lacks = item
 	return stuck, Result("lacks:" + item)
 }
 
@@ -746,8 +763,12 @@ func (m *Mind) dig(o contracts.Observation, s *Step, kind string) (outcome, Resu
 	rank := func(b *contracts.ObservedBlock) int { return distance(from, middle(o, b.B)) - 100*int(b.B.Y-here.Y) }
 	for i := range o.Blocks.Nearby {
 		b := &o.Blocks.Nearby[i]
-		if string(b.Material) != ground || b.B.X == here.X && b.B.Z == here.Z || b.B.Y < here.Y-2 || distance(from, middle(o, b.B)) > digReach ||
-			m.Known.Avoid[cellName(b.B)] > m.Tick || m.Inner.Project.holds(b.B) || !natural[ground] && !m.Inner.Project.laid(b.B) {
+		if string(b.Material) != ground || b.B.X == here.X && b.B.Z == here.Z || b.B.Y < here.Y-2 || distance(from, middle(o, b.B)) > digReach || m.Known.Avoid[cellName(b.B)] > m.Tick {
+			continue
+		}
+		// Its own walls are no quarry, even if they are of sand. What it built of
+		// other things it may take down, and what others built it leaves alone.
+		if own := m.Known.Built[cellName(b.B)]; natural[ground] == own || natural[ground] && m.Inner.Project.holds(b.B) {
 			continue
 		}
 		if best == nil || rank(b) < rank(best) {
@@ -813,6 +834,11 @@ func (m *Mind) draw(o contracts.Observation, seen []thing, s *Step) (outcome, Re
 		if t := &seen[i]; t.water != nil && m.Known.Avoid[t.id] <= m.Tick && (best == nil || t.cm < best.cm) {
 			best = t
 		}
+	}
+	if best != nil && best.water.Source == nil && (best.cm <= 300 || s.Spot == best.id && s.Came == Good) {
+		// From this one nothing can be drawn, as from the sea.
+		m.Known.Avoid[best.id] = m.Tick + m.ticks(dayMillis)
+		return m.draw(o, seen, s)
 	}
 	if best != nil {
 		idea := Idea{Verb: Gather, Thing: best.id, Kind: best.kind, Why: m.wants(water, s)}
@@ -1103,11 +1129,12 @@ func (m *Mind) wayOut(o contracts.Observation) bool {
 		for y := low; y < low+4; y++ {
 			at := contracts.BlockPos{X: foot.X, Y: foot.Y + y, Z: foot.Z}
 			if g := solid[at]; g != "" {
-				ok = ok && (natural[g] || m.Inner.Project.laid(at)) && m.Known.Avoid[cellName(at)] <= m.Tick
+				ok = ok && (natural[g] || m.Known.Built[cellName(at)]) && m.Known.Avoid[cellName(at)] <= m.Tick
 				dig = append(dig, at)
 			}
 		}
-		floor := low == 1 || solid[contracts.BlockPos{X: foot.X, Y: foot.Y - 1, Z: foot.Z}] != "" || solid[contracts.BlockPos{X: foot.X, Y: foot.Y - 2, Z: foot.Z}] != ""
+		// Under a wall there is ground, though it cannot see it.
+		floor := low == 1 || solid[foot] != "" || solid[contracts.BlockPos{X: foot.X, Y: foot.Y - 1, Z: foot.Z}] != "" || solid[contracts.BlockPos{X: foot.X, Y: foot.Y - 2, Z: foot.Z}] != ""
 		if ok && floor && len(dig) > 0 && (best == nil || len(dig) < len(best)) {
 			best = dig
 		}
@@ -1150,6 +1177,9 @@ func (m *Mind) aside(o contracts.Observation, s *Step) (outcome, Result) {
 
 // plant puts a seed into the ground, on tilled soil if there is some in reach.
 func (m *Mind) plant(o contracts.Observation, seen []thing, s *Step) (outcome, Result) {
+	if !strings.HasPrefix(s.Kind, "seed.") {
+		return stuck, "no_seed"
+	}
 	if held(o, s.Kind) == 0 {
 		if s.Got > 0 {
 			return done, "there_was_no_more"
@@ -1267,18 +1297,22 @@ func (m *Mind) tryOut(o contracts.Observation, seen []thing, s *Step) (outcome, 
 		}
 		m.Known.Plan = &Plan{Together: name, Began: m.Tick}
 	}
-	if p := m.Known.Plan; p != nil && p.Together == name && m.together(o, seen, p) {
-		return acting, ""
+	if p := m.Known.Plan; p != nil && p.Together == name {
+		how, why := m.together(o, seen, p)
+		if how == acting {
+			return acting, ""
+		} else if m.Known.Hunches[name] != nil {
+			return stuck, why // it did not get so far as to know
+		}
 	}
-	if h := m.Known.Hunches[name]; h != nil {
-		return stuck, Result("lacks:" + m.lacks) // it did not get that far
-	}
-	for _, j := range m.Known.Jobs { // in any order: there is only one so new
-		if j.Since >= s.Began {
+	for _, id := range slices.Sorted(maps.Keys(m.Known.Jobs)) {
+		j := m.Known.Jobs[id]
+		if j.Since >= s.Began && !slices.ContainsFunc(j.Needs, func(n Stack) bool { return !slices.Contains(s.Items, n.Item) }) {
 			return done, Result("at_work:" + j.Out)
 		}
 	}
-	for _, k := range m.Known.Skills { // in any order: one is enough
+	for _, id := range slices.Sorted(maps.Keys(m.Known.Skills)) {
+		k := m.Known.Skills[id]
 		if k.Last >= s.Began && !slices.ContainsFunc(k.Needs, func(n Need) bool { return !slices.Contains(s.Items, n.Item) }) {
 			return done, Result("came:" + k.Makes)
 		}

@@ -138,6 +138,13 @@ func (t *Thinker) Think(ctx context.Context, q mind.Question) mind.Answer {
 	var err error
 	schema := thoughtSchema()
 	r := budget.Request{ID: q.ID, CreatureID: t.Creature, Mode: mode, Model: model.ID, MaxInput: bound(instructions, evidence, q.Judge, schema, q.Layer), MaxOutput: model.MaxOutput}
+	// A creature with much on its mind tells the newest of it.
+	for q.Scene != nil && r.MaxInput > model.MaxInput && q.Scene.Shorten() {
+		if scene, err := json.Marshal(q.Scene, json.Deterministic(true)); err == nil {
+			evidence = string(scene)
+			r.MaxInput = bound(instructions, evidence, q.Judge, schema, q.Layer)
+		}
+	}
 	if r.MaxInput > model.MaxInput {
 		t.Log.Warn("mind: a question too long to ask", "layer", int(q.Layer), "about", q.About, "tokensAtMost", r.MaxInput)
 		return failed("unusable")

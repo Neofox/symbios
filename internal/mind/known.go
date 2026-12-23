@@ -5,6 +5,7 @@ import (
 	"maps"
 	"math"
 	"slices"
+	"strings"
 
 	"symbios/generated/go/contracts"
 )
@@ -26,14 +27,15 @@ type Known struct {
 	Rules   map[string]*Rule          `json:"rules"`   // rules of thumb (learn.go)
 	Skills  map[string]*Skill         `json:"skills"`  // by the recipe of their last step
 	Plan    *Plan                     `json:"plan,omitzero"`
-	Hunches map[string]*Hunch         `json:"hunches"` // what it only supposes (think.go)
-	Tested  map[string]contracts.Tick `json:"tested"`  // families, by when it last tasted a new kind of one
-	Bygone  map[string]bool           `json:"bygone"`  // things it put together already
-	Trail   []string                  `json:"trail"`   // the items it came by last, in order
-	Jobs    map[string]*Job           `json:"jobs"`    // what it left in a station, by the station
-	Ground  map[string]Ground         `json:"ground"`  // where it last saw each kind of ground
-	Been    map[string]contracts.Tick `json:"been"`    // squares of ground, by when it was last there
-	Avoid   map[string]contracts.Tick `json:"avoid"`   // things that did not work, until when it leaves them
+	Hunches map[string]*Hunch         `json:"hunches"`        // what it only supposes (think.go)
+	Tested  map[string]contracts.Tick `json:"tested"`         // families, by when it last tasted a new kind of one
+	Bygone  map[string]bool           `json:"bygone"`         // things it put together already
+	Trail   []string                  `json:"trail"`          // the items it came by last, in order
+	Jobs    map[string]*Job           `json:"jobs"`           // what it left in a station, by the station
+	Ground  map[string]Ground         `json:"ground"`         // where it last saw each kind of ground
+	Built   map[string]bool           `json:"built,omitzero"` // the cells of the blocks it laid itself
+	Been    map[string]contracts.Tick `json:"been"`           // squares of ground, by when it was last there
+	Avoid   map[string]contracts.Tick `json:"avoid"`          // things that did not work, until when it leaves them
 
 	Beside string         `json:"beside"` // the thing it went to last, while it stays there
 	Hoped  bool           `json:"hoped"`  // it came back there for what it remembered of it
@@ -43,7 +45,9 @@ type Known struct {
 	News   contracts.Tick `json:"news"`   // when it last came upon something new
 	Dreamt contracts.Tick `json:"dreamt"` // when it last slept over its memories
 	// Walled counts the walks in a row that found no way.
-	Walled int `json:"walled,omitzero"`
+	// It stood at WalledAt when that began, and counts until it has got away.
+	Walled   int            `json:"walled,omitzero"`
+	WalledAt contracts.Vec3 `json:"walledAt,omitzero"`
 	// Heading is the way it goes, of 12 round the compass, when all in sight
 	// is familiar.
 	Heading int `json:"heading"`
@@ -62,6 +66,7 @@ const (
 	roomMoments = 200
 	roomBeen    = 1500
 	roomRules   = 300
+	roomBuilt   = 5000
 )
 
 // Kind is what it knows of one kind of thing.
@@ -150,6 +155,17 @@ type glimpse struct {
 	Beside string            `json:"beside,omitzero"` // what it had gone to
 	Saw    map[string]Place  `json:"saw"`
 	Ground map[string]Ground `json:"ground,omitzero"`
+}
+
+// own remembers a block that it laid. These it does not forget, as one knows
+// one's own house, but there is an end to how many.
+func (k *Known) own(cell string) {
+	if k.Built == nil {
+		k.Built = map[string]bool{}
+	}
+	if len(k.Built) < roomBuilt {
+		k.Built[cell] = true
+	}
 }
 
 // Verb is something it can do with a thing.
@@ -275,10 +291,10 @@ func (k *Known) learn(i Idea, came Result, got []Stack, now, wait contracts.Tick
 	}
 	switch i.Verb {
 	case GoTo, Follow, Wander, Return, Home:
-		if came == Result(contracts.ActionReasonCodePathNotFound) {
+		// Where it builds, a place on the other side of a wall is often no place at
+		// all. That says nothing about being shut in.
+		if came == Result(contracts.ActionReasonCodePathNotFound) && !strings.HasPrefix(i.Thing, besideCell) {
 			k.Walled++
-		} else if came == Good {
-			k.Walled = 0
 		}
 	}
 	place := k.Places[i.Thing]
