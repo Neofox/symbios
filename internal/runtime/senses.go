@@ -191,8 +191,11 @@ func (r *Runtime) See(creature contracts.EntityID) (contracts.Observation, error
 	return r.senses.see(o), nil
 }
 
-// Hear is an event of the creature as its mind is told it.
-func (r *Runtime) Hear(e contracts.WorldEvent) contracts.WorldEvent { return r.senses.hear(e) }
+// Hear is an event as the creature's mind is told it, and false when its body
+// would not notice the event.
+func (r *Runtime) Hear(e contracts.WorldEvent, creature contracts.EntityID) (contracts.WorldEvent, bool) {
+	return r.senses.hear(e), noticed(e, creature)
+}
 
 // Mean is a mind's command in the world's names, and false when it uses a
 // name that no mind was told.

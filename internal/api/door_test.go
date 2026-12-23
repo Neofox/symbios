@@ -277,9 +277,9 @@ func TestAMindLivesThroughItsDoor(t *testing.T) {
 	if w.body().Creature.DozingSince != nil {
 		t.Fatal("it sleeps on though its mind is here")
 	}
-	events, _ := listen(t, l, func(e []contracts.WorldEvent, _ contracts.MindHeard) bool { return len(e) >= 3 })
-	if d := events[0].Payload.DozeChangedEvent; d == nil || !d.Dozing || events[1].Payload.MindPresenceChangedEvent == nil ||
-		events[2].Payload.DozeChangedEvent == nil || events[2].Payload.DozeChangedEvent.Since != 50 {
+	events, _ := listen(t, l, func(e []contracts.WorldEvent, _ contracts.MindHeard) bool { return len(e) >= 4 })
+	if d := events[1].Payload.DozeChangedEvent; events[0].Payload.WorldStartedEvent == nil || d == nil || !d.Dozing || events[2].Payload.MindPresenceChangedEvent == nil ||
+		events[3].Payload.DozeChangedEvent == nil || events[3].Payload.DozeChangedEvent.Since != 50 {
 		t.Fatalf("a new mind hears its body's whole story: %+v", events)
 	}
 	w.ticks(3)
@@ -425,7 +425,7 @@ func TestAMindHearsOnlyItsOwnBody(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(all) < 10 || len(events) != 1 || events[0].Payload.MindPresenceChangedEvent == nil {
+	if len(all) < 10 || len(events) != 2 || events[0].Payload.WorldStartedEvent == nil || events[1].Payload.MindPresenceChangedEvent == nil {
 		t.Fatalf("of %d events it heard %d: %+v", len(all), len(events), events)
 	}
 }
@@ -594,7 +594,7 @@ func TestAMindMayLeaveItsNewsUnread(t *testing.T) {
 	if _, err := l.Look(ctx); err != nil {
 		t.Fatalf("its own news blocks its eyes: %v", err)
 	}
-	events, _ := listen(t, l, func(e []contracts.WorldEvent, _ contracts.MindHeard) bool { return len(e) >= asked+1 })
+	events, _ := listen(t, l, func(e []contracts.WorldEvent, _ contracts.MindHeard) bool { return len(e) >= asked+2 })
 	for i := 1; i < len(events); i++ {
 		if events[i].Seq <= events[i-1].Seq {
 			t.Fatalf("event %d after %d", events[i].Seq, events[i-1].Seq)

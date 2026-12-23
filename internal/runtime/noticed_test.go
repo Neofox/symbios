@@ -1,4 +1,4 @@
-package api
+package runtime
 
 import (
 	"testing"
@@ -19,6 +19,7 @@ func TestABodyNoticesItsOwnDoing(t *testing.T) {
 		{"another walks to it", c.WorldEvent{ActorID: &other, SubjectIDs: []c.EntityID{other, me}, Payload: step}, false},
 		{"its own pack", c.WorldEvent{Payload: c.WorldEventPayload{InventoryChangedEvent: &c.InventoryChangedEvent{EntityID: me}}}, true},
 		{"another's pack", c.WorldEvent{ActorID: &me, Payload: c.WorldEventPayload{InventoryChangedEvent: &c.InventoryChangedEvent{EntityID: other}}}, false},
+		{"the world stopped and went on", c.WorldEvent{Payload: c.WorldEventPayload{WorldStartedEvent: &c.WorldStartedEvent{}}}, true},
 		{"it dozes", c.WorldEvent{Payload: c.WorldEventPayload{DozeChangedEvent: &c.DozeChangedEvent{CreatureID: me}}}, true},
 		{"another dozes", c.WorldEvent{Payload: c.WorldEventPayload{DozeChangedEvent: &c.DozeChangedEvent{CreatureID: other}}}, false},
 		{"its kiln is done, far away", c.WorldEvent{ActorID: &me, SubjectIDs: []c.EntityID{me}, Payload: c.WorldEventPayload{StationJobChangedEvent: &c.StationJobChangedEvent{}}}, false},

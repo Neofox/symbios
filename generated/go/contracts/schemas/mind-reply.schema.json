@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://symbios.invalid/contracts/v1/mind-reply.schema.json",
   "title": "MindReply",
-  "description": "What the world sends a creature's mind through its door (ADR 0028). savedTick says how far the world is saved. After a crash it goes on from there, so a mind keeps what it saw at a tick only once savedTick has reached that tick.",
+  "description": "What the world sends a creature's mind through its door (ADR 0028). savedTick says how far the world is saved. After a crash it goes on from there, so a mind keeps what it saw at a tick only once savedTick has reached that tick in the same epoch. When the epoch changed, restoredFromTick of the next world_started event it hears says what was kept.",
   "oneOf": [
     { "$ref": "#/$defs/MindWelcome" },
     { "$ref": "#/$defs/MindSeen" },
@@ -59,7 +59,7 @@
     },
     "MindHeard": {
       "title": "MindHeard",
-      "description": "What happened to this creature, in order, and only what its own body notices: its actions, its pack, what it inspected and drew, its mind's coming and going, and its dozing. Anything else it learns by looking.",
+      "description": "What happened to this creature, in order, and only what its own body notices: its actions, its pack, what it inspected and drew, its mind's coming and going, its dozing, and that the world stopped and went on. Anything else it learns by looking.",
       "type": "object",
       "additionalProperties": false,
       "required": ["type", "events", "cursor", "tick", "savedTick"],

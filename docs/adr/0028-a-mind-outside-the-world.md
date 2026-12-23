@@ -26,7 +26,13 @@ creature, and a mind that is a program of its own.
 - **A body without a mind dozes,** by a law of the kernel, some seconds after its
   mind left and its action ended.
 - **A look says how far the world is saved.** The mind keeps a look as a memory
-  only once the world is saved that far.
+  only once the world is saved that far. When the world stopped and went on, its
+  `world_started` event says from which tick, and what the mind saw after that
+  tick never was. The saved mark alone cannot tell it: by the time the mind is
+  back, the new run has long passed the lost ticks.
+- **The mind is a pure function of what reaches it.** It has no clock and no chance
+  of its own. Its program writes each input down before the mind acts on it. So a
+  crash loses nothing, and the record of a life can be lived again exactly.
 - **A mind is not told what is food.** Any carried item, anything in reach and any
   wild plant may be tried. Food is eaten and the action completes. Anything else
   fails with `not_food` or `not_drink` after the same time, with nothing used up.

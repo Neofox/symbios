@@ -1,0 +1,305 @@
+// Package mind is a creature's mind (ADR 0028). It knows its creature through
+// the door alone.
+//
+// The core is this package: a Mind takes one Input after the other and
+// answers with what it wants from the world. It uses no clock, no network and
+// no chance of its own, so the same inputs always give the same life. That is
+// how it is saved, too: the program writes down each input before it acts on
+// it (package journal), and after a crash the mind lives its last moments
+// again and wants the same things, under the same names.
+package mind
+
+import (
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"math/rand/v2"
+
+	"symbios/generated/go/contracts"
+)
+
+// Version is the format of a saved mind. Another version is refused.
+const Version = 1
+
+// Input is one thing that reached the mind. Exactly one field is set.
+type Input struct {
+	Birth *Birth               `json:"birth,omitzero"` // the first input, and only that
+	Reply *contracts.MindReply `json:"reply,omitzero"` // what the world said
+	Lost  bool                 `json:"lost,omitzero"`  // the connection ended
+}
+
+// Birth is all that chance and Jérôme give a mind. Everything else it lives.
+type Birth struct {
+	WorldID    contracts.WorldID  `json:"worldId"`
+	CreatureID contracts.EntityID `json:"creatureId"`
+	// Seed decides its character and every whim of its life.
+	Seed uint64 `json:"seed"`
+	// Character replaces the drawn one, for a comparison in the lab.
+	Character *Character `json:"character,omitzero"`
+}
+
+// Want is what the mind asks of the world next.
+type Want struct {
+	Look bool
+	Act  *contracts.ActionCommand
+}
+
+func (w Want) empty() bool { return !w.Look && w.Act == nil }
+
+// Mind is one creature's mind. Its exported fields are what is saved.
+type Mind struct {
+	Version   int       `json:"version"`
+	Birth     Birth     `json:"birth"`
+	Character Character `json:"character"`
+	Whim      []byte    `json:"whim"` // the state of its random stream
+	Inputs    int64     `json:"inputs"`
+
+	// The world it belongs to, and how far it has heard of it.
+	Beginning *contracts.Epoch      `json:"beginning,omitzero"`
+	Epoch     contracts.Epoch       `json:"epoch"`
+	Cursor    contracts.EventCursor `json:"cursor"`
+	Tick      contracts.Tick        `json:"tick"`
+	SavedTick contracts.Tick        `json:"savedTick"`
+	StepMS    int64                 `json:"stepMs"`
+	Connected bool                  `json:"connected"`
+
+	// What it is about.
+	Commands int64                  `json:"commands"` // how many it has thought of, for their names
+	Doing    *Doing                 `json:"doing,omitzero"`
+	Looking  bool                   `json:"looking"` // a look is under way
+	LookedAt contracts.Tick         `json:"lookedAt"`
+	View     *contracts.Observation `json:"view,omitzero"` // the last look
+
+	Known Known `json:"known"`
+
+	whim *rand.PCG
+}
+
+// Doing is the action it is about, from the moment it wants it.
+type Doing struct {
+	Command contracts.ActionCommand `json:"command"`
+	Idea    Idea                    `json:"idea"`
+	// Asked is false again after a lost connection: it is not sure that the
+	// world heard, so it asks once more under the same name.
+	Asked bool `json:"asked"`
+}
+
+var errOrder = errors.New("mind: a life begins with one birth")
+
+// New starts a mind that is not born yet. Its first input must be a birth.
+func New() *Mind { return &Mind{} }
+
+// Hello is how it introduces itself at the door.
+func (m *Mind) Hello() contracts.MindHello {
+	return contracts.MindHello{ProtocolVersion: contracts.CurrentProtocolVersion, Beginning: m.Beginning, After: m.Cursor}
+}
+
+// Take lives through one input and returns what the mind wants after it.
+func (m *Mind) Take(in Input) (Want, error) {
+	if (in.Birth != nil) != (m.Version == 0) {
+		return Want{}, errOrder
+	}
+	m.Inputs++
+	switch {
+	case in.Birth != nil:
+		m.born(*in.Birth)
+	case in.Lost:
+		m.Connected, m.Looking = false, false
+		if m.Doing != nil {
+			m.Doing.Asked = false
+		}
+	case in.Reply != nil:
+		if err := m.reply(*in.Reply); err != nil {
+			return Want{}, err
+		}
+	default:
+		return Want{}, errors.New("mind: an empty input")
+	}
+	return m.want(), nil
+}
+
+func (m *Mind) born(b Birth) {
+	m.Version, m.Birth = Version, b
+	m.whim = rand.NewPCG(b.Seed, 0x6d696e64)
+	m.Character = drawCharacter(m)
+	if b.Character != nil {
+		m.Character = *b.Character
+	}
+	m.Known = newKnown()
+	m.StepMS = 100
+}
+
+func (m *Mind) reply(r contracts.MindReply) error {
+	switch {
+	case r.MindWelcome != nil:
+		w := r.MindWelcome
+		if m.Beginning != nil && *m.Beginning != w.Beginning {
+			return errors.New("mind: welcomed to another world")
+		}
+		if m.Epoch != w.Epoch {
+			// The world stopped and went on, perhaps long ago. It will hear
+			// from which tick. Until then it doubts what it saw last.
+			m.Known.doubt()
+			m.View = nil
+		}
+		m.Beginning, m.Epoch, m.StepMS = &w.Beginning, w.Epoch, w.StepMillis
+		m.Tick, m.SavedTick, m.LookedAt = w.Tick, w.SavedTick, 0
+		m.Connected, m.Looking = true, false
+		m.Known.keepSaved(m.SavedTick)
+	case r.MindSeen != nil:
+		m.Looking = false
+		m.saved(r.MindSeen.SavedTick)
+		m.see(r.MindSeen.Observation)
+	case r.MindOutcome != nil:
+		o := r.MindOutcome.Outcome
+		if m.Doing != nil && m.Doing.Command.CommandID == o.CommandID && over(o.Status) {
+			m.finish(o.Status, o.ReasonCode)
+		}
+	case r.MindHeard != nil:
+		h := r.MindHeard
+		m.Cursor, m.Tick = h.Cursor, max(m.Tick, h.Tick)
+		for _, e := range h.Events {
+			m.hear(e)
+		}
+		m.saved(h.SavedTick)
+	case r.MindRefusal != nil:
+		// The door did not take the action. That is a fault of the mind's own
+		// making, so it lets go of the idea.
+		if m.Doing != nil {
+			m.finish(contracts.ActionStatusRejected, nil)
+		}
+	default:
+		return errors.New("mind: an empty reply")
+	}
+	return nil
+}
+
+// saved keeps what it saw up to tick for good.
+func (m *Mind) saved(tick contracts.Tick) {
+	if tick > m.SavedTick {
+		m.SavedTick = tick
+		m.Known.keepSaved(tick)
+	}
+}
+
+func (m *Mind) see(o contracts.Observation) {
+	m.Tick, m.LookedAt, m.View = max(m.Tick, o.Tick), o.Tick, &o
+	m.Known.glimpse(o, m.SavedTick)
+	if m.Doing == nil {
+		m.decide(o)
+	}
+}
+
+// hear takes in one event of its own body. They are saved before they are
+// told, so what it learns from them is for good.
+func (m *Mind) hear(e contracts.WorldEvent) {
+	switch p := e.Payload; {
+	case p.ActionStatusChangedEvent != nil:
+		a := p.ActionStatusChangedEvent
+		if m.Doing != nil && m.Doing.Command.CommandID == a.CommandID && over(a.Status) {
+			m.finish(a.Status, a.ReasonCode)
+		}
+	case p.WorldStartedEvent != nil && p.WorldStartedEvent.RestoredFromTick != nil:
+		m.Known.settle(*p.WorldStartedEvent.RestoredFromTick)
+	case p.DozeChangedEvent != nil && !p.DozeChangedEvent.Dozing:
+		m.Known.Dozed += e.Tick - p.DozeChangedEvent.Since
+	}
+}
+
+func over(s contracts.ActionStatus) bool {
+	switch s {
+	case contracts.ActionStatusCompleted, contracts.ActionStatusFailed, contracts.ActionStatusCancelled, contracts.ActionStatusRejected:
+		return true
+	}
+	return false
+}
+
+// finish ends what it was doing, with what came of it.
+func (m *Mind) finish(status contracts.ActionStatus, reason *contracts.ActionReasonCode) {
+	came := Good
+	if status != contracts.ActionStatusCompleted {
+		came = Result("refused")
+		if reason != nil {
+			came = Result(*reason)
+		}
+	}
+	m.Known.learn(m.Doing.Idea, came, m.Tick, m.ticks(m.patience()))
+	m.Doing, m.View, m.LookedAt = nil, nil, 0
+}
+
+// want is what it needs next: to ask for its action, or to look around.
+func (m *Mind) want() Want {
+	var w Want
+	if !m.Connected {
+		return w
+	}
+	if d := m.Doing; d != nil && !d.Asked {
+		d.Asked = true
+		cmd := d.Command
+		w.Act = &cmd
+	}
+	if !m.Looking && w.Act == nil && m.Tick >= m.nextLook() {
+		m.Looking, w.Look = true, true
+	}
+	return w
+}
+
+// nextLook is when it looks around again.
+func (m *Mind) nextLook() contracts.Tick {
+	if m.Doing == nil {
+		return 0
+	}
+	switch contracts.ActionKind(m.Doing.Command.Action.Kind()) {
+	case contracts.ActionKindSleep:
+		return 1<<53 - 1 // its eyes are closed
+	case contracts.ActionKindMoveTo:
+		return m.LookedAt + m.ticks(3000)
+	}
+	return m.LookedAt + m.ticks(10_000)
+}
+
+func (m *Mind) ticks(millis int64) contracts.Tick {
+	return contracts.Tick(max(1, millis/m.StepMS))
+}
+
+// do turns an idea into a command of its own name.
+func (m *Mind) do(idea Idea, action contracts.ActionParams, o contracts.Observation) {
+	m.Commands++
+	m.Doing = &Doing{Idea: idea, Command: contracts.ActionCommand{
+		CommandID: contracts.CommandID(fmt.Sprintf("cmd_%016x%010x", m.Birth.Seed, m.Commands)), WorldID: m.Birth.WorldID, CreatureID: m.Birth.CreatureID,
+		Issuer: contracts.CommandIssuerMind, ObservedTick: o.Tick, ExpiresAtTick: o.Tick + m.ticks(30_000),
+		// The mind has no clock but the world's.
+		IssuedAtUnixMillis: contracts.UnixMillis(o.SimMillis), Action: action,
+	}}
+}
+
+// chance draws a number in [0, n) from its own stream.
+func (m *Mind) chance(n int) int { return rand.New(m.whim).IntN(n) }
+
+// Save returns the whole mind. Load of it goes on as if nothing happened.
+func (m *Mind) Save() ([]byte, error) {
+	if m.whim == nil {
+		return nil, errOrder
+	}
+	var err error
+	if m.Whim, err = m.whim.MarshalBinary(); err != nil {
+		return nil, err
+	}
+	return json.Marshal(m, json.Deterministic(true))
+}
+
+// Load restores a saved mind.
+func Load(raw []byte) (*Mind, error) {
+	m := New()
+	if err := json.Unmarshal(raw, m, json.RejectUnknownMembers(true)); err != nil {
+		return nil, fmt.Errorf("mind: a damaged save: %w", err)
+	}
+	if m.Version != Version {
+		return nil, fmt.Errorf("mind: a save of version %d; this mind reads version %d", m.Version, Version)
+	}
+	m.whim = &rand.PCG{}
+	if err := m.whim.UnmarshalBinary(m.Whim); err != nil {
+		return nil, fmt.Errorf("mind: a damaged save: %w", err)
+	}
+	return m, nil
+}

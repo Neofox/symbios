@@ -139,24 +139,6 @@ func (s *Server) CloseDoors() {
 	s.doors.visits.Wait()
 }
 
-// noticed reports whether e is something creature id's own body notices. A
-// mind must learn everything else by looking: a kiln that is done far away, a
-// tree's exact crop, the blocks of a landslide.
-func noticed(e contracts.WorldEvent, id contracts.EntityID) bool {
-	switch p := e.Payload; {
-	case p.ActionStatusChangedEvent != nil, p.InspectedEvent != nil, p.WaterTransferredEvent != nil:
-		// Its own doing. Another's action may name it as a target.
-		return e.ActorID != nil && *e.ActorID == id
-	case p.MindPresenceChangedEvent != nil:
-		return p.MindPresenceChangedEvent.CreatureID == id
-	case p.DozeChangedEvent != nil:
-		return p.DozeChangedEvent.CreatureID == id
-	case p.InventoryChangedEvent != nil:
-		return p.InventoryChangedEvent.EntityID == id
-	}
-	return false
-}
-
 // creatureKey requires "Authorization: Bearer <SYMBIOS_CREATURE_KEY>".
 func (s *Server) creatureKey(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -385,8 +367,8 @@ func (d *doorVisit) tell(ctx context.Context, cursor contracts.EventCursor) erro
 			}
 			for _, e := range page {
 				cursor = contracts.EventCursor(e.Seq)
-				if noticed(e, d.id) {
-					events = append(events, rt.Hear(e))
+				if told, ok := rt.Hear(e, d.id); ok {
+					events = append(events, told)
 				}
 			}
 		}

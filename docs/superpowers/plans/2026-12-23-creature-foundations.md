@@ -38,7 +38,7 @@ laws changed, and a push.
 - [x] **S3 Tasting.** The body answers a try to eat or drink. The view stops
   marking what is edible. Wild plants can be tried. Actions law 11.
   *The world's half of proof 6.*
-- [ ] **S4 The mind's core.** `cmd/mind` and `internal/mind`: a pure core that
+- [x] **S4 The mind's core.** `cmd/mind` and `internal/mind`: a pure core that
   takes recorded inputs and gives requests, its own store, intentions saved before
   they are asked for, built-in rules (layer 0), curiosity and the drawn character.
   World Lab gets a way in for a mind that decides as it goes.
@@ -56,6 +56,22 @@ laws changed, and a push.
   thirteen proofs in one command, the wiki, a final review. *Proof 13.*
 - [ ] **S10 The trial.** One island day on the real models, $3 at most. Waits for
   Jérôme's key and prices.
+
+## S4 as built
+
+The core (`internal/mind`) takes one input after the other and answers with what
+it wants. The journal writes an input down before the mind takes it, so saving,
+crash recovery and exact replay are one mechanism. The lab gives the same core the
+same messages in one process (`RunLabLife`), at some 15 minutes of life a second.
+
+- **A flaw in the design came out.** A look counts once the world has saved it. But
+  after a crash of the world the new run is past the lost ticks before the mind is
+  back, and its saved mark vouches for moments that never were. The mind now hears
+  from which tick the world went on. A planted bug that survived the first version
+  of the crash test led to it.
+- **Its store is a directory** for now, as the world has for development. The
+  database of its own comes with the ledger in S7.
+- **What it knows grows without bound** until S5 makes a memory of it.
 
 ## S3 as built
 
@@ -112,3 +128,4 @@ was taken for dead. Also, the doors now close before the event log does.
 | S1 | done | 722 kernel, 103 runtime, 220 World Lab, 597 contract, 63 mind and 912 web tests. The home trip's 540 events and the workshop trip's 14,759 are byte for byte those of `main`, and both verify with exit 0. Live: dozing at 5.0 s, still dozing after `kill -9`. [Picture](../evidence/2026-12-23-creature/s1-dozing.png) |
 | S2 | done | 27 interface tests, the door's also with the race detector. Live: the trial mind woke the creature and strolled; `kill -9` of the mind and then of the world each left the other in order. A second reviewer then found five bugs in the door and two weak spots; each is fixed and has a test |
 | S3 | done | 725 kernel, 105 runtime, 220 World Lab and 34 interface tests. Both trips keep every event |
+| S4 | done | Proofs 3, 5 and 8 below. [Record](../evidence/2026-12-23-creature/s4-mind.md) |

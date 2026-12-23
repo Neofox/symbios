@@ -2386,7 +2386,8 @@ export const EpistemicStatusValues = ["observed", "hypothesis", "reflection", "c
 /**
  * What the world sends a creature's mind through its door (ADR 0028). savedTick says how far
  * the world is saved. After a crash it goes on from there, so a mind keeps what it saw at a
- * tick only once savedTick has reached that tick.
+ * tick only once savedTick has reached that tick in the same epoch. When the epoch changed,
+ * restoredFromTick of the next world_started event it hears says what was kept.
  */
 export type MindReply = MindWelcome | MindSeen | MindOutcome | MindHeard | MindRefusal;
 export const MindReplyDiscriminator = "type";
@@ -2423,8 +2424,8 @@ export interface MindOutcome {
 
 /**
  * What happened to this creature, in order, and only what its own body notices: its actions,
- * its pack, what it inspected and drew, its mind's coming and going, and its dozing.
- * Anything else it learns by looking.
+ * its pack, what it inspected and drew, its mind's coming and going, its dozing, and that
+ * the world stopped and went on. Anything else it learns by looking.
  */
 export interface MindHeard {
   type: "heard";

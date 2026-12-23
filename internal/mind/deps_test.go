@@ -17,7 +17,8 @@ func TestTheMindKnowsOnlyTheContracts(t *testing.T) {
 	files := 0
 	for _, root := range []string{".", "../../cmd/mind"} {
 		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") {
+			// The tests let a mind live in a real world, so they know both.
+			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 				return err
 			}
 			f, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
@@ -37,7 +38,7 @@ func TestTheMindKnowsOnlyTheContracts(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if files < 2 {
+	if files < 8 {
 		t.Fatalf("read only %d files", files)
 	}
 }
