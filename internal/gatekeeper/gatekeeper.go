@@ -66,9 +66,8 @@ type Keeper struct {
 	done  []contracts.DeskReply
 }
 
-// Recall gives it the replies from before it was started, so that it does none
-// of those things again.
-func (k *Keeper) Recall(last []contracts.DeskReply) { k.done = last }
+// Recall tells it of the time before it was started.
+func (k *Keeper) Recall(p Past) { k.done, k.day, k.count = p.Replies, p.Day, p.Count }
 
 // can is what else than typing it was given.
 func (k *Keeper) can() []contracts.DeskTask {

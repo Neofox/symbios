@@ -182,9 +182,9 @@ func TestEnoughForToday(t *testing.T) {
 // A gatekeeper that was started again remembers, and its diary has an end.
 func TestTheDiary(t *testing.T) {
 	dir := t.TempDir()
-	d, last, err := OpenDiary(dir)
-	if err != nil || len(last) != 0 {
-		t.Fatal(last, err)
+	d, past, err := OpenDiary(dir)
+	if err != nil || len(past.Replies) != 0 {
+		t.Fatal(past, err)
 	}
 	k, m, _ := keeper(func(r string) ([]byte, error) {
 		req, err := contracts.Decode[contracts.DeskRequest]([]byte(r))
@@ -206,14 +206,17 @@ func TestTheDiary(t *testing.T) {
 	if err := d.Close(); err != nil {
 		t.Fatal(err)
 	}
-	d, last, err = OpenDiary(dir)
-	if err != nil || len(last) != remembers {
-		t.Fatal(len(last), err)
+	d, past, err = OpenDiary(dir)
+	if err != nil || len(past.Replies) != remembers {
+		t.Fatal(len(past.Replies), err)
 	}
 	again := &Keeper{Machine: m, Key: key, Diary: d, Log: k.Log, Now: k.Now}
-	again.Recall(last)
+	again.Recall(past)
 	if r := do(again, 99); r.Shown != "done 99" || len(m.asked) != 100 {
 		t.Errorf("started again it did %d things, and says %+v", len(m.asked), r)
+	}
+	if again.count[contracts.DeskTaskRun] != 100 {
+		t.Errorf("started again it counts %v for today", again.count)
 	}
 	d.most = 1000
 	for i := range 200 {

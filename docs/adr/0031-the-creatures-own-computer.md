@@ -68,6 +68,10 @@ machine itself has no part in either: the gatekeeper does them.
   name says. It becomes plain text, is shown as what strangers wrote, and lands as a file in
   its home. 40 pages a day at most.
 
+The search for keys is a net below, and no wall: a key written in another way would pass
+it. The wall is that no key ever gets into the machine, and that only the folder `public`
+leaves it.
+
 What could still go wrong there: the address of a page can carry some words out to a site
 of the list, which sees them in its log. And a page can try to talk the creature into
 something. All it could talk it into is what the creature may do anyway.

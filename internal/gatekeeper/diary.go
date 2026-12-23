@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"symbios/generated/go/contracts"
 )
@@ -32,33 +33,45 @@ func diaryName(n int) string {
 	return fmt.Sprintf("diary.%d.jsonl", n)
 }
 
-// OpenDiary goes on with the diary in dir. It returns the last replies in it, so
-// that a gatekeeper that was started again does nothing twice either.
-func OpenDiary(dir string) (*Diary, []contracts.DeskReply, error) {
+// Past is what a gatekeeper that was started again has to know of before: its
+// last replies, and how much it did on the last day.
+type Past struct {
+	Replies []contracts.DeskReply
+	Day     string
+	Count   map[contracts.DeskTask]int
+}
+
+// OpenDiary goes on with the diary in dir. It returns what is in it of before,
+// so that nothing is done twice and no day has more than its measure.
+func OpenDiary(dir string) (*Diary, Past, error) {
 	d := &Diary{dir: dir, most: diaryBytes}
-	var last []contracts.DeskReply
+	past := Past{Count: map[contracts.DeskTask]int{}}
 	for _, n := range []int{1, 0} {
 		f, err := os.Open(filepath.Join(dir, diaryName(n)))
 		if errors.Is(err, os.ErrNotExist) {
 			continue
 		} else if err != nil {
-			return nil, nil, err
+			return nil, past, err
 		}
 		lines := bufio.NewScanner(f)
 		lines.Buffer(nil, 1<<20)
 		for lines.Scan() {
 			var e entry
 			if json.Unmarshal(lines.Bytes(), &e) == nil && e.Reply.ID != "" { // a crash can leave half a line
-				last = append(last, e.Reply)
-				last = last[max(0, len(last)-remembers):]
+				past.Replies = append(past.Replies, e.Reply)
+				past.Replies = past.Replies[max(0, len(past.Replies)-remembers):]
+				if day := e.At.Format(time.DateOnly); day != past.Day {
+					past.Day, past.Count = day, map[contracts.DeskTask]int{}
+				}
+				past.Count[e.Request.Do]++
 			}
 		}
 		err = errors.Join(lines.Err(), f.Close())
 		if err != nil {
-			return nil, nil, err
+			return nil, past, err
 		}
 	}
-	return d, last, d.open()
+	return d, past, d.open()
 }
 
 func (d *Diary) open() error {

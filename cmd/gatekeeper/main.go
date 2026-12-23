@@ -62,13 +62,13 @@ func run(log *slog.Logger) (err error) {
 	if *check {
 		return nil
 	}
-	diary, last, err := gatekeeper.OpenDiary(dir)
+	diary, past, err := gatekeeper.OpenDiary(dir)
 	if err != nil {
 		return err
 	}
 	defer diary.Close()
 	k := &gatekeeper.Keeper{Machine: m, Key: key, Diary: diary, Log: log, Now: time.Now}
-	k.Recall(last)
+	k.Recall(past)
 	if os.Getenv("SYMBIOS_DESK_READING") == "1" {
 		k.Library = gatekeeper.NewLibrary()
 	}
