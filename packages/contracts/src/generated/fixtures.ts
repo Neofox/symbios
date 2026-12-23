@@ -831,12 +831,37 @@ export const CreaturePanelFixtures: Readonly<Record<string, T.CreaturePanel>> = 
           "came": "it got away"
         }
       ],
+      "next": [
+        "get 4 planks",
+        "build on the hut by the pond",
+        "rest"
+      ],
+      "pastProjects": [
+        {
+          "title": "A stool for the yard",
+          "tick": 14000,
+          "finished": true
+        }
+      ],
+      "notes": [
+        {
+          "tick": 13000,
+          "text": "Reeds grow on the far side of the pond."
+        }
+      ],
       "asking": {
         "tick": 17970,
         "layer": "small_thought",
         "about": "What is this, and what could it try: resin and twig?"
       },
       "thoughts": [
+        {
+          "tick": 17800,
+          "layer": "small_thought",
+          "about": "what just happened",
+          "text": "The rabbit is gone again. Fine. The wall will not run away from me.",
+          "said": "Run, then! I have walls to build."
+        },
         {
           "tick": 12000,
           "layer": "deep_thought",
@@ -918,6 +943,31 @@ export const CreaturePanelFixtures: Readonly<Record<string, T.CreaturePanel>> = 
             "chargedMicrodollars": 3150000
           }
         ]
+      },
+      "name": "Moss",
+      "mood": "pleased, a little impatient",
+      "project": {
+        "title": "A hut by the pond",
+        "why": "I want to hear the water when I wake up.",
+        "since": 15000,
+        "steps": [
+          {
+            "text": "find a flat place",
+            "done": true
+          },
+          {
+            "text": "get planks",
+            "done": false
+          },
+          {
+            "text": "put up the walls",
+            "done": false
+          }
+        ],
+        "blocks": {
+          "placed": 12,
+          "all": 46
+        }
       }
     }
   },
@@ -2516,6 +2566,9 @@ export const MindPanelFixtures: Readonly<Record<string, T.MindPanel>> = {
     "asleep": false,
     "character": "sealed",
     "lately": [],
+    "next": [],
+    "pastProjects": [],
+    "notes": [],
     "thoughts": [],
     "supposes": [],
     "foods": [],
@@ -2634,6 +2687,9 @@ export const MindRequestFixtures: Readonly<Record<string, T.MindRequest>> = {
           "came": "it got away"
         }
       ],
+      "next": [],
+      "pastProjects": [],
+      "notes": [],
       "asking": {
         "tick": 17970,
         "layer": "small_thought",

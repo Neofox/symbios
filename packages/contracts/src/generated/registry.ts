@@ -217,6 +217,10 @@ export const schemaLocations = {
   PanelDeed: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelDeed",
   PanelQuestion: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelQuestion",
   PanelThought: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelThought",
+  PanelProject: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelProject",
+  PanelStep: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelStep",
+  PanelBlocks: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelBlocks",
+  PanelPastProject: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelPastProject",
   PanelGuess: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelGuess",
   PanelRule: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelRule",
   PanelSkill: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelSkill",
@@ -570,6 +574,10 @@ export interface ContractTypes {
   PanelDeed: T.PanelDeed;
   PanelQuestion: T.PanelQuestion;
   PanelThought: T.PanelThought;
+  PanelProject: T.PanelProject;
+  PanelStep: T.PanelStep;
+  PanelBlocks: T.PanelBlocks;
+  PanelPastProject: T.PanelPastProject;
   PanelGuess: T.PanelGuess;
   PanelRule: T.PanelRule;
   PanelSkill: T.PanelSkill;

@@ -6376,6 +6376,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "asleep",
       "character",
       "lately",
+      "next",
+      "pastProjects",
+      "notes",
       "thoughts",
       "supposes",
       "foods",
@@ -6396,6 +6399,14 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "description": "Always sealed: a reader learns who it is by watching. It is said here so that a missing line is not taken for a fault.",
         "$ref": "#/$defs/PanelCharacter"
       },
+      "name": {
+        "description": "The name it gave itself. Absent until it has one.",
+        "$ref": "#/$defs/PanelText"
+      },
+      "mood": {
+        "description": "How it feels, in a few words of its own.",
+        "$ref": "#/$defs/PanelText"
+      },
       "doing": {
         "description": "What it is doing. Absent between two things.",
         "$ref": "#/$defs/PanelDeed"
@@ -6412,8 +6423,36 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "description": "The question to a language model that it waits for.",
         "$ref": "#/$defs/PanelQuestion"
       },
+      "next": {
+        "description": "What it means to do after that, in order.",
+        "type": "array",
+        "maxItems": 12,
+        "items": {
+          "$ref": "#/$defs/PanelText"
+        }
+      },
+      "project": {
+        "description": "What it has set itself to do. Absent when it has nothing in hand.",
+        "$ref": "#/$defs/PanelProject"
+      },
+      "pastProjects": {
+        "description": "What it had set itself before, the newest first.",
+        "type": "array",
+        "maxItems": 12,
+        "items": {
+          "$ref": "#/$defs/PanelPastProject"
+        }
+      },
+      "notes": {
+        "description": "What it wants to keep in mind, in its own words, the newest first.",
+        "type": "array",
+        "maxItems": 24,
+        "items": {
+          "$ref": "#/$defs/PanelMemory"
+        }
+      },
       "thoughts": {
-        "description": "What came of small and deep thoughts, the newest first.",
+        "description": "Its train of thought in its own words, the newest first.",
         "type": "array",
         "maxItems": 20,
         "items": {
@@ -6570,6 +6609,104 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "text": {
             "$ref": "#/$defs/PanelText"
+          },
+          "said": {
+            "description": "What it said aloud with it. Absent when it kept the thought to itself.",
+            "$ref": "#/$defs/PanelText"
+          }
+        }
+      },
+      "PanelProject": {
+        "title": "PanelProject",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "why",
+          "since",
+          "steps"
+        ],
+        "properties": {
+          "title": {
+            "$ref": "#/$defs/PanelText"
+          },
+          "why": {
+            "$ref": "#/$defs/PanelText"
+          },
+          "since": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "steps": {
+            "type": "array",
+            "maxItems": 12,
+            "items": {
+              "$ref": "#/$defs/PanelStep"
+            }
+          },
+          "blocks": {
+            "description": "How far its building is. Absent when it builds nothing.",
+            "$ref": "#/$defs/PanelBlocks"
+          }
+        }
+      },
+      "PanelStep": {
+        "title": "PanelStep",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "done"
+        ],
+        "properties": {
+          "text": {
+            "$ref": "#/$defs/PanelText"
+          },
+          "done": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PanelBlocks": {
+        "title": "PanelBlocks",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "placed",
+          "all"
+        ],
+        "properties": {
+          "placed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "all": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          }
+        }
+      },
+      "PanelPastProject": {
+        "title": "PanelPastProject",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "tick",
+          "finished"
+        ],
+        "properties": {
+          "title": {
+            "$ref": "#/$defs/PanelText"
+          },
+          "tick": {
+            "description": "When it ended.",
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "finished": {
+            "description": "False when it let go of it.",
+            "type": "boolean"
           }
         }
       },

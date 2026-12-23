@@ -12,13 +12,25 @@ type MindPanel struct {
 	// Character: Always sealed: a reader learns who it is by watching. It is said
 	// here so that a missing line is not taken for a fault.
 	Character PanelCharacter `json:"character"`
+	// Name: The name it gave itself. Absent until it has one.
+	Name *PanelText `json:"name,omitzero"`
+	// Mood: How it feels, in a few words of its own.
+	Mood *PanelText `json:"mood,omitzero"`
 	// Doing: What it is doing. Absent between two things.
 	Doing *PanelDeed `json:"doing,omitzero"`
 	// Lately: What it did before, the newest first.
 	Lately []PanelDeed `json:"lately"`
 	// Asking: The question to a language model that it waits for.
 	Asking *PanelQuestion `json:"asking,omitzero"`
-	// Thoughts: What came of small and deep thoughts, the newest first.
+	// Next: What it means to do after that, in order.
+	Next []PanelText `json:"next"`
+	// Project: What it has set itself to do. Absent when it has nothing in hand.
+	Project *PanelProject `json:"project,omitzero"`
+	// PastProjects: What it had set itself before, the newest first.
+	PastProjects []PanelPastProject `json:"pastProjects"`
+	// Notes: What it wants to keep in mind, in its own words, the newest first.
+	Notes []PanelMemory `json:"notes"`
+	// Thoughts: Its train of thought in its own words, the newest first.
 	Thoughts []PanelThought `json:"thoughts"`
 	// Supposes: What it only supposes and has not tried, or not often enough.
 	Supposes []PanelGuess `json:"supposes"`
@@ -110,10 +122,51 @@ type PanelThought struct {
 	Layer MindLayer `json:"layer"`
 	About PanelText `json:"about"`
 	Text  PanelText `json:"text"`
+	// Said: What it said aloud with it. Absent when it kept the thought to itself.
+	Said *PanelText `json:"said,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
 func (PanelThought) SchemaName() string { return "PanelThought" }
+
+type PanelProject struct {
+	Title PanelText   `json:"title"`
+	Why   PanelText   `json:"why"`
+	Since Tick        `json:"since"`
+	Steps []PanelStep `json:"steps"`
+	// Blocks: How far its building is. Absent when it builds nothing.
+	Blocks *PanelBlocks `json:"blocks,omitzero"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (PanelProject) SchemaName() string { return "PanelProject" }
+
+type PanelStep struct {
+	Text PanelText `json:"text"`
+	Done bool      `json:"done"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (PanelStep) SchemaName() string { return "PanelStep" }
+
+type PanelBlocks struct {
+	Placed int64 `json:"placed"`
+	All    int64 `json:"all"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (PanelBlocks) SchemaName() string { return "PanelBlocks" }
+
+type PanelPastProject struct {
+	Title PanelText `json:"title"`
+	// Tick: When it ended.
+	Tick Tick `json:"tick"`
+	// Finished: False when it let go of it.
+	Finished bool `json:"finished"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (PanelPastProject) SchemaName() string { return "PanelPastProject" }
 
 type PanelGuess struct {
 	Text  PanelText `json:"text"`

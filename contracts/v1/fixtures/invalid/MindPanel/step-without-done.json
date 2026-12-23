@@ -1,0 +1,39 @@
+{
+  "description": "A project says how much of it is done, never more loosely than that.",
+  "expectPath": "/project/steps/0",
+  "data": {
+    "tick": 1,
+    "asleep": false,
+    "character": "sealed",
+    "lately": [],
+    "next": [],
+    "pastProjects": [],
+    "notes": [],
+    "thoughts": [],
+    "supposes": [],
+    "foods": [],
+    "rules": [],
+    "makes": [],
+    "remembers": [],
+    "counts": {
+      "kinds": 0,
+      "places": 0,
+      "moments": 0,
+      "deeds": 0
+    },
+    "models": {
+      "on": false,
+      "why": "No model is asked: no key (OPENAI_API_KEY)."
+    },
+    "project": {
+      "title": "A hut",
+      "why": "For the night.",
+      "since": 1,
+      "steps": [
+        {
+          "text": "get planks"
+        }
+      ]
+    }
+  }
+}

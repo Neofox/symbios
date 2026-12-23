@@ -26,7 +26,7 @@ const roomLately = 12
 // program adds, since the mind does not know.
 func (m *Mind) Panel() contracts.MindPanel {
 	k := &m.Known
-	p := contracts.MindPanel{Tick: m.Tick, Character: contracts.PanelCharacterSealed, Lately: []contracts.PanelDeed{}, Thoughts: []contracts.PanelThought{},
+	p := contracts.MindPanel{Tick: m.Tick, Character: contracts.PanelCharacterSealed, Lately: []contracts.PanelDeed{}, Next: []contracts.PanelText{}, PastProjects: []contracts.PanelPastProject{}, Notes: []contracts.PanelMemory{}, Thoughts: []contracts.PanelThought{},
 		Supposes: []contracts.PanelGuess{}, Foods: []contracts.PanelText{}, Rules: []contracts.PanelRule{}, Makes: []contracts.PanelSkill{}, Remembers: []contracts.PanelMemory{},
 		Counts: contracts.PanelCounts{Kinds: int64(len(k.Kinds)), Places: int64(len(k.Places)), Moments: int64(len(k.Moments)), Deeds: m.Commands}}
 	if d := m.Doing; d != nil {

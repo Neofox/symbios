@@ -2002,13 +2002,25 @@ export interface MindPanel {
    * line is not taken for a fault.
    */
   character: PanelCharacter;
+  /** The name it gave itself. Absent until it has one. */
+  name?: PanelText;
+  /** How it feels, in a few words of its own. */
+  mood?: PanelText;
   /** What it is doing. Absent between two things. */
   doing?: PanelDeed;
   /** What it did before, the newest first. */
   lately: PanelDeed[];
   /** The question to a language model that it waits for. */
   asking?: PanelQuestion;
-  /** What came of small and deep thoughts, the newest first. */
+  /** What it means to do after that, in order. */
+  next: PanelText[];
+  /** What it has set itself to do. Absent when it has nothing in hand. */
+  project?: PanelProject;
+  /** What it had set itself before, the newest first. */
+  pastProjects: PanelPastProject[];
+  /** What it wants to keep in mind, in its own words, the newest first. */
+  notes: PanelMemory[];
+  /** Its train of thought in its own words, the newest first. */
   thoughts: PanelThought[];
   /** What it only supposes and has not tried, or not often enough. */
   supposes: PanelGuess[];
@@ -2059,6 +2071,35 @@ export interface PanelThought {
   layer: MindLayer;
   about: PanelText;
   text: PanelText;
+  /** What it said aloud with it. Absent when it kept the thought to itself. */
+  said?: PanelText;
+}
+
+export interface PanelProject {
+  title: PanelText;
+  why: PanelText;
+  since: Tick;
+  steps: PanelStep[];
+  /** How far its building is. Absent when it builds nothing. */
+  blocks?: PanelBlocks;
+}
+
+export interface PanelStep {
+  text: PanelText;
+  done: boolean;
+}
+
+export interface PanelBlocks {
+  placed: number;
+  all: number;
+}
+
+export interface PanelPastProject {
+  title: PanelText;
+  /** When it ended. */
+  tick: Tick;
+  /** False when it let go of it. */
+  finished: boolean;
 }
 
 export interface PanelGuess {
