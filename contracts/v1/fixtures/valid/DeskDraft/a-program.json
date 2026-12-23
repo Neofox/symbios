@@ -1,0 +1,9 @@
+{
+  "thought": "It does exactly what I say, and nothing I mean.",
+  "say": null,
+  "do": "write",
+  "command": null,
+  "path": "sheep.py",
+  "text": "for i in range(5):\n    print('baa', i)\n",
+  "making": "A list of the sheep, with a line about each."
+}

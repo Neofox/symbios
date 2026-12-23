@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["protocolVersion", "checkpointVersion", "key", "bundleId", "entitiesDigest", "clock", "schedule", "eventTime", "measureTransfers", "durationTicks", "sampleEveryTicks", "comparisonTicks", "checkpointTicks", "commands", "rain", "sites", "regions", "inputDigest", "runDigest", "checkpoints", "eventDigests", "cumulativeEventDigests", "eventDigest", "historyDigest", "historyCount", "files", "evidenceDigest", "complete", "judgment", "metrics"],
   "properties": {
-    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion", "pattern": "^9\\.8\\.0$" },
+    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion", "pattern": "^9\\.9\\.0$" },
     "checkpointVersion": { "type": "integer", "minimum": 22, "maximum": 22 },
     "key": { "$ref": "#/$defs/LabRunKey" },
     "bundleId": { "$ref": "lab-start.schema.json#/$defs/LabDigest" },

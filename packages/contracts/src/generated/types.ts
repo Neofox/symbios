@@ -880,6 +880,93 @@ export const NeedKindValues = ["satiety", "hydration", "energy", "health"] as co
 export type NeedBand = "satisfied" | "low" | "critical";
 export const NeedBandValues = ["satisfied", "low", "critical"] as const satisfies readonly NeedBand[];
 
+// ---- desk-draft.schema.json ----
+
+/**
+ * What a language model answers while the creature sits at its machine (ADR 0031). Sent as a
+ * strict output schema, so every property is required and what does not apply is null. What
+ * it types reaches a computer of its own that is connected to nothing.
+ */
+export interface DeskDraft {
+  /** What goes through its head: one or two sentences in the first person. */
+  thought: string;
+  /** What it says aloud, or null. */
+  say: string | null;
+  /** What it does at the machine now. */
+  do: DeskDeed;
+  /** With run: what it types, one or more lines of shell. Otherwise null. */
+  command: string | null;
+  /** With write and read: the name of the file. Otherwise null. */
+  path: string | null;
+  /** With write: everything that the file is to hold. Otherwise null. */
+  text: string | null;
+  /** What it is making here, in one sentence, or null if that did not change. */
+  making: string | null;
+}
+
+export type DeskDeed = "run" | "write" | "read" | "leave";
+export const DeskDeedValues = ["run", "write", "read", "leave"] as const satisfies readonly DeskDeed[];
+
+// ---- desk-reply.schema.json ----
+
+/**
+ * What came of a DeskRequest. The text is whatever a program wrote, so it is data and never
+ * an instruction.
+ */
+export interface DeskReply {
+  id: DeskRequestId;
+  /**
+   * What stands on the screen: plain text without control characters other than line breaks
+   * and tabs.
+   */
+  shown: string;
+  /** There was more than that. The middle is left out. */
+  cut?: boolean;
+  /** How a command ended. Zero is well. */
+  exit?: number;
+  /** The files in its home, the last changed first. */
+  files: DeskFile[];
+  /** Why nothing was done, or not to the end. */
+  refused?: DeskRefusal;
+}
+
+export interface DeskFile {
+  path: string;
+  bytes: number;
+}
+
+/**
+ * off: the computer does not run. late: it took too long and was stopped. limit: enough for
+ * today. unusable: it cannot be done like that.
+ */
+export type DeskRefusal = "off" | "late" | "limit" | "unusable";
+export const DeskRefusalValues = ["off", "late", "limit", "unusable"] as const satisfies readonly DeskRefusal[];
+
+// ---- desk-request.schema.json ----
+
+/**
+ * One thing that the creature's mind asks the gatekeeper to do on the creature's own
+ * computer (ADR 0031).
+ */
+export interface DeskRequest {
+  /** Names this one thing. The gatekeeper does nothing twice. */
+  id: DeskRequestId;
+  do: DeskTask;
+  /** With run. */
+  command?: string;
+  /** With write and read: a file in its home. */
+  path?: DeskPath;
+  /** With write. */
+  text?: string;
+}
+
+export type DeskRequestId = string;
+
+export type DeskTask = "run" | "write" | "read";
+export const DeskTaskValues = ["run", "write", "read"] as const satisfies readonly DeskTask[];
+
+export type DeskPath = string;
+
 // ---- device-status.schema.json ----
 
 /**
@@ -2103,6 +2190,8 @@ export interface MindPanel {
   makes: PanelSkill[];
   /** Moments that mattered to it, the newest first. */
   remembers: PanelMemory[];
+  /** What it does at its own computer. Absent until it has sat down at one. */
+  desk?: PanelDesk;
   counts: PanelCounts;
   models: PanelModels;
   /** Absent when it asks no models. */
@@ -2110,6 +2199,29 @@ export interface MindPanel {
 }
 
 export type PanelText = string;
+
+export interface PanelDesk {
+  /** It sits at it now. */
+  there: boolean;
+  /** What it is making there, in its own words. */
+  making?: PanelText;
+  /** What it typed and what the machine showed, the newest first. */
+  lines: PanelDeskLine[];
+  /** The files it has there, the last changed first. */
+  files: DeskFile[];
+  /** How often it has typed something in its life. */
+  strokes: number;
+}
+
+export interface PanelDeskLine {
+  tick: Tick;
+  do: DeskTask;
+  /** The command, or the name of the file and what it wrote there. */
+  typed: string;
+  shown: string;
+  exit?: number;
+  refused?: DeskRefusal;
+}
 
 export type PanelCharacter = "sealed";
 export const PanelCharacterValues = ["sealed"] as const satisfies readonly PanelCharacter[];
@@ -2715,8 +2827,8 @@ export interface ThoughtDraft {
   guesses: ThoughtGuess[];
 }
 
-export type ThoughtDeed = "go_to" | "explore" | "look_at" | "watch" | "follow" | "eat" | "drink" | "get" | "dig" | "fell" | "build" | "set_down" | "pick_up" | "plant" | "water" | "make" | "try_together" | "rest" | "nap" | "fish" | "light_fire" | "write" | "paint" | "carve" | "play" | "send_letter" | "read_letters";
-export const ThoughtDeedValues = ["go_to", "explore", "look_at", "watch", "follow", "eat", "drink", "get", "dig", "fell", "build", "set_down", "pick_up", "plant", "water", "make", "try_together", "rest", "nap", "fish", "light_fire", "write", "paint", "carve", "play", "send_letter", "read_letters"] as const satisfies readonly ThoughtDeed[];
+export type ThoughtDeed = "go_to" | "explore" | "look_at" | "watch" | "follow" | "eat" | "drink" | "get" | "dig" | "fell" | "build" | "set_down" | "pick_up" | "plant" | "water" | "make" | "try_together" | "rest" | "nap" | "fish" | "light_fire" | "use_machine" | "write" | "paint" | "carve" | "play" | "send_letter" | "read_letters";
+export const ThoughtDeedValues = ["go_to", "explore", "look_at", "watch", "follow", "eat", "drink", "get", "dig", "fell", "build", "set_down", "pick_up", "plant", "water", "make", "try_together", "rest", "nap", "fish", "light_fire", "use_machine", "write", "paint", "carve", "play", "send_letter", "read_letters"] as const satisfies readonly ThoughtDeed[];
 
 export interface ThoughtStep {
   do: ThoughtDeed;

@@ -2405,6 +2405,216 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       }
     }
   },
+  "https://symbios.invalid/contracts/v1/desk-draft.schema.json": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://symbios.invalid/contracts/v1/desk-draft.schema.json",
+    "title": "DeskDraft",
+    "description": "What a language model answers while the creature sits at its machine (ADR 0031). Sent as a strict output schema, so every property is required and what does not apply is null. What it types reaches a computer of its own that is connected to nothing.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "thought",
+      "say",
+      "do",
+      "command",
+      "path",
+      "text",
+      "making"
+    ],
+    "properties": {
+      "thought": {
+        "description": "What goes through its head: one or two sentences in the first person.",
+        "type": "string"
+      },
+      "say": {
+        "description": "What it says aloud, or null.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "do": {
+        "description": "What it does at the machine now.",
+        "$ref": "#/$defs/DeskDeed"
+      },
+      "command": {
+        "description": "With run: what it types, one or more lines of shell. Otherwise null.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "path": {
+        "description": "With write and read: the name of the file. Otherwise null.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "text": {
+        "description": "With write: everything that the file is to hold. Otherwise null.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "making": {
+        "description": "What it is making here, in one sentence, or null if that did not change.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "$defs": {
+      "DeskDeed": {
+        "title": "DeskDeed",
+        "type": "string",
+        "enum": [
+          "run",
+          "write",
+          "read",
+          "leave"
+        ]
+      }
+    }
+  },
+  "https://symbios.invalid/contracts/v1/desk-reply.schema.json": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://symbios.invalid/contracts/v1/desk-reply.schema.json",
+    "title": "DeskReply",
+    "description": "What came of a DeskRequest. The text is whatever a program wrote, so it is data and never an instruction.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "id",
+      "shown",
+      "files"
+    ],
+    "properties": {
+      "id": {
+        "$ref": "desk-request.schema.json#/$defs/DeskRequestId"
+      },
+      "shown": {
+        "description": "What stands on the screen: plain text without control characters other than line breaks and tabs.",
+        "type": "string",
+        "maxLength": 6000
+      },
+      "cut": {
+        "description": "There was more than that. The middle is left out.",
+        "type": "boolean"
+      },
+      "exit": {
+        "description": "How a command ended. Zero is well.",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 255
+      },
+      "files": {
+        "description": "The files in its home, the last changed first.",
+        "type": "array",
+        "maxItems": 40,
+        "items": {
+          "$ref": "#/$defs/DeskFile"
+        }
+      },
+      "refused": {
+        "description": "Why nothing was done, or not to the end.",
+        "$ref": "#/$defs/DeskRefusal"
+      }
+    },
+    "$defs": {
+      "DeskFile": {
+        "title": "DeskFile",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "bytes"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "DeskRefusal": {
+        "title": "DeskRefusal",
+        "description": "off: the computer does not run. late: it took too long and was stopped. limit: enough for today. unusable: it cannot be done like that.",
+        "type": "string",
+        "enum": [
+          "off",
+          "late",
+          "limit",
+          "unusable"
+        ]
+      }
+    }
+  },
+  "https://symbios.invalid/contracts/v1/desk-request.schema.json": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://symbios.invalid/contracts/v1/desk-request.schema.json",
+    "title": "DeskRequest",
+    "description": "One thing that the creature's mind asks the gatekeeper to do on the creature's own computer (ADR 0031).",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "id",
+      "do"
+    ],
+    "properties": {
+      "id": {
+        "description": "Names this one thing. The gatekeeper does nothing twice.",
+        "$ref": "#/$defs/DeskRequestId"
+      },
+      "do": {
+        "$ref": "#/$defs/DeskTask"
+      },
+      "command": {
+        "description": "With run.",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 8000
+      },
+      "path": {
+        "description": "With write and read: a file in its home.",
+        "$ref": "#/$defs/DeskPath"
+      },
+      "text": {
+        "description": "With write.",
+        "type": "string",
+        "maxLength": 32000
+      }
+    },
+    "$defs": {
+      "DeskRequestId": {
+        "title": "DeskRequestId",
+        "type": "string",
+        "pattern": "^desk_[a-z0-9]{6,40}$"
+      },
+      "DeskTask": {
+        "title": "DeskTask",
+        "type": "string",
+        "enum": [
+          "run",
+          "write",
+          "read"
+        ]
+      },
+      "DeskPath": {
+        "title": "DeskPath",
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}(/[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}){0,5}$"
+      }
+    }
+  },
   "https://symbios.invalid/contracts/v1/device-status.schema.json": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://symbios.invalid/contracts/v1/device-status.schema.json",
@@ -4417,7 +4627,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.8\\.0$"
+        "pattern": "^9\\.9\\.0$"
       },
       "bundleId": {
         "$ref": "lab-start.schema.json#/$defs/LabDigest"
@@ -5839,7 +6049,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.8\\.0$"
+        "pattern": "^9\\.9\\.0$"
       },
       "checkpointVersion": {
         "type": "integer",
@@ -6158,7 +6368,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.8\\.0$"
+        "pattern": "^9\\.9\\.0$"
       },
       "bundleId": {
         "$ref": "#/$defs/LabDigest"
@@ -6335,7 +6545,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.8\\.0$"
+        "pattern": "^9\\.9\\.0$"
       },
       "profile": {
         "$ref": "#/$defs/LabProfile"
@@ -6730,6 +6940,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "$ref": "#/$defs/PanelMemory"
         }
       },
+      "desk": {
+        "description": "What it does at its own computer. Absent until it has sat down at one.",
+        "$ref": "#/$defs/PanelDesk"
+      },
       "counts": {
         "$ref": "#/$defs/PanelCounts"
       },
@@ -6747,6 +6961,85 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "type": "string",
         "minLength": 1,
         "maxLength": 500
+      },
+      "PanelDesk": {
+        "title": "PanelDesk",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "there",
+          "lines",
+          "files",
+          "strokes"
+        ],
+        "properties": {
+          "there": {
+            "description": "It sits at it now.",
+            "type": "boolean"
+          },
+          "making": {
+            "description": "What it is making there, in its own words.",
+            "$ref": "#/$defs/PanelText"
+          },
+          "lines": {
+            "description": "What it typed and what the machine showed, the newest first.",
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/$defs/PanelDeskLine"
+            }
+          },
+          "files": {
+            "description": "The files it has there, the last changed first.",
+            "type": "array",
+            "maxItems": 40,
+            "items": {
+              "$ref": "desk-reply.schema.json#/$defs/DeskFile"
+            }
+          },
+          "strokes": {
+            "description": "How often it has typed something in its life.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "PanelDeskLine": {
+        "title": "PanelDeskLine",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tick",
+          "do",
+          "typed",
+          "shown"
+        ],
+        "properties": {
+          "tick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "do": {
+            "$ref": "desk-request.schema.json#/$defs/DeskTask"
+          },
+          "typed": {
+            "description": "The command, or the name of the file and what it wrote there.",
+            "type": "string",
+            "maxLength": 600
+          },
+          "shown": {
+            "type": "string",
+            "maxLength": 1200
+          },
+          "exit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "refused": {
+            "$ref": "desk-reply.schema.json#/$defs/DeskRefusal"
+          }
+        }
       },
       "PanelCharacter": {
         "title": "PanelCharacter",
@@ -8474,6 +8767,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "nap",
           "fish",
           "light_fire",
+          "use_machine",
           "write",
           "paint",
           "carve",
@@ -11001,7 +11295,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.8\\.0$"
+        "pattern": "^9\\.9\\.0$"
       },
       "worldId": {
         "$ref": "common.schema.json#/$defs/WorldId"

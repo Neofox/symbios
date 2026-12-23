@@ -46,8 +46,10 @@ type MindPanel struct {
 	Makes []PanelSkill `json:"makes"`
 	// Remembers: Moments that mattered to it, the newest first.
 	Remembers []PanelMemory `json:"remembers"`
-	Counts    PanelCounts   `json:"counts"`
-	Models    PanelModels   `json:"models"`
+	// Desk: What it does at its own computer. Absent until it has sat down at one.
+	Desk   *PanelDesk  `json:"desk,omitzero"`
+	Counts PanelCounts `json:"counts"`
+	Models PanelModels `json:"models"`
 	// Spending: Absent when it asks no models.
 	Spending *BudgetStatus `json:"spending,omitzero"`
 }
@@ -56,6 +58,35 @@ type MindPanel struct {
 func (MindPanel) SchemaName() string { return "MindPanel" }
 
 type PanelText string
+
+type PanelDesk struct {
+	// There: It sits at it now.
+	There bool `json:"there"`
+	// Making: What it is making there, in its own words.
+	Making *PanelText `json:"making,omitzero"`
+	// Lines: What it typed and what the machine showed, the newest first.
+	Lines []PanelDeskLine `json:"lines"`
+	// Files: The files it has there, the last changed first.
+	Files []DeskFile `json:"files"`
+	// Strokes: How often it has typed something in its life.
+	Strokes int64 `json:"strokes"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (PanelDesk) SchemaName() string { return "PanelDesk" }
+
+type PanelDeskLine struct {
+	Tick Tick     `json:"tick"`
+	Do   DeskTask `json:"do"`
+	// Typed: The command, or the name of the file and what it wrote there.
+	Typed   string       `json:"typed"`
+	Shown   string       `json:"shown"`
+	Exit    *int64       `json:"exit,omitzero"`
+	Refused *DeskRefusal `json:"refused,omitzero"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (PanelDeskLine) SchemaName() string { return "PanelDeskLine" }
 
 type PanelCharacter string
 

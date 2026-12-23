@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "9.8.0",
+  "protocolVersion": "9.9.0",
   "worldId": "wld_island",
   "name": "Genesis Island",
   "seed": 20261207,
@@ -3317,6 +3317,7 @@
       {"itemType": "furniture.sign", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 2, "buoyancy": 500, "edible": false},
       {"itemType": "furniture.stool", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 2, "buoyancy": 500, "edible": false},
       {"itemType": "furniture.table", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 2, "buoyancy": 500, "edible": false},
+      {"itemType": "furniture.terminal", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 2, "buoyancy": 0, "edible": false},
       {"itemType": "furniture.window", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 2, "buoyancy": 0, "edible": false},
       {"itemType": "item.bag", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 0, "buoyancy": 0, "edible": false, "slotBonus": 8, "stackLimit": 1},
       {"itemType": "material.bark", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 0, "buoyancy": 0, "edible": false},
@@ -3461,6 +3462,7 @@
       {"itemType": "furniture.door", "assetId": "furniture.door", "kind": "furniture", "affordances": ["inspect"]},
       {"itemType": "furniture.bed", "assetId": "furniture.bed", "kind": "furniture", "affordances": ["inspect", "sleep", "rest"]},
       {"itemType": "furniture.table", "assetId": "furniture.table", "kind": "furniture", "affordances": ["inspect"]},
+      {"itemType": "furniture.terminal", "assetId": "furniture.terminal", "kind": "furniture", "affordances": ["inspect", "rest"]},
       {"itemType": "furniture.lantern", "assetId": "furniture.lantern", "kind": "prop", "affordances": ["inspect"], "lightPermille": 300, "lightRadiusMm": 3000},
       {"itemType": "material.torch", "assetId": "material.torch", "kind": "prop", "affordances": ["inspect"], "lightPermille": 300, "lightRadiusMm": 3000},
       {"itemType": "material.candle", "assetId": "material.candle", "kind": "prop", "affordances": ["inspect"], "lightPermille": 150, "lightRadiusMm": 1500},
