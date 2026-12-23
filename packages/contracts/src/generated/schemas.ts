@@ -7440,6 +7440,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "$ref": "#/$defs/KnownPlace"
         }
       },
+      "letterBell": {
+        "description": "The letter box rings while a visitor's letter waits in it. It is heard all over the world.",
+        "type": "boolean"
+      },
       "recentEvents": {
         "type": "array",
         "maxItems": 32,

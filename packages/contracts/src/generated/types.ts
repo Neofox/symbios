@@ -2356,6 +2356,8 @@ export interface Observation {
   water: ObservedWater[];
   visibleEntities: ObservedEntity[];
   knownPlaces: KnownPlace[];
+  /** The letter box rings while a visitor's letter waits in it. It is heard all over the world. */
+  letterBell?: boolean;
   recentEvents: EventRef[];
   environment: Environment;
   availableActions: AvailableAction[];

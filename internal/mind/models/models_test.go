@@ -95,7 +95,7 @@ const cost = 500 + 40 + 125 + 1000
 
 // draft is a whole thought with some of its parts filled in.
 func draft(parts string) string {
-	all := map[string]any{"thought": "Yes.", "say": nil, "mood": nil, "keepGoing": true, "steps": []any{}, "project": []any{}, "remember": nil, "keepInMind": []any{}, "name": nil, "ponder": nil, "guesses": []any{}}
+	all := map[string]any{"thought": "Yes.", "say": nil, "mood": nil, "keepGoing": true, "steps": []any{}, "project": []any{}, "work": []any{}, "tune": []any{}, "letter": nil, "remember": nil, "keepInMind": []any{}, "name": nil, "ponder": nil, "guesses": []any{}}
 	if err := json.Unmarshal([]byte(parts), &all); err != nil {
 		panic(err)
 	}

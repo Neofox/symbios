@@ -442,7 +442,7 @@ func (m *Mind) makings(o contracts.Observation, add adder) {
 	for _, obj := range o.Workshop.Objects {
 		size, ok := sizes[string(obj)]
 		if !ok {
-			size = [2]int64{1, 1}
+			size = [3]int64{1, 1, 2}
 		}
 		for _, at := range first(m.spots(o, size[0], size[1]), 1) {
 			add(c.Playful/4+20*len(o.Self.Inventory.Items)-40, Idea{Verb: SetDown, Kind: string(obj), Why: "It sets the " + plain(string(obj)) + " down here."},

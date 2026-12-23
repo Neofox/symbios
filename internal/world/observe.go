@@ -73,6 +73,9 @@ func observe(s *State, id contracts.EntityID) (contracts.Observation, observeCos
 		RecentEvents:    []contracts.EventRef{},
 		Environment:     env,
 	}
+	if s.unread() > 0 && s.hasLetterBox() {
+		obs.LetterBell = new(true)
+	}
 	obs.Blocks.Nearby, cost.CellReads = s.nearbyBlocks(from)
 	obs.Blocks.Nearest, cost.Pages = s.nearestMaterials(from)
 	obs.Scenery, cost.Props = s.observedScenery(&self)

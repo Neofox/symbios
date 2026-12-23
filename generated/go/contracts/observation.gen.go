@@ -18,9 +18,12 @@ type Observation struct {
 	// Scenery props in sight, nearest first.
 	Scenery []ObservedScenery `json:"scenery"`
 	// Water bodies within sight, nearest first, then by id.
-	Water            []ObservedWater   `json:"water"`
-	VisibleEntities  []ObservedEntity  `json:"visibleEntities"`
-	KnownPlaces      []KnownPlace      `json:"knownPlaces"`
+	Water           []ObservedWater  `json:"water"`
+	VisibleEntities []ObservedEntity `json:"visibleEntities"`
+	KnownPlaces     []KnownPlace     `json:"knownPlaces"`
+	// LetterBell: The letter box rings while a visitor's letter waits in it. It is
+	// heard all over the world.
+	LetterBell       *bool             `json:"letterBell,omitzero"`
 	RecentEvents     []EventRef        `json:"recentEvents"`
 	Environment      Environment       `json:"environment"`
 	AvailableActions []AvailableAction `json:"availableActions"`

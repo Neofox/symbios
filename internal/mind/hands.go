@@ -60,6 +60,11 @@ type Step struct {
 	Came  Result         `json:"came,omitzero"`
 	Spot  string         `json:"spot,omitzero"`
 	Again int            `json:"again,omitzero"` // how often in a row it set out for the same place
+
+	// What it has to say with it.
+	Work  *contracts.Work `json:"work,omitzero"`
+	Tune  *contracts.Tune `json:"tune,omitzero"`
+	Words string          `json:"words,omitzero"`
 }
 
 // outcome is how a step stands.
@@ -107,7 +112,7 @@ func (m *Mind) carry(o contracts.Observation, seen []thing) bool {
 		how, why := stuck, Result("took_too_long")
 		most := stepActs + 4*int(s.Count)
 		if s.Do == DoBuild {
-			most = 20 * stepActs
+			most = 60 * stepActs
 		}
 		if s.Acts < most && s.Tries < stepTries && (s.Do == DoBuild || m.Tick-s.Began < m.ticks(stepMillis)) {
 			how, why = m.perform(o, seen, s)
@@ -220,6 +225,18 @@ func (s Step) words() string {
 		return "try " + and(s.Items) + " together"
 	case DoRest:
 		return "rest"
+	case DoWrite:
+		return "write" + s.subject() + " on a sign"
+	case DoPaint:
+		return "paint" + s.subject()
+	case DoCarve:
+		return "carve" + s.subject()
+	case DoPlay:
+		return "play" + s.subject() + " on the flute"
+	case DoSend:
+		return "send a letter to the visitors"
+	case DoRead:
+		return "read the letters"
 	}
 	return string(s.Do)
 }
@@ -357,6 +374,12 @@ func (m *Mind) perform(o contracts.Observation, seen []thing, s *Step) (outcome,
 		return m.make(o, seen, s, s.Kind, s.Had+s.Count, 0)
 	case DoTry:
 		return m.tryOut(o, seen, s)
+	case DoWrite, DoPaint, DoCarve:
+		return m.express(o, seen, s, last, came)
+	case DoPlay:
+		return m.plays(o, seen, s, last, came)
+	case DoSend, DoRead:
+		return m.mail(o, seen, s, last, came)
 	case DoRest:
 		if did(Rest) {
 			return done, ""
@@ -398,6 +421,9 @@ func (m *Mind) reach(o contracts.Observation, seen []thing, s *Step, last Verb, 
 	walked := last == GoTo || last == Return
 	t := find(seen, s)
 	switch {
+	case t != nil && !walked && came == Result(contracts.ActionReasonCodeTargetOutOfRange):
+		// It stands beside it, and still a little too far off.
+		return nil, m.act(s, Idea{Verb: GoTo, Thing: t.id, Kind: t.kind}, t.approach(0.8), o), ""
 	case t != nil && (t.cm <= near || t.id == m.Known.Beside || walked && came == Good):
 		s.Thing = t.id
 		return t, done, ""
@@ -1038,10 +1064,11 @@ func (m *Mind) toStation(o contracts.Observation, seen []thing, s *Step, kind st
 	return m.setDown(o, seen, s, item)
 }
 
-// sizes are how many blocks a thing covers, across and deep. It feels that when
-// it carries one. What is not here covers one.
-var sizes = map[string][2]int64{"furniture.bed": {2, 3}, "furniture.table": {3, 3}, "furniture.door": {2, 1}, "furniture.window": {2, 1}, "furniture.print": {2, 1}, "material.dyed_cloth": {2, 1},
-	"station.workbench": {3, 2}, "station.loom": {3, 1}, "station.kiln": {2, 2}, "station.mill": {2, 2}, "station.still": {2, 2}}
+// sizes are how many blocks a thing covers, across and deep, and how many it is
+// high. It feels that when it carries one. What is not here covers one.
+var sizes = map[string][3]int64{"furniture.bed": {2, 3, 2}, "furniture.table": {3, 3, 2}, "furniture.door": {2, 1, 6}, "furniture.window": {2, 1, 3}, "furniture.print": {2, 1, 3}, "material.dyed_cloth": {2, 1, 3},
+	"furniture.sign": {2, 1, 3}, "furniture.easel": {2, 1, 3}, "furniture.carving": {2, 2, 2}, "furniture.letter_box": {1, 1, 3}, "material.torch": {1, 1, 3},
+	"station.workbench": {3, 2, 3}, "station.loom": {3, 1, 3}, "station.kiln": {2, 2, 3}, "station.mill": {2, 2, 3}, "station.still": {2, 2, 3}}
 
 // spots are the places on the ground round it where something of that size could
 // stand, the ones with a gap to walk through first.
@@ -1092,7 +1119,7 @@ func (m *Mind) setDown(o contracts.Observation, seen []thing, s *Step, item stri
 	}
 	size, ok := sizes[item]
 	if !ok {
-		size = [2]int64{1, 1}
+		size = [3]int64{1, 1, 2}
 	}
 	for _, at := range m.spots(o, size[0], size[1]) {
 		if m.Known.Avoid[cellName(at)] > m.Tick {
@@ -1100,7 +1127,7 @@ func (m *Mind) setDown(o contracts.Observation, seen []thing, s *Step, item stri
 		}
 		return m.act(s, Idea{Verb: SetDown, Thing: cellName(at), Kind: item}, contracts.ActionParams{PlaceParams: &contracts.PlaceParams{ItemType: contracts.Slug(item), Cell: at}}, o), ""
 	}
-	return m.aside(o, s)
+	return m.aside(o, s, 5)
 }
 
 // walledIn is how many walks in a row found no way before it breaks out.
@@ -1163,11 +1190,11 @@ func (m *Mind) wayOut(o contracts.Observation) bool {
 }
 
 // aside walks a few metres on, to where there may be room.
-func (m *Mind) aside(o contracts.Observation, s *Step) (outcome, Result) {
+func (m *Mind) aside(o contracts.Observation, s *Step, metres float64) (outcome, Result) {
 	from := o.Self.Transform.Position
 	for i := range 8 {
 		sin, cos := math.Sincos(float64((s.Acts*3+i)%8) * math.Pi / 4)
-		at, within := contracts.Vec3{X: from.X + 5*cos, Y: from.Y, Z: from.Z + 5*sin}, 1.0
+		at, within := contracts.Vec3{X: from.X + metres*cos, Y: from.Y, Z: from.Z + metres*sin}, 1.0
 		if name := "aside " + square(at); m.Known.Avoid[name] <= m.Tick {
 			return m.act(s, Idea{Verb: Wander, Thing: name, Why: "It looks for a better spot, to " + s.words() + "."}, contracts.ActionParams{MoveToParams: &contracts.MoveToParams{Position: &at, ArriveWithinMeters: &within}}, o), ""
 		}
@@ -1211,7 +1238,7 @@ func (m *Mind) plant(o contracts.Observation, seen []thing, s *Step) (outcome, R
 		return cmp.Or(cmp.Compare(tilled(a), tilled(b)), cmp.Compare(distance(from, middle(o, a.B)), distance(from, middle(o, b.B))))
 	})
 	if len(beds) == 0 {
-		return m.aside(o, s)
+		return m.aside(o, s, 5)
 	}
 	at := contracts.BlockPos{X: beds[0].B.X, Y: beds[0].B.Y + 1, Z: beds[0].B.Z}
 	m.act(s, Idea{Verb: Plant, Thing: cellName(at), Kind: s.Kind}, contracts.ActionParams{PlantParams: &contracts.PlantParams{ItemType: contracts.Slug(s.Kind), Cell: at}}, o)

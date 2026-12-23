@@ -226,6 +226,7 @@ func (m *Mind) see(o contracts.Observation) {
 		m.finish(contracts.ActionStatusCancelled, new(contracts.ActionReasonCode(GotAway)))
 		m.Leaves, m.View, m.LookedAt = &left, &o, o.Tick
 	}
+	m.bell(o)
 	if m.Doing == nil {
 		m.compare(o)
 		m.wonder(o)
@@ -251,6 +252,8 @@ func (m *Mind) hear(e contracts.WorldEvent) {
 		if c := p.InventoryChangedEvent; m.Doing != nil && e.CorrelationID != nil && string(*e.CorrelationID) == string(m.Doing.Command.CommandID) {
 			m.Doing.Got = append(m.Doing.Got, Stack{string(c.ItemType), c.Delta})
 		}
+	case p.InspectedEvent != nil:
+		m.readMail(p.InspectedEvent.Letters)
 	case p.DozeChangedEvent != nil && !p.DozeChangedEvent.Dozing:
 		m.Known.Dozed += e.Tick - p.DozeChangedEvent.Since
 	}
@@ -292,6 +295,12 @@ func (m *Mind) finish(status contracts.ActionStatus, reason *contracts.ActionRea
 	case Build:
 		if came == Good {
 			m.Known.own(idea.Thing)
+		}
+	case Rise, Sink:
+		m.Known.piled(idea, came)
+	case Inscribe, Play, Post:
+		if came == Good {
+			m.expressed(d)
 		}
 	case Dig:
 		if came == Good {

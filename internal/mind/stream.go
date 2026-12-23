@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -44,6 +45,11 @@ type Inner struct {
 	Free  contracts.Tick `json:"free"`           // since when it has nothing to do
 	// Ponder is what a small thought found worth a long one.
 	Ponder string `json:"ponder,omitzero"`
+	// Works are what it made of its own mind, Mail the letters, and Bell says that
+	// one waits in the box.
+	Works []Opus `json:"works,omitzero"`
+	Mail  []Mail `json:"mail,omitzero"`
+	Bell  bool   `json:"bell,omitzero"`
 }
 
 // Memo is a note to itself.
@@ -81,7 +87,13 @@ func (m *Mind) heard(form string, args ...any) {
 		return
 	}
 	in.News = append(in.News, line)
-	in.News = in.News[max(0, len(in.News)-roomNews):]
+	if len(in.News) > roomNews {
+		// Where it went is the first thing it forgets, and what failed the last.
+		i := max(0, slices.IndexFunc(in.News, func(n string) bool {
+			return strings.HasPrefix(n, "You went ") || strings.HasPrefix(n, "You took a close look ")
+		}))
+		in.News = slices.Delete(slices.Clone(in.News), i, i+1)
+	}
 }
 
 // muses says whether it is time for a thought.
@@ -143,6 +155,8 @@ type Scene struct {
 	Supposes  []string `json:"youSuppose,omitzero"`
 	Nothing   []string `json:"triedTogetherForNothing,omitzero"`
 	Past      []string `json:"yourPastProjects,omitzero"`
+	Works     []string `json:"yourWorks,omitzero"`
+	Letters   []string `json:"letters,omitzero"`
 	Project   *Plans   `json:"yourProject"`
 	Thoughts  []string `json:"yourLastThoughts"`
 	Silent    int      `json:"thoughtsSinceYouSpoke"`
@@ -175,7 +189,7 @@ type Plans struct {
 func (s *Scene) Shorten() bool {
 	var longest *[]string
 	most := 0
-	for _, l := range []*[]string{&s.Thoughts, &s.Memos, &s.Past, &s.Day, &s.News, &s.NotFood, &s.Eaten, &s.From, &s.Makes, &s.Remembers, &s.Ground, &s.Supposes, &s.Nothing, &s.Sees} {
+	for _, l := range []*[]string{&s.Thoughts, &s.Works, &s.Letters, &s.Memos, &s.Past, &s.Day, &s.News, &s.NotFood, &s.Eaten, &s.From, &s.Makes, &s.Remembers, &s.Ground, &s.Supposes, &s.Nothing, &s.Sees} {
 		n := 0
 		for _, line := range *l {
 			n += len(line)
@@ -395,6 +409,10 @@ func (m *Mind) scene(o contracts.Observation, p *pending) (Scene, map[string]Ref
 		}
 		s.Thoughts = append(s.Thoughts, line)
 	}
+	for _, w := range in.Works[max(0, len(in.Works)-6):] {
+		s.Works = append(s.Works, m.moment(w.Tick)+" you "+w.Text)
+	}
+	s.Letters = m.letters()
 	s.Time = m.moment(m.Tick) + ", " + weather(o)
 	if o.Self.Inventory != nil {
 		for _, i := range o.Self.Inventory.Items {
@@ -531,6 +549,16 @@ func (m *Mind) hints(t thing) string {
 		if slices.Contains(t.entity.Affordances, contracts.ActionKindSleep) {
 			out += ", one can sleep in it"
 		}
+		switch e := t.entity; {
+		case e.UnreadLetters != nil && *e.UnreadLetters > 0:
+			out += fmt.Sprintf(", %d letters for you in it", *e.UnreadLetters)
+		case e.UnreadLetters != nil:
+			out += ", empty"
+		case e.WorkTitle != nil:
+			out += ", on it: " + strconv.Quote(string(*e.WorkTitle))
+		case len(e.Bears) > 0:
+			out += ", still empty"
+		}
 	}
 	if t.water != nil && t.water.Frozen != nil {
 		out += ", frozen"
@@ -612,6 +640,18 @@ type Inwards struct {
 	Remember string   `json:"remember,omitzero"`
 	Memos    []string `json:"memos,omitzero"` // at the end of a day: all it keeps in mind
 	Ponder   string   `json:"ponder,omitzero"`
+	// What it has to say with its steps to write, paint, carve, play or send.
+	Work   *Piece  `json:"work,omitzero"`
+	Tune   *Melody `json:"tune,omitzero"`
+	Letter string  `json:"letter,omitzero"`
+}
+
+// Piece is a work as a thought sees it.
+type Piece struct {
+	Title   string     `json:"title,omitzero"`
+	Words   string     `json:"words,omitzero"`
+	Picture []string   `json:"picture,omitzero"`
+	Shape   [][]string `json:"shape,omitzero"`
 }
 
 // thought takes over what came to its mind.
@@ -651,6 +691,9 @@ func (m *Mind) thought(q Asking, a Answer) {
 	steps := []Step{}
 	for _, wish := range first(w.Steps, roomSteps) {
 		s, why := m.means(wish, q)
+		if why == "" {
+			why = m.bring(&s, w)
+		}
 		if why != "" {
 			m.heard("You wanted to %s %s, but %s.", strings.ReplaceAll(string(wish.Do), "_", " "), wish.What, why)
 			continue
@@ -675,7 +718,7 @@ func (m *Mind) thought(q Asking, a Answer) {
 
 // same says whether two steps want the same thing.
 func (s Step) same(t Step) bool {
-	return s.Do == t.Do && s.Kind == t.Kind && s.Thing == t.Thing && s.Way == t.Way && slices.Equal(s.Items, t.Items)
+	return s.Do == t.Do && s.Kind == t.Kind && s.Thing == t.Thing && s.Way == t.Way && slices.Equal(s.Items, t.Items) && s.says(t)
 }
 
 // breakOff leaves off what its body is at, to follow a new wish at once.
@@ -794,8 +837,8 @@ func (m *Mind) draws(c Change, q Asking) (*Building, string) {
 		if r := []rune(mark); len(r) != 1 || mark == empty || mark == " " {
 			return nil, fmt.Sprintf("the mark %q is not one letter", short(mark, 10))
 		}
-		if !strings.HasPrefix(item, "block.") || !q.knows(item) {
-			return nil, fmt.Sprintf("%s is no block you know", short(item, 40))
+		if group, _, _ := strings.Cut(item, "."); !q.knows(item) || group != "block" && group != "furniture" && group != "station" && item != "material.torch" && item != "material.candle" {
+			return nil, fmt.Sprintf("%s is no block or furniture you know", short(item, 40))
 		}
 		b.Blocks[mark] = item
 	}
@@ -819,6 +862,9 @@ func (m *Mind) draws(c Change, q Asking) (*Building, string) {
 	}
 	if len(b.drawn()) == 0 {
 		return nil, "there is no block in it"
+	}
+	if why := b.misdrawn(); why != "" {
+		return nil, why
 	}
 	return b, ""
 }
@@ -893,6 +939,8 @@ func (m *Mind) means(w Wish, q Asking) (Step, string) {
 		if s.Thing != "" {
 			s.Items = w.Items
 		}
+	case DoWrite, DoPaint, DoCarve, DoPlay, DoSend, DoRead:
+		s.Count = 1
 	case DoLook, DoWatch, DoFollow, DoEat, DoDrink, DoFell, DoSetDown, DoPickUp, DoPlant, DoWater, DoMake:
 		if s.Kind == "" {
 			return s, unknown

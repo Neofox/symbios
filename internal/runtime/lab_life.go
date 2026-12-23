@@ -21,6 +21,12 @@ type LabWant struct {
 	Act  *contracts.ActionCommand
 }
 
+// LabVisitor is a mind that comes with a visitor who writes to it. Letters are
+// the ones that arrive in this tick.
+type LabVisitor interface {
+	Letters(contracts.Tick) []contracts.NewLetter
+}
+
 // labNewsTicks is how often a silent world tells its mind the time, as the
 // door does about once a second.
 const labNewsTicks = 10
@@ -82,6 +88,13 @@ func RunLabLife(data WorldData, ticks contracts.Tick, now func() time.Time, crea
 		out, err := kernel.Step(s)
 		if err != nil {
 			return fmt.Errorf("runtime: %w", err)
+		}
+		if v, ok := mind.(LabVisitor); ok {
+			for _, letter := range v.Letters(s.Tick) {
+				if _, err := s.DeliverLetter(letter, &out); err != nil {
+					return fmt.Errorf("runtime: %w", err)
+				}
+			}
 		}
 		if err := l.stamp(out.Events); err != nil {
 			return err

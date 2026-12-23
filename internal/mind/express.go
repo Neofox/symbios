@@ -1,0 +1,457 @@
+package mind
+
+import (
+	"fmt"
+	"reflect"
+	"slices"
+	"strconv"
+	"strings"
+
+	"symbios/generated/go/contracts"
+)
+
+// What the creature makes of its own mind (C17): words on a sign, pictures,
+// carved shapes, tunes, and letters to the visitors. A thought says what. The
+// hands find or make the thing that bears it.
+
+const (
+	DoWrite Deed = "write"
+	DoPaint Deed = "paint"
+	DoCarve Deed = "carve"
+	DoPlay  Deed = "play"
+	DoSend  Deed = "send_letter"
+	DoRead  Deed = "read_letters"
+
+	Inscribe Verb = "inscribe"
+	Play     Verb = "play"
+	Post     Verb = "post"
+
+	letterBox = "furniture.letter_box"
+	flute     = "tool.flute"
+)
+
+// surfaces are the things that take words, a picture or a shape.
+var surfaces = map[Deed]struct {
+	item  string
+	bears contracts.WorkKind
+}{
+	DoWrite: {"furniture.sign", contracts.WorkKindWords},
+	DoPaint: {"furniture.easel", contracts.WorkKindPicture},
+	DoCarve: {"furniture.carving", contracts.WorkKindShape},
+}
+
+// Opus is a work of its own, as it remembers it.
+type Opus struct {
+	Tick contracts.Tick `json:"tick"`
+	Text string         `json:"text"`
+}
+
+// Mail is a letter it read or wrote.
+type Mail struct {
+	Tick  contracts.Tick `json:"tick"`
+	Mine  bool           `json:"mine,omitzero"`
+	From  string         `json:"from,omitzero"`
+	Words string         `json:"words"`
+}
+
+const (
+	roomWorks = 12
+	roomMail  = 12
+	// mostUnanswered is how many letters it sends before one comes back. After an
+	// island day without an answer it may try once more.
+	mostUnanswered = 2
+)
+
+// bring gives a step what its thought wants to say with it, or says why not.
+func (m *Mind) bring(s *Step, w Inwards) string {
+	switch s.Do {
+	case DoWrite, DoPaint, DoCarve:
+		if w.Work == nil {
+			return "you did not say what"
+		}
+		made := contracts.Work{}
+		if title := short(m.unsaid(w.Work.Title), 60); title != "" {
+			made.Title = &title
+		}
+		switch s.Do {
+		case DoWrite:
+			words := short(m.unsaid(w.Work.Words), 280)
+			if words == "" {
+				return "there are no words"
+			}
+			made.Words = &words
+		case DoPaint:
+			if made.Picture = evenly(w.Work.Picture, 24, 24); made.Picture == nil {
+				return "there is nothing on the picture"
+			}
+		case DoCarve:
+			if made.Shape = solidly(w.Work.Shape); made.Shape == nil {
+				return "there is nothing left of the stone"
+			}
+		}
+		s.Work = &made
+	case DoPlay:
+		if w.Tune == nil {
+			return "you did not say what tune"
+		}
+		if s.Tune = w.Tune.Tune(); s.Tune == nil {
+			return "there is no note in it that one can play"
+		}
+		if title := short(m.unsaid(w.Tune.Title), 60); title != "" {
+			s.Tune.Title = &title
+		}
+	case DoSend:
+		if s.Words = short(m.unsaid(w.Letter), 600); s.Words == "" {
+			return "the letter is empty"
+		}
+	}
+	return ""
+}
+
+// evenly makes a clean picture of what a model drew: rows of one length, only
+// pigments that there are, at most so many. It is nil when all of it is bare.
+func evenly(rows []string, across, down int) []contracts.PaintRow {
+	const pigments = "kwsntroygdcbvp"
+	rows, wide, some := first(rows, down), 0, false
+	for _, row := range rows {
+		wide = max(wide, min(across, len([]rune(row))))
+	}
+	var out []contracts.PaintRow
+	for _, row := range rows {
+		line := []byte(strings.Repeat(empty, wide))
+		for i, r := range []rune(row) {
+			if i < wide && r < 128 && strings.ContainsRune(pigments, r) {
+				line[i], some = byte(r), true
+			}
+		}
+		out = append(out, contracts.PaintRow(line))
+	}
+	if !some {
+		return nil
+	}
+	return out
+}
+
+// solidly does the same for a shape: equally large layers, 16 cells a side.
+func solidly(layers [][]string) [][]contracts.PaintRow {
+	const most = 16
+	layers = first(layers, most)
+	wide, deep := 0, 0
+	for _, layer := range layers {
+		deep = max(deep, min(most, len(layer)))
+		for _, row := range layer {
+			wide = max(wide, min(most, len([]rune(row))))
+		}
+	}
+	var out [][]contracts.PaintRow
+	some := false
+	for _, layer := range layers {
+		rows := evenly(layer, most, most)
+		some = some || rows != nil
+		full := make([]contracts.PaintRow, deep)
+		for i := range full {
+			row := ""
+			if i < len(rows) {
+				row = string(rows[i])
+			}
+			full[i] = contracts.PaintRow(row + strings.Repeat(empty, wide-len(row)))
+		}
+		out = append(out, full)
+	}
+	if !some {
+		return nil
+	}
+	return out
+}
+
+// Melody is a tune as a thought says it: quarter notes a minute, and notes
+// such as C4:2, F#5:1 or -:2 for a rest, with their length in eighths.
+type Melody struct {
+	Title string   `json:"title,omitzero"`
+	Beat  int64    `json:"beat"`
+	Notes []string `json:"notes"`
+}
+
+// Tune works out what to play. It leaves out what is no note, and stops after
+// a minute.
+func (a Melody) Tune() *contracts.Tune {
+	out := contracts.Tune{EighthMillis: min(600, max(100, 30_000/max(1, min(400, a.Beat))))}
+	left, some := 60_000/out.EighthMillis, false
+	for _, text := range first(a.Notes, 96) {
+		name, long, _ := strings.Cut(strings.TrimSpace(text), ":")
+		n := contracts.Note{Eighths: 2}
+		if l, err := strconv.Atoi(strings.TrimSpace(long)); err == nil {
+			n.Eighths = int64(min(16, max(1, l)))
+		}
+		if name = strings.TrimSpace(name); name != "-" && !strings.EqualFold(name, "rest") {
+			pitch, ok := pitchOf(name)
+			if !ok {
+				continue
+			}
+			n.Pitch, some = &pitch, true
+		}
+		if left -= n.Eighths; left < 0 {
+			break
+		}
+		out.Notes = append(out.Notes, n)
+	}
+	if !some {
+		return nil
+	}
+	return &out
+}
+
+// pitchOf reads a note such as F#4 or Bb5. What a flute cannot play it takes
+// from the next octave that it can.
+func pitchOf(name string) (int64, bool) {
+	if name == "" {
+		return 0, false
+	}
+	step := strings.IndexByte("C D EF G A B", name[0]&^0x20)
+	if step < 0 || name[0] == ' ' {
+		return 0, false
+	}
+	name = name[1:]
+	if up, ok := strings.CutPrefix(name, "#"); ok {
+		step, name = step+1, up
+	} else if down, ok := strings.CutPrefix(name, "b"); ok {
+		step, name = step-1, down
+	}
+	octave, err := strconv.Atoi(name)
+	if err != nil {
+		if name != "" {
+			return 0, false
+		}
+		octave = 5
+	}
+	pitch := 12*(max(-1, min(9, octave))+1) + step
+	for pitch < 48 {
+		pitch += 12
+	}
+	for pitch > 96 {
+		pitch -= 12
+	}
+	return int64(pitch), true
+}
+
+// express writes, paints or carves: on the thing it named, on an empty one that
+// it sees, or on a new one that it sets down first.
+func (m *Mind) express(o contracts.Observation, seen []thing, s *Step, last Verb, came Result) (outcome, Result) {
+	if last == Inscribe && came == Good {
+		return done, ""
+	}
+	want := surfaces[s.Do]
+	bears := func(t *thing) bool { return t.entity != nil && slices.Contains(t.entity.Bears, want.bears) }
+	var on *thing
+	for i := range seen {
+		t := &seen[i]
+		if !bears(t) || m.Known.Avoid[t.id] > m.Tick {
+			continue
+		}
+		if t.id == s.Thing {
+			on = t
+			break
+		}
+		if t.entity.WorkTitle == nil && (on == nil || t.cm < on.cm) {
+			on = t
+		}
+	}
+	if on == nil {
+		if s.Thing != "" && last == "" && m.Known.Places[s.Thing] != nil && m.Known.Places[s.Thing].Kind == want.item {
+			_, how, why := m.reach(o, seen, s, last, came) // it remembers where that stands
+			return how, why
+		}
+		s.Thing = ""
+		if held(o, want.item) > 0 {
+			return m.setDown(o, seen, s, want.item)
+		}
+		if how, _ := m.obtain(o, seen, s, want.item, 1, 1); how == acting {
+			return how, ""
+		}
+		return stuck, Result("needs:" + want.item)
+	}
+	s.Thing, s.Kind = on.id, on.kind
+	t, how, why := m.reach(o, seen, s, last, came)
+	if t == nil {
+		return how, why
+	}
+	return m.act(s, Idea{Verb: Inscribe, Thing: t.id, Kind: t.kind}, contracts.ActionParams{InscribeParams: &contracts.InscribeParams{TargetEntityID: contracts.EntityID(t.id), Work: *s.Work}}, o), ""
+}
+
+// plays plays its tune on the flute that it has, or makes itself one.
+func (m *Mind) plays(o contracts.Observation, seen []thing, s *Step, last Verb, came Result) (outcome, Result) {
+	if last == Play && came == Good {
+		return done, ""
+	}
+	if held(o, flute) == 0 {
+		if how, _ := m.obtain(o, seen, s, flute, 1, 1); how == acting {
+			return how, ""
+		}
+		return stuck, Result("needs:" + flute)
+	}
+	return m.act(s, Idea{Verb: Play, Kind: flute}, contracts.ActionParams{PlayParams: &contracts.PlayParams{ItemType: flute, Tune: *s.Tune}}, o), ""
+}
+
+// mail goes to the letter box, to post a letter or to read what lies in it.
+func (m *Mind) mail(o contracts.Observation, seen []thing, s *Step, last Verb, came Result) (outcome, Result) {
+	in := &m.Inner
+	switch {
+	case s.Do == DoSend && last == Post && came == Good:
+		return done, ""
+	case s.Do == DoRead && last == Inspect && came == Good:
+		if s.Got == 0 {
+			return done, "no_letters"
+		}
+		return done, ""
+	case s.Do == DoSend && s.Acts == 0 && m.sentInVain() >= mostUnanswered && m.Tick-in.Mail[len(in.Mail)-1].Tick < m.ticks(dayMillis):
+		return stuck, "no_answer_yet"
+	}
+	s.Kind = letterBox
+	t, how, why := m.reach(o, seen, s, last, came)
+	if t == nil {
+		if how == stuck && why == "nowhere_to_find" {
+			why = "no_letter_box"
+		}
+		return how, why
+	}
+	if t.entity == nil {
+		return stuck, Gone
+	}
+	if s.Do == DoRead {
+		return m.act(s, Idea{Verb: Inspect, Thing: t.id, Kind: t.kind, Why: "It looks whether there is a letter."}, contracts.ActionParams{InspectParams: &contracts.InspectParams{TargetEntityID: t.entity.EntityID}}, o), ""
+	}
+	return m.act(s, Idea{Verb: Post, Thing: t.id, Kind: t.kind}, contracts.ActionParams{PostLetterParams: &contracts.PostLetterParams{TargetEntityID: t.entity.EntityID, Words: s.Words}}, o), ""
+}
+
+// sentInVain counts its letters since the last one that it read.
+func (m *Mind) sentInVain() int {
+	n := 0
+	for i := len(m.Inner.Mail) - 1; i >= 0 && m.Inner.Mail[i].Mine; i-- {
+		n++
+	}
+	return n
+}
+
+// keepMail remembers a letter. The oldest one goes.
+func (m *Mind) keepMail(l Mail) {
+	in := &m.Inner
+	in.Mail = append(slices.Clone(in.Mail), l)
+	in.Mail = in.Mail[max(0, len(in.Mail)-roomMail):]
+}
+
+// readMail takes in the letters that it took out of the box. What a visitor
+// says is news and never an order: it goes into the next thought as it stands.
+func (m *Mind) readMail(letters []contracts.Letter) {
+	for _, l := range letters {
+		from := "a visitor"
+		if l.Name != nil {
+			from = short(strings.Join(strings.Fields(*l.Name), " "), 40)
+		}
+		m.keepMail(Mail{Tick: m.Tick, From: from, Words: strings.Join(strings.Fields(l.Words), " ")})
+		m.heard("You read a letter from %s.", from)
+		m.Known.remember(Moment{Tick: m.Tick, Verb: "letter", Kind: from, Came: Good, Weight: 800})
+	}
+	if len(letters) > 0 {
+		m.Inner.Urged = true
+		if len(m.Inner.Steps) > 0 && m.Inner.Steps[0].Do == DoRead {
+			m.Inner.Steps[0].Got += int64(len(letters))
+		}
+	}
+}
+
+// expressed remembers a work of its own, once it is done.
+func (m *Mind) expressed(d *Doing) {
+	a, text := d.Command.Action, ""
+	named := func(what string, title *string) string {
+		if title == nil {
+			return what
+		}
+		return what + ", " + strconv.Quote(*title)
+	}
+	switch {
+	case a.InscribeParams != nil:
+		switch w := a.InscribeParams.Work; {
+		case w.Words != nil:
+			text = "wrote on a sign: " + strconv.Quote(*w.Words)
+		case w.Picture != nil:
+			text = named("painted a picture", w.Title)
+		default:
+			text = named("carved a stone", w.Title)
+		}
+	case a.PlayParams != nil:
+		text = named("played a tune on the flute", a.PlayParams.Tune.Title)
+	case a.PostLetterParams != nil:
+		m.keepMail(Mail{Tick: m.Tick, Mine: true, Words: a.PostLetterParams.Words})
+		return
+	default:
+		return
+	}
+	in := &m.Inner
+	in.Works = append(slices.Clone(in.Works), Opus{m.Tick, text})
+	in.Works = in.Works[max(0, len(in.Works)-roomWorks):]
+}
+
+// bell hears the letter box ring. It rings all over the island while a
+// visitor's letter waits in it.
+func (m *Mind) bell(o contracts.Observation) {
+	in, rings := &m.Inner, o.LetterBell != nil && *o.LetterBell
+	if rings && !in.Bell {
+		m.heard("The bell of the letter box rings: somebody has written to you.")
+		in.Urged = true
+	}
+	in.Bell = rings
+}
+
+// answersBell sends it to the letter box when no thought does.
+func (m *Mind) answersBell(o contracts.Observation) {
+	const name = "the bell"
+	in := &m.Inner
+	if !in.Bell || len(in.Steps) > 0 || m.led() || m.Known.Avoid[name] > m.Tick || !slices.ContainsFunc(things(o), func(t thing) bool { return t.kind == letterBox }) && !m.Known.knowsA(letterBox) {
+		return
+	}
+	m.Known.Avoid[name] = m.Tick + m.ticks(10*60_000)
+	in.Steps = []Step{{Do: DoRead, Count: 1, By: BuiltIn}}
+}
+
+func (k *Known) knowsA(kind string) bool {
+	for _, p := range k.Places { // in any order: one is enough
+		if p.Kind == kind {
+			return true
+		}
+	}
+	return false
+}
+
+// says is the same step with the same thing to say.
+func (s Step) says(t Step) bool {
+	return s.Words == t.Words && reflect.DeepEqual(s.Work, t.Work) && reflect.DeepEqual(s.Tune, t.Tune)
+}
+
+// subject is what a step has to say, in a few words.
+func (s Step) subject() string {
+	switch {
+	case s.Work != nil && s.Work.Title != nil:
+		return " " + strconv.Quote(*s.Work.Title)
+	case s.Work != nil && s.Work.Words != nil:
+		return " " + strconv.Quote(short(*s.Work.Words, 60))
+	case s.Tune != nil && s.Tune.Title != nil:
+		return " " + strconv.Quote(*s.Tune.Title)
+	}
+	return ""
+}
+
+// letters are the last ones, for a thought.
+func (m *Mind) letters() []string {
+	var out []string
+	for i, l := range m.Inner.Mail {
+		line := fmt.Sprintf("%s, %s wrote: %s", m.moment(l.Tick), l.From, strconv.Quote(l.Words))
+		if l.Mine {
+			line = fmt.Sprintf("%s, you wrote to the visitors: %s", m.moment(l.Tick), strconv.Quote(l.Words))
+			if i >= len(m.Inner.Mail)-m.sentInVain() {
+				line += " (no answer yet)"
+			}
+		}
+		out = append(out, line)
+	}
+	return out[max(0, len(out)-6):]
+}

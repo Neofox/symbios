@@ -39,6 +39,8 @@ const (
 	Dig     Verb = "dig"
 	Fell    Verb = "fell"
 	Build   Verb = "build"
+	Rise    Verb = "rise" // onto a block that it puts under its feet
+	Sink    Verb = "sink" // with the block that it takes from under them
 	Plant   Verb = "plant"
 	Water   Verb = "water"
 	PickUp  Verb = "pick_up"
@@ -143,6 +145,9 @@ func (m *Mind) decide(o contracts.Observation) {
 	if at := o.Self.Transform.Position; m.Known.Walled == 0 || distance(at, m.Known.WalledAt) > 300 {
 		m.Known.Walled, m.Known.WalledAt = 0, at
 	}
+	if m.comesDown(o) {
+		return
+	}
 	if night(o) {
 		m.Inner.Slept = true
 		p := &contracts.SleepParams{MaxDurationMillis: new(int64(20 * 60_000))}
@@ -175,6 +180,7 @@ func (m *Mind) decide(o contracts.Observation) {
 	}
 	// What its thoughts want goes first. The rules below are for when it wants
 	// nothing, or when no thought comes.
+	m.answersBell(o)
 	if m.wayOut(o) || m.carry(o, seen) {
 		return
 	}

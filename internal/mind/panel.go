@@ -217,6 +217,22 @@ func (i Idea) now() string {
 		return "fells " + what
 	case Build:
 		return "lays " + plain(i.Kind)
+	case Rise:
+		return "piles up blocks under its feet"
+	case Inscribe:
+		switch i.Kind {
+		case "furniture.easel":
+			return "paints a picture"
+		case "furniture.carving":
+			return "carves a stone"
+		}
+		return "writes on " + what
+	case Play:
+		return "plays the flute"
+	case Post:
+		return "puts a letter into " + what
+	case Sink:
+		return "comes down from its pile"
 	case Plant:
 		return "plants " + what
 	case Water:
@@ -262,6 +278,22 @@ func (e Moment) words() string {
 		did = "It felled " + what
 	case Build:
 		did = "It laid " + plain(e.Kind)
+	case Rise, Sink:
+		did = "It climbed on a pile of blocks"
+	case Inscribe:
+		did = "It wrote on " + what
+		switch e.Kind {
+		case "furniture.easel":
+			did = "It painted a picture"
+		case "furniture.carving":
+			did = "It carved a stone"
+		}
+	case Play:
+		did = "It played the flute"
+	case Post:
+		did = "It sent a letter to the visitors"
+	case "letter":
+		return "It read a letter from " + e.Kind + "."
 	case Plant:
 		did = "It planted " + what
 	case Water:
@@ -310,9 +342,20 @@ func (r Result) words() string {
 	if item, ok := strings.CutPrefix(string(r), "lacks:"); ok {
 		return "there was not enough " + plain(item) + ", and it knows nowhere to get more"
 	}
+	if item, ok := strings.CutPrefix(string(r), "needs:"); ok {
+		return "it has no " + plain(item) + ", and does not know yet how to make one"
+	}
 	switch r {
 	case Good:
 		return "went well"
+	case "no_letters":
+		return "there was no letter in it"
+	case "no_letter_box":
+		return "it knows of no letter box"
+	case "no_answer_yet":
+		return "the last letters have no answer yet"
+	case Result(contracts.ActionReasonCodeNotASurface):
+		return "that does not fit on it"
 	case Gone:
 		return "it was not there any more"
 	case Bare:

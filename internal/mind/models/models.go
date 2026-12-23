@@ -304,6 +304,15 @@ func thought(q mind.Question, res WriteResult) mind.Answer {
 		}
 		in.Project = c
 	}
+	for _, w := range draft.Work {
+		in.Work = &mind.Piece{Title: some(w.Title), Words: some(w.Words), Picture: w.Picture, Shape: w.Shape}
+	}
+	for _, t := range draft.Tune {
+		in.Tune = &mind.Melody{Title: some(t.Title), Beat: t.Beat, Notes: t.Notes}
+	}
+	if draft.Letter != nil {
+		in.Letter = tidied(*draft.Letter, 600)
+	}
 	for _, g := range draft.Guesses {
 		guess := mind.Guess{Says: mind.Saying(g.Says), Items: g.Items}
 		if g.Kind != nil {
@@ -318,7 +327,9 @@ func thought(q mind.Question, res WriteResult) mind.Answer {
 const mostThought = 480
 
 // tidy keeps a thought short and printable, whatever a model put in it.
-func tidy(s string) string {
+func tidy(s string) string { return tidied(s, mostThought) }
+
+func tidied(s string, most int) string {
 	s = strings.Map(func(r rune) rune {
 		if r == utf8.RuneError || unicode.IsControl(r) {
 			return ' '
@@ -326,7 +337,7 @@ func tidy(s string) string {
 		return r
 	}, s)
 	all := []rune(strings.Join(strings.Fields(s), " "))
-	return string(all[:min(len(all), mostThought)])
+	return string(all[:min(len(all), most)])
 }
 
 func contains(all []string, one string) bool {

@@ -352,6 +352,9 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		{"animals row", 20, []byte("SYMB\x14"), "row format 20"},
 		{"animals state", cp.Format, alter("version", "20"), "version 20"},
 		{"animals prefix", cp.Format, []byte("SYMB\x14"), "version 20"},
+		{"dozing row", 21, []byte("SYMB\x15"), "row format 21"},
+		{"dozing state", cp.Format, alter("version", "21"), "version 21"},
+		{"dozing prefix", cp.Format, []byte("SYMB\x15"), "version 21"},
 		{"prior rain law", cp.Format, alterSchedule("rain", "version", "3", "2"), "rain"},
 		{"legacy JSON", cp.Format, []byte(`{"version":14}`), "magic"},
 		{"resource law", cp.Format, alterSchedule("resources", "version", "1", "2"), "resources"},
@@ -400,7 +403,7 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("restore: %v, want %s", err, tc.want)
 			}
-			if (tc.format != cp.Format || strings.Contains(tc.want, "version")) && !strings.Contains(err.Error(), "21") {
+			if (tc.format != cp.Format || strings.Contains(tc.want, "version")) && !strings.Contains(err.Error(), "22") {
 				t.Fatalf("restore: %v, want current format 22", err)
 			}
 			kept, ok, err := store.LatestCheckpoint(t.Context(), worldID)

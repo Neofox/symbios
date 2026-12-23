@@ -48,6 +48,12 @@ type life struct {
 	carries []contracts.ItemStack
 	// blocks are the cells that were built or dug, as the world has them now.
 	blocks map[contracts.BlockPos]string
+	// created are the things that came to stand in the world, and events what
+	// else happened that a test asks for.
+	created []contracts.EntityCreatedEvent
+	events  []contracts.WorldEvent
+	// visits are the letters that a visitor writes, by when they arrive.
+	visits map[contracts.Tick][]contracts.NewLetter
 }
 
 var errOver = errors.New("over")
@@ -115,6 +121,12 @@ func (l *life) run(t testing.TB, ticks contracts.Tick) {
 				return err
 			}
 			sum.Write(raw)
+			if c := e.Payload.EntityCreatedEvent; c != nil {
+				l.created = append(l.created, *c)
+			}
+			if p := e.Payload; p.WorkChangedEvent != nil || p.LetterPostedEvent != nil || p.LettersReadEvent != nil {
+				l.events = append(l.events, e)
+			}
 			if b := e.Payload.BlocksChangedEvent; b != nil {
 				for _, c := range b.Changes {
 					l.blocks[c.B] = "block." + string(c.To)
@@ -336,15 +348,18 @@ func TestCharacterShows(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			right, low, high := 0, 0.0, 0.0
-			for seed := range uint64(starts) {
+			right, lives, low, high := 0, 0, 0.0, 0.0
+			for seed := uint64(0); lives < starts && seed < 2*starts; seed++ {
 				a := tc.measure(live(t, mind.Birth{Seed: 100 + seed, Character: tc.low}, 36000, false))
 				b := tc.measure(live(t, mind.Birth{Seed: 100 + seed, Character: tc.high}, 36000, false))
-				low, high = low+a, high+b
+				t.Logf("start %d: %s %.0f, then %.0f", seed, tc.what, a, b)
+				if a == 0 && b == 0 {
+					continue // it never had occasion to show it, as where it met no animal
+				}
+				lives, low, high = lives+1, low+a, high+b
 				if b > a {
 					right++
 				}
-				t.Logf("start %d: %s %.0f, then %.0f", seed, tc.what, a, b)
 			}
 			if right < starts-1 {
 				t.Errorf("%s showed in %d of %d starts (%s %.0f against %.0f)", tc.name, right, starts, tc.what, low, high)

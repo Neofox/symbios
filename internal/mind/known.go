@@ -2,6 +2,7 @@ package mind
 
 import (
 	"cmp"
+	"fmt"
 	"maps"
 	"math"
 	"slices"
@@ -34,8 +35,10 @@ type Known struct {
 	Jobs    map[string]*Job           `json:"jobs"`           // what it left in a station, by the station
 	Ground  map[string]Ground         `json:"ground"`         // where it last saw each kind of ground
 	Built   map[string]bool           `json:"built,omitzero"` // the cells of the blocks it laid itself
-	Been    map[string]contracts.Tick `json:"been"`           // squares of ground, by when it was last there
-	Avoid   map[string]contracts.Tick `json:"avoid"`          // things that did not work, until when it leaves them
+	// Scaffold is the pile of blocks that it put under its feet, from the ground up.
+	Scaffold []contracts.BlockPos      `json:"scaffold,omitzero"`
+	Been     map[string]contracts.Tick `json:"been"`  // squares of ground, by when it was last there
+	Avoid    map[string]contracts.Tick `json:"avoid"` // things that did not work, until when it leaves them
 
 	Beside string         `json:"beside"` // the thing it went to last, while it stays there
 	Hoped  bool           `json:"hoped"`  // it came back there for what it remembered of it
@@ -165,6 +168,26 @@ func (k *Known) own(cell string) {
 	}
 	if len(k.Built) < roomBuilt {
 		k.Built[cell] = true
+	}
+}
+
+// piled notes that it rose onto one more block, or came down by one. When it
+// cannot come down that way it gives the pile up and climbs down as best it can.
+func (k *Known) piled(idea Idea, came Result) {
+	n := len(k.Scaffold)
+	switch {
+	case idea.Verb == Rise && came == Good:
+		var at contracts.BlockPos
+		if _, err := fmt.Sscanf(idea.Thing, "cell %d,%d,%d", &at.X, &at.Y, &at.Z); err == nil {
+			k.Scaffold = append(k.Scaffold, at)
+		}
+	case idea.Verb == Sink && came == Good && n > 0:
+		k.Scaffold = k.Scaffold[:n-1]
+	case idea.Verb == Sink:
+		for _, at := range k.Scaffold {
+			k.own(cellName(at))
+		}
+		k.Scaffold = nil
 	}
 }
 
@@ -411,6 +434,8 @@ func (k *Known) weigh(kind *Kind, v Verb, came Result) int {
 	switch {
 	case times == 0 && came == Good && (v == Eat || v == Drink):
 		return 900
+	case came == Good && (v == Inscribe || v == Play || v == Post):
+		return max(400, 700-50*times) // what it made of its own mind
 	case times >= 2 && (came == Good && well == 0 || came != Good && well == times):
 		return 700 // it had always gone the other way
 	case times == 0 && came == Good && v == Make:
