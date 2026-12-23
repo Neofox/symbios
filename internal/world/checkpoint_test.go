@@ -526,13 +526,13 @@ func TestCheckpoint20Island(t *testing.T) {
 		tick contracts.Tick
 		hash string
 	}{
-		{0, "4c3645ac58b88e36c6cbdd37fde5e57ed1c544e687a40e5aca60c19720c85b94"},
-		{3001, "a0b755433b15fba133207ec525af5410036e371bc622c6b6dafc0864b47abbe3"},
-		{12000, "9c88dba514a13aa44167ea11b4378e6be107162aad23c1e82d7bfff42b17ed90"},
+		{0, "07b945c34715a4e69081d976f2d505c2ded4c12779d79580bcada8b4d5c1262b"},
+		{3001, "61d277b545068ef2fa413e84a48de888dacc105b01b91fcba3854ec8d8fb1aed"},
+		{12000, "d69828d8525f0a589e57b328757865ed6b1371c1d44813933f02673bca74e642"},
 		// The largest checkpoint of the first simulated day under format 16,
 		// on the island before W2.2. The W2.2 island's checkpoint keeps
 		// growing through the day.
-		{51000, "971fd61dd1b690943c29e59ee3752e75c9e49b7be35a99f3f2af29e30dc3f985"},
+		{51000, "8f6e55a1c2c2746fcb4fcc6b9ca0256b43f4fe1a4b51fa536b09685e067be928"},
 	} {
 		for s.Tick < tc.tick {
 			out, err := k.Step(s)

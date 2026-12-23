@@ -240,6 +240,8 @@ func (s Step) words() string {
 		return "go fishing"
 	case DoFire:
 		return "light a fire"
+	case DoDesk:
+		return "use the machine"
 	case DoWrite:
 		return "write" + s.subject() + " on a sign"
 	case DoPaint:
@@ -403,6 +405,8 @@ func (m *Mind) perform(o contracts.Observation, seen []thing, s *Step) (outcome,
 		return m.fishes(o, seen, s, last, came)
 	case DoFire:
 		return m.lights(o, seen, s, last, came)
+	case DoDesk:
+		return m.sits(o, seen, s, last, came)
 	}
 	return stuck, "cannot"
 }

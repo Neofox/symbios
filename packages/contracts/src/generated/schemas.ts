@@ -2434,7 +2434,6 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         ]
       },
       "do": {
-        "description": "What it does at the machine now.",
         "$ref": "#/$defs/DeskDeed"
       },
       "command": {

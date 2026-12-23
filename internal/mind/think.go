@@ -50,6 +50,8 @@ type Question struct {
 	Facts *Facts   `json:"facts,omitzero"`
 	Judge []Judge  `json:"judge,omitzero"`
 	Scene *Scene   `json:"scene,omitzero"`
+	// Screen takes the place of the scene while it sits at its machine.
+	Screen *Screen `json:"screen,omitzero"`
 }
 
 // Judge is one thing to be judged: how likely it is, or which of the options.
@@ -69,6 +71,7 @@ type Answer struct {
 	Thought string            `json:"thought,omitzero"`
 	Guesses []Guess           `json:"guesses,omitzero"`
 	Inwards Inwards           `json:"inwards,omitzero"`
+	Stroke  *Stroke           `json:"stroke,omitzero"` // at its machine
 	// Micros is what it cost, in millionths of a dollar.
 	Micros int64 `json:"micros,omitzero"`
 }
@@ -228,6 +231,9 @@ func (m *Mind) wonder(o contracts.Observation) {
 	if p.Layer == Judgement {
 		f := m.facts(o, p)
 		q.Facts, q.Judge, t.Asking.Names = &f, m.judges(p), f.names()
+	} else if p.About == Typing {
+		s := m.screen()
+		q.Screen, t.Asking.Names, m.Desk.At = &s, []string{}, m.Tick
 	} else {
 		s, refs, names := m.scene(o, p)
 		if p.About == Drawing && m.Inner.Steps[0].Do != DoBuild {
@@ -282,6 +288,12 @@ func (m *Mind) occasion(o contracts.Observation) *pending {
 	}
 	if m.quiet() {
 		return nil // nor does it wonder about anything
+	}
+	if m.atDesk() {
+		if m.types() && m.may(SmallThought) {
+			return &pending{Layer: SmallThought, About: Typing}
+		}
+		return nil // it has eyes for the screen alone
 	}
 	if m.may(Judgement) {
 		if p := m.strange(o); p != nil {
@@ -387,6 +399,10 @@ func (m *Mind) answered(a Answer) {
 	}
 	if q.About == Drawing {
 		m.drew(*q, a)
+		return
+	}
+	if q.About == Typing {
+		m.typed(a)
 		return
 	}
 	for _, g := range a.Guesses {

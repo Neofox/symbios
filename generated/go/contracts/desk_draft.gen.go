@@ -11,9 +11,8 @@ type DeskDraft struct {
 	// person.
 	Thought string `json:"thought"`
 	// Say: What it says aloud, or null.
-	Say *string `json:"say"`
-	// Do: What it does at the machine now.
-	Do DeskDeed `json:"do"`
+	Say *string  `json:"say"`
+	Do  DeskDeed `json:"do"`
 	// Command: With run: what it types, one or more lines of shell. Otherwise
 	// null.
 	Command *string `json:"command"`

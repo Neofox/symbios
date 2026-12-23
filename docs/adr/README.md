@@ -32,5 +32,6 @@
 | [0028](0028-a-mind-outside-the-world.md) | The creature's mind is a program of its own that calls the world; a body dozes without it; protocol 9.6.0, minds law 1 and checkpoint 21 | Accepted 2026-12-23 |
 | [0029](0029-works-and-letters.md) | Words, pictures, carvings and tunes as data on objects, height by blocks under its feet, and a letter box between the creature and its visitors; protocol 9.7.0, actions law 12 and checkpoint 22 | Built 2026-12-23 |
 | [0030](0030-fishing-warmth-and-quiet-time.md) | Fishing in any water, warmth that walls, a bed and a campfire give, and times without a thought; protocol 9.8.0 and actions law 13 | Built 2026-12-23 |
+| [0031](0031-the-creatures-own-computer.md) | A desk in the cottage, a virtual computer behind it that is connected to nothing, and a gatekeeper in between; protocol 9.9.0 | Built 2026-12-24 (repository and reading are not) |
 
 New ADRs: copy the structure of an existing one (Context, Decision, Consequences, Alternatives, Open). Number sequentially. Never rewrite an accepted decision; supersede it with a new ADR. Resolving one of an ADR's open items is the exception: append a dated `Decided` section to that ADR.

@@ -1,1 +1,9 @@
-{ "id": "desk_07fffb000003", "do": "read", "path": "../keeper/.ssh/authorized_keys" }
+{
+  "description": "a file is named by a plain path in its own home",
+  "expectPath": "/path",
+  "data": {
+    "id": "desk_07fffb000003",
+    "do": "read",
+    "path": "../keeper/.ssh/authorized_keys"
+  }
+}

@@ -1,0 +1,74 @@
+# ADR 0031: The creature's own computer
+
+**Status:** Accepted. Jérôme approved the
+[design](../superpowers/specs/2026-12-23-creature-computer-design.md) with its four
+proposals on 24 December 2026. **Extends:** [ADR 0009](0009-security-baseline.md),
+[ADR 0028](0028-a-mind-outside-the-world.md).
+
+## Context
+
+The creature is to have a computer: to write, to try out programs, later to keep a
+repository and to read a little of the internet. What it types are the words of a
+language model, and later it will read what strangers wrote. So the computer is
+treated as if somebody hostile sat at it.
+
+## Decision
+
+- **To the world it is a desk.** `furniture.terminal` stands in the cottage
+  (`ent_terminal`) and can be rested at. The kernel has no action, event or state for the
+  computer. A replay of the world needs none.
+- **The mind types.** While it sits there, its small thoughts are about the screen alone
+  (`internal/mind/desk.go`), with instructions and an answer format of their own
+  (`DeskDraft`). One thought gives one thing: run a command, write a file, read one, or get
+  up. What the screen shows is one more input of the mind, saved before it is lived, so a
+  life can be lived again without the computer.
+- **A gatekeeper stands in between** (`cmd/gatekeeper`), a program of its own. It listens
+  on this computer only, takes a key, and does one `DeskRequest` after the other. It
+  counts them, keeps a diary of everything typed and shown, does nothing twice, and passes
+  on only plain text of limited length. It believes nothing that the machine says.
+- **The machine is a virtual one**: Debian 13 in Lima, with one processor, 1 GB of memory
+  and a home of 1 GB on a disk of its own. No folder is shared with it.
+- **It has no network.** Lima always puts a network card into a machine, and what comes
+  out of it ends in Lima's own program on the Mac. So that program runs behind a fence of
+  macOS (`guest/fence.sb`): it may open no connection and read none of its owner's files.
+  Inside, each command also runs in a room without any network device.
+- **Every command runs in a room of its own**, as a user without rights: 20 seconds, 600 MB,
+  64 processes, no way to other files, programs, devices or rights. What it starts ends
+  with it.
+- **The gatekeeper tries every way out each time it starts**, as the machine's
+  administrator: to this Mac, the router, the internet, and name servers. If one leads
+  anywhere it does not serve. `TestBreakingOut` tries many more, as the creature.
+
+## The standing permission
+
+ADR 0009 asks a person to approve each use of the network and each publication. Jérôme
+gave one standing permission instead, for two narrow ways and nothing else:
+
+1. pushing to the creature's one repository, private at first, after the gatekeeper's
+   checks;
+2. reading pages from a fixed list of sites, as text.
+
+Neither is built yet. The rule stays as it is for everything else.
+
+## Consequences
+
+- Protocol 9.9.0: `DeskDraft`, `DeskRequest`, `DeskReply`, the panel's `desk`, and the
+  desk in the cottage. Worlds from before need a fresh store.
+- It works on a Mac with Lima. Elsewhere, and without a gatekeeper, the screen stays dark,
+  the creature notices and does something else.
+- The creature's files live in the machine's disk (`SYMBIOS_DESK_DIR`). Whoever deletes
+  that directory deletes them.
+- An update of Debian needs a network, so it means making the machine anew and carrying
+  the home over.
+- What it types about its character is left out of the panel, as everywhere. The diary
+  and the machine hold it, and they are not for reading in passing.
+
+## Alternatives
+
+- **A container.** It shares the Mac's virtual kernel with everything else that runs in
+  Docker. One fault there and it is out.
+- **A virtual machine without any network card,** made with Apple's own framework. It
+  would need a program of ours to run it. The fence gives the same with Lima, and is
+  tested at each start.
+- **An action of the world for typing.** The world would then carry what a computer says in
+  its log, and a replay would depend on it.

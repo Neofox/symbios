@@ -3,6 +3,9 @@
 package lab
 
 import (
+	"cmp"
+	"slices"
+
 	"symbios/generated/go/contracts"
 	"symbios/internal/mind"
 )
@@ -15,13 +18,21 @@ type Life struct {
 	// Think answers a question, that many ticks later. Nil is a mind that no
 	// model answers.
 	Think func(mind.Question) (mind.Answer, contracts.Tick)
+	// Type does something on a made-up machine, and shows it that many ticks
+	// later. Nil is a machine that stays dark.
+	Type func(contracts.DeskRequest) (contracts.DeskReply, contracts.Tick)
 
 	due []due
 }
 
 type due struct {
-	at     contracts.Tick
-	answer mind.Answer
+	at contracts.Tick
+	in mind.Input
+}
+
+func (l *Life) wait(d due) {
+	i, _ := slices.BinarySearchFunc(l.due, d, func(a, b due) int { return cmp.Or(cmp.Compare(a.at, b.at), -1) })
+	l.due = slices.Insert(l.due, i, d)
 }
 
 // Input lets the mind take one input.
@@ -32,26 +43,35 @@ func (l *Life) Input(in mind.Input) (mind.Want, error) {
 		}
 	}
 	w, err := l.Mind.Take(in)
-	if err != nil || w.Ask == nil {
+	if err != nil {
 		return w, err
 	}
-	d := due{at: l.Mind.Tick, answer: mind.Answer{ID: w.Ask.ID, Failed: "off"}}
-	if l.Think != nil {
-		a, after := l.Think(*w.Ask)
-		a.ID = w.Ask.ID
-		d.answer, d.at = a, d.at+after
+	if w.Type != nil {
+		s, after := contracts.DeskReply{Refused: new(contracts.DeskRefusalOff)}, contracts.Tick(0)
+		if l.Type != nil {
+			s, after = l.Type(*w.Type)
+		}
+		s.ID = w.Type.ID
+		l.wait(due{l.Mind.Tick + after, mind.Input{Screen: &s}})
 	}
-	l.due = append(l.due, d)
+	if w.Ask != nil {
+		a, after := mind.Answer{Failed: "off"}, contracts.Tick(0)
+		if l.Think != nil {
+			a, after = l.Think(*w.Ask)
+		}
+		a.ID = w.Ask.ID
+		l.wait(due{l.Mind.Tick + after, mind.Input{Answer: &a}})
+	}
 	return w, nil
 }
 
-// Take lets it take what the world says, after the answers that are due by now.
+// Take lets it take what the world says, after what is due by now.
 func (l *Life) Take(r contracts.MindReply) (mind.Want, error) {
 	var want mind.Want
 	for len(l.due) > 0 && l.due[0].at <= l.Mind.Tick {
-		a := l.due[0].answer
+		in := l.due[0].in
 		l.due = l.due[1:]
-		w, err := l.Input(mind.Input{Answer: &a})
+		w, err := l.Input(in)
 		if err != nil {
 			return want, err
 		}

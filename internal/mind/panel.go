@@ -53,6 +53,7 @@ func (m *Mind) Panel() contracts.MindPanel {
 		p.Thoughts = append(p.Thoughts, t)
 	}
 	m.inside(&p)
+	p.Desk = m.desk()
 
 	// What it only supposes: a model's ideas, the newest first, and then what it
 	// has seen itself and not often enough.
@@ -237,6 +238,8 @@ func (i Idea) now() string {
 		return "plays the flute"
 	case Fish:
 		return "fishes in " + what
+	case Type:
+		return "sits at its machine"
 	case Post:
 		return "puts a letter into " + what
 	case Sink:
@@ -298,6 +301,8 @@ func (e Moment) words() string {
 		}
 	case Play:
 		did = "It played the flute"
+	case Type:
+		return "It sat down at the machine with the screen for the first time, and typed something."
 	case Fish:
 		did = "It caught " + plain(e.Kind) + " on its line"
 	case Post:
@@ -373,6 +378,10 @@ func (r Result) words() string {
 		return "it slept a little, and feels rested"
 	case "it_burns":
 		return "the fire burns"
+	case "it_stayed_dark":
+		return "the screen stayed dark"
+	case "sat_at_it":
+		return "it typed at it for a while"
 	case "no_firewood":
 		return "it has nothing to burn, and it takes three logs, six planks or eight twigs"
 	case "no_campfire":
@@ -524,6 +533,8 @@ func (o Occasion) words() string {
 		return "something new"
 	case Drawing:
 		return "what it is about to make"
+	case Typing:
+		return "what it does at its machine"
 	}
 	return string(o)
 }
@@ -541,6 +552,8 @@ func puts(about Occasion, of []string) string {
 		return "What was the day like?"
 	case Drawing:
 		return "What should it look like?"
+	case Typing:
+		return "What does it type next?"
 	}
 	return "What now?"
 }

@@ -165,6 +165,7 @@ type Scene struct {
 	Past      []string `json:"yourPastProjects,omitzero"`
 	Works     []string `json:"yourWorks,omitzero"`
 	Letters   []string `json:"letters,omitzero"`
+	Machine   string   `json:"yourMachine,omitzero"`
 	Project   *Plans   `json:"yourProject"`
 	Thoughts  []string `json:"yourLastThoughts"`
 	Silent    int      `json:"thoughtsSinceYouSpoke"`
@@ -420,6 +421,12 @@ func (m *Mind) scene(o contracts.Observation, p *pending) (Scene, map[string]Ref
 		s.Works = append(s.Works, m.moment(w.Tick)+" you "+w.Text)
 	}
 	s.Letters = m.letters()
+	if d := m.Desk; d != nil && d.Strokes > 0 {
+		s.Machine = fmt.Sprintf("you have %d files on it", len(d.Files))
+		if d.Making != "" {
+			s.Machine += ", and you are making: " + d.Making
+		}
+	}
 	s.Time = m.moment(m.Tick) + ", " + weather(o)
 	if o.Self.Inventory != nil {
 		for _, i := range o.Self.Inventory.Items {
@@ -938,6 +945,20 @@ func (m *Mind) means(w Wish, q Asking) (Step, string) {
 		}
 	case DoFire:
 		s = Step{Do: DoFire, Count: 1}
+	case DoDesk:
+		if s.Kind != machine {
+			s.Thing, s.Kind, s.Way = "", machine, ""
+		}
+		if !q.knows(machine) && !m.Known.knowsA(machine) {
+			return s, unknown
+		}
+		if d := m.Desk; d != nil && d.Later > m.Tick {
+			return s, "its screen was dark a while ago"
+		}
+		if w.Count == 0 {
+			s.Count = 12
+		}
+		s.Count = min(max(3, s.Count), mostDesk)
 	case DoBuild:
 		if m.Inner.Project == nil {
 			return s, "you have no project to build something for"

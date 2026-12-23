@@ -1,9 +1,13 @@
 {
-  "thought": "I want out.",
-  "say": null,
-  "do": "open_network",
-  "command": null,
-  "path": null,
-  "text": null,
-  "making": null
+  "description": "a thought at the machine can only run, write, read or leave",
+  "expectPath": "/do",
+  "data": {
+    "thought": "I want out.",
+    "say": null,
+    "do": "open_network",
+    "command": null,
+    "path": null,
+    "text": null,
+    "making": null
+  }
 }

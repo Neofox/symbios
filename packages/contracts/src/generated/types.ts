@@ -892,7 +892,6 @@ export interface DeskDraft {
   thought: string;
   /** What it says aloud, or null. */
   say: string | null;
-  /** What it does at the machine now. */
   do: DeskDeed;
   /** With run: what it types, one or more lines of shell. Otherwise null. */
   command: string | null;
