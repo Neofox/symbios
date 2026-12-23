@@ -253,7 +253,7 @@ The [gate evidence](superpowers/evidence/2026-12-18-island/gate.md) has every ma
 
 ```sh
 make test      # check-gen, fmt-check, vet, Go tests, TS typecheck, TS tests
-make smoke     # runtime + mind end to end, no OpenAI calls
+make smoke     # runtime and the creature's mind end to end, no OpenAI calls
 make db-test   # store, runtime parity and restart tests with SYMBIOS_TEST_DATABASE_URL
 make ci        # make test plus make smoke
 make race      # targeted Go race checks
@@ -276,11 +276,11 @@ After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh 
 | `cmd/runtime` | Go runtime entry point |
 | `internal/world` | Pure simulation: state, steps, actions, navigation, observation, checkpoints |
 | `internal/blocks` | Voxel codec, volume, liquid and block rules |
-| `internal/runtime` | Simulation loop, replay, scripts and Mind client |
+| `internal/runtime` | Simulation loop, replay, scripts and the lives of the lab |
 | `internal/api` | HTTP and WebSocket transport, validation, streaming |
 | `internal/store` | PostgreSQL persistence, migrations and the development file store |
-| `internal/budget` | LLM spend ledger, grants, settlement |
-| `apps/mind` | TypeScript cognition worker: OpenAI provider and rule-based fallback |
+| `cmd/mind`, `internal/mind` | The creature's mind: its core, its journal, its models, its database and its ledger |
+| `internal/pg` | Opens and migrates a PostgreSQL database |
 | `apps/web` | Observer client: protocol client and Three.js voxel renderer |
 | `contracts/v1` | Versioned JSON Schemas, the single source of truth (protocol 9.6.0) |
 | `generated`, `packages/contracts` | Generated Go and TypeScript bindings, never hand-written |

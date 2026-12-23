@@ -52,7 +52,7 @@ These rules keep the bindings simple, the validators equivalent across languages
 ## Nullability and optionality
 
 - **Canonical contracts use omission, never `null`.** An optional field is absent from `required`, is a pointer or slice with `omitzero` in Go, and is `field?: T` in TS. `null` is invalid.
-- **Strict-output schemas are the exception.** Today that is only `decision-draft.schema.json`, the schema sent to OpenAI Structured Outputs. Strict mode requires every property to be present, so optional values are `["T", "null"]` or `anyOf [{$ref}, {type: null}]`. These files must also be self-contained: no external `$ref`, no `oneOf`, no length keywords. The mind maps a draft to the canonical `DecisionProposal`, and nulls disappear at that step. The [strict draft](v1/decision-draft.schema.json) restricts scenery IDs to six digits, so a valid [canonical](v1/common.schema.json) ID such as `scn_1000000` cannot pass through this provider path. Workshop commands also extend beyond the current provider mapping. Preserve full IDs and numeric ordering.
+- **Strict-output schemas are the exception.** Today that is only `thought-draft.schema.json`, the form in which a language model answers the mind. Strict mode requires every property to be present, so optional values are `["T", "null"]` or `anyOf [{$ref}, {type: null}]`. These files must also be self-contained: no external `$ref`, no `oneOf`, no length keywords. The mind keeps an answer short, drops names that the question did not hold, and turns the rest into its own guesses ([ADR 0006](../docs/adr/0006-cognition-boundary-openai-adapter.md)).
 - Required arrays are always present. They may be empty, but they are never `null`.
 
 ## Conventions shared by every contract

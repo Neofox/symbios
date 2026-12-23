@@ -323,7 +323,9 @@ func compileAll() {
 }
 
 // Document returns the schema document contracts/v1/<file>.schema.json.
-func Document(file string) ([]byte, error) { return schemaFS.ReadFile("schemas/" + file + ".schema.json") }
+func Document(file string) ([]byte, error) {
+	return schemaFS.ReadFile("schemas/" + file + ".schema.json")
+}
 
 // Names returns every contract name, sorted.
 func Names() []string {

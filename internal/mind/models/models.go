@@ -90,6 +90,8 @@ type Thinker struct {
 	Deep     Model
 	Creature contracts.EntityID
 	Log      *slog.Logger
+	// Settled hears what each request used and cost. It may be nil.
+	Settled func(budget.Reservation)
 
 	// broken is set when a request cost more than its reservation: the limits
 	// rest on that not happening, so nothing more is paid for.
@@ -202,6 +204,9 @@ func (t *Thinker) settle(ctx context.Context, r budget.Request, usage *budget.Us
 	case err != nil:
 		t.Log.Error("mind: a request stays charged in full", "err", err)
 		return t.Ledger.Most(r)
+	}
+	if t.Settled != nil {
+		t.Settled(done)
 	}
 	return done.Charged
 }

@@ -61,3 +61,22 @@ func (l *Life) Take(r contracts.MindReply) (mind.Want, error) {
 	want.Look, want.Act = want.Look || w.Look, w.Act
 	return want, err
 }
+
+// Eager is a made-up model that is sure of nothing and finds everything worth
+// more thought. It serves to collect questions of every layer.
+func Eager(keep func(mind.Question)) func(mind.Question) (mind.Answer, contracts.Tick) {
+	return func(q mind.Question) (mind.Answer, contracts.Tick) {
+		keep(q)
+		a := mind.Answer{Thought: "Hm."}
+		if q.Layer == mind.Judgement {
+			a = mind.Answer{Judged: map[string]mind.Judged{}}
+			for _, j := range q.Judge {
+				a.Judged[j.Name] = mind.Judged{Permille: 500}
+				if n := len(j.Options); n > 0 {
+					a.Judged[j.Name] = mind.Judged{Permille: 500, Option: j.Options[n-1]}
+				}
+			}
+		}
+		return a, 100
+	}
+}

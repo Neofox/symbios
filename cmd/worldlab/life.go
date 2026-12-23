@@ -3,6 +3,8 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"flag"
 	"fmt"
@@ -166,4 +168,50 @@ func verifyLife(dir string, data runtime.WorldData, out io.Writer) error {
 	}
 	fmt.Fprintf(out, "the same life: %d ticks, %d inputs, digest %s\n", ticks, again.Inputs, digest)
 	return nil
+}
+
+// questionsCommand lives a life whose models are made up, and writes down some
+// of its questions of each layer, spread over the life. cmd/mind can put them
+// to the real models, to measure what a thought costs. This command asks none.
+func questionsCommand(args []string, out io.Writer) error {
+	flags := flag.NewFlagSet("questions", flag.ContinueOnError)
+	seed := flags.Uint64("seed", 1, "what chance gives the mind at birth")
+	hours := flags.Float64("hours", 24, "how long to live, in the world's hours; its day has 12")
+	file := flags.String("out", "", "the new file for the questions")
+	counts := map[mind.Layer]*int{mind.Judgement: flags.Int("judgements", 6, "how many of them"), mind.SmallThought: flags.Int("small", 3, "how many small thoughts"), mind.DeepThought: flags.Int("deep", 2, "how many deep thoughts")}
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if *file == "" || flags.NArg() > 0 || *hours <= 0 || *hours > 24*30 {
+		return errors.New("questions: -out and sensible -hours are required")
+	}
+	data, err := runtime.LoadWorld("worlds/island", "assets/runtime")
+	if err != nil {
+		return err
+	}
+	asked := map[mind.Layer][]mind.Question{}
+	l := newLabLife()
+	l.Think = lab.Eager(func(q mind.Question) { asked[q.Layer] = append(asked[q.Layer], q) })
+	ticks := c.Tick(*hours * 3_600_000 / float64(data.Manifest.Clock.StepMillis))
+	if _, err := l.run(data, mind.Birth{WorldID: data.Manifest.WorldID, CreatureID: "ent_000001", Seed: *seed}, ticks); err != nil {
+		return err
+	}
+	var chosen []mind.Question
+	for layer := mind.Judgement; layer <= mind.DeepThought; layer++ {
+		all, n := asked[layer], *counts[layer]
+		for i := range min(n, len(all)) {
+			chosen = append(chosen, all[i*len(all)/min(n, len(all))])
+		}
+		fmt.Fprintf(out, "layer %d: %d asked, %d kept\n", layer, len(all), min(n, len(all)))
+	}
+	raw, err := json.Marshal(chosen, json.Deterministic(true), jsontext.WithIndent("  "))
+	if err != nil {
+		return err
+	}
+	f, err := os.OpenFile(*file, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(append(raw, '\n'))
+	return errors.Join(err, f.Close())
 }

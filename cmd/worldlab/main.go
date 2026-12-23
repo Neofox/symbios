@@ -53,6 +53,9 @@ func run(args []string, progress io.Writer) error {
 	if len(args) > 0 && (args[0] == "life" || args[0] == "verify-life") {
 		return lifeCommand(args[1:], progress, args[0] == "verify-life")
 	}
+	if len(args) > 0 && args[0] == "questions" {
+		return questionsCommand(args[1:], progress)
+	}
 	if len(args) > 0 && args[0] == "geology" {
 		return runGeology(args[1:], progress)
 	}

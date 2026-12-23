@@ -17,9 +17,8 @@
   - `world_events`, primary key (`world_id`, `seq`): seqs are gapless and assigned in the commit transaction;
   - `commands`, primary key `command_id`: durable dedupe;
   - `checkpoints`, primary key (`world_id`, `tick`);
-  - `usage_periods`;
-  - `usage_reservations`.
-  Only the usage tables are used in Wave 0A. The others are reserved for 1B, which owns their access code and may amend them with a new migration.
+  - `usage_periods` and `usage_reservations`, until migration 0003: the ledger moved to the mind's own database ([ADR 0007](0007-credit-aware-usage-ledger.md)). The migration drops them only while they are empty.
+  They are reserved for 1B, which owns their access code and may amend them with a new migration.
 - **Transaction rule for 1B:** one transaction holds the checkpoint, the accepted or completed command rows and the events that a tick produced. Broadcast happens after commit (ADR 0005). Checkpoints are written about once per second; benchmark and tune.
 - **Tests:**
   - Store tests run against a real Postgres when `SYMBIOS_TEST_DATABASE_URL` is set. Each test creates and drops its own schema through `search_path`.

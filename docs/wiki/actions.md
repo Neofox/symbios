@@ -1,6 +1,6 @@
 # Creature actions
 
-At build time this guide loads the installed island and asks Go for the first creature’s observation. The mind worker accepts bounded observations. The island currently follows scripted commands while the production decision loop awaits the world gates.
+At build time this guide loads the installed island and asks Go for the first creature’s observation. A creature acts by a script of commands, or by a mind that connects to the world.
 
 The creature gets weather from its own region. It can recognize visible ground and plant condition bands. The [private lab inspector](/lab) also shows exact water depth, groundwater, nutrients and the cause of plant stress. These measurements stay out of the creature’s observation.
 
@@ -53,4 +53,4 @@ The table gives configured time limits. The actual duration depends on the actio
 
 <!--@include: ./.generated/actions.md-->
 
-<!-- sources:worlds/island/manifest.json internal/world/observe.go internal/world/actions.go internal/world/pick_up.go internal/world/ladder.go apps/mind/src/openai/provider.ts -->
+<!-- sources:worlds/island/manifest.json internal/world/observe.go internal/world/actions.go internal/world/pick_up.go internal/world/ladder.go internal/mind/decide.go -->

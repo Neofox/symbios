@@ -211,7 +211,7 @@ func (l *Life) think(ctx context.Context, q mind.Question) {
 }
 
 // Begin opens the life in dir, and lets chance give a new one its seed.
-func Begin(dir string, birth mind.Birth) (*mind.Mind, *journal.Journal, error) {
+func Begin(dir string, birth mind.Birth) (*mind.Mind, Journal, error) {
 	j, m, err := journal.Open(dir)
 	if err != nil {
 		return nil, nil, err

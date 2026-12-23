@@ -48,12 +48,12 @@ creature, and a mind that is a program of its own.
 
 | Earlier | Now |
 | - | - |
-| 0001: a TypeScript mind that Go calls | A Go mind that calls Go. `apps/mind` goes in step 7 of the plan |
-| 0006: `DecisionRequest`, `DecisionResult`, providers | Hooks, and adapters inside the mind. The rules for attempts, retries and usage stay |
-| 0007: the runtime reserves money | The mind does, with the same ledger and the same limits |
+| 0001: a TypeScript mind that Go calls | A Go mind that calls Go. `apps/mind` is gone |
+| 0006: `DecisionRequest`, `DecisionResult`, providers | Hooks, and adapters inside the mind. One reservation pays for one request, and the library retries nothing |
+| 0007: the runtime reserves money | The mind does, in its own database, with a limit for one whole trial as well |
 | 0009: the mind listens and takes a token | The world's hooks take the creature's key. The viewer's server passes the mind's panel on |
 
-Each of those pages keeps its text until the step that changes the code.
+Those pages are brought up to date with each step.
 
 ## Versions
 
@@ -61,6 +61,7 @@ Each of those pages keeps its text until the step that changes the code.
 | - | - | - | - |
 | 1, dozing | 9.6.0 | 21, with the section `minds` | minds 1 |
 | 3, tasting | the same, not yet released | the same | actions 11 |
+| 7, models | the same: the issuers `reflex` and `rule_fallback`, `decisionRequestId`, the status `cognition` and the old mind's records left it | the same | — |
 
 ## Consequences
 

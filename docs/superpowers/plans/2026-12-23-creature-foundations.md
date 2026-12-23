@@ -46,7 +46,7 @@ laws changed, and a push.
 - [x] **S5 Memory.** Places, moments, what they taught, fading while it sleeps, and
   growing uncertain. *Proofs 6 and 7.*
 - [x] **S6 Learning.** Rules of thumb, then skills (layer 1). *Proof 12.*
-- [ ] **S7 Models and money.** The ledger moves to the mind, with a limit for one
+- [x] **S7 Models and money.** The ledger moves to the mind, with a limit for one
   trial. Quick judgements, small and deep thoughts (layers 2 to 4), the choice
   between layers, and made-up providers for tests. `apps/mind` and its contracts
   go. *Proofs 9 and 11.*
@@ -56,6 +56,21 @@ laws changed, and a push.
   thirteen proofs in one command, the wiki, a final review. *Proof 13.*
 - [ ] **S10 The trial.** One island day on the real models, $3 at most. Waits for
   Jérôme's key and prices.
+
+## S7 as built
+
+The core asks and lives on, and an answer is one more input ([ADR
+0006](../../adr/0006-cognition-boundary-openai-adapter.md)). What a model says is a
+hunch in one of four forms, kept apart from what was lived. One reservation pays for
+one request ([ADR 0007](../../adr/0007-credit-aware-usage-ledger.md)).
+
+- **A third form of rule.** "Blocks are not food", about a whole family. It is what
+  carries a lesson over to things it never met.
+- **A new thing to do:** bringing things together on a hunch, up to three of each, to
+  see what the world makes of them.
+- **The question never holds its character,** so that no model can give it away (C10).
+- **The world has no admin endpoint any more.** The ledger was the only thing behind it.
+- **Postgres tests run here now,** in a throwaway container.
 
 ## S6 as built
 
@@ -150,3 +165,4 @@ was taken for dead. Also, the doors now close before the event log does.
 | S4 | done | Proofs 3, 5 and 8 below. [Record](../evidence/2026-12-23-creature/s4-mind.md) |
 | S5 | done | Proof 7, and the way home. [Record](../evidence/2026-12-23-creature/s5-memory.md) |
 | S6 | done | Proof 12, and rules of thumb. [Record](../evidence/2026-12-23-creature/s6-learning.md) |
+| S7 | done, with made-up models only | Proofs 9 and 11, and the halves of 6 and 12 that need a model. [Record](../evidence/2026-12-23-creature/s7-thinking.md) |

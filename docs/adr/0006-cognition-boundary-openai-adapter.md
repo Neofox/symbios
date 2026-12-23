@@ -1,95 +1,61 @@
-# ADR 0006: Cognition boundary and the OpenAI adapter
+# ADR 0006: How the mind asks a language model
 
-**Status:** Accepted (Wave 0A). **Source:** docs/architecture.md §4. **Code:** `apps/mind/src/**`, `internal/runtime/mindclient.go`. **Tests:** `apps/mind/test/*`, `internal/runtime/runtime_test.go`.
+**Status:** Accepted (Wave 0A), rewritten on 23 December 2026 with [ADR 0028](0028-a-mind-outside-the-world.md). The TypeScript worker it first described is gone. **Code:** `internal/mind/think.go`, `internal/mind/models`. **Tests:** `internal/mind/think_test.go`, `internal/mind/models`, `internal/mind/live`. No test calls a real model.
+
+## Context
+
+The creature lives by its own rules and by what it learned. A language model is a tool it can use. A model can be slow, wrong, refuse or be out of reach, and it costs money.
 
 ## Decision
 
-### Boundary
+**The mind asks and lives on.**
 
-- The runtime sends `DecisionRequest` with:
-  - `requestId` and `deadlineUnixMillis`;
-  - a bounded `observation`, `identity`, `activeGoals` and `memoryContext`;
-  - an optional `budget` (`BudgetGrant`).
-- The mind returns a `DecisionResult`:
-  - `DecisionProposal`: actions (≤ 8), goal changes, memory writes, an optional journal draft and proposed name, a ≤ 500-character `rationale`, `usage` and `latencyMillis`;
-  - or `DecisionFailure`: `code`, `message` and `usage`.
-- No hidden reasoning trace crosses the boundary.
-- **Validation:**
-  - `MindClient` (Go) validates the request before sending and the result after receiving, and rejects a result whose `requestId` differs.
-  - The mind server validates the request and its own result before replying.
-  - Go validates proposals again semantically before acting (1D/1A).
-- **Absent `budget` means no inference.** `MindRouter` sends the request to `RuleBasedMindProvider`. An inference failure is returned as a `DecisionFailure` carrying its usage. The runtime then falls back to rules; the mind never invents a successful decision.
+- The core of the mind is a pure function of what reaches it. A question goes out with what it wants from the world. The answer is one more input, some seconds or minutes later, or never. The journal keeps it like any other, so a life with models can be lived again exactly and unpaid.
+- It asks one thing at a time. After ten minutes of its time it no longer waits, and a later answer counts for nothing.
+- A question that a crash cut off is never asked again, because it may have been paid for.
 
-### Providers (`MindProvider`)
+**Plain rules decide when, and which layer.** No model and nothing learned can change them.
 
-**`RuleBasedMindProvider`** is deterministic and needs-driven:
-
-- thirst → drink, or walk to water;
-- hunger → eat from inventory, or walk to food;
-- exhaustion → sleep;
-- otherwise wait 5 s.
-
-It is used offline, without a budget, after a failure, and in tests.
-
-**`OpenAIMindProvider`** depends on a narrow `ResponsesClient` interface (`src/openai/client.ts`). `fromOpenAI(client)` is the only code that touches the SDK. Its fixed request settings are:
-
-| Setting | Why |
-| - | - |
-| `maxRetries: 0` | Retries are ours, bounded by `grant.maxAttempts` ≤ 3, and each one is reported as an attempt. |
-| `store: false` | Symbios owns memory; provider conversation state is not authoritative. |
-| `service_tier: "default"` | No priority-tier pricing surprises. |
-| `text.format` = strict `json_schema` | The schema is the canonical `decision-draft.schema.json` with `$schema`, `$id`, `title` and `$comment` stripped. A test asserts that only allow-listed keywords remain, that every object is closed and that every property is required. |
-| `max_output_tokens` = grant cap; `reasoning.effort` = grant effort; `model` = grant model | The ledger reserved exactly this. |
-| `signal` / `timeout` | Each attempt gets the time left before `deadline − 250 ms`. |
-
-### Attempt handling
-
-| Provider outcome | Attempt status | Next step |
+| Occasion | First asked | Then |
 | - | - | - |
-| Valid output | `completed` | Return the proposal. |
-| JSON or draft or proposal fails validation | `invalid_output` | Retry if attempts remain. |
-| Refusal content part | `refused` | Fail with `refused`; no retry. |
-| `status: incomplete` (e.g. `max_output_tokens`) | `incomplete` | Fail with `incomplete`; no retry. |
-| HTTP 5xx or transport error | `error`, usage unreported | Retry if attempts remain. |
-| 429 | `error` | Fail with `rate_limited`; no retry inside one request. |
-| Timeout or abort | `timeout`, usage unreported | Fail with `timeout`. |
-| Deadline already passed, or prompt over the input cap | No call made | Fail with `deadline_exceeded` or `no_budget`. |
+| Four or more kinds of things it knows nothing of, or one for an hour | Judgement: is each good to eat? | A small thought once five are still unsure, at most every two hours |
+| Skills that failed three times in a row, all in one question, at most once a day | Judgement: how much thought is it worth? | Small or deep, as judged |
+| A quiet moment, once a day, if it came by new things | Judgement: how much thought is it worth? | Small or deep, as judged |
+| It goes to sleep on a day with something in it | Small thought | — |
 
-- **Usage:** every attempt reports `input_tokens`, `cached_tokens`, `cache_write_tokens`, `output_tokens` and `reasoning_tokens` when the provider returned them, otherwise `usageReported: false`. The ledger charges unreported attempts at their upper bound (ADR 0007).
-- **Input cap:**
-  - Before calling, the mind computes an upper bound on input tokens: the UTF-8 bytes of instructions + input + schema, plus 512. Byte-level BPE never emits more tokens than input bytes. It refuses to call if that bound exceeds `maxInputTokensPerAttempt`.
-  - The fixture request measures about 9.7k by this bound, against roughly 3k real tokens.
-  - Wave 1D must size grants from the serialized request (`len(json) + schema + instructions + 512`) and not from a guess.
-- **Prompt hygiene:**
-  - The instructions are static, so the prompt cache works.
-  - World text is passed as JSON data and is never treated as instructions. The instructions say so explicitly.
-  - No secrets, host data or sensor identifiers are included.
-- **Logging:** the mind logs `requestId`, outcome, provider and attempt count. It never logs prompt text, output text or keys.
+- A small thought about something that fails, or in a quiet moment, that leads nowhere is followed by a deep one.
+- A layer that gives no answer is left alone, from five minutes to most of a day, doubling each time. It never goes up a layer because the one below is broken, only because it is unsure.
+- An island day has at most 400 judgements, 90 small and 5 deep thoughts. The [ledger](0007-credit-aware-usage-ledger.md) has the last word.
+
+**What a model says is a hunch.** It can take four forms: a kind is food, it is not, an item can be taken from a kind, or something comes of some items together. A hunch may name only what the question named. It is kept apart from kinds, rules and skills, tips a choice, and ends when the creature has tried it. Then only the world's answer counts.
+
+**The question never holds the character.** So no model can give it away.
+
+**One file knows the library,** `internal/mind/models/openai.go`, behind two small interfaces, `Judger` and `Writer`. Its settings are fixed:
+
+- no retries by the library: each request is reserved and paid for on its own;
+- `store: false`, the default service tier, strict output in the form of the contract `ThoughtDraft`;
+- judgements go to the Decisions API, thoughts to the Responses API;
+- a provider's error text and the library's own are not passed on, since they can hold parts of a question.
+
+| Layer | Default model | Effort | Most tokens in and out | Time |
+| - | - | - | -: | -: |
+| 2, judgement | `gpt-6-luna` | — | 32,000 · 4,096 (not charged) | 30 s |
+| 3, small thought | `gpt-6.1-terra` | low | 40,000 · 4,000 | 2 min |
+| 4, deep thought | `gpt-6.2-sol` | high | 40,000 · 16,000 | 8 min |
+
+`SYMBIOS_QUICK_MODEL`, `SYMBIOS_SMALL_MODEL`, `SYMBIOS_DEEP_MODEL` and the two `_EFFORT` settings replace them.
+
+**The answer is checked** against `ThoughtDraft`, cut to 400 letters and made printable. Text from the world goes to the model as data and never as instructions.
 
 ## Consequences
 
-- Upgrading the SDK touches one function. Tests never need the network: no test calls the OpenAI API, and the smoke test forces `SYMBIOS_MIND_PROVIDER=rule_based` with `OPENAI_API_KEY` unset.
-- The strict-output schema is a separate, flat contract. The model never has to satisfy `oneOf` unions or length keywords. The canonical proposal is validated after mapping.
+- With no key, no money or no network the creature lives by layers 0 and 1.
+- The limits from which a likelihood counts as a yes (0.8) or a no (0.2) are a first guess. They are to be set from recorded answers of our own.
+- `go run ./cmd/worldlab questions` collects typical questions, and `go run ./cmd/mind -ask` puts them to the real models and prints what each cost.
 
 ## Alternatives
 
-- Vercel AI SDK or an agent framework: the architecture rules these out.
-- Function or tool calling instead of strict JSON output: unnecessary for a single structured proposal.
-
-## Decided (operator, 2026-12-07)
-
-| Mode | Model | Reasoning effort | Used for |
-| - | - | - | - |
-| `deliberation` | Terra 6.2 (`gpt-6.2-terra`, **ID to confirm**) | `low` | Routine decisions: action completed or failed, significant event, idle. |
-| `reflection` | Sol 6.2 (`gpt-6.2-sol`) | `high` | Sleep and milestones: consolidate memories, reconsider goals, journal. |
-
-- Survival and routine behaviour stays rule-based and needs no inference (§4).
-- The scheduler (1D) reads these from `SYMBIOS_{DELIBERATION,REFLECTION}_{MODEL,EFFORT}` (`.env.example`).
-- The installed SDK (openai 7.71.0) lists `gpt-6.2-sol` but not `gpt-6.2-terra`; its newest Terra entry is `gpt-6.1-terra`. Confirm the Terra ID against the provider's model list before filling `config/pricing.json`.
-- Tests and fixtures keep synthetic model IDs.
-
-## Open
-
-- Output caps per mode. High-effort reflection spends reasoning tokens, which are billed as output, so its `maxOutputTokensPerAttempt` and therefore its reservation will be much larger than deliberation's.
-- Whether to replace the byte bound with a tokenizer-based count or the provider's input-token counting endpoint. That would tighten reservations by about 3×.
-- Reflection mode (sleep or milestone): same boundary, different model and prompt, owned by 1C.
+- **Wait for the answer before acting.** The creature would stand still for minutes.
+- **Let a model choose the action.** Every step would cost money, and the creature would learn nothing.
+- **Free text into memory.** It could not be checked, tried or unlearned.

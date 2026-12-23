@@ -28,7 +28,7 @@ A creature cannot probe the far side of a wall by trying to build there. Go chec
 
 ## Where the mind fits
 
-Live actions come from command files today. The standalone TypeScript Mind can propose a plan. Its rules put immediate needs first, then available work, then waiting. It calls a model only with a configured provider and a budget grant. Scheduling live decisions in the runtime, and long-term memory, are still to come.
+Live actions come from command files today. A creature can also have a mind of its own, a separate program that connects to the world with the creature's key. It sees what the creature sees, remembers, learns and asks to act, and the world checks each request. It lives by its own rules and what it has learned. When it is given a database, a key and confirmed prices, it can also ask a language model now and then. What the model says stays a guess until the creature has tried it. Without a mind the creature dozes.
 
 The [private lab](/lab#compare-two-recordings) can replay two worlds at the same tick. Each recording freezes its inputs and keeps checkpoints, event digests and measured field histories. The viewer reads compressed pages of up to 256 samples, so seeking to winter skips earlier pages. The Go kernel also supplies the map layers. A browser can inspect each branch without changing the live island.
 
@@ -52,4 +52,4 @@ Go commits a tick’s events, command records and any due checkpoint together. O
 
 Surface routing is the most expensive part of a liquid step. Runoff searches bed by bed for the lowest surface it can reach, and the search reuses its buffers, so a visit allocates almost nothing. On a wide flat the search can be long, so each liquid step does a capped amount of work and the next step resumes where it stopped. The search state is part of the checkpoint, so a restart continues the same search. The routing review in the sources below has the measurements.
 
-<!-- sources:internal/runtime/runtime.go internal/world/kernel.go cmd/runtime/main.go internal/runtime/restore.go internal/store/worldlog.go internal/store/filelog/filelog.go internal/budget/ledger.go apps/mind/src/main.ts apps/mind/src/provider.ts apps/mind/src/rule-based.ts apps/web/src/observer.ts apps/web/src/scene/stream/ws.ts packages/contracts/src/stream.ts docs/reviews/2026-12-14-routing.md -->
+<!-- sources:internal/runtime/runtime.go internal/world/kernel.go cmd/runtime/main.go internal/runtime/restore.go internal/store/worldlog.go internal/store/filelog/filelog.go internal/mind/mind.go internal/mind/decide.go internal/mind/think.go internal/mind/models/models.go internal/mind/budget/ledger.go apps/web/src/observer.ts apps/web/src/scene/stream/ws.ts packages/contracts/src/stream.ts docs/reviews/2026-12-14-routing.md -->

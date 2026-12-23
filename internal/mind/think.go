@@ -39,19 +39,19 @@ const (
 
 // Question is what it asks, with all that it knows and that bears on it.
 type Question struct {
-	ID    string // also the name under which the request is paid for
-	Layer Layer
-	About Occasion
-	Of    []string // the kinds, or the recipes that fail
-	Facts Facts
-	Judge []Judge // for a judgement
+	ID    string   `json:"id"` // also the name under which the request is paid for
+	Layer Layer    `json:"layer"`
+	About Occasion `json:"about"`
+	Of    []string `json:"of,omitzero"` // the kinds, or the recipes that fail
+	Facts Facts    `json:"facts"`
+	Judge []Judge  `json:"judge,omitzero"` // for a judgement
 }
 
 // Judge is one thing to be judged: how likely it is, or which of the options.
 type Judge struct {
-	Name    string
-	Ask     string
-	Options []string
+	Name    string   `json:"name"`
+	Ask     string   `json:"ask"`
+	Options []string `json:"options,omitzero"`
 }
 
 // Answer is what came of a question.
