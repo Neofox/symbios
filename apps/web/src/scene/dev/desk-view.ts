@@ -7,9 +7,9 @@ import { el, lay } from "./ui.ts";
  * other, so all of it is put in as text and none of it as markup, not even as escaped markup.
  */
 
-const DID: Record<DeskTask, string> = { run: "Typed", write: "Wrote a file", read: "Opened a file" };
+const DID: Record<DeskTask, string> = { run: "Typed", write: "Wrote a file", read: "Opened a file", open: "Read a page of the internet", publish: "Published its folder" };
 const REFUSED: Record<DeskRefusal, string> = {
-  off: "The machine did not run", late: "It took too long and was stopped", limit: "That was enough for one day", unusable: "The machine cannot do that",
+  off: "The machine did not run", late: "It took too long and was stopped", limit: "That was enough for one day", unusable: "The machine cannot do that", not_allowed: "That did not go through",
 };
 
 /**
