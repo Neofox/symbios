@@ -35,7 +35,7 @@ func New(base, key string, log *slog.Logger) (*Client, error) {
 		return nil, errors.New("SYMBIOS_DESK_KEY must be set, at least 24 characters, as for the gatekeeper")
 	}
 	return &Client{url: base + "/v1/desk", key: key, log: log, http: &http.Client{
-		Timeout:       70 * time.Second,
+		Timeout:       90 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		Transport:     &http.Transport{Proxy: nil, MaxIdleConns: 1, IdleConnTimeout: time.Minute},
 	}}, nil

@@ -68,7 +68,22 @@ func run(log *slog.Logger) (err error) {
 	}
 	defer diary.Close()
 	k := &gatekeeper.Keeper{Machine: m, Key: key, Diary: diary, Log: log, Now: time.Now}
-	srv := &http.Server{Addr: addr, Handler: k, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 8 << 10}
+	if os.Getenv("SYMBIOS_DESK_READING") == "1" {
+		k.Library = gatekeeper.NewLibrary()
+	}
+	if at := os.Getenv("SYMBIOS_DESK_REPOSITORY"); at != "" {
+		name := os.Getenv("SYMBIOS_DESK_AUTHOR")
+		r := &gatekeeper.Repository{Dir: filepath.Join(dir, "repository"), URL: at, Key: os.Getenv("SYMBIOS_DESK_REPOSITORY_KEY"), Name: name, Mail: name + "@users.noreply.github.com"}
+		if name == "" {
+			return errors.New("SYMBIOS_DESK_AUTHOR must be the name of the account that the repository belongs to")
+		}
+		if err := r.Ready(); err != nil {
+			return err
+		}
+		k.Repository = r
+	}
+	log.Info("gatekeeper: beside typing", "reading", k.Library != nil, "repository", k.Repository != nil)
+	srv := &http.Server{Addr: addr, Handler: k, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 80 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 8 << 10}
 	failed := make(chan error, 1)
 	go func() { failed <- srv.ListenAndServe() }()
 	log.Info("gatekeeper: serving", "addr", addr)

@@ -20,6 +20,10 @@ type DeskDraft struct {
 	Path *string `json:"path"`
 	// Text: With write: everything that the file is to hold. Otherwise null.
 	Text *string `json:"text"`
+	// Page: With open: the address of a page. Otherwise null.
+	Page *string `json:"page"`
+	// Note: With publish: a line about what is new. Otherwise null.
+	Note *string `json:"note"`
 	// Making: What it is making here, in one sentence, or null if that did not
 	// change.
 	Making *string `json:"making"`
@@ -31,19 +35,21 @@ func (DeskDraft) SchemaName() string { return "DeskDraft" }
 type DeskDeed string
 
 const (
-	DeskDeedRun   DeskDeed = "run"
-	DeskDeedWrite DeskDeed = "write"
-	DeskDeedRead  DeskDeed = "read"
-	DeskDeedLeave DeskDeed = "leave"
+	DeskDeedRun     DeskDeed = "run"
+	DeskDeedWrite   DeskDeed = "write"
+	DeskDeedRead    DeskDeed = "read"
+	DeskDeedOpen    DeskDeed = "open"
+	DeskDeedPublish DeskDeed = "publish"
+	DeskDeedLeave   DeskDeed = "leave"
 )
 
 // DeskDeedValues lists every DeskDeed in schema order.
-var DeskDeedValues = []DeskDeed{DeskDeedRun, DeskDeedWrite, DeskDeedRead, DeskDeedLeave}
+var DeskDeedValues = []DeskDeed{DeskDeedRun, DeskDeedWrite, DeskDeedRead, DeskDeedOpen, DeskDeedPublish, DeskDeedLeave}
 
 // Valid reports whether v is a declared DeskDeed.
 func (v DeskDeed) Valid() bool {
 	switch v {
-	case DeskDeedRun, DeskDeedWrite, DeskDeedRead, DeskDeedLeave:
+	case DeskDeedRun, DeskDeedWrite, DeskDeedRead, DeskDeedOpen, DeskDeedPublish, DeskDeedLeave:
 		return true
 	}
 	return false

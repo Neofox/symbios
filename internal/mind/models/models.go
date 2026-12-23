@@ -295,7 +295,7 @@ func stroke(res WriteResult) mind.Answer {
 		}
 		return *s
 	}
-	a := mind.Answer{Thought: tidy(d.Thought), Stroke: &mind.Stroke{Do: string(d.Do), Command: some(d.Command), Path: some(d.Path), Text: some(d.Text), Making: tidy(some(d.Making))}}
+	a := mind.Answer{Thought: tidy(d.Thought), Stroke: &mind.Stroke{Do: string(d.Do), Command: some(d.Command), Path: some(d.Path), Text: some(d.Text), Page: strings.TrimSpace(some(d.Page)), Note: tidy(some(d.Note)), Making: tidy(some(d.Making))}}
 	a.Inwards.Said = tidy(some(d.Say))
 	return a
 }

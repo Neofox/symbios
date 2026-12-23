@@ -12,6 +12,8 @@
     "command",
     "path",
     "text",
+    "page",
+    "note",
     "making"
   ],
   "properties": {
@@ -50,6 +52,20 @@
         "null"
       ]
     },
+    "page": {
+      "description": "With open: the address of a page. Otherwise null.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "note": {
+      "description": "With publish: a line about what is new. Otherwise null.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "making": {
       "description": "What it is making here, in one sentence, or null if that did not change.",
       "type": [
@@ -66,6 +82,8 @@
         "run",
         "write",
         "read",
+        "open",
+        "publish",
         "leave"
       ]
     }

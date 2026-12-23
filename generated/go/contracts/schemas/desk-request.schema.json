@@ -31,6 +31,18 @@
       "description": "With write.",
       "type": "string",
       "maxLength": 32000
+    },
+    "page": {
+      "description": "With open: a page of one of the sites that the gatekeeper's list holds. Nothing goes along with it.",
+      "type": "string",
+      "minLength": 9,
+      "maxLength": 300
+    },
+    "note": {
+      "description": "With publish: what is new, in the creature's own words.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
     }
   },
   "$defs": {
@@ -45,7 +57,9 @@
       "enum": [
         "run",
         "write",
-        "read"
+        "read",
+        "open",
+        "publish"
       ]
     },
     "DeskPath": {

@@ -121,18 +121,30 @@ func (l *Lima) in(ctx context.Context, given io.Reader, out io.Writer, args ...s
 
 // Do has the machine do one thing.
 func (l *Lima) Do(ctx context.Context, request []byte) ([]byte, error) {
-	var out capped
+	out := capped{most: mostReply}
 	if err := l.in(ctx, bytes.NewReader(request), &out, "sudo", helper); err != nil {
 		return nil, err
 	}
 	return out.Bytes(), nil
 }
 
+// Pack returns the folder public of the creature's home.
+func (l *Lima) Pack(ctx context.Context) ([]byte, error) {
+	out := capped{most: mostPack}
+	if err := l.in(ctx, nil, &out, "sudo", helper, "pack"); err != nil {
+		return nil, err
+	}
+	return out.Bytes(), nil
+}
+
 // capped keeps no more than an answer can be long.
-type capped struct{ bytes.Buffer }
+type capped struct {
+	bytes.Buffer
+	most int
+}
 
 func (c *capped) Write(p []byte) (int, error) {
-	if c.Len()+len(p) > mostReply {
+	if c.Len()+len(p) > c.most {
 		return 0, errors.New("its answer is too long")
 	}
 	return c.Buffer.Write(p)
@@ -201,7 +213,7 @@ func (l *Lima) Check(ctx context.Context) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	var out capped
+	out := capped{most: mostReply}
 	if err := l.in(ctx, strings.NewReader(ways), &out, append([]string{"sudo", "python3", "-I", "-"}, args...)...); err != nil {
 		return fmt.Errorf("gatekeeper: the ways out could not be tried: %w", err)
 	}

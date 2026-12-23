@@ -14,6 +14,11 @@ type DeskRequest struct {
 	Path *DeskPath `json:"path,omitzero"`
 	// Text: With write.
 	Text *string `json:"text,omitzero"`
+	// Page: With open: a page of one of the sites that the gatekeeper's list
+	// holds. Nothing goes along with it.
+	Page *string `json:"page,omitzero"`
+	// Note: With publish: what is new, in the creature's own words.
+	Note *string `json:"note,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
@@ -24,18 +29,20 @@ type DeskRequestID string
 type DeskTask string
 
 const (
-	DeskTaskRun   DeskTask = "run"
-	DeskTaskWrite DeskTask = "write"
-	DeskTaskRead  DeskTask = "read"
+	DeskTaskRun     DeskTask = "run"
+	DeskTaskWrite   DeskTask = "write"
+	DeskTaskRead    DeskTask = "read"
+	DeskTaskOpen    DeskTask = "open"
+	DeskTaskPublish DeskTask = "publish"
 )
 
 // DeskTaskValues lists every DeskTask in schema order.
-var DeskTaskValues = []DeskTask{DeskTaskRun, DeskTaskWrite, DeskTaskRead}
+var DeskTaskValues = []DeskTask{DeskTaskRun, DeskTaskWrite, DeskTaskRead, DeskTaskOpen, DeskTaskPublish}
 
 // Valid reports whether v is a declared DeskTask.
 func (v DeskTask) Valid() bool {
 	switch v {
-	case DeskTaskRun, DeskTaskWrite, DeskTaskRead:
+	case DeskTaskRun, DeskTaskWrite, DeskTaskRead, DeskTaskOpen, DeskTaskPublish:
 		return true
 	}
 	return false

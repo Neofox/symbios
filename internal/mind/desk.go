@@ -27,7 +27,7 @@ const (
 	mostDesk     = 30        // minutes at a stretch
 	deskPiece    = 30_000    // it sits for so long at a time
 	typeMillis   = 35_000    // between two thoughts there
-	screenMillis = 90_000    // then it no longer waits for the machine
+	screenMillis = 110_000   // then it no longer waits for the machine
 	perDayDesk   = 240       // things it types in one island day
 	deskAgain    = 3_600_000 // so long it leaves a dark machine alone
 	roomLines    = 8         // what it remembers of the screen
@@ -46,8 +46,10 @@ type Desk struct {
 	Files   []File         `json:"files"`
 	Waits   *Line          `json:"waits,omitzero"` // typed, and nothing came back yet
 	Up      bool           `json:"up,omitzero"`    // it has had enough
-	Dark    bool           `json:"dark,omitzero"`  // there was no answer from the machine
-	Later   contracts.Tick `json:"later,omitzero"` // so long it leaves the dark machine alone
+	// Can is what else its machine lets it do: open pages, publish.
+	Can   []contracts.DeskTask `json:"can,omitzero"`
+	Dark  bool                 `json:"dark,omitzero"`  // there was no answer from the machine
+	Later contracts.Tick       `json:"later,omitzero"` // so long it leaves the dark machine alone
 }
 
 // Line is one thing it did there, and what the screen showed then.
@@ -56,7 +58,7 @@ type Line struct {
 	Tick    contracts.Tick        `json:"tick"`
 	Do      contracts.DeskTask    `json:"do"`
 	Path    string                `json:"path,omitzero"`
-	Typed   string                `json:"typed,omitzero"` // a command, or what it wrote into a file
+	Typed   string                `json:"typed,omitzero"` // a command, what it wrote into a file, a page or a note
 	Shown   string                `json:"shown,omitzero"`
 	Exit    *int64                `json:"exit,omitzero"`
 	Refused contracts.DeskRefusal `json:"refused,omitzero"`
@@ -70,10 +72,12 @@ type File struct {
 
 // Stroke is what a thought wants of the machine.
 type Stroke struct {
-	Do      string `json:"do"` // run, write, read or leave
+	Do      string `json:"do"` // run, write, read, open, publish or leave
 	Command string `json:"command,omitzero"`
 	Path    string `json:"path,omitzero"`
 	Text    string `json:"text,omitzero"`
+	Page    string `json:"page,omitzero"`
+	Note    string `json:"note,omitzero"`
 	Making  string `json:"making,omitzero"`
 }
 
@@ -89,6 +93,7 @@ type Screen struct {
 	New      bool     `json:"youHaveNeverUsedIt,omitzero"`
 	Making   string   `json:"youAreMakingHere,omitzero"`
 	Files    []string `json:"yourFilesHere"`
+	Can      []string `json:"youCanAlso,omitzero"`
 	Lines    []Shown  `json:"onTheScreen"`
 }
 
@@ -198,6 +203,9 @@ func (m *Mind) screen() Screen {
 	for _, f := range d.Files {
 		s.Files = append(s.Files, fmt.Sprintf("%s, %d bytes", f.Path, f.Bytes))
 	}
+	for _, c := range d.Can {
+		s.Can = append(s.Can, string(c))
+	}
 	for i, l := range d.Lines {
 		most := roomOlder
 		if i == len(d.Lines)-1 {
@@ -205,6 +213,8 @@ func (m *Mind) screen() Screen {
 		}
 		shows := ends(l.Shown, most)
 		switch {
+		case l.Refused == contracts.DeskRefusalNotAllowed:
+			shows = "(it was not done) " + shows
 		case l.Refused == contracts.DeskRefusalLate:
 			shows += "\n(it took longer than the machine allows and was stopped)"
 		case l.Refused != "":
@@ -225,6 +235,10 @@ func (l Line) did() string {
 		return "wrote the file " + l.Path
 	case contracts.DeskTaskRead:
 		return "read the file " + l.Path
+	case contracts.DeskTaskOpen:
+		return "opened a page that strangers wrote"
+	case contracts.DeskTaskPublish:
+		return "published your folder public"
 	}
 	return "ran a command"
 }
@@ -263,6 +277,14 @@ func (m *Mind) typed(a Answer) {
 		l.Path, l.Typed, r.Path, r.Text = w.Path, w.Text, new(contracts.DeskPath(w.Path)), &w.Text
 	case contracts.DeskTaskRead:
 		l.Path, r.Path = w.Path, new(contracts.DeskPath(w.Path))
+	case contracts.DeskTaskOpen:
+		l.Typed, r.Page = w.Page, &w.Page
+	case contracts.DeskTaskPublish:
+		note := short(m.unsaid(w.Note), 200)
+		if note == "" {
+			note = "Something new"
+		}
+		l.Typed, r.Note = note, &note
 	default:
 		d.Up = true
 		return
@@ -277,7 +299,7 @@ func (m *Mind) typed(a Answer) {
 	}
 	if raw, err := json.Marshal(r); err != nil || contracts.Validate(r.SchemaName(), raw) != nil {
 		// A name that is no name for a file, or nothing to type.
-		m.showed(contracts.DeskReply{ID: r.ID, Refused: new(contracts.DeskRefusalUnusable), Files: d.files()})
+		m.showed(contracts.DeskReply{ID: r.ID, Refused: new(contracts.DeskRefusalUnusable), Files: d.files(), Can: d.Can})
 		return
 	}
 	m.stroke = &r
@@ -311,9 +333,11 @@ func (m *Mind) showed(r contracts.DeskReply) {
 		d.Up = true
 		return
 	}
-	d.Files = []File{}
-	for _, f := range r.Files {
-		d.Files = append(d.Files, File{f.Path, f.Bytes})
+	if d.Can = r.Can; l.Refused != contracts.DeskRefusalNotAllowed {
+		d.Files = []File{}
+		for _, f := range r.Files {
+			d.Files = append(d.Files, File{f.Path, f.Bytes})
+		}
 	}
 	d.Lines = append(d.Lines, l)
 	d.Lines = d.Lines[max(0, len(d.Lines)-roomLines):]

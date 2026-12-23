@@ -981,11 +981,22 @@ export const DeskDraftFixtures: Readonly<Record<string, T.DeskDraft>> = {
     "command": null,
     "path": "sheep.py",
     "text": "for i in range(5):\n    print('baa', i)\n",
-    "making": "A list of the sheep, with a line about each."
+    "making": "A list of the sheep, with a line about each.",
+    "page": null,
+    "note": null
   },
 };
 
 export const DeskReplyFixtures: Readonly<Record<string, T.DeskReply>> = {
+  "not-allowed": {
+    "id": "desk_07fffb000005",
+    "shown": "That site is not on the list.",
+    "files": [],
+    "can": [
+      "open"
+    ],
+    "refused": "not_allowed"
+  },
   "off": {
     "id": "desk_07fffb000004",
     "shown": "",
@@ -1006,6 +1017,16 @@ export const DeskReplyFixtures: Readonly<Record<string, T.DeskReply>> = {
 };
 
 export const DeskRequestFixtures: Readonly<Record<string, T.DeskRequest>> = {
+  "open": {
+    "id": "desk_07fffb000003",
+    "do": "open",
+    "page": "https://en.wikipedia.org/wiki/Sheep"
+  },
+  "publish": {
+    "id": "desk_07fffb000004",
+    "do": "publish",
+    "note": "The first chapter about the sheep."
+  },
   "run": {
     "id": "desk_07fffb000001",
     "do": "run",

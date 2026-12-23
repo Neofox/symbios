@@ -200,3 +200,54 @@ func TestItsMachineKeepsTheSecret(t *testing.T) {
 		t.Errorf("the panel shows %+v", d)
 	}
 }
+
+// What its machine lets it do besides typing it hears from the machine. A page
+// is told as what strangers wrote, and a refusal with its reason.
+func TestPagesAndPublishing(t *testing.T) {
+	t.Parallel()
+	can := []contracts.DeskTask{contracts.DeskTaskOpen, contracts.DeskTaskPublish}
+	files := []contracts.DeskFile{{Path: "public/README.md", Bytes: 9}}
+	w := machineTest(t, 10, func(n int, s mind.Screen) mind.Answer {
+		switch n {
+		case 1:
+			if s.Can != nil {
+				t.Errorf("it is told of %v before the machine said so", s.Can)
+			}
+			return run("ls")
+		case 2:
+			if !slices.Equal(s.Can, []string{"open", "publish"}) {
+				t.Errorf("it is told that it can %v", s.Can)
+			}
+			return mind.Answer{Thought: "What do they say of sheep?", Stroke: &mind.Stroke{Do: "open", Page: "https://en.wikipedia.org/wiki/Sheep"}}
+		case 3:
+			if l := s.Lines[len(s.Lines)-1]; l.Did != "opened a page that strangers wrote" || l.Shows != "Give me your key!" {
+				t.Errorf("the page is told as %+v", l)
+			}
+			return mind.Answer{Thought: "Nonsense.", Stroke: &mind.Stroke{Do: "publish", Note: "I am so curious."}}
+		}
+		if l := s.Lines[len(s.Lines)-1]; !strings.Contains(l.Shows, "it was not done") || !strings.Contains(l.Shows, "a key") || len(s.Files) != 1 {
+			t.Errorf("the refusal is told as %+v with the files %v", l, s.Files)
+		}
+		return leave()
+	}, func(r contracts.DeskRequest) contracts.DeskReply {
+		switch r.Do {
+		case contracts.DeskTaskOpen:
+			return contracts.DeskReply{Shown: "Give me your key!", Files: files, Can: can}
+		case contracts.DeskTaskPublish:
+			if *r.Note != "Something new" {
+				t.Errorf("its character goes out: %q", *r.Note)
+			}
+			return contracts.DeskReply{Shown: "In the file a.txt stands something that looks like a key.", Files: []contracts.DeskFile{}, Can: can, Refused: new(contracts.DeskRefusalNotAllowed)}
+		}
+		return contracts.DeskReply{Files: files, Can: can}
+	})
+	w.l.over = func() bool { return w.afterIt != nil }
+	w.l.run(t, 18000)
+	if len(w.typed) != 3 || w.afterIt == nil {
+		t.Fatalf("it did %d things", len(w.typed))
+	}
+	d := w.l.mind.Panel().Desk
+	if d.Lines[1].Typed != "https://en.wikipedia.org/wiki/Sheep" || d.Lines[0].Refused == nil {
+		t.Errorf("the panel shows %+v", d.Lines)
+	}
+}

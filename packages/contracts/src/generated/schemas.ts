@@ -2419,6 +2419,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "command",
       "path",
       "text",
+      "page",
+      "note",
       "making"
     ],
     "properties": {
@@ -2457,6 +2459,20 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "null"
         ]
       },
+      "page": {
+        "description": "With open: the address of a page. Otherwise null.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "note": {
+        "description": "With publish: a line about what is new. Otherwise null.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
       "making": {
         "description": "What it is making here, in one sentence, or null if that did not change.",
         "type": [
@@ -2473,6 +2489,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "run",
           "write",
           "read",
+          "open",
+          "publish",
           "leave"
         ]
       }
@@ -2517,6 +2535,15 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "$ref": "#/$defs/DeskFile"
         }
       },
+      "can": {
+        "description": "What else it can do than run, write and read: as much as the gatekeeper was given.",
+        "type": "array",
+        "maxItems": 2,
+        "uniqueItems": true,
+        "items": {
+          "$ref": "desk-request.schema.json#/$defs/DeskTask"
+        }
+      },
       "refused": {
         "description": "Why nothing was done, or not to the end.",
         "$ref": "#/$defs/DeskRefusal"
@@ -2546,13 +2573,14 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "DeskRefusal": {
         "title": "DeskRefusal",
-        "description": "off: the computer does not run. late: it took too long and was stopped. limit: enough for today. unusable: it cannot be done like that.",
+        "description": "off: the computer does not run. late: it took too long and was stopped. limit: enough for today. unusable: it cannot be done like that. not_allowed: the gatekeeper does not let it through, and shown says why.",
         "type": "string",
         "enum": [
           "off",
           "late",
           "limit",
-          "unusable"
+          "unusable",
+          "not_allowed"
         ]
       }
     }
@@ -2590,6 +2618,18 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "description": "With write.",
         "type": "string",
         "maxLength": 32000
+      },
+      "page": {
+        "description": "With open: a page of one of the sites that the gatekeeper's list holds. Nothing goes along with it.",
+        "type": "string",
+        "minLength": 9,
+        "maxLength": 300
+      },
+      "note": {
+        "description": "With publish: what is new, in the creature's own words.",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
       }
     },
     "$defs": {
@@ -2604,7 +2644,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "enum": [
           "run",
           "write",
-          "read"
+          "read",
+          "open",
+          "publish"
         ]
       },
       "DeskPath": {

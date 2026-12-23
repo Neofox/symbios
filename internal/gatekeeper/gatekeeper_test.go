@@ -22,12 +22,15 @@ const key = "a-key-for-the-tests-alone"
 type machine struct {
 	asked []string
 	says  func(request string) ([]byte, error)
+	pack  []byte
 }
 
 func (m *machine) Do(_ context.Context, request []byte) ([]byte, error) {
 	m.asked = append(m.asked, string(request))
 	return m.says(string(request))
 }
+
+func (m *machine) Pack(context.Context) ([]byte, error) { return m.pack, nil }
 
 func keeper(says func(string) ([]byte, error)) (*Keeper, *machine, *bytes.Buffer) {
 	m, diary := &machine{says: says}, &bytes.Buffer{}

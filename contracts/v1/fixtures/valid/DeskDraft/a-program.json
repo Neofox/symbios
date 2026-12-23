@@ -5,5 +5,7 @@
   "command": null,
   "path": "sheep.py",
   "text": "for i in range(5):\n    print('baa', i)\n",
-  "making": "A list of the sheep, with a line about each."
+  "making": "A list of the sheep, with a line about each.",
+  "page": null,
+  "note": null
 }

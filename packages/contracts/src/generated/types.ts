@@ -899,12 +899,16 @@ export interface DeskDraft {
   path: string | null;
   /** With write: everything that the file is to hold. Otherwise null. */
   text: string | null;
+  /** With open: the address of a page. Otherwise null. */
+  page: string | null;
+  /** With publish: a line about what is new. Otherwise null. */
+  note: string | null;
   /** What it is making here, in one sentence, or null if that did not change. */
   making: string | null;
 }
 
-export type DeskDeed = "run" | "write" | "read" | "leave";
-export const DeskDeedValues = ["run", "write", "read", "leave"] as const satisfies readonly DeskDeed[];
+export type DeskDeed = "run" | "write" | "read" | "open" | "publish" | "leave";
+export const DeskDeedValues = ["run", "write", "read", "open", "publish", "leave"] as const satisfies readonly DeskDeed[];
 
 // ---- desk-reply.schema.json ----
 
@@ -925,6 +929,8 @@ export interface DeskReply {
   exit?: number;
   /** The files in its home, the last changed first. */
   files: DeskFile[];
+  /** What else it can do than run, write and read: as much as the gatekeeper was given. */
+  can?: DeskTask[];
   /** Why nothing was done, or not to the end. */
   refused?: DeskRefusal;
 }
@@ -936,10 +942,11 @@ export interface DeskFile {
 
 /**
  * off: the computer does not run. late: it took too long and was stopped. limit: enough for
- * today. unusable: it cannot be done like that.
+ * today. unusable: it cannot be done like that. not_allowed: the gatekeeper does not let it
+ * through, and shown says why.
  */
-export type DeskRefusal = "off" | "late" | "limit" | "unusable";
-export const DeskRefusalValues = ["off", "late", "limit", "unusable"] as const satisfies readonly DeskRefusal[];
+export type DeskRefusal = "off" | "late" | "limit" | "unusable" | "not_allowed";
+export const DeskRefusalValues = ["off", "late", "limit", "unusable", "not_allowed"] as const satisfies readonly DeskRefusal[];
 
 // ---- desk-request.schema.json ----
 
@@ -957,12 +964,19 @@ export interface DeskRequest {
   path?: DeskPath;
   /** With write. */
   text?: string;
+  /**
+   * With open: a page of one of the sites that the gatekeeper's list holds. Nothing goes along
+   * with it.
+   */
+  page?: string;
+  /** With publish: what is new, in the creature's own words. */
+  note?: string;
 }
 
 export type DeskRequestId = string;
 
-export type DeskTask = "run" | "write" | "read";
-export const DeskTaskValues = ["run", "write", "read"] as const satisfies readonly DeskTask[];
+export type DeskTask = "run" | "write" | "read" | "open" | "publish";
+export const DeskTaskValues = ["run", "write", "read", "open", "publish"] as const satisfies readonly DeskTask[];
 
 export type DeskPath = string;
 

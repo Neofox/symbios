@@ -44,9 +44,21 @@ for d,dirs,files in os.walk('.'):
             out.append((-s.st_mtime,p,s.st_size))
     if n>5000: break
 print(json.dumps([{'path':p,'bytes':b} for _,p,b in sorted(out)[:40]]))"""
+PACK = """import os,sys,tarfile
+t=tarfile.open(fileobj=sys.stdout.buffer,mode='w|')
+if os.path.isdir('public') and not os.path.islink('public'):
+    os.chdir('public')
+    for d,dirs,files in os.walk('.'):
+        for f in sorted(files):
+            p=os.path.relpath(os.path.join(d,f),'.')
+            if os.path.islink(p) or not os.path.isfile(p): continue
+            i=tarfile.TarInfo(p)
+            i.size=os.path.getsize(p)
+            with open(p,'rb') as r: t.addfile(i,r)
+t.close()"""
 
 
-def inside(name, argv, given=b"", seconds=SECONDS):
+def inside(name, argv, given=b"", seconds=SECONDS, most=FLOOD, apart=False):
     """Runs argv as the creature. Returns its output, how it ended, and whether it was stopped."""
     unit = "stroke-%s.service" % name
     cmd = ["systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--unit", unit, "--uid=islander", "--gid=islander", "--working-directory=" + HOME,
@@ -54,7 +66,7 @@ def inside(name, argv, given=b"", seconds=SECONDS):
     for p in ROOM + ["RuntimeMaxSec=%d" % seconds]:
         cmd += ["--property=" + p]
     began = time.monotonic()
-    p = subprocess.Popen(cmd + ["--"] + argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    p = subprocess.Popen(cmd + ["--"] + argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL if apart else subprocess.STDOUT)
 
     def feed():
         try:
@@ -70,7 +82,7 @@ def inside(name, argv, given=b"", seconds=SECONDS):
         if not more:
             break
         out += more
-        if len(out) > FLOOD:
+        if len(out) > most:
             stopped = True
             subprocess.run(["systemctl", "kill", "--signal=KILL", unit], stderr=subprocess.DEVNULL)
             break
@@ -80,7 +92,7 @@ def inside(name, argv, given=b"", seconds=SECONDS):
     except subprocess.TimeoutExpired:
         p.kill()
         ended = p.wait()
-    return out[:FLOOD], ended & 255, stopped or time.monotonic() - began >= seconds
+    return out[:most], ended & 255, stopped or time.monotonic() - began >= seconds
 
 
 def shown(raw):
@@ -92,7 +104,17 @@ def shown(raw):
     return text[: MOST * 2 // 3] + "\n[…]\n" + text[-(MOST // 3 - 10):], True
 
 
+def pack():
+    """Writes the folder public to the output, as the creature sees it."""
+    raw, ended, _ = inside("pack-%d" % time.monotonic_ns(), ["/usr/bin/python3", "-I", "-c", PACK], most=24 * 1024 * 1024, apart=True)
+    if ended:
+        sys.exit("it could not be packed")
+    sys.stdout.buffer.write(raw)
+
+
 def main():
+    if sys.argv[1:] == ["pack"]:
+        return pack()
     r = json.loads(sys.stdin.buffer.read(200_000))
     name = r["id"].replace("_", "-")
     reply = {"id": r["id"], "shown": ""}

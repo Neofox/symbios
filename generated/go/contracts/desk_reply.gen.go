@@ -15,6 +15,9 @@ type DeskReply struct {
 	Exit *int64 `json:"exit,omitzero"`
 	// Files: The files in its home, the last changed first.
 	Files []DeskFile `json:"files"`
+	// Can: What else it can do than run, write and read: as much as the gatekeeper
+	// was given.
+	Can []DeskTask `json:"can,omitzero"`
 	// Refused: Why nothing was done, or not to the end.
 	Refused *DeskRefusal `json:"refused,omitzero"`
 }
@@ -32,22 +35,24 @@ func (DeskFile) SchemaName() string { return "DeskFile" }
 
 // DeskRefusal: off: the computer does not run. late: it took too long and was
 // stopped. limit: enough for today. unusable: it cannot be done like that.
+// not_allowed: the gatekeeper does not let it through, and shown says why.
 type DeskRefusal string
 
 const (
-	DeskRefusalOff      DeskRefusal = "off"
-	DeskRefusalLate     DeskRefusal = "late"
-	DeskRefusalLimit    DeskRefusal = "limit"
-	DeskRefusalUnusable DeskRefusal = "unusable"
+	DeskRefusalOff        DeskRefusal = "off"
+	DeskRefusalLate       DeskRefusal = "late"
+	DeskRefusalLimit      DeskRefusal = "limit"
+	DeskRefusalUnusable   DeskRefusal = "unusable"
+	DeskRefusalNotAllowed DeskRefusal = "not_allowed"
 )
 
 // DeskRefusalValues lists every DeskRefusal in schema order.
-var DeskRefusalValues = []DeskRefusal{DeskRefusalOff, DeskRefusalLate, DeskRefusalLimit, DeskRefusalUnusable}
+var DeskRefusalValues = []DeskRefusal{DeskRefusalOff, DeskRefusalLate, DeskRefusalLimit, DeskRefusalUnusable, DeskRefusalNotAllowed}
 
 // Valid reports whether v is a declared DeskRefusal.
 func (v DeskRefusal) Valid() bool {
 	switch v {
-	case DeskRefusalOff, DeskRefusalLate, DeskRefusalLimit, DeskRefusalUnusable:
+	case DeskRefusalOff, DeskRefusalLate, DeskRefusalLimit, DeskRefusalUnusable, DeskRefusalNotAllowed:
 		return true
 	}
 	return false

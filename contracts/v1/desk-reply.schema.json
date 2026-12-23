@@ -37,6 +37,15 @@
         "$ref": "#/$defs/DeskFile"
       }
     },
+    "can": {
+      "description": "What else it can do than run, write and read: as much as the gatekeeper was given.",
+      "type": "array",
+      "maxItems": 2,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "desk-request.schema.json#/$defs/DeskTask"
+      }
+    },
     "refused": {
       "description": "Why nothing was done, or not to the end.",
       "$ref": "#/$defs/DeskRefusal"
@@ -66,13 +75,14 @@
     },
     "DeskRefusal": {
       "title": "DeskRefusal",
-      "description": "off: the computer does not run. late: it took too long and was stopped. limit: enough for today. unusable: it cannot be done like that.",
+      "description": "off: the computer does not run. late: it took too long and was stopped. limit: enough for today. unusable: it cannot be done like that. not_allowed: the gatekeeper does not let it through, and shown says why.",
       "type": "string",
       "enum": [
         "off",
         "late",
         "limit",
-        "unusable"
+        "unusable",
+        "not_allowed"
       ]
     }
   }
