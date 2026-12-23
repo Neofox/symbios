@@ -15,7 +15,7 @@ const LAYER: Record<MindLayer, string> = {
   deep_thought: "deep thought",
 };
 
-export type Clock = Pick<ClockRules, "dayLengthMillis" | "startTimeOfDay" | "stepMillis">;
+type Clock = Pick<ClockRules, "dayLengthMillis" | "startTimeOfDay" | "stepMillis">;
 
 function onIsland(tick: number, clock: Clock): { day: number; time: string } {
   const days = (tick * clock.stepMillis) / clock.dayLengthMillis + clock.startTimeOfDay;

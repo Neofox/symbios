@@ -255,7 +255,7 @@ export function pickedBlocks(e: Entity, s: Pick<HudState, "workshop" | "name">):
 
 // ---- Tools: the raw numbers
 
-export function numberBlocks(s: HudState): Block[] {
+function numberBlocks(s: HudState): Block[] {
   const { info } = s;
   const m = s.metrics();
   const drawing: Block = {
