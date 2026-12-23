@@ -1,8 +1,8 @@
 # Creature foundations — a world with hooks, and minds outside it
 
-**Date:** 23 December 2026 · **Status:** every question is
-settled with Jérôme; the whole waits for his approval. Nothing here is built, and
-nothing is built before he approves it.
+**Date:** 23 December 2026 · **Status:** draft. One question is
+open: how much of layer 1, what it learns by itself, is built now. Nothing here is
+built, and nothing is built before Jérôme approves the whole.
 
 ## Goal
 
@@ -29,6 +29,7 @@ the creature then does with its days comes next.
 | C9 | Small thoughts run on GPT-6.1 Terra. Deep ones stay on GPT-6.2 Sol, as chosen before. | "Terra 6.1" |
 | C10 | Jérôme can see everything in its mind but its character, which he learns by watching. | "All but its character" |
 | C11 | The phase ends with one island day on the real models, spending at most $3. | "Yes, one day" |
+| C12 | Its intelligence has five layers, and the decision API is one of them. | "Don't forget that we have the intelligence in like 4 or 5 layers, including the decision API." |
 
 Earlier decisions still hold: creating comes before surviving, no permanent
 death, a language model is a tool and not the creature, visitors never command
@@ -141,29 +142,69 @@ The world already keeps every event for good
 a record of what it thought, chose and forgot. Both are for Jérôme and for
 tests. The creature has no way to look anything up in them.
 
-## When it asks a model
+## Five layers of intelligence
 
-The [cognitive design](<../../brainstorming/Symbios Cognitive Architecture and Emergent Intelligence.md>)
-already says when. Daily life runs on the creature's own rules, at no cost. It
-asks a model when it meets something new, keeps failing, wants to make something,
-or thinks back over its day. When nothing meaningful changed, it does not ask.
-Without a model, or with the money spent, it lives on by its own rules.
+From the [cognitive design](<../../brainstorming/Symbios Cognitive Architecture and Emergent Intelligence.md>).
+The language model is a tool the creature can use, and the lower a layer, the
+more often it is used.
 
-What $90 a month allows is about $3 a day of ours, which is two days on the
-island. Prices are from
-[OpenAI's page](https://developers.openai.com/api/docs/pricing) on 23 December
-2026. The size of a thought is an estimate, not a measurement: today's view of
-the world and some memories, about 6,600 tokens in, with 1,000 out for a small
-thought and 8,000 for a deep one.
+| Layer | What it is | What it does | Runs on | Cost each, about |
+| - | - | - | - | -: |
+| 0 | Built-in rules | Walking a known way, resting, carrying on with what it was doing | Its own code | nothing |
+| 1 | What it has learned | Rules of thumb it worked out itself and has tested | Its own code | nothing |
+| 2 | Quick judgements | Yes or no, one of these, or how much: "Is this new to me? Does it matter to what I am doing? Do I know enough? Is a bigger thought worth it?" | OpenAI's Decisions API, `gpt-6-luna` | $0.0005 |
+| 3 | Small thoughts | What is this? What could I try? What did today teach me? | `gpt-6.1-terra`, low effort | $0.009 |
+| 4 | Deep thoughts | A hard failure, an invention, a plan over days | `gpt-6.2-sol`, high effort | $0.09 |
 
-| Thought | Model | Cost, about | For $3, about |
-| - | - | -: | -: |
-| Small | GPT-6.1 Terra, low effort | $0.009 | 330 |
-| Small, the choice not taken | GPT-6.2 Sol, low effort | $0.018 | 165 |
-| Deep | GPT-6.2 Sol, high effort | $0.09 | 34 |
+- **The lowest layer that can handle it does.** It goes up a layer when the one
+  below fails or is not sure. The choice is made by plain rules in the mind that
+  no model and nothing it learns can rewrite.
+- **It moves down with experience.** What took a small thought the first time
+  becomes a learned rule once it has held up. That is how it needs the models
+  less as it grows.
+- **When nothing meaningful changed, nothing is paid for.**
+- **With no network or no money, layers 0 and 1 carry on.**
 
-So an island day has room for about five deep thoughts and 115 small ones. Both
-models are settings, so World Lab can compare others later.
+### What it learns by itself
+
+Layer 1 can start small. Proposed for this phase: **rules of thumb**, such as "a
+picked bush has berries again after some days". A rule says when it applies and
+what to expect or try. It is data in a fixed, simple form and never program code.
+It starts as a guess, counts how often it was right, is trusted only after it has
+held up, and is dropped when it stops being right.
+
+Learned **skills**, whole series of steps such as "how I make a plank", use the
+same place and come with the first project.
+
+### Quick judgements
+
+The [Decisions API](https://developers.openai.com/api/docs/guides/decisions) is
+generally available and in the official Go library. One request holds the
+evidence and up to 400 questions, and each answer is a probability, a choice from
+a fixed list or a score. It writes no text and charges nothing for its answers.
+OpenAI says it is about ten times faster than an ordinary call; that is not
+measured here.
+
+- Questions about the same moment go together in one request.
+- A probability is the model's estimate and not a fact. The limits that turn one
+  into a yes are set from recorded examples of our own.
+- It decides nothing alone. It advises the rules that choose what happens, and the
+  world still checks every action.
+- It sits behind a small interface of ours, so another provider, such as Jev, can
+  take its place. None is built now.
+
+### What the money allows
+
+$90 a month is about $3 a day of ours, which is two days on the island. Prices
+are from [OpenAI's page](https://developers.openai.com/api/docs/pricing) on
+23 December 2026. The size of a thought is an estimate, not a measurement:
+today's view of the world and some memories, about 6,600 tokens in for layers 3
+and 4 and 5,500 for layer 2, with 1,000 out for a small thought and 8,000 for a
+deep one.
+
+An island day has room for about 5 deep thoughts, 90 small ones and 400 requests
+for quick judgements. The models are settings, so World Lab can compare others
+later.
 
 Proposed, and told to Jérôme on 23 December. To confirm with the whole design:
 
@@ -266,21 +307,25 @@ part.
 9. **Money cannot run away.** With made-up prices and failing calls, spending
    never passes the limit, and the creature lives on by its own rules.
 10. **The panel tells the truth.** What it shows matches the mind's save, and the
-    character is not in anything it sends.
+    character is not in anything it sends. For each choice it names the layer.
+11. **Every layer does its share.** With recorded answers, each of the five handles
+    what it is for. With layers 2 to 4 cut off, the creature lives on. Something
+    that took a model the first time is later handled by a rule it learned, with
+    fewer paid calls, and in a case the rule was not made from.
 
 No test and no CI run calls a real model.
 
 ### The trial
 
-When the ten checks pass, the creature lives one island day, 12 hours of ours, on
+When these checks pass, the creature lives one island day, 12 hours of ours, on
 the real models. The limit is $3, enforced by the ledger like any other limit.
 Jérôme puts his key in the settings himself and confirms the prices, as the
-project requires of a person. The trial answers three questions: what a small and
-a deep thought really cost, how often it asked and why, and whether its ideas
-made sense. The numbers go back into the table above, and he sees them before
-the next phase is designed.
+project requires of a person. The trial answers three questions: what a
+judgement, a small thought and a deep one really cost, how often it asked and
+why, and whether its ideas made sense. The numbers go back into the table above,
+and he sees them before the next phase is designed.
 
 ## Not in this phase
 
 Hunger and tiredness that change, a day of its own, projects, drawing and
-writing, learning new skills, creatures that talk to each other, visitors.
+writing, learned skills of several steps, creatures that talk to each other, visitors.
