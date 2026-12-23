@@ -180,7 +180,7 @@
 .voice{position:fixed;inset:0 auto auto 0;z-index:4;pointer-events:none;will-change:transform}
 .voice .bubble{position:relative;width:max-content;max-width:min(330px,100vw - 32px);opacity:0;transition:opacity .25s}
 .voice .bubble.on{opacity:1}
-.voice p{margin:0;font-family:var(--voice);text-wrap:pretty;overflow-wrap:break-word}
+.voice p{margin:0;font-family:var(--voice);text-wrap:balance;overflow-wrap:break-word}
 .voice [data-kind=said]{padding:12px 17px 13px;background:var(--say);color:var(--say-ink);border-radius:8px;corner-shape:notch;box-shadow:0 5px 0 var(--say-side)}
 .voice [data-kind=said] p{font-size:19px;line-height:1.38;font-weight:600}
 .voice :is([data-kind=thought],[data-kind=cubes]){padding:9px 14px 10px;background:var(--think);color:var(--think-ink);border-radius:8px;corner-shape:notch}

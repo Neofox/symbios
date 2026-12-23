@@ -200,7 +200,11 @@ export class Voice {
     this.#bubble.dataset.kind = holds === "cubes" ? "cubes" : holds.kind;
     if (holds === "cubes") this.#text.innerHTML = '<span class="cubes" role="img" aria-label="Thinking"><i></i><i></i><i></i></span>';
     else this.#text.textContent = holds.text;
-    // The only time that the layout is read: when the words change.
+    // The only time that the layout is read: when the words change. The bubble closes around the longest line.
+    this.#text.style.width = "";
+    const words = document.createRange();
+    words.selectNodeContents(this.#text);
+    this.#text.style.width = `${Math.ceil(words.getBoundingClientRect().width)}px`;
     this.#size = { w: this.#bubble.offsetWidth, h: this.#bubble.offsetHeight };
   }
 }
