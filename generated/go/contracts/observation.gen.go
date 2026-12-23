@@ -283,8 +283,11 @@ func (ObservedWater) SchemaName() string { return "ObservedWater" }
 // obtainable products only. clearable and gatherable say whether clear and
 // gather apply to it now.
 type ObservedScenery struct {
-	ID         SceneryID       `json:"id"`
-	Kind       Slug            `json:"kind"`
+	ID   SceneryID `json:"id"`
+	Kind Slug      `json:"kind"`
+	// Looks: What it looks like, where the kind covers many different things, as
+	// landmark does.
+	Looks      *Slug           `json:"looks,omitzero"`
 	Position   Vec3            `json:"position"`
 	Clearable  bool            `json:"clearable"`
 	Stage      *GrowthStage    `json:"stage,omitzero"`

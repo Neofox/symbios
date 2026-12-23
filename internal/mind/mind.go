@@ -16,12 +16,13 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"slices"
 
 	"symbios/generated/go/contracts"
 )
 
 // Version is the format of a saved mind. Another version is refused.
-const Version = 7
+const Version = 8
 
 // Input is one thing that reached the mind. Exactly one field is set.
 type Input struct {
@@ -83,8 +84,12 @@ type Mind struct {
 
 	Known    Known    `json:"known"`
 	Thinking Thinking `json:"thinking"`
+	Inner    Inner    `json:"inner"`
 
 	whim *rand.PCG
+	// lacks is the last item it knew no way to get. It is set and read within one
+	// input, so it needs no saving.
+	lacks string
 	// question goes out with the next Want. A crash before that loses it, and
 	// then it waits for an answer in vain, as for any that never comes.
 	question *Question
@@ -104,6 +109,10 @@ type Doing struct {
 	// centimetres, and NearAt when.
 	Near   int            `json:"near,omitzero"`
 	NearAt contracts.Tick `json:"nearAt,omitzero"`
+	// Step says that it is an action of the first of its steps (hands.go), and
+	// Spot is the ground that it is about.
+	Step bool            `json:"step,omitzero"`
+	Spot *contracts.Vec3 `json:"spot,omitzero"`
 }
 
 var errOrder = errors.New("mind: a life begins with one birth")
@@ -150,7 +159,8 @@ func (m *Mind) born(b Birth) {
 		m.Character = *b.Character
 	}
 	m.Known = newKnown()
-	m.Thinking.Notes, m.Thinking.Unsure = []Note{}, []string{}
+	m.Thinking.Notes = []Note{}
+	m.Inner = Inner{Steps: []Step{}, Past: []Past{}, Memos: []Memo{}, News: []string{"You opened your eyes for the first time."}}
 	m.Lately = []Did{}
 	m.StepMS = 100
 }
@@ -229,6 +239,9 @@ func (m *Mind) hear(e contracts.WorldEvent) {
 	switch p := e.Payload; {
 	case p.ActionStatusChangedEvent != nil:
 		a := p.ActionStatusChangedEvent
+		if m.Leaves != nil && *m.Leaves == a.CommandID && over(a.Status) {
+			m.Leaves = nil // what it let go of has ended by itself
+		}
 		if m.Doing != nil && m.Doing.Command.CommandID == a.CommandID && over(a.Status) {
 			m.finish(a.Status, a.ReasonCode)
 		}
@@ -260,12 +273,23 @@ func (m *Mind) finish(status contracts.ActionStatus, reason *contracts.ActionRea
 			came = Result(*reason)
 		}
 		if m.Doing.Command.SupersedesCommandID != nil && came == Result(contracts.ActionReasonCodePreconditionFailed) {
-			came = "refused" // what it wanted to leave off was over already
+			// What it wanted to leave off was over already. That says nothing about
+			// what it wanted to do, so it simply wants it again.
+			m.Leaves, m.Doing, m.View, m.LookedAt, m.Still = nil, nil, nil, 0, 0
+			return
 		}
 	}
 	d := m.Doing
 	idea := d.Idea
 	m.Leaves = nil // whatever its body was at before, that is over now
+	if status == contracts.ActionStatusRejected {
+		m.Leaves = d.Command.SupersedesCommandID // or not: the world never let go of it
+	}
+	if d.Step && len(m.Inner.Steps) > 0 {
+		s := &m.Inner.Steps[0]
+		s.Last, s.Came, s.Spot = idea.Verb, came, idea.Thing
+	}
+	m.tell(d, came)
 	if idea.Verb == Gather && came == Good {
 		m.gathered(idea.Kind, d.Got)
 	}
@@ -275,6 +299,16 @@ func (m *Mind) finish(status contracts.ActionStatus, reason *contracts.ActionRea
 	if idea.Verb == Eat && idea.Kind != "" && (came == Good || came == Result(contracts.ActionReasonCodeNotFood)) {
 		m.tasted(idea.Kind, came == Good)
 	}
+	if j := m.Known.Jobs[idea.Thing]; idea.Verb == Collect && came == Good && j != nil {
+		// Only now has it made something: what went in is in the job.
+		delete(m.Known.Jobs, idea.Thing)
+		if p := m.Known.Places[idea.Thing]; p != nil {
+			m.Known.made(j.Recipe, p.Kind, "", append(slices.Clone(j.Needs), d.Got...), square(d.At), m.Tick)
+		}
+	}
+	if at := d.Spot; idea.Verb == Plant && came == Good && at != nil {
+		m.Known.Places["bed "+idea.Thing] = &Place{Kind: idea.Kind, At: *at, Seen: m.Tick, Went: m.Tick, Is: "bed", Own: true}
+	}
 	if idea.Verb == Make && came == Good {
 		var station, tool string
 		if c := d.Command.Action.CraftParams; c != nil {
@@ -283,6 +317,9 @@ func (m *Mind) finish(status contracts.ActionStatus, reason *contracts.ActionRea
 			}
 			if c.ToolItemType != nil {
 				tool = string(*c.ToolItemType)
+			}
+			if c.StationEntityID != nil && !slices.ContainsFunc(d.Got, func(g Stack) bool { return g.Count > 0 }) {
+				m.Known.Jobs[string(*c.StationEntityID)] = &Job{Recipe: idea.Recipe, Out: idea.Kind, Needs: d.Got, Since: m.Tick}
 			}
 		}
 		m.Known.made(idea.Recipe, station, tool, d.Got, square(d.At), m.Tick)
@@ -297,6 +334,26 @@ func (m *Mind) finish(status contracts.ActionStatus, reason *contracts.ActionRea
 	m.Doing, m.View, m.LookedAt = nil, nil, 0
 	if !lived(idea.Verb, came) {
 		m.Still = m.Tick + m.ticks(1000)
+	}
+}
+
+// tell notes for its next thought what came of an action. Steps tell of
+// themselves when they are over.
+func (m *Mind) tell(d *Doing, came Result) {
+	for _, g := range d.Got {
+		if g.Count > 0 {
+			m.heard("You got %d %s.", g.Count, g.Item)
+		}
+	}
+	if d.Step || !lived(d.Idea.Verb, came) {
+		return
+	}
+	if c := d.Command.Action.CraftParams; c != nil && c.CollectLoadID == nil && c.StationEntityID != nil && came == Good && !slices.ContainsFunc(d.Got, func(g Stack) bool { return g.Count > 0 }) {
+		return // it is only at work there
+	}
+	switch d.Idea.Verb {
+	case Eat, Drink, Gather, Make, SetDown, Inspect, Follow, GoTo, Return, Collect:
+		m.heard("You %s", d.Idea.told(came))
 	}
 }
 

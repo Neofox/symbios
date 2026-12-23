@@ -37,11 +37,16 @@ func (m *Mind) Panel() contracts.MindPanel {
 		p.Lately = append(p.Lately, contracts.PanelDeed{Tick: d.Tick, What: text(d.Idea.now()), Why: text(d.Idea.Why), Layer: d.Idea.Layer.word(), Came: new(text(d.Came.words()))})
 	}
 	if a := m.Thinking.Asking; a != nil {
-		p.Asking = &contracts.PanelQuestion{Tick: a.At, Layer: a.Layer.word(), About: text(m.puts(a.About, a.Layer, a.Of))}
+		p.Asking = &contracts.PanelQuestion{Tick: a.At, Layer: a.Layer.word(), About: text(puts(a.About, a.Of))}
 	}
 	for _, n := range slices.Backward(m.Thinking.Notes) {
-		p.Thoughts = append(p.Thoughts, contracts.PanelThought{Tick: n.Tick, Layer: n.Layer.word(), About: text(n.About.words()), Text: text(n.Thought)})
+		t := contracts.PanelThought{Tick: n.Tick, Layer: n.Layer.word(), About: text(n.About.words()), Text: text(n.Thought)}
+		if n.Said != "" {
+			t.Said = new(text(n.Said))
+		}
+		p.Thoughts = append(p.Thoughts, t)
 	}
+	m.inside(&p)
 
 	// What it only supposes: a model's ideas, the newest first, and then what it
 	// has seen itself and not often enough.
@@ -97,6 +102,41 @@ func (m *Mind) Panel() contracts.MindPanel {
 	return p
 }
 
+// inside adds what its thoughts made of it: who it is by now, and what it is
+// up to.
+func (m *Mind) inside(p *contracts.MindPanel) {
+	in := &m.Inner
+	if in.Name != "" {
+		p.Name = new(text(in.Name))
+	}
+	if in.Mood != "" {
+		p.Mood = new(text(in.Mood))
+	}
+	for i, s := range in.Steps {
+		if i == 0 && m.Doing != nil && m.Doing.Step {
+			continue // it is at that one
+		}
+		p.Next = append(p.Next, text(s.words()))
+	}
+	p.Next = first(p.Next, 12)
+	if j := in.Project; j != nil {
+		p.Project = &contracts.PanelProject{Title: text(j.Title), Why: text(j.Why), Since: j.Since, Steps: []contracts.PanelStep{}}
+		for _, s := range j.Steps {
+			p.Project.Steps = append(p.Project.Steps, contracts.PanelStep{Text: text(s.Text), Done: s.Done})
+		}
+		if j.Building != nil {
+			laid, all := j.Building.placed()
+			p.Project.Blocks = &contracts.PanelBlocks{Placed: int64(laid), All: int64(all)}
+		}
+	}
+	for _, d := range slices.Backward(in.Past) {
+		p.PastProjects = append(p.PastProjects, contracts.PanelPastProject{Title: text(d.Title), Tick: d.Tick, Finished: d.Finished})
+	}
+	for _, n := range slices.Backward(in.Memos) {
+		p.Notes = append(p.Notes, contracts.PanelMemory{Tick: n.Tick, Text: text(n.Text)})
+	}
+}
+
 func first[T any](all []T, n int) []T { return all[:min(len(all), n)] }
 
 // text keeps a sentence within the panel's bounds.
@@ -127,7 +167,7 @@ func (l Layer) word() contracts.MindLayer {
 func the(kind string) string {
 	group, _, ok := strings.Cut(kind, ".")
 	switch group {
-	case "material", "block", "seed", "item":
+	case "material", "block", "seed", "item", "ground":
 		if ok {
 			return plain(kind)
 		}
@@ -169,6 +209,22 @@ func (i Idea) now() string {
 		return "makes " + plain(i.Kind)
 	case SetDown:
 		return "sets down " + what
+	case Dig:
+		return "digs up " + what
+	case Fell:
+		return "fells " + what
+	case Build:
+		return "lays " + plain(i.Kind)
+	case Plant:
+		return "plants " + what
+	case Water:
+		return "waters " + what
+	case PickUp:
+		return "picks up " + what
+	case Collect:
+		return "takes out " + what
+	case Think:
+		return "stands and thinks"
 	}
 	return strings.ReplaceAll(string(i.Verb), "_", " ")
 }
@@ -198,6 +254,25 @@ func (e Moment) words() string {
 		did = "It made " + plain(e.Kind)
 	case SetDown:
 		did = "It set down " + what
+	case Dig:
+		did = "It dug up " + what
+	case Fell:
+		did = "It felled " + what
+	case Build:
+		did = "It laid " + plain(e.Kind)
+	case Plant:
+		did = "It planted " + what
+	case Water:
+		did = "It watered " + what
+	case PickUp:
+		did = "It picked up " + what
+	case Collect:
+		did = "It took " + plain(e.Kind) + " out"
+	case "project":
+		if e.Came == Good {
+			return "It finished its project: " + e.Kind + "."
+		}
+		return "It let go of its project: " + e.Kind + "."
 	case Practise:
 		did = "It wanted to make " + plain(e.Kind) + " again"
 	default:
@@ -215,7 +290,21 @@ func (e Moment) words() string {
 	return did + ": " + e.Came.words() + "."
 }
 
+// told is what it did as its next thought hears it, after a "You".
+func (i Idea) told(came Result) string {
+	return strings.TrimPrefix(Moment{Verb: i.Verb, Kind: i.Kind, Came: came}.words(), "It ")
+}
+
 func (r Result) words() string {
+	if item, ok := strings.CutPrefix(string(r), "came:"); ok {
+		return "it became " + plain(item)
+	}
+	if item, ok := strings.CutPrefix(string(r), "at_work:"); ok {
+		return "it will become " + plain(item) + ", and that takes a while"
+	}
+	if item, ok := strings.CutPrefix(string(r), "lacks:"); ok {
+		return "there was not enough " + plain(item) + ", and it knows nowhere to get more"
+	}
 	switch r {
 	case Good:
 		return "went well"
@@ -233,11 +322,45 @@ func (r Result) words() string {
 		return "it gave up"
 	case "nowhere_to_find":
 		return "it knew nowhere to find what it needs"
+	case "no_station":
+		return "there is no such station that it knows of"
+	case "does_not_know_how":
+		return "it does not know how to make that"
+	case "only_by_felling":
+		return "there is nothing to pick, one would have to fell it"
+	case "nothing_drawn":
+		return "it has drawn nothing"
+	case "nothing":
+		return "nothing came of it"
+	case "nothing_new":
+		return "it had tried that before, and nothing came of it"
+	case "in_its_paws":
+		return "it is in its pack, and looks as it always did"
+	case "it_was_good":
+		return "it was good"
+	case "it_was_wet_enough":
+		return "it was wet enough"
+	case "there_was_no_more":
+		return "there was no more of it"
+	case "it_stands":
+		return "it stands as it was drawn"
+	case "took_too_long":
+		return "it took too long"
+	case "cannot":
+		return "that cannot be done with it"
+	case Result(contracts.ActionReasonCodeNoSupport):
+		return "there was nothing to hold it"
+	case Result(contracts.ActionReasonCodePlacementBlocked):
+		return "something was in the way"
+	case Result(contracts.ActionReasonCodePreconditionFailed):
+		return "it would not take there"
+	case Result(contracts.ActionReasonCodeUnknownTarget):
+		return "it could not see it any more"
 	case "cannot_be_made_here":
 		return "that cannot be done here"
 	case Result(contracts.ActionReasonCodeNotFood):
 		return "it is not food"
-	case Result(contracts.ActionReasonCodeNotDrink), Result(contracts.ActionReasonCodeUnknownTarget):
+	case Result(contracts.ActionReasonCodeNotDrink):
 		return "it is not to drink"
 	case Result(contracts.ActionReasonCodePathNotFound), Result(contracts.ActionReasonCodeOutOfBounds):
 		return "there is no way"
@@ -294,39 +417,31 @@ func upper(s string) string {
 
 func (o Occasion) words() string {
 	switch o {
-	case Strange:
-		return "things it does not know"
-	case Failing:
-		return "what keeps failing"
-	case Idle:
-		return "what it could make"
+	case Musing:
+		return "the moment"
+	case Pondering:
+		return "something it wanted to think over"
 	case DayOver:
 		return "the day"
+	case Strange:
+		return "things it does not know"
+	case Noticed:
+		return "something new"
 	}
 	return string(o)
 }
 
 // puts says what it is asking, as a question.
-func (m *Mind) puts(about Occasion, by Layer, of []string) string {
-	var names []string
-	for _, kind := range of {
-		if s := m.Known.Skills[kind]; about == Failing && s != nil {
-			kind = s.Makes
-		}
-		names = append(names, kind)
-	}
+func puts(about Occasion, of []string) string {
 	switch about {
 	case Strange:
-		if by == Judgement {
-			return "Is this good to eat: " + and(names) + "?"
-		}
-		return "What is this, and what could it try: " + and(names) + "?"
-	case Failing:
-		return "Why can it no longer make " + and(names) + "?"
-	case Idle:
-		return "What could it make of the things it knows?"
+		return "Is this good to eat: " + and(of) + "?"
+	case Noticed:
+		return "Is this worth a stop: " + and(of) + "?"
+	case Pondering:
+		return "It thinks something over."
 	case DayOver:
-		return "What did the day teach?"
+		return "What was the day like?"
 	}
-	return string(about)
+	return "What now?"
 }

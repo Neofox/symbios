@@ -45,14 +45,13 @@ type dreamland struct {
 	lab lab.Life
 	// What answers its questions, at once. Without either nothing does.
 	think func(mind.Question) mind.Answer
-	hold  func(mind.Question) // hears a question and lets it wait
+	hold  func(mind.Question) bool // hears a question, and says whether to let it wait
 }
 
 // answer is what the made-up models of this world say.
 func (d *dreamland) answer(q mind.Question) (mind.Answer, contracts.Tick) {
 	switch {
-	case d.hold != nil:
-		d.hold(q)
+	case d.hold != nil && d.hold(q):
 		return mind.Answer{}, 1 << 50
 	case d.think != nil:
 		return d.think(q), 0

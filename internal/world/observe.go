@@ -356,7 +356,11 @@ func (s *State) observedScenery(actor *contracts.Entity) ([]contracts.ObservedSc
 		}
 		sc := contracts.ObservedScenery{ID: r.id, Position: o.pivot}
 		if o.prop >= 0 {
-			sc.Kind = s.bundle.sceneryKind(o.prop).Kind
+			k := s.bundle.sceneryKind(o.prop)
+			sc.Kind = k.Kind
+			if len(k.AssetIDs) > 1 && k.Species == nil {
+				sc.Looks = new(s.bundle.props[o.prop].AssetID)
+			}
 		} else {
 			sc.Kind = o.plant.Species
 		}

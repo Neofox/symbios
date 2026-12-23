@@ -79,8 +79,10 @@ var asked int
 func question(l mind.Layer) mind.Question {
 	asked++
 	q := mind.Question{ID: fmt.Sprintf("req_question%04d", asked), Layer: l, About: mind.Strange, Of: []string{"material.plum"},
-		Facts: mind.Facts{Hour: "morning", Holds: []mind.Stack{{Item: "material.plum", Count: 2}}, Items: []string{"material.plum"}}}
-	if l == mind.Judgement {
+		Facts: &mind.Facts{Hour: "morning", Holds: []mind.Stack{{Item: "material.plum", Count: 2}}}}
+	if l != mind.Judgement {
+		q.About, q.Of, q.Facts, q.Scene = mind.Musing, nil, nil, &mind.Scene{Time: "day 1, 08:30, morning", Holds: []string{"2 material.plum"}}
+	} else {
 		q.Judge = []mind.Judge{{Name: "food material.plum", Ask: "Is it good to eat?"}, {Name: "worth", Ask: "Worth it?", Options: []string{"nothing", "small"}}}
 	}
 	return q
@@ -90,6 +92,16 @@ const usage = `"usage":{"input_tokens":1000,"input_tokens_details":{"cached_toke
 
 // cost is what that usage costs at the made-up prices.
 const cost = 500 + 40 + 125 + 1000
+
+// draft is a whole thought with some of its parts filled in.
+func draft(parts string) string {
+	all := map[string]any{"thought": "Yes.", "say": nil, "mood": nil, "keepGoing": true, "steps": []any{}, "project": []any{}, "remember": nil, "keepInMind": []any{}, "name": nil, "ponder": nil, "guesses": []any{}}
+	if err := json.Unmarshal([]byte(parts), &all); err != nil {
+		panic(err)
+	}
+	raw, _ := json.Marshal(all, json.Deterministic(true))
+	return string(raw)
+}
 
 func written(text string) string {
 	raw, _ := json.Marshal(text)
@@ -125,7 +137,9 @@ func TestAJudgement(t *testing.T) {
 
 func TestAThought(t *testing.T) {
 	th, p, l := setup(t, 0)
-	p.body = written(`{"thought":"It smells\u0007 sweet.","guesses":[{"says":"food","kind":"material.plum","items":[]},{"says":"together","kind":null,"items":["material.twig","block.stone"]}]}`)
+	p.body = written(draft(`{"thought":"It smells\u0007 sweet.","say":"Mm!","name":"Moss","keepGoing":false,"guesses":[{"says":"food","kind":"material.plum","items":[]},{"says":"together","kind":null,"items":["material.twig","block.stone"]}],
+		"steps":[{"do":"get","what":"t2","items":["material.plum"],"count":3},{"do":"build","what":null,"items":[],"count":null}],
+		"project":[{"change":"start","title":"A wall","why":"The wind.","steps":[{"text":"lay it","done":false}],"building":[{"blocks":[{"mark":"P","item":"block.plank"}],"layers":[["PP","P."]]}]}]}`))
 	for _, layer := range []mind.Layer{mind.SmallThought, mind.DeepThought} {
 		a := th.Think(t.Context(), question(layer))
 		if a.Failed != "" || a.Thought != "It smells sweet." || len(a.Guesses) != 2 || a.Guesses[0].Says != mind.Food || a.Guesses[0].Kind != "material.plum" ||
@@ -150,7 +164,7 @@ func TestAThought(t *testing.T) {
 // Whatever goes wrong, the mind hears of it, one request is made, and the
 // ledger charges what may have been spent: all of it when nobody knows.
 func TestWhenAThoughtFails(t *testing.T) {
-	good := `{"thought":"Yes.","guesses":[]}`
+	good := draft(`{}`)
 	for name, c := range map[string]struct {
 		status  int
 		body    string
@@ -171,7 +185,7 @@ func TestWhenAThoughtFails(t *testing.T) {
 		"half an answer":    {status: 200, body: `{"id":"resp_1","status":"com`, failed: "error", kept: true},
 		"no word of usage":  {status: 200, body: strings.Replace(written(good), ","+usage, "", 1), kept: true},
 		"untrue usage":      {status: 200, body: strings.Replace(written(good), `"cached_tokens":400`, `"cached_tokens":4000`, 1), kept: true},
-		"not a thought":     {status: 200, body: written(`{"thought":"Go!","orders":["dig"]}`), failed: "unusable", settled: cost},
+		"not a thought":     {status: 200, body: written(draft(`{"orders":["dig"]}`)), failed: "unusable", settled: cost},
 		"no JSON":           {status: 200, body: written("Sure! Here is"), failed: "unusable", settled: cost},
 		"cut short":         {status: 200, body: strings.Replace(written(good), `"status":"completed","output":[`, `"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"output":[`, 1), failed: "unusable", settled: cost},
 		"failed there":      {status: 200, body: strings.Replace(written(good), `"status":"completed","output":[`, `"status":"failed","output":[`, 1), failed: "error", settled: cost},
@@ -200,7 +214,7 @@ func TestWhenAThoughtFails(t *testing.T) {
 // hold, so nothing more is paid for.
 func TestAnOverrunStopsEverything(t *testing.T) {
 	th, p, l := setup(t, 0)
-	p.body = strings.Replace(written(`{"thought":"Yes.","guesses":[]}`), `"output_tokens":100`, `"output_tokens":90000`, 1)
+	p.body = strings.Replace(written(draft(`{}`)), `"output_tokens":100`, `"output_tokens":90000`, 1)
 	if a := th.Think(t.Context(), question(mind.SmallThought)); a.Micros != cost-1000+900_000 {
 		t.Fatalf("answer %+v", a)
 	}
@@ -218,7 +232,7 @@ func TestNothingIsAskedWithoutMoney(t *testing.T) {
 		t.Fatalf("answer %+v after %d calls", a, p.calls.Load())
 	}
 	long := question(mind.SmallThought)
-	long.Facts.Items = []string{strings.Repeat("x", int(th.Small.MaxInput))}
+	long.Scene.Holds = []string{strings.Repeat("x", int(th.Small.MaxInput))}
 	if a := th.Think(t.Context(), long); a.Failed != "unusable" || p.calls.Load() != 0 {
 		t.Fatalf("too long: %+v after %d calls", a, p.calls.Load())
 	}
@@ -244,7 +258,7 @@ func TestMoneyCannotRunAway(t *testing.T) {
 	bodies := []struct {
 		status int
 		body   string
-	}{{200, written(`{"thought":"Yes.","guesses":[]}`)}, {500, `{}`}, {429, `{}`}, {200, `{"id":"resp_1","status":"com`}, {200, written("no")}, {400, `{}`}}
+	}{{200, written(draft(`{}`))}, {500, `{}`}, {429, `{}`}, {200, `{"id":"resp_1","status":"com`}, {200, written("no")}, {400, `{}`}}
 	refused := 0
 	for i := range 2000 {
 		b := bodies[i%len(bodies)]
@@ -270,16 +284,28 @@ func TestMoneyCannotRunAway(t *testing.T) {
 	}
 }
 
-// The mind never tells its character, so no model can give it away.
-func TestAQuestionNeverHoldsTheCharacter(t *testing.T) {
-	raw, err := json.Marshal(question(mind.DeepThought))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, word := range []string{"curious", "careful", "patient", "playful", "character"} {
-		if strings.Contains(strings.ToLower(string(raw)), word) {
-			t.Errorf("a question names %q", word)
+// A model hears how it feels to be this creature, and is told to keep it to
+// itself. A judgement hears nothing of it, and nobody hears a name or a number.
+func TestTheModelKeepsTheSecret(t *testing.T) {
+	th, p, _ := setup(t, 0)
+	nature := "What you do not know pulls at you."
+	for _, layer := range []mind.Layer{mind.Judgement, mind.SmallThought, mind.DeepThought} {
+		q := question(layer)
+		if q.Scene != nil {
+			q.Scene.Nature = []string{nature}
 		}
+		p.body = written(draft(`{}`))
+		th.Think(t.Context(), q)
+		raw, err := json.Marshal(p.got)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if told := strings.Contains(string(raw), nature); told != (layer != mind.Judgement) {
+			t.Errorf("layer %d was told %v", layer, told)
+		}
+	}
+	if !strings.Contains(Instructions, "Never put it into words.") {
+		t.Error("nobody told the model to keep it to itself")
 	}
 }
 
@@ -300,6 +326,12 @@ func TestTheSchemaIsStrict(t *testing.T) {
 				}
 			}
 			for key, x := range v {
+				if named, ok := x.(map[string]any); ok && (key == "properties" || key == "$defs") {
+					for name, y := range named { // these are names, and no keywords
+						walk(path+"/"+key+"/"+name, y)
+					}
+					continue
+				}
 				if key == "$schema" || key == "$id" || key == "title" {
 					t.Errorf("%s has %s", path, key)
 				}
@@ -311,7 +343,7 @@ func TestTheSchemaIsStrict(t *testing.T) {
 		}
 	}
 	walk("", thoughtSchema())
-	if _, err := contracts.Decode[contracts.ThoughtDraft]([]byte(`{"thought":"x","guesses":[{"says":"dig","kind":null,"items":[]}]}`)); err == nil {
+	if _, err := contracts.Decode[contracts.ThoughtDraft]([]byte(draft(`{"guesses":[{"says":"dig","kind":null,"items":[]}]}`))); err == nil {
 		t.Error("a thought can be an order")
 	}
 }

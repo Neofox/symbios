@@ -52,7 +52,7 @@ func ask(ctx context.Context, th *models.Thinker, file string, out io.Writer) er
 				}
 			}
 		default:
-			fmt.Fprintf(out, "    %s\n", a.Thought)
+			tell(out, a)
 			for _, g := range a.Guesses {
 				fmt.Fprintf(out, "    - %s\n", strings.TrimSpace(strings.Join([]string{string(g.Says), g.Kind, strings.Join(g.Items, " + ")}, " ")))
 			}
@@ -60,4 +60,24 @@ func ask(ctx context.Context, th *models.Thinker, file string, out io.Writer) er
 	}
 	fmt.Fprintf(out, "in all %.5f dollars\n", float64(total)/1e6)
 	return nil
+}
+
+// tell prints a thought with all that comes with it.
+func tell(out io.Writer, a mind.Answer) {
+	in := a.Inwards
+	fmt.Fprintf(out, "    %s\n", a.Thought)
+	for _, part := range [][2]string{{"says", in.Said}, {"feels", in.Mood}, {"takes the name", in.Name}, {"remembers", in.Remember}, {"wants to think about", in.Ponder}, {"keeps in mind", strings.Join(in.Memos, " / ")}} {
+		if part[1] != "" {
+			fmt.Fprintf(out, "    %s: %s\n", part[0], part[1])
+		}
+	}
+	for _, s := range in.Steps {
+		fmt.Fprintf(out, "    > %s %s %s %d\n", s.Do, s.What, strings.Join(s.Items, " + "), s.Count)
+	}
+	if p := in.Project; p != nil {
+		fmt.Fprintf(out, "    project %s: %s (%s) %v\n", p.Do, p.Title, p.Why, p.Steps)
+		for _, layer := range p.Drawing {
+			fmt.Fprintf(out, "      %s\n", strings.Join(layer, "  "))
+		}
+	}
 }

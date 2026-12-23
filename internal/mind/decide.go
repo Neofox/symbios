@@ -35,6 +35,16 @@ const (
 	Practise Verb = "practise"
 	// Combine is to try what comes of some things together.
 	Combine Verb = "combine"
+	// What only its thoughts ask for (hands.go).
+	Dig     Verb = "dig"
+	Fell    Verb = "fell"
+	Build   Verb = "build"
+	Plant   Verb = "plant"
+	Water   Verb = "water"
+	PickUp  Verb = "pick_up"
+	Collect Verb = "collect"
+	// Think is to stand and wait for a thought.
+	Think Verb = "think"
 )
 
 // Idea is something it thought of doing, and why.
@@ -86,7 +96,14 @@ func things(o contracts.Observation) []thing {
 	}
 	for i := range o.Scenery {
 		s := &o.Scenery[i]
-		out = append(out, thing{id: string(s.ID), kind: string(s.Kind), at: s.Position, cm: distance(from, s.Position), scenery: s})
+		kind := string(s.Kind)
+		if s.Looks != nil {
+			// A shipwreck and a signpost are both landmarks to the world. To the
+			// creature they are a shipwreck and a signpost.
+			_, name, _ := strings.Cut(string(*s.Looks), ".")
+			kind = "scenery." + name
+		}
+		out = append(out, thing{id: string(s.ID), kind: kind, at: s.Position, cm: distance(from, s.Position), scenery: s})
 	}
 	for i := range o.Water {
 		w := &o.Water[i]
@@ -111,8 +128,10 @@ func squareName(x, z int) string { return fmt.Sprintf("%d,%d", x, z) }
 func (m *Mind) decide(o contracts.Observation) {
 	var options []option
 	var walks []option // the ways it could go if nothing else came to mind
+	led := m.led()
 	add := func(score int, idea Idea, action contracts.ActionParams) {
 		switch {
+		case led && !idea.Verb.idles():
 		case m.Known.Avoid[idea.about()] > m.Tick:
 		case score > 0:
 			options = append(options, option{idea, action, score + m.chance(120)})
@@ -122,6 +141,7 @@ func (m *Mind) decide(o contracts.Observation) {
 	}
 	seen := things(o)
 	if night(o) {
+		m.Inner.Slept = true
 		p := &contracts.SleepParams{MaxDurationMillis: new(int64(20 * 60_000))}
 		why := "It is dark."
 		for _, t := range seen {
@@ -141,6 +161,19 @@ func (m *Mind) decide(o contracts.Observation) {
 		return
 	}
 	if evening(o) && m.goHome(o) {
+		return
+	}
+	if m.Inner.Slept {
+		m.Inner.Slept = false
+		m.heard("You slept, and it is light again.")
+	}
+	// What its thoughts want goes first. The rules below are for when it wants
+	// nothing, or when no thought comes.
+	if m.wayOut(o) || m.carry(o, seen) {
+		return
+	}
+	if m.thinks() {
+		m.do(Idea{Verb: Think, Why: "It stops and thinks."}, contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: 8000}}, o) // an answer breaks it off
 		return
 	}
 	if m.pursue(o, seen) {
@@ -236,7 +269,7 @@ func (m *Mind) goHome(o contracts.Observation) bool {
 func (m *Mind) compare(o contracts.Observation) {
 	id := m.Known.Beside
 	p := m.Known.Places[id]
-	if id == "" || p == nil || p.Went == 0 || p.Moves {
+	if id == "" || p == nil || p.Went == 0 || p.Moves || p.Own {
 		return
 	}
 	hoped := m.Known.Hoped
@@ -264,7 +297,7 @@ func (m *Mind) recall(o contracts.Observation, seen []thing, add adder) {
 	var best *Place
 	name, most := "", 0
 	for id, p := range m.Known.Places { // in any order: the best is the best
-		if p.Good == 0 || p.Moves || m.Known.Avoid[id] > m.Tick || m.Tick-p.Went < m.ticks(2*3_600_000) ||
+		if p.Good == 0 || p.Moves || p.Own || m.Known.Avoid[id] > m.Tick || m.Tick-p.Went < m.ticks(2*3_600_000) ||
 			slices.ContainsFunc(seen, func(t thing) bool { return t.id == id }) {
 			continue
 		}
@@ -579,11 +612,12 @@ func plain(kind string) string {
 	if !ok {
 		return kind
 	}
-	name = strings.ReplaceAll(name, "_", " ")
+	name = strings.NewReplacer("_", " ", ".", " ").Replace(name)
 	small := strings.HasSuffix(name, " small")
 	name = strings.TrimSuffix(name, " small")
-	if name == "round" {
-		name = "round tree"
+	// The world names a tree after its fruit. To the creature those are two things.
+	if group == "scenery" && (name == "round" || name == "apple" || name == "plum") {
+		name += " tree"
 	}
 	if small {
 		name = "small " + name

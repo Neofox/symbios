@@ -1,5 +1,24 @@
 {
-  "description": "a thought is no command: the forms it can take are fixed",
-  "expectPath": "/guesses/0/says",
-  "data": { "thought": "Go to the lake.", "guesses": [{ "says": "move_to", "kind": "water.lake", "items": [] }] }
+  "description": "a thought is no command of the world: the deeds it can ask for are fixed",
+  "expectPath": "/steps/0/do",
+  "data": {
+    "thought": "Go to the lake.",
+    "say": null,
+    "mood": null,
+    "keepGoing": false,
+    "steps": [
+      {
+        "do": "move_to",
+        "what": "p1",
+        "items": [],
+        "count": null
+      }
+    ],
+    "project": [],
+    "remember": null,
+    "keepInMind": [],
+    "name": null,
+    "ponder": null,
+    "guesses": []
+  }
 }

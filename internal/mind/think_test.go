@@ -11,78 +11,6 @@ import (
 	"symbios/internal/mind"
 )
 
-// wise is a made-up model. At a glance it knows some fruit, and is not sure of
-// most things. When it thinks a little it knows the rest of the fruit, but is
-// wrong about mushrooms. And it has a few ideas of what goes together. Its
-// answers take as long as real ones may.
-type wise struct {
-	asked []mind.Question
-	hear  func(mind.Question)
-	idled bool
-	// off is a layer that never answers.
-	off map[mind.Layer]string
-}
-
-func (w *wise) think(q mind.Question) (mind.Answer, contracts.Tick) {
-	w.asked = append(w.asked, q)
-	if w.hear != nil {
-		w.hear(q)
-	}
-	if why := w.off[q.Layer]; why != "" {
-		return mind.Answer{Failed: why, Micros: 0}, 20
-	}
-	fruit := func(kind string) bool {
-		_, name, _ := strings.Cut(kind, ".")
-		return name == "plum" || name == "apple" || name == "berry" || name == "nut"
-	}
-	a := mind.Answer{Micros: 100}
-	switch q.Layer {
-	case mind.Judgement:
-		a.Judged = map[string]mind.Judged{}
-		for _, j := range q.Judge {
-			kind, food := strings.CutPrefix(j.Name, "food ")
-			switch {
-			case !food && q.About == mind.Strange:
-				a.Judged[j.Name] = mind.Judged{Permille: 700, Option: "small"}
-			case !food:
-				// What could be made of its things is worth a little at first.
-				a.Judged[j.Name] = mind.Judged{Permille: 700, Option: "deep"}
-				if q.About == mind.Idle && !w.idled {
-					w.idled, a.Judged[j.Name] = true, mind.Judged{Permille: 700, Option: "small"}
-				}
-			case strings.HasSuffix(kind, ".plum") || strings.HasSuffix(kind, ".apple"):
-				a.Judged[j.Name] = mind.Judged{Permille: 960}
-			case strings.HasPrefix(kind, "furniture.") || strings.HasPrefix(kind, "tool."):
-				a.Judged[j.Name] = mind.Judged{Permille: 20}
-			default:
-				a.Judged[j.Name] = mind.Judged{Permille: 500}
-			}
-		}
-		return a, 10
-	case mind.SmallThought:
-		a.Thought, a.Micros = "What is this?", 9000
-		for _, kind := range q.Of {
-			says := mind.NotFood
-			if fruit(kind) || strings.HasSuffix(kind, "mushroom") {
-				says = mind.Food
-			}
-			a.Guesses = append(a.Guesses, mind.Guess{Says: says, Kind: kind})
-		}
-		if q.About == mind.Idle {
-			a.Thought, a.Guesses = "Resin is sticky.", []mind.Guess{{Says: mind.Together, Items: []string{"material.resin", "material.twig"}}, {Says: mind.Together, Items: []string{"block.stone", "material.resin"}}}
-		}
-		if q.About == mind.DayOver {
-			a.Thought, a.Guesses = "Hard things are not to be eaten.", []mind.Guess{{Says: mind.NotFood, Kind: "block.*"}}
-		}
-		return a, 60
-	}
-	a.Thought, a.Micros = "Some things might go together.", 90_000
-	for _, pair := range [][]string{{"block.stone", "material.twig"}, {"material.reed", "material.twig"}, {"material.resin", "material.twig"}, {"material.rope", "block.thatch"}, {"block.moon", "material.twig"}} {
-		a.Guesses = append(a.Guesses, mind.Guess{Says: mind.Together, Items: pair})
-	}
-	return a, 1800
-}
-
 // TestWatchItThink prints what a life asks: MIND_HOURS=12 go test -run WatchItThink -v.
 func TestWatchItThink(t *testing.T) {
 	hours, _ := strconv.ParseFloat(os.Getenv("MIND_HOURS"), 64)
@@ -96,6 +24,9 @@ func TestWatchItThink(t *testing.T) {
 		if i < 40 || i > len(w.asked)-10 {
 			t.Logf("%3d layer %d %-8s %v", i, q.Layer, q.About, q.Of)
 		}
+	}
+	for _, n := range l.mind.Thinking.Notes {
+		t.Logf("  thought: %s  said: %s", n.Thought, n.Said)
 	}
 	th := l.mind.Thinking
 	t.Logf("asked %v, right %v, wrong %v, spent %v", th.Asked, th.Right, th.Wrong, th.Micros)
@@ -219,6 +150,15 @@ func TestEveryLayerDoesItsShare(t *testing.T) {
 func TestItLivesOnWithoutModels(t *testing.T) {
 	t.Parallel()
 	for _, why := range []string{"off", "no_money", "error"} {
+		t.Run(why, func(t *testing.T) {
+			t.Parallel()
+			itLivesOnWithoutModels(t, why)
+		})
+	}
+}
+
+func itLivesOnWithoutModels(t *testing.T, why string) {
+	{
 		w := &wise{off: map[mind.Layer]string{mind.Judgement: why, mind.SmallThought: why, mind.DeepThought: why}}
 		l := liveWith(t, mind.Birth{Seed: 3}, 6*36000, false, w.think)
 		for _, i := range l.ideas {
@@ -238,28 +178,27 @@ func TestItLivesOnWithoutModels(t *testing.T) {
 func TestAnIdeaIsNoKnowledge(t *testing.T) {
 	t.Parallel()
 	d := newDreamland(t, 5, mind.Character{Curious: 700, Careful: 300, Patient: 300, Playful: 300})
-	lies := 0
+	lies, most, thoughts := 0, 0, 0
+	k := &d.m.Known
 	d.think = func(q mind.Question) mind.Answer {
+		most = max(most, len(k.Hunches))
 		a := mind.Answer{ID: q.ID}
 		if q.Layer != mind.Judgement {
 			a.Thought = "Everything here is food."
-			for _, kind := range q.Of {
-				a.Guesses = append(a.Guesses, mind.Guess{Says: mind.Food, Kind: kind})
+			if thoughts++; thoughts%6 == 0 {
+				a.Inwards.Steps = tastes(q.Scene, 1)
 			}
 			return a
 		}
-		a.Judged = map[string]mind.Judged{"worth": {Permille: 900, Option: "small"}}
+		a.Judged = map[string]mind.Judged{"worth": {Permille: 100}}
 		for _, kind := range q.Of {
 			a.Judged["food "+kind] = mind.Judged{Permille: 990}
 			lies++
 		}
 		return a
 	}
-	k := &d.m.Known
-	most := 0
 	for h := 1; h <= 60; h++ {
 		d.liveUntil(contracts.Tick(h * hour / 2))
-		most = max(most, len(k.Hunches))
 		for _, hunch := range k.Hunches {
 			kind := k.Kinds[hunch.Guess.Kind]
 			if hunch.Guess.Says != mind.Food || hunch.Layer < mind.Judgement {
@@ -284,11 +223,45 @@ func TestAnIdeaIsNoKnowledge(t *testing.T) {
 	}
 }
 
+// tastes are steps to eat what the creature supposes to be food.
+func tastes(s *mind.Scene, most int) []mind.Wish {
+	var out []mind.Wish
+	for _, h := range s.Supposes {
+		what, food := strings.CutSuffix(h, " is good to eat.")
+		what = strings.ToLower(strings.TrimPrefix(what, "The "))
+		if m := mark(s.Sees, " "+what+" ("); food && m != "" && len(out) < most {
+			out = append(out, mind.Wish{Do: mind.DoEat, What: m})
+		}
+	}
+	return append(out, mind.Wish{Do: mind.DoExplore, Count: 2})
+}
+
+// tries are steps to try together what the creature supposes to go together.
+func tries(s *mind.Scene, most int) []mind.Wish {
+	var out []mind.Wish
+	for _, h := range s.Supposes {
+		what, together := strings.CutPrefix(h, "Something comes of ")
+		what, both := strings.CutSuffix(strings.TrimSuffix(what, "."), " together")
+		what = strings.TrimPrefix(what, "a lot of ")
+		if together && len(out) < most {
+			if items := strings.Split(what, " and "); both || len(items) == 1 {
+				out = append(out, mind.Wish{Do: mind.DoTry, Items: items})
+			}
+		}
+	}
+	return append(out, mind.Wish{Do: mind.DoExplore, Count: 2})
+}
+
 // An answer counts only while it waits for that one.
 func TestALateAnswerIsNone(t *testing.T) {
 	d := newDreamland(t, 5, mind.Character{Curious: 700, Careful: 300, Patient: 300, Playful: 300})
 	var open *mind.Question
-	d.hold = func(q mind.Question) { open = &q }
+	d.hold = func(q mind.Question) bool {
+		if open == nil && q.About == mind.Strange {
+			open = &q
+		}
+		return open != nil
+	}
 	for h := 1; open == nil && h < 100; h++ {
 		d.liveUntil(contracts.Tick(h * hour / 10))
 	}
@@ -332,16 +305,17 @@ func TestWithHelpAndThenWithout(t *testing.T) {
 	paid := 0
 	d.think = func(q mind.Question) mind.Answer {
 		paid++
-		a := mind.Answer{ID: q.ID, Judged: map[string]mind.Judged{"worth": {Permille: 800, Option: "deep"}}}
-		if q.Layer == mind.DeepThought {
+		a := mind.Answer{ID: q.ID, Judged: map[string]mind.Judged{"worth": {Permille: 100}}}
+		if q.Layer != mind.Judgement {
 			a = mind.Answer{ID: q.ID, Thought: "Those two look as if they belonged together.", Guesses: []mind.Guess{{Says: mind.Together, Items: []string{"material.p6", "material.p3"}}}}
+			a.Inwards.Steps = tries(q.Scene, 1)
 		}
 		return a
 	}
 	for h := 1; len(d.toys) == 0 && h < 24*12; h++ {
 		d.liveUntil(contracts.Tick(h * hour))
 	}
-	if len(d.toys) == 0 || d.m.Thinking.Right[mind.DeepThought] != 1 {
+	if len(d.toys) == 0 || d.m.Thinking.Right[mind.SmallThought] != 1 {
 		t.Fatalf("no toy after twelve days; tried %v right, %v wrong", d.m.Thinking.Right, d.m.Thinking.Wrong)
 	}
 	first := d.tick
@@ -394,23 +368,38 @@ func TestWhenNothingWorks(t *testing.T) {
 func TestALostQuestionIsNotAskedAgain(t *testing.T) {
 	t.Parallel()
 	d := newDreamland(t, 5, mind.Character{Curious: 700, Careful: 300, Patient: 300, Playful: 300})
-	asked, idle := map[string]int{}, 0
-	d.hold = func(q mind.Question) {
+	asked := map[string]int{}
+	d.think = func(q mind.Question) mind.Answer { return mind.Answer{ID: q.ID, Thought: "Hm."} }
+	d.hold = func(q mind.Question) bool {
 		for _, of := range q.Of {
 			asked[string(q.About)+" "+of]++
 		}
-		if q.About == mind.Idle {
-			idle++
-		}
+		return q.Layer == mind.Judgement
 	}
 	d.liveUntil(5 * 12 * hour)
 	for what, n := range asked {
-		if n > 1 && what[:6] != string(mind.Failing)[:6] {
+		if n > 1 {
 			t.Errorf("it asked %d times about %s", n, what)
 		}
 	}
-	if len(asked) < 3 || idle > 6 {
-		t.Errorf("in five days it asked about %d things, and %d times what to make", len(asked), idle)
+	if len(asked) < 3 {
+		t.Errorf("in five days it asked about %d things", len(asked))
+	}
+	// Where no thought ever comes, it looks for one about twice an hour while it
+	// is awake, and asks for nothing else.
+	d = newDreamland(t, 5, mind.Character{Curious: 700, Careful: 300, Patient: 300, Playful: 300})
+	mused, others := 0, 0
+	d.hold = func(q mind.Question) bool {
+		if q.Layer == mind.SmallThought {
+			mused++
+		} else {
+			others++
+		}
+		return true
+	}
+	d.liveUntil(5 * 12 * hour)
+	if mused < 5 || mused > 5*14 || others > 12 {
+		t.Errorf("in five days without an answer it asked for %d thoughts and %d other things", mused, others)
 	}
 }
 
@@ -452,11 +441,15 @@ func TestManyOfOneThing(t *testing.T) {
 	t.Parallel()
 	d := newDreamland(t, 11, mind.Character{Curious: 650, Careful: 300, Patient: 300, Playful: 500})
 	d.think = func(q mind.Question) mind.Answer {
-		if q.Layer == mind.DeepThought {
+		if q.Layer != mind.Judgement {
 			d.strings = true
-			return mind.Answer{ID: q.ID, Thought: "Many of them might hold.", Guesses: []mind.Guess{{Says: mind.Together, Items: []string{"material.p9"}}, {Says: mind.Together, Items: []string{"material.p12"}}}}
+			a := mind.Answer{ID: q.ID, Thought: "Many of them might hold.", Guesses: []mind.Guess{{Says: mind.Together, Items: []string{"material.p9"}}, {Says: mind.Together, Items: []string{"material.p12"}}}}
+			if a.Inwards.KeepOn = len(q.Scene.Next) > 0; !a.Inwards.KeepOn {
+				a.Inwards.Steps = tries(q.Scene, 2)
+			}
+			return a
 		}
-		return mind.Answer{ID: q.ID, Judged: map[string]mind.Judged{"worth": {Permille: 800, Option: "deep"}}}
+		return mind.Answer{ID: q.ID, Judged: map[string]mind.Judged{"worth": {Permille: 100}}}
 	}
 	for h := 1; d.m.Known.Skills["recipe.string"] == nil && h < 20*12; h++ {
 		d.liveUntil(contracts.Tick(h * hour))
@@ -464,7 +457,7 @@ func TestManyOfOneThing(t *testing.T) {
 	d.liveUntil(d.tick + 5*12*hour)
 	th := d.m.Thinking
 	t.Logf("tried %v right and %v wrong", th.Right, th.Wrong)
-	if d.m.Known.Skills["recipe.string"] == nil || th.Right[mind.DeepThought] != 1 {
+	if d.m.Known.Skills["recipe.string"] == nil || th.Right[mind.SmallThought]+th.Right[mind.DeepThought] != 1 {
 		t.Errorf("it made no string: %v", d.m.Known.Skills)
 	}
 	// Nothing comes of the other, and it does not go on for ever.
@@ -480,6 +473,9 @@ func TestAQuestionDescribesWhatItIsAbout(t *testing.T) {
 	with, plants := 0, 0
 	w := &wise{hear: nil}
 	w.hear = func(q mind.Question) {
+		if q.About != mind.Strange {
+			return
+		}
 		for _, l := range q.Facts.Asks {
 			if l.Is == "" {
 				t.Errorf("it asks about %s and does not say what sort of thing it is", l.Kind)
@@ -502,5 +498,157 @@ func TestAQuestionDescribesWhatItIsAbout(t *testing.T) {
 	}
 	if with < 2 || plants < 3 {
 		t.Errorf("%d questions about something with fruit on it, and %d about plants", with, plants)
+	}
+}
+
+// Proof 15: its thoughts lead. By day most of what it does comes from them, and
+// its rules only pass the time. When no thought comes for a while it lives on by
+// its rules, and when they come again it takes up the project it had.
+func TestItsThoughtsLead(t *testing.T) {
+	t.Parallel()
+	for _, seed := range []uint64{2, 4, 9} {
+		t.Run(strconv.FormatUint(seed, 10), func(t *testing.T) {
+			t.Parallel()
+			itsThoughtsLead(t, seed)
+		})
+	}
+}
+
+func itsThoughtsLead(t *testing.T, seed uint64) {
+	// Three times an hour and a half, all of it by day. In the second no model
+	// answers.
+	const part = 54000
+	const thought, own, silent = 0, 1, 2
+	w := &wise{off: map[mind.Layer]string{}, keeps: true}
+	l := newLife(t, mind.Birth{Seed: seed}, false, w.think)
+	title, asked, half := "", 0, 0
+	l.over = func() bool {
+		switch now := l.mind.Tick; {
+		case now >= part && half == 0:
+			half = 1
+			w.off[mind.Judgement], w.off[mind.SmallThought], w.off[mind.DeepThought] = "error", "error", "error"
+			asked = len(w.asked)
+			if l.mind.Inner.Project != nil {
+				title = l.mind.Inner.Project.Title
+			}
+		case now >= 2*part && half == 1:
+			half = 2
+			clear(w.off)
+			asked = len(w.asked) - asked
+			if p := l.mind.Inner.Project; p == nil || p.Title != title {
+				t.Errorf("without thoughts it lost its project %q", title)
+			}
+		}
+		return false
+	}
+	l.run(t, 3*part)
+	var spent [3]map[int]contracts.Tick
+	for i := range spent {
+		spent[i] = map[int]contracts.Tick{}
+	}
+	if os.Getenv("MIND_LOG") != "" {
+		for i, idea := range l.ideas {
+			if l.since[i] > 2*part {
+				t.Logf("deed %6.1f min %-10s %-22s %-26s layer %d %s | %s", float64(l.since[i])/600, idea.Verb, idea.Kind, idea.Thing, idea.Layer, l.ended[l.commands[i].CommandID], idea.Why)
+			}
+		}
+		t.Logf("inner %+v", l.mind.Inner)
+	}
+	deeds, alone, later := 0, map[mind.Verb]contracts.Tick{}, 0
+	for i, idea := range l.ideas[:len(l.ideas)-1] {
+		at, whose := l.since[i], own
+		if idea.Verb == mind.Think || idea.Layer >= mind.Experience {
+			whose = thought
+		}
+		n := int(at / part)
+		spent[n][whose] += l.since[i+1] - at
+		if n == 1 {
+			deeds++
+		} else if whose == own {
+			alone[idea.Verb] += l.since[i+1] - at
+		}
+		if n == 2 && idea.Layer >= mind.Experience {
+			later++
+		}
+	}
+	share := func(n int) int64 { return int64(spent[n][thought] * 100 / (spent[n][thought] + spent[n][own])) }
+	t.Logf("of its time %d%% went to what it had thought of, then %d%% while no thought came (it asked %d times and did %d things), then %d%%; project %q; by itself, when led: %v", share(0), share(1), asked, deeds, share(2), title, alone)
+	if share(0) < 85 {
+		t.Errorf("only %d%% of its time went to what it had thought of", share(0))
+	}
+	if deeds < 150 || asked > 25 {
+		t.Errorf("without thoughts it did %d things and asked %d times", deeds, asked)
+	}
+	if title == "" || later < 50 {
+		t.Errorf("project %q, and later it did %d things out of its thoughts", title, later)
+	}
+}
+
+// What a thought says of its own character is not kept anywhere, and neither is
+// a name that is none.
+func TestAThoughtKeepsTheSecret(t *testing.T) {
+	t.Parallel()
+	d := newDreamland(t, 5, mind.Character{Curious: 940, Careful: 110, Patient: 120, Playful: 880})
+	secret := []string{"curious", "careful", "patient", "playful", "nature"}
+	told := 0
+	d.think = func(q mind.Question) mind.Answer {
+		a := mind.Answer{ID: q.ID, Judged: map[string]mind.Judged{"worth": {Permille: 100}}}
+		if q.Layer != mind.Judgement {
+			told += len(q.Scene.Nature)
+			a.Thought = "The stone is warm. I am so curious about everything. On I go!"
+			a.Inwards = mind.Inwards{Said: "I'm a playful one, you know.", Mood: "I am not very patient", Remember: "It is my nature to be careful of nothing.", Name: "Moss 2000",
+				Project: &mind.Change{Do: "start", Title: "Look at every stone", Why: "I am curious.", Steps: []mind.Milestone{{Text: "I am too playful for steps"}}}}
+		}
+		return a
+	}
+	d.liveUntil(2 * hour)
+	if told == 0 || len(d.m.Thinking.Notes) == 0 {
+		t.Fatal("it thought nothing")
+	}
+	if got := d.m.Thinking.Notes[0].Thought; got != "The stone is warm. On I go!" {
+		t.Errorf("kept %q", got)
+	}
+	if d.m.Inner.Name != "" {
+		t.Errorf("it took the name %q", d.m.Inner.Name)
+	}
+	raw, err := contracts.Encode(d.m.Panel())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, word := range secret {
+		if strings.Contains(strings.ToLower(string(raw)), word) {
+			t.Errorf("the panel says %q: %s", word, raw)
+		}
+	}
+}
+
+// However a character is told to a model, it is never by its name.
+func TestANatureHasNoName(t *testing.T) {
+	t.Parallel()
+	seen := map[string]bool{}
+	for n := 100; n <= 1000; n += 50 {
+		var told []string
+		d := newDreamland(t, 5, mind.Character{Curious: n, Careful: n, Patient: n, Playful: n})
+		d.think = func(q mind.Question) mind.Answer {
+			if q.Scene != nil {
+				told = q.Scene.Nature
+			}
+			return mind.Answer{ID: q.ID, Failed: "error"}
+		}
+		d.liveUntil(1000)
+		if len(told) != 4 {
+			t.Fatalf("it told %v", told)
+		}
+		for _, line := range told {
+			seen[line] = true
+			for _, word := range []string{"curious", "careful", "patient", "playful", "character"} {
+				if strings.Contains(strings.ToLower(line), word) {
+					t.Errorf("%q names %q", line, word)
+				}
+			}
+		}
+	}
+	if len(seen) != 16 {
+		t.Errorf("four leanings of four kinds make 16 sentences, not %d", len(seen))
 	}
 }

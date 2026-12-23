@@ -2448,6 +2448,8 @@ export interface ObservedWater {
 export interface ObservedScenery {
   id: SceneryId;
   kind: Slug;
+  /** What it looks like, where the kind covers many different things, as landmark does. */
+  looks?: Slug;
   position: Vec3;
   clearable: boolean;
   stage?: GrowthStage;
@@ -2572,16 +2574,92 @@ export interface ErrorMessage {
 // ---- thought-draft.schema.json ----
 
 /**
- * What a language model answers when the creature's mind asks it for a small or a deep
- * thought. Sent as a strict output schema, so every property is required and what does not
- * apply is null. The mind keeps each guess apart from what the creature has lived, until it
- * has tried it.
+ * What a language model answers when the creature's mind has a thought (ADR 0028). Sent as a
+ * strict output schema, so every property is required and what does not apply is null or
+ * empty. What it wants, the creature's hands try to do. What it says of the world is only a
+ * guess until the creature has tried it.
  */
 export interface ThoughtDraft {
-  /** One or two plain sentences, as the creature would think them. */
+  /** What goes through its head: one to three sentences in the first person. */
   thought: string;
+  /** What it says aloud, or null. */
+  say: string | null;
+  /** How it feels, in two to five words, or null if that did not change. */
+  mood: string | null;
+  /**
+   * True to carry on with youMeantToDoNext, and add steps after it if there are any. False to
+   * leave that and do steps instead.
+   */
+  keepGoing: boolean;
+  /** What it wants to do next, in order. */
+  steps: ThoughtStep[];
+  /** A change to its project, or empty to leave it as it is. */
+  project: ThoughtProject[];
+  /** One thing worth keeping in mind for days, or null. */
+  remember: string | null;
+  /**
+   * Only when the day is over: everything it wants to keep in mind from now on. Otherwise
+   * empty.
+   */
+  keepInMind: string[];
+  /** The name it takes, if it has none and one feels right, or null. */
+  name: string | null;
+  /** A question worth a long, hard thought, or null. */
+  ponder: string | null;
   /** Ideas the creature can try, the most promising first. Empty if there is none. */
   guesses: ThoughtGuess[];
+}
+
+export type ThoughtDeed = "go_to" | "explore" | "look_at" | "watch" | "follow" | "eat" | "drink" | "get" | "dig" | "fell" | "build" | "set_down" | "pick_up" | "plant" | "water" | "make" | "try_together" | "rest";
+export const ThoughtDeedValues = ["go_to", "explore", "look_at", "watch", "follow", "eat", "drink", "get", "dig", "fell", "build", "set_down", "pick_up", "plant", "water", "make", "try_together", "rest"] as const satisfies readonly ThoughtDeed[];
+
+export interface ThoughtStep {
+  do: ThoughtDeed;
+  /**
+   * A mark such as t3 or p2, the name of an item, a ground or a kind of thing, or a direction.
+   * Null where nothing is needed.
+   */
+  what: string | null;
+  /** The items to try together, or the one to take from a thing. Otherwise empty. */
+  items: string[];
+  /** How many or how often, or null for one. */
+  count: number | null;
+}
+
+export type ThoughtChange = "start" | "update" | "finish" | "drop";
+export const ThoughtChangeValues = ["start", "update", "finish", "drop"] as const satisfies readonly ThoughtChange[];
+
+export interface ThoughtMilestone {
+  text: string;
+  done: boolean;
+}
+
+export interface ThoughtBlock {
+  /** One letter. */
+  mark: string;
+  /** The block it stands for, such as block.plank. */
+  item: string;
+}
+
+export interface ThoughtBuilding {
+  blocks: ThoughtBlock[];
+  /**
+   * From the ground up. A layer is a list of rows from north to south, a row one mark for each
+   * block from west to east, and a dot is left empty.
+   */
+  layers: string[][];
+}
+
+export interface ThoughtProject {
+  change: ThoughtChange;
+  /** A short name for it. */
+  title: string | null;
+  /** Why it matters to the creature. */
+  why: string | null;
+  /** All its steps, and which are done. Empty to leave them. */
+  steps: ThoughtMilestone[];
+  /** The drawing, if there is something to build or to redraw. Otherwise empty. */
+  building: ThoughtBuilding[];
 }
 
 export type ThoughtSaying = "food" | "not_food" | "gives" | "together";
@@ -2594,7 +2672,10 @@ export const ThoughtSayingValues = ["food", "not_food", "gives", "together"] as 
  */
 export interface ThoughtGuess {
   says: ThoughtSaying;
-  /** A name from the facts, or a whole family such as block.*; null for together. */
+  /**
+   * A name from the scene, or a whole family such as block.*. For together the station it
+   * takes, or null.
+   */
   kind: string | null;
   /** Item names from the facts; empty for food and not_food. */
   items: string[];

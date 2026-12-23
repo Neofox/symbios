@@ -88,7 +88,7 @@ func TestThePanelKeepsTheSecret(t *testing.T) {
 func TestThePanelTellsTheTruth(t *testing.T) {
 	t.Parallel()
 	layers := map[contracts.MindLayer]int{}
-	hunches, skills, checked := 0, 0, 0
+	hunches, skills, checked, spoke, projects := 0, 0, 0, 0, 0
 	l := panels(t, 6, 24, func(l *life, p contracts.MindPanel, _ []byte) {
 		raw, err := l.mind.Save()
 		if err != nil {
@@ -122,7 +122,20 @@ func TestThePanelTellsTheTruth(t *testing.T) {
 			}
 			Thinking struct {
 				Asking *struct{ Layer int }
-				Notes  []struct{ Thought string }
+				Notes  []struct{ Thought, Said string }
+			}
+			Inner struct {
+				Name, Mood string
+				Steps      []struct{ Do string }
+				Memos      []struct{ Text string }
+				Past       []struct{ Title string }
+				Project    *struct {
+					Title, Why string
+					Steps      []struct {
+						Text string
+						Done bool
+					}
+				}
 			}
 		}
 		if err := json.Unmarshal(raw, &s, json.MatchCaseInsensitiveNames(true)); err != nil {
@@ -155,13 +168,41 @@ func TestThePanelTellsTheTruth(t *testing.T) {
 			}
 		}
 		for _, f := range p.Foods {
-			if !foods[string(f)] && !foods[""] {
+			// To it an apple and an apple tree are two things. The world calls both apple.
+			if !foods[strings.TrimSuffix(string(f), " tree")] && !foods[""] {
 				t.Fatalf("tick %d: it shows %s as food and never found it so: %v", p.Tick, f, foods)
 			}
 		}
 		wrong("thoughts", len(p.Thoughts), len(s.Thinking.Notes))
 		if n := len(s.Thinking.Notes); n > 0 {
 			wrong("its last thought", p.Thoughts[0].Text, s.Thinking.Notes[n-1].Thought)
+			said := ""
+			if p.Thoughts[0].Said != nil {
+				said = string(*p.Thoughts[0].Said)
+				spoke++
+			}
+			wrong("what it said", said, s.Thinking.Notes[n-1].Said)
+		}
+		show := func(t *contracts.PanelText) string {
+			if t == nil {
+				return ""
+			}
+			return string(*t)
+		}
+		wrong("its name", show(p.Name), s.Inner.Name)
+		wrong("its mood", show(p.Mood), s.Inner.Mood)
+		wrong("its notes", len(p.Notes), len(s.Inner.Memos))
+		wrong("its past projects", len(p.PastProjects), len(s.Inner.Past))
+		if n := len(s.Inner.Steps); len(p.Next) != n && len(p.Next) != n-1 {
+			t.Fatalf("tick %d: it means to do %d things and shows %v", p.Tick, n, p.Next)
+		}
+		wrong("whether it has a project", p.Project != nil, s.Inner.Project != nil)
+		if j := s.Inner.Project; j != nil {
+			projects++
+			wrong("its project", []any{p.Project.Title, p.Project.Why, len(p.Project.Steps)}, []any{j.Title, j.Why, len(j.Steps)})
+			for i, step := range j.Steps {
+				wrong("a step of its project", []any{p.Project.Steps[i].Text, p.Project.Steps[i].Done}, []any{step.Text, step.Done})
+			}
 		}
 		supposed, trusted, can := len(s.Known.Hunches), 0, 0
 		for _, r := range s.Known.Rules {
@@ -196,8 +237,8 @@ func TestThePanelTellsTheTruth(t *testing.T) {
 		wrong("what it remembers", len(p.Remembers), min(20, mattered))
 		hunches, skills = max(hunches, len(s.Known.Hunches)), max(skills, can)
 	})
-	t.Logf("%d panels checked, up to %d hunches and %d skills; choices by layer %v", checked, hunches, skills, layers)
-	if checked < 700 || hunches < 3 || skills < 3 || len(layers) < 3 {
+	t.Logf("%d panels checked, up to %d hunches and %d skills; choices by layer %v; %d times it had just said something, %d times it had a project", checked, hunches, skills, layers, spoke, projects)
+	if checked < 700 || hunches < 3 || skills < 3 || len(layers) < 3 || spoke < 100 || projects < 100 {
 		t.Error("there was too little in it to check")
 	}
 	// What it did lately is what it did.

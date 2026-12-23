@@ -52,10 +52,45 @@ laws changed, and a push.
   go. *Proofs 9 and 11.*
 - [x] **S8 The panel.** What it does and why, what it remembers and supposes, its
   spending. The character stays sealed. *Proof 10.*
-- [ ] **S9 A fresh island.** Moving it on purpose, and it stays itself. All
-  thirteen proofs in one command, the wiki, a final review. *Proof 13.*
-- [ ] **S10 The trial.** One island day on the real models, $3 at most. Waits for
+- [ ] **S9 The model leads, with many hands.** Asked for by Jérôme on 23 December,
+  while S8 was running. See below. *Proofs 14 and 15.*
+- [ ] **S10 A fresh island.** Moving it on purpose, and it stays itself. All
+  fifteen proofs in one command, the wiki, a final review. *Proof 13.*
+- [ ] **S11 The trial.** One island day on the real models, $3 at most. Waits for
   Jérôme's key and prices.
+
+## S9: the model leads, with many hands
+
+> "I want it to have A LOT of possibilities to do stuff" · "I really want to put an
+> accent on the llm, I want it to have thought, to say stuff not just a bunch of ifs"
+
+Until S8 the built-in rules decided and a model was asked about ten times a day. Now
+the model has a running train of thought and decides what the creature wants. The
+rules become its hands: they find the way, fetch what is missing, put block upon
+block and do not get stuck. When no model answers it lives by its rules, as before.
+
+| # | Decision, open to a veto | Why |
+| - | - | - |
+| D6 | About once a minute while it is awake, and whenever its steps are done or fail, a small thought (Terra) says what goes through its head, now and then something aloud, and up to eight steps. | A train of thought needs a rhythm. One request for thought and deed costs half of two. |
+| D7 | It works on one project at a time: a title, a reason, steps, and a building if it wants one. It starts, changes, ends and drops it itself. | "Projects of its own" makes many small abilities add up to something. |
+| D8 | It draws its buildings itself, layer by layer, as rows of marks. The hands choose the spot, fetch the blocks and lay them. | Free design, not a list of ready houses. |
+| D9 | A deep thought (Sol) comes at the end of a day, and when a small one asks for it, eight a day at most. At night it looks back and rewrites what it wants to keep in mind. | The dear model for what lasts. |
+| D10 | The decision API says what is food, and whether something it has just noticed is worth breaking off for. | Quick, and almost free. |
+| D11 | Its character is told to the model in words, so that it colours how it thinks and speaks. It is told never to describe itself, and a sentence that does is cut. Panel, log and records still hold nothing of it. | A voice without a character is nobody's. Before, no model heard of it at all. |
+| D12 | What a model says is still only an idea until the creature has tried it (proof 6). It sees no list of recipes: a recipe shows once it holds the things, as before. | C6 stands. |
+| D13 | It does not take apart what it did not build. It is not shown the cottage's planks as something to dig. | Somebody else's house. |
+
+**New deeds:** dig, fell, build, plant, water, set down, pick up, work at a workbench,
+loom, mill, kiln and still, collect what is ready, follow and stay with an animal,
+explore a direction, rest on a stool.
+
+**Proof 14:** with a made-up model that asks for each deed in turn, every one of them
+succeeds on the real island, from felling a tree to brick from its own kiln and a small
+building that stands as it was drawn.
+
+**Proof 15:** its thoughts lead. In a life with a made-up model most of what it does by
+day comes from its thoughts. When the model stops in the middle of a project, the
+creature lives on by its rules and takes the project up again when the model is back.
 
 ## S8 as built
 

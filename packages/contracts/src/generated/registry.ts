@@ -274,6 +274,13 @@ export const schemaLocations = {
   HeartbeatMessage: "https://symbios.invalid/contracts/v1/stream-message.schema.json#/$defs/HeartbeatMessage",
   ErrorMessage: "https://symbios.invalid/contracts/v1/stream-message.schema.json#/$defs/ErrorMessage",
   ThoughtDraft: "https://symbios.invalid/contracts/v1/thought-draft.schema.json",
+  ThoughtDeed: "https://symbios.invalid/contracts/v1/thought-draft.schema.json#/$defs/ThoughtDeed",
+  ThoughtStep: "https://symbios.invalid/contracts/v1/thought-draft.schema.json#/$defs/ThoughtStep",
+  ThoughtChange: "https://symbios.invalid/contracts/v1/thought-draft.schema.json#/$defs/ThoughtChange",
+  ThoughtMilestone: "https://symbios.invalid/contracts/v1/thought-draft.schema.json#/$defs/ThoughtMilestone",
+  ThoughtBlock: "https://symbios.invalid/contracts/v1/thought-draft.schema.json#/$defs/ThoughtBlock",
+  ThoughtBuilding: "https://symbios.invalid/contracts/v1/thought-draft.schema.json#/$defs/ThoughtBuilding",
+  ThoughtProject: "https://symbios.invalid/contracts/v1/thought-draft.schema.json#/$defs/ThoughtProject",
   ThoughtSaying: "https://symbios.invalid/contracts/v1/thought-draft.schema.json#/$defs/ThoughtSaying",
   ThoughtGuess: "https://symbios.invalid/contracts/v1/thought-draft.schema.json#/$defs/ThoughtGuess",
   StageOpening: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/StageOpening",
@@ -631,6 +638,13 @@ export interface ContractTypes {
   HeartbeatMessage: T.HeartbeatMessage;
   ErrorMessage: T.ErrorMessage;
   ThoughtDraft: T.ThoughtDraft;
+  ThoughtDeed: T.ThoughtDeed;
+  ThoughtStep: T.ThoughtStep;
+  ThoughtChange: T.ThoughtChange;
+  ThoughtMilestone: T.ThoughtMilestone;
+  ThoughtBlock: T.ThoughtBlock;
+  ThoughtBuilding: T.ThoughtBuilding;
+  ThoughtProject: T.ThoughtProject;
   ThoughtSaying: T.ThoughtSaying;
   ThoughtGuess: T.ThoughtGuess;
   StageOpening: T.StageOpening;

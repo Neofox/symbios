@@ -26,7 +26,7 @@ func (e *echo) Write(context.Context, models.WriteRequest) (models.WriteResult, 
 	if e.calls++; e.calls > 2 {
 		return models.WriteResult{}, models.ErrBusy
 	}
-	return models.WriteResult{Text: `{"thought":"It is sweet.","guesses":[{"says":"food","kind":"material.plum","items":[]}]}`, Usage: &budget.Usage{Input: 3000, Output: 500, Reasoning: 300}}, nil
+	return models.WriteResult{Text: `{"thought":"It is sweet.","say":"Mm!","mood":null,"keepGoing":true,"steps":[],"project":[],"remember":null,"keepInMind":[],"name":null,"ponder":null,"guesses":[{"says":"food","kind":"material.plum","items":[]}]}`, Usage: &budget.Usage{Input: 3000, Output: 500, Reasoning: 300}}, nil
 }
 
 func TestAskSaysWhatEachThoughtCost(t *testing.T) {
@@ -39,9 +39,9 @@ func TestAskSaysWhatEachThoughtCost(t *testing.T) {
 	quick.ID, small.ID, deep.ID = "made-up-quick", "made-up-small", "made-up-deep"
 	th := &models.Thinker{Ledger: l, Judger: made, Writer: made, Quick: quick, Small: small, Deep: deep, Creature: "ent_000001", Log: slog.New(slog.DiscardHandler)}
 	file := filepath.Join(t.TempDir(), "questions.json")
-	facts := `{"hour":"morning","holds":[],"sees":[],"goodToEat":[],"notFood":[],"itemsItKnows":[],"whereItemsComeFrom":[],"canMake":[]}`
+	facts, scene := `{"hour":"morning","holds":[],"sees":[],"asksAbout":[],"goodToEat":[],"notFood":[]}`, `{"now":"day 1, 08:00, morning","inYourPack":["1 material.plum"]}`
 	if err := os.WriteFile(file, []byte(`[{"id":"req_1","layer":2,"about":"strange","of":["material.plum"],"facts":`+facts+`,"judge":[{"name":"food material.plum","ask":"Is it?"}]},
-		{"id":"req_2","layer":3,"about":"day","facts":`+facts+`},{"id":"req_3","layer":4,"about":"idle","facts":`+facts+`},{"id":"req_4","layer":4,"about":"idle","facts":`+facts+`}]`), 0o600); err != nil {
+		{"id":"req_2","layer":3,"about":"musing","scene":`+scene+`},{"id":"req_3","layer":4,"about":"pondering","scene":`+scene+`},{"id":"req_4","layer":4,"about":"pondering","scene":`+scene+`}]`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var out strings.Builder
@@ -49,7 +49,7 @@ func TestAskSaysWhatEachThoughtCost(t *testing.T) {
 		t.Fatalf("it went on after a question without an answer: %v", err)
 	}
 	// 2,000 tokens in; then 3,000 in and 500 out; and nothing for the one that was turned away.
-	for _, want := range []string{"0.00200", "food material.plum", "0.87", "0.00800", "It is sweet.", "- food material.plum", "in all 0.01000 dollars"} {
+	for _, want := range []string{"0.00200", "food material.plum", "0.87", "0.00800", "It is sweet.", "says: Mm!", "- food material.plum", "in all 0.01000 dollars"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("no %q in\n%s", want, out.String())
 		}

@@ -259,6 +259,7 @@
       "properties": {
         "id": { "$ref": "common.schema.json#/$defs/SceneryId" },
         "kind": { "$ref": "common.schema.json#/$defs/Slug" },
+        "looks": { "$ref": "common.schema.json#/$defs/Slug", "description": "What it looks like, where the kind covers many different things, as landmark does." },
         "position": { "$ref": "common.schema.json#/$defs/Vec3" },
         "clearable": { "type": "boolean" },
         "stage": { "$ref": "entity.schema.json#/$defs/GrowthStage" },

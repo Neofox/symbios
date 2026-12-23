@@ -30,6 +30,8 @@ type Known struct {
 	Tested  map[string]contracts.Tick `json:"tested"`  // families, by when it last tasted a new kind of one
 	Bygone  map[string]bool           `json:"bygone"`  // things it put together already
 	Trail   []string                  `json:"trail"`   // the items it came by last, in order
+	Jobs    map[string]*Job           `json:"jobs"`    // what it left in a station, by the station
+	Ground  map[string]Ground         `json:"ground"`  // where it last saw each kind of ground
 	Been    map[string]contracts.Tick `json:"been"`    // squares of ground, by when it was last there
 	Avoid   map[string]contracts.Tick `json:"avoid"`   // things that did not work, until when it leaves them
 
@@ -40,6 +42,8 @@ type Known struct {
 	Fed    contracts.Tick `json:"fed"`    // when it last ate something good
 	News   contracts.Tick `json:"news"`   // when it last came upon something new
 	Dreamt contracts.Tick `json:"dreamt"` // when it last slept over its memories
+	// Walled counts the walks in a row that found no way.
+	Walled int `json:"walled,omitzero"`
 	// Heading is the way it goes, of 12 round the compass, when all in sight
 	// is familiar.
 	Heading int `json:"heading"`
@@ -62,14 +66,15 @@ const (
 
 // Kind is what it knows of one kind of thing.
 type Kind struct {
-	First contracts.Tick  `json:"first"` // when it first saw one
-	Last  contracts.Tick  `json:"last"`
-	Met   int             `json:"met"`            // how often it went to one
-	Tried map[Verb]Result `json:"tried"`          // the last result of each thing it did with one
-	Times map[Verb]int    `json:"times"`          // how often it did it
-	Well  map[Verb]int    `json:"well"`           // how often that went well
-	Asked bool            `json:"asked,omitzero"` // it has thought about this kind
-	Stays int             `json:"stays,omitzero"` // how often it stayed a moment with one, to get to know it
+	First   contracts.Tick  `json:"first"` // when it first saw one
+	Last    contracts.Tick  `json:"last"`
+	Met     int             `json:"met"`              // how often it went to one
+	Tried   map[Verb]Result `json:"tried"`            // the last result of each thing it did with one
+	Times   map[Verb]int    `json:"times"`            // how often it did it
+	Well    map[Verb]int    `json:"well"`             // how often that went well
+	Asked   bool            `json:"asked,omitzero"`   // it has asked whether this kind is food
+	Noticed bool            `json:"noticed,omitzero"` // and whether to break off for it
+	Stays   int             `json:"stays,omitzero"`   // how often it stayed a moment with one, to get to know it
 	// What sort of thing it is by its looks, and what it has seen on one.
 	Is  string   `json:"is,omitzero"`
 	Has []string `json:"has,omitzero"`
@@ -89,6 +94,9 @@ type Place struct {
 	Is    string          `json:"is,omitzero"`
 	Moves bool            `json:"moves,omitzero"`
 	Bed   bool            `json:"bed,omitzero"` // one can sleep in it
+	// Own is what it made there itself: a bed it has sown, or a building. It
+	// does not look for these among the things it sees.
+	Own bool `json:"own,omitzero"`
 	// Shows is that one can see what there is to take, as with a bush and not
 	// with a quarry.
 	Shows bool `json:"shows,omitzero"`
@@ -99,6 +107,12 @@ type Place struct {
 	Bared      bool           `json:"bared,omitzero"`
 	BareFor    contracts.Tick `json:"bareFor,omitzero"` // how long after, when last seen bare
 	Failed     bool           `json:"failed,omitzero"`
+}
+
+// Ground is a spot of some kind of ground.
+type Ground struct {
+	At   contracts.Vec3 `json:"at"`
+	Seen contracts.Tick `json:"seen"`
 }
 
 // Moment is something that happened to it.
@@ -130,11 +144,12 @@ const mattered = 500
 
 // glimpse is what one look leaves behind.
 type glimpse struct {
-	Tick   contracts.Tick   `json:"tick"`
-	Square string           `json:"square"`
-	At     contracts.Vec3   `json:"at"`
-	Beside string           `json:"beside,omitzero"` // what it had gone to
-	Saw    map[string]Place `json:"saw"`
+	Tick   contracts.Tick    `json:"tick"`
+	Square string            `json:"square"`
+	At     contracts.Vec3    `json:"at"`
+	Beside string            `json:"beside,omitzero"` // what it had gone to
+	Saw    map[string]Place  `json:"saw"`
+	Ground map[string]Ground `json:"ground,omitzero"`
 }
 
 // Verb is something it can do with a thing.
@@ -144,7 +159,7 @@ type Verb string
 type Result string
 
 func newKnown() Known {
-	return Known{Kinds: map[string]*Kind{}, Places: map[string]*Place{}, Moments: []Moment{}, Rules: map[string]*Rule{}, Skills: map[string]*Skill{}, Hunches: map[string]*Hunch{}, Tested: map[string]contracts.Tick{}, Bygone: map[string]bool{}, Trail: []string{}, Been: map[string]contracts.Tick{},
+	return Known{Kinds: map[string]*Kind{}, Places: map[string]*Place{}, Moments: []Moment{}, Rules: map[string]*Rule{}, Skills: map[string]*Skill{}, Hunches: map[string]*Hunch{}, Tested: map[string]contracts.Tick{}, Bygone: map[string]bool{}, Trail: []string{}, Jobs: map[string]*Job{}, Ground: map[string]Ground{}, Been: map[string]contracts.Tick{},
 		Avoid: map[string]contracts.Tick{}, Unsaved: []glimpse{}, Doubted: []glimpse{}}
 }
 
@@ -164,6 +179,14 @@ func (k *Known) glimpse(o contracts.Observation, saved contracts.Tick) {
 		}
 		g.Saw[t.id] = p
 	}
+	for _, b := range o.Blocks.Nearest {
+		if ground := string(b.Material); natural[ground] {
+			if g.Ground == nil {
+				g.Ground = map[string]Ground{}
+			}
+			g.Ground[ground] = Ground{corner(o, b.B), o.Tick}
+		}
+	}
 	k.Unsaved = append(k.Unsaved, g)
 	k.keepSaved(saved)
 }
@@ -181,6 +204,7 @@ func (k *Known) keep(seen []glimpse, saved contracts.Tick) []glimpse {
 			k.News = g.Tick
 		}
 		k.Been[g.Square] = g.Tick
+		maps.Copy(k.Ground, g.Ground)
 		for _, id := range slices.Sorted(maps.Keys(g.Saw)) {
 			now := g.Saw[id]
 			kind := k.kind(now.Kind, g.Tick)
@@ -237,7 +261,7 @@ func (k *Known) learn(i Idea, came Result, got []Stack, now, wait contracts.Tick
 			k.Trail = k.Trail[max(0, len(k.Trail)-60):]
 		}
 	}
-	if k.Plan != nil && came != Good && (i.Verb == GoTo || i.Verb == Return || i.Verb == Gather || i.Verb == Make) {
+	if k.Plan != nil && came != Good && (i.Verb == GoTo || i.Verb == Return || i.Verb == Gather || i.Verb == Make || i.Verb == Dig || i.Verb == Fell || i.Verb == Collect) {
 		k.Plan.Tries++
 	}
 	if i.Verb == Rest || i.Verb == Sleep {
@@ -248,6 +272,14 @@ func (k *Known) learn(i Idea, came Result, got []Stack, now, wait contracts.Tick
 	// same for ever.
 	if !answered {
 		k.Avoid[i.about()] = now + wait
+	}
+	switch i.Verb {
+	case GoTo, Follow, Wander, Return, Home:
+		if came == Result(contracts.ActionReasonCodePathNotFound) {
+			k.Walled++
+		} else if came == Good {
+			k.Walled = 0
+		}
 	}
 	place := k.Places[i.Thing]
 	switch i.Verb {
@@ -282,6 +314,21 @@ func (k *Known) learn(i Idea, came Result, got []Stack, now, wait contracts.Tick
 			}
 		}
 	}
+	if came == Good && (i.Verb == Dig || i.Verb == Fell) {
+		says := Gives
+		if i.Verb == Fell {
+			says = Fells
+			delete(k.Places, i.Thing)
+		}
+		for _, g := range got {
+			if g.Count > 0 {
+				k.saw(i.Kind, says, g.Item, true, now)
+			}
+		}
+	}
+	if came == Good && i.Verb == PickUp {
+		delete(k.Places, i.Thing)
+	}
 	maps.DeleteFunc(k.Avoid, func(_ string, until contracts.Tick) bool { return until <= now })
 	if !lived(i.Verb, came) {
 		return
@@ -292,7 +339,7 @@ func (k *Known) learn(i Idea, came Result, got []Stack, now, wait contracts.Tick
 	if i.Verb == Stay && i.Kind != "" {
 		k.kind(i.Kind, now).Stays++
 	}
-	if i.Kind == "" || i.Verb == Watch || i.Verb == Stay {
+	if i.Kind == "" || i.Verb == Watch || i.Verb == Stay || i.Verb == Think {
 		return
 	}
 	kind := k.kind(i.Kind, now)
@@ -425,10 +472,11 @@ func (k *Known) dream(now contracts.Tick, stepMS int64) {
 			p.Had = nil
 		}
 	}
-	maps.DeleteFunc(k.Places, func(_ string, p *Place) bool { return k.sure(p, now, stepMS) == 0 })
+	maps.DeleteFunc(k.Places, func(_ string, p *Place) bool { return !p.Own && k.sure(p, now, stepMS) == 0 })
+	maps.DeleteFunc(k.Ground, func(_ string, g Ground) bool { return int64(now-g.Seen)*stepMS > sureOfThing })
 	shrink(k.Places, roomPlaces, func(p *Place) int64 {
 		worth := int64(k.sure(p, now, stepMS)) + 400*int64(min(p.Good, 5))
-		if p.Bed {
+		if p.Bed || p.Own {
 			worth += 5000
 		}
 		if p.Went > 0 {

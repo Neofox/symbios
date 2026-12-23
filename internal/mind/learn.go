@@ -1,7 +1,6 @@
 package mind
 
 import (
-	"fmt"
 	"maps"
 	"slices"
 
@@ -42,6 +41,8 @@ const (
 	Gives Saying = "gives"
 	// Returns: a picked one has the item again, after a while.
 	Returns Saying = "returns"
+	// Fells: felling one gives the item.
+	Fells Saying = "fells"
 )
 
 // Trusted says whether it acts on the rule.
@@ -186,7 +187,7 @@ func (k *Known) made(recipe, station, tool string, got []Stack, at string, now c
 			needs = append(needs, Need{g.Item, -g.Count})
 		}
 	}
-	if out == "" {
+	if out == "" || len(needs) == 0 {
 		return
 	}
 	s := k.Skills[recipe]
@@ -255,34 +256,8 @@ func (m *Mind) pursue(o contracts.Observation, seen []thing) bool {
 		return giveUp("gave_up")
 	}
 	p.Steps++
-	for _, need := range s.Needs {
-		if held(o, need.Item) >= need.Count {
-			continue
-		}
-		if m.fetch(o, seen, need.Item, plain(s.Makes), Experience) {
-			return true
-		}
-		return giveUp("nowhere_to_find")
-	}
-	// It has all it needs. The world says whether it can be made here.
-	for _, r := range o.Workshop.Recipes {
-		if string(r.RecipeID) != s.Recipe {
-			continue
-		}
-		craft := &contracts.CraftParams{RecipeID: r.RecipeID, ToolItemType: r.ToolItemType}
-		if len(r.StationEntityIDs) > 0 {
-			craft.StationEntityID = &r.StationEntityIDs[0]
-		}
-		m.do(Idea{Verb: Make, Kind: s.Makes, Recipe: s.Recipe, Layer: Experience, Why: "It has all it needs for " + plain(s.Makes) + "."}, contracts.ActionParams{CraftParams: craft}, o)
-		return true
-	}
-	if s.Station != "" {
-		if id, place := m.nearest(o, func(id string, p *Place) bool { return p.Kind == s.Station }); place != nil && id != m.Known.Beside {
-			m.goBack(o, id, place, Experience, "It needs the "+plain(s.Station)+" for "+plain(s.Makes)+".")
-			return true
-		}
-	}
-	return giveUp("cannot_be_made_here")
+	how, why := m.produce(o, seen, &Step{Do: DoMake, Kind: s.Makes, Count: 1, By: Experience}, s, 0)
+	return how == acting || giveUp(why)
 }
 
 // together takes the next step of trying a hunch: it gathers the things, and
@@ -294,7 +269,11 @@ func (m *Mind) together(o contracts.Observation, seen []thing, p *Plan) bool {
 		if h != nil {
 			// It did not get enough of the things to know. What it has it keeps.
 			// The third time it lets the idea go, neither right nor wrong.
-			if h.Fails++; h.Fails >= 3 {
+			// Several attempts within a few hours are one.
+			if m.Known.Avoid[p.Together] <= m.Tick {
+				h.Fails++
+			}
+			if h.Fails >= 3 {
 				delete(m.Known.Hunches, p.Together)
 				m.Known.Bygone[p.Together] = true
 			}
@@ -306,11 +285,17 @@ func (m *Mind) together(o contracts.Observation, seen []thing, p *Plan) bool {
 		return stop()
 	}
 	p.Steps++
+	as := &Step{Do: DoTry, Items: h.Guess.Items, Count: 1, By: h.Layer}
 	for _, item := range h.Guess.Items {
-		if held(o, item) > p.Each {
-			continue
+		switch how, _ := m.obtain(o, seen, as, item, p.Each+1, 1); how {
+		case acting:
+			return true
+		case stuck:
+			return stop()
 		}
-		if m.fetch(o, seen, item, "an idea", h.Layer) {
+	}
+	if where := h.Guess.Kind; where != "" && at(seen, where) == nil {
+		if how, _ := m.toStation(o, seen, as, where, 1); how == acting {
 			return true
 		}
 		return stop()
@@ -318,7 +303,8 @@ func (m *Mind) together(o contracts.Observation, seen []thing, p *Plan) bool {
 	knew := false // something comes of them, and it can make that already
 	if o.Workshop != nil {
 		for _, r := range o.Workshop.Recipes {
-			if m.Known.Avoid[string(r.RecipeID)] > m.Tick ||
+			// Together means together: it does not use up the one thing by itself.
+			if m.Known.Avoid[string(r.RecipeID)] > m.Tick || len(r.Inputs) < min(2, len(h.Guess.Items)) ||
 				slices.ContainsFunc(r.Inputs, func(in contracts.ItemStack) bool { return !slices.Contains(h.Guess.Items, string(in.ItemType)) }) {
 				continue
 			}
@@ -326,12 +312,7 @@ func (m *Mind) together(o contracts.Observation, seen []thing, p *Plan) bool {
 				knew = knew || len(r.Inputs) == len(h.Guess.Items)
 				continue
 			}
-			craft := &contracts.CraftParams{RecipeID: r.RecipeID, ToolItemType: r.ToolItemType}
-			if len(r.StationEntityIDs) > 0 {
-				craft.StationEntityID = &r.StationEntityIDs[0]
-			}
-			out := string(r.Outputs[0].ItemType)
-			m.do(Idea{Verb: Make, Thing: string(r.RecipeID), Kind: out, Recipe: string(r.RecipeID), Layer: h.Layer, Why: "Something does come of them: " + plain(out) + "."}, contracts.ActionParams{CraftParams: craft}, o)
+			m.craft(o, as, r, "Something does come of them: "+plain(string(r.Outputs[0].ItemType))+".")
 			return true
 		}
 	}
@@ -376,63 +357,6 @@ func and(items []string) string {
 	return out
 }
 
-// fetch goes for one item: from something in sight, or from a place where it
-// expects to find it.
-func (m *Mind) fetch(o contracts.Observation, seen []thing, item, what string, by Layer) bool {
-	why := fmt.Sprintf("It wants %s for %s.", plain(item), what)
-	// Even a guess is worth a walk, when it knows of nothing better.
-	gives := func(kind string) bool {
-		return m.Known.Rules[ruleName(kind, Gives, item)] != nil || m.Known.givesMaybe(kind, item) != nil
-	}
-	// In sight: what shows the item, or a kind that always gives it.
-	var best *thing
-	for i := range seen {
-		t := &seen[i]
-		if m.Known.Avoid[t.id] > m.Tick || !t.offersGather() || best != nil && t.cm >= best.cm {
-			continue
-		}
-		shows := slices.ContainsFunc(t.products(), func(p contracts.PlantProduct) bool { return string(p.ItemType) == item })
-		if shows || len(t.products()) == 0 && gives(t.kind) {
-			best = t
-		}
-	}
-	if best != nil {
-		idea := Idea{Thing: best.id, Kind: best.kind, Layer: by, Why: why}
-		if h := m.Known.givesMaybe(best.kind, item); h != nil {
-			idea.Layer = h.Layer
-		}
-		if best.cm > near && best.id != m.Known.Beside {
-			idea.Verb = GoTo
-			m.do(idea, best.approach(1.2), o)
-			return true
-		}
-		g := &contracts.GatherParams{ToolItemType: best.tool(o)}
-		if best.entity != nil {
-			g.TargetEntityID = &best.entity.EntityID
-		} else {
-			g.SceneryID = &best.scenery.ID
-		}
-		if len(best.products()) > 0 {
-			slug := contracts.Slug(item)
-			g.ItemType = &slug
-		}
-		idea.Verb = Gather
-		m.do(idea, contracts.ActionParams{GatherParams: g}, o)
-		return true
-	}
-	id, place := m.nearest(o, func(id string, p *Place) bool {
-		if slices.ContainsFunc(seen, func(t thing) bool { return t.id == id }) {
-			return false // in sight, and not there to take
-		}
-		return m.Known.ripe(p, item, m.Tick, m.StepMS) || !p.Shows && gives(p.Kind)
-	})
-	if place == nil {
-		return false
-	}
-	m.goBack(o, id, place, by, why+" It remembers where there was some.")
-	return true
-}
-
 // nearest finds the closest remembered place that will do and that it does
 // not avoid.
 func (m *Mind) nearest(o contracts.Observation, will func(string, *Place) bool) (string, *Place) {
@@ -447,15 +371,6 @@ func (m *Mind) nearest(o contracts.Observation, will func(string, *Place) bool) 
 		}
 	}
 	return best, m.Known.Places[best]
-}
-
-// goBack walks to a remembered place, to where it stood when it was there.
-func (m *Mind) goBack(o contracts.Observation, id string, p *Place, by Layer, why string) {
-	at, within := p.At, 1.5
-	if p.Stood != nil {
-		at, within = *p.Stood, 0.3
-	}
-	m.do(Idea{Verb: Return, Thing: id, Kind: p.Kind, Layer: by, Why: why}, contracts.ActionParams{MoveToParams: &contracts.MoveToParams{Position: &at, ArriveWithinMeters: &within}}, o)
 }
 
 // makings thinks of what it could make of what it carries, and of doing again
@@ -509,43 +424,19 @@ func (m *Mind) makings(o contracts.Observation, add adder) {
 	if maybe != nil {
 		add(260+c.Curious/4, Idea{Verb: Combine, Thing: maybe.Guess.name(), Layer: maybe.Layer, Why: "It wonders what comes of " + several(maybe.Guess.Items) + "."}, contracts.ActionParams{})
 	}
+	// What is ready it takes out.
+	for _, p := range o.Workshop.Pickups {
+		add(500, takeOut(p, m.Known.Jobs[string(p.StationEntityID)]), contracts.ActionParams{CraftParams: &contracts.CraftParams{RecipeID: p.RecipeID, StationEntityID: &p.StationEntityID, CollectLoadID: &p.LoadCommandID}})
+	}
 	// What can stand somewhere is set down, for the pleasure of it.
 	for _, obj := range o.Workshop.Objects {
-		if at := m.free(o); at != nil {
+		size, ok := sizes[string(obj)]
+		if !ok {
+			size = [2]int64{1, 1}
+		}
+		for _, at := range first(m.spots(o, size[0], size[1]), 1) {
 			add(c.Playful/4+20*len(o.Self.Inventory.Items)-40, Idea{Verb: SetDown, Kind: string(obj), Why: "It sets the " + plain(string(obj)) + " down here."},
-				contracts.ActionParams{PlaceParams: &contracts.PlaceParams{ItemType: obj, Cell: *at}})
+				contracts.ActionParams{PlaceParams: &contracts.PlaceParams{ItemType: obj, Cell: at}})
 		}
 	}
-}
-
-// free is a spot on the ground beside it, two blocks off, with room about it.
-func (m *Mind) free(o contracts.Observation) *contracts.BlockPos {
-	here := o.Blocks.Cell
-	ground := map[[2]int64]bool{}
-	blocked := map[[2]int64]bool{}
-	for _, b := range o.Blocks.Nearby {
-		if b.B.Y == here.Y-1 {
-			ground[[2]int64{b.B.X, b.B.Z}] = true
-		} else if b.B.Y >= here.Y {
-			blocked[[2]int64{b.B.X, b.B.Z}] = true
-		}
-	}
-	for _, d := range [][2]int64{{2, 0}, {-2, 0}, {0, 2}, {0, -2}} {
-		ok := true
-		for x := int64(-1); x <= 1; x++ {
-			for z := int64(-1); z <= 1; z++ {
-				at := [2]int64{here.X + d[0] + x, here.Z + d[1] + z}
-				ok = ok && ground[at] && !blocked[at]
-			}
-		}
-		at := contracts.BlockPos{X: here.X + d[0], Y: here.Y, Z: here.Z + d[1]}
-		// Nor where something stands, as far as it can see.
-		for _, t := range things(o) {
-			ok = ok && distance(corner(o, contracts.BlockPos{X: at.X, Y: at.Y - 1, Z: at.Z}), t.at) > 150
-		}
-		if ok {
-			return &at
-		}
-	}
-	return nil
 }

@@ -3,6 +3,7 @@ package mind_test
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"sort"
@@ -35,15 +36,24 @@ type life struct {
 	ideas  []mind.Idea
 	since  []contracts.Tick // when it had each
 	came   map[string]int   // how its actions ended
-	digest string           // of every event of its world
-	path   float64
-	been   map[[2]int]bool
+	// commands are all it asked of the world, and ended how each of them did.
+	commands []contracts.ActionCommand
+	ended    map[contracts.CommandID]string
+	digest   string // of every event of its world
+	path     float64
+	been     map[[2]int]bool
+	over     func() bool // ends the life early
+	// blocks are the cells that were built or dug, as the world has them now.
+	blocks map[contracts.BlockPos]string
 }
+
+var errOver = errors.New("over")
 
 func (l *life) Take(r contracts.MindReply) (runtime.LabWant, error) {
 	want, err := l.Life.Take(r)
 	if want.Act != nil {
 		l.ideas, l.since = append(l.ideas, l.mind.Doing.Idea), append(l.since, l.mind.Tick)
+		l.commands = append(l.commands, *want.Act)
 	}
 	return runtime.LabWant{Look: want.Look, Act: want.Act}, err
 }
@@ -64,7 +74,7 @@ func liveWith(t testing.TB, birth mind.Birth, ticks contracts.Tick, keep bool, t
 func newLife(t testing.TB, birth mind.Birth, keep bool, think func(mind.Question) (mind.Answer, contracts.Tick)) *life {
 	t.Helper()
 	birth.WorldID, birth.CreatureID = "wld_island", "ent_000001"
-	l := &life{mind: mind.New(), keep: keep, came: map[string]int{}, been: map[[2]int]bool{}}
+	l := &life{mind: mind.New(), keep: keep, came: map[string]int{}, ended: map[contracts.CommandID]string{}, blocks: map[contracts.BlockPos]string{}, been: map[[2]int]bool{}}
 	l.Mind, l.Think = l.mind, think
 	l.Write = func(in mind.Input) error {
 		if l.keep || in.Birth != nil {
@@ -93,6 +103,11 @@ func (l *life) run(t testing.TB, ticks contracts.Tick) {
 				return err
 			}
 			sum.Write(raw)
+			if b := e.Payload.BlocksChangedEvent; b != nil {
+				for _, c := range b.Changes {
+					l.blocks[c.B] = "block." + string(c.To)
+				}
+			}
 			if a := e.Payload.ActionStatusChangedEvent; a != nil {
 				switch a.Status {
 				case "completed", "failed", "cancelled", "rejected":
@@ -101,6 +116,7 @@ func (l *life) run(t testing.TB, ticks contracts.Tick) {
 						name += " " + string(*a.ReasonCode)
 					}
 					l.came[name]++
+					l.ended[a.CommandID] = name
 				}
 			}
 		}
@@ -110,9 +126,12 @@ func (l *life) run(t testing.TB, ticks contracts.Tick) {
 		}
 		last = at
 		l.been[[2]int{int(at.X+500) / 4, int(at.Z+500) / 4}] = true
+		if l.over != nil && l.over() {
+			return errOver
+		}
 		return nil
 	})
-	if err != nil {
+	if err != nil && !errors.Is(err, errOver) {
 		t.Fatal(err)
 	}
 	l.digest = hex.EncodeToString(sum.Sum(nil))

@@ -33,6 +33,8 @@ the creature then does with its days comes next.
 | C12 | Its intelligence has five layers, and the decision API is one of them. | "Don't forget that we have the intelligence in like 4 or 5 layers, including the decision API." |
 | C13 | In this phase it learns both rules of thumb and skills. | "Skills too" |
 | C14 | When the world starts over, the creature stays itself. | "It stays itself" |
+| C15 | It can do everything the world offers, and has projects of its own. | "I want it to have A LOT of possibilities to do stuff" |
+| C16 | The language model leads. It has a train of thought and says things aloud. The rules only carry out, and take over when no model answers. This replaces the order of the layers in C12. | "I really want to put an accent on the llm, I want it to have thought, to say stuff not just a bunch of ifs" |
 
 Earlier decisions still hold: creating comes before surviving, no permanent
 death, a language model is a tool and not the creature, visitors never command

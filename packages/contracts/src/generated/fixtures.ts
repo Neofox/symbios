@@ -5171,8 +5171,89 @@ export const StreamMessageFixtures: Readonly<Record<string, T.StreamMessage>> = 
 };
 
 export const ThoughtDraftFixtures: Readonly<Record<string, T.ThoughtDraft>> = {
+  "a-hut": {
+    "thought": "The wind comes straight off the water. I want walls, and I want them here.",
+    "say": "This is where I'll sleep one day.",
+    "mood": "set on something",
+    "keepGoing": false,
+    "steps": [
+      {
+        "do": "fell",
+        "what": "t3",
+        "items": [],
+        "count": null
+      },
+      {
+        "do": "make",
+        "what": "block.plank",
+        "items": [],
+        "count": 8
+      },
+      {
+        "do": "build",
+        "what": null,
+        "items": [],
+        "count": null
+      }
+    ],
+    "project": [
+      {
+        "change": "start",
+        "title": "A hut by the pond",
+        "why": "To hear the water when I wake up.",
+        "steps": [
+          {
+            "text": "get planks",
+            "done": false
+          },
+          {
+            "text": "put up the walls",
+            "done": false
+          }
+        ],
+        "building": [
+          {
+            "blocks": [
+              {
+                "mark": "P",
+                "item": "block.plank"
+              }
+            ],
+            "layers": [
+              [
+                "PPPP",
+                "P..P",
+                "P..P",
+                "PP.P"
+              ],
+              [
+                "PPPP",
+                "P..P",
+                "P..P",
+                "PP.P"
+              ]
+            ]
+          }
+        ]
+      }
+    ],
+    "remember": "Reeds grow on the far side of the pond.",
+    "keepInMind": [],
+    "name": "Moss",
+    "ponder": null,
+    "guesses": []
+  },
   "a-knife": {
     "thought": "A sharp stone needs a handle, and blocks are hard and dry. I could bring a stone and a twig together.",
+    "say": null,
+    "mood": null,
+    "keepGoing": true,
+    "steps": [],
+    "project": [],
+    "remember": null,
+    "keepInMind": [],
+    "name": null,
+    "ponder": null,
     "guesses": [
       {
         "says": "together",

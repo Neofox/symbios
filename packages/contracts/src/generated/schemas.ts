@@ -7677,6 +7677,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "kind": {
             "$ref": "common.schema.json#/$defs/Slug"
           },
+          "looks": {
+            "$ref": "common.schema.json#/$defs/Slug",
+            "description": "What it looks like, where the kind covers many different things, as landmark does."
+          },
           "position": {
             "$ref": "common.schema.json#/$defs/Vec3"
           },
@@ -8036,28 +8040,287 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://symbios.invalid/contracts/v1/thought-draft.schema.json",
     "title": "ThoughtDraft",
-    "description": "What a language model answers when the creature's mind asks it for a small or a deep thought. Sent as a strict output schema, so every property is required and what does not apply is null. The mind keeps each guess apart from what the creature has lived, until it has tried it.",
+    "description": "What a language model answers when the creature's mind has a thought (ADR 0028). Sent as a strict output schema, so every property is required and what does not apply is null or empty. What it wants, the creature's hands try to do. What it says of the world is only a guess until the creature has tried it.",
     "type": "object",
     "additionalProperties": false,
     "required": [
       "thought",
+      "say",
+      "mood",
+      "keepGoing",
+      "steps",
+      "project",
+      "remember",
+      "keepInMind",
+      "name",
+      "ponder",
       "guesses"
     ],
     "properties": {
       "thought": {
-        "description": "One or two plain sentences, as the creature would think them.",
+        "description": "What goes through its head: one to three sentences in the first person.",
         "type": "string"
+      },
+      "say": {
+        "description": "What it says aloud, or null.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "mood": {
+        "description": "How it feels, in two to five words, or null if that did not change.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "keepGoing": {
+        "description": "True to carry on with youMeantToDoNext, and add steps after it if there are any. False to leave that and do steps instead.",
+        "type": "boolean"
+      },
+      "steps": {
+        "description": "What it wants to do next, in order.",
+        "type": "array",
+        "maxItems": 8,
+        "items": {
+          "$ref": "#/$defs/ThoughtStep"
+        }
+      },
+      "project": {
+        "description": "A change to its project, or empty to leave it as it is.",
+        "type": "array",
+        "maxItems": 1,
+        "items": {
+          "$ref": "#/$defs/ThoughtProject"
+        }
+      },
+      "remember": {
+        "description": "One thing worth keeping in mind for days, or null.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "keepInMind": {
+        "description": "Only when the day is over: everything it wants to keep in mind from now on. Otherwise empty.",
+        "type": "array",
+        "maxItems": 16,
+        "items": {
+          "type": "string"
+        }
+      },
+      "name": {
+        "description": "The name it takes, if it has none and one feels right, or null.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "ponder": {
+        "description": "A question worth a long, hard thought, or null.",
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "guesses": {
         "description": "Ideas the creature can try, the most promising first. Empty if there is none.",
         "type": "array",
-        "maxItems": 8,
+        "maxItems": 6,
         "items": {
           "$ref": "#/$defs/ThoughtGuess"
         }
       }
     },
     "$defs": {
+      "ThoughtDeed": {
+        "title": "ThoughtDeed",
+        "type": "string",
+        "enum": [
+          "go_to",
+          "explore",
+          "look_at",
+          "watch",
+          "follow",
+          "eat",
+          "drink",
+          "get",
+          "dig",
+          "fell",
+          "build",
+          "set_down",
+          "pick_up",
+          "plant",
+          "water",
+          "make",
+          "try_together",
+          "rest"
+        ]
+      },
+      "ThoughtStep": {
+        "title": "ThoughtStep",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "do",
+          "what",
+          "items",
+          "count"
+        ],
+        "properties": {
+          "do": {
+            "$ref": "#/$defs/ThoughtDeed"
+          },
+          "what": {
+            "description": "A mark such as t3 or p2, the name of an item, a ground or a kind of thing, or a direction. Null where nothing is needed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "description": "The items to try together, or the one to take from a thing. Otherwise empty.",
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "string"
+            }
+          },
+          "count": {
+            "description": "How many or how often, or null for one.",
+            "minimum": 0,
+            "maximum": 1000,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      },
+      "ThoughtChange": {
+        "title": "ThoughtChange",
+        "type": "string",
+        "enum": [
+          "start",
+          "update",
+          "finish",
+          "drop"
+        ]
+      },
+      "ThoughtMilestone": {
+        "title": "ThoughtMilestone",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "done"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "done": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ThoughtBlock": {
+        "title": "ThoughtBlock",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mark",
+          "item"
+        ],
+        "properties": {
+          "mark": {
+            "description": "One letter.",
+            "type": "string"
+          },
+          "item": {
+            "description": "The block it stands for, such as block.plank.",
+            "type": "string"
+          }
+        }
+      },
+      "ThoughtBuilding": {
+        "title": "ThoughtBuilding",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "blocks",
+          "layers"
+        ],
+        "properties": {
+          "blocks": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/$defs/ThoughtBlock"
+            }
+          },
+          "layers": {
+            "description": "From the ground up. A layer is a list of rows from north to south, a row one mark for each block from west to east, and a dot is left empty.",
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "array",
+              "maxItems": 11,
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "ThoughtProject": {
+        "title": "ThoughtProject",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "change",
+          "title",
+          "why",
+          "steps",
+          "building"
+        ],
+        "properties": {
+          "change": {
+            "$ref": "#/$defs/ThoughtChange"
+          },
+          "title": {
+            "description": "A short name for it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "why": {
+            "description": "Why it matters to the creature.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "steps": {
+            "description": "All its steps, and which are done. Empty to leave them.",
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/$defs/ThoughtMilestone"
+            }
+          },
+          "building": {
+            "description": "The drawing, if there is something to build or to redraw. Otherwise empty.",
+            "type": "array",
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/$defs/ThoughtBuilding"
+            }
+          }
+        }
+      },
       "ThoughtSaying": {
         "title": "ThoughtSaying",
         "type": "string",
@@ -8083,7 +8346,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "$ref": "#/$defs/ThoughtSaying"
           },
           "kind": {
-            "description": "A name from the facts, or a whole family such as block.*; null for together.",
+            "description": "A name from the scene, or a whole family such as block.*. For together the station it takes, or null.",
             "type": [
               "string",
               "null"

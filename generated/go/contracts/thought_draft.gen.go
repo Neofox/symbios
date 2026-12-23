@@ -2,13 +2,35 @@
 
 package contracts
 
-// ThoughtDraft: What a language model answers when the creature's mind asks it
-// for a small or a deep thought. Sent as a strict output schema, so every
-// property is required and what does not apply is null. The mind keeps each
-// guess apart from what the creature has lived, until it has tried it.
+// ThoughtDraft: What a language model answers when the creature's mind has a
+// thought (ADR 0028). Sent as a strict output schema, so every property is
+// required and what does not apply is null or empty. What it wants, the
+// creature's hands try to do. What it says of the world is only a guess until
+// the creature has tried it.
 type ThoughtDraft struct {
-	// Thought: One or two plain sentences, as the creature would think them.
+	// Thought: What goes through its head: one to three sentences in the first
+	// person.
 	Thought string `json:"thought"`
+	// Say: What it says aloud, or null.
+	Say *string `json:"say"`
+	// Mood: How it feels, in two to five words, or null if that did not change.
+	Mood *string `json:"mood"`
+	// KeepGoing: True to carry on with youMeantToDoNext, and add steps after it if
+	// there are any. False to leave that and do steps instead.
+	KeepGoing bool `json:"keepGoing"`
+	// Steps: What it wants to do next, in order.
+	Steps []ThoughtStep `json:"steps"`
+	// Project: A change to its project, or empty to leave it as it is.
+	Project []ThoughtProject `json:"project"`
+	// Remember: One thing worth keeping in mind for days, or null.
+	Remember *string `json:"remember"`
+	// KeepInMind: Only when the day is over: everything it wants to keep in mind
+	// from now on. Otherwise empty.
+	KeepInMind []string `json:"keepInMind"`
+	// Name: The name it takes, if it has none and one feels right, or null.
+	Name *string `json:"name"`
+	// Ponder: A question worth a long, hard thought, or null.
+	Ponder *string `json:"ponder"`
 	// Guesses: Ideas the creature can try, the most promising first. Empty if
 	// there is none.
 	Guesses []ThoughtGuess `json:"guesses"`
@@ -16,6 +38,121 @@ type ThoughtDraft struct {
 
 // SchemaName returns the contract name used for validation.
 func (ThoughtDraft) SchemaName() string { return "ThoughtDraft" }
+
+type ThoughtDeed string
+
+const (
+	ThoughtDeedGoTo        ThoughtDeed = "go_to"
+	ThoughtDeedExplore     ThoughtDeed = "explore"
+	ThoughtDeedLookAt      ThoughtDeed = "look_at"
+	ThoughtDeedWatch       ThoughtDeed = "watch"
+	ThoughtDeedFollow      ThoughtDeed = "follow"
+	ThoughtDeedEat         ThoughtDeed = "eat"
+	ThoughtDeedDrink       ThoughtDeed = "drink"
+	ThoughtDeedGet         ThoughtDeed = "get"
+	ThoughtDeedDig         ThoughtDeed = "dig"
+	ThoughtDeedFell        ThoughtDeed = "fell"
+	ThoughtDeedBuild       ThoughtDeed = "build"
+	ThoughtDeedSetDown     ThoughtDeed = "set_down"
+	ThoughtDeedPickUp      ThoughtDeed = "pick_up"
+	ThoughtDeedPlant       ThoughtDeed = "plant"
+	ThoughtDeedWater       ThoughtDeed = "water"
+	ThoughtDeedMake        ThoughtDeed = "make"
+	ThoughtDeedTryTogether ThoughtDeed = "try_together"
+	ThoughtDeedRest        ThoughtDeed = "rest"
+)
+
+// ThoughtDeedValues lists every ThoughtDeed in schema order.
+var ThoughtDeedValues = []ThoughtDeed{ThoughtDeedGoTo, ThoughtDeedExplore, ThoughtDeedLookAt, ThoughtDeedWatch, ThoughtDeedFollow, ThoughtDeedEat, ThoughtDeedDrink, ThoughtDeedGet, ThoughtDeedDig, ThoughtDeedFell, ThoughtDeedBuild, ThoughtDeedSetDown, ThoughtDeedPickUp, ThoughtDeedPlant, ThoughtDeedWater, ThoughtDeedMake, ThoughtDeedTryTogether, ThoughtDeedRest}
+
+// Valid reports whether v is a declared ThoughtDeed.
+func (v ThoughtDeed) Valid() bool {
+	switch v {
+	case ThoughtDeedGoTo, ThoughtDeedExplore, ThoughtDeedLookAt, ThoughtDeedWatch, ThoughtDeedFollow, ThoughtDeedEat, ThoughtDeedDrink, ThoughtDeedGet, ThoughtDeedDig, ThoughtDeedFell, ThoughtDeedBuild, ThoughtDeedSetDown, ThoughtDeedPickUp, ThoughtDeedPlant, ThoughtDeedWater, ThoughtDeedMake, ThoughtDeedTryTogether, ThoughtDeedRest:
+		return true
+	}
+	return false
+}
+
+type ThoughtStep struct {
+	Do ThoughtDeed `json:"do"`
+	// What: A mark such as t3 or p2, the name of an item, a ground or a kind of
+	// thing, or a direction. Null where nothing is needed.
+	What *string `json:"what"`
+	// Items: The items to try together, or the one to take from a thing. Otherwise
+	// empty.
+	Items []string `json:"items"`
+	// Count: How many or how often, or null for one.
+	Count *int64 `json:"count"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (ThoughtStep) SchemaName() string { return "ThoughtStep" }
+
+type ThoughtChange string
+
+const (
+	ThoughtChangeStart  ThoughtChange = "start"
+	ThoughtChangeUpdate ThoughtChange = "update"
+	ThoughtChangeFinish ThoughtChange = "finish"
+	ThoughtChangeDrop   ThoughtChange = "drop"
+)
+
+// ThoughtChangeValues lists every ThoughtChange in schema order.
+var ThoughtChangeValues = []ThoughtChange{ThoughtChangeStart, ThoughtChangeUpdate, ThoughtChangeFinish, ThoughtChangeDrop}
+
+// Valid reports whether v is a declared ThoughtChange.
+func (v ThoughtChange) Valid() bool {
+	switch v {
+	case ThoughtChangeStart, ThoughtChangeUpdate, ThoughtChangeFinish, ThoughtChangeDrop:
+		return true
+	}
+	return false
+}
+
+type ThoughtMilestone struct {
+	Text string `json:"text"`
+	Done bool   `json:"done"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (ThoughtMilestone) SchemaName() string { return "ThoughtMilestone" }
+
+type ThoughtBlock struct {
+	// Mark: One letter.
+	Mark string `json:"mark"`
+	// Item: The block it stands for, such as block.plank.
+	Item string `json:"item"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (ThoughtBlock) SchemaName() string { return "ThoughtBlock" }
+
+type ThoughtBuilding struct {
+	Blocks []ThoughtBlock `json:"blocks"`
+	// Layers: From the ground up. A layer is a list of rows from north to south, a
+	// row one mark for each block from west to east, and a dot is left empty.
+	Layers [][]string `json:"layers"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (ThoughtBuilding) SchemaName() string { return "ThoughtBuilding" }
+
+type ThoughtProject struct {
+	Change ThoughtChange `json:"change"`
+	// Title: A short name for it.
+	Title *string `json:"title"`
+	// Why it matters to the creature.
+	Why *string `json:"why"`
+	// Steps: All its steps, and which are done. Empty to leave them.
+	Steps []ThoughtMilestone `json:"steps"`
+	// Building: The drawing, if there is something to build or to redraw.
+	// Otherwise empty.
+	Building []ThoughtBuilding `json:"building"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (ThoughtProject) SchemaName() string { return "ThoughtProject" }
 
 type ThoughtSaying string
 
@@ -43,8 +180,8 @@ func (v ThoughtSaying) Valid() bool {
 // one item, or of two to four different ones.
 type ThoughtGuess struct {
 	Says ThoughtSaying `json:"says"`
-	// Kind: A name from the facts, or a whole family such as block.*; null for
-	// together.
+	// Kind: A name from the scene, or a whole family such as block.*. For together
+	// the station it takes, or null.
 	Kind *string `json:"kind"`
 	// Items: Item names from the facts; empty for food and not_food.
 	Items []string `json:"items"`

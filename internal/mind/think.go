@@ -11,10 +11,11 @@ import (
 )
 
 // Layers 2 to 4 (C12): asking a language model. The mind asks and lives on; an
-// answer is one more thing that reaches it, minutes later or never. When it
+// answer is one more thing that reaches it, seconds later or never. When it
 // asks, and which layer, is decided by the plain rules here, which no model
-// and nothing it learns can change. What a model says is a hunch, kept apart
-// from all it has lived, until it has tried it.
+// and nothing it learns can change. What a model wants, the creature does
+// (stream.go). What it says of the world is a hunch, kept apart from all it has
+// lived, until it has tried it.
 
 // Layer is one of the five places a choice can come from.
 type Layer int
@@ -22,29 +23,32 @@ type Layer int
 const (
 	BuiltIn      Layer = iota // its own rules
 	Experience                // what it worked out itself (learn.go)
-	Judgement                 // yes or no, or one of these
-	SmallThought              // what is this, what could I try
-	DeepThought               // why does it fail, what could be made
+	Judgement                 // yes or no
+	SmallThought              // what goes through its head, and what it wants next
+	DeepThought               // what takes longer: a drawing, a riddle, the day
 )
 
 // Occasion is why it asks.
 type Occasion string
 
 const (
-	Strange Occasion = "strange" // it has come by kinds of things it knows nothing of
-	Failing Occasion = "failing" // something it could do keeps failing
-	Idle    Occasion = "idle"    // a quiet moment, and things it never put together
-	DayOver Occasion = "day"     // it goes to sleep on a day with something in it
+	Strange   Occasion = "strange"   // it has come by kinds of things it knows nothing of
+	Noticed   Occasion = "noticed"   // something new came in sight while it was busy
+	Musing    Occasion = "musing"    // its train of thought
+	Pondering Occasion = "pondering" // a thought found something worth a longer one
+	DayOver   Occasion = "day"       // it goes to sleep on a day with something in it
 )
 
-// Question is what it asks, with all that it knows and that bears on it.
+// Question is what it asks, with all that it knows and that bears on it: Facts
+// for a judgement, and a Scene for a thought.
 type Question struct {
 	ID    string   `json:"id"` // also the name under which the request is paid for
 	Layer Layer    `json:"layer"`
 	About Occasion `json:"about"`
-	Of    []string `json:"of,omitzero"` // the kinds, or the recipes that fail
-	Facts Facts    `json:"facts"`
-	Judge []Judge  `json:"judge,omitzero"` // for a judgement
+	Of    []string `json:"of,omitzero"` // the kinds a judgement is about
+	Facts *Facts   `json:"facts,omitzero"`
+	Judge []Judge  `json:"judge,omitzero"`
+	Scene *Scene   `json:"scene,omitzero"`
 }
 
 // Judge is one thing to be judged: how likely it is, or which of the options.
@@ -63,6 +67,7 @@ type Answer struct {
 	Judged  map[string]Judged `json:"judged,omitzero"`
 	Thought string            `json:"thought,omitzero"`
 	Guesses []Guess           `json:"guesses,omitzero"`
+	Inwards Inwards           `json:"inwards,omitzero"`
 	// Micros is what it cost, in millionths of a dollar.
 	Micros int64 `json:"micros,omitzero"`
 }
@@ -86,7 +91,7 @@ const (
 	Food    Saying = "food"
 	NotFood Saying = "not_food"
 	// Together: something may come of having these items at once, or several of
-	// the one.
+	// the one, by hand or at the station that Kind names.
 	Together Saying = "together"
 )
 
@@ -104,13 +109,12 @@ func (g Guess) name() string {
 
 // Thinking is its dealings with the models.
 type Thinking struct {
-	Count  int64    `json:"count"` // questions so far, for their names
-	Asking *Asking  `json:"asking,omitzero"`
-	Next   *pending `json:"next,omitzero"` // what a judgement found worth a thought
-	Day    int64    `json:"day"`
-	Today  [5]int   `json:"today"` // questions of this island day, by layer
-	Asked  [5]int   `json:"asked"` // of its life
-	Fails  [5]int   `json:"fails"` // in a row
+	Count  int64   `json:"count"` // questions so far, for their names
+	Asking *Asking `json:"asking,omitzero"`
+	Day    int64   `json:"day"`
+	Today  [5]int  `json:"today"` // questions of this island day, by layer
+	Asked  [5]int  `json:"asked"` // of its life
+	Fails  [5]int  `json:"fails"` // in a row
 	// After is when it may ask a layer again that gave no answer.
 	After [5]contracts.Tick `json:"after"`
 	// Right and Wrong count the hunches that were tried, by layer.
@@ -118,15 +122,10 @@ type Thinking struct {
 	Wrong  [5]int   `json:"wrong"`
 	Micros [5]int64 `json:"micros"` // what the answers cost
 	Notes  []Note   `json:"notes"`  // its last thoughts
-	// Unsure are kinds that a judgement could not settle. They wait until there
-	// are enough of them for one small thought.
-	Unsure []string `json:"unsure"`
-	// When it last asked about each occasion, and over how many items when idle.
+	// When it last asked about strange things, about what it noticed, and at the
+	// end of a day.
 	StrangeAt contracts.Tick `json:"strangeAt"`
-	UnsureAt  contracts.Tick `json:"unsureAt"`
-	FailingAt contracts.Tick `json:"failingAt"`
-	IdleAt    contracts.Tick `json:"idleAt"`
-	IdleItems int            `json:"idleItems"`
+	NoticedAt contracts.Tick `json:"noticedAt"`
 	DayAt     contracts.Tick `json:"dayAt"`
 }
 
@@ -138,12 +137,15 @@ type Asking struct {
 	Of    []string       `json:"of,omitzero"`
 	At    contracts.Tick `json:"at"`
 	Names []string       `json:"names"` // the names the question used: an answer can use no others
+	Refs  map[string]Ref `json:"refs,omitzero"`
+	News  []string       `json:"news,omitzero"` // what it was told of, in case no answer comes
 }
 
 type pending struct {
-	Layer Layer    `json:"layer"`
-	About Occasion `json:"about"`
-	Of    []string `json:"of,omitzero"`
+	Layer Layer
+	About Occasion
+	Of    []string
+	Ask   string // what to think about, for a long thought
 }
 
 // Note is a thought in its own words.
@@ -152,17 +154,20 @@ type Note struct {
 	Layer   Layer          `json:"layer"`
 	About   Occasion       `json:"about"`
 	Thought string         `json:"thought"`
+	Said    string         `json:"said,omitzero"` // aloud
 }
 
-// The limits on asking. A usual day has about ten questions, so these only
-// guard against a fault that would ask without end.
+// The limits on asking in one island day of twelve hours. The rhythm of its
+// thoughts keeps it far below, so these only guard against a fault that would
+// ask without end.
 const (
-	perDayJudgement = 400
-	perDaySmall     = 90
-	perDayDeep      = 5
-	answerMillis    = 10 * 60_000 // then it no longer waits for one
+	perDayJudgement = 600
+	perDaySmall     = 700
+	perDayDeep      = 8
+	answerMillis    = 5 * 60_000 // then it no longer waits for one
 	roomHunches     = 100
 	roomNotes       = 20
+	worthPermille   = 600 // from here on it breaks off for something new
 	yesPermille     = 800 // from here on a likelihood is a yes
 	noPermille      = 200 // and up to here a no
 	dayMillis       = 43_200_000
@@ -178,14 +183,17 @@ func (m *Mind) ponders(kind string) bool {
 	return a != nil && a.Layer == Judgement && a.About == Strange && slices.Contains(a.Of, kind) && m.Tick-a.At < m.ticks(5000)
 }
 
-// may says whether it can ask this layer now.
+// may says whether it can ask this layer now. Once its thoughts have failed it
+// a few times it asks for nothing but a thought: they all come from one place.
 func (m *Mind) may(l Layer) bool {
 	t := &m.Thinking
+	if l != SmallThought && t.Fails[SmallThought] >= 3 {
+		return false
+	}
 	return t.Today[l] < [5]int{0, 0, perDayJudgement, perDaySmall, perDayDeep}[l] && m.Tick >= t.After[l]
 }
 
-// wonder looks for something worth a question, and asks it. The lowest layer
-// that can handle it is asked first.
+// wonder looks for something worth a question, and asks it.
 func (m *Mind) wonder(o contracts.Observation) {
 	t := &m.Thinking
 	if day := int64(m.Tick) * m.StepMS / dayMillis; day != t.Day {
@@ -195,52 +203,45 @@ func (m *Mind) wonder(o contracts.Observation) {
 		if m.Tick-t.Asking.At <= m.ticks(answerMillis) {
 			return
 		}
-		m.unanswered(*t.Asking, true)
+		m.unanswered(*t.Asking, "late", true)
 	}
-	p := t.Next
-	t.Next = nil
+	p := m.occasion(o)
 	if p == nil {
-		p = m.occasion(o)
-	}
-	if p == nil || !m.may(p.Layer) {
 		return
 	}
 	t.Count++
 	t.Today[p.Layer]++
 	t.Asked[p.Layer]++
-	q := &Question{ID: fmt.Sprintf("req_%s%06x", m.mark(), t.Count), Layer: p.Layer, About: p.About, Of: p.Of, Facts: m.facts(o, p)}
+	q := &Question{ID: fmt.Sprintf("req_%s%06x", m.mark(), t.Count), Layer: p.Layer, About: p.About, Of: p.Of}
+	t.Asking = &Asking{ID: q.ID, Layer: q.Layer, About: q.About, Of: q.Of, At: m.Tick}
 	if p.Layer == Judgement {
-		q.Judge = m.judges(p)
+		f := m.facts(o, p)
+		q.Facts, q.Judge, t.Asking.Names = &f, m.judges(p), f.names()
+	} else {
+		s, refs, names := m.scene(o, p)
+		q.Scene, t.Asking.Refs, t.Asking.Names, t.Asking.News = &s, refs, names, m.Inner.News
+		m.Inner.News = []string{}
 	}
-	t.Asking = &Asking{ID: q.ID, Layer: q.Layer, About: q.About, Of: q.Of, At: m.Tick, Names: q.Facts.names()}
 	switch p.About {
 	case Strange:
-		if p.Layer == SmallThought {
-			t.UnsureAt = m.Tick
-			t.Unsure = slices.DeleteFunc(t.Unsure, func(k string) bool { return slices.Contains(p.Of, k) })
-			break
-		}
 		t.StrangeAt = m.Tick
 		for _, k := range p.Of {
 			m.Known.kind(k, m.Tick).Asked = true
 		}
-	case Failing:
-		t.FailingAt = m.Tick
-		for _, name := range p.Of {
-			if s := m.Known.Skills[name]; s != nil {
-				s.Thought = m.Tick
-			}
+	case Noticed:
+		t.NoticedAt = m.Tick
+		for _, k := range p.Of {
+			m.Known.kind(k, m.Tick).Noticed = true
 		}
-	case Idle:
-		t.IdleAt, t.IdleItems = m.Tick, len(m.items())
+	case Pondering:
+		m.Inner.Ponder = ""
 	case DayOver:
 		t.DayAt = m.Tick
 	}
 	m.question = q
 }
 
-// occasion finds what would be worth asking about, if anything. When nothing
-// meaningful changed there is nothing, so nothing is paid for.
+// occasion finds what would be worth asking about, if anything.
 func (m *Mind) occasion(o contracts.Observation) *pending {
 	k, t := &m.Known, &m.Thinking
 	if night(o) {
@@ -250,14 +251,41 @@ func (m *Mind) occasion(o contracts.Observation) *pending {
 				firsts++
 			}
 		}
-		// Only a small thought can put what a day taught into words.
-		if firsts >= 3 && (t.DayAt == 0 || m.Tick-t.DayAt > m.ticks(dayMillis*3/4)) {
-			return &pending{Layer: SmallThought, About: DayOver}
+		// Before it sleeps it thinks back, once a night.
+		if m.may(DeepThought) && firsts >= 3 && (t.DayAt == 0 || m.Tick-t.DayAt > m.ticks(dayMillis*3/4)) {
+			return &pending{Layer: DeepThought, About: DayOver, Ask: "The day is over and you are falling asleep. What was it like, what did it teach you, and what do you want to keep in mind?"}
 		}
 		return nil
 	}
-	// Things in its hands or in sight that it never tried, and about which
-	// neither a rule nor a hunch of its own says anything.
+	if m.may(Judgement) {
+		if p := m.strange(o); p != nil {
+			return p
+		}
+	}
+	if m.Inner.Ponder != "" && m.may(DeepThought) {
+		return &pending{Layer: DeepThought, About: Pondering, Ask: m.Inner.Ponder}
+	}
+	if m.may(SmallThought) && m.muses() {
+		return &pending{Layer: SmallThought, About: Musing}
+	}
+	if m.may(Judgement) && len(m.Inner.Steps) > 0 && !m.Inner.Urged && (t.NoticedAt == 0 || m.Tick-t.NoticedAt > m.ticks(60_000)) {
+		var fresh []string
+		for _, s := range things(o) {
+			if have := k.Kinds[s.kind]; s.cm < 1200 && have != nil && !have.Noticed && have.Met == 0 && len(have.Tried) == 0 && len(fresh) < 6 && !slices.Contains(fresh, s.kind) {
+				fresh = append(fresh, s.kind)
+			}
+		}
+		if len(fresh) > 0 {
+			return &pending{Layer: Judgement, About: Noticed, Of: fresh}
+		}
+	}
+	return nil
+}
+
+// strange are things in its hands or close by that it never tried, and about
+// which neither a rule nor a hunch of its own says anything.
+func (m *Mind) strange(o contracts.Observation) *pending {
+	k, t := &m.Known, &m.Thinking
 	var strange []string
 	consider := func(kind string) {
 		have := k.Kinds[kind]
@@ -284,51 +312,31 @@ func (m *Mind) occasion(o contracts.Observation) *pending {
 	if len(strange) > 0 && (t.StrangeAt == 0 || m.Tick-t.StrangeAt > m.ticks(20_000)) {
 		return &pending{Layer: Judgement, About: Strange, Of: strange}
 	}
-	t.Unsure = slices.DeleteFunc(t.Unsure, func(kind string) bool {
-		says, _ := k.supposes(kind)
-		return says != "" || k.Kinds[kind] == nil || k.Kinds[kind].Tried[Eat] != ""
-	})
-	if len(t.Unsure) >= 5 && (t.UnsureAt == 0 || m.Tick-t.UnsureAt > m.ticks(2*3_600_000)) {
-		return &pending{Layer: SmallThought, About: Strange, Of: slices.Clone(t.Unsure[:min(len(t.Unsure), 12)])}
-	}
-	// What fails often fails for one reason, so it asks about all of it at
-	// once, and not more than once a day.
-	var failing []string
-	for _, name := range slices.Sorted(maps.Keys(k.Skills)) {
-		if s := k.Skills[name]; s.Row >= 3 && (s.Thought == 0 || m.Tick-s.Thought > m.ticks(3*dayMillis)) {
-			failing = append(failing, name)
-		}
-	}
-	if len(failing) > 0 && (t.FailingAt == 0 || m.Tick-t.FailingAt > m.ticks(dayMillis)) {
-		return &pending{Layer: Judgement, About: Failing, Of: failing}
-	}
-	// Once a day, in the middle of it or when nothing is new, if it came by
-	// things since the last time.
-	quiet := hour(o) == "midday" || m.Tick-k.News > m.ticks(2*3_600_000)
-	if items := len(m.items()); quiet && items >= 4 && items != t.IdleItems && (t.IdleAt == 0 || m.Tick-t.IdleAt > m.ticks(dayMillis*3/4)) {
-		return &pending{Layer: Judgement, About: Idle}
-	}
 	return nil
 }
 
 // judges are the questions of one judgement. They go together in one request.
 func (m *Mind) judges(p *pending) []Judge {
-	if p.About == Strange {
-		out := make([]Judge, 0, len(p.Of)+1)
-		for _, kind := range p.Of {
-			ask := fmt.Sprintf("Is %q good to eat, just as it is, for a small creature that eats fruit?", kind)
-			if have := m.Known.Kinds[kind]; have != nil && len(have.Has) > 0 {
-				ask = fmt.Sprintf("Does something good to eat grow on %q, for a small creature that eats fruit? It has seen %s on it.", kind, strings.Join(have.Has, ", "))
-			}
-			out = append(out, Judge{Name: "food " + kind, Ask: ask})
+	if p.About == Noticed {
+		busy := "nothing much"
+		if len(m.Inner.Steps) > 0 {
+			busy = m.Inner.Steps[0].words()
 		}
-		return append(out, Judge{Name: "worth", Ask: "For those that are hard to say: is it worth thinking about them longer, or is it enough to try them some time?", Options: []string{"nothing", "small"}})
+		var names []string
+		for _, kind := range p.Of {
+			names = append(names, plain(kind))
+		}
+		return []Judge{{Name: "worth", Ask: fmt.Sprintf("This creature is busy: it wants to %s. Now it sees for the first time: %s. Would it want to stop and think about that at once, instead of finishing first?", busy, strings.Join(names, ", "))}}
 	}
-	ask := "What asksAboutThis marks is something this creature could do and that keeps failing. How much thought is it worth to find out why and what else to try?"
-	if p.About == Idle {
-		ask = "It is a quiet moment. How much thought is it worth to find out what this creature could make of the things it knows?"
+	out := make([]Judge, 0, len(p.Of))
+	for _, kind := range p.Of {
+		ask := fmt.Sprintf("Is %q good to eat, just as it is, for a small creature that eats fruit?", kind)
+		if have := m.Known.Kinds[kind]; have != nil && len(have.Has) > 0 {
+			ask = fmt.Sprintf("Does something good to eat grow on %q, for a small creature that eats fruit? It has seen %s on it.", kind, strings.Join(have.Has, ", "))
+		}
+		out = append(out, Judge{Name: "food " + kind, Ask: ask})
 	}
-	return []Judge{{Name: "worth", Ask: ask, Options: []string{"nothing", "small", "deep"}}}
+	return out
 }
 
 // answered takes in what came of its question.
@@ -340,7 +348,7 @@ func (m *Mind) answered(a Answer) {
 	}
 	t.Micros[q.Layer] += a.Micros
 	if a.Failed != "" {
-		m.unanswered(*q, a.Micros > 0 || a.Failed == "late")
+		m.unanswered(*q, a.Failed, a.Micros > 0 || a.Failed == "late")
 		return
 	}
 	t.Asking, t.Fails[q.Layer] = nil, 0
@@ -348,48 +356,32 @@ func (m *Mind) answered(a Answer) {
 		m.judged(*q, a)
 		return
 	}
-	if a.Thought != "" {
-		t.Notes = append(t.Notes, Note{Tick: m.Tick, Layer: q.Layer, About: q.About, Thought: a.Thought})
-		t.Notes = t.Notes[max(0, len(t.Notes)-roomNotes):]
-	}
-	kept := 0
 	for _, g := range a.Guesses {
-		if m.Known.suppose(g, q.Layer, q.Names, m.Tick) {
-			kept++
-		}
+		m.Known.suppose(g, q.Layer, q.Names, m.Tick)
 	}
-	// A small thought that led nowhere on something that fails: once more, and
-	// deeper.
-	if kept == 0 && q.Layer == SmallThought && (q.About == Failing || q.About == Idle) {
-		t.Next = &pending{Layer: DeepThought, About: q.About, Of: q.Of}
-	}
+	m.thought(*q, a)
 }
 
 func (m *Mind) judged(q Asking, a Answer) {
-	var unsure []string
+	if q.About == Noticed {
+		if a.Judged["worth"].Permille >= worthPermille {
+			m.Inner.Urged = true
+			var names []string
+			for _, kind := range q.Of {
+				names = append(names, plain(kind))
+			}
+			m.heard("Something new caught your eye: %s.", strings.Join(names, ", "))
+		}
+		return
+	}
 	for _, kind := range q.Of {
-		j, ok := a.Judged["food "+kind]
-		switch {
-		case q.About != Strange || !ok:
+		switch j, ok := a.Judged["food "+kind]; {
+		case !ok:
 		case j.Permille >= yesPermille:
 			m.Known.suppose(Guess{Says: Food, Kind: kind}, Judgement, q.Names, m.Tick)
 		case j.Permille <= noPermille:
 			m.Known.suppose(Guess{Says: NotFood, Kind: kind}, Judgement, q.Names, m.Tick)
-		default:
-			unsure = append(unsure, kind)
 		}
-	}
-	t := &m.Thinking
-	switch worth := a.Judged["worth"].Option; {
-	case q.About == Strange:
-		if worth != "nothing" {
-			t.Unsure = append(t.Unsure, unsure...)
-			t.Unsure = t.Unsure[max(0, len(t.Unsure)-24):]
-		}
-	case worth == "small":
-		t.Next = &pending{Layer: SmallThought, About: q.About, Of: q.Of}
-	case worth == "deep":
-		t.Next = &pending{Layer: DeepThought, About: q.About, Of: q.Of}
 	}
 }
 
@@ -397,36 +389,26 @@ func (m *Mind) judged(q Asking, a Answer) {
 // alone, longer each time, and the mind lives on by the ones below. If it may
 // have been paid for, what it was about counts as asked: the same question does
 // not come again under another name.
-func (m *Mind) unanswered(q Asking, paid bool) {
+func (m *Mind) unanswered(q Asking, why string, paid bool) {
 	t := &m.Thinking
 	t.Asking = nil
-	wait := int64(5*60_000) << min(t.Fails[q.Layer], 7) // from five minutes to most of a day
-	t.Fails[q.Layer]++
-	t.After[q.Layer] = m.Tick + m.ticks(wait)
-	if paid {
-		return
+	// A slip is soon forgotten. Where there is no model at all it asks seldom,
+	// and still often enough to notice when one is back.
+	wait := int64(45_000)
+	if why == "off" || why == "no_money" {
+		wait = 5 * 60_000
 	}
-	// What it wondered about is as strange as before.
-	switch q.About {
-	case Strange:
-		if q.Layer == SmallThought {
-			t.Unsure = append(slices.Clone(q.Of), t.Unsure...)
-			break
-		}
-		for _, k := range q.Of {
+	wait = min(wait<<min(t.Fails[q.Layer], 10), 30*60_000)
+	t.Fails[q.Layer]++
+	m.Inner.News = append(slices.Clone(q.News), m.Inner.News...)
+	m.Inner.News = m.Inner.News[max(0, len(m.Inner.News)-roomNews):]
+	t.After[q.Layer] = m.Tick + m.ticks(wait)
+	if q.About == Strange && !paid {
+		for _, k := range q.Of { // it is as strange as before
 			if kind := m.Known.Kinds[k]; kind != nil {
 				kind.Asked = false
 			}
 		}
-	case Failing:
-		t.FailingAt = 0
-		for _, name := range q.Of {
-			if s := m.Known.Skills[name]; s != nil {
-				s.Thought = 0
-			}
-		}
-	case Idle:
-		t.IdleAt, t.IdleItems = 0, 0
 	}
 }
 
@@ -518,7 +500,9 @@ func (k *Known) suppose(g Guess, by Layer, names []string, now contracts.Tick) b
 			return false
 		}
 	case Together:
-		g.Kind = ""
+		if !isStation(g.Kind) || !known(g.Kind) {
+			g.Kind = ""
+		}
 		slices.Sort(g.Items)
 		g.Items = slices.Compact(g.Items)
 		if len(g.Items) < 1 || len(g.Items) > 4 || slices.ContainsFunc(g.Items, func(i string) bool { return !known(i) }) || k.Bygone[g.name()] {
@@ -629,7 +613,7 @@ func (k *Known) mayGive(kind string) *Hunch {
 func (m *Mind) items() []string {
 	set := map[string]bool{}
 	for _, r := range m.Known.Rules {
-		if r.Says == Gives {
+		if r.Says == Gives || r.Says == Fells {
 			set[r.Item] = true
 		}
 	}
@@ -642,21 +626,15 @@ func (m *Mind) items() []string {
 	return slices.Sorted(maps.Keys(set))
 }
 
-// Facts is all of its knowledge that goes into a question. It never holds its
-// character: that is nobody's business, and a model could give it away.
+// Facts is what a judgement rests on. It never holds its character.
 type Facts struct {
 	Hour    string   `json:"hour"`
 	Holds   []Stack  `json:"holds"`
 	Sees    []Look   `json:"sees"`
-	Asks    []Look   `json:"asksAbout,omitzero"`
+	Asks    []Look   `json:"asksAbout"`
 	Eaten   []string `json:"goodToEat"`
 	NotFood []string `json:"notFood"`
 	Rules   []string `json:"ownRules,omitzero"`
-	Items   []string `json:"itemsItKnows"`
-	Gives   []Gift   `json:"whereItemsComeFrom"`
-	Makes   []Making `json:"canMake"`
-	Bygone  []string `json:"triedTogetherForNothing,omitzero"`
-	Today   []string `json:"today,omitzero"`
 }
 
 // Look is a kind of thing as it looks: what sort it is, and what it has seen on
@@ -675,28 +653,12 @@ func (k *Known) look(name string) Look {
 	return l
 }
 
-// Gift is what a kind of thing gives, by its own experience.
-type Gift struct {
-	Kind string `json:"kind"`
-	Item string `json:"item"`
-}
-
-// Making is something it made.
-type Making struct {
-	Makes  string `json:"makes"`
-	Needs  []Need `json:"needs"`
-	Worked int    `json:"worked"`
-	Failed int    `json:"failed"`
-	Row    int    `json:"failedInARow"`
-	Asked  bool   `json:"asksAboutThis,omitzero"`
-}
-
 // room is how long each list of facts may be. The newest stay.
 const room = 60
 
 func (m *Mind) facts(o contracts.Observation, p *pending) Facts {
 	k := &m.Known
-	f := Facts{Hour: hour(o), Holds: []Stack{}, Sees: []Look{}, Eaten: []string{}, NotFood: []string{}, Items: m.items(), Gives: []Gift{}, Makes: []Making{}}
+	f := Facts{Hour: hour(o), Holds: []Stack{}, Sees: []Look{}, Asks: []Look{}, Eaten: []string{}, NotFood: []string{}}
 	if o.Self.Inventory != nil {
 		for _, s := range o.Self.Inventory.Items {
 			f.Holds = append(f.Holds, Stack{string(s.ItemType), s.Quantity})
@@ -725,57 +687,20 @@ func (m *Mind) facts(o contracts.Observation, p *pending) Facts {
 	for _, of := range slices.Sorted(maps.Keys(families)) {
 		f.Rules = append(f.Rules, of+" "+string(families[of]))
 	}
-	for _, name := range slices.Sorted(maps.Keys(k.Rules)) {
-		if r := k.Rules[name]; r.Says == Gives && len(f.Gives) < room {
-			f.Gives = append(f.Gives, Gift{r.Kind, r.Item})
-		}
-	}
-	for _, name := range slices.Sorted(maps.Keys(k.Skills)) {
-		if s := k.Skills[name]; len(f.Makes) < room {
-			f.Makes = append(f.Makes, Making{Makes: s.Makes, Needs: s.Needs, Worked: s.Worked, Failed: s.Failed, Row: s.Row, Asked: p.About == Failing && slices.Contains(p.Of, name)})
-		}
-	}
-	f.Items = f.Items[:min(len(f.Items), 2*room)]
-	if p.About == Strange {
-		for _, kind := range p.Of {
-			f.Asks = append(f.Asks, k.look(kind))
-		}
-	}
-	if p.About == Failing || p.About == Idle {
-		for _, name := range slices.Sorted(maps.Keys(k.Bygone)) {
-			if len(f.Bygone) < room {
-				f.Bygone = append(f.Bygone, strings.TrimPrefix(name, string(Together)+" "))
-			}
-		}
-	}
-	if p.About == DayOver {
-		for _, e := range k.Moments {
-			if e.Tick > m.Thinking.DayAt && e.Weight >= 300 {
-				f.Today = append(f.Today, strings.TrimSpace(fmt.Sprintf("%s %s: %s", e.Verb, e.Kind, e.Came)))
-			}
-		}
-		f.Today = f.Today[max(0, len(f.Today)-room):]
+	for _, kind := range p.Of {
+		f.Asks = append(f.Asks, k.look(kind))
 	}
 	return f
 }
 
 // names are all the kinds and items the facts speak of.
 func (f Facts) names() []string {
-	out := slices.Concat(f.Eaten, f.NotFood, f.Items)
+	out := slices.Concat(f.Eaten, f.NotFood)
 	for _, l := range slices.Concat(f.Sees, f.Asks) {
 		out = append(append(out, l.Kind), l.Has...)
 	}
 	for _, s := range f.Holds {
 		out = append(out, s.Item)
-	}
-	for _, g := range f.Gives {
-		out = append(out, g.Kind, g.Item)
-	}
-	for _, s := range f.Makes {
-		out = append(out, s.Makes)
-		for _, n := range s.Needs {
-			out = append(out, n.Item)
-		}
 	}
 	slices.Sort(out)
 	return slices.Compact(out)
