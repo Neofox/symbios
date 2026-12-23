@@ -74,7 +74,14 @@ type ObservedEntity struct {
 	Gatherable     *bool           `json:"gatherable,omitzero"`
 	Growth         *ObservedGrowth `json:"growth,omitzero"`
 	PlantCondition *PlantCondition `json:"plantCondition,omitzero"`
-	Animal         *AnimalBody     `json:"animal,omitzero"`
+	// Bears: What can be put on it.
+	Bears []WorkKind `json:"bears,omitzero"`
+	// WorkTitle: The title of what is on it, or its first words.
+	WorkTitle *string `json:"workTitle,omitzero"`
+	// UnreadLetters: Only for a letter box: how many letters from visitors wait in
+	// it.
+	UnreadLetters *int64      `json:"unreadLetters,omitzero"`
+	Animal        *AnimalBody `json:"animal,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.

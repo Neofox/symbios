@@ -1,4 +1,4 @@
-// Package ckpttest edits known-good format 21 fixtures in tests. It deliberately
+// Package ckpttest edits known-good format 22 fixtures in tests. It deliberately
 // allows missing and malformed members, rebuilding only framing and CRC so
 // recovery tests reach the intended decoder. It is not a checkpoint reader.
 package ckpttest
@@ -17,7 +17,7 @@ import (
 var tags = [...]string{
 	"", "worldId", "seed", "clock", "rng", "nextEntity", "entities", "commands",
 	"actions", "scenery", "resourceCarries", "blocks", "liquids", "inputs",
-	"nextBody", "weather", "animals", "minds", "fields", "plants",
+	"nextBody", "weather", "animals", "minds", "letters", "fields", "plants",
 }
 
 var header = [...]string{"version", "protocol", "bundle", "tick", "eventCursor", "schedule"}
@@ -28,8 +28,8 @@ type Parts map[string]jsontext.Value
 
 func Read(t testing.TB, raw []byte) Parts {
 	t.Helper()
-	if !bytes.HasPrefix(raw, []byte("SYMB\x15")) || len(raw) < 10 {
-		t.Fatal("expected a format 21 fixture")
+	if !bytes.HasPrefix(raw, []byte("SYMB\x16")) || len(raw) < 10 {
+		t.Fatal("expected a format 22 fixture")
 	}
 	raw = raw[5 : len(raw)-crc32.Size]
 	n, size := binary.Uvarint(raw)
@@ -79,7 +79,7 @@ func (parts Parts) Frame(t testing.TB) []byte {
 		t.Fatal(err)
 	}
 	var buf bytes.Buffer
-	buf.WriteString("SYMB\x15")
+	buf.WriteString("SYMB\x16")
 	buf.Write(binary.AppendUvarint(nil, uint64(len(data))))
 	buf.Write(data)
 	z, err := flate.NewWriter(&buf, flate.BestSpeed)

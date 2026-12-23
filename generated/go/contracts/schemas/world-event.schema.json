@@ -42,7 +42,10 @@
         { "$ref": "#/$defs/BlocksChangedEvent" },
         { "$ref": "#/$defs/SnowCoverChangedEvent" },
         { "$ref": "#/$defs/MindPresenceChangedEvent" },
-        { "$ref": "#/$defs/DozeChangedEvent" }
+        { "$ref": "#/$defs/DozeChangedEvent" },
+        { "$ref": "#/$defs/WorkChangedEvent" },
+        { "$ref": "#/$defs/LetterPostedEvent" },
+        { "$ref": "#/$defs/LettersReadEvent" }
       ]
     },
     "WorldStartMode": {
@@ -143,7 +146,13 @@
       "required": ["type", "entity"],
       "properties": {
         "type": { "const": "inspected" },
-        "entity": { "$ref": "observation.schema.json#/$defs/ObservedEntity" }
+        "entity": { "$ref": "observation.schema.json#/$defs/ObservedEntity" },
+        "work": { "$ref": "work.schema.json#/$defs/Work", "description": "What is written, painted or carved on it." },
+        "letters": {
+          "description": "The visitors' letters it took from the box and read, oldest first.",
+          "type": "array", "maxItems": 4,
+          "items": { "$ref": "letter.schema.json#/$defs/Letter" }
+        }
       }
     },
     "WaterTransferOperation": {
@@ -221,6 +230,41 @@
         "type": { "const": "mind_presence_changed" },
         "creatureId": { "$ref": "common.schema.json#/$defs/EntityId" },
         "presence": { "$ref": "#/$defs/MindPresence" }
+      }
+    },
+    "WorkChangedEvent": {
+      "title": "WorkChangedEvent",
+      "description": "A creature wrote, painted or carved on an object.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "entityId", "work"],
+      "properties": {
+        "type": { "const": "work_changed" },
+        "entityId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "work": { "$ref": "work.schema.json#/$defs/Work" }
+      }
+    },
+    "LetterPostedEvent": {
+      "title": "LetterPostedEvent",
+      "description": "A creature or a visitor put a letter into the letter box. A visitor's letter is an input of the world, which replay delivers again.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "letter"],
+      "properties": {
+        "type": { "const": "letter_posted" },
+        "letter": { "$ref": "letter.schema.json#/$defs/Letter" }
+      }
+    },
+    "LettersReadEvent": {
+      "title": "LettersReadEvent",
+      "description": "A creature read visitors' letters at the letter box.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "creatureId", "letterIds"],
+      "properties": {
+        "type": { "const": "letters_read" },
+        "creatureId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "letterIds": { "type": "array", "minItems": 1, "maxItems": 4, "items": { "type": "integer", "minimum": 1, "maximum": 1000000000 } }
       }
     },
     "DozeChangedEvent": {

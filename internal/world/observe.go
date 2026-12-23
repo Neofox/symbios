@@ -500,6 +500,11 @@ func (s *State) visibleEntities(self contracts.Entity) []contracts.ObservedEntit
 				}
 				r.entity.StationState = &state
 			}
+			r.entity.Bears = slices.Clone(s.bears(e))
+			r.entity.WorkTitle = workTitle(e.Work)
+			if s.letterBox(e) {
+				r.entity.UnreadLetters = new(int64(s.unread()))
+			}
 		}
 		if root, ok := s.RootAt(r.entity.EntityID); ok {
 			r.entity.PlantCondition = new(plantCondition(root.ConditionPermille))
@@ -560,6 +565,17 @@ func (s *State) availableActions(actor *contracts.Entity, obs *contracts.Observa
 		case contracts.ActionKindPickUp:
 			targets = s.pickUpTargets(actor, visible)
 			usable = len(targets) > 0
+		case contracts.ActionKindInscribe, contracts.ActionKindPostLetter:
+			for _, e := range visible {
+				if slices.Contains(e.Affordances, kind) && len(targets) < maxActionTargets {
+					if box, err := s.bundle.entityBox(*s.Entity(e.EntityID)); err == nil && s.inHarvestReach(actor.Transform.Position, kind, box) {
+						targets = append(targets, e.EntityID)
+					}
+				}
+			}
+			usable = len(targets) > 0
+		case contracts.ActionKindPlay:
+			usable = actor.Inventory != nil && slices.ContainsFunc(actor.Inventory.Items, func(i contracts.ItemStack) bool { return s.bundle.instrument(i.ItemType) })
 		case contracts.ActionKindCraft:
 			targets = stations
 			usable = hand || len(targets) > 0

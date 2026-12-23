@@ -2,7 +2,7 @@
   "description": "a block material slug must start with a lowercase letter",
   "expectPath": "/blocks/materials/0/slug",
   "data": {
-    "protocolVersion": "9.6.0",
+    "protocolVersion": "9.7.0",
     "worldId": "wld_island",
     "name": "Genesis Island",
     "seed": 20261207,

@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/letter.schema.json",
+  "title": "Letter",
+  "$defs": {
+    "LetterFrom": {
+      "title": "LetterFrom",
+      "type": "string",
+      "enum": [
+        "creature",
+        "visitor"
+      ]
+    },
+    "Letter": {
+      "title": "Letter",
+      "description": "A letter in the letter box. A letter says something; it never commands.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "from",
+        "words",
+        "writtenTick"
+      ],
+      "properties": {
+        "id": {
+          "description": "Letters count up from 1 in one world.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000000
+        },
+        "from": {
+          "$ref": "#/$defs/LetterFrom"
+        },
+        "creatureId": {
+          "$ref": "common.schema.json#/$defs/EntityId"
+        },
+        "name": {
+          "description": "How the visitor signed.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "words": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "writtenTick": {
+          "$ref": "common.schema.json#/$defs/Tick"
+        },
+        "readTick": {
+          "$ref": "common.schema.json#/$defs/Tick",
+          "description": "When a creature read a visitor's letter."
+        }
+      }
+    },
+    "NewLetter": {
+      "title": "NewLetter",
+      "description": "What a visitor puts into the letter box.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "words"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "words": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        }
+      }
+    },
+    "LetterPage": {
+      "title": "LetterPage",
+      "description": "The letters a world still keeps, oldest first.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "worldId",
+        "letters"
+      ],
+      "properties": {
+        "worldId": {
+          "$ref": "common.schema.json#/$defs/WorldId"
+        },
+        "letters": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/Letter"
+          }
+        }
+      }
+    }
+  }
+}

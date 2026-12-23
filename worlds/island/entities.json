@@ -357,6 +357,38 @@
       "placedItemType": "furniture.lantern"
     },
     {
+      "id": "ent_letterbox",
+      "kind": "furniture",
+      "assetId": "furniture.letter_box",
+      "transform": {
+        "position": {
+          "x": -11.75,
+          "y": 6.5,
+          "z": 6.75
+        },
+        "yaw": 3.141592653589793
+      },
+      "affordances": [
+        "inspect",
+        "post_letter"
+      ],
+      "construction": {
+        "anchor": {
+          "x": 232,
+          "y": 29,
+          "z": 269
+        },
+        "footprint": {
+          "width": 1,
+          "depth": 1
+        },
+        "rotation": 2,
+        "state": "complete",
+        "progress": 1
+      },
+      "placedItemType": "furniture.letter_box"
+    },
+    {
       "id": "ent_000101",
       "kind": "animal",
       "assetId": "animal.sheep",

@@ -71,7 +71,7 @@ func flatWorkshop(blocks contracts.BlockRules) contracts.WorkshopRules {
 func TestDynamicFootprintsFollowEntityChanges(t *testing.T) {
 	s := islandState(t)
 	reserved := func(box blockBox) bool {
-		return s.placementBlocked(contracts.BlockPos{X: int64(box.min.X), Y: int64(box.min.Y), Z: int64(box.min.Z)})
+		return s.placementBlocked(contracts.BlockPos{X: int64(box.min.X), Y: int64(box.min.Y), Z: int64(box.min.Z)}, "")
 	}
 	// The cottage's bed: 2 blocks wide and 3 deep at a half turn.
 	bed := s.Entity("ent_000036")

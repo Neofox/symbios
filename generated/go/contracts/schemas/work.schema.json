@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/work.schema.json",
+  "title": "Work",
+  "$defs": {
+    "WorkKind": {
+      "title": "WorkKind",
+      "description": "What an object can bear.",
+      "type": "string",
+      "enum": [
+        "words",
+        "picture",
+        "shape"
+      ]
+    },
+    "PaintRow": {
+      "title": "PaintRow",
+      "description": "One pigment a cell, from left to right: k black, w white, s stone grey, n brown, t tan, r red, o orange, y yellow, g green, d dark green, c light blue, b blue, v violet, p pink. A dot is left bare.",
+      "type": "string",
+      "pattern": "^[.kwsntroygdcbvp]{1,24}$"
+    },
+    "Work": {
+      "title": "Work",
+      "description": "What a creature wrote, painted or carved on an object. It holds what the object can bear, and nothing else.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "words": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 280
+        },
+        "picture": {
+          "description": "Rows from the top down, all equally long.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 24,
+          "items": {
+            "$ref": "#/$defs/PaintRow"
+          }
+        },
+        "shape": {
+          "description": "Layers from the bottom up, each of rows from back to front, all equally large and at most 16 cells a side.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/$defs/PaintRow"
+            }
+          }
+        }
+      }
+    },
+    "Note": {
+      "title": "Note",
+      "description": "One note, or a rest when it has no pitch.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eighths"
+      ],
+      "properties": {
+        "pitch": {
+          "description": "A MIDI key: 60 is middle C.",
+          "type": "integer",
+          "minimum": 48,
+          "maximum": 96
+        },
+        "eighths": {
+          "description": "How long it lasts, in eighths of a beat pair: a quarter note is 2.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        }
+      }
+    },
+    "Tune": {
+      "title": "Tune",
+      "description": "A melody of one voice. An eighth lasts eighthMillis.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eighthMillis",
+        "notes"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "eighthMillis": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 600
+        },
+        "notes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 96,
+          "items": {
+            "$ref": "#/$defs/Note"
+          }
+        }
+      }
+    }
+  }
+}

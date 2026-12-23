@@ -22,6 +22,12 @@ type ThoughtDraft struct {
 	Steps []ThoughtStep `json:"steps"`
 	// Project: A change to its project, or empty to leave it as it is.
 	Project []ThoughtProject `json:"project"`
+	// Work: What the step write, paint or carve is to make, or empty.
+	Work []ThoughtWork `json:"work"`
+	// Tune: What the step play is to play, or empty.
+	Tune []ThoughtTune `json:"tune"`
+	// Letter: What the step send_letter is to send to the visitors, or null.
+	Letter *string `json:"letter"`
 	// Remember: One thing worth keeping in mind for days, or null.
 	Remember *string `json:"remember"`
 	// KeepInMind: Only when the day is over: everything it wants to keep in mind
@@ -60,15 +66,21 @@ const (
 	ThoughtDeedMake        ThoughtDeed = "make"
 	ThoughtDeedTryTogether ThoughtDeed = "try_together"
 	ThoughtDeedRest        ThoughtDeed = "rest"
+	ThoughtDeedWrite       ThoughtDeed = "write"
+	ThoughtDeedPaint       ThoughtDeed = "paint"
+	ThoughtDeedCarve       ThoughtDeed = "carve"
+	ThoughtDeedPlay        ThoughtDeed = "play"
+	ThoughtDeedSendLetter  ThoughtDeed = "send_letter"
+	ThoughtDeedReadLetters ThoughtDeed = "read_letters"
 )
 
 // ThoughtDeedValues lists every ThoughtDeed in schema order.
-var ThoughtDeedValues = []ThoughtDeed{ThoughtDeedGoTo, ThoughtDeedExplore, ThoughtDeedLookAt, ThoughtDeedWatch, ThoughtDeedFollow, ThoughtDeedEat, ThoughtDeedDrink, ThoughtDeedGet, ThoughtDeedDig, ThoughtDeedFell, ThoughtDeedBuild, ThoughtDeedSetDown, ThoughtDeedPickUp, ThoughtDeedPlant, ThoughtDeedWater, ThoughtDeedMake, ThoughtDeedTryTogether, ThoughtDeedRest}
+var ThoughtDeedValues = []ThoughtDeed{ThoughtDeedGoTo, ThoughtDeedExplore, ThoughtDeedLookAt, ThoughtDeedWatch, ThoughtDeedFollow, ThoughtDeedEat, ThoughtDeedDrink, ThoughtDeedGet, ThoughtDeedDig, ThoughtDeedFell, ThoughtDeedBuild, ThoughtDeedSetDown, ThoughtDeedPickUp, ThoughtDeedPlant, ThoughtDeedWater, ThoughtDeedMake, ThoughtDeedTryTogether, ThoughtDeedRest, ThoughtDeedWrite, ThoughtDeedPaint, ThoughtDeedCarve, ThoughtDeedPlay, ThoughtDeedSendLetter, ThoughtDeedReadLetters}
 
 // Valid reports whether v is a declared ThoughtDeed.
 func (v ThoughtDeed) Valid() bool {
 	switch v {
-	case ThoughtDeedGoTo, ThoughtDeedExplore, ThoughtDeedLookAt, ThoughtDeedWatch, ThoughtDeedFollow, ThoughtDeedEat, ThoughtDeedDrink, ThoughtDeedGet, ThoughtDeedDig, ThoughtDeedFell, ThoughtDeedBuild, ThoughtDeedSetDown, ThoughtDeedPickUp, ThoughtDeedPlant, ThoughtDeedWater, ThoughtDeedMake, ThoughtDeedTryTogether, ThoughtDeedRest:
+	case ThoughtDeedGoTo, ThoughtDeedExplore, ThoughtDeedLookAt, ThoughtDeedWatch, ThoughtDeedFollow, ThoughtDeedEat, ThoughtDeedDrink, ThoughtDeedGet, ThoughtDeedDig, ThoughtDeedFell, ThoughtDeedBuild, ThoughtDeedSetDown, ThoughtDeedPickUp, ThoughtDeedPlant, ThoughtDeedWater, ThoughtDeedMake, ThoughtDeedTryTogether, ThoughtDeedRest, ThoughtDeedWrite, ThoughtDeedPaint, ThoughtDeedCarve, ThoughtDeedPlay, ThoughtDeedSendLetter, ThoughtDeedReadLetters:
 		return true
 	}
 	return false
@@ -121,7 +133,8 @@ func (ThoughtMilestone) SchemaName() string { return "ThoughtMilestone" }
 type ThoughtBlock struct {
 	// Mark: One letter.
 	Mark string `json:"mark"`
-	// Item: The block it stands for, such as block.plank.
+	// Item: The block it stands for, such as block.plank, or a thing to stand
+	// there, such as furniture.door.
 	Item string `json:"item"`
 }
 
@@ -189,3 +202,32 @@ type ThoughtGuess struct {
 
 // SchemaName returns the contract name used for validation.
 func (ThoughtGuess) SchemaName() string { return "ThoughtGuess" }
+
+// ThoughtWork: Something of its own to write, paint or carve.
+type ThoughtWork struct {
+	// Title: Its title, or null.
+	Title *string `json:"title"`
+	// Words: What to write on a sign, or null.
+	Words *string `json:"words"`
+	// Picture: What to paint: rows from the top down, all equally long, one letter
+	// of the pigments a cell, a dot for bare. Otherwise empty.
+	Picture []string `json:"picture"`
+	// Shape: What to carve: layers from the bottom up, each a list of rows from
+	// back to front, all equally large. Otherwise empty.
+	Shape [][]string `json:"shape"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (ThoughtWork) SchemaName() string { return "ThoughtWork" }
+
+type ThoughtTune struct {
+	Title *string `json:"title"`
+	// Beat: How many quarter notes a minute, 50 to 200.
+	Beat int64 `json:"beat"`
+	// Notes with their length in eighths, such as C4:2 or F#5:1, and -:2 for a
+	// rest.
+	Notes []string `json:"notes"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (ThoughtTune) SchemaName() string { return "ThoughtTune" }

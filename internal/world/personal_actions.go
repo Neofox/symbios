@@ -344,10 +344,14 @@ func (a activeAction) completePersonal(s *State, actor *c.Entity, cmd c.ActionCo
 	case p.InspectParams != nil:
 		for _, v := range s.visibleEntities(*actor) {
 			if v.EntityID == p.InspectParams.TargetEntityID {
+				var letters []c.Letter
+				if s.letterBox(s.Entity(v.EntityID)) {
+					letters = s.readLetters(actor, cmd, out)
+				}
 				out.Emit(EventDraft{
 					ActorID: &cmd.CreatureID, SubjectIDs: []c.EntityID{v.EntityID},
 					CorrelationID: new(c.CorrelationID(cmd.CommandID)),
-					Payload:       c.WorldEventPayload{InspectedEvent: &c.InspectedEvent{Entity: v}},
+					Payload:       c.WorldEventPayload{InspectedEvent: &c.InspectedEvent{Entity: v, Work: copyWork(s.Entity(v.EntityID).Work), Letters: letters}},
 				})
 				return ""
 			}

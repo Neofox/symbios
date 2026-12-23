@@ -24,7 +24,7 @@ const MaxCheckpointBytes = 256 << 20
 // bytes. All lengths and the version prefix are minimal unsigned varints.
 const (
 	envelopeMagic    = "SYMB"
-	envelopeVersion  = 21
+	envelopeVersion  = 22
 	maxHeaderBytes   = 64 << 10
 	maxEnvelopeBytes = MaxCheckpointBytes // also bound expansion
 )
@@ -63,6 +63,7 @@ const (
 	tagWeather
 	tagAnimals
 	tagMinds
+	tagLetters
 	tagFields
 	tagPlants
 )
@@ -70,14 +71,14 @@ const (
 var envelopeTags = [...]byte{
 	tagWorldID, tagSeed, tagClock, tagRNG, tagNextEntity, tagEntities,
 	tagCommands, tagActions, tagScenery, tagResources, tagBlocks, tagLiquids,
-	tagInputs, tagNextBody, tagWeather, tagAnimals, tagMinds, tagFields, tagPlants,
+	tagInputs, tagNextBody, tagWeather, tagAnimals, tagMinds, tagLetters, tagFields, tagPlants,
 }
 
 var sectionNames = [...]string{
 	tagWorldID: "worldId", tagSeed: "seed", tagClock: "clock", tagRNG: "rng", tagNextEntity: "nextEntity",
 	tagEntities: "entities", tagCommands: "commands", tagActions: "actions", tagScenery: "scenery",
 	tagResources: "resourceCarries", tagBlocks: "blocks", tagLiquids: "liquids", tagInputs: "inputs",
-	tagNextBody: "nextBody", tagWeather: "weather", tagAnimals: "animals", tagMinds: "minds", tagFields: "fields", tagPlants: "plants",
+	tagNextBody: "nextBody", tagWeather: "weather", tagAnimals: "animals", tagMinds: "minds", tagLetters: "letters", tagFields: "fields", tagPlants: "plants",
 }
 
 type sectionLimits [tagPlants + 1]uint64
@@ -105,6 +106,7 @@ func (h checkpointHeader) sectionLimits(bundle *Bundle) sectionLimits {
 	limits[tagResources] = 2 + 4096*128
 	limits[tagAnimals] = 2 + 4096*512
 	limits[tagMinds] = 2 + 4096*128
+	limits[tagLetters] = 64 + maxLetters*(8<<10)
 	limits[tagScenery] = 1024 + uint64(len(bundle.props))*128
 	// The command book can grow independently of the terrain. Active paths
 	// can cover the volume once per actor and input IDs have no length limit.

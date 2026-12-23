@@ -263,6 +263,40 @@ func (r *Runtime) SetMindPresence(ctx context.Context, creature contracts.Entity
 	return nil
 }
 
+// Letters returns the letters the world keeps, oldest first.
+func (r *Runtime) Letters() []contracts.Letter {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.state.Letters()
+}
+
+// PostLetter puts a visitor's letter into the letter box. Like a mind's
+// presence it is an input of the world: durable before the visitor hears of
+// it, and applied again by Restore. The world's refusals (world.ErrNoLetter,
+// ErrNoLetterBox and ErrLetterBoxFull) change nothing.
+func (r *Runtime) PostLetter(ctx context.Context, letter contracts.NewLetter) (contracts.Letter, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := r.stopped(); err != nil {
+		return contracts.Letter{}, err
+	}
+	if err := r.state.RefuseLetter(letter); err != nil {
+		return contracts.Letter{}, err
+	}
+	var posted contracts.Letter
+	events, err := r.change(ctx, false, func(s *world.State) ([]world.EventDraft, contracts.CommandID, error) {
+		var out world.StepOutput
+		var err error
+		posted, err = s.DeliverLetter(letter, &out)
+		return out.Events, "", err
+	})
+	if err != nil {
+		return contracts.Letter{}, err
+	}
+	r.publish(events, true)
+	return posted, nil
+}
+
 // commit makes s's drafts durable in one Commit (D2). Callers hold mu, and s
 // is staged: the caller drops it when commit fails. The runtime assigns seqs
 // from the log's cursor + 1, links each status event to its command's outcome

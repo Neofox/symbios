@@ -147,7 +147,7 @@ func TestW4CanopyMovingEdge(t *testing.T) {
 	requireSoilStep(t, s.allocateRoots(300000))
 	seedInterval(t, s)
 	for _, state := range []*State{s, requireRestores(t, s, "expanded")} {
-		if !nav.Standable(Cell{8, 2, 8}) || blockNav(t, state).Standable(Cell{8, 2, 8}) || !state.placementBlocked(blockPos(6, 5, 8)) {
+		if !nav.Standable(Cell{8, 2, 8}) || blockNav(t, state).Standable(Cell{8, 2, 8}) || !state.placementBlocked(blockPos(6, 5, 8), "") {
 			t.Fatal("stale trunk occupancy")
 		}
 		eye := state.eyePosition(mover.Transform.Position)
@@ -263,7 +263,7 @@ func TestW4CanopyAdoption(t *testing.T) {
 	}
 	for _, state := range []*State{s, requireRestores(t, s, "adopted pivot")} {
 		n := blockNav(t, state)
-		if n.Standable(Cell{5, 2, 4}) || n.Standable(Cell{5, 2, 5}) || !n.Standable(Cell{5, 2, 6}) || !n.Standable(Cell{4, 2, 5}) || state.placementBlocked(blockPos(4, 2, 5)) {
+		if n.Standable(Cell{5, 2, 4}) || n.Standable(Cell{5, 2, 5}) || !n.Standable(Cell{5, 2, 6}) || !n.Standable(Cell{4, 2, 5}) || state.placementBlocked(blockPos(4, 2, 5), "") {
 			t.Fatal("pivot or duplicate prop occupancy")
 		}
 	}

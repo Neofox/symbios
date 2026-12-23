@@ -77,6 +77,9 @@ type ActionParams struct {
 	BuildBlockParams *BuildBlockParams
 	ClearParams      *ClearParams
 	PickUpParams     *PickUpParams
+	InscribeParams   *InscribeParams
+	PlayParams       *PlayParams
+	PostLetterParams *PostLetterParams
 }
 
 // SchemaName returns the contract name used for validation.
@@ -117,6 +120,12 @@ func (u ActionParams) Kind() string {
 		return "clear"
 	case u.PickUpParams != nil:
 		return "pick_up"
+	case u.InscribeParams != nil:
+		return "inscribe"
+	case u.PlayParams != nil:
+		return "play"
+	case u.PostLetterParams != nil:
+		return "post_letter"
 	}
 	return ""
 }
@@ -172,6 +181,15 @@ func (u ActionParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 	}
 	if u.PickUpParams != nil {
 		v, n = u.PickUpParams, n+1
+	}
+	if u.InscribeParams != nil {
+		v, n = u.InscribeParams, n+1
+	}
+	if u.PlayParams != nil {
+		v, n = u.PlayParams, n+1
+	}
+	if u.PostLetterParams != nil {
+		v, n = u.PostLetterParams, n+1
 	}
 	if n != 1 {
 		return fmt.Errorf("contracts: ActionParams needs exactly one variant, got %d", n)
@@ -241,6 +259,15 @@ func (u *ActionParams) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "pick_up":
 		u.PickUpParams = new(PickUpParams)
 		return json.Unmarshal(raw, u.PickUpParams, json.RejectUnknownMembers(true))
+	case "inscribe":
+		u.InscribeParams = new(InscribeParams)
+		return json.Unmarshal(raw, u.InscribeParams, json.RejectUnknownMembers(true))
+	case "play":
+		u.PlayParams = new(PlayParams)
+		return json.Unmarshal(raw, u.PlayParams, json.RejectUnknownMembers(true))
+	case "post_letter":
+		u.PostLetterParams = new(PostLetterParams)
+		return json.Unmarshal(raw, u.PostLetterParams, json.RejectUnknownMembers(true))
 	}
 	return fmt.Errorf("contracts: ActionParams: unknown kind %q", probe.D)
 }
@@ -587,5 +614,60 @@ func (v PickUpParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain PickUpParams
 	p := plain(v)
 	p.Kind = "pick_up"
+	return json.MarshalEncode(enc, p)
+}
+
+// InscribeParams: Write, paint or carve on a placed object that can bear it.
+// It replaces what was there.
+type InscribeParams struct {
+	Kind           string   `json:"kind"`
+	TargetEntityID EntityID `json:"targetEntityId"`
+	Work           Work     `json:"work"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (InscribeParams) SchemaName() string { return "InscribeParams" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v InscribeParams) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain InscribeParams
+	p := plain(v)
+	p.Kind = "inscribe"
+	return json.MarshalEncode(enc, p)
+}
+
+// PlayParams: Play a tune on a carried instrument.
+type PlayParams struct {
+	Kind     string `json:"kind"`
+	ItemType Slug   `json:"itemType"`
+	Tune     Tune   `json:"tune"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (PlayParams) SchemaName() string { return "PlayParams" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v PlayParams) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain PlayParams
+	p := plain(v)
+	p.Kind = "play"
+	return json.MarshalEncode(enc, p)
+}
+
+// PostLetterParams: Put a letter to the visitors into a letter box.
+type PostLetterParams struct {
+	Kind           string   `json:"kind"`
+	TargetEntityID EntityID `json:"targetEntityId"`
+	Words          string   `json:"words"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (PostLetterParams) SchemaName() string { return "PostLetterParams" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v PostLetterParams) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain PostLetterParams
+	p := plain(v)
+	p.Kind = "post_letter"
 	return json.MarshalEncode(enc, p)
 }

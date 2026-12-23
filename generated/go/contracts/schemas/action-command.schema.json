@@ -52,7 +52,10 @@
         { "$ref": "#/$defs/DigParams" },
         { "$ref": "#/$defs/BuildBlockParams" },
         { "$ref": "#/$defs/ClearParams" },
-        { "$ref": "#/$defs/PickUpParams" }
+        { "$ref": "#/$defs/PickUpParams" },
+        { "$ref": "#/$defs/InscribeParams" },
+        { "$ref": "#/$defs/PlayParams" },
+        { "$ref": "#/$defs/PostLetterParams" }
       ]
     },
     "MoveToParams": {
@@ -265,6 +268,42 @@
       "properties": {
         "kind": { "const": "pick_up" },
         "targetEntityId": { "$ref": "common.schema.json#/$defs/EntityId" }
+      }
+    },
+    "InscribeParams": {
+      "title": "InscribeParams",
+      "description": "Write, paint or carve on a placed object that can bear it. It replaces what was there.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "targetEntityId", "work"],
+      "properties": {
+        "kind": { "const": "inscribe" },
+        "targetEntityId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "work": { "$ref": "work.schema.json#/$defs/Work" }
+      }
+    },
+    "PlayParams": {
+      "title": "PlayParams",
+      "description": "Play a tune on a carried instrument.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "itemType", "tune"],
+      "properties": {
+        "kind": { "const": "play" },
+        "itemType": { "$ref": "common.schema.json#/$defs/Slug" },
+        "tune": { "$ref": "work.schema.json#/$defs/Tune" }
+      }
+    },
+    "PostLetterParams": {
+      "title": "PostLetterParams",
+      "description": "Put a letter to the visitors into a letter box.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "targetEntityId", "words"],
+      "properties": {
+        "kind": { "const": "post_letter" },
+        "targetEntityId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "words": { "type": "string", "minLength": 1, "maxLength": 600 }
       }
     }
   }

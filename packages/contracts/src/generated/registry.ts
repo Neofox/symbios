@@ -3,7 +3,7 @@
 
 import type * as T from "./types.ts";
 
-export const CURRENT_PROTOCOL_VERSION = "9.6.0";
+export const CURRENT_PROTOCOL_VERSION = "9.7.0";
 export const SCHEMA_BASE_URI = "https://symbios.invalid/contracts/v1/";
 
 /** Absolute schema location of every contract. */
@@ -28,6 +28,9 @@ export const schemaLocations = {
   BuildBlockParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/BuildBlockParams",
   ClearParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/ClearParams",
   PickUpParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PickUpParams",
+  InscribeParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/InscribeParams",
+  PlayParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PlayParams",
+  PostLetterParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PostLetterParams",
   ActionDefinition: "https://symbios.invalid/contracts/v1/action-definition.schema.json",
   ActionKind: "https://symbios.invalid/contracts/v1/action-definition.schema.json#/$defs/ActionKind",
   ActionTargetKind: "https://symbios.invalid/contracts/v1/action-definition.schema.json#/$defs/ActionTargetKind",
@@ -210,6 +213,10 @@ export const schemaLocations = {
   LabSuiteRow: "https://symbios.invalid/contracts/v1/lab-suite.schema.json#/$defs/LabSuiteRow",
   LabReproducibility: "https://symbios.invalid/contracts/v1/lab-suite.schema.json#/$defs/LabReproducibility",
   LabFailure: "https://symbios.invalid/contracts/v1/lab-suite.schema.json#/$defs/LabFailure",
+  LetterFrom: "https://symbios.invalid/contracts/v1/letter.schema.json#/$defs/LetterFrom",
+  Letter: "https://symbios.invalid/contracts/v1/letter.schema.json#/$defs/Letter",
+  NewLetter: "https://symbios.invalid/contracts/v1/letter.schema.json#/$defs/NewLetter",
+  LetterPage: "https://symbios.invalid/contracts/v1/letter.schema.json#/$defs/LetterPage",
   MindPanel: "https://symbios.invalid/contracts/v1/mind-panel.schema.json",
   PanelText: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelText",
   PanelCharacter: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelCharacter",
@@ -283,6 +290,8 @@ export const schemaLocations = {
   ThoughtProject: "https://symbios.invalid/contracts/v1/thought-draft.schema.json#/$defs/ThoughtProject",
   ThoughtSaying: "https://symbios.invalid/contracts/v1/thought-draft.schema.json#/$defs/ThoughtSaying",
   ThoughtGuess: "https://symbios.invalid/contracts/v1/thought-draft.schema.json#/$defs/ThoughtGuess",
+  ThoughtWork: "https://symbios.invalid/contracts/v1/thought-draft.schema.json#/$defs/ThoughtWork",
+  ThoughtTune: "https://symbios.invalid/contracts/v1/thought-draft.schema.json#/$defs/ThoughtTune",
   StageOpening: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/StageOpening",
   VegetationConfig: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/VegetationConfig",
   PlantKey: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/PlantKey",
@@ -298,6 +307,11 @@ export const schemaLocations = {
   SpeciesProfile: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/SpeciesProfile",
   PlantFounder: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/PlantFounder",
   SeedLot: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/SeedLot",
+  WorkKind: "https://symbios.invalid/contracts/v1/work.schema.json#/$defs/WorkKind",
+  PaintRow: "https://symbios.invalid/contracts/v1/work.schema.json#/$defs/PaintRow",
+  Work: "https://symbios.invalid/contracts/v1/work.schema.json#/$defs/Work",
+  Note: "https://symbios.invalid/contracts/v1/work.schema.json#/$defs/Note",
+  Tune: "https://symbios.invalid/contracts/v1/work.schema.json#/$defs/Tune",
   WorkshopRules: "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/WorkshopRules",
   ItemRule: "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/ItemRule",
   ToolRule: "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/ToolRule",
@@ -329,6 +343,9 @@ export const schemaLocations = {
   NeedBandChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/NeedBandChangedEvent",
   MindPresence: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/MindPresence",
   MindPresenceChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/MindPresenceChangedEvent",
+  WorkChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/WorkChangedEvent",
+  LetterPostedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/LetterPostedEvent",
+  LettersReadEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/LettersReadEvent",
   DozeChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/DozeChangedEvent",
   GrowthStageChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/GrowthStageChangedEvent",
   EnvironmentSourceChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/EnvironmentSourceChangedEvent",
@@ -392,6 +409,9 @@ export interface ContractTypes {
   BuildBlockParams: T.BuildBlockParams;
   ClearParams: T.ClearParams;
   PickUpParams: T.PickUpParams;
+  InscribeParams: T.InscribeParams;
+  PlayParams: T.PlayParams;
+  PostLetterParams: T.PostLetterParams;
   ActionDefinition: T.ActionDefinition;
   ActionKind: T.ActionKind;
   ActionTargetKind: T.ActionTargetKind;
@@ -574,6 +594,10 @@ export interface ContractTypes {
   LabSuiteRow: T.LabSuiteRow;
   LabReproducibility: T.LabReproducibility;
   LabFailure: T.LabFailure;
+  LetterFrom: T.LetterFrom;
+  Letter: T.Letter;
+  NewLetter: T.NewLetter;
+  LetterPage: T.LetterPage;
   MindPanel: T.MindPanel;
   PanelText: T.PanelText;
   PanelCharacter: T.PanelCharacter;
@@ -647,6 +671,8 @@ export interface ContractTypes {
   ThoughtProject: T.ThoughtProject;
   ThoughtSaying: T.ThoughtSaying;
   ThoughtGuess: T.ThoughtGuess;
+  ThoughtWork: T.ThoughtWork;
+  ThoughtTune: T.ThoughtTune;
   StageOpening: T.StageOpening;
   VegetationConfig: T.VegetationConfig;
   PlantKey: T.PlantKey;
@@ -662,6 +688,11 @@ export interface ContractTypes {
   SpeciesProfile: T.SpeciesProfile;
   PlantFounder: T.PlantFounder;
   SeedLot: T.SeedLot;
+  WorkKind: T.WorkKind;
+  PaintRow: T.PaintRow;
+  Work: T.Work;
+  Note: T.Note;
+  Tune: T.Tune;
   WorkshopRules: T.WorkshopRules;
   ItemRule: T.ItemRule;
   ToolRule: T.ToolRule;
@@ -693,6 +724,9 @@ export interface ContractTypes {
   NeedBandChangedEvent: T.NeedBandChangedEvent;
   MindPresence: T.MindPresence;
   MindPresenceChangedEvent: T.MindPresenceChangedEvent;
+  WorkChangedEvent: T.WorkChangedEvent;
+  LetterPostedEvent: T.LetterPostedEvent;
+  LettersReadEvent: T.LettersReadEvent;
   DozeChangedEvent: T.DozeChangedEvent;
   GrowthStageChangedEvent: T.GrowthStageChangedEvent;
   EnvironmentSourceChangedEvent: T.EnvironmentSourceChangedEvent;

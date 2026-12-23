@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "9.6.0",
+  "protocolVersion": "9.7.0",
   "worldId": "wld_island",
   "name": "Genesis Island",
   "seed": 20261207,
@@ -3217,6 +3217,36 @@
       "interruptible": true,
       "exclusive": true,
       "rangeMeters": 2
+    },
+    {
+      "kind": "inscribe",
+      "description": "Write, paint or carve on an object that can bear it.",
+      "target": "entity",
+      "paramsContract": "InscribeParams",
+      "maxDurationMillis": 120000,
+      "interruptible": true,
+      "exclusive": true,
+      "rangeMeters": 2
+    },
+    {
+      "kind": "play",
+      "description": "Play a tune on a carried instrument.",
+      "target": "none",
+      "paramsContract": "PlayParams",
+      "maxDurationMillis": 120000,
+      "interruptible": true,
+      "exclusive": true,
+      "rangeMeters": 0
+    },
+    {
+      "kind": "post_letter",
+      "description": "Put a letter to the visitors into a letter box.",
+      "target": "entity",
+      "paramsContract": "PostLetterParams",
+      "maxDurationMillis": 60000,
+      "interruptible": true,
+      "exclusive": true,
+      "rangeMeters": 2
     }
   ],
   "workshop": {
@@ -3267,10 +3297,14 @@
       {"itemType": "food.plum", "nutrition": 140, "fuel": 0, "heat": 0, "hardness": 0, "buoyancy": 0, "edible": true},
       {"itemType": "food.salted_nut", "nutrition": 200, "fuel": 0, "heat": 0, "hardness": 0, "buoyancy": 0, "edible": true},
       {"itemType": "furniture.bed", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 2, "buoyancy": 500, "edible": false},
+      {"itemType": "furniture.carving", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 4, "buoyancy": -1000, "edible": false},
       {"itemType": "furniture.door", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 2, "buoyancy": 500, "edible": false},
+      {"itemType": "furniture.easel", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 2, "buoyancy": 500, "edible": false},
       {"itemType": "furniture.ladder", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 2, "buoyancy": 500, "edible": false},
       {"itemType": "furniture.lantern", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 1, "buoyancy": 0, "edible": false},
+      {"itemType": "furniture.letter_box", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 2, "buoyancy": 500, "edible": false},
       {"itemType": "furniture.print", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 1, "buoyancy": 500, "edible": false},
+      {"itemType": "furniture.sign", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 2, "buoyancy": 500, "edible": false},
       {"itemType": "furniture.stool", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 2, "buoyancy": 500, "edible": false},
       {"itemType": "furniture.table", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 2, "buoyancy": 500, "edible": false},
       {"itemType": "furniture.window", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 2, "buoyancy": 0, "edible": false},
@@ -3316,6 +3350,7 @@
       {"itemType": "station.still", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 3, "buoyancy": -500, "edible": false},
       {"itemType": "station.workbench", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 3, "buoyancy": 500, "edible": false},
       {"itemType": "tool.axe", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 8, "buoyancy": -500, "edible": false},
+      {"itemType": "tool.flute", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 1, "buoyancy": 500, "edible": false, "instrument": true},
       {"itemType": "tool.knife", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 6, "buoyancy": -500, "edible": false},
       {"itemType": "tool.pick", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 8, "buoyancy": -500, "edible": false},
       {"itemType": "tool.spade", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 6, "buoyancy": -500, "edible": false}
@@ -3404,7 +3439,11 @@
       {"itemType": "material.torch", "assetId": "material.torch", "kind": "prop", "affordances": ["inspect"], "lightPermille": 300, "lightRadiusMm": 3000},
       {"itemType": "material.candle", "assetId": "material.candle", "kind": "prop", "affordances": ["inspect"], "lightPermille": 150, "lightRadiusMm": 1500},
       {"itemType": "material.dyed_cloth", "assetId": "furniture.hanging", "kind": "furniture", "affordances": ["inspect"]},
-      {"itemType": "furniture.print", "assetId": "furniture.print", "kind": "furniture", "affordances": ["inspect"]}
+      {"itemType": "furniture.print", "assetId": "furniture.print", "kind": "furniture", "affordances": ["inspect"]},
+      {"itemType": "furniture.sign", "assetId": "furniture.sign", "kind": "furniture", "affordances": ["inspect", "inscribe"], "bears": ["words"]},
+      {"itemType": "furniture.easel", "assetId": "furniture.easel", "kind": "furniture", "affordances": ["inspect", "inscribe"], "bears": ["picture"]},
+      {"itemType": "furniture.carving", "assetId": "furniture.carving", "kind": "furniture", "affordances": ["inspect", "inscribe"], "bears": ["shape"]},
+      {"itemType": "furniture.letter_box", "assetId": "furniture.letter_box", "kind": "furniture", "affordances": ["inspect", "post_letter"], "letterBox": true}
     ]
   },
   "recipes": [
@@ -3908,6 +3947,42 @@
       "outputs": [{"itemType": "material.paper", "quantity": 1}],
       "durationMillis": 2000,
       "stationAssetId": "station.workbench"
+    },
+    {
+      "recipeId": "recipe.sign",
+      "inputs": [{"itemType": "block.plank", "quantity": 1}, {"itemType": "material.twig", "quantity": 2}],
+      "outputs": [{"itemType": "furniture.sign", "quantity": 1}],
+      "durationMillis": 2000
+    },
+    {
+      "recipeId": "recipe.easel",
+      "inputs": [{"itemType": "block.plank", "quantity": 1}, {"itemType": "material.twig", "quantity": 2}, {"itemType": "material.dye", "quantity": 1}],
+      "outputs": [{"itemType": "furniture.easel", "quantity": 1}],
+      "durationMillis": 3000
+    },
+    {
+      "recipeId": "recipe.carving",
+      "inputs": [{"itemType": "block.stone", "quantity": 2}],
+      "outputs": [{"itemType": "furniture.carving", "quantity": 1}],
+      "durationMillis": 3000
+    },
+    {
+      "recipeId": "recipe.clay_carving",
+      "inputs": [{"itemType": "block.clay", "quantity": 2}],
+      "outputs": [{"itemType": "furniture.carving", "quantity": 1}],
+      "durationMillis": 3000
+    },
+    {
+      "recipeId": "recipe.letter_box",
+      "inputs": [{"itemType": "block.plank", "quantity": 2}, {"itemType": "material.twig", "quantity": 1}],
+      "outputs": [{"itemType": "furniture.letter_box", "quantity": 1}],
+      "durationMillis": 3000
+    },
+    {
+      "recipeId": "recipe.flute",
+      "inputs": [{"itemType": "material.reed", "quantity": 2}, {"itemType": "material.resin", "quantity": 1}],
+      "outputs": [{"itemType": "tool.flute", "quantity": 1}],
+      "durationMillis": 3000
     },
     {
       "recipeId": "recipe.print",

@@ -12,6 +12,9 @@
     "keepGoing",
     "steps",
     "project",
+    "work",
+    "tune",
+    "letter",
     "remember",
     "keepInMind",
     "name",
@@ -56,6 +59,29 @@
       "items": {
         "$ref": "#/$defs/ThoughtProject"
       }
+    },
+    "work": {
+      "description": "What the step write, paint or carve is to make, or empty.",
+      "type": "array",
+      "maxItems": 1,
+      "items": {
+        "$ref": "#/$defs/ThoughtWork"
+      }
+    },
+    "tune": {
+      "description": "What the step play is to play, or empty.",
+      "type": "array",
+      "maxItems": 1,
+      "items": {
+        "$ref": "#/$defs/ThoughtTune"
+      }
+    },
+    "letter": {
+      "description": "What the step send_letter is to send to the visitors, or null.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "remember": {
       "description": "One thing worth keeping in mind for days, or null.",
@@ -117,7 +143,13 @@
         "water",
         "make",
         "try_together",
-        "rest"
+        "rest",
+        "write",
+        "paint",
+        "carve",
+        "play",
+        "send_letter",
+        "read_letters"
       ]
     },
     "ThoughtStep": {
@@ -201,7 +233,7 @@
           "type": "string"
         },
         "item": {
-          "description": "The block it stands for, such as block.plank.",
+          "description": "The block it stands for, such as block.plank, or a thing to stand there, such as furniture.door.",
           "type": "string"
         }
       }
@@ -217,7 +249,7 @@
       "properties": {
         "blocks": {
           "type": "array",
-          "maxItems": 8,
+          "maxItems": 12,
           "items": {
             "$ref": "#/$defs/ThoughtBlock"
           }
@@ -225,10 +257,10 @@
         "layers": {
           "description": "From the ground up. A layer is a list of rows from north to south, a row one mark for each block from west to east, and a dot is left empty.",
           "type": "array",
-          "maxItems": 5,
+          "maxItems": 16,
           "items": {
             "type": "array",
-            "maxItems": 11,
+            "maxItems": 16,
             "items": {
               "type": "string"
             }
@@ -318,6 +350,86 @@
           "description": "Item names from the facts; empty for food and not_food.",
           "type": "array",
           "maxItems": 4,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ThoughtWork": {
+      "title": "ThoughtWork",
+      "description": "Something of its own to write, paint or carve.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "words",
+        "picture",
+        "shape"
+      ],
+      "properties": {
+        "title": {
+          "description": "Its title, or null.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "words": {
+          "description": "What to write on a sign, or null.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "picture": {
+          "description": "What to paint: rows from the top down, all equally long, one letter of the pigments a cell, a dot for bare. Otherwise empty.",
+          "type": "array",
+          "maxItems": 24,
+          "items": {
+            "type": "string"
+          }
+        },
+        "shape": {
+          "description": "What to carve: layers from the bottom up, each a list of rows from back to front, all equally large. Otherwise empty.",
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "ThoughtTune": {
+      "title": "ThoughtTune",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "beat",
+        "notes"
+      ],
+      "properties": {
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "beat": {
+          "description": "How many quarter notes a minute, 50 to 200.",
+          "minimum": 20,
+          "maximum": 400,
+          "type": "integer"
+        },
+        "notes": {
+          "description": "Notes with their length in eighths, such as C4:2 or F#5:1, and -:2 for a rest.",
+          "type": "array",
+          "maxItems": 96,
           "items": {
             "type": "string"
           }

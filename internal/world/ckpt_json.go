@@ -15,7 +15,7 @@ import (
 // budget for decoded elements, including nested paths and liquid work.
 type checkpointJSONBudget struct {
 	left  int
-	lists [tagMinds + 1]map[string]listLimit
+	lists [tagLetters + 1]map[string]listLimit
 }
 
 type listLimit struct {
@@ -30,15 +30,21 @@ func checkpointList[T any](limit int) listLimit {
 func newCheckpointJSONBudget(b *Bundle) *checkpointJSONBudget {
 	_, height, _ := b.start.Size()
 	cells := checkpointCells(b.start)
-	return &checkpointJSONBudget{left: maxEnvelopeBytes, lists: [tagMinds + 1]map[string]listLimit{
+	return &checkpointJSONBudget{left: maxEnvelopeBytes, lists: [tagLetters + 1]map[string]listLimit{
 		tagEntities: {
 			"entities":    checkpointList[contracts.Entity](4096),
 			"affordances": checkpointList[contracts.ActionKind](12),
 			"items":       checkpointList[contracts.ItemStack](maxInventorySlots),
+			"picture":     checkpointList[contracts.PaintRow](24),
+			"shape":       checkpointList[[]contracts.PaintRow](16),
+			"notes":       checkpointList[contracts.Note](96),
 		},
 		tagCommands: {
 			"commands":  checkpointList[CommandRecordState](maxEnvelopeBytes),
 			"eventSeqs": checkpointList[contracts.EventSeq](16),
+			"picture":   checkpointList[contracts.PaintRow](24),
+			"shape":     checkpointList[[]contracts.PaintRow](16),
+			"notes":     checkpointList[contracts.Note](96),
 		},
 		tagActions: {
 			"actions":   checkpointList[activeAction](4096),
@@ -69,6 +75,7 @@ func newCheckpointJSONBudget(b *Bundle) *checkpointJSONBudget {
 		tagInputs:  {"inputs": checkpointList[LiquidInput](maxLiquidInputs)},
 		tagAnimals: {"animals": checkpointList[animalMind](4096)},
 		tagMinds:   {"links": checkpointList[mindLink](4096)},
+		tagLetters: {"letters": checkpointList[contracts.Letter](maxLetters)},
 	}}
 }
 
@@ -162,7 +169,7 @@ func (b *checkpointJSONBudget) value(d *jsontext.Decoder, lists map[string]listL
 				if err := checkpointRange(d); err != nil {
 					return err
 				}
-			} else if d.PeekKind() == '[' {
+			} else if d.PeekKind() == '[' && name != "shape" { // the layers of a shape are lists of rows
 				return fmt.Errorf("unexpected nested list in %s", name)
 			} else if err := b.value(d, lists, name, depth+1); err != nil {
 				return err

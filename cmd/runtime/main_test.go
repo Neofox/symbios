@@ -271,8 +271,8 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		t.Fatal(err)
 	}
 	cp, ok, err := log.LatestCheckpoint(t.Context(), worldID)
-	if !ok || err != nil || cp.Format != 21 {
-		t.Fatalf("opening checkpoint format %d, found %t, error %v, want format 21", cp.Format, ok, err)
+	if !ok || err != nil || cp.Format != 22 {
+		t.Fatalf("opening checkpoint format %d, found %t, error %v, want format 22", cp.Format, ok, err)
 	}
 	for range 3000 {
 		if err := r.Tick(t.Context()); err != nil {
@@ -359,11 +359,12 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		{"workshop law", cp.Format, alterSchedule("workshop", "version", "1", "2"), "workshop"},
 		{"workshop cadence", cp.Format, alterSchedule("workshop", "cadence", "1", "2"), "workshop"},
 		{"missing carries", cp.Format, alter("resourceCarries", ""), "resource"},
-		{"prior action law", cp.Format, alterSchedule("actions", "version", "11", "10"), "actions"},
+		{"prior action law", cp.Format, alterSchedule("actions", "version", "12", "11"), "actions"},
 		{"animal law", cp.Format, alterSchedule("animals", "version", "1", "2"), "animals"},
 		{"missing animals", cp.Format, alter("animals", ""), "animals"},
 		{"mind law", cp.Format, alterSchedule("minds", "version", "1", "2"), "minds"},
 		{"missing minds", cp.Format, alter("minds", ""), "minds"},
+		{"missing letters", cp.Format, alter("letters", ""), "letters"},
 		{"missing plants", cp.Format, alter("plants", ""), "plant"},
 		{"W3 protocol", cp.Format, alter("protocol", `"4.2.0"`), "protocol"},
 		{"missing weather", cp.Format, alter("weather", ""), "weather"},
@@ -400,7 +401,7 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 				t.Fatalf("restore: %v, want %s", err, tc.want)
 			}
 			if (tc.format != cp.Format || strings.Contains(tc.want, "version")) && !strings.Contains(err.Error(), "21") {
-				t.Fatalf("restore: %v, want current format 21", err)
+				t.Fatalf("restore: %v, want current format 22", err)
 			}
 			kept, ok, err := store.LatestCheckpoint(t.Context(), worldID)
 			if !ok || err != nil || !slices.Equal(kept.State, old.State) || kept.Format != old.Format ||

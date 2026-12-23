@@ -28,7 +28,9 @@ type Entity struct {
 	// independently of appearance.
 	PlacedItemType *Slug       `json:"placedItemType,omitzero"`
 	Job            *StationJob `json:"job,omitzero"`
-	Activity       *Activity   `json:"activity,omitzero"`
+	// Work: What a creature put on this object. Taking the object away loses it.
+	Work     *Work     `json:"work,omitzero"`
+	Activity *Activity `json:"activity,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
@@ -161,6 +163,8 @@ type Activity struct {
 	StartedTick    Tick         `json:"startedTick"`
 	TargetEntityID *EntityID    `json:"targetEntityId,omitzero"`
 	TargetPosition *Vec3        `json:"targetPosition,omitzero"`
+	// Tune: The tune it plays, from its start at startedTick.
+	Tune *Tune `json:"tune,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.

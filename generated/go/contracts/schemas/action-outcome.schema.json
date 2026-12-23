@@ -85,7 +85,10 @@
         "in_use",
         "job_pending",
         "not_food",
-        "not_drink"
+        "not_drink",
+        "not_a_surface",
+        "not_an_instrument",
+        "not_a_letter_box"
       ]
     }
   }

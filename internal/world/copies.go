@@ -36,14 +36,39 @@ func copyEntity(e contracts.Entity) contracts.Entity {
 	}
 	e.Construction = copyPtr(e.Construction)
 	e.PlacedItemType = copyPtr(e.PlacedItemType)
+	e.Work = copyWork(e.Work)
 	e.WaterBodyID = copyPtr(e.WaterBodyID)
 	e.Job = copyPtr(e.Job)
 	e.Activity = copyPtr(e.Activity)
 	if a := e.Activity; a != nil {
 		a.TargetEntityID = copyPtr(a.TargetEntityID)
 		a.TargetPosition = copyPtr(a.TargetPosition)
+		a.Tune = copyTune(a.Tune)
 	}
 	return e
+}
+
+func copyWork(w *contracts.Work) *contracts.Work {
+	if w = copyPtr(w); w == nil {
+		return nil
+	}
+	w.Title, w.Words, w.Picture = copyPtr(w.Title), copyPtr(w.Words), slices.Clone(w.Picture)
+	w.Shape = slices.Clone(w.Shape)
+	for i := range w.Shape {
+		w.Shape[i] = slices.Clone(w.Shape[i])
+	}
+	return w
+}
+
+func copyTune(t *contracts.Tune) *contracts.Tune {
+	if t = copyPtr(t); t == nil {
+		return nil
+	}
+	t.Title, t.Notes = copyPtr(t.Title), slices.Clone(t.Notes)
+	for i := range t.Notes {
+		t.Notes[i].Pitch = copyPtr(t.Notes[i].Pitch)
+	}
+	return t
 }
 
 func copyOutcome(o contracts.ActionOutcome) contracts.ActionOutcome {
@@ -120,6 +145,13 @@ func copyCommand(c contracts.ActionCommand) contracts.ActionCommand {
 		p.ToolItemType = copyPtr(p.ToolItemType)
 	}
 	a.PickUpParams = copyPtr(a.PickUpParams)
+	if a.InscribeParams = copyPtr(a.InscribeParams); a.InscribeParams != nil {
+		a.InscribeParams.Work = *copyWork(&a.InscribeParams.Work)
+	}
+	if a.PlayParams = copyPtr(a.PlayParams); a.PlayParams != nil {
+		a.PlayParams.Tune = *copyTune(&a.PlayParams.Tune)
+	}
+	a.PostLetterParams = copyPtr(a.PostLetterParams)
 	return c
 }
 
@@ -149,6 +181,7 @@ func (s *State) Clone() *State {
 	out.resources = slices.Clone(s.resources)
 	out.animals = slices.Clone(s.animals) // each stream is copied before a draw
 	out.minds = slices.Clone(s.minds)
+	out.letters.Letters = slices.Clone(s.letters.Letters)
 	out.dueJobs = slices.Clone(s.dueJobs)
 	out.actions = slices.Clone(s.actions)
 	out.uncovered = slices.Clone(s.uncovered)

@@ -159,7 +159,7 @@ func run(log *slog.Logger) error {
 	}
 	rt.AfterTick(func(ctx context.Context) error { return script.Pump(ctx, rt) })
 
-	server := &api.Server{Runtime: rt, Events: events, CreatureKey: cfg.creatureKey, Logger: log}
+	server := &api.Server{Runtime: rt, Events: events, CreatureKey: cfg.creatureKey, AdminToken: cfg.adminToken, Logger: log}
 	srv := api.NewHTTPServer(cfg.addr, server.Handler())
 	ran, served := make(chan error, 1), make(chan error, 1)
 	go func() { ran <- rt.Run(ctx) }()

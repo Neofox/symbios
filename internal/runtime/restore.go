@@ -23,13 +23,15 @@ const replayPage = 4096
 // checkpoint's cursor:
 //   - world_started marks every mind as away, and is not drafted again;
 //   - mind_presence_changed sets that mind's presence again, which drafts it;
+//   - letter_posted by a visitor delivers that letter again, which drafts it;
 //   - simulation_state_changed sets the paused flag;
 //   - the first event of an admission (Admissions' FirstSeq) re-submits the
 //     command through the world path (the paused path when paused);
 //   - every other event is drafted again by the kernel's steps.
 //
-// Those four are the only inputs replay knows: world_started,
-// simulation_state_changed, mind_presence_changed and admissions. A future event that enters the
+// Those five are the only inputs replay knows: world_started,
+// simulation_state_changed, mind_presence_changed, a visitor's letter_posted
+// and admissions. A future event that enters the
 // log as an input (one no system drafts, such as an operator edit) is not
 // regenerated, so replay refuses it as a divergence and the restart stops
 // until replay learns to apply it.
@@ -180,6 +182,15 @@ func (r *Runtime) replay(ctx context.Context, sink *replaySink, admissions []Com
 		case p.MindPresenceChangedEvent != nil:
 			var out world.StepOutput
 			if err := r.state.SetMindPresence(p.MindPresenceChangedEvent.CreatureID, p.MindPresenceChangedEvent.Presence, &out); err != nil {
+				return fmt.Errorf("%w: seq %d: %w", ErrReplayDiverged, e.Seq, err)
+			}
+			if _, err := r.commit(ctx, r.state, out.Events, "", false); err != nil {
+				return err
+			}
+		case p.LetterPostedEvent != nil && p.LetterPostedEvent.Letter.From == contracts.LetterFromVisitor:
+			l := p.LetterPostedEvent.Letter
+			var out world.StepOutput
+			if _, err := r.state.DeliverLetter(contracts.NewLetter{Name: l.Name, Words: l.Words}, &out); err != nil {
 				return fmt.Errorf("%w: seq %d: %w", ErrReplayDiverged, e.Seq, err)
 			}
 			if _, err := r.commit(ctx, r.state, out.Events, "", false); err != nil {

@@ -37,7 +37,9 @@ type Server struct {
 	// CreatureKey opens the door for a creature's mind (door.go). Empty keeps
 	// it shut.
 	CreatureKey string
-	Logger      *slog.Logger
+	// AdminToken, when set, is needed to post a letter (letters.go).
+	AdminToken string
+	Logger     *slog.Logger
 	// StreamHeartbeat is the stream's heartbeat interval; zero means 2 s.
 	// It must stay within hello's 100 ms to 60 s.
 	StreamHeartbeat time.Duration
@@ -55,6 +57,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/worlds/{worldId}/blocks", s.blockWorld)
 	mux.HandleFunc("GET /v1/worlds/{worldId}/events", s.events)
 	mux.HandleFunc("GET /v1/worlds/{worldId}/stream", s.stream)
+	mux.HandleFunc("GET /v1/worlds/{worldId}/letters", s.letters)
+	mux.HandleFunc("POST /v1/worlds/{worldId}/letters", s.postLetter)
 	mux.HandleFunc("GET /v1/worlds/{worldId}/creatures/{creatureId}/mind", s.creatureKey(s.mind))
 	mux.HandleFunc("GET /v1/worlds/{worldId}/creatures/{creatureId}/panel", s.panel)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -271,8 +275,8 @@ func NewHTTPServer(addr string, h http.Handler) *http.Server {
 var ErrUnsafeBind = errors.New("api: refusing to bind a non-loopback address without SYMBIOS_ADMIN_TOKEN")
 
 // CheckBind allows loopback addresses freely; anything else (including
-// ":8080" and "0.0.0.0") requires an admin token to be configured. No endpoint
-// takes that token today: it is what an operator sets on purpose (ADR 0009).
+// ":8080" and "0.0.0.0") requires an admin token to be configured. An operator
+// sets it on purpose (ADR 0009), and then posting a letter takes it.
 func CheckBind(addr, adminToken string) error {
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil {

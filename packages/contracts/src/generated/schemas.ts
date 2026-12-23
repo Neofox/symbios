@@ -114,6 +114,15 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           {
             "$ref": "#/$defs/PickUpParams"
+          },
+          {
+            "$ref": "#/$defs/InscribeParams"
+          },
+          {
+            "$ref": "#/$defs/PlayParams"
+          },
+          {
+            "$ref": "#/$defs/PostLetterParams"
           }
         ]
       },
@@ -576,6 +585,74 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "$ref": "common.schema.json#/$defs/EntityId"
           }
         }
+      },
+      "InscribeParams": {
+        "title": "InscribeParams",
+        "description": "Write, paint or carve on a placed object that can bear it. It replaces what was there.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "targetEntityId",
+          "work"
+        ],
+        "properties": {
+          "kind": {
+            "const": "inscribe"
+          },
+          "targetEntityId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "work": {
+            "$ref": "work.schema.json#/$defs/Work"
+          }
+        }
+      },
+      "PlayParams": {
+        "title": "PlayParams",
+        "description": "Play a tune on a carried instrument.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "itemType",
+          "tune"
+        ],
+        "properties": {
+          "kind": {
+            "const": "play"
+          },
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "tune": {
+            "$ref": "work.schema.json#/$defs/Tune"
+          }
+        }
+      },
+      "PostLetterParams": {
+        "title": "PostLetterParams",
+        "description": "Put a letter to the visitors into a letter box.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "targetEntityId",
+          "words"
+        ],
+        "properties": {
+          "kind": {
+            "const": "post_letter"
+          },
+          "targetEntityId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          }
+        }
       }
     }
   },
@@ -651,7 +728,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "dig",
           "build_block",
           "clear",
-          "pick_up"
+          "pick_up",
+          "inscribe",
+          "play",
+          "post_letter"
         ]
       },
       "ActionTargetKind": {
@@ -806,7 +886,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "in_use",
           "job_pending",
           "not_food",
-          "not_drink"
+          "not_drink",
+          "not_a_surface",
+          "not_an_instrument",
+          "not_a_letter_box"
         ]
       }
     }
@@ -2560,6 +2643,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "job": {
         "$ref": "workshop.schema.json#/$defs/StationJob"
       },
+      "work": {
+        "$ref": "work.schema.json#/$defs/Work",
+        "description": "What a creature put on this object. Taking the object away loses it."
+      },
       "activity": {
         "$ref": "#/$defs/Activity"
       }
@@ -2743,6 +2830,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "targetPosition": {
             "$ref": "common.schema.json#/$defs/Vec3"
+          },
+          "tune": {
+            "$ref": "work.schema.json#/$defs/Tune",
+            "description": "The tune it plays, from its start at startedTick."
           }
         }
       }
@@ -4297,7 +4388,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.6\\.0$"
+        "pattern": "^9\\.7\\.0$"
       },
       "bundleId": {
         "$ref": "lab-start.schema.json#/$defs/LabDigest"
@@ -5719,7 +5810,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.6\\.0$"
+        "pattern": "^9\\.7\\.0$"
       },
       "checkpointVersion": {
         "type": "integer",
@@ -6038,7 +6129,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.6\\.0$"
+        "pattern": "^9\\.7\\.0$"
       },
       "bundleId": {
         "$ref": "#/$defs/LabDigest"
@@ -6215,7 +6306,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.6\\.0$"
+        "pattern": "^9\\.7\\.0$"
       },
       "profile": {
         "$ref": "#/$defs/LabProfile"
@@ -6359,6 +6450,108 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "startTick": {
             "$ref": "common.schema.json#/$defs/Tick",
             "maximum": 90071992547409
+          }
+        }
+      }
+    }
+  },
+  "https://symbios.invalid/contracts/v1/letter.schema.json": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://symbios.invalid/contracts/v1/letter.schema.json",
+    "title": "Letter",
+    "$defs": {
+      "LetterFrom": {
+        "title": "LetterFrom",
+        "type": "string",
+        "enum": [
+          "creature",
+          "visitor"
+        ]
+      },
+      "Letter": {
+        "title": "Letter",
+        "description": "A letter in the letter box. A letter says something; it never commands.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "from",
+          "words",
+          "writtenTick"
+        ],
+        "properties": {
+          "id": {
+            "description": "Letters count up from 1 in one world.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000000
+          },
+          "from": {
+            "$ref": "#/$defs/LetterFrom"
+          },
+          "creatureId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "name": {
+            "description": "How the visitor signed.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "writtenTick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "readTick": {
+            "$ref": "common.schema.json#/$defs/Tick",
+            "description": "When a creature read a visitor's letter."
+          }
+        }
+      },
+      "NewLetter": {
+        "title": "NewLetter",
+        "description": "What a visitor puts into the letter box.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "words"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          }
+        }
+      },
+      "LetterPage": {
+        "title": "LetterPage",
+        "description": "The letters a world still keeps, oldest first.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "worldId",
+          "letters"
+        ],
+        "properties": {
+          "worldId": {
+            "$ref": "common.schema.json#/$defs/WorldId"
+          },
+          "letters": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/$defs/Letter"
+            }
           }
         }
       }
@@ -7360,6 +7553,25 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "plantCondition": {
             "$ref": "#/$defs/PlantCondition"
           },
+          "bears": {
+            "description": "What can be put on it.",
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "$ref": "work.schema.json#/$defs/WorkKind"
+            }
+          },
+          "workTitle": {
+            "description": "The title of what is on it, or its first words.",
+            "type": "string",
+            "maxLength": 60
+          },
+          "unreadLetters": {
+            "description": "Only for a letter box: how many letters from visitors wait in it.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 200
+          },
           "animal": {
             "$ref": "animal.schema.json#/$defs/AnimalBody"
           }
@@ -8050,6 +8262,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "keepGoing",
       "steps",
       "project",
+      "work",
+      "tune",
+      "letter",
       "remember",
       "keepInMind",
       "name",
@@ -8094,6 +8309,29 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "items": {
           "$ref": "#/$defs/ThoughtProject"
         }
+      },
+      "work": {
+        "description": "What the step write, paint or carve is to make, or empty.",
+        "type": "array",
+        "maxItems": 1,
+        "items": {
+          "$ref": "#/$defs/ThoughtWork"
+        }
+      },
+      "tune": {
+        "description": "What the step play is to play, or empty.",
+        "type": "array",
+        "maxItems": 1,
+        "items": {
+          "$ref": "#/$defs/ThoughtTune"
+        }
+      },
+      "letter": {
+        "description": "What the step send_letter is to send to the visitors, or null.",
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "remember": {
         "description": "One thing worth keeping in mind for days, or null.",
@@ -8155,7 +8393,13 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "water",
           "make",
           "try_together",
-          "rest"
+          "rest",
+          "write",
+          "paint",
+          "carve",
+          "play",
+          "send_letter",
+          "read_letters"
         ]
       },
       "ThoughtStep": {
@@ -8239,7 +8483,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "type": "string"
           },
           "item": {
-            "description": "The block it stands for, such as block.plank.",
+            "description": "The block it stands for, such as block.plank, or a thing to stand there, such as furniture.door.",
             "type": "string"
           }
         }
@@ -8255,7 +8499,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "properties": {
           "blocks": {
             "type": "array",
-            "maxItems": 8,
+            "maxItems": 12,
             "items": {
               "$ref": "#/$defs/ThoughtBlock"
             }
@@ -8263,10 +8507,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "layers": {
             "description": "From the ground up. A layer is a list of rows from north to south, a row one mark for each block from west to east, and a dot is left empty.",
             "type": "array",
-            "maxItems": 5,
+            "maxItems": 16,
             "items": {
               "type": "array",
-              "maxItems": 11,
+              "maxItems": 16,
               "items": {
                 "type": "string"
               }
@@ -8356,6 +8600,86 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "description": "Item names from the facts; empty for food and not_food.",
             "type": "array",
             "maxItems": 4,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ThoughtWork": {
+        "title": "ThoughtWork",
+        "description": "Something of its own to write, paint or carve.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "words",
+          "picture",
+          "shape"
+        ],
+        "properties": {
+          "title": {
+            "description": "Its title, or null.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "words": {
+            "description": "What to write on a sign, or null.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "picture": {
+            "description": "What to paint: rows from the top down, all equally long, one letter of the pigments a cell, a dot for bare. Otherwise empty.",
+            "type": "array",
+            "maxItems": 24,
+            "items": {
+              "type": "string"
+            }
+          },
+          "shape": {
+            "description": "What to carve: layers from the bottom up, each a list of rows from back to front, all equally large. Otherwise empty.",
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "array",
+              "maxItems": 16,
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "ThoughtTune": {
+        "title": "ThoughtTune",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "beat",
+          "notes"
+        ],
+        "properties": {
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "beat": {
+            "description": "How many quarter notes a minute, 50 to 200.",
+            "minimum": 20,
+            "maximum": 400,
+            "type": "integer"
+          },
+          "notes": {
+            "description": "Notes with their length in eighths, such as C4:2 or F#5:1, and -:2 for a rest.",
+            "type": "array",
+            "maxItems": 96,
             "items": {
               "type": "string"
             }
@@ -9075,6 +9399,124 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       }
     }
   },
+  "https://symbios.invalid/contracts/v1/work.schema.json": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://symbios.invalid/contracts/v1/work.schema.json",
+    "title": "Work",
+    "$defs": {
+      "WorkKind": {
+        "title": "WorkKind",
+        "description": "What an object can bear.",
+        "type": "string",
+        "enum": [
+          "words",
+          "picture",
+          "shape"
+        ]
+      },
+      "PaintRow": {
+        "title": "PaintRow",
+        "description": "One pigment a cell, from left to right: k black, w white, s stone grey, n brown, t tan, r red, o orange, y yellow, g green, d dark green, c light blue, b blue, v violet, p pink. A dot is left bare.",
+        "type": "string",
+        "pattern": "^[.kwsntroygdcbvp]{1,24}$"
+      },
+      "Work": {
+        "title": "Work",
+        "description": "What a creature wrote, painted or carved on an object. It holds what the object can bear, and nothing else.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 280
+          },
+          "picture": {
+            "description": "Rows from the top down, all equally long.",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 24,
+            "items": {
+              "$ref": "#/$defs/PaintRow"
+            }
+          },
+          "shape": {
+            "description": "Layers from the bottom up, each of rows from back to front, all equally large and at most 16 cells a side.",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": {
+                "$ref": "#/$defs/PaintRow"
+              }
+            }
+          }
+        }
+      },
+      "Note": {
+        "title": "Note",
+        "description": "One note, or a rest when it has no pitch.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "eighths"
+        ],
+        "properties": {
+          "pitch": {
+            "description": "A MIDI key: 60 is middle C.",
+            "type": "integer",
+            "minimum": 48,
+            "maximum": 96
+          },
+          "eighths": {
+            "description": "How long it lasts, in eighths of a beat pair: a quarter note is 2.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          }
+        }
+      },
+      "Tune": {
+        "title": "Tune",
+        "description": "A melody of one voice. An eighth lasts eighthMillis.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "eighthMillis",
+          "notes"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "eighthMillis": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 600
+          },
+          "notes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 96,
+            "items": {
+              "$ref": "#/$defs/Note"
+            }
+          }
+        }
+      }
+    }
+  },
   "https://symbios.invalid/contracts/v1/workshop.schema.json": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://symbios.invalid/contracts/v1/workshop.schema.json",
@@ -9180,6 +9622,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "drinkable": {
             "type": "boolean"
+          },
+          "instrument": {
+            "type": "boolean",
+            "description": "A creature that carries it can play a tune on it."
           },
           "seedSpecies": {
             "$ref": "common.schema.json#/$defs/Slug"
@@ -9333,6 +9779,20 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "climbable": {
             "type": "boolean"
+          },
+          "bears": {
+            "description": "What a creature can put on it: words, a picture, a carved shape.",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "work.schema.json#/$defs/WorkKind"
+            }
+          },
+          "letterBox": {
+            "type": "boolean",
+            "description": "Letters between creatures and visitors go through it."
           }
         }
       },
@@ -9594,6 +10054,15 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           {
             "$ref": "#/$defs/DozeChangedEvent"
+          },
+          {
+            "$ref": "#/$defs/WorkChangedEvent"
+          },
+          {
+            "$ref": "#/$defs/LetterPostedEvent"
+          },
+          {
+            "$ref": "#/$defs/LettersReadEvent"
           }
         ]
       },
@@ -9799,6 +10268,18 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "entity": {
             "$ref": "observation.schema.json#/$defs/ObservedEntity"
+          },
+          "work": {
+            "$ref": "work.schema.json#/$defs/Work",
+            "description": "What is written, painted or carved on it."
+          },
+          "letters": {
+            "description": "The visitors' letters it took from the box and read, oldest first.",
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "$ref": "letter.schema.json#/$defs/Letter"
+            }
           }
         }
       },
@@ -9976,6 +10457,75 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "presence": {
             "$ref": "#/$defs/MindPresence"
+          }
+        }
+      },
+      "WorkChangedEvent": {
+        "title": "WorkChangedEvent",
+        "description": "A creature wrote, painted or carved on an object.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "entityId",
+          "work"
+        ],
+        "properties": {
+          "type": {
+            "const": "work_changed"
+          },
+          "entityId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "work": {
+            "$ref": "work.schema.json#/$defs/Work"
+          }
+        }
+      },
+      "LetterPostedEvent": {
+        "title": "LetterPostedEvent",
+        "description": "A creature or a visitor put a letter into the letter box. A visitor's letter is an input of the world, which replay delivers again.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "letter"
+        ],
+        "properties": {
+          "type": {
+            "const": "letter_posted"
+          },
+          "letter": {
+            "$ref": "letter.schema.json#/$defs/Letter"
+          }
+        }
+      },
+      "LettersReadEvent": {
+        "title": "LettersReadEvent",
+        "description": "A creature read visitors' letters at the letter box.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "creatureId",
+          "letterIds"
+        ],
+        "properties": {
+          "type": {
+            "const": "letters_read"
+          },
+          "creatureId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "letterIds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 4,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000000
+            }
           }
         }
       },
@@ -10277,7 +10827,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.6\\.0$"
+        "pattern": "^9\\.7\\.0$"
       },
       "worldId": {
         "$ref": "common.schema.json#/$defs/WorldId"

@@ -28,7 +28,7 @@ export type CommandIssuer = "mind" | "admin" | "test_script";
 export const CommandIssuerValues = ["mind", "admin", "test_script"] as const satisfies readonly CommandIssuer[];
 
 /** Typed parameters of one action, discriminated by kind. */
-export type ActionParams = MoveToParams | InspectParams | GatherParams | EatParams | DrinkParams | RestParams | SleepParams | PlantParams | WaterParams | CraftParams | PlaceParams | WaitParams | DigParams | BuildBlockParams | ClearParams | PickUpParams;
+export type ActionParams = MoveToParams | InspectParams | GatherParams | EatParams | DrinkParams | RestParams | SleepParams | PlantParams | WaterParams | CraftParams | PlaceParams | WaitParams | DigParams | BuildBlockParams | ClearParams | PickUpParams | InscribeParams | PlayParams | PostLetterParams;
 export const ActionParamsDiscriminator = "kind";
 
 /** Walk to an entity or a position. Exactly one of targetEntityId or position. */
@@ -185,6 +185,27 @@ export interface PickUpParams {
   targetEntityId: EntityId;
 }
 
+/** Write, paint or carve on a placed object that can bear it. It replaces what was there. */
+export interface InscribeParams {
+  kind: "inscribe";
+  targetEntityId: EntityId;
+  work: Work;
+}
+
+/** Play a tune on a carried instrument. */
+export interface PlayParams {
+  kind: "play";
+  itemType: Slug;
+  tune: Tune;
+}
+
+/** Put a letter to the visitors into a letter box. */
+export interface PostLetterParams {
+  kind: "post_letter";
+  targetEntityId: EntityId;
+  words: string;
+}
+
 // ---- action-definition.schema.json ----
 
 /**
@@ -216,8 +237,8 @@ export interface ActionDefinition {
  * Initial physical actions. Journal writing and memory updates are cognition proposals, not
  * actions.
  */
-export type ActionKind = "move_to" | "inspect" | "gather" | "eat" | "drink" | "rest" | "sleep" | "plant" | "water" | "craft" | "place" | "wait" | "dig" | "build_block" | "clear" | "pick_up";
-export const ActionKindValues = ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait", "dig", "build_block", "clear", "pick_up"] as const satisfies readonly ActionKind[];
+export type ActionKind = "move_to" | "inspect" | "gather" | "eat" | "drink" | "rest" | "sleep" | "plant" | "water" | "craft" | "place" | "wait" | "dig" | "build_block" | "clear" | "pick_up" | "inscribe" | "play" | "post_letter";
+export const ActionKindValues = ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait", "dig", "build_block", "clear", "pick_up", "inscribe", "play", "post_letter"] as const satisfies readonly ActionKind[];
 
 /**
  * A cell target is a block position (the item's base layer for place and plant; the block
@@ -265,8 +286,8 @@ export const ActionStatusValues = ["requested", "accepted", "running", "complete
 export type ActionPhase = "approach" | "perform" | "finish";
 export const ActionPhaseValues = ["approach", "perform", "finish"] as const satisfies readonly ActionPhase[];
 
-export type ActionReasonCode = "invalid_params" | "unknown_creature" | "unknown_target" | "target_out_of_range" | "precondition_failed" | "not_permitted" | "expired" | "stale_observation" | "busy" | "insufficient_resources" | "inventory_full" | "placement_blocked" | "out_of_bounds" | "path_not_found" | "interrupted" | "superseded" | "cancelled_by_issuer" | "timeout" | "world_paused" | "internal_error" | "not_diggable" | "would_unsupport" | "not_placeable" | "cell_not_empty" | "no_support" | "not_clearable" | "already_cleared" | "not_gatherable" | "depleted" | "not_pickable" | "in_use" | "job_pending" | "not_food" | "not_drink";
-export const ActionReasonCodeValues = ["invalid_params", "unknown_creature", "unknown_target", "target_out_of_range", "precondition_failed", "not_permitted", "expired", "stale_observation", "busy", "insufficient_resources", "inventory_full", "placement_blocked", "out_of_bounds", "path_not_found", "interrupted", "superseded", "cancelled_by_issuer", "timeout", "world_paused", "internal_error", "not_diggable", "would_unsupport", "not_placeable", "cell_not_empty", "no_support", "not_clearable", "already_cleared", "not_gatherable", "depleted", "not_pickable", "in_use", "job_pending", "not_food", "not_drink"] as const satisfies readonly ActionReasonCode[];
+export type ActionReasonCode = "invalid_params" | "unknown_creature" | "unknown_target" | "target_out_of_range" | "precondition_failed" | "not_permitted" | "expired" | "stale_observation" | "busy" | "insufficient_resources" | "inventory_full" | "placement_blocked" | "out_of_bounds" | "path_not_found" | "interrupted" | "superseded" | "cancelled_by_issuer" | "timeout" | "world_paused" | "internal_error" | "not_diggable" | "would_unsupport" | "not_placeable" | "cell_not_empty" | "no_support" | "not_clearable" | "already_cleared" | "not_gatherable" | "depleted" | "not_pickable" | "in_use" | "job_pending" | "not_food" | "not_drink" | "not_a_surface" | "not_an_instrument" | "not_a_letter_box";
+export const ActionReasonCodeValues = ["invalid_params", "unknown_creature", "unknown_target", "target_out_of_range", "precondition_failed", "not_permitted", "expired", "stale_observation", "busy", "insufficient_resources", "inventory_full", "placement_blocked", "out_of_bounds", "path_not_found", "interrupted", "superseded", "cancelled_by_issuer", "timeout", "world_paused", "internal_error", "not_diggable", "would_unsupport", "not_placeable", "cell_not_empty", "no_support", "not_clearable", "already_cleared", "not_gatherable", "depleted", "not_pickable", "in_use", "job_pending", "not_food", "not_drink", "not_a_surface", "not_an_instrument", "not_a_letter_box"] as const satisfies readonly ActionReasonCode[];
 
 // ---- animal.schema.json ----
 
@@ -945,6 +966,8 @@ export interface Entity {
   /** The item spent on placement, used to resolve capabilities independently of appearance. */
   placedItemType?: Slug;
   job?: StationJob;
+  /** What a creature put on this object. Taking the object away loses it. */
+  work?: Work;
   activity?: Activity;
 }
 
@@ -1006,6 +1029,8 @@ export interface Activity {
   startedTick: Tick;
   targetEntityId?: EntityId;
   targetPosition?: Vec3;
+  /** The tune it plays, from its start at startedTick. */
+  tune?: Tune;
 }
 
 // ---- environment-mapping.schema.json ----
@@ -1987,6 +2012,37 @@ export interface LabFailure {
   startTick?: Tick;
 }
 
+// ---- letter.schema.json ----
+
+export type LetterFrom = "creature" | "visitor";
+export const LetterFromValues = ["creature", "visitor"] as const satisfies readonly LetterFrom[];
+
+/** A letter in the letter box. A letter says something; it never commands. */
+export interface Letter {
+  /** Letters count up from 1 in one world. */
+  id: number;
+  from: LetterFrom;
+  creatureId?: EntityId;
+  /** How the visitor signed. */
+  name?: string;
+  words: string;
+  writtenTick: Tick;
+  /** When a creature read a visitor's letter. */
+  readTick?: Tick;
+}
+
+/** What a visitor puts into the letter box. */
+export interface NewLetter {
+  name?: string;
+  words: string;
+}
+
+/** The letters a world still keeps, oldest first. */
+export interface LetterPage {
+  worldId: WorldId;
+  letters: Letter[];
+}
+
 // ---- mind-panel.schema.json ----
 
 /**
@@ -2330,6 +2386,12 @@ export interface ObservedEntity {
   gatherable?: boolean;
   growth?: ObservedGrowth;
   plantCondition?: PlantCondition;
+  /** What can be put on it. */
+  bears?: WorkKind[];
+  /** The title of what is on it, or its first words. */
+  workTitle?: string;
+  /** Only for a letter box: how many letters from visitors wait in it. */
+  unreadLetters?: number;
   animal?: AnimalBody;
 }
 
@@ -2595,6 +2657,12 @@ export interface ThoughtDraft {
   steps: ThoughtStep[];
   /** A change to its project, or empty to leave it as it is. */
   project: ThoughtProject[];
+  /** What the step write, paint or carve is to make, or empty. */
+  work: ThoughtWork[];
+  /** What the step play is to play, or empty. */
+  tune: ThoughtTune[];
+  /** What the step send_letter is to send to the visitors, or null. */
+  letter: string | null;
   /** One thing worth keeping in mind for days, or null. */
   remember: string | null;
   /**
@@ -2610,8 +2678,8 @@ export interface ThoughtDraft {
   guesses: ThoughtGuess[];
 }
 
-export type ThoughtDeed = "go_to" | "explore" | "look_at" | "watch" | "follow" | "eat" | "drink" | "get" | "dig" | "fell" | "build" | "set_down" | "pick_up" | "plant" | "water" | "make" | "try_together" | "rest";
-export const ThoughtDeedValues = ["go_to", "explore", "look_at", "watch", "follow", "eat", "drink", "get", "dig", "fell", "build", "set_down", "pick_up", "plant", "water", "make", "try_together", "rest"] as const satisfies readonly ThoughtDeed[];
+export type ThoughtDeed = "go_to" | "explore" | "look_at" | "watch" | "follow" | "eat" | "drink" | "get" | "dig" | "fell" | "build" | "set_down" | "pick_up" | "plant" | "water" | "make" | "try_together" | "rest" | "write" | "paint" | "carve" | "play" | "send_letter" | "read_letters";
+export const ThoughtDeedValues = ["go_to", "explore", "look_at", "watch", "follow", "eat", "drink", "get", "dig", "fell", "build", "set_down", "pick_up", "plant", "water", "make", "try_together", "rest", "write", "paint", "carve", "play", "send_letter", "read_letters"] as const satisfies readonly ThoughtDeed[];
 
 export interface ThoughtStep {
   do: ThoughtDeed;
@@ -2637,7 +2705,10 @@ export interface ThoughtMilestone {
 export interface ThoughtBlock {
   /** One letter. */
   mark: string;
-  /** The block it stands for, such as block.plank. */
+  /**
+   * The block it stands for, such as block.plank, or a thing to stand there, such as
+   * furniture.door.
+   */
   item: string;
 }
 
@@ -2679,6 +2750,32 @@ export interface ThoughtGuess {
   kind: string | null;
   /** Item names from the facts; empty for food and not_food. */
   items: string[];
+}
+
+/** Something of its own to write, paint or carve. */
+export interface ThoughtWork {
+  /** Its title, or null. */
+  title: string | null;
+  /** What to write on a sign, or null. */
+  words: string | null;
+  /**
+   * What to paint: rows from the top down, all equally long, one letter of the pigments a
+   * cell, a dot for bare. Otherwise empty.
+   */
+  picture: string[];
+  /**
+   * What to carve: layers from the bottom up, each a list of rows from back to front, all
+   * equally large. Otherwise empty.
+   */
+  shape: string[][];
+}
+
+export interface ThoughtTune {
+  title: string | null;
+  /** How many quarter notes a minute, 50 to 200. */
+  beat: number;
+  /** Notes with their length in eighths, such as C4:2 or F#5:1, and -:2 for a rest. */
+  notes: string[];
 }
 
 // ---- vegetation.schema.json ----
@@ -2866,6 +2963,50 @@ export interface SeedLot {
   count: number;
 }
 
+// ---- work.schema.json ----
+
+/** What an object can bear. */
+export type WorkKind = "words" | "picture" | "shape";
+export const WorkKindValues = ["words", "picture", "shape"] as const satisfies readonly WorkKind[];
+
+/**
+ * One pigment a cell, from left to right: k black, w white, s stone grey, n brown, t tan, r
+ * red, o orange, y yellow, g green, d dark green, c light blue, b blue, v violet, p pink. A
+ * dot is left bare.
+ */
+export type PaintRow = string;
+
+/**
+ * What a creature wrote, painted or carved on an object. It holds what the object can bear,
+ * and nothing else.
+ */
+export interface Work {
+  title?: string;
+  words?: string;
+  /** Rows from the top down, all equally long. */
+  picture?: PaintRow[];
+  /**
+   * Layers from the bottom up, each of rows from back to front, all equally large and at most
+   * 16 cells a side.
+   */
+  shape?: PaintRow[][];
+}
+
+/** One note, or a rest when it has no pitch. */
+export interface Note {
+  /** A MIDI key: 60 is middle C. */
+  pitch?: number;
+  /** How long it lasts, in eighths of a beat pair: a quarter note is 2. */
+  eighths: number;
+}
+
+/** A melody of one voice. An eighth lasts eighthMillis. */
+export interface Tune {
+  title?: string;
+  eighthMillis: number;
+  notes: Note[];
+}
+
 // ---- workshop.schema.json ----
 
 /** Static workshop catalog. Each table is keyed by itemType. Empty tables are explicit. */
@@ -2891,6 +3032,8 @@ export interface ItemRule {
   stackLimit?: number;
   slotBonus?: number;
   drinkable?: boolean;
+  /** A creature that carries it can play a tune on it. */
+  instrument?: boolean;
   seedSpecies?: Slug;
   /** Allowed supporting materials for deliberate sowing of this seed. */
   sowingSoils?: BlockMaterialSlug[];
@@ -2939,6 +3082,10 @@ export interface ObjectRule {
   lightRadiusMm?: number;
   transmissionPermille?: number;
   climbable?: boolean;
+  /** What a creature can put on it: words, a picture, a carved shape. */
+  bears?: WorkKind[];
+  /** Letters between creatures and visitors go through it. */
+  letterBox?: boolean;
 }
 
 export type StationJobState = "running" | "ready";
@@ -3003,7 +3150,7 @@ export interface WorldEvent {
  * Typed event body discriminated by type. Adding a variant is a contract change
  * (docs/adr/0002).
  */
-export type WorldEventPayload = WorldStartedEvent | SimulationStateChangedEvent | ActionStatusChangedEvent | EntityCreatedEvent | EntityRemovedEvent | InventoryChangedEvent | StationJobChangedEvent | InspectedEvent | WaterTransferredEvent | ResourceChangedEvent | NeedBandChangedEvent | GrowthStageChangedEvent | EnvironmentSourceChangedEvent | BlocksChangedEvent | SnowCoverChangedEvent | MindPresenceChangedEvent | DozeChangedEvent;
+export type WorldEventPayload = WorldStartedEvent | SimulationStateChangedEvent | ActionStatusChangedEvent | EntityCreatedEvent | EntityRemovedEvent | InventoryChangedEvent | StationJobChangedEvent | InspectedEvent | WaterTransferredEvent | ResourceChangedEvent | NeedBandChangedEvent | GrowthStageChangedEvent | EnvironmentSourceChangedEvent | BlocksChangedEvent | SnowCoverChangedEvent | MindPresenceChangedEvent | DozeChangedEvent | WorkChangedEvent | LetterPostedEvent | LettersReadEvent;
 export const WorldEventPayloadDiscriminator = "type";
 
 export type WorldStartMode = "cold_start" | "restored";
@@ -3067,6 +3214,10 @@ export interface StationJobChangedEvent {
 export interface InspectedEvent {
   type: "inspected";
   entity: ObservedEntity;
+  /** What is written, painted or carved on it. */
+  work?: Work;
+  /** The visitors' letters it took from the box and read, oldest first. */
+  letters?: Letter[];
 }
 
 export type WaterTransferOperation = "draw" | "drink" | "irrigate";
@@ -3119,6 +3270,29 @@ export interface MindPresenceChangedEvent {
   type: "mind_presence_changed";
   creatureId: EntityId;
   presence: MindPresence;
+}
+
+/** A creature wrote, painted or carved on an object. */
+export interface WorkChangedEvent {
+  type: "work_changed";
+  entityId: EntityId;
+  work: Work;
+}
+
+/**
+ * A creature or a visitor put a letter into the letter box. A visitor's letter is an input
+ * of the world, which replay delivers again.
+ */
+export interface LetterPostedEvent {
+  type: "letter_posted";
+  letter: Letter;
+}
+
+/** A creature read visitors' letters at the letter box. */
+export interface LettersReadEvent {
+  type: "letters_read";
+  creatureId: EntityId;
+  letterIds: number[];
 }
 
 /** A body without a mind dozed off, or woke because its mind connected. */

@@ -17,17 +17,19 @@ func (WorkshopRules) SchemaName() string { return "WorkshopRules" }
 // ItemRule: Integer properties of a carried item. Buoyancy is signed permille.
 // A slot bonus applies once per carried type.
 type ItemRule struct {
-	ItemType    Slug   `json:"itemType"`
-	Nutrition   int64  `json:"nutrition"`
-	Fuel        int64  `json:"fuel"`
-	Heat        int64  `json:"heat"`
-	Hardness    int64  `json:"hardness"`
-	Buoyancy    int64  `json:"buoyancy"`
-	Edible      bool   `json:"edible"`
-	StackLimit  *int64 `json:"stackLimit,omitzero"`
-	SlotBonus   *int64 `json:"slotBonus,omitzero"`
-	Drinkable   *bool  `json:"drinkable,omitzero"`
-	SeedSpecies *Slug  `json:"seedSpecies,omitzero"`
+	ItemType   Slug   `json:"itemType"`
+	Nutrition  int64  `json:"nutrition"`
+	Fuel       int64  `json:"fuel"`
+	Heat       int64  `json:"heat"`
+	Hardness   int64  `json:"hardness"`
+	Buoyancy   int64  `json:"buoyancy"`
+	Edible     bool   `json:"edible"`
+	StackLimit *int64 `json:"stackLimit,omitzero"`
+	SlotBonus  *int64 `json:"slotBonus,omitzero"`
+	Drinkable  *bool  `json:"drinkable,omitzero"`
+	// Instrument: A creature that carries it can play a tune on it.
+	Instrument  *bool `json:"instrument,omitzero"`
+	SeedSpecies *Slug `json:"seedSpecies,omitzero"`
 	// SowingSoils: Allowed supporting materials for deliberate sowing of this
 	// seed.
 	SowingSoils []BlockMaterialSlug `json:"sowingSoils,omitzero"`
@@ -103,6 +105,10 @@ type ObjectRule struct {
 	LightRadiusMm        *int64       `json:"lightRadiusMm,omitzero"`
 	TransmissionPermille *int64       `json:"transmissionPermille,omitzero"`
 	Climbable            *bool        `json:"climbable,omitzero"`
+	// Bears: What a creature can put on it: words, a picture, a carved shape.
+	Bears []WorkKind `json:"bears,omitzero"`
+	// LetterBox: Letters between creatures and visitors go through it.
+	LetterBox *bool `json:"letterBox,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.

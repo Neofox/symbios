@@ -91,6 +91,13 @@
         "gatherable": { "type": "boolean", "description": "Whether gather currently applies to this entity." },
         "growth": { "$ref": "#/$defs/ObservedGrowth" },
         "plantCondition": { "$ref": "#/$defs/PlantCondition" },
+        "bears": {
+          "description": "What can be put on it.",
+          "type": "array", "maxItems": 3,
+          "items": { "$ref": "work.schema.json#/$defs/WorkKind" }
+        },
+        "workTitle": { "description": "The title of what is on it, or its first words.", "type": "string", "maxLength": 60 },
+        "unreadLetters": { "description": "Only for a letter box: how many letters from visitors wait in it.", "type": "integer", "minimum": 0, "maximum": 200 },
         "animal": { "$ref": "animal.schema.json#/$defs/AnimalBody" }
       }
     },

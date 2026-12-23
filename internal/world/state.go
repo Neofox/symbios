@@ -26,9 +26,10 @@ type State struct {
 	Rand       *Rand
 
 	resources      []resourceCarry
-	animals        []animalMind   // one per animal, in ID order
-	door           bool           // minds can connect (OpenDoor)
-	minds          []mindLink     // behind a door one per creature, in ID order
+	animals        []animalMind // one per animal, in ID order
+	door           bool         // minds can connect (OpenDoor)
+	minds          []mindLink   // behind a door one per creature, in ID order
+	letters        savedLetters
 	dueJobs        []jobDeadline  // derived from running entity jobs, by due tick then station ID
 	actions        []activeAction // sorted by creature ID, including actors removed before their next tick
 	bundle         *Bundle
@@ -98,6 +99,7 @@ func NewState(bundle *Bundle, initial []contracts.Entity) (*State, error) {
 		bundle:     bundle, volume: bundle.start.Clone(), index: bundle.startIndex, exposure: bundle.startExposure, static: bundle.static,
 		liquids:  newLiquidState(bundle, bundle.liquidStart.clone()),
 		entities: map[contracts.EntityID]*contracts.Entity{},
+		letters:  savedLetters{Next: 1, Letters: []contracts.Letter{}},
 		Commands: NewCommandBook(DefaultCommandRetentionTicks),
 	}
 	s.initWeather()
@@ -404,6 +406,7 @@ type hashDoc struct {
 	Resources  []resourceCarry      `json:"resourceCarries"`
 	Animals    []animalMind         `json:"animals,omitempty"`
 	Minds      *savedMinds          `json:"minds,omitempty"`
+	Letters    *savedLetters        `json:"letters,omitempty"`
 	Actions    []activeAction       `json:"actions,omitempty"`
 	Scenery    []sceneryState       `json:"scenery,omitempty"`
 	WorldID    contracts.WorldID    `json:"worldId"`
@@ -433,6 +436,9 @@ func (s *State) Hash() (string, error) {
 		Weather: s.weather, Fields: s.savedFields(), Plants: s.plants, Liquids: s.savedLiquids(), Inputs: s.liquids.inputs, NextBody: s.liquids.nextBody}
 	if s.door {
 		doc.Minds = &savedMinds{s.door, s.minds}
+	}
+	if s.letters.Next > 1 {
+		doc.Letters = &s.letters
 	}
 	doc.Bundle = s.bundle.ID()
 	doc.Blocks = blockHash{Fingerprint: s.BlocksFingerprint(), Revision: s.BlocksRevision()}

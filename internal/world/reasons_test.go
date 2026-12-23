@@ -53,6 +53,17 @@ func submitScenario(name string, action contracts.ActionParams, setup func(t *te
 	}}
 }
 
+// islandScenario submits a command about a stool that stands beside the
+// creature on the island, with another one in its pack.
+func islandScenario(name string, action func(stool contracts.EntityID) contracts.ActionParams) reasonScenario {
+	return reasonScenario{name, func(t *testing.T) contracts.ActionOutcome {
+		s := islandState(t)
+		stool := placeAtFree(t, s, "cmd_reasonstool", "furniture.stool")
+		giveItem(t, s, pickUpActor, "furniture.stool", 1)
+		return s.SubmitAction(workCommand(s, "cmd_reason001", action(stool.ID)), &StepOutput{})
+	}}
+}
+
 // tasteScenario tries a log to its end.
 func tasteScenario(kind string, action contracts.ActionParams) reasonScenario {
 	return reasonScenario{kind + "/a_log", func(t *testing.T) contracts.ActionOutcome {
@@ -96,7 +107,7 @@ var reasonScenarios = map[contracts.ActionReasonCode]reasonScenario{
 	}),
 	contracts.ActionReasonCodeInsufficientResources: editScenario("build_block", buildRefusals, "missing_item"),
 	contracts.ActionReasonCodeInventoryFull:         editScenario("dig", digRefusals, "inventory_full"),
-	contracts.ActionReasonCodePlacementBlocked:      editScenario("build_block", buildRefusals, "own_body"),
+	contracts.ActionReasonCodePlacementBlocked:      editScenario("build_block", buildRefusals, "own_body_above_feet"),
 	contracts.ActionReasonCodeOutOfBounds:           editScenario("dig", digRefusals, "outside"),
 	// No route reaches the feet cell under the rock.
 	contracts.ActionReasonCodePathNotFound: submitScenario("move_to into the rock", moveAction(12.25, 1.5, 12.25), nil),
@@ -125,7 +136,7 @@ var reasonScenarios = map[contracts.ActionReasonCode]reasonScenario{
 		return s.SubmitActionWhilePaused(workCommand(s, "cmd_reason001", digAction(9, 2, 7)), &StepOutput{})
 	}},
 	contracts.ActionReasonCodeNotDiggable:    editScenario("dig", digRefusals, "air"),
-	contracts.ActionReasonCodeWouldUnsupport: editScenario("dig", digRefusals, "under_creature"),
+	contracts.ActionReasonCodeWouldUnsupport: editScenario("dig", digRefusals, "under_entity"),
 	contracts.ActionReasonCodeNotPlaceable:   editScenario("build_block", buildRefusals, "ore"),
 	contracts.ActionReasonCodeCellNotEmpty:   editScenario("build_block", buildRefusals, "stone"),
 	contracts.ActionReasonCodeNoSupport:      editScenario("build_block", buildRefusals, "floating"),
@@ -137,8 +148,17 @@ var reasonScenarios = map[contracts.ActionReasonCode]reasonScenario{
 		requireOutcome(t, runAction(t, s, workCommand(s, "cmd_reason000", clearAction("scn_000001"))), contracts.ActionStatusCompleted, "")
 		c.ObservedTick, c.ExpiresAtTick = s.Tick, s.Tick+10
 	}),
-	contracts.ActionReasonCodeNotFood:       tasteScenario("eat", eatItem("block.log")),
-	contracts.ActionReasonCodeNotDrink:      tasteScenario("drink", contracts.ActionParams{DrinkParams: &contracts.DrinkParams{ItemType: new(contracts.Slug("block.log"))}}),
+	contracts.ActionReasonCodeNotFood:  tasteScenario("eat", eatItem("block.log")),
+	contracts.ActionReasonCodeNotDrink: tasteScenario("drink", contracts.ActionParams{DrinkParams: &contracts.DrinkParams{ItemType: new(contracts.Slug("block.log"))}}),
+	contracts.ActionReasonCodeNotASurface: islandScenario("inscribe/a stool", func(stool contracts.EntityID) contracts.ActionParams {
+		return inscribe(stool, contracts.Work{Words: new("Hi")})
+	}),
+	contracts.ActionReasonCodeNotAnInstrument: islandScenario("play/a stool", func(contracts.EntityID) contracts.ActionParams {
+		return contracts.ActionParams{PlayParams: &contracts.PlayParams{ItemType: "furniture.stool", Tune: contracts.Tune{EighthMillis: 200, Notes: []contracts.Note{{Pitch: new(int64(60)), Eighths: 2}}}}}
+	}),
+	contracts.ActionReasonCodeNotALetterBox: islandScenario("post_letter/a stool", func(stool contracts.EntityID) contracts.ActionParams {
+		return contracts.ActionParams{PostLetterParams: &contracts.PostLetterParams{TargetEntityID: stool, Words: "Hi"}}
+	}),
 	contracts.ActionReasonCodeNotGatherable: submitScenario("gather/gather_tree", gatherAction("scn_000001"), nil),
 	contracts.ActionReasonCodeDepleted: submitScenario("gather/a third gather of a two-use bush", gatherAction("scn_000002"), func(t *testing.T, s *State, c *contracts.ActionCommand) {
 		for _, id := range []contracts.CommandID{"cmd_reason00a", "cmd_reason00b"} {

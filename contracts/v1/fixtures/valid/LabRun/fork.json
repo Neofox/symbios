@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "9.6.0",
+  "protocolVersion": "9.7.0",
   "checkpointVersion": 21,
   "key": {
     "family": "hydrology",

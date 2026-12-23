@@ -33,6 +33,13 @@ func islandPrices() []c.Recipe {
 	planks, twigs, cobble := stack("block.plank", 4), stack("material.twig", 2), stack("block.cobble", 2)
 
 	add("knife", "", one("tool.knife"), stone, one("material.twig"))
+	// What takes words, a picture, a shape, a letter or a breath is made by hand.
+	add("sign", "", one("furniture.sign"), plank, twigs)
+	add("easel", "", one("furniture.easel"), plank, twigs, dye).DurationMillis = 3000
+	add("carving", "", one("furniture.carving"), stack("block.stone", 2)).DurationMillis = 3000
+	add("clay_carving", "", one("furniture.carving"), stack("block.clay", 2)).DurationMillis = 3000
+	add("letter_box", "", one("furniture.letter_box"), stack("block.plank", 2), one("material.twig")).DurationMillis = 3000
+	add("flute", "", one("tool.flute"), stack("material.reed", 2), one("material.resin")).DurationMillis = 3000
 	workbench := add("workbench", "", one(bench), planks)
 	workbench.ToolItemType, workbench.DurationMillis = ptr(c.Slug("tool.knife")), 5000
 	add("kiln", bench, one(kiln), stack("block.stone", 2), stack("block.clay", 2)).DurationMillis = 5000
@@ -318,7 +325,7 @@ func auditIslandUses(t *testing.T, m c.WorldManifest, opening c.BlockWorld) {
 		useful[obj.ItemType] = true
 	}
 	for _, item := range m.Workshop.Items {
-		if item.Edible || item.Drinkable != nil && *item.Drinkable || item.SlotBonus != nil {
+		if item.Edible || item.Drinkable != nil && *item.Drinkable || item.SlotBonus != nil || item.Instrument != nil && *item.Instrument {
 			useful[item.ItemType] = true
 		}
 	}
@@ -383,7 +390,8 @@ func auditIslandUses(t *testing.T, m c.WorldManifest, opening c.BlockWorld) {
 	}
 	// These endpoints serve visual expression: jewel and mosaic inlays,
 	// coloured roof tiles and planks, a textile hanging and a paper print.
-	for _, id := range []c.Slug{"block.gemstone", "block.iron_mosaic", "block.yellow_tile", "block.dyed_plank", "block.dyed_felt", "material.dyed_cloth", "furniture.print"} {
+	for _, id := range []c.Slug{"block.gemstone", "block.iron_mosaic", "block.yellow_tile", "block.dyed_plank", "block.dyed_felt", "material.dyed_cloth", "furniture.print",
+		"furniture.sign", "furniture.easel", "furniture.carving", "furniture.letter_box", "tool.flute"} {
 		if !have[id] || !useful[id] {
 			t.Errorf("cannot display %s", id)
 		}

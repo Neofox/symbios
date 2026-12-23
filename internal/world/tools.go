@@ -23,6 +23,27 @@ func selectedTool(p c.ActionParams) *c.Slug {
 	return nil
 }
 
+// inHand is what the creature holds while it acts: its tool or instrument.
+func inHand(p c.ActionParams) *c.Slug {
+	if p.PlayParams != nil {
+		return &p.PlayParams.ItemType
+	}
+	return selectedTool(p)
+}
+
+// objectTarget is the placed object that an action names.
+func objectTarget(p c.ActionParams) *c.EntityID {
+	switch {
+	case p.PickUpParams != nil:
+		return &p.PickUpParams.TargetEntityID
+	case p.InscribeParams != nil:
+		return &p.InscribeParams.TargetEntityID
+	case p.PostLetterParams != nil:
+		return &p.PostLetterParams.TargetEntityID
+	}
+	return nil
+}
+
 func (s *State) toolDuration(actor *c.Entity, kind c.ActionKind, target c.Slug, tool *c.Slug, baseMS int64) (int64, c.ActionReasonCode) {
 	ms := s.bundle.toolMillis(kind, target, tool, baseMS)
 	if ms == 0 || tool != nil && itemCount(actor.Inventory, *tool) == 0 {
@@ -118,6 +139,14 @@ func (s *State) validateTiming(a activeAction, cmd c.ActionCommand) error {
 		}
 	case c.ActionKindPickUp:
 		base = pickUpMillis
+	case c.ActionKindInscribe:
+		base = workMillis(p.InscribeParams.Work)
+	case c.ActionKindPlay:
+		if b.instrument(p.PlayParams.ItemType) {
+			base = tuneMillis(p.PlayParams.Tune)
+		}
+	case c.ActionKindPostLetter:
+		base = letterPostMillis(p.PostLetterParams.Words)
 	case c.ActionKindGather, c.ActionKindClear:
 		if p.GatherParams != nil && b.drawParams(p.GatherParams) {
 			base = drawMillis

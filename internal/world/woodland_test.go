@@ -33,7 +33,7 @@ func TestW4WoodlandIndex(t *testing.T) {
 				}
 				want.max.Y++
 				want.each(func(at Cell) {
-					if !s.placementBlocked(blockPos(int64(at.X), int64(at.Y), int64(at.Z))) || at.Y == want.min.Y && !nav.Standable(at) {
+					if !s.placementBlocked(blockPos(int64(at.X), int64(at.Y), int64(at.Z)), "") || at.Y == want.min.Y && !nav.Standable(at) {
 						t.Errorf("%s: wrong crop occupancy at %v", p.ID, at)
 					}
 				})
@@ -47,7 +47,7 @@ func TestW4WoodlandIndex(t *testing.T) {
 		base.Y++
 		eye := blockCentreOf(s.volume.Spec(), base)
 		eye.Y += s.volume.Spec().BlockMeters
-		if !s.placementBlocked(base) || !s.visiblePivot(eye, s.plantPivot(p.ID, p.Support)) {
+		if !s.placementBlocked(base, "") || !s.visiblePivot(eye, s.plantPivot(p.ID, p.Support)) {
 			t.Error("placement or sight", p.ID)
 		}
 	}

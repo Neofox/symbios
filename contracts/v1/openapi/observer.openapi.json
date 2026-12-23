@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Symbios runtime observer API",
-    "version": "9.6.0",
+    "version": "9.7.0",
     "description": "HTTP surface of the Go runtime. Bodies are the canonical JSON Schemas in contracts/v1 (validated before sending). Every non-2xx JSON body is an ApiError. Loopback by default; non-loopback binds require SYMBIOS_ADMIN_TOKEN."
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
@@ -386,6 +386,130 @@
           },
           "404": {
             "description": "Unknown world",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/worlds/{worldId}/letters": {
+      "get": {
+        "operationId": "listLetters",
+        "summary": "The letters between the creatures and the visitors that the world still keeps.",
+        "parameters": [
+          {
+            "name": "worldId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../common.schema.json#/$defs/WorldId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../letter.schema.json#/$defs/LetterPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown world",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postLetter",
+        "summary": "Put a visitor's letter into the letter box. It commands nothing: a creature may read it, and do as it likes. Refused from other origins, and without the admin token when one is set.",
+        "parameters": [
+          {
+            "name": "worldId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../common.schema.json#/$defs/WorldId"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../letter.schema.json#/$defs/NewLetter"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The letter lies in the box",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../letter.schema.json#/$defs/Letter"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a letter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "From another origin, or without the admin token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown world, or a world without a letter box",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The letter box is full",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The simulation is not running",
             "content": {
               "application/json": {
                 "schema": {

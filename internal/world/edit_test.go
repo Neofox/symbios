@@ -354,7 +354,7 @@ var digRefusals = []editRefusal{
 		clearCell(t, s, Cell{8, 2, 9})
 		clearCell(t, s, Cell{8, 1, 9})
 	}, digAction(8, 0, 9), contracts.ActionReasonCodeNotDiggable},
-	{"under_creature", nil, digAction(8, 2, 8), contracts.ActionReasonCodeWouldUnsupport},
+	{"under_creature_over_a_hollow", func(t testing.TB, s *State) { clearCell(t, s, Cell{8, 1, 8}) }, digAction(8, 2, 8), contracts.ActionReasonCodeWouldUnsupport},
 	{"under_entity", nil, digAction(6, 2, 5), contracts.ActionReasonCodeWouldUnsupport},
 	{"under_scenery", nil, digAction(10, 2, 8), contracts.ActionReasonCodeWouldUnsupport},
 	{"inventory_full", carrying(fullStacks(16)...), digAction(9, 2, 7), contracts.ActionReasonCodeInventoryFull},
@@ -373,7 +373,12 @@ var buildRefusals = []editRefusal{
 	// The one-cell pool's last cell (W12).
 	{"last_cell", carrying(stack("block.stone", 1)), buildAction("block.stone", 8, 2, 10), contracts.ActionReasonCodeCellNotEmpty},
 	{"floating", carrying(stack("block.stone", 1)), buildAction("block.stone", 9, 5, 7), contracts.ActionReasonCodeNoSupport},
-	{"own_body", carrying(stack("block.stone", 1)), buildAction("block.stone", 8, 3, 8), contracts.ActionReasonCodePlacementBlocked},
+	// Its own feet cell it may fill, and is lifted (TestABlockUnderItsFeetLiftsIt),
+	// but not against a ceiling.
+	{"own_feet_under_a_ceiling", func(t testing.TB, s *State) {
+		setItems(t, s, "ent_000001", stack("block.stone", 1))
+		writeCell(s, Cell{8, 7, 8}, bt.Stone)
+	}, buildAction("block.stone", 8, 3, 8), contracts.ActionReasonCodePlacementBlocked},
 	// A body is the feet cell and the three above: (8, 4, 8), held by a
 	// stone set at (9, 4, 8), is ent_000001's second layer.
 	{"own_body_above_feet", func(t testing.TB, s *State) {
