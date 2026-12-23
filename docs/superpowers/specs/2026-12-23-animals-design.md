@@ -3,7 +3,7 @@
 **Date:** 23 December 2026 · **Status:** built ([ADR 0027](../../adr/0027-animals.md),
 [record](../evidence/2026-12-23-animals/record.md)), written and built in one night at
 Jérôme's word ("bunnies? Sheep? Idk ... I want the world to be READY for the
-creature"). Every decision below is open to his veto.
+creature"). He approved them the next morning.
 
 ## Goal
 

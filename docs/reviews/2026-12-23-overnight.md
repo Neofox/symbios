@@ -3,7 +3,8 @@
 Jérôme went to sleep with "feel free to continue and execute plan 7 and/or 8 by
 yourself", and then: "I want the world to be READY for the creature so go ham.
 Merge and push everything in main as you are doing them". This page lists what
-landed on `main`, what still waits for him, and what he can turn back.
+landed on `main`, what he has approved, what still waits for him, and what he
+can turn back.
 
 ## What landed
 
@@ -32,11 +33,11 @@ It was not repeated on the recipes, animals and felt.
 
 ## What waits for Jérôme
 
-1. **His look at light and sky**, merged before he judged it live. Best at dusk
-   by the cottage: `?stream=day&view=cottage&seek=340`.
-2. **His look at the animals**: the live island, `?view=meadow`.
-3. **Plan 6's rulings 1, 3 and 7** and its gates, in the
-   [review record](2026-12-21-buildings.md).
+**Plan 6's rulings 1, 3 and 7** and its gates, in the
+[review record](2026-12-21-buildings.md).
+
+He approved the light and the animals as they look on the morning of
+23 December ("Approve both").
 
 ## What he can turn back
 

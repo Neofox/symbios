@@ -1,7 +1,7 @@
 # Plan 7 look: light and sky
 
-**Date:** 23 December 2026 · **Status:** merged at Jérôme's word ("Merge and
-push everything in main as you are doing them"); his look at it is still to come
+**Date:** 23 December 2026 · **Status:** approved by Jérôme on 23
+December, in the morning after it was merged
 
 All pictures were taken in the Ardia browser from the `day` replay, held
 nearly still. Each sheet shows five places (island, home, cottage, door,

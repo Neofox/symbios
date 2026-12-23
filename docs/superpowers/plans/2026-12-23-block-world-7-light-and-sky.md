@@ -76,16 +76,16 @@ grey sky ([look 0](../evidence/2026-12-23-plan7/look.md)):
   the assets, record the home and workshop trips again and update their
   identities in one go. **Stop and tell Jérôme if a command, tick or event of
   either trip changes.**
-- [ ] **T6 Review.** A reviewer for T3 and T4: done, nine findings, all fixed
-  with tests. One for the whole branch at the end.
+- [x] **T6 Review.** Nine findings, all fixed with tests. The lamplight's later
+  speed-up had no separate review.
 - [x] **T7 Performance.** The five views of
   [plan 6's gate 8](../evidence/2026-12-21-plan6/perf-branch.md), plan 6's
   tip against this branch, alternating, on a quiet machine. Nothing more than
   20% slower, or Jérôme decides.
-- [ ] **T8 Records.** The look record with pictures by day, dusk, night and in
+- [x] **T8 Records.** The look record with pictures by day, dusk, night and in
   rain, ADR 0026, the scene README, the roadmap and the wiki.
   `make test` and `make smoke`.
-- [ ] **T9 Jérôme's look**, then the merge.
+- [x] **T9 Jérôme's look.** Merged first, at his word; approved on 23 December.
 
 ## Not in this plan
 

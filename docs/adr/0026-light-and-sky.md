@@ -1,7 +1,7 @@
 # ADR 0026 — Clouds from the world's weather, and real lamplight
 
-Merged on 23 December 2026 at Jérôme's word. It becomes accepted when he has
-seen the look and approved it. It changes the viewer and two models. The
+Accepted on 23 December 2026. Jérôme had it merged overnight and approved the
+look in the morning. It changes the viewer and two models. The
 kernel, the contracts and the island's blocks stay as they are.
 
 [Design](../superpowers/specs/2026-12-22-block-world-7-light-and-sky-design.md) ·

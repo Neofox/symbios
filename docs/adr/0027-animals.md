@@ -1,9 +1,9 @@
 # ADR 0027 — Sheep and rabbits
 
-Merged on 23 December 2026 at Jérôme's word ("bunnies? Sheep? ... I want the
-world to be READY for the creature so go ham. Merge and push everything in main
-as you are doing them"). It becomes accepted when he has seen the animals and
-approved them.
+Accepted on 23 December 2026. Jérôme asked for it overnight ("bunnies? Sheep?
+... I want the world to be READY for the creature so go ham. Merge and push
+everything in main as you are doing them") and approved the animals in the
+morning.
 
 [Design](../superpowers/specs/2026-12-23-animals-design.md)
 
