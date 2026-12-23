@@ -280,6 +280,9 @@ func (m *Mind) occasion(o contracts.Observation) *pending {
 		}
 		return nil
 	}
+	if m.quiet() {
+		return nil // nor does it wonder about anything
+	}
 	if m.may(Judgement) {
 		if p := m.strange(o); p != nil {
 			return p

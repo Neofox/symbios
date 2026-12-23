@@ -33,6 +33,12 @@ func (m *Mind) Panel() contracts.MindPanel {
 		p.Doing = &contracts.PanelDeed{Tick: d.Command.ObservedTick, What: text(d.Idea.now()), Why: text(d.Idea.Why), Layer: d.Idea.Layer.word()}
 		p.Asleep = d.Idea.Verb == Sleep
 	}
+	if m.quiet() {
+		p.Quiet = new(true)
+	}
+	if f := m.Inner.Feels; f != "" {
+		p.Feels = &f
+	}
 	for _, d := range slices.Backward(m.Lately) {
 		p.Lately = append(p.Lately, contracts.PanelDeed{Tick: m.yonder(d.Tick), What: text(d.Idea.now()), Why: text(d.Idea.Why), Layer: d.Idea.Layer.word(), Came: new(text(d.Came.words()))})
 	}
@@ -229,6 +235,8 @@ func (i Idea) now() string {
 		return "writes on " + what
 	case Play:
 		return "plays the flute"
+	case Fish:
+		return "fishes in " + what
 	case Post:
 		return "puts a letter into " + what
 	case Sink:
@@ -290,6 +298,8 @@ func (e Moment) words() string {
 		}
 	case Play:
 		did = "It played the flute"
+	case Fish:
+		did = "It caught " + plain(e.Kind) + " on its line"
 	case Post:
 		did = "It sent a letter to the visitors"
 	case "letter":
@@ -347,9 +357,32 @@ func (r Result) words() string {
 	if item, ok := strings.CutPrefix(string(r), "needs:"); ok {
 		return "it has no " + plain(item) + ", and does not know yet how to make one"
 	}
+	if n, ok := strings.CutPrefix(string(r), "caught:"); ok {
+		switch n {
+		case "0":
+			return "nothing bit"
+		case "1":
+			return "one thing hung on its line"
+		}
+		return n + " things hung on its line"
+	}
 	switch r {
 	case Good:
 		return "went well"
+	case "slept_a_little":
+		return "it slept a little, and feels rested"
+	case "it_burns":
+		return "the fire burns"
+	case "no_firewood":
+		return "it has nothing to burn, and it takes three logs, six planks or eight twigs"
+	case "no_campfire":
+		return "it has no place for a fire, and does not know yet how to make one"
+	case "no_rod":
+		return "it has nothing to fish with, and does not know yet how to make it"
+	case "no_water_to_fish":
+		return "it knows no water near by to fish in"
+	case Result(contracts.ActionReasonCodeNotARod):
+		return "one cannot fish with that"
 	case "no_picture":
 		return "it could not think of what it should look like"
 	case "no_letters":

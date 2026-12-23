@@ -526,7 +526,11 @@ func itsThoughtsLead(t *testing.T, seed uint64) {
 	w := &wise{off: map[mind.Layer]string{}, keeps: true}
 	l := newLife(t, mind.Birth{Seed: seed}, false, w.think)
 	title, asked, half := "", 0, 0
+	calm := map[int]bool{} // what it did in its quiet time, when no thought is to lead it
 	l.over = func() bool {
+		if s := l.mind.Inner.Steps; len(s) > 0 && (s[0].Do == mind.DoRest && s[0].Count > 1 || s[0].Do == mind.DoNap || s[0].Do == mind.DoFish) {
+			calm[len(l.ideas)-1] = true
+		}
 		switch now := l.mind.Tick; {
 		case now >= part && half == 0:
 			half = 1
@@ -560,6 +564,9 @@ func itsThoughtsLead(t *testing.T, seed uint64) {
 	}
 	deeds, alone, later := 0, map[mind.Verb]contracts.Tick{}, 0
 	for i, idea := range l.ideas[:len(l.ideas)-1] {
+		if calm[i] {
+			continue
+		}
 		at, whose := l.since[i], own
 		if idea.Verb == mind.Think || idea.Layer >= mind.Experience {
 			whose = thought

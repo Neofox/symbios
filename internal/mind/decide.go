@@ -172,7 +172,10 @@ func (m *Mind) decide(o contracts.Observation) {
 		return
 	}
 	if m.Inner.Slept {
-		m.Inner.Slept = false
+		m.Inner.Slept, m.Inner.Break = false, 0
+		if m.quiet() {
+			m.Inner.Steps = m.Inner.Steps[1:] // it has rested all night
+		}
 		if len(m.Inner.Steps) > 0 && m.Inner.Steps[0].Began > 0 {
 			m.Inner.Steps[0].Began = m.Tick // the night does not count
 		}
@@ -181,6 +184,7 @@ func (m *Mind) decide(o contracts.Observation) {
 	// What its thoughts want goes first. The rules below are for when it wants
 	// nothing, or when no thought comes.
 	m.answersBell(o)
+	m.takesABreak(o, seen)
 	if m.wayOut(o) || m.carry(o, seen) {
 		return
 	}
@@ -401,6 +405,14 @@ func (m *Mind) about(t thing, add adder) {
 			add(c.Curious*3/4-c.Careful/5+100, Idea{Verb: Drink, Thing: t.id, Kind: t.kind, Why: "It wonders whether this water is good to drink."},
 				contracts.ActionParams{DrinkParams: &contracts.DrinkParams{Source: &contracts.WaterSource{BodyID: t.water.BodyID, Cell: t.water.Nearest}}})
 		}
+		if p := m.Known.Places[t.id]; t.water.Cast != nil && (p == nil || p.Casts < barrenAfter || p.Bites > 0) {
+			// The patient sit longer with a line in the water.
+			score, why := 150+c.Patient/3-10*kind.Times[Fish]%200, "It fishes for a while."
+			if untried(Fish) {
+				score, why = c.Curious+200, "It wonders what comes of throwing the line into the water."
+			}
+			add(score, Idea{Verb: Fish, Thing: t.id, Kind: t.kind, Why: why}, contracts.ActionParams{FishParams: &contracts.FishParams{ItemType: rod, Source: contracts.WaterSource{BodyID: t.water.BodyID, Cell: *t.water.Cast}}})
+		}
 		return
 	}
 	// It tastes all kinds of things, but it does not bite what lives.
@@ -510,12 +522,13 @@ func (t thing) tool(o contracts.Observation) *contracts.Slug {
 	if !t.alive() || o.Self.Inventory == nil {
 		return nil
 	}
+	var best *contracts.Slug
 	for _, s := range o.Self.Inventory.Items {
-		if strings.HasPrefix(string(s.ItemType), "tool.") {
-			return &s.ItemType
+		if name := string(s.ItemType); strings.HasPrefix(name, "tool.") && name != flute && name != rod && (best == nil || name == "tool.knife") {
+			best = &s.ItemType
 		}
 	}
-	return nil
+	return best
 }
 
 func (t thing) alive() bool { return t.entity != nil && t.entity.Animal != nil }

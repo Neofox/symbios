@@ -60,6 +60,7 @@ type Step struct {
 	Came  Result         `json:"came,omitzero"`
 	Spot  string         `json:"spot,omitzero"`
 	Again int            `json:"again,omitzero"` // how often in a row it set out for the same place
+	Since contracts.Tick `json:"since,omitzero"` // when it settled down, for a time of rest (leisure.go)
 
 	// What it has to say with it.
 	Work  *contracts.Work `json:"work,omitzero"`
@@ -136,6 +137,9 @@ func (m *Mind) carry(o contracts.Observation, seen []thing) bool {
 		}
 		if in.Project != nil {
 			in.Project.Touched = m.Tick
+		}
+		if s.leisure() {
+			m.rested(*s)
 		}
 		if how == done {
 			came := "done"
@@ -230,6 +234,12 @@ func (s Step) words() string {
 		return "try " + and(s.Items) + " together"
 	case DoRest:
 		return "rest"
+	case DoNap:
+		return "take a nap"
+	case DoFish:
+		return "go fishing"
+	case DoFire:
+		return "light a fire"
 	case DoWrite:
 		return "write" + s.subject() + " on a sign"
 	case DoPaint:
@@ -386,20 +396,13 @@ func (m *Mind) perform(o contracts.Observation, seen []thing, s *Step) (outcome,
 	case DoSend, DoRead:
 		return m.mail(o, seen, s, last, came)
 	case DoRest:
-		if did(Rest) {
-			return done, ""
-		}
-		p := &contracts.RestParams{DurationMillis: 60_000 * min(10, max(1, s.Count))}
-		if s.Thing != "" {
-			t, how, why := m.reach(o, seen, s, last, came)
-			if t == nil {
-				return how, why
-			}
-			if t.entity != nil && slices.Contains(t.entity.Affordances, contracts.ActionKindRest) {
-				p.TargetEntityID = &t.entity.EntityID
-			}
-		}
-		return m.act(s, Idea{Verb: Rest, Thing: s.Thing, Kind: s.Kind}, contracts.ActionParams{RestParams: p}, o), ""
+		return m.rests(o, seen, s, last, came)
+	case DoNap:
+		return m.naps(o, seen, s, last, came)
+	case DoFish:
+		return m.fishes(o, seen, s, last, came)
+	case DoFire:
+		return m.lights(o, seen, s, last, came)
 	}
 	return stuck, "cannot"
 }
@@ -614,6 +617,11 @@ func (m *Mind) obtain(o contracts.Observation, seen []thing, s *Step, item strin
 			return how, why
 		}
 	}
+	if m.Known.Caught[item] > 0 && held(o, rod) > 0 {
+		if how, why := m.cast(o, seen, s); how == acting {
+			return how, why
+		}
+	}
 	if s.Walks < stepWalks && m.revisit(o, seen, s, item) {
 		s.Walks++
 		return acting, ""
@@ -789,12 +797,22 @@ func cellName(b contracts.BlockPos) string { return fmt.Sprintf("cell %d,%d,%d",
 // the block it stands on, digs no deep holes, and spares what it built.
 func (m *Mind) dig(o contracts.Observation, s *Step, kind string) (outcome, Result) {
 	ground := strings.TrimPrefix(kind, groundGroup)
+	if pack := o.Self.Inventory; pack != nil && int64(len(pack.Items)) >= pack.Capacity && held(o, "block."+ground) == 0 {
+		return stuck, Result(contracts.ActionReasonCodeInventoryFull)
+	}
 	from, here := o.Self.Transform.Position, o.Blocks.Cell
 	var best *contracts.ObservedBlock
+	// What something stands on it leaves alone.
+	seen := things(o)
+	under := func(at contracts.Vec3) bool {
+		return slices.ContainsFunc(seen, func(t thing) bool {
+			return t.water == nil && !t.alive() && t.at.Y >= at.Y && t.at.Y < at.Y+1 && math.Hypot(t.at.X-at.X, t.at.Z-at.Z) < 1
+		})
+	}
 	rank := func(b *contracts.ObservedBlock) int { return distance(from, middle(o, b.B)) - 100*int(b.B.Y-here.Y) }
 	for i := range o.Blocks.Nearby {
 		b := &o.Blocks.Nearby[i]
-		if string(b.Material) != ground || b.B.X == here.X && b.B.Z == here.Z || b.B.Y < here.Y-2 || distance(from, middle(o, b.B)) > digReach || m.Known.Avoid[cellName(b.B)] > m.Tick {
+		if string(b.Material) != ground || b.B.X == here.X && b.B.Z == here.Z || b.B.Y < here.Y-2 || distance(from, middle(o, b.B)) > digReach || m.Known.Avoid[cellName(b.B)] > m.Tick || under(middle(o, b.B)) {
 			continue
 		}
 		// Its own walls are no quarry, even if they are of sand. What it built of
@@ -1073,7 +1091,7 @@ func (m *Mind) toStation(o contracts.Observation, seen []thing, s *Step, kind st
 // high. It feels that when it carries one. What is not here covers one.
 var sizes = map[string][3]int64{"furniture.bed": {2, 3, 2}, "furniture.table": {3, 3, 2}, "furniture.door": {2, 1, 6}, "furniture.window": {2, 1, 3}, "furniture.print": {2, 1, 3}, "material.dyed_cloth": {2, 1, 3},
 	"furniture.sign": {2, 1, 3}, "furniture.easel": {2, 1, 3}, "furniture.carving": {2, 2, 2}, "furniture.letter_box": {1, 1, 3}, "material.torch": {1, 1, 3},
-	"station.workbench": {3, 2, 3}, "station.loom": {3, 1, 3}, "station.kiln": {2, 2, 3}, "station.mill": {2, 2, 3}, "station.still": {2, 2, 3}}
+	"station.workbench": {3, 2, 3}, "station.loom": {3, 1, 3}, "station.kiln": {2, 2, 3}, "station.mill": {2, 2, 3}, "station.still": {2, 2, 3}, campfire: {2, 2, 2}}
 
 // spots are the places on the ground round it where something of that size could
 // stand, the ones with a gap to walk through first.

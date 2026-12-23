@@ -251,7 +251,11 @@ func itsHandsCanDoIt(t *testing.T, seed uint64) {
 	}
 	l := newLife(t, mind.Birth{Seed: seed}, true, w.think)
 	w.l = l
-	l.over = func() bool { return w.at == len(w.goals) || os.Getenv("MIND_LOG") != "" && len(w.fails) > 2 }
+	// This is a test of its hands. It takes no breaks.
+	l.over = func() bool {
+		l.mind.Inner.Break = 1 << 40
+		return w.at == len(w.goals) || os.Getenv("MIND_LOG") != "" && len(w.fails) > 2
+	}
 	l.run(t, 11*36000)
 	if os.Getenv("MIND_LOG") == "2" {
 		n := 0
