@@ -1,8 +1,8 @@
 # Creature foundations — a world with hooks, and minds outside it
 
-**Date:** 23 December 2026 · **Status:** draft, being settled with Jérôme one
-question at a time. Nothing here is built, and nothing is built before he
-approves the whole.
+**Date:** 23 December 2026 · **Status:** every question is
+settled with Jérôme; the whole waits for his approval. Nothing here is built, and
+nothing is built before he approves it.
 
 ## Goal
 
@@ -28,6 +28,7 @@ the creature then does with its days comes next.
 | C8 | It forgets like a person. What mattered stays, ordinary days fade into what they taught it, and what it has not seen for a while grows uncertain. | "Forget like a person" |
 | C9 | Small thoughts run on GPT-6.1 Terra. Deep ones stay on GPT-6.2 Sol, as chosen before. | "Terra 6.1" |
 | C10 | Jérôme can see everything in its mind but its character, which he learns by watching. | "All but its character" |
+| C11 | The phase ends with one island day on the real models, spending at most $3. | "Yes, one day" |
 
 Earlier decisions still hold: creating comes before surviving, no permanent
 death, a language model is a tool and not the creature, visitors never command
@@ -269,9 +270,15 @@ part.
 
 No test and no CI run calls a real model.
 
-## Open
+### The trial
 
-Whether the phase ends with a trial on the real models, and with how much money.
+When the ten checks pass, the creature lives one island day, 12 hours of ours, on
+the real models. The limit is $3, enforced by the ledger like any other limit.
+Jérôme puts his key in the settings himself and confirms the prices, as the
+project requires of a person. The trial answers three questions: what a small and
+a deep thought really cost, how often it asked and why, and whether its ideas
+made sense. The numbers go back into the table above, and he sees them before
+the next phase is designed.
 
 ## Not in this phase
 
