@@ -63,6 +63,33 @@ describe("ObserverClient", () => {
     });
   });
 
+  it("reads the letters of its world, and checks them", async () => {
+    const letter = { id: 1, from: "visitor", words: "Hello", writtenTick: 3 };
+    const page = (worldId: string, letters: unknown[]) => new ObserverClient("http://rt", async () => json(200, { worldId, letters }));
+    expect(await page("wld_island", [letter]).letters("wld_island")).toEqual([letter]);
+    await expect(page("wld_other", [letter]).letters("wld_island")).rejects.toThrow(/world/);
+    await expect(page("wld_island", [{ ...letter, words: "" }]).letters("wld_island")).rejects.toBeInstanceOf(ContractValidationError);
+  });
+
+  it("posts a letter as JSON, and nothing that is no letter", async () => {
+    const sent: [string, RequestInit | undefined][] = [];
+    const client = new ObserverClient("http://rt/", async (url, init) => {
+      sent.push([String(url), init]);
+      return json(201, { id: 4, from: "visitor", words: "Hello", writtenTick: 3 });
+    });
+    expect((await client.postLetter("wld_island", { words: "Hello" })).id).toBe(4);
+    const [url, init] = sent[0]!;
+    expect(url).toBe("http://rt/v1/worlds/wld_island/letters");
+    expect([init!.method, new Headers(init!.headers).get("content-type"), init!.body]).toEqual(["POST", "application/json", '{"words":"Hello"}']);
+    for (const words of ["", "a".repeat(601)]) await expect(client.postLetter("wld_island", { words })).rejects.toBeInstanceOf(ContractValidationError);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("says that the letter box is full", async () => {
+    const client = new ObserverClient("http://rt", async () => json(409, { code: "conflict", message: "the letter box is full" }));
+    await expect(client.postLetter("wld_island", { words: "Hello" })).rejects.toMatchObject({ status: 409, error: { code: "conflict" } });
+  });
+
   it("rejects an otherwise valid snapshot of a different world", async () => {
     const snap = Object.values(WorldSnapshotFixtures)[0]!;
     const client = new ObserverClient("http://rt", async () => json(200, snap));

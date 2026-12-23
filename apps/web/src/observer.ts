@@ -6,6 +6,8 @@ import {
   CURRENT_PROTOCOL_VERSION,
   type Epoch,
   type EventPage,
+  type Letter,
+  type NewLetter,
   parse,
   type WorldEvent,
   type WorldId,
@@ -53,7 +55,7 @@ export class ObserverBlocksError extends Error {
 export type BlocksExpectation = { readonly epoch: Epoch } | { readonly recording: true };
 
 /**
- * Read-only observer client for the runtime's HTTP surface. Every response is
+ * Observer client for the runtime's HTTP surface. It reads, and posts nothing but a visitor's letters. Every response is
  * validated against its contract; the observer never trusts shape by type
  * assertion. The WebSocket stream (Wave 1D) feeds StreamTracker; this client
  * covers the snapshot and backfill paths StreamTracker asks for.
@@ -88,8 +90,13 @@ export class ObserverClient {
     this.#readTimeoutMillis = options.readTimeoutMillis ?? DEFAULT_READ_TIMEOUT_MILLIS;
   }
 
-  async #get(path: string, signal = AbortSignal.timeout(this.#readTimeoutMillis)): Promise<unknown> {
-    const res = await this.#fetch(`${this.#base}${path}`, { headers: { accept: "application/json" }, signal });
+  #get(path: string, signal = AbortSignal.timeout(this.#readTimeoutMillis)): Promise<unknown> {
+    return this.#ask(path, { headers: { accept: "application/json" }, signal });
+  }
+
+  async #ask(path: string, init: RequestInit & { signal: AbortSignal }): Promise<unknown> {
+    const { signal } = init;
+    const res = await this.#fetch(`${this.#base}${path}`, init);
     // A body that is not JSON reads as undefined; an aborted body read is the abort, not that.
     const body: unknown = await res.json().catch(() => {
       signal.throwIfAborted();
@@ -134,6 +141,26 @@ export class ObserverClient {
       if (e instanceof ObserverHttpError && e.status === 404) return undefined;
       throw e;
     }
+  }
+
+  /** The letters that the world still keeps, oldest first. */
+  async letters(worldId: string): Promise<Letter[]> {
+    const page = parse("LetterPage", await this.#get(`/v1/worlds/${encodeURIComponent(worldId)}/letters`));
+    if (page.worldId !== worldId) throw new Error(`letters of another world: expected ${worldId}, got ${page.worldId}`);
+    return page.letters;
+  }
+
+  /**
+   * Puts a visitor's letter into the letter box and returns it as the world keeps it. The world refuses
+   * it with a status of 409 while too many wait to be read. Without an answer it may have arrived.
+   */
+  async postLetter(worldId: string, letter: NewLetter): Promise<Letter> {
+    return parse("Letter", await this.#ask(`/v1/worlds/${encodeURIComponent(worldId)}/letters`, {
+      method: "POST",
+      headers: { accept: "application/json", "content-type": "application/json" },
+      body: JSON.stringify(parse("NewLetter", letter)),
+      signal: AbortSignal.timeout(this.#readTimeoutMillis),
+    }));
   }
 
   async eventPage(worldId: string, after: number, limit = EVENT_PAGE_SIZE, signal?: AbortSignal): Promise<EventPage> {
