@@ -363,6 +363,11 @@ func (m *Mind) desk() *contracts.PanelDesk {
 		}
 		return short(ends(strings.Join(lines, "\n"), most-8), most)
 	}
+	for i, f := range p.Files {
+		if names(f.Path) || m.repeats(strings.NewReplacer("_", " ", "-", " ", "/", " ", ".", " ").Replace(f.Path)) {
+			p.Files[i].Path = "(sealed)"
+		}
+	}
 	for _, l := range slices.Backward(d.Lines) {
 		typed := l.Typed
 		if l.Path != "" {

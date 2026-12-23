@@ -185,6 +185,19 @@ print("; ".join(found))
 // Check tries the ways out: to a door that this program opens on this Mac
 // meanwhile, to the router, and to the internet.
 func (l *Lima) Check(ctx context.Context) error {
+	// Whoever is behind the fence, macOS knows best. The ways are tried as well,
+	// but without a network of its own the Mac would hide a hole.
+	raw, err := os.ReadFile(filepath.Join(l.Dir, instance, "ha.pid"))
+	if err != nil {
+		return err
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(raw)))
+	if err != nil {
+		return err
+	}
+	if !fenced(pid) {
+		return errors.New("gatekeeper: the program that runs the machine is not behind the fence")
+	}
 	ears, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return err

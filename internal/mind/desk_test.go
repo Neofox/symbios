@@ -191,12 +191,12 @@ func TestItsMachineKeepsTheSecret(t *testing.T) {
 		}
 		return mind.Answer{Thought: "Let me see.", Stroke: &mind.Stroke{Do: "write", Path: "me.txt", Text: "I live here.\nI am very curious.\nThe pond is cold.\n", Making: "A page on how patient I am."}}
 	}, func(contracts.DeskRequest) contracts.DeskReply {
-		return contracts.DeskReply{Shown: "I am very curious.\n", Files: []contracts.DeskFile{}}
+		return contracts.DeskReply{Shown: "I am very curious.\n", Files: []contracts.DeskFile{{Path: "me.txt", Bytes: 5}, {Path: "why_i_am_so_Careful.txt", Bytes: 5}}}
 	})
 	w.l.over = func() bool { return w.afterIt != nil }
 	w.l.run(t, 18000) // it has to come upon the machine first
 	d := w.l.mind.Panel().Desk
-	if d == nil || len(d.Lines) != 1 || strings.Contains(d.Lines[0].Typed+d.Lines[0].Shown, "curious") || !strings.Contains(d.Lines[0].Typed, "The pond is cold.") || d.Making != nil {
+	if d == nil || len(d.Lines) != 1 || strings.Contains(d.Lines[0].Typed+d.Lines[0].Shown, "curious") || !strings.Contains(d.Lines[0].Typed, "The pond is cold.") || d.Making != nil || d.Files[0].Path != "me.txt" || d.Files[1].Path != "(sealed)" {
 		t.Errorf("the panel shows %+v", d)
 	}
 }

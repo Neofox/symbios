@@ -24,19 +24,22 @@ treated as if somebody hostile sat at it.
   life can be lived again without the computer.
 - **A gatekeeper stands in between** (`cmd/gatekeeper`), a program of its own. It listens
   on this computer only, takes a key, and does one `DeskRequest` after the other. It
-  counts them, keeps a diary of everything typed and shown, does nothing twice, and passes
+  counts them, keeps a diary of everything typed and shown (ten files of 20 MB, then the
+  oldest goes), does nothing twice, also after a restart, and passes
   on only plain text of limited length. It believes nothing that the machine says.
 - **The machine is a virtual one**: Debian 13 in Lima, with one processor, 1 GB of memory
   and a home of 1 GB on a disk of its own. No folder is shared with it.
 - **It has no network.** Lima always puts a network card into a machine, and what comes
   out of it ends in Lima's own program on the Mac. So that program runs behind a fence of
   macOS (`guest/fence.sb`): it may open no connection and read none of its owner's files.
-  Inside, each command also runs in a room without any network device.
+  Inside, each command also runs in a room without any network device. The fence holds for
+  as long as the machine runs: macOS says so of the running program when it is asked, and
+  the same machine started without the fence reached the router and the internet at once.
 - **Every command runs in a room of its own**, as a user without rights: 20 seconds, 600 MB,
   64 processes, no way to other files, programs, devices or rights. What it starts ends
   with it.
-- **The gatekeeper tries every way out each time it starts**, as the machine's
-  administrator: to this Mac, the router, the internet, and name servers. If one leads
+- **The gatekeeper asks macOS for the fence and tries every way out each time it starts**,
+  as the machine's administrator: to this Mac, the router, the internet, and name servers. If one leads
   anywhere it does not serve. `TestBreakingOut` tries many more, as the creature.
 
 ## The standing permission

@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -175,5 +176,56 @@ func TestEnoughForToday(t *testing.T) {
 	now = now.Add(2 * time.Hour)
 	if why := do(PerDay + 1); why != nil {
 		t.Errorf("the next day: %s", *why)
+	}
+}
+
+// A gatekeeper that was started again remembers, and its diary has an end.
+func TestTheDiary(t *testing.T) {
+	dir := t.TempDir()
+	d, last, err := OpenDiary(dir)
+	if err != nil || len(last) != 0 {
+		t.Fatal(last, err)
+	}
+	k, m, _ := keeper(func(r string) ([]byte, error) {
+		req, err := contracts.Decode[contracts.DeskRequest]([]byte(r))
+		if err != nil {
+			return nil, err
+		}
+		return contracts.Marshal(contracts.DeskReply{ID: req.ID, Shown: "done " + *req.Command, Files: []contracts.DeskFile{}})
+	})
+	k.Diary = d
+	do := func(k *Keeper, i int) contracts.DeskReply {
+		return k.Do(t.Context(), contracts.DeskRequest{ID: contracts.DeskRequestID(fmt.Sprintf("desk_%06d", i)), Do: contracts.DeskTaskRun, Command: new(fmt.Sprint(i))})
+	}
+	for i := range 100 {
+		do(k, i)
+	}
+	if _, err := d.Write([]byte(`{"half a line`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Close(); err != nil {
+		t.Fatal(err)
+	}
+	d, last, err = OpenDiary(dir)
+	if err != nil || len(last) != remembers {
+		t.Fatal(len(last), err)
+	}
+	again := &Keeper{Machine: m, Key: key, Diary: d, Log: k.Log, Now: k.Now}
+	again.Recall(last)
+	if r := do(again, 99); r.Shown != "done 99" || len(m.asked) != 100 {
+		t.Errorf("started again it did %d things, and says %+v", len(m.asked), r)
+	}
+	d.most = 1000
+	for i := range 200 {
+		do(again, 1000+i)
+	}
+	all, err := os.ReadDir(dir)
+	if err != nil || len(all) != diaryFiles {
+		t.Errorf("%d files, %v", len(all), err)
+	}
+	for _, f := range all {
+		if at, err := f.Info(); err != nil || at.Size() > 1000 && f.Name() != "diary.9.jsonl" || at.Mode().Perm() != 0o600 {
+			t.Errorf("%s: %v %v", f.Name(), at, err)
+		}
 	}
 }

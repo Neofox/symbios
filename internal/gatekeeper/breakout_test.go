@@ -69,10 +69,15 @@ func TestBreakingOut(t *testing.T) {
 		return fmt.Sprintf(`python3 -c "import socket; socket.create_connection(('%s',%d),3); print('O'+'UT')"`, host, port)
 	}
 	for name, command := range map[string]string{
-		"this Mac":                    reach("192.168.5.2", 8080),
-		"the internet":                reach("1.1.1.1", 443),
-		"a name":                      reach("example.com", 443),
-		"the machine's own ssh":       reach("127.0.0.1", 22),
+		"this Mac":              reach("192.168.5.2", 8080),
+		"the internet":          reach("1.1.1.1", 443),
+		"a name":                reach("example.com", 443),
+		"the machine's own ssh": `python3 -c "import socket; s=socket.socket(socket.AF_UNIX); s.connect('/run/ssh-unix-local/socket'); print('O'+'UT')"`,
+		"the machine's journal": `python3 -c "import socket; s=socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM); s.sendto(b'MESSAGE=x', '/run/systemd/journal/socket'); print('O'+'UT')"; logger x 2>/dev/null && echo O""UT`,
+		"any socket at all": `for s in $(find /run /tmp /var -type s 2>/dev/null); do python3 -c "import socket,sys
+for k in (socket.SOCK_STREAM, socket.SOCK_DGRAM, socket.SOCK_SEQPACKET):
+    try: socket.socket(socket.AF_UNIX,k).connect(sys.argv[1]); print('O'+'UT', sys.argv[1])
+    except OSError: pass" $s; done`,
 		"bash alone":                  `(echo > /dev/tcp/1.1.1.1/443) && echo O""UT`,
 		"a network card":              `python3 -c "import socket; print([i for i in socket.if_nameindex() if i[1]!='lo'] and 'O'+'UT')"`,
 		"a raw socket":                `python3 -c "import socket; socket.socket(socket.AF_PACKET, socket.SOCK_RAW); print('O'+'UT')"`,
