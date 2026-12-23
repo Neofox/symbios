@@ -3862,6 +3862,49 @@
       }
     },
     {
+      "assetId": "station.campfire",
+      "version": 1,
+      "category": "furniture",
+      "source": {
+        "path": "assets/source/props/station.campfire.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/station.campfire.glb",
+        "sizeBytes": 49216,
+        "triangles": 982
+      },
+      "dimensionsVoxels": {
+        "x": 15,
+        "y": 13,
+        "z": 15
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.5,
+          "y": 0,
+          "z": -0.5
+        },
+        "max": {
+          "x": 0.4375,
+          "y": 0.8125,
+          "z": 0.4375
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
       "assetId": "station.kiln",
       "version": 1,
       "category": "furniture",

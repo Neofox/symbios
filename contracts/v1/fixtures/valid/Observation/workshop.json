@@ -40,6 +40,9 @@
           "quantity": 2
         }
       ]
+    },
+    "warmth": {
+      "feltCelsius": -0.8
     }
   },
   "workshop": {

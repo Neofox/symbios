@@ -250,6 +250,7 @@ export const schemaLocations = {
   MindTell: "https://symbios.invalid/contracts/v1/mind-request.schema.json#/$defs/MindTell",
   Observation: "https://symbios.invalid/contracts/v1/observation.schema.json",
   SelfState: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/SelfState",
+  FeltWarmth: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/FeltWarmth",
   ObservedStationState: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedStationState",
   ObservedEntity: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedEntity",
   PlantCondition: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/PlantCondition",
@@ -635,6 +636,7 @@ export interface ContractTypes {
   MindTell: T.MindTell;
   Observation: T.Observation;
   SelfState: T.SelfState;
+  FeltWarmth: T.FeltWarmth;
   ObservedStationState: T.ObservedStationState;
   ObservedEntity: T.ObservedEntity;
   PlantCondition: T.PlantCondition;

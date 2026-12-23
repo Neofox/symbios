@@ -2821,6 +2821,9 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "quantity": 2
           }
         ]
+      },
+      "warmth": {
+        "feltCelsius": -0.8
       }
     },
     "workshop": {
@@ -4043,6 +4046,9 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "quantity": 2
           }
         ]
+      },
+      "warmth": {
+        "feltCelsius": -0.8
       }
     },
     "workshop": {
@@ -12734,8 +12740,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "itemType": "block.log",
           "nutrition": 0,
-          "fuel": 0,
-          "heat": 0,
+          "fuel": 8,
+          "heat": 1,
           "hardness": 3,
           "buoyancy": 500,
           "edible": false
@@ -13419,6 +13425,15 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           ]
         },
         {
+          "itemType": "station.campfire",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 6,
+          "buoyancy": -500,
+          "edible": false
+        },
+        {
           "itemType": "station.kiln",
           "nutrition": 0,
           "fuel": 0,
@@ -13810,6 +13825,13 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "restrictedAir": true
         },
         {
+          "itemType": "station.campfire",
+          "assetId": "station.campfire",
+          "mode": "processing",
+          "heatLimit": 1,
+          "restrictedAir": false
+        },
+        {
           "itemType": "station.loom",
           "assetId": "station.loom",
           "mode": "hands_on",
@@ -13868,6 +13890,17 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "inspect",
             "craft"
           ]
+        },
+        {
+          "itemType": "station.campfire",
+          "assetId": "station.campfire",
+          "kind": "furniture",
+          "affordances": [
+            "inspect",
+            "craft"
+          ],
+          "lightPermille": 300,
+          "lightRadiusMm": 3000
         },
         {
           "itemType": "station.loom",
@@ -15660,6 +15693,146 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         "processMillis": 60000
       },
       {
+        "recipeId": "recipe.campfire",
+        "inputs": [
+          {
+            "itemType": "block.cobble",
+            "quantity": 3
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "station.campfire",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 4000
+      },
+      {
+        "recipeId": "recipe.fire_twig",
+        "inputs": [
+          {
+            "itemType": "material.twig",
+            "quantity": 8
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.charcoal",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.campfire",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "processMillis": 240000
+      },
+      {
+        "recipeId": "recipe.fire_plank",
+        "inputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 6
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.charcoal",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.campfire",
+        "fuelItemType": "block.plank",
+        "heatRequired": 1,
+        "processMillis": 360000
+      },
+      {
+        "recipeId": "recipe.fire_log",
+        "inputs": [
+          {
+            "itemType": "block.log",
+            "quantity": 3
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.charcoal",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.campfire",
+        "fuelItemType": "block.log",
+        "heatRequired": 1,
+        "processMillis": 720000
+      },
+      {
+        "recipeId": "recipe.campfire_soup",
+        "inputs": [
+          {
+            "itemType": "material.mushroom",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.herb",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.water",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.mushroom_soup",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.campfire",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.campfire_tea",
+        "inputs": [
+          {
+            "itemType": "material.herb",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.water",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.herb_tea",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.campfire",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
         "recipeId": "recipe.grilled_fish_twig",
         "inputs": [
           {
@@ -15678,7 +15851,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           }
         ],
         "durationMillis": 2000,
-        "stationAssetId": "station.kiln",
+        "stationAssetId": "station.campfire",
         "fuelItemType": "material.twig",
         "heatRequired": 1,
         "processMillis": 60000
@@ -15702,7 +15875,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           }
         ],
         "durationMillis": 2000,
-        "stationAssetId": "station.kiln",
+        "stationAssetId": "station.campfire",
         "fuelItemType": "block.plank",
         "heatRequired": 1,
         "processMillis": 60000

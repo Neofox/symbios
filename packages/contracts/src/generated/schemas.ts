@@ -6617,6 +6617,11 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "asleep": {
         "type": "boolean"
       },
+      "feels": {
+        "type": "string",
+        "maxLength": 120,
+        "description": "How warm or cold it is to its body, and why."
+      },
       "quiet": {
         "type": "boolean",
         "description": "It has put its thoughts aside for a while, to rest, nap or fish."
@@ -7516,6 +7521,37 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "activity": {
             "$ref": "entity.schema.json#/$defs/Activity"
+          },
+          "warmth": {
+            "$ref": "#/$defs/FeltWarmth"
+          }
+        }
+      },
+      "FeltWarmth": {
+        "title": "FeltWarmth",
+        "description": "What the air feels like to this body, with the wind and the sun on it, walls around it and a fire near it.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "feltCelsius"
+        ],
+        "properties": {
+          "feltCelsius": {
+            "type": "number",
+            "minimum": -100,
+            "maximum": 100
+          },
+          "indoors": {
+            "const": true,
+            "description": "It has a roof over its head and walls on most sides."
+          },
+          "byFire": {
+            "const": true,
+            "description": "A fire warms it."
+          },
+          "inBed": {
+            "const": true,
+            "description": "It lies in a bed."
           }
         }
       },
@@ -9872,7 +9908,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "lightPermille": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 1000
+            "maximum": 1000,
+            "description": "A station gives it only while a fire burns in it."
           },
           "lightRadiusMm": {
             "type": "integer",
