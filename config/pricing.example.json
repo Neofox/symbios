@@ -3,17 +3,24 @@
   "verifiedBy": "",
   "verifiedAt": "",
   "source": "SYNTHETIC EXAMPLE - not real prices. Copy to config/pricing.json, replace models and prices from the provider's current pricing page, then set verified/verifiedBy/verifiedAt.",
-  "notes": "Microdollars per one million tokens. Model IDs here are placeholders and will be refused by the provider. Genesis uses Terra 6.2 (deliberation, effort low) and Sol 6.2 (gpt-6.2-sol, reflection, effort high); price both, using the exact API IDs.",
+  "notes": "Microdollars per one million tokens. The model IDs here are placeholders and the provider will refuse them. The mind asks three kinds of model: quick judgements and small thoughts (both gpt-6-luna) and deep thoughts (gpt-6.2-sol, high effort). Price all three.",
   "models": [
     {
-      "model": "example-deliberation-model",
+      "model": "example-quick-model",
+      "inputPerMTok": 200000,
+      "cachedInputPerMTok": 20000,
+      "cacheWriteInputPerMTok": 250000,
+      "outputPerMTok": 0
+    },
+    {
+      "model": "example-small-model",
       "inputPerMTok": 1000000,
       "cachedInputPerMTok": 100000,
       "cacheWriteInputPerMTok": 1250000,
       "outputPerMTok": 4000000
     },
     {
-      "model": "example-reflection-model",
+      "model": "example-deep-model",
       "inputPerMTok": 5000000,
       "cachedInputPerMTok": 500000,
       "cacheWriteInputPerMTok": 6250000,

@@ -202,6 +202,16 @@ describe("on the ground", () => {
     });
   });
 
+  it.each(["rest", "fish"])("%s sits on it, not over it", (name) => {
+    sample(name, {}, (cells, t) => {
+      for (const part of ["body", "leg_l", "leg_r"]) {
+        const low = Math.min(...cells(part).map((c) => c.y));
+        expect(low, `${part} at ${t}`).toBeGreaterThan(-0.8 * V);
+        expect(low, `${part} at ${t}`).toBeLessThan(1.2 * V);
+      }
+    });
+  });
+
   it("strikes low, and builds and digs ahead in front of its chest", () => {
     const reach = (name: string) => {
       let low = Infinity, front = -Infinity;

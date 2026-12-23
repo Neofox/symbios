@@ -9,7 +9,7 @@
 | Tool | Version | Notes |
 | - | - | - |
 | Go | 1.27.4 | Module `symbios`. |
-| Node.js | 26.14.0 | Runs `.ts` directly through built-in type stripping (`node apps/mind/src/main.ts`). There is no build step and no `dist/`. |
+| Node.js | 26.14.0 | Runs `.ts` directly through built-in type stripping (as `apps/web/scripts/smoke-check.ts`). There is no build step and no `dist/`. |
 | pnpm | 12.27.0 | Workspaces `apps/*` and `packages/*`. `packageManager` pins it. Use pnpm for this repo, not npm, yarn or bun. |
 | PostgreSQL | 18.7 | Local store tests. Compose and CI reference the `postgres:18.7` image, which has not been pulled yet because the Docker daemon was unavailable. |
 
@@ -18,7 +18,8 @@
 | Module | Version | Use |
 | - | - | - |
 | `github.com/santhosh-tekuri/jsonschema/v6` | v6.0.3 | Runtime validation of every contract, against the embedded schemas. |
-| `github.com/jackc/pgx/v5` | v5.13.0 | Postgres driver and pool (indirect: puddle v2.2.3, x/text v0.41.0, x/sync v0.22.0). |
+| `github.com/jackc/pgx/v5` | v5.13.0 | Postgres driver and pool (indirect: puddle v2.2.3, x/text v0.44.0, x/sync v0.25.0). |
+| `github.com/openai/openai-go/v4` | v4.15.0 | The mind only, behind `internal/mind/models/openai.go` (indirect: tidwall gjson, sjson, match, pretty). |
 | stdlib `encoding/json/v2`, `encoding/json/jsontext` | Go 1.27 | Generated (un)marshalers, `omitzero`, `RejectUnknownMembers`. **Go 1.27 still gates this package behind the `jsonv2` experiment, enabled by default.** `GOEXPERIMENT=nojsonv2` breaks the build. If the API changes before it graduates, the fix is confined to the generator templates and `internal/world/state.go`. |
 
 ### JS packages (`pnpm-lock.yaml`)
@@ -29,7 +30,6 @@
 | `vitest` | 5.1.2 | Every package (Vite 8.4.1 is pulled in transitively). |
 | `@types/node` | 26.6.11 | Every package. |
 | `ajv` | 8.20.0 | `@symbios/contracts` validator (Ajv2020). |
-| `openai` | 7.71.0 | `@symbios/mind` only, behind `fromOpenAI`. |
 
 ### TypeScript settings (`tsconfig.base.json`)
 

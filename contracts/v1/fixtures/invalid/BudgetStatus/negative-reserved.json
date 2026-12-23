@@ -2,18 +2,13 @@
   "description": "money is non-negative integer microdollars",
   "expectPath": "/reservedMicrodollars",
   "data": {
-    "periodStartUnixMillis": 0,
-    "periodEndUnixMillis": 1,
-    "monthlyAllowanceMicrodollars": 0,
-    "stopThresholdMicrodollars": 0,
+    "monthStartUnixMillis": 0,
+    "monthEndUnixMillis": 1,
     "settledMicrodollars": 0,
     "reservedMicrodollars": -5,
-    "remainingMicrodollars": 0,
-    "dailyPaceMicrodollars": 0,
-    "todaySettledMicrodollars": 0,
-    "projectedPeriodMicrodollars": 0,
-    "exhausted": true,
+    "todayMicrodollars": 0,
     "pricingVerified": false,
+    "lasting": true,
     "byModel": []
   }
 }

@@ -64,7 +64,7 @@ func observe(s *State, id contracts.EntityID) (contracts.Observation, observeCos
 	visible := s.visibleEntities(self)
 	obs := contracts.Observation{
 		WorldID: s.WorldID, CreatureID: id, Tick: s.Tick, SimMillis: s.SimMillis(),
-		Self: contracts.SelfState{Transform: self.Transform, Body: *self.Creature, Inventory: self.Inventory, Activity: self.Activity},
+		Self: contracts.SelfState{Transform: self.Transform, Body: *self.Creature, Inventory: self.Inventory, Activity: self.Activity, Warmth: s.feltWarmth(e)},
 		Blocks: contracts.ObservedBlocks{Origin: spec.Origin, BlockMeters: spec.BlockMeters,
 			Cell: contracts.BlockPos{X: int64(feet.X), Y: int64(feet.Y), Z: int64(feet.Z)}, Placeable: s.placeable(e)},
 		Water:           []contracts.ObservedWater{},
@@ -73,11 +73,15 @@ func observe(s *State, id contracts.EntityID) (contracts.Observation, observeCos
 		RecentEvents:    []contracts.EventRef{},
 		Environment:     env,
 	}
+	if s.unread() > 0 && s.hasLetterBox() {
+		obs.LetterBell = new(true)
+	}
 	obs.Blocks.Nearby, cost.CellReads = s.nearbyBlocks(from)
 	obs.Blocks.Nearest, cost.Pages = s.nearestMaterials(from)
 	obs.Scenery, cost.Props = s.observedScenery(&self)
 	obs.Water, cost.WaterColumns = s.observedWater(from, feet)
 	banks := s.projectWaterSources(e, obs.Water)
+	s.projectCasts(e, obs.Water)
 	workshop, stations, hand := s.workshopView(e, visible)
 	obs.Workshop = &workshop
 	obs.AvailableActions = s.availableActions(e, &obs, banks, stations, hand)
@@ -356,7 +360,11 @@ func (s *State) observedScenery(actor *contracts.Entity) ([]contracts.ObservedSc
 		}
 		sc := contracts.ObservedScenery{ID: r.id, Position: o.pivot}
 		if o.prop >= 0 {
-			sc.Kind = s.bundle.sceneryKind(o.prop).Kind
+			k := s.bundle.sceneryKind(o.prop)
+			sc.Kind = k.Kind
+			if len(k.AssetIDs) > 1 && k.Species == nil {
+				sc.Looks = new(s.bundle.props[o.prop].AssetID)
+			}
 		} else {
 			sc.Kind = o.plant.Species
 		}
@@ -496,6 +504,11 @@ func (s *State) visibleEntities(self contracts.Entity) []contracts.ObservedEntit
 				}
 				r.entity.StationState = &state
 			}
+			r.entity.Bears = slices.Clone(s.bears(e))
+			r.entity.WorkTitle = workTitle(e.Work)
+			if s.letterBox(e) {
+				r.entity.UnreadLetters = new(int64(s.unread()))
+			}
 		}
 		if root, ok := s.RootAt(r.entity.EntityID); ok {
 			r.entity.PlantCondition = new(plantCondition(root.ConditionPermille))
@@ -556,6 +569,19 @@ func (s *State) availableActions(actor *contracts.Entity, obs *contracts.Observa
 		case contracts.ActionKindPickUp:
 			targets = s.pickUpTargets(actor, visible)
 			usable = len(targets) > 0
+		case contracts.ActionKindInscribe, contracts.ActionKindPostLetter:
+			for _, e := range visible {
+				if slices.Contains(e.Affordances, kind) && len(targets) < maxActionTargets {
+					if box, err := s.bundle.entityBox(*s.Entity(e.EntityID)); err == nil && s.inHarvestReach(actor.Transform.Position, kind, box) {
+						targets = append(targets, e.EntityID)
+					}
+				}
+			}
+			usable = len(targets) > 0
+		case contracts.ActionKindPlay:
+			usable = actor.Inventory != nil && slices.ContainsFunc(actor.Inventory.Items, func(i contracts.ItemStack) bool { return s.bundle.instrument(i.ItemType) })
+		case contracts.ActionKindFish:
+			usable = slices.ContainsFunc(obs.Water, func(w contracts.ObservedWater) bool { return w.Cast != nil })
 		case contracts.ActionKindCraft:
 			targets = stations
 			usable = hand || len(targets) > 0

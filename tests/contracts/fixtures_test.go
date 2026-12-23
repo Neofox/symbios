@@ -26,7 +26,7 @@ const fixtureRoot = "../../contracts/v1/fixtures"
 var requiredContracts = []string{
 	"BlockWorld", "WorldManifest", "Entity", "CreatureBody", "Observation", "ActionDefinition",
 	"ActionCommand", "ActionOutcome", "WorldEvent", "WorldSnapshot", "EntityDelta",
-	"Goal", "Memory", "JournalEntry", "DecisionRequest", "DecisionProposal",
+	"MindRequest", "MindReply", "BudgetStatus", "ThoughtDraft", "MindPanel", "CreaturePanel",
 	"SensorReading", "DeviceStatus", "EnvironmentMapping", "CapabilityDefinition",
 	"LabStart", "LabRequest", "LabFrame", "LabReport",
 	"LabRun", "LabComparison", "LabSuite", "LabHistoryPage", "LabLayerPage",

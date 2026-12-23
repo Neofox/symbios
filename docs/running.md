@@ -35,7 +35,7 @@ Genesis Island (`worlds/island`) has 512 × 80 × 512 half-metre blocks and 46 m
 
 ## Storage
 
-**Use a fresh store** after a change to the bundle, schedule, protocol or checkpoint format. Keep old saves with their matching runtime and bundle. The current build uses [checkpoint 20](adr/0027-animals.md#versions), block format 3 and protocol 9.5.0, with weather law 2, rain law 3, soil law 6, liquids law 10, vegetation law 5, animals law 1, actions law 10 and navigation rules v3. The checkpoint, the protocol and the actions law changed with [animals](adr/0027-animals.md#versions). See the [compatibility policy](../contracts/README.md#compatibility-policy).
+**Use a fresh store** after a change to the bundle, schedule, protocol or checkpoint format. Keep old saves with their matching runtime and bundle. The current build uses [checkpoint 22](adr/0029-works-and-letters.md), block format 3 and protocol 9.8.0, with weather law 2, rain law 3, soil law 6, liquids law 10, vegetation law 5, animals law 1, minds law 1, actions law 13 and navigation rules v3. The checkpoint changed last with [works and letters](adr/0029-works-and-letters.md), and the protocol and the actions law with [fishing and warmth](adr/0030-fishing-warmth-and-quiet-time.md). See the [compatibility policy](../contracts/README.md#compatibility-policy).
 
 To use local PostgreSQL, copy `.env.example` to a new `.env` if needed, configure the local password and start the database with `docker compose -f infra/compose.yaml --env-file .env up -d`. Set `SYMBIOS_DATABASE_URL` in the runtime shell to a fresh database before launching Go. Each running world uses one dedicated PostgreSQL writer connection in addition to the read pool. Keep credentials out of Git.
 
@@ -253,7 +253,7 @@ The [gate evidence](superpowers/evidence/2026-12-18-island/gate.md) has every ma
 
 ```sh
 make test      # check-gen, fmt-check, vet, Go tests, TS typecheck, TS tests
-make smoke     # runtime + mind end to end, no OpenAI calls
+make smoke     # runtime and the creature's mind end to end, no OpenAI calls
 make db-test   # store, runtime parity and restart tests with SYMBIOS_TEST_DATABASE_URL
 make ci        # make test plus make smoke
 make race      # targeted Go race checks
@@ -276,13 +276,13 @@ After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh 
 | `cmd/runtime` | Go runtime entry point |
 | `internal/world` | Pure simulation: state, steps, actions, navigation, observation, checkpoints |
 | `internal/blocks` | Voxel codec, volume, liquid and block rules |
-| `internal/runtime` | Simulation loop, replay, scripts and Mind client |
+| `internal/runtime` | Simulation loop, replay, scripts and the lives of the lab |
 | `internal/api` | HTTP and WebSocket transport, validation, streaming |
 | `internal/store` | PostgreSQL persistence, migrations and the development file store |
-| `internal/budget` | LLM spend ledger, grants, settlement |
-| `apps/mind` | TypeScript cognition worker: OpenAI provider and rule-based fallback |
+| `cmd/mind`, `internal/mind` | The creature's mind: its core, its journal, its models, its database and its ledger |
+| `internal/pg` | Opens and migrates a PostgreSQL database |
 | `apps/web` | Observer client: protocol client and Three.js voxel renderer |
-| `contracts/v1` | Versioned JSON Schemas, the single source of truth (protocol 9.5.0) |
+| `contracts/v1` | Versioned JSON Schemas, the single source of truth (protocol 9.8.0) |
 | `generated`, `packages/contracts` | Generated Go and TypeScript bindings, never hand-written |
 | `worlds/island`, `worlds/fieldlab`, `worlds/seasonlab` | Island, field experiment and four-season lab inputs |
 | `cmd/worldlab` | Private viewer, weather diagnostics, hydrology, vegetation, workshop and home trials |

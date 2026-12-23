@@ -33,10 +33,6 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "issuer": {
         "$ref": "#/$defs/CommandIssuer"
       },
-      "decisionRequestId": {
-        "description": "Decision request that produced this command, when issued from cognition.",
-        "$ref": "common.schema.json#/$defs/RequestId"
-      },
       "observedTick": {
         "description": "Tick of the observation the command was planned against (the spec's observation revision).",
         "$ref": "common.schema.json#/$defs/Tick"
@@ -59,12 +55,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "$defs": {
       "CommandIssuer": {
         "title": "CommandIssuer",
-        "description": "Origin of a command. reflex is the runtime's deterministic survival policy.",
+        "description": "Origin of a command. The world has no thinking part of its own.",
         "type": "string",
         "enum": [
           "mind",
-          "rule_fallback",
-          "reflex",
           "admin",
           "test_script"
         ]
@@ -120,6 +114,18 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           {
             "$ref": "#/$defs/PickUpParams"
+          },
+          {
+            "$ref": "#/$defs/InscribeParams"
+          },
+          {
+            "$ref": "#/$defs/PlayParams"
+          },
+          {
+            "$ref": "#/$defs/PostLetterParams"
+          },
+          {
+            "$ref": "#/$defs/FishParams"
           }
         ]
       },
@@ -249,7 +255,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "EatParams": {
         "title": "EatParams",
-        "description": "Eat a carried item or directly from an entity. Exactly one of itemType or targetEntityId.",
+        "description": "Try to eat a carried item, or directly from something in reach: an entity or wild scenery. Exactly one of the three. The world takes any try. What is food is eaten and the action completes. Anything else fails with not_food after the same time, uses nothing up and does no harm.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -265,6 +271,11 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "required": [
               "targetEntityId"
             ]
+          },
+          {
+            "required": [
+              "sceneryId"
+            ]
           }
         ],
         "properties": {
@@ -276,11 +287,15 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "targetEntityId": {
             "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "sceneryId": {
+            "$ref": "common.schema.json#/$defs/SceneryId"
           }
         }
       },
       "DrinkParams": {
         "title": "DrinkParams",
+        "description": "Try to drink a carried item, or water in reach. As for eat, any carried item may be tried: what is no drink fails with not_drink and is not used up.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -573,6 +588,97 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "$ref": "common.schema.json#/$defs/EntityId"
           }
         }
+      },
+      "InscribeParams": {
+        "title": "InscribeParams",
+        "description": "Write, paint or carve on a placed object that can bear it. It replaces what was there.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "targetEntityId",
+          "work"
+        ],
+        "properties": {
+          "kind": {
+            "const": "inscribe"
+          },
+          "targetEntityId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "work": {
+            "$ref": "work.schema.json#/$defs/Work"
+          }
+        }
+      },
+      "FishParams": {
+        "title": "FishParams",
+        "description": "Cast a carried rod once. The action completes with or without a bite; a fished event tells which.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "itemType",
+          "source"
+        ],
+        "properties": {
+          "kind": {
+            "const": "fish"
+          },
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "source": {
+            "$ref": "#/$defs/WaterSource",
+            "description": "Where the float is to land: a visible surface cell of any water, the sea too."
+          }
+        }
+      },
+      "PlayParams": {
+        "title": "PlayParams",
+        "description": "Play a tune on a carried instrument.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "itemType",
+          "tune"
+        ],
+        "properties": {
+          "kind": {
+            "const": "play"
+          },
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "tune": {
+            "$ref": "work.schema.json#/$defs/Tune"
+          }
+        }
+      },
+      "PostLetterParams": {
+        "title": "PostLetterParams",
+        "description": "Put a letter to the visitors into a letter box.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "targetEntityId",
+          "words"
+        ],
+        "properties": {
+          "kind": {
+            "const": "post_letter"
+          },
+          "targetEntityId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          }
+        }
       }
     }
   },
@@ -648,7 +754,11 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "dig",
           "build_block",
           "clear",
-          "pick_up"
+          "pick_up",
+          "inscribe",
+          "play",
+          "post_letter",
+          "fish"
         ]
       },
       "ActionTargetKind": {
@@ -666,7 +776,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "entity_scenery_or_source",
           "entity_item_or_source",
           "entity_or_cell",
-          "optional_entity"
+          "optional_entity",
+          "source"
         ]
       }
     }
@@ -801,7 +912,13 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "depleted",
           "not_pickable",
           "in_use",
-          "job_pending"
+          "job_pending",
+          "not_food",
+          "not_drink",
+          "not_a_surface",
+          "not_an_instrument",
+          "not_a_letter_box",
+          "not_a_rod"
         ]
       }
     }
@@ -1584,37 +1701,25 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://symbios.invalid/contracts/v1/budget-status.schema.json",
     "title": "BudgetStatus",
-    "description": "Admin view of the credit-aware usage ledger for the current credit period (GET /v1/admin/budget). The application cap is not a provider-enforced guarantee; reconcile against platform usage.",
+    "description": "What the creature's thoughts have cost in the current calendar month, UTC, from its mind's own ledger. The month's limit is the one that the operator set for the key at the provider. Reconcile against platform usage.",
     "type": "object",
     "additionalProperties": false,
     "required": [
-      "periodStartUnixMillis",
-      "periodEndUnixMillis",
-      "monthlyAllowanceMicrodollars",
-      "stopThresholdMicrodollars",
+      "monthStartUnixMillis",
+      "monthEndUnixMillis",
       "settledMicrodollars",
       "reservedMicrodollars",
-      "remainingMicrodollars",
-      "dailyPaceMicrodollars",
-      "todaySettledMicrodollars",
-      "projectedPeriodMicrodollars",
-      "exhausted",
+      "todayMicrodollars",
       "pricingVerified",
+      "lasting",
       "byModel"
     ],
     "properties": {
-      "periodStartUnixMillis": {
+      "monthStartUnixMillis": {
         "$ref": "common.schema.json#/$defs/UnixMillis"
       },
-      "periodEndUnixMillis": {
+      "monthEndUnixMillis": {
         "$ref": "common.schema.json#/$defs/UnixMillis"
-      },
-      "monthlyAllowanceMicrodollars": {
-        "$ref": "common.schema.json#/$defs/Microdollars"
-      },
-      "stopThresholdMicrodollars": {
-        "description": "No request starts if its upper-bound cost plus settled and reserved spend would exceed this.",
-        "$ref": "common.schema.json#/$defs/Microdollars"
       },
       "settledMicrodollars": {
         "$ref": "common.schema.json#/$defs/Microdollars"
@@ -1623,26 +1728,21 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "description": "Outstanding reservations (in-flight or unreconciled).",
         "$ref": "common.schema.json#/$defs/Microdollars"
       },
-      "remainingMicrodollars": {
+      "todayMicrodollars": {
+        "description": "Of the day so far, in UTC, open requests included.",
         "$ref": "common.schema.json#/$defs/Microdollars"
-      },
-      "dailyPaceMicrodollars": {
-        "description": "Today's pacing allowance: remaining budget spread over the remaining days of the period.",
-        "$ref": "common.schema.json#/$defs/Microdollars"
-      },
-      "todaySettledMicrodollars": {
-        "$ref": "common.schema.json#/$defs/Microdollars"
-      },
-      "projectedPeriodMicrodollars": {
-        "description": "Linear projection of period spend from the run rate so far.",
-        "$ref": "common.schema.json#/$defs/Microdollars"
-      },
-      "exhausted": {
-        "type": "boolean"
       },
       "pricingVerified": {
         "description": "False until an operator confirms the price table; model inference stays disabled while false.",
         "type": "boolean"
+      },
+      "lasting": {
+        "description": "False when a restart would forget what was spent; nothing is paid for while false.",
+        "type": "boolean"
+      },
+      "trial": {
+        "description": "The one experiment under way with a limit of its own, whatever periods it touches.",
+        "$ref": "#/$defs/TrialSpend"
       },
       "byModel": {
         "type": "array",
@@ -1653,6 +1753,38 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       }
     },
     "$defs": {
+      "CognitionMode": {
+        "title": "CognitionMode",
+        "description": "The layer of thought a model is asked for: yes or no and which one; what is this; how could it work.",
+        "type": "string",
+        "enum": [
+          "judgement",
+          "small_thought",
+          "deep_thought"
+        ]
+      },
+      "TrialSpend": {
+        "title": "TrialSpend",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "limitMicrodollars",
+          "chargedMicrodollars"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+          },
+          "limitMicrodollars": {
+            "$ref": "common.schema.json#/$defs/Microdollars"
+          },
+          "chargedMicrodollars": {
+            "$ref": "common.schema.json#/$defs/Microdollars"
+          }
+        }
+      },
       "ModelSpend": {
         "title": "ModelSpend",
         "type": "object",
@@ -1661,21 +1793,21 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "model",
           "mode",
           "requests",
-          "settledMicrodollars"
+          "chargedMicrodollars"
         ],
         "properties": {
           "model": {
             "$ref": "common.schema.json#/$defs/ModelId"
           },
           "mode": {
-            "$ref": "decision-request.schema.json#/$defs/CognitionMode"
+            "$ref": "#/$defs/CognitionMode"
           },
           "requests": {
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
           },
-          "settledMicrodollars": {
+          "chargedMicrodollars": {
             "$ref": "common.schema.json#/$defs/Microdollars"
           }
         }
@@ -1887,35 +2019,15 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "RequestId": {
         "title": "RequestId",
-        "description": "Identifier of one DecisionRequest.",
+        "description": "Identifier of one request of a mind.",
         "type": "string",
         "pattern": "^req_[0-9a-z]{8,40}$"
       },
       "CorrelationId": {
         "title": "CorrelationId",
-        "description": "Command or decision request that caused an effect.",
+        "description": "Command that caused an effect.",
         "type": "string",
         "pattern": "^(cmd|req)_[0-9a-z]{8,40}$"
-      },
-      "ReservationId": {
-        "title": "ReservationId",
-        "type": "string",
-        "pattern": "^rsv_[0-9a-z]{8,40}$"
-      },
-      "GoalId": {
-        "title": "GoalId",
-        "type": "string",
-        "pattern": "^gol_[0-9a-z]{3,40}$"
-      },
-      "MemoryId": {
-        "title": "MemoryId",
-        "type": "string",
-        "pattern": "^mem_[0-9a-z]{3,40}$"
-      },
-      "JournalEntryId": {
-        "title": "JournalEntryId",
-        "type": "string",
-        "pattern": "^jrn_[0-9a-z]{3,40}$"
       },
       "DeviceId": {
         "title": "DeviceId",
@@ -2232,6 +2344,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "asleep": {
         "type": "boolean"
       },
+      "dozingSince": {
+        "description": "The tick the body dozed off because no mind is connected to it. Absent while a mind is there, and in a world driven by a script.",
+        "$ref": "common.schema.json#/$defs/Tick"
+      },
       "heldItem": {
         "description": "Item shown in the creature's hand attachment point.",
         "$ref": "common.schema.json#/$defs/Slug"
@@ -2286,1116 +2402,6 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "low",
           "critical"
         ]
-      }
-    }
-  },
-  "https://symbios.invalid/contracts/v1/decision-draft.schema.json": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://symbios.invalid/contracts/v1/decision-draft.schema.json",
-    "title": "DecisionDraft",
-    "description": "Model-authored output for OpenAI Structured Outputs (strict mode). Self-contained, every property required, optionality via null, no length keywords. The mind maps it to a DecisionProposal and validates the canonical contract; the runtime validates again.",
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-      "rationale",
-      "actions",
-      "goalChanges",
-      "memoryWrites",
-      "journalEntry",
-      "proposedName"
-    ],
-    "properties": {
-      "rationale": {
-        "description": "One or two sentences explaining the choice.",
-        "type": "string"
-      },
-      "actions": {
-        "description": "Ordered plan of up to 8 actions; the first is next. Empty keeps the current activity.",
-        "type": "array",
-        "maxItems": 8,
-        "items": {
-          "$ref": "#/$defs/DraftAction"
-        }
-      },
-      "goalChanges": {
-        "type": "array",
-        "maxItems": 8,
-        "items": {
-          "$ref": "#/$defs/DraftGoalChange"
-        }
-      },
-      "memoryWrites": {
-        "type": "array",
-        "maxItems": 8,
-        "items": {
-          "$ref": "#/$defs/DraftMemoryWrite"
-        }
-      },
-      "journalEntry": {
-        "anyOf": [
-          {
-            "$ref": "#/$defs/DraftJournalEntry"
-          },
-          {
-            "type": "null"
-          }
-        ]
-      },
-      "proposedName": {
-        "type": [
-          "string",
-          "null"
-        ]
-      }
-    },
-    "$defs": {
-      "DraftActionKind": {
-        "title": "DraftActionKind",
-        "description": "Mirror of ActionKind (checked by tests).",
-        "type": "string",
-        "enum": [
-          "move_to",
-          "inspect",
-          "gather",
-          "eat",
-          "drink",
-          "rest",
-          "sleep",
-          "plant",
-          "water",
-          "craft",
-          "place",
-          "wait",
-          "dig",
-          "build_block",
-          "clear",
-          "pick_up"
-        ]
-      },
-      "DraftPosition": {
-        "title": "DraftPosition",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "x",
-          "y",
-          "z"
-        ],
-        "properties": {
-          "x": {
-            "type": "number",
-            "minimum": -10000,
-            "maximum": 10000
-          },
-          "y": {
-            "type": "number",
-            "minimum": -10000,
-            "maximum": 10000
-          },
-          "z": {
-            "type": "number",
-            "minimum": -10000,
-            "maximum": 10000
-          }
-        }
-      },
-      "DraftCell": {
-        "title": "DraftCell",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "x",
-          "y",
-          "z"
-        ],
-        "properties": {
-          "x": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 4095
-          },
-          "y": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 4095
-          },
-          "z": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 4095
-          }
-        }
-      },
-      "DraftAction": {
-        "title": "DraftAction",
-        "description": "Flat action form. Fields not used by the kind must be null; the mind maps to the typed ActionParams variant.",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "kind",
-          "targetEntityId",
-          "sceneryId",
-          "position",
-          "cell",
-          "itemType",
-          "recipeId",
-          "durationMillis",
-          "rotation",
-          "maxQuantity"
-        ],
-        "properties": {
-          "kind": {
-            "$ref": "#/$defs/DraftActionKind"
-          },
-          "targetEntityId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "pattern": "^ent_[0-9a-z]{3,40}$"
-          },
-          "sceneryId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "pattern": "^scn_([0-9]{6}|[1-9][0-9]{6,14})$"
-          },
-          "position": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/DraftPosition"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "cell": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/DraftCell"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "itemType": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "pattern": "^[a-z][a-z0-9_]{0,31}(\\.[a-z][a-z0-9_]{0,31}){0,4}$"
-          },
-          "recipeId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "pattern": "^[a-z][a-z0-9_]{0,31}(\\.[a-z][a-z0-9_]{0,31}){0,4}$"
-          },
-          "durationMillis": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "minimum": 100,
-            "maximum": 43200000
-          },
-          "rotation": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "minimum": 0,
-            "maximum": 3
-          },
-          "maxQuantity": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "minimum": 1,
-            "maximum": 100
-          }
-        }
-      },
-      "DraftGoalOp": {
-        "title": "DraftGoalOp",
-        "type": "string",
-        "enum": [
-          "create",
-          "set_status",
-          "set_priority"
-        ]
-      },
-      "DraftGoalStatus": {
-        "title": "DraftGoalStatus",
-        "type": "string",
-        "enum": [
-          "active",
-          "paused",
-          "completed",
-          "abandoned",
-          "failed"
-        ]
-      },
-      "DraftGoalChange": {
-        "title": "DraftGoalChange",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "op",
-          "goalId",
-          "title",
-          "motivation",
-          "priority",
-          "completionCriteria",
-          "status",
-          "parentGoalId"
-        ],
-        "properties": {
-          "op": {
-            "$ref": "#/$defs/DraftGoalOp"
-          },
-          "goalId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "pattern": "^gol_[0-9a-z]{3,40}$"
-          },
-          "title": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "motivation": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "priority": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "minimum": 0,
-            "maximum": 1
-          },
-          "completionCriteria": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "status": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/DraftGoalStatus"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "parentGoalId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "pattern": "^gol_[0-9a-z]{3,40}$"
-          }
-        }
-      },
-      "DraftMemoryType": {
-        "title": "DraftMemoryType",
-        "type": "string",
-        "enum": [
-          "working",
-          "episodic",
-          "semantic",
-          "spatial",
-          "procedural",
-          "autobiographical"
-        ]
-      },
-      "DraftEpistemic": {
-        "title": "DraftEpistemic",
-        "type": "string",
-        "enum": [
-          "hypothesis",
-          "reflection"
-        ]
-      },
-      "DraftMemoryWrite": {
-        "title": "DraftMemoryWrite",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "type",
-          "content",
-          "epistemic",
-          "importance",
-          "confidence",
-          "sourceEventSeqs",
-          "relatedEntityIds"
-        ],
-        "properties": {
-          "type": {
-            "$ref": "#/$defs/DraftMemoryType"
-          },
-          "content": {
-            "type": "string"
-          },
-          "epistemic": {
-            "$ref": "#/$defs/DraftEpistemic"
-          },
-          "importance": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 1
-          },
-          "confidence": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 1
-          },
-          "sourceEventSeqs": {
-            "type": "array",
-            "maxItems": 16,
-            "items": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            }
-          },
-          "relatedEntityIds": {
-            "type": "array",
-            "maxItems": 16,
-            "items": {
-              "type": "string",
-              "pattern": "^ent_[0-9a-z]{3,40}$"
-            }
-          }
-        }
-      },
-      "DraftJournalEntry": {
-        "title": "DraftJournalEntry",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "title",
-          "body",
-          "mood",
-          "referencedEventSeqs",
-          "referencedMemoryIds"
-        ],
-        "properties": {
-          "title": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "body": {
-            "type": "string"
-          },
-          "mood": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "referencedEventSeqs": {
-            "type": "array",
-            "maxItems": 32,
-            "items": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            }
-          },
-          "referencedMemoryIds": {
-            "type": "array",
-            "maxItems": 32,
-            "items": {
-              "type": "string",
-              "pattern": "^mem_[0-9a-z]{3,40}$"
-            }
-          }
-        }
-      }
-    }
-  },
-  "https://symbios.invalid/contracts/v1/decision-proposal.schema.json": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://symbios.invalid/contracts/v1/decision-proposal.schema.json",
-    "title": "DecisionProposal",
-    "description": "Successful cognition result. Every field is a proposal: the runtime revalidates actions at execution, checks references, and persists accepted changes. rationale is a brief inspectable summary, never a hidden reasoning trace.",
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-      "outcome",
-      "requestId",
-      "provider",
-      "actions",
-      "goalChanges",
-      "memoryWrites",
-      "rationale",
-      "usage",
-      "latencyMillis"
-    ],
-    "properties": {
-      "outcome": {
-        "const": "proposal"
-      },
-      "requestId": {
-        "$ref": "common.schema.json#/$defs/RequestId"
-      },
-      "provider": {
-        "$ref": "#/$defs/CognitionProvider"
-      },
-      "model": {
-        "$ref": "common.schema.json#/$defs/ModelId"
-      },
-      "actions": {
-        "description": "Ordered plan; the first is next. Empty keeps the current activity. The runtime executes sequentially and requests cognition again when a step fails.",
-        "type": "array",
-        "maxItems": 8,
-        "items": {
-          "$ref": "action-command.schema.json#/$defs/ActionParams"
-        }
-      },
-      "goalChanges": {
-        "type": "array",
-        "maxItems": 8,
-        "items": {
-          "$ref": "#/$defs/GoalChange"
-        }
-      },
-      "memoryWrites": {
-        "type": "array",
-        "maxItems": 8,
-        "items": {
-          "$ref": "#/$defs/MemoryWrite"
-        }
-      },
-      "journalEntry": {
-        "$ref": "#/$defs/JournalDraft"
-      },
-      "proposedName": {
-        "type": "string",
-        "pattern": "^[\\p{L}][\\p{L} '-]{0,39}$"
-      },
-      "rationale": {
-        "type": "string",
-        "maxLength": 500
-      },
-      "usage": {
-        "$ref": "#/$defs/UsageReport"
-      },
-      "latencyMillis": {
-        "$ref": "common.schema.json#/$defs/DurationMillis"
-      }
-    },
-    "$defs": {
-      "CognitionProvider": {
-        "title": "CognitionProvider",
-        "type": "string",
-        "enum": [
-          "openai",
-          "rule_based",
-          "scripted"
-        ]
-      },
-      "GoalChange": {
-        "title": "GoalChange",
-        "oneOf": [
-          {
-            "$ref": "#/$defs/GoalCreate"
-          },
-          {
-            "$ref": "#/$defs/GoalSetStatus"
-          },
-          {
-            "$ref": "#/$defs/GoalSetPriority"
-          }
-        ]
-      },
-      "GoalCreate": {
-        "title": "GoalCreate",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "op",
-          "title",
-          "motivation",
-          "priority",
-          "completionCriteria"
-        ],
-        "properties": {
-          "op": {
-            "const": "create"
-          },
-          "title": {
-            "type": "string",
-            "maxLength": 120
-          },
-          "motivation": {
-            "type": "string",
-            "maxLength": 500
-          },
-          "priority": {
-            "$ref": "common.schema.json#/$defs/UnitInterval"
-          },
-          "completionCriteria": {
-            "type": "string",
-            "maxLength": 500
-          },
-          "parentGoalId": {
-            "$ref": "common.schema.json#/$defs/GoalId"
-          }
-        }
-      },
-      "GoalSetStatus": {
-        "title": "GoalSetStatus",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "op",
-          "goalId",
-          "status"
-        ],
-        "properties": {
-          "op": {
-            "const": "set_status"
-          },
-          "goalId": {
-            "$ref": "common.schema.json#/$defs/GoalId"
-          },
-          "status": {
-            "$ref": "goal.schema.json#/$defs/GoalStatus"
-          },
-          "note": {
-            "type": "string",
-            "maxLength": 200
-          }
-        }
-      },
-      "GoalSetPriority": {
-        "title": "GoalSetPriority",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "op",
-          "goalId",
-          "priority"
-        ],
-        "properties": {
-          "op": {
-            "const": "set_priority"
-          },
-          "goalId": {
-            "$ref": "common.schema.json#/$defs/GoalId"
-          },
-          "priority": {
-            "$ref": "common.schema.json#/$defs/UnitInterval"
-          }
-        }
-      },
-      "ProposedEpistemicStatus": {
-        "title": "ProposedEpistemicStatus",
-        "description": "Cognition may only write hypotheses and reflections; observed facts come from the runtime.",
-        "type": "string",
-        "enum": [
-          "hypothesis",
-          "reflection"
-        ]
-      },
-      "MemoryWrite": {
-        "title": "MemoryWrite",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "type",
-          "content",
-          "epistemic",
-          "importance",
-          "confidence",
-          "sourceEventSeqs",
-          "relatedEntityIds"
-        ],
-        "properties": {
-          "type": {
-            "$ref": "memory.schema.json#/$defs/MemoryType"
-          },
-          "content": {
-            "type": "string",
-            "maxLength": 1000
-          },
-          "epistemic": {
-            "$ref": "#/$defs/ProposedEpistemicStatus"
-          },
-          "importance": {
-            "$ref": "common.schema.json#/$defs/UnitInterval"
-          },
-          "confidence": {
-            "$ref": "common.schema.json#/$defs/UnitInterval"
-          },
-          "sourceEventSeqs": {
-            "type": "array",
-            "maxItems": 16,
-            "items": {
-              "$ref": "common.schema.json#/$defs/EventSeq"
-            }
-          },
-          "relatedEntityIds": {
-            "type": "array",
-            "maxItems": 16,
-            "items": {
-              "$ref": "common.schema.json#/$defs/EntityId"
-            }
-          },
-          "supersedesMemoryId": {
-            "$ref": "common.schema.json#/$defs/MemoryId"
-          }
-        }
-      },
-      "JournalDraft": {
-        "title": "JournalDraft",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "body",
-          "referencedEventSeqs",
-          "referencedMemoryIds"
-        ],
-        "properties": {
-          "title": {
-            "type": "string",
-            "maxLength": 120
-          },
-          "body": {
-            "type": "string",
-            "maxLength": 4000
-          },
-          "mood": {
-            "type": "string",
-            "maxLength": 40
-          },
-          "referencedEventSeqs": {
-            "type": "array",
-            "maxItems": 32,
-            "items": {
-              "$ref": "common.schema.json#/$defs/EventSeq"
-            }
-          },
-          "referencedMemoryIds": {
-            "type": "array",
-            "maxItems": 32,
-            "items": {
-              "$ref": "common.schema.json#/$defs/MemoryId"
-            }
-          }
-        }
-      },
-      "AttemptStatus": {
-        "title": "AttemptStatus",
-        "description": "Provider outcome of one attempt. timeout and error attempts without reported usage are charged at the reserved upper bound until reconciled.",
-        "type": "string",
-        "enum": [
-          "completed",
-          "incomplete",
-          "refused",
-          "invalid_output",
-          "error",
-          "timeout"
-        ]
-      },
-      "UsageAttempt": {
-        "title": "UsageAttempt",
-        "description": "Raw token usage of one provider call. Dollar cost is computed by the runtime from its price table, never by the mind.",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "attempt",
-          "model",
-          "status",
-          "usageReported",
-          "inputTokens",
-          "cachedInputTokens",
-          "cacheWriteInputTokens",
-          "outputTokens",
-          "reasoningTokens",
-          "latencyMillis"
-        ],
-        "properties": {
-          "attempt": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 3
-          },
-          "model": {
-            "$ref": "common.schema.json#/$defs/ModelId"
-          },
-          "providerRequestId": {
-            "type": "string",
-            "maxLength": 128
-          },
-          "status": {
-            "$ref": "#/$defs/AttemptStatus"
-          },
-          "usageReported": {
-            "description": "False when the provider returned no usage (timeouts, transport errors).",
-            "type": "boolean"
-          },
-          "inputTokens": {
-            "$ref": "common.schema.json#/$defs/TokenCount"
-          },
-          "cachedInputTokens": {
-            "description": "Subset of inputTokens served from the prompt cache.",
-            "$ref": "common.schema.json#/$defs/TokenCount"
-          },
-          "cacheWriteInputTokens": {
-            "description": "Subset of inputTokens written to the prompt cache.",
-            "$ref": "common.schema.json#/$defs/TokenCount"
-          },
-          "outputTokens": {
-            "description": "Billed output tokens, including reasoning tokens.",
-            "$ref": "common.schema.json#/$defs/TokenCount"
-          },
-          "reasoningTokens": {
-            "description": "Subset of outputTokens spent on reasoning.",
-            "$ref": "common.schema.json#/$defs/TokenCount"
-          },
-          "latencyMillis": {
-            "$ref": "common.schema.json#/$defs/DurationMillis"
-          }
-        }
-      },
-      "UsageReport": {
-        "title": "UsageReport",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "attempts"
-        ],
-        "properties": {
-          "attempts": {
-            "description": "Every provider call made for the request, including failed ones. Empty for rule-based results.",
-            "type": "array",
-            "maxItems": 3,
-            "items": {
-              "$ref": "#/$defs/UsageAttempt"
-            }
-          }
-        }
-      }
-    }
-  },
-  "https://symbios.invalid/contracts/v1/decision-request.schema.json": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://symbios.invalid/contracts/v1/decision-request.schema.json",
-    "title": "DecisionRequest",
-    "description": "Runtime-to-mind request (POST /v1/decisions on the mind worker). Self-contained: the runtime assembles observation, identity, goals and retrieved memories. At most one outstanding request per creature.",
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-      "requestId",
-      "protocolVersion",
-      "worldId",
-      "creatureId",
-      "mode",
-      "trigger",
-      "issuedUnixMillis",
-      "deadlineUnixMillis",
-      "observation",
-      "identity",
-      "activeGoals",
-      "memoryContext"
-    ],
-    "properties": {
-      "requestId": {
-        "$ref": "common.schema.json#/$defs/RequestId"
-      },
-      "protocolVersion": {
-        "$ref": "common.schema.json#/$defs/ProtocolVersion"
-      },
-      "worldId": {
-        "$ref": "common.schema.json#/$defs/WorldId"
-      },
-      "creatureId": {
-        "$ref": "common.schema.json#/$defs/EntityId"
-      },
-      "mode": {
-        "$ref": "#/$defs/CognitionMode"
-      },
-      "trigger": {
-        "$ref": "#/$defs/DecisionTrigger"
-      },
-      "issuedUnixMillis": {
-        "$ref": "common.schema.json#/$defs/UnixMillis"
-      },
-      "deadlineUnixMillis": {
-        "description": "The runtime ignores or revalidates results arriving after this time.",
-        "$ref": "common.schema.json#/$defs/UnixMillis"
-      },
-      "observation": {
-        "$ref": "observation.schema.json"
-      },
-      "identity": {
-        "$ref": "#/$defs/CreatureIdentity"
-      },
-      "activeGoals": {
-        "type": "array",
-        "maxItems": 16,
-        "items": {
-          "$ref": "goal.schema.json"
-        }
-      },
-      "memoryContext": {
-        "description": "Retrieved by bounded recency, importance and entity relevance.",
-        "type": "array",
-        "maxItems": 48,
-        "items": {
-          "$ref": "memory.schema.json"
-        }
-      },
-      "budget": {
-        "description": "Spending grant reserved in the runtime's usage ledger. Absent means no model inference is permitted: use the rule-based provider.",
-        "$ref": "#/$defs/BudgetGrant"
-      }
-    },
-    "$defs": {
-      "CognitionMode": {
-        "title": "CognitionMode",
-        "type": "string",
-        "enum": [
-          "deliberation",
-          "reflection"
-        ]
-      },
-      "DecisionTrigger": {
-        "title": "DecisionTrigger",
-        "type": "string",
-        "enum": [
-          "action_completed",
-          "action_failed",
-          "significant_event",
-          "urgent_need",
-          "blocked_goal",
-          "idle",
-          "sleep",
-          "milestone"
-        ]
-      },
-      "ReasoningEffort": {
-        "title": "ReasoningEffort",
-        "description": "Passed through to the provider; valid values depend on the configured model.",
-        "type": "string",
-        "enum": [
-          "none",
-          "minimal",
-          "low",
-          "medium",
-          "high"
-        ]
-      },
-      "BudgetGrant": {
-        "title": "BudgetGrant",
-        "description": "Upper bound on what the mind may spend on this request. The runtime prices tokens; the mind obeys token caps and reports raw usage per attempt.",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "reservationId",
-          "model",
-          "maxAttempts",
-          "maxInputTokensPerAttempt",
-          "maxOutputTokensPerAttempt",
-          "reservedMicrodollars"
-        ],
-        "properties": {
-          "reservationId": {
-            "$ref": "common.schema.json#/$defs/ReservationId"
-          },
-          "model": {
-            "$ref": "common.schema.json#/$defs/ModelId"
-          },
-          "reasoningEffort": {
-            "$ref": "#/$defs/ReasoningEffort"
-          },
-          "maxAttempts": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 3
-          },
-          "maxInputTokensPerAttempt": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 200000
-          },
-          "maxOutputTokensPerAttempt": {
-            "type": "integer",
-            "minimum": 16,
-            "maximum": 64000
-          },
-          "reservedMicrodollars": {
-            "$ref": "common.schema.json#/$defs/Microdollars"
-          }
-        }
-      },
-      "Trait": {
-        "title": "Trait",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "name",
-          "value"
-        ],
-        "properties": {
-          "name": {
-            "$ref": "common.schema.json#/$defs/Slug"
-          },
-          "value": {
-            "type": "number",
-            "minimum": -1,
-            "maximum": 1
-          }
-        }
-      },
-      "Drive": {
-        "title": "Drive",
-        "description": "Psychological drive level, evolved by documented runtime rules.",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "name",
-          "level"
-        ],
-        "properties": {
-          "name": {
-            "$ref": "common.schema.json#/$defs/Slug"
-          },
-          "level": {
-            "$ref": "common.schema.json#/$defs/UnitInterval"
-          }
-        }
-      },
-      "CreatureIdentity": {
-        "title": "CreatureIdentity",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "creatureId",
-          "temporaryLabel",
-          "traits",
-          "drives",
-          "bornTick"
-        ],
-        "properties": {
-          "creatureId": {
-            "$ref": "common.schema.json#/$defs/EntityId"
-          },
-          "name": {
-            "description": "Self-chosen name; absent until a proposed name is accepted.",
-            "type": "string",
-            "maxLength": 40
-          },
-          "temporaryLabel": {
-            "type": "string",
-            "maxLength": 40
-          },
-          "traits": {
-            "type": "array",
-            "maxItems": 16,
-            "items": {
-              "$ref": "#/$defs/Trait"
-            }
-          },
-          "drives": {
-            "type": "array",
-            "maxItems": 16,
-            "items": {
-              "$ref": "#/$defs/Drive"
-            }
-          },
-          "bornTick": {
-            "$ref": "common.schema.json#/$defs/Tick"
-          }
-        }
-      }
-    }
-  },
-  "https://symbios.invalid/contracts/v1/decision-result.schema.json": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://symbios.invalid/contracts/v1/decision-result.schema.json",
-    "title": "DecisionResult",
-    "description": "Mind-to-runtime response body for POST /v1/decisions. Failures still report usage so the ledger can settle the reservation.",
-    "oneOf": [
-      {
-        "$ref": "decision-proposal.schema.json"
-      },
-      {
-        "$ref": "#/$defs/DecisionFailure"
-      }
-    ],
-    "$defs": {
-      "CognitionFailureCode": {
-        "title": "CognitionFailureCode",
-        "type": "string",
-        "enum": [
-          "refused",
-          "incomplete",
-          "invalid_output",
-          "timeout",
-          "provider_error",
-          "rate_limited",
-          "no_budget",
-          "deadline_exceeded",
-          "internal"
-        ]
-      },
-      "DecisionFailure": {
-        "title": "DecisionFailure",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "outcome",
-          "requestId",
-          "provider",
-          "code",
-          "message",
-          "usage",
-          "latencyMillis"
-        ],
-        "properties": {
-          "outcome": {
-            "const": "failure"
-          },
-          "requestId": {
-            "$ref": "common.schema.json#/$defs/RequestId"
-          },
-          "provider": {
-            "$ref": "decision-proposal.schema.json#/$defs/CognitionProvider"
-          },
-          "code": {
-            "$ref": "#/$defs/CognitionFailureCode"
-          },
-          "message": {
-            "type": "string",
-            "maxLength": 500
-          },
-          "usage": {
-            "$ref": "decision-proposal.schema.json#/$defs/UsageReport"
-          },
-          "latencyMillis": {
-            "$ref": "common.schema.json#/$defs/DurationMillis"
-          }
-        }
       }
     }
   },
@@ -3666,6 +2672,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "job": {
         "$ref": "workshop.schema.json#/$defs/StationJob"
       },
+      "work": {
+        "$ref": "work.schema.json#/$defs/Work",
+        "description": "What a creature put on this object. Taking the object away loses it."
+      },
       "activity": {
         "$ref": "#/$defs/Activity"
       }
@@ -3849,6 +2859,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "targetPosition": {
             "$ref": "common.schema.json#/$defs/Vec3"
+          },
+          "tune": {
+            "$ref": "work.schema.json#/$defs/Tune",
+            "description": "The tune it plays, from its start at startedTick."
           }
         }
       }
@@ -4514,174 +3528,6 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "$ref": "common.schema.json#/$defs/BlockPos"
           }
         }
-      }
-    }
-  },
-  "https://symbios.invalid/contracts/v1/goal.schema.json": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://symbios.invalid/contracts/v1/goal.schema.json",
-    "title": "Goal",
-    "description": "A persistent goal owned by the creature's mind. Created and updated only through validated cognition proposals.",
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-      "goalId",
-      "creatureId",
-      "title",
-      "motivation",
-      "priority",
-      "status",
-      "completionCriteria",
-      "createdTick",
-      "updatedTick",
-      "provenance"
-    ],
-    "properties": {
-      "goalId": {
-        "$ref": "common.schema.json#/$defs/GoalId"
-      },
-      "creatureId": {
-        "$ref": "common.schema.json#/$defs/EntityId"
-      },
-      "title": {
-        "type": "string",
-        "maxLength": 120
-      },
-      "motivation": {
-        "type": "string",
-        "maxLength": 500
-      },
-      "priority": {
-        "$ref": "common.schema.json#/$defs/UnitInterval"
-      },
-      "status": {
-        "$ref": "#/$defs/GoalStatus"
-      },
-      "parentGoalId": {
-        "$ref": "common.schema.json#/$defs/GoalId"
-      },
-      "completionCriteria": {
-        "type": "string",
-        "maxLength": 500
-      },
-      "createdTick": {
-        "$ref": "common.schema.json#/$defs/Tick"
-      },
-      "updatedTick": {
-        "$ref": "common.schema.json#/$defs/Tick"
-      },
-      "provenance": {
-        "$ref": "#/$defs/Provenance"
-      }
-    },
-    "$defs": {
-      "GoalStatus": {
-        "title": "GoalStatus",
-        "type": "string",
-        "enum": [
-          "active",
-          "paused",
-          "completed",
-          "abandoned",
-          "failed"
-        ]
-      },
-      "ProvenanceSource": {
-        "title": "ProvenanceSource",
-        "description": "observation: recorded by the runtime from events; deliberation/reflection: model-generated; rule_policy: rule-based provider; admin_seed: initial configuration.",
-        "type": "string",
-        "enum": [
-          "observation",
-          "deliberation",
-          "reflection",
-          "rule_policy",
-          "admin_seed"
-        ]
-      },
-      "Provenance": {
-        "title": "Provenance",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "source",
-          "sourceEventSeqs"
-        ],
-        "properties": {
-          "source": {
-            "$ref": "#/$defs/ProvenanceSource"
-          },
-          "requestId": {
-            "$ref": "common.schema.json#/$defs/RequestId"
-          },
-          "sourceEventSeqs": {
-            "type": "array",
-            "maxItems": 32,
-            "items": {
-              "$ref": "common.schema.json#/$defs/EventSeq"
-            }
-          }
-        }
-      }
-    }
-  },
-  "https://symbios.invalid/contracts/v1/journal-entry.schema.json": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://symbios.invalid/contracts/v1/journal-entry.schema.json",
-    "title": "JournalEntry",
-    "description": "Creature-authored journal text. An expression, not an authoritative fact; references link it to events and memories.",
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-      "entryId",
-      "creatureId",
-      "tick",
-      "wallUnixMillis",
-      "body",
-      "referencedEventSeqs",
-      "referencedMemoryIds",
-      "provenance"
-    ],
-    "properties": {
-      "entryId": {
-        "$ref": "common.schema.json#/$defs/JournalEntryId"
-      },
-      "creatureId": {
-        "$ref": "common.schema.json#/$defs/EntityId"
-      },
-      "tick": {
-        "$ref": "common.schema.json#/$defs/Tick"
-      },
-      "wallUnixMillis": {
-        "$ref": "common.schema.json#/$defs/UnixMillis"
-      },
-      "title": {
-        "type": "string",
-        "maxLength": 120
-      },
-      "body": {
-        "type": "string",
-        "maxLength": 4000
-      },
-      "mood": {
-        "type": "string",
-        "maxLength": 40
-      },
-      "referencedEventSeqs": {
-        "type": "array",
-        "maxItems": 32,
-        "items": {
-          "$ref": "common.schema.json#/$defs/EventSeq"
-        }
-      },
-      "referencedMemoryIds": {
-        "type": "array",
-        "maxItems": 32,
-        "items": {
-          "$ref": "common.schema.json#/$defs/MemoryId"
-        }
-      },
-      "provenance": {
-        "$ref": "goal.schema.json#/$defs/Provenance"
       }
     }
   },
@@ -5571,7 +4417,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.5\\.0$"
+        "pattern": "^9\\.8\\.0$"
       },
       "bundleId": {
         "$ref": "lab-start.schema.json#/$defs/LabDigest"
@@ -6993,12 +5839,12 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.5\\.0$"
+        "pattern": "^9\\.8\\.0$"
       },
       "checkpointVersion": {
         "type": "integer",
-        "minimum": 20,
-        "maximum": 20
+        "minimum": 22,
+        "maximum": 22
       },
       "key": {
         "$ref": "#/$defs/LabRunKey"
@@ -7312,7 +6158,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.5\\.0$"
+        "pattern": "^9\\.8\\.0$"
       },
       "bundleId": {
         "$ref": "#/$defs/LabDigest"
@@ -7489,7 +6335,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.5\\.0$"
+        "pattern": "^9\\.8\\.0$"
       },
       "profile": {
         "$ref": "#/$defs/LabProfile"
@@ -7638,96 +6484,922 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       }
     }
   },
-  "https://symbios.invalid/contracts/v1/memory.schema.json": {
+  "https://symbios.invalid/contracts/v1/letter.schema.json": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://symbios.invalid/contracts/v1/memory.schema.json",
-    "title": "Memory",
-    "description": "One memory record. Logical types share one store. epistemic separates what was observed from hypotheses and reflections.",
+    "$id": "https://symbios.invalid/contracts/v1/letter.schema.json",
+    "title": "Letter",
+    "$defs": {
+      "LetterFrom": {
+        "title": "LetterFrom",
+        "type": "string",
+        "enum": [
+          "creature",
+          "visitor"
+        ]
+      },
+      "Letter": {
+        "title": "Letter",
+        "description": "A letter in the letter box. A letter says something; it never commands.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "from",
+          "words",
+          "writtenTick"
+        ],
+        "properties": {
+          "id": {
+            "description": "Letters count up from 1 in one world.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000000
+          },
+          "from": {
+            "$ref": "#/$defs/LetterFrom"
+          },
+          "creatureId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "name": {
+            "description": "How the visitor signed.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "writtenTick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "readTick": {
+            "$ref": "common.schema.json#/$defs/Tick",
+            "description": "When a creature read a visitor's letter."
+          }
+        }
+      },
+      "NewLetter": {
+        "title": "NewLetter",
+        "description": "What a visitor puts into the letter box.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "words"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          }
+        }
+      },
+      "LetterPage": {
+        "title": "LetterPage",
+        "description": "The letters a world still keeps, oldest first.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "worldId",
+          "letters"
+        ],
+        "properties": {
+          "worldId": {
+            "$ref": "common.schema.json#/$defs/WorldId"
+          },
+          "letters": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/$defs/Letter"
+            }
+          }
+        }
+      }
+    }
+  },
+  "https://symbios.invalid/contracts/v1/mind-panel.schema.json": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://symbios.invalid/contracts/v1/mind-panel.schema.json",
+    "title": "MindPanel",
+    "description": "What a creature's mind shows of itself, for reading only (ADR 0028). The mind writes it from what it has saved and tells it through its door; the world's server passes it on and uses none of it. Its character is never in it.",
     "type": "object",
     "additionalProperties": false,
     "required": [
-      "memoryId",
-      "creatureId",
-      "type",
-      "content",
-      "epistemic",
-      "importance",
-      "confidence",
-      "createdTick",
-      "createdUnixMillis",
-      "provenance",
-      "relatedEntityIds"
+      "tick",
+      "asleep",
+      "character",
+      "lately",
+      "next",
+      "pastProjects",
+      "notes",
+      "thoughts",
+      "supposes",
+      "foods",
+      "rules",
+      "makes",
+      "remembers",
+      "counts",
+      "models"
     ],
     "properties": {
-      "memoryId": {
-        "$ref": "common.schema.json#/$defs/MemoryId"
-      },
-      "creatureId": {
-        "$ref": "common.schema.json#/$defs/EntityId"
-      },
-      "type": {
-        "$ref": "#/$defs/MemoryType"
-      },
-      "content": {
-        "type": "string",
-        "maxLength": 1000
-      },
-      "epistemic": {
-        "$ref": "#/$defs/EpistemicStatus"
-      },
-      "importance": {
-        "$ref": "common.schema.json#/$defs/UnitInterval"
-      },
-      "confidence": {
-        "$ref": "common.schema.json#/$defs/UnitInterval"
-      },
-      "createdTick": {
+      "tick": {
         "$ref": "common.schema.json#/$defs/Tick"
       },
-      "createdUnixMillis": {
-        "$ref": "common.schema.json#/$defs/UnixMillis"
+      "asleep": {
+        "type": "boolean"
       },
-      "provenance": {
-        "$ref": "goal.schema.json#/$defs/Provenance"
+      "feels": {
+        "type": "string",
+        "maxLength": 120,
+        "description": "How warm or cold it is to its body, and why."
       },
-      "relatedEntityIds": {
+      "quiet": {
+        "type": "boolean",
+        "description": "It has put its thoughts aside for a while, to rest, nap or fish."
+      },
+      "character": {
+        "description": "Always sealed: a reader learns who it is by watching. It is said here so that a missing line is not taken for a fault.",
+        "$ref": "#/$defs/PanelCharacter"
+      },
+      "name": {
+        "description": "The name it gave itself. Absent until it has one.",
+        "$ref": "#/$defs/PanelText"
+      },
+      "mood": {
+        "description": "How it feels, in a few words of its own.",
+        "$ref": "#/$defs/PanelText"
+      },
+      "doing": {
+        "description": "What it is doing. Absent between two things.",
+        "$ref": "#/$defs/PanelDeed"
+      },
+      "lately": {
+        "description": "What it did before, the newest first.",
         "type": "array",
-        "maxItems": 16,
+        "maxItems": 12,
         "items": {
-          "$ref": "common.schema.json#/$defs/EntityId"
+          "$ref": "#/$defs/PanelDeed"
         }
       },
-      "location": {
-        "$ref": "common.schema.json#/$defs/Vec3"
+      "asking": {
+        "description": "The question to a language model that it waits for.",
+        "$ref": "#/$defs/PanelQuestion"
       },
-      "supersedesMemoryId": {
-        "$ref": "common.schema.json#/$defs/MemoryId"
+      "next": {
+        "description": "What it means to do after that, in order.",
+        "type": "array",
+        "maxItems": 12,
+        "items": {
+          "$ref": "#/$defs/PanelText"
+        }
+      },
+      "project": {
+        "description": "What it has set itself to do. Absent when it has nothing in hand.",
+        "$ref": "#/$defs/PanelProject"
+      },
+      "pastProjects": {
+        "description": "What it had set itself before, the newest first.",
+        "type": "array",
+        "maxItems": 12,
+        "items": {
+          "$ref": "#/$defs/PanelPastProject"
+        }
+      },
+      "notes": {
+        "description": "What it wants to keep in mind, in its own words, the newest first.",
+        "type": "array",
+        "maxItems": 24,
+        "items": {
+          "$ref": "#/$defs/PanelMemory"
+        }
+      },
+      "thoughts": {
+        "description": "Its train of thought in its own words, the newest first.",
+        "type": "array",
+        "maxItems": 20,
+        "items": {
+          "$ref": "#/$defs/PanelThought"
+        }
+      },
+      "supposes": {
+        "description": "What it only supposes and has not tried, or not often enough.",
+        "type": "array",
+        "maxItems": 60,
+        "items": {
+          "$ref": "#/$defs/PanelGuess"
+        }
+      },
+      "foods": {
+        "description": "What it has eaten and found good.",
+        "type": "array",
+        "maxItems": 60,
+        "items": {
+          "$ref": "#/$defs/PanelText"
+        }
+      },
+      "rules": {
+        "description": "Rules of thumb that it worked out itself and acts on.",
+        "type": "array",
+        "maxItems": 60,
+        "items": {
+          "$ref": "#/$defs/PanelRule"
+        }
+      },
+      "makes": {
+        "description": "What it has made, and whether it can do it by now.",
+        "type": "array",
+        "maxItems": 60,
+        "items": {
+          "$ref": "#/$defs/PanelSkill"
+        }
+      },
+      "remembers": {
+        "description": "Moments that mattered to it, the newest first.",
+        "type": "array",
+        "maxItems": 20,
+        "items": {
+          "$ref": "#/$defs/PanelMemory"
+        }
+      },
+      "counts": {
+        "$ref": "#/$defs/PanelCounts"
+      },
+      "models": {
+        "$ref": "#/$defs/PanelModels"
+      },
+      "spending": {
+        "description": "Absent when it asks no models.",
+        "$ref": "budget-status.schema.json"
       }
     },
     "$defs": {
-      "MemoryType": {
-        "title": "MemoryType",
+      "PanelText": {
+        "title": "PanelText",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      },
+      "PanelCharacter": {
+        "title": "PanelCharacter",
         "type": "string",
         "enum": [
-          "working",
-          "episodic",
-          "semantic",
-          "spatial",
-          "procedural",
-          "autobiographical"
+          "sealed"
         ]
       },
-      "EpistemicStatus": {
-        "title": "EpistemicStatus",
-        "description": "observed: runtime-recorded fact; hypothesis/reflection: model-generated; confirmed/refuted: hypothesis later checked against events.",
+      "MindLayer": {
+        "title": "MindLayer",
+        "description": "Where an idea came from: its built-in rules, what it learned itself, or one of three kinds of question to a language model.",
         "type": "string",
         "enum": [
-          "observed",
-          "hypothesis",
-          "reflection",
-          "confirmed",
-          "refuted"
+          "rules",
+          "experience",
+          "judgement",
+          "small_thought",
+          "deep_thought"
         ]
+      },
+      "PanelDeed": {
+        "title": "PanelDeed",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tick",
+          "what",
+          "why",
+          "layer"
+        ],
+        "properties": {
+          "tick": {
+            "description": "When it set out to do it.",
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "what": {
+            "$ref": "#/$defs/PanelText"
+          },
+          "why": {
+            "$ref": "#/$defs/PanelText"
+          },
+          "layer": {
+            "$ref": "#/$defs/MindLayer"
+          },
+          "came": {
+            "description": "What came of it. Absent while it is still at it.",
+            "$ref": "#/$defs/PanelText"
+          }
+        }
+      },
+      "PanelQuestion": {
+        "title": "PanelQuestion",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tick",
+          "layer",
+          "about"
+        ],
+        "properties": {
+          "tick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "layer": {
+            "$ref": "#/$defs/MindLayer"
+          },
+          "about": {
+            "$ref": "#/$defs/PanelText"
+          }
+        }
+      },
+      "PanelThought": {
+        "title": "PanelThought",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tick",
+          "layer",
+          "about",
+          "text"
+        ],
+        "properties": {
+          "tick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "layer": {
+            "$ref": "#/$defs/MindLayer"
+          },
+          "about": {
+            "$ref": "#/$defs/PanelText"
+          },
+          "text": {
+            "$ref": "#/$defs/PanelText"
+          },
+          "said": {
+            "description": "What it said aloud with it. Absent when it kept the thought to itself.",
+            "$ref": "#/$defs/PanelText"
+          }
+        }
+      },
+      "PanelProject": {
+        "title": "PanelProject",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "why",
+          "since",
+          "steps"
+        ],
+        "properties": {
+          "title": {
+            "$ref": "#/$defs/PanelText"
+          },
+          "why": {
+            "$ref": "#/$defs/PanelText"
+          },
+          "since": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "steps": {
+            "type": "array",
+            "maxItems": 12,
+            "items": {
+              "$ref": "#/$defs/PanelStep"
+            }
+          },
+          "blocks": {
+            "description": "How far its building is. Absent when it builds nothing.",
+            "$ref": "#/$defs/PanelBlocks"
+          }
+        }
+      },
+      "PanelStep": {
+        "title": "PanelStep",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "done"
+        ],
+        "properties": {
+          "text": {
+            "$ref": "#/$defs/PanelText"
+          },
+          "done": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PanelBlocks": {
+        "title": "PanelBlocks",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "placed",
+          "all"
+        ],
+        "properties": {
+          "placed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "all": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          }
+        }
+      },
+      "PanelPastProject": {
+        "title": "PanelPastProject",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "tick",
+          "finished"
+        ],
+        "properties": {
+          "title": {
+            "$ref": "#/$defs/PanelText"
+          },
+          "tick": {
+            "description": "When it ended.",
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "finished": {
+            "description": "False when it let go of it.",
+            "type": "boolean"
+          }
+        }
+      },
+      "PanelGuess": {
+        "title": "PanelGuess",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "layer"
+        ],
+        "properties": {
+          "text": {
+            "$ref": "#/$defs/PanelText"
+          },
+          "layer": {
+            "$ref": "#/$defs/MindLayer"
+          }
+        }
+      },
+      "PanelRule": {
+        "title": "PanelRule",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "$ref": "#/$defs/PanelText"
+          },
+          "right": {
+            "description": "How often it held up lately.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "wrong": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          }
+        }
+      },
+      "PanelSkill": {
+        "title": "PanelSkill",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "makes",
+          "needs",
+          "worked",
+          "failed",
+          "canDo"
+        ],
+        "properties": {
+          "makes": {
+            "$ref": "#/$defs/PanelText"
+          },
+          "needs": {
+            "$ref": "#/$defs/PanelText"
+          },
+          "worked": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "canDo": {
+            "description": "False while it is only an idea: it worked once, or has failed three times in a row.",
+            "type": "boolean"
+          }
+        }
+      },
+      "PanelMemory": {
+        "title": "PanelMemory",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tick",
+          "text"
+        ],
+        "properties": {
+          "tick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "text": {
+            "$ref": "#/$defs/PanelText"
+          }
+        }
+      },
+      "PanelCounts": {
+        "title": "PanelCounts",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kinds",
+          "places",
+          "moments",
+          "deeds"
+        ],
+        "properties": {
+          "kinds": {
+            "description": "Kinds of things it knows.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "places": {
+            "description": "Single things it remembers, and where.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "moments": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "deeds": {
+            "description": "All it ever set out to do.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "PanelModels": {
+        "title": "PanelModels",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "on"
+        ],
+        "properties": {
+          "on": {
+            "description": "Whether it can ask language models at all.",
+            "type": "boolean"
+          },
+          "why": {
+            "description": "What is missing when it cannot.",
+            "$ref": "#/$defs/PanelText"
+          }
+        }
+      },
+      "CreaturePanel": {
+        "title": "CreaturePanel",
+        "description": "GET /v1/worlds/{worldId}/creatures/{creatureId}/panel: what the creature's mind told last, and whether it is there.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "creatureId",
+          "presence"
+        ],
+        "properties": {
+          "creatureId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "presence": {
+            "description": "away: the body dozes, and the panel is as old as toldUnixMillis says.",
+            "$ref": "world-event.schema.json#/$defs/MindPresence"
+          },
+          "toldUnixMillis": {
+            "$ref": "common.schema.json#/$defs/UnixMillis"
+          },
+          "panel": {
+            "description": "Absent until a mind has told one since the server started.",
+            "$ref": "#"
+          }
+        }
+      }
+    }
+  },
+  "https://symbios.invalid/contracts/v1/mind-reply.schema.json": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://symbios.invalid/contracts/v1/mind-reply.schema.json",
+    "title": "MindReply",
+    "description": "What the world sends a creature's mind through its door (ADR 0028). savedTick says how far the world is saved. After a crash it goes on from there, so a mind keeps what it saw at a tick only once savedTick has reached that tick in the same epoch. When the epoch changed, restoredFromTick of the next world_started event it hears says what was kept.",
+    "oneOf": [
+      {
+        "$ref": "#/$defs/MindWelcome"
+      },
+      {
+        "$ref": "#/$defs/MindSeen"
+      },
+      {
+        "$ref": "#/$defs/MindOutcome"
+      },
+      {
+        "$ref": "#/$defs/MindHeard"
+      },
+      {
+        "$ref": "#/$defs/MindRefusal"
+      }
+    ],
+    "$defs": {
+      "MindWelcome": {
+        "title": "MindWelcome",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "protocolVersion",
+          "worldId",
+          "creatureId",
+          "beginning",
+          "epoch",
+          "stepMillis",
+          "tick",
+          "savedTick"
+        ],
+        "properties": {
+          "type": {
+            "const": "welcome"
+          },
+          "protocolVersion": {
+            "$ref": "common.schema.json#/$defs/ProtocolVersion"
+          },
+          "worldId": {
+            "$ref": "common.schema.json#/$defs/WorldId"
+          },
+          "creatureId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "beginning": {
+            "description": "The epoch in which this world first started. It stays the same for the world's whole life.",
+            "$ref": "common.schema.json#/$defs/Epoch"
+          },
+          "epoch": {
+            "description": "The world's present run. Another epoch than before means that it restarted, and that ticks after its last saved one never were.",
+            "$ref": "common.schema.json#/$defs/Epoch"
+          },
+          "stepMillis": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60000
+          },
+          "tick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "savedTick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          }
+        }
+      },
+      "MindSeen": {
+        "title": "MindSeen",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "id",
+          "savedTick",
+          "observation"
+        ],
+        "properties": {
+          "type": {
+            "const": "seen"
+          },
+          "id": {
+            "$ref": "mind-request.schema.json#/$defs/MindRequestId"
+          },
+          "savedTick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "observation": {
+            "$ref": "observation.schema.json"
+          }
+        }
+      },
+      "MindOutcome": {
+        "title": "MindOutcome",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "id",
+          "outcome"
+        ],
+        "properties": {
+          "type": {
+            "const": "outcome"
+          },
+          "id": {
+            "$ref": "mind-request.schema.json#/$defs/MindRequestId"
+          },
+          "outcome": {
+            "$ref": "action-outcome.schema.json"
+          }
+        }
+      },
+      "MindHeard": {
+        "title": "MindHeard",
+        "description": "What happened to this creature, in order, and only what its own body notices: its actions, its pack, what it inspected and drew, its mind's coming and going, its dozing, and that the world stopped and went on. Anything else it learns by looking.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "events",
+          "cursor",
+          "tick",
+          "savedTick"
+        ],
+        "properties": {
+          "type": {
+            "const": "heard"
+          },
+          "events": {
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "$ref": "world-event.schema.json"
+            }
+          },
+          "cursor": {
+            "description": "Everything of this creature up to here has been told. The mind saves it with what it made of the events.",
+            "$ref": "common.schema.json#/$defs/EventCursor"
+          },
+          "tick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "savedTick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          }
+        }
+      },
+      "MindRefusal": {
+        "title": "MindRefusal",
+        "description": "A request the door did not pass on. Without an id it is about the connection, which then closes.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "error"
+        ],
+        "properties": {
+          "type": {
+            "const": "refused"
+          },
+          "id": {
+            "$ref": "mind-request.schema.json#/$defs/MindRequestId"
+          },
+          "error": {
+            "$ref": "api-error.schema.json"
+          }
+        }
+      }
+    }
+  },
+  "https://symbios.invalid/contracts/v1/mind-request.schema.json": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://symbios.invalid/contracts/v1/mind-request.schema.json",
+    "title": "MindRequest",
+    "description": "What a creature's mind sends through its door, one WebSocket (ADR 0028): a hello first, then looks and actions, and now and then what it shows of itself. Each request with an id gets one MindReply with the same id.",
+    "oneOf": [
+      {
+        "$ref": "#/$defs/MindHello"
+      },
+      {
+        "$ref": "#/$defs/MindLook"
+      },
+      {
+        "$ref": "#/$defs/MindAct"
+      },
+      {
+        "$ref": "#/$defs/MindTell"
+      }
+    ],
+    "$defs": {
+      "MindRequestId": {
+        "title": "MindRequestId",
+        "description": "Chosen by the mind, to match a reply with its request on one connection.",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      },
+      "MindHello": {
+        "title": "MindHello",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "protocolVersion",
+          "after"
+        ],
+        "properties": {
+          "type": {
+            "const": "hello"
+          },
+          "protocolVersion": {
+            "$ref": "common.schema.json#/$defs/ProtocolVersion"
+          },
+          "beginning": {
+            "description": "The beginning of the world this mind belongs to, from its first welcome. The door refuses it in any other world. Absent for a mind that has not lived yet.",
+            "$ref": "common.schema.json#/$defs/Epoch"
+          },
+          "after": {
+            "description": "The last event this mind has taken in, 0 for none. The door tells it everything of its creature since.",
+            "$ref": "common.schema.json#/$defs/EventCursor"
+          }
+        }
+      },
+      "MindLook": {
+        "title": "MindLook",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "id"
+        ],
+        "properties": {
+          "type": {
+            "const": "look"
+          },
+          "id": {
+            "$ref": "#/$defs/MindRequestId"
+          }
+        }
+      },
+      "MindAct": {
+        "title": "MindAct",
+        "description": "Asks for one action. The same commandId again is answered with the recorded outcome and done once.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "id",
+          "command"
+        ],
+        "properties": {
+          "type": {
+            "const": "act"
+          },
+          "id": {
+            "$ref": "#/$defs/MindRequestId"
+          },
+          "command": {
+            "$ref": "action-command.schema.json"
+          }
+        }
+      },
+      "MindTell": {
+        "title": "MindTell",
+        "description": "What the mind shows of itself. The server keeps the last one for readers. It gets no reply and changes nothing in the world.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "panel"
+        ],
+        "properties": {
+          "type": {
+            "const": "tell"
+          },
+          "panel": {
+            "$ref": "mind-panel.schema.json"
+          }
+        }
       }
     }
   },
@@ -7806,6 +7478,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "$ref": "#/$defs/KnownPlace"
         }
       },
+      "letterBell": {
+        "description": "The letter box rings while a visitor's letter waits in it. It is heard all over the world.",
+        "type": "boolean"
+      },
       "recentEvents": {
         "type": "array",
         "maxItems": 32,
@@ -7845,6 +7521,37 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "activity": {
             "$ref": "entity.schema.json#/$defs/Activity"
+          },
+          "warmth": {
+            "$ref": "#/$defs/FeltWarmth"
+          }
+        }
+      },
+      "FeltWarmth": {
+        "title": "FeltWarmth",
+        "description": "What the air feels like to this body, with the wind and the sun on it, walls around it and a fire near it.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "feltCelsius"
+        ],
+        "properties": {
+          "feltCelsius": {
+            "type": "number",
+            "minimum": -100,
+            "maximum": 100
+          },
+          "indoors": {
+            "const": true,
+            "description": "It has a roof over its head and walls on most sides."
+          },
+          "byFire": {
+            "const": true,
+            "description": "A fire warms it."
+          },
+          "inBed": {
+            "const": true,
+            "description": "It lies in a bed."
           }
         }
       },
@@ -7918,6 +7625,25 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "plantCondition": {
             "$ref": "#/$defs/PlantCondition"
+          },
+          "bears": {
+            "description": "What can be put on it.",
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "$ref": "work.schema.json#/$defs/WorkKind"
+            }
+          },
+          "workTitle": {
+            "description": "The title of what is on it, or its first words.",
+            "type": "string",
+            "maxLength": 60
+          },
+          "unreadLetters": {
+            "description": "Only for a letter box: how many letters from visitors wait in it.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 200
           },
           "animal": {
             "$ref": "animal.schema.json#/$defs/AnimalBody"
@@ -8201,6 +7927,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "$ref": "action-command.schema.json#/$defs/WaterSource",
             "description": "A visible finite source from which a litre can currently be drawn. Omitted for unusable water."
           },
+          "cast": {
+            "$ref": "common.schema.json#/$defs/BlockPos",
+            "description": "The farthest open surface cell that a line reaches from here. Only for a creature that carries a rod."
+          },
           "distanceMeters": {
             "type": "number",
             "minimum": 0,
@@ -8235,6 +7965,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "kind": {
             "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "looks": {
+            "$ref": "common.schema.json#/$defs/Slug",
+            "description": "What it looks like, where the kind covers many different things, as landmark does."
           },
           "position": {
             "$ref": "common.schema.json#/$defs/Vec3"
@@ -8586,6 +8320,449 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "fatal": {
             "description": "True when the server will close the connection (e.g. incompatible_version).",
             "type": "boolean"
+          }
+        }
+      }
+    }
+  },
+  "https://symbios.invalid/contracts/v1/thought-draft.schema.json": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://symbios.invalid/contracts/v1/thought-draft.schema.json",
+    "title": "ThoughtDraft",
+    "description": "What a language model answers when the creature's mind has a thought (ADR 0028). Sent as a strict output schema, so every property is required and what does not apply is null or empty. What it wants, the creature's hands try to do. What it says of the world is only a guess until the creature has tried it.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "thought",
+      "say",
+      "mood",
+      "keepGoing",
+      "steps",
+      "project",
+      "work",
+      "tune",
+      "letter",
+      "remember",
+      "keepInMind",
+      "name",
+      "ponder",
+      "guesses"
+    ],
+    "properties": {
+      "thought": {
+        "description": "What goes through its head: one to three sentences in the first person.",
+        "type": "string"
+      },
+      "say": {
+        "description": "What it says aloud, or null.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "mood": {
+        "description": "How it feels, in two to five words, or null if that did not change.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "keepGoing": {
+        "description": "True to carry on with youMeantToDoNext, and add steps after it if there are any. False to leave that and do steps instead.",
+        "type": "boolean"
+      },
+      "steps": {
+        "description": "What it wants to do next, in order.",
+        "type": "array",
+        "maxItems": 12,
+        "items": {
+          "$ref": "#/$defs/ThoughtStep"
+        }
+      },
+      "project": {
+        "description": "A change to its project, or empty to leave it as it is.",
+        "type": "array",
+        "maxItems": 1,
+        "items": {
+          "$ref": "#/$defs/ThoughtProject"
+        }
+      },
+      "work": {
+        "description": "What the step write, paint or carve is to make, or empty.",
+        "type": "array",
+        "maxItems": 1,
+        "items": {
+          "$ref": "#/$defs/ThoughtWork"
+        }
+      },
+      "tune": {
+        "description": "What the step play is to play, or empty.",
+        "type": "array",
+        "maxItems": 1,
+        "items": {
+          "$ref": "#/$defs/ThoughtTune"
+        }
+      },
+      "letter": {
+        "description": "What the step send_letter is to send to the visitors, or null.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "remember": {
+        "description": "One thing worth keeping in mind for days, or null.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "keepInMind": {
+        "description": "Only when the day is over: everything it wants to keep in mind from now on. Otherwise empty.",
+        "type": "array",
+        "maxItems": 16,
+        "items": {
+          "type": "string"
+        }
+      },
+      "name": {
+        "description": "The name it takes, if it has none and one feels right, or null.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "ponder": {
+        "description": "A question worth a long, hard thought, or null.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "guesses": {
+        "description": "Ideas the creature can try, the most promising first. Empty if there is none.",
+        "type": "array",
+        "maxItems": 6,
+        "items": {
+          "$ref": "#/$defs/ThoughtGuess"
+        }
+      }
+    },
+    "$defs": {
+      "ThoughtDeed": {
+        "title": "ThoughtDeed",
+        "type": "string",
+        "enum": [
+          "go_to",
+          "explore",
+          "look_at",
+          "watch",
+          "follow",
+          "eat",
+          "drink",
+          "get",
+          "dig",
+          "fell",
+          "build",
+          "set_down",
+          "pick_up",
+          "plant",
+          "water",
+          "make",
+          "try_together",
+          "rest",
+          "nap",
+          "fish",
+          "light_fire",
+          "write",
+          "paint",
+          "carve",
+          "play",
+          "send_letter",
+          "read_letters"
+        ]
+      },
+      "ThoughtStep": {
+        "title": "ThoughtStep",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "do",
+          "what",
+          "items",
+          "count"
+        ],
+        "properties": {
+          "do": {
+            "$ref": "#/$defs/ThoughtDeed"
+          },
+          "what": {
+            "description": "A mark such as t3 or p2, the name of an item, a ground or a kind of thing, or a direction. Null where nothing is needed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "description": "The items to try together, or the one to take from a thing. Otherwise empty.",
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "string"
+            }
+          },
+          "count": {
+            "description": "How many or how often, or null for one.",
+            "minimum": 0,
+            "maximum": 1000,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      },
+      "ThoughtChange": {
+        "title": "ThoughtChange",
+        "type": "string",
+        "enum": [
+          "start",
+          "update",
+          "finish",
+          "drop"
+        ]
+      },
+      "ThoughtMilestone": {
+        "title": "ThoughtMilestone",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "done"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "done": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ThoughtBlock": {
+        "title": "ThoughtBlock",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mark",
+          "item"
+        ],
+        "properties": {
+          "mark": {
+            "description": "One letter.",
+            "type": "string"
+          },
+          "item": {
+            "description": "The block it stands for, such as block.plank, or a thing to stand there, such as furniture.door.",
+            "type": "string"
+          }
+        }
+      },
+      "ThoughtBuilding": {
+        "title": "ThoughtBuilding",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "blocks",
+          "layers"
+        ],
+        "properties": {
+          "blocks": {
+            "type": "array",
+            "maxItems": 12,
+            "items": {
+              "$ref": "#/$defs/ThoughtBlock"
+            }
+          },
+          "layers": {
+            "description": "From the ground up. A layer is a list of rows from north to south, a row one mark for each block from west to east, and a dot is left empty.",
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "array",
+              "maxItems": 16,
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "ThoughtProject": {
+        "title": "ThoughtProject",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "change",
+          "title",
+          "why",
+          "steps",
+          "building"
+        ],
+        "properties": {
+          "change": {
+            "$ref": "#/$defs/ThoughtChange"
+          },
+          "title": {
+            "description": "A short name for it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "why": {
+            "description": "Why it matters to the creature.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "steps": {
+            "description": "All its steps, and which are done. Empty to leave them.",
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/$defs/ThoughtMilestone"
+            }
+          },
+          "building": {
+            "description": "The drawing, if there is something to build or to redraw. Otherwise empty.",
+            "type": "array",
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/$defs/ThoughtBuilding"
+            }
+          }
+        }
+      },
+      "ThoughtSaying": {
+        "title": "ThoughtSaying",
+        "type": "string",
+        "enum": [
+          "food",
+          "not_food",
+          "gives",
+          "together"
+        ]
+      },
+      "ThoughtGuess": {
+        "title": "ThoughtGuess",
+        "description": "food, not_food: kind is good to eat, or is not. gives: the one item can be taken from kind. together: something can be made of several of one item, or of two to four different ones.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "says",
+          "kind",
+          "items"
+        ],
+        "properties": {
+          "says": {
+            "$ref": "#/$defs/ThoughtSaying"
+          },
+          "kind": {
+            "description": "A name from the scene, or a whole family such as block.*. For together the station it takes, or null.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "description": "Item names from the facts; empty for food and not_food.",
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ThoughtWork": {
+        "title": "ThoughtWork",
+        "description": "Something of its own to write, paint or carve.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "words",
+          "picture",
+          "shape"
+        ],
+        "properties": {
+          "title": {
+            "description": "Its title, or null.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "words": {
+            "description": "What to write on a sign, or null.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "picture": {
+            "description": "What to paint: rows from the top down, all equally long, one letter of the pigments a cell, a dot for bare. Otherwise empty.",
+            "type": "array",
+            "maxItems": 24,
+            "items": {
+              "type": "string"
+            }
+          },
+          "shape": {
+            "description": "What to carve: layers from the bottom up, each a list of rows from back to front, all equally large. Otherwise empty.",
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "array",
+              "maxItems": 16,
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "ThoughtTune": {
+        "title": "ThoughtTune",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "beat",
+          "notes"
+        ],
+        "properties": {
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "beat": {
+            "description": "How many quarter notes a minute, 50 to 200.",
+            "minimum": 20,
+            "maximum": 400,
+            "type": "integer"
+          },
+          "notes": {
+            "description": "Notes with their length in eighths, such as C4:2 or F#5:1, and -:2 for a rest.",
+            "type": "array",
+            "maxItems": 96,
+            "items": {
+              "type": "string"
+            }
           }
         }
       }
@@ -9302,6 +9479,124 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       }
     }
   },
+  "https://symbios.invalid/contracts/v1/work.schema.json": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://symbios.invalid/contracts/v1/work.schema.json",
+    "title": "Work",
+    "$defs": {
+      "WorkKind": {
+        "title": "WorkKind",
+        "description": "What an object can bear.",
+        "type": "string",
+        "enum": [
+          "words",
+          "picture",
+          "shape"
+        ]
+      },
+      "PaintRow": {
+        "title": "PaintRow",
+        "description": "One pigment a cell, from left to right: k black, w white, s stone grey, n brown, t tan, r red, o orange, y yellow, g green, d dark green, c light blue, b blue, v violet, p pink. A dot is left bare.",
+        "type": "string",
+        "pattern": "^[.kwsntroygdcbvp]{1,24}$"
+      },
+      "Work": {
+        "title": "Work",
+        "description": "What a creature wrote, painted or carved on an object. It holds what the object can bear, and nothing else.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 280
+          },
+          "picture": {
+            "description": "Rows from the top down, all equally long.",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 24,
+            "items": {
+              "$ref": "#/$defs/PaintRow"
+            }
+          },
+          "shape": {
+            "description": "Layers from the bottom up, each of rows from back to front, all equally large and at most 16 cells a side.",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": {
+                "$ref": "#/$defs/PaintRow"
+              }
+            }
+          }
+        }
+      },
+      "Note": {
+        "title": "Note",
+        "description": "One note, or a rest when it has no pitch.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "eighths"
+        ],
+        "properties": {
+          "pitch": {
+            "description": "A MIDI key: 60 is middle C.",
+            "type": "integer",
+            "minimum": 48,
+            "maximum": 96
+          },
+          "eighths": {
+            "description": "How long it lasts, in eighths of a beat pair: a quarter note is 2.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          }
+        }
+      },
+      "Tune": {
+        "title": "Tune",
+        "description": "A melody of one voice. An eighth lasts eighthMillis.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "eighthMillis",
+          "notes"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "eighthMillis": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 600
+          },
+          "notes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 96,
+            "items": {
+              "$ref": "#/$defs/Note"
+            }
+          }
+        }
+      }
+    }
+  },
   "https://symbios.invalid/contracts/v1/workshop.schema.json": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://symbios.invalid/contracts/v1/workshop.schema.json",
@@ -9346,6 +9641,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "items": {
               "$ref": "#/$defs/ObjectRule"
             }
+          },
+          "fishing": {
+            "$ref": "#/$defs/FishingRule"
           }
         }
       },
@@ -9408,6 +9706,14 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "drinkable": {
             "type": "boolean"
           },
+          "rod": {
+            "type": "boolean",
+            "description": "A creature that carries it can fish with it."
+          },
+          "instrument": {
+            "type": "boolean",
+            "description": "A creature that carries it can play a tune on it."
+          },
           "seedSpecies": {
             "$ref": "common.schema.json#/$defs/Slug"
           },
@@ -9420,6 +9726,63 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "items": {
               "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug"
             }
+          }
+        }
+      },
+      "FishingRule": {
+        "title": "FishingRule",
+        "description": "What a line brings up. Fish live in the sea and in every body of at least minLiters.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "castMillis",
+          "minLiters",
+          "bitePermille",
+          "catches"
+        ],
+        "properties": {
+          "castMillis": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 120000
+          },
+          "minLiters": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000000
+          },
+          "bitePermille": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 333,
+            "description": "How likely one cast brings something up. Twice that around sunrise and sunset, and half as much again in rain."
+          },
+          "catches": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/$defs/FishingCatch"
+            }
+          }
+        }
+      },
+      "FishingCatch": {
+        "title": "FishingCatch",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "itemType",
+          "weight"
+        ],
+        "properties": {
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "weight": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
           }
         }
       },
@@ -9546,7 +9909,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "lightPermille": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 1000
+            "maximum": 1000,
+            "description": "A station gives it only while a fire burns in it."
           },
           "lightRadiusMm": {
             "type": "integer",
@@ -9560,6 +9924,20 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "climbable": {
             "type": "boolean"
+          },
+          "bears": {
+            "description": "What a creature can put on it: words, a picture, a carved shape.",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "work.schema.json#/$defs/WorkKind"
+            }
+          },
+          "letterBox": {
+            "type": "boolean",
+            "description": "Letters between creatures and visitors go through it."
           }
         }
       },
@@ -9808,9 +10186,6 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "$ref": "#/$defs/GrowthStageChangedEvent"
           },
           {
-            "$ref": "#/$defs/MindRecordCommittedEvent"
-          },
-          {
             "$ref": "#/$defs/EnvironmentSourceChangedEvent"
           },
           {
@@ -9818,6 +10193,24 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           {
             "$ref": "#/$defs/SnowCoverChangedEvent"
+          },
+          {
+            "$ref": "#/$defs/MindPresenceChangedEvent"
+          },
+          {
+            "$ref": "#/$defs/DozeChangedEvent"
+          },
+          {
+            "$ref": "#/$defs/WorkChangedEvent"
+          },
+          {
+            "$ref": "#/$defs/LetterPostedEvent"
+          },
+          {
+            "$ref": "#/$defs/LettersReadEvent"
+          },
+          {
+            "$ref": "#/$defs/FishedEvent"
           }
         ]
       },
@@ -10023,6 +10416,18 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "entity": {
             "$ref": "observation.schema.json#/$defs/ObservedEntity"
+          },
+          "work": {
+            "$ref": "work.schema.json#/$defs/Work",
+            "description": "What is written, painted or carved on it."
+          },
+          "letters": {
+            "description": "The visitors' letters it took from the box and read, oldest first.",
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "$ref": "letter.schema.json#/$defs/Letter"
+            }
           }
         }
       },
@@ -10173,6 +10578,158 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           }
         }
       },
+      "MindPresence": {
+        "title": "MindPresence",
+        "type": "string",
+        "enum": [
+          "connected",
+          "away"
+        ]
+      },
+      "MindPresenceChangedEvent": {
+        "title": "MindPresenceChangedEvent",
+        "description": "A creature's mind connected or left. An input of the world: a restart applies it again. world_started implies that every mind is away.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "creatureId",
+          "presence"
+        ],
+        "properties": {
+          "type": {
+            "const": "mind_presence_changed"
+          },
+          "creatureId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "presence": {
+            "$ref": "#/$defs/MindPresence"
+          }
+        }
+      },
+      "WorkChangedEvent": {
+        "title": "WorkChangedEvent",
+        "description": "A creature wrote, painted or carved on an object.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "entityId",
+          "work"
+        ],
+        "properties": {
+          "type": {
+            "const": "work_changed"
+          },
+          "entityId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "work": {
+            "$ref": "work.schema.json#/$defs/Work"
+          }
+        }
+      },
+      "FishedEvent": {
+        "title": "FishedEvent",
+        "description": "A creature drew in its line.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "bodyId",
+          "cell"
+        ],
+        "properties": {
+          "type": {
+            "const": "fished"
+          },
+          "bodyId": {
+            "$ref": "block-world.schema.json#/$defs/WaterBodyId"
+          },
+          "cell": {
+            "$ref": "common.schema.json#/$defs/BlockPos"
+          },
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug",
+            "description": "What hung on it. Absent when nothing did."
+          }
+        }
+      },
+      "LetterPostedEvent": {
+        "title": "LetterPostedEvent",
+        "description": "A creature or a visitor put a letter into the letter box. A visitor's letter is an input of the world, which replay delivers again.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "letter"
+        ],
+        "properties": {
+          "type": {
+            "const": "letter_posted"
+          },
+          "letter": {
+            "$ref": "letter.schema.json#/$defs/Letter"
+          }
+        }
+      },
+      "LettersReadEvent": {
+        "title": "LettersReadEvent",
+        "description": "A creature read visitors' letters at the letter box.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "creatureId",
+          "letterIds"
+        ],
+        "properties": {
+          "type": {
+            "const": "letters_read"
+          },
+          "creatureId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "letterIds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 4,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000000
+            }
+          }
+        }
+      },
+      "DozeChangedEvent": {
+        "title": "DozeChangedEvent",
+        "description": "A body without a mind dozed off, or woke because its mind connected.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "creatureId",
+          "dozing",
+          "since"
+        ],
+        "properties": {
+          "type": {
+            "const": "doze_changed"
+          },
+          "creatureId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "dozing": {
+            "type": "boolean"
+          },
+          "since": {
+            "description": "The tick it dozed off: this event's own tick when dozing is true.",
+            "$ref": "common.schema.json#/$defs/Tick"
+          }
+        }
+      },
       "GrowthStageChangedEvent": {
         "title": "GrowthStageChangedEvent",
         "type": "object",
@@ -10195,46 +10752,6 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "to": {
             "$ref": "entity.schema.json#/$defs/GrowthStage"
-          }
-        }
-      },
-      "MindRecordKind": {
-        "title": "MindRecordKind",
-        "type": "string",
-        "enum": [
-          "goal",
-          "memory",
-          "journal_entry",
-          "identity"
-        ]
-      },
-      "MindRecordCommittedEvent": {
-        "title": "MindRecordCommittedEvent",
-        "description": "A validated cognition proposal was persisted (goal, memory, journal entry or identity change).",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "type",
-          "creatureId",
-          "record",
-          "recordId"
-        ],
-        "properties": {
-          "type": {
-            "const": "mind_record_committed"
-          },
-          "creatureId": {
-            "$ref": "common.schema.json#/$defs/EntityId"
-          },
-          "record": {
-            "$ref": "#/$defs/MindRecordKind"
-          },
-          "recordId": {
-            "type": "string",
-            "pattern": "^(gol|mem|jrn|ent)_[0-9a-z]{3,40}$"
-          },
-          "requestId": {
-            "$ref": "common.schema.json#/$defs/RequestId"
           }
         }
       },
@@ -10484,7 +11001,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.5\\.0$"
+        "pattern": "^9\\.8\\.0$"
       },
       "worldId": {
         "$ref": "common.schema.json#/$defs/WorldId"
@@ -11430,18 +11947,6 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "stopping"
         ]
       },
-      "CognitionState": {
-        "title": "CognitionState",
-        "description": "online: model inference available; degraded: retries or slow; offline: worker unreachable (reflex policy only); budget_exhausted: rule-based fallback; disabled: by configuration.",
-        "type": "string",
-        "enum": [
-          "online",
-          "degraded",
-          "offline",
-          "budget_exhausted",
-          "disabled"
-        ]
-      },
       "TelemetryState": {
         "title": "TelemetryState",
         "type": "string",
@@ -11458,16 +11963,12 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "additionalProperties": false,
         "required": [
           "simulation",
-          "cognition",
           "telemetry",
           "timeScale"
         ],
         "properties": {
           "simulation": {
             "$ref": "#/$defs/SimulationState"
-          },
-          "cognition": {
-            "$ref": "#/$defs/CognitionState"
           },
           "telemetry": {
             "$ref": "#/$defs/TelemetryState"

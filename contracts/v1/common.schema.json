@@ -35,35 +35,15 @@
     },
     "RequestId": {
       "title": "RequestId",
-      "description": "Identifier of one DecisionRequest.",
+      "description": "Identifier of one request of a mind.",
       "type": "string",
       "pattern": "^req_[0-9a-z]{8,40}$"
     },
     "CorrelationId": {
       "title": "CorrelationId",
-      "description": "Command or decision request that caused an effect.",
+      "description": "Command that caused an effect.",
       "type": "string",
       "pattern": "^(cmd|req)_[0-9a-z]{8,40}$"
-    },
-    "ReservationId": {
-      "title": "ReservationId",
-      "type": "string",
-      "pattern": "^rsv_[0-9a-z]{8,40}$"
-    },
-    "GoalId": {
-      "title": "GoalId",
-      "type": "string",
-      "pattern": "^gol_[0-9a-z]{3,40}$"
-    },
-    "MemoryId": {
-      "title": "MemoryId",
-      "type": "string",
-      "pattern": "^mem_[0-9a-z]{3,40}$"
-    },
-    "JournalEntryId": {
-      "title": "JournalEntryId",
-      "type": "string",
-      "pattern": "^jrn_[0-9a-z]{3,40}$"
     },
     "DeviceId": {
       "title": "DeviceId",

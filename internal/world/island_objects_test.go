@@ -22,6 +22,7 @@ var openingObjects = []struct {
 	{"ent_000036", "furniture.bed"},
 	{"ent_000037", "furniture.table"},
 	{"ent_000038", "furniture.lantern"},
+	{"ent_letterbox", "furniture.letter_box"}, // no number, so it takes none from what is placed later
 }
 
 const (

@@ -2,7 +2,6 @@ import { expect, it } from "vitest";
 import islandEntities from "../../../worlds/island/entities.json" with { type: "json" };
 import islandManifest from "../../../worlds/island/manifest.json" with { type: "json" };
 import {
-  DecisionRequestFixtures,
   EntityFixtures,
   ObservationFixtures,
   streamFixtures,
@@ -51,10 +50,7 @@ it("keeps the cottage's bed at its place across startup, recordings and known pl
   const home = { x: -9, y: 7, z: 11.75 };
   expect(bed.placedItemType).toBe("furniture.bed");
   expect(bed.transform.position).toEqual(home);
-  const observations = [
-    ...Object.values(ObservationFixtures),
-    ...Object.values(DecisionRequestFixtures).map((r) => r.observation),
-  ];
+  const observations = Object.values(ObservationFixtures);
   const fixtures = Object.values(EntityFixtures).filter((e) => e.id === bed.id);
   const recorded = snapshots.flatMap((s) => s.entities.filter((e) => e.id === bed.id));
   const places = observations.filter((o) => o.worldId === worldId).flatMap((o) => o.knownPlaces.filter((p) => p.entityId === bed.id));

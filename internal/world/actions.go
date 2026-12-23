@@ -3,6 +3,7 @@ package world
 import (
 	"cmp"
 	"fmt"
+	"reflect"
 	"slices"
 
 	"symbios/generated/go/contracts"
@@ -59,6 +60,14 @@ func (a activeAction) handler() (actionHandler, bool) {
 		return actionHandler{admit: admitBuild, complete: completeBuild, target: buildTarget}, true
 	case contracts.ActionKindPickUp:
 		return actionHandler{admit: admitPickUp, complete: completePickUp, target: pickUpTarget}, true
+	case contracts.ActionKindInscribe:
+		return actionHandler{admit: admitInscribe, complete: completeInscribe, target: inscribeTarget}, true
+	case contracts.ActionKindPlay:
+		return actionHandler{admit: admitPlay, complete: completePlay}, true
+	case contracts.ActionKindPostLetter:
+		return actionHandler{admit: admitPost, complete: completePost, target: postTarget}, true
+	case contracts.ActionKindFish:
+		return actionHandler{admit: admitFish, complete: completeFish, target: fishTarget}, true
 	}
 	return actionHandler{}, false
 }
@@ -164,6 +173,10 @@ func (s *State) submitAction(cmd contracts.ActionCommand, out *StepOutput, pause
 		if reason != "" {
 			return reason, false
 		}
+		// Only its mind acts for a creature, and a mind connects first.
+		if s.mindAbsent(cmd.CreatureID) {
+			return contracts.ActionReasonCodePreconditionFailed, false
+		}
 		def, defined := s.actionDefinition(kind)
 		if d := cmd.Action.DrinkParams; d != nil && d.TargetEntityID != nil {
 			a.Drink = &contracts.WaterSource{}
@@ -250,11 +263,15 @@ func (ActionSystem) Dirty(*State) []int { return nil }
 // the ice of a frozen pool (liquids law 9), and a dig that takes a snowy
 // patch's last support publishes the patch bare. Law 9: pick_up returns a
 // placed object to the pack and removes its entity. Law 10: gather takes
-// from an animal.
+// from an animal. Law 11: a creature may try to eat or drink anything it holds
+// or reaches, wild scenery too, and learns at the end whether it was food.
+// Law 12: a creature inscribes objects, plays tunes and posts letters, and a
+// block built into its own feet cell lifts it, as one dug from under them
+// lowers it. Law 13: a creature with a rod fishes in any water.
 func (ActionSystem) Spec() SystemSpec {
 	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation}
-	return SystemSpec{Version: 10, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop", "animals"}, Reads: append(all, FacetWeather), Writes: all,
-		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "entity_removed", "station_job_changed", "water_transferred", "inspected", "snow_cover_changed"}}
+	return SystemSpec{Version: 13, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop", "animals", "minds"}, Reads: append(all, FacetWeather), Writes: all,
+		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "entity_removed", "station_job_changed", "water_transferred", "inspected", "snow_cover_changed", "work_changed", "letter_posted", "letters_read", "fished"}}
 }
 
 func (ActionSystem) Step(s *State, out *StepOutput) {
@@ -302,7 +319,7 @@ func (s *State) stepTimed(a *activeAction, out *StepOutput) bool {
 	}
 	if starting {
 		actor.Creature.Asleep = a.Kind == contracts.ActionKindSleep
-		actor.Creature.HeldItem = copyPtr(selectedTool(rec.Command.Action))
+		actor.Creature.HeldItem = copyPtr(inHand(rec.Command.Action))
 		phase := contracts.ActionPhasePerform
 		rec.Outcome.Phase = &phase
 		s.transitionAction(a.CommandID, contracts.ActionStatusRunning, "", out)
@@ -325,8 +342,10 @@ func (s *State) stepTimed(a *activeAction, out *StepOutput) bool {
 		actor.Activity.TargetEntityID = copyPtr(p.StationEntityID)
 	} else if p := rec.Command.Action.WaterParams; p != nil {
 		actor.Activity.TargetEntityID = copyPtr(p.TargetEntityID)
-	} else if p := rec.Command.Action.PickUpParams; p != nil {
-		actor.Activity.TargetEntityID = copyPtr(&p.TargetEntityID)
+	} else if id := objectTarget(rec.Command.Action); id != nil {
+		actor.Activity.TargetEntityID = copyPtr(id)
+	} else if p := rec.Command.Action.PlayParams; p != nil {
+		actor.Activity.Tune = copyTune(&p.Tune)
 	} else {
 		actor.Activity.TargetEntityID = copyPtr(personalTargetID(rec.Command.Action))
 	}
@@ -466,7 +485,7 @@ func (s *State) validateActionStatus(a activeAction, rec *CommandRecordState) er
 		if o.StartedTick == nil || *o.StartedTick > s.Tick || o.AppliedTick != *o.StartedTick || o.Phase == nil || *o.Phase != phase {
 			return fmt.Errorf("world: invalid running action %s", a.CommandID)
 		}
-		tool = selectedTool(rec.Command.Action)
+		tool = inHand(rec.Command.Action)
 	default:
 		return fmt.Errorf("world: inactive command %s has an action cursor", a.CommandID)
 	}
@@ -483,8 +502,14 @@ func (s *State) validateActionStatus(a activeAction, rec *CommandRecordState) er
 			return fmt.Errorf("world: invalid station target for %s", a.CommandID)
 		}
 		// The object may be gone by now, so only its ID is fixed.
-		if p := rec.Command.Action.PickUpParams; act != nil && p != nil && !sameSelection(act.TargetEntityID, &p.TargetEntityID) {
-			return fmt.Errorf("world: invalid pick-up target for %s", a.CommandID)
+		if id := objectTarget(rec.Command.Action); act != nil && id != nil && !sameSelection(act.TargetEntityID, id) {
+			return fmt.Errorf("world: invalid object target for %s", a.CommandID)
+		}
+		if p := rec.Command.Action.PlayParams; act != nil && ((act.Tune != nil) != (p != nil) || p != nil && !reflect.DeepEqual(*act.Tune, p.Tune)) {
+			return fmt.Errorf("world: invalid tune for %s", a.CommandID)
+		}
+		if act != nil && rec.Command.Action.FishParams != nil && !sameSelection(act.TargetPosition, fishTarget(s, rec.Command)) {
+			return fmt.Errorf("world: invalid water for %s", a.CommandID)
 		}
 		if act != nil && isPersonal(a.Kind) && (!sameSelection(act.TargetEntityID, personalTargetID(rec.Command.Action)) || !sameSelection(act.TargetPosition, a.personalTarget(s, rec.Command))) {
 			return fmt.Errorf("world: invalid personal target for %s", a.CommandID)

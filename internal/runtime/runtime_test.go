@@ -1,12 +1,7 @@
 package runtime_test
 
 import (
-	"bytes"
 	"context"
-	"errors"
-	"net/http"
-	"net/http/httptest"
-	"os"
 	"testing"
 	"time"
 
@@ -78,59 +73,6 @@ func TestPauseStopsTicksAndIsDurable(t *testing.T) {
 func TestEpochsDifferPerProcess(t *testing.T) {
 	if runtime.NewEpoch() == runtime.NewEpoch() {
 		t.Fatal("epochs must be unique")
-	}
-}
-
-func TestMindClientValidatesBothDirections(t *testing.T) {
-	reqRaw, err := os.ReadFile("../../contracts/v1/fixtures/valid/DecisionRequest/rule-based-no-budget.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	req, err := contracts.Decode[contracts.DecisionRequest](reqRaw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	req.DeadlineUnixMillis = contracts.UnixMillis(time.Now().Add(5 * time.Second).UnixMilli())
-	resRaw, _ := os.ReadFile("../../contracts/v1/fixtures/valid/DecisionProposal/rule-based-wait.json")
-
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, hr *http.Request) {
-		if hr.Header.Get("Authorization") != "Bearer secret" {
-			w.WriteHeader(http.StatusUnauthorized)
-			_, _ = w.Write([]byte(`{"code":"unauthorized","message":"bad token"}`))
-			return
-		}
-		_, _ = w.Write(resRaw)
-	}))
-	defer srv.Close()
-
-	c := &runtime.MindClient{BaseURL: srv.URL, Token: "secret"}
-	res, err := c.Decide(context.Background(), req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.DecisionProposal == nil || res.DecisionProposal.Provider != contracts.CognitionProviderRuleBased {
-		t.Fatalf("unexpected result %+v", res)
-	}
-	// A complete proposal plus whitespace fills the limit exactly. A
-	// trailing byte outside that prefix must not evade validation.
-	payload := append(resRaw, bytes.Repeat([]byte(" "), (1<<20)-len(resRaw))...)
-	large := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, hr *http.Request) {
-		_, _ = w.Write(payload)
-		_, _ = w.Write([]byte("!"))
-	}))
-	defer large.Close()
-	oversized := &runtime.MindClient{BaseURL: large.URL, Token: "secret"}
-	if _, err := oversized.Decide(t.Context(), req); !errors.Is(err, runtime.ErrMindUnavailable) {
-		t.Errorf("oversized response: %v", err)
-	}
-	bad := &runtime.MindClient{BaseURL: srv.URL, Token: "wrong"}
-	if _, err := bad.Decide(context.Background(), req); err == nil {
-		t.Fatal("unauthorized must surface as an error")
-	}
-	other := req
-	other.RequestID = "req_zzzzzzzzzz"
-	if _, err := c.Decide(context.Background(), other); err == nil {
-		t.Fatal("a result for another request must be rejected")
 	}
 }
 

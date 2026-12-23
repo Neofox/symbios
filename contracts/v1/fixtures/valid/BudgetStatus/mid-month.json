@@ -1,0 +1,28 @@
+{
+  "monthStartUnixMillis": 1796083200000,
+  "monthEndUnixMillis": 1798761600000,
+  "settledMicrodollars": 17250000,
+  "reservedMicrodollars": 3600,
+  "todayMicrodollars": 413600,
+  "pricingVerified": true,
+  "lasting": true,
+  "trial": {
+    "name": "first-day",
+    "limitMicrodollars": 3000000,
+    "chargedMicrodollars": 410000
+  },
+  "byModel": [
+    {
+      "model": "example-deliberation-model",
+      "mode": "small_thought",
+      "requests": 812,
+      "chargedMicrodollars": 14100000
+    },
+    {
+      "model": "example-reflection-model",
+      "mode": "deep_thought",
+      "requests": 6,
+      "chargedMicrodollars": 3150000
+    }
+  ]
+}

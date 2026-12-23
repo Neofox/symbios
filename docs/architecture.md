@@ -22,7 +22,7 @@ This is the source specification for bootstrap and implementation agents. It sup
 | Area | Proposed default | Rationale |
 | - | - | - |
 | Authoritative simulation and runtime | Go | Deterministic headless execution, long-running process, simple deployment, efficient concurrency |
-| Cognition worker | TypeScript / Node.js, official OpenAI SDK (`openai`) | Responses API, Structured Outputs, configurable models, rule fallback |
+| The creature's mind | Go, a program of its own, official OpenAI library (`openai-go`) | Its own rules and what it learned first; Decisions and Responses APIs as tools ([ADR 0006](adr/0006-cognition-boundary-openai-adapter.md)) |
 | Observer | React + TypeScript + Three.js / React Three Fiber | Browser-native 3D and excellent interactive UI |
 | Graphics | WebGL2 baseline; evaluate WebGPU / TSL | Choose using an actual scene and device tests, not hype |
 | Wire contracts | Versioned JSON Schema, OpenAPI for HTTP, generated Go/TS types | One language-neutral boundary, validated messages |
@@ -31,13 +31,13 @@ This is the source specification for bootstrap and implementation agents. It sup
 | IoT | MQTT / Mosquitto; ESP32 firmware in C++ | Real and synthetic sensors use the same ingress |
 | Development | Go modules, pnpm workspaces, Docker Compose, CI | Small number of deployables; no distributed queue or Kubernetes |
 
-Go is a design choice, not a performance requirement proven by benchmarking. Use the official OpenAI JavaScript/TypeScript SDK directly in the cognition worker, behind a small MindProvider interface. No Vercel AI SDK or additional agent framework is required for Genesis. Keep cognition separate from Go and do not duplicate intelligence logic across languages. The initial deployment is two backend processes plus the web UI, database and optional MQTT broker.
+Go is a design choice, not a performance requirement proven by benchmarking. The mind is a second Go program that connects to the runtime ([ADR 0028](adr/0028-a-mind-outside-the-world.md)). It uses the official OpenAI library behind two small interfaces, and no agent framework. The initial deployment is two backend processes plus the web UI, a database for each and an optional MQTT broker.
 
 ```mermaid
 flowchart TD
   UI[Observer browser] <-->|HTTP and WebSocket| GO[Go authoritative runtime]
-  GO <-->|Versioned observations and proposals| MIND[TypeScript cognition worker]
-  MIND --> LLM[OpenAI Responses API]
+  MIND[Creature's mind, Go] <-->|See, hear back, act| GO
+  MIND --> LLM[OpenAI models]
   GO <--> DB[(PostgreSQL)]
   ESP[ESP32 and synthetic devices] --> MQTT[MQTT broker]
   MQTT --> GO
@@ -47,11 +47,11 @@ flowchart TD
 
 ## Authority and dependency rules
 
-- Go is the only authority for world state, biological needs, action acceptance and durable world events. It owns mind persistence through a narrow interface, validates proposed cognition changes and serializes accepted commands.
+- Go is the only authority for world state, biological needs, action acceptance and durable world events. It serializes accepted commands and has no thinking part. The mind keeps its own records.
 
 - The world package has no dependency on networking, databases, AI or renderer code. Use deterministic inputs, fixed steps, seeded PRNG, stable iteration order and explicit simulated time.
 
-- The cognition worker consumes bounded observations and memory context; it proposes decisions, goals and memory/journal changes. It never directly writes world state, launches arbitrary processes or accesses host credentials.
+- The mind gets bounded observations of its own creature and events that its body would notice, and asks for actions. It keeps its memories, skills, character, life and spending in its own database. It never writes world state, launches processes or reads the world's database.
 
 - The browser is a read-only observer by default. It interpolates authoritative poses and visualizes semantic actions; no game state is simulated independently in React.
 
@@ -103,7 +103,7 @@ Commands are idempotent. A command carries an ID, creature ID, action kind, type
 
 Go handles all fifteen [action kinds](wiki/actions.md). `move_to` follows a route. `dig`, `build_block` and `clear` edit the world. `place` checks the entire rotated box for reach and sight before testing occupancy or support. `craft` uses the [installed recipes](wiki/recipes.md) by hand or at a station. A command can explicitly select one retained tool where allowed. Gathering from a multi-product plant requires an explicit item selection. Clearing divides its reserves between yield and litter, leaving independent buried seeds in place.
 
-A `gather` can also draw a litre from a visible finite pool, respecting outstanding soil and evaporation claims. `plant` spends one seed and `water` transfers a carried litre to a bed. Sown and dispersed seeds share the same growth laws. `inspect` returns public details. `eat` and `drink` spend real servings. `rest`, `sleep` and `wait` advance with the world. Sleeping sets a flag while running. All four needs stay fixed. Journal writing and memory updates are cognition proposals. Record a world action as completed only when Go confirms its outcome.
+A `gather` can also draw a litre from a visible finite pool, respecting outstanding soil and evaporation claims. `plant` spends one seed and `water` transfers a carried litre to a bed. Sown and dispersed seeds share the same growth laws. `inspect` returns public details. `eat` and `drink` may be tried on anything held or in reach, and spend a real serving only of what is food. `rest`, `sleep` and `wait` advance with the world. Sleeping sets a flag while running. All four needs stay fixed. Journal writing and memory updates are cognition proposals. Record a world action as completed only when Go confirms its outcome.
 
 ## Perception and autonomy
 
@@ -115,14 +115,14 @@ The creature receives its bodily state, nearby observed entities, local conditio
 
 Maintain canonical JSON Schemas in `contracts/v1/` and OpenAPI for HTTP. Generate Go and TypeScript bindings reproducibly; CI rejects generation drift. Validate at runtime on both sides using fixtures for valid and invalid cases. Contract changes require architecture owner review, a compatibility check and a version/migration plan. Do not let parallel agents invent competing DTOs.
 
-Required schemas: WorldManifest, Entity, CreatureBody, Observation, ActionDefinition, ActionCommand, ActionOutcome, WorldEvent, WorldSnapshot, EntityDelta, Goal, Memory, JournalEntry, DecisionRequest, DecisionProposal, SensorReading, DeviceStatus, EnvironmentMapping and CapabilityDefinition.
+Required schemas: WorldManifest, Entity, CreatureBody, Observation, ActionDefinition, ActionCommand, ActionOutcome, WorldEvent, WorldSnapshot, EntityDelta, MindRequest, MindReply, ThoughtDraft, BudgetStatus, SensorReading, DeviceStatus, EnvironmentMapping and CapabilityDefinition.
 
 | Contract | Required semantics |
 | - | - |
 | WorldManifest | Protocol version, world ID, world rules and available action schemas |
 | Observation | World ID, tick/revision, creature state, bounded visible entities, available actions, local environmental variables and relevant event refs |
-| DecisionRequest | Unique request ID, observation, retrieved memory context, active goals, current budget and deadline |
-| DecisionProposal | Request ID, typed candidate action or plan, goal/memory changes and brief inspectable rationale; no hidden reasoning trace |
+| MindRequest, MindReply | What a mind says at the door of its creature, and what the world answers: a look, news, the outcome of an action |
+| ThoughtDraft | One short thought and at most eight guesses in four fixed forms; no hidden reasoning trace |
 | ActionOutcome | Command ID, lifecycle status, reason code, progress, applied revision and event references |
 | WorldEvent | Durable monotonic sequence, simulation tick, wall time, world ID, actor/subject IDs, typed payload, correlation ID |
 | WorldSnapshot | Schema/version, simulation time, revision, event cursor, entities, environment, relevant statuses |
@@ -135,11 +135,11 @@ Specify integer timestamp units and finite numeric ranges. Establish stable ID f
 
 **Plant nutrition.** Roots request only what fits in free reserve. The [species bound](superpowers/specs/2026-12-13-world-4-1-nutrients.md) allows one peak day of uptake plus the cost of the largest single live crop. Existing products are prepaid. Each soil interval supplies the same fraction to stress and production using free reserves and new grants. Between integer draws a plant that requires nutrients needs either a reserve or soil stock left after every grant of that interval in its zone. Paid maintenance returns whole nutrient units from the free reserve to the local litter pool. The fractional remainder survives stage changes and restart. Soil receives the return through decay.
 
-**Current recovery boundary.** [ADR 0014](adr/0014-complete-worlds.md) requires climate and soil for every world. [ADR 0015](adr/0015-vegetation.md) adds a required vegetation catalog and opening population, which may be empty. [ADR 0020](adr/0020-workshop.md) adds workshop jobs and an ordered list of deadlines derived from them. [ADR 0022](adr/0022-four-seasons.md) adds snow, ice and plant dormancy. [ADR 0023](adr/0023-island-redesign.md) adds baseflow and transpiration to the field ledger and each plant's transpiration carry. Start a fresh store after a change of bundle, laws, schedule or format, including between intermediate builds. [ADR 0027](adr/0027-animals.md) adds what each animal keeps to itself: its home, its goal, when it next chooses and its random stream. Recovery requires checkpoint 20 (18 sections, [ADR 0027](adr/0027-animals.md#versions)), protocol 9.5.0, block format 3, the original bundle, the exact phase-zero schedule (weather 2, rain 3, soil 6, liquids 10, vegetation 5, resources 1, workshop 1, animals 1, actions 10) and complete records including seed cohorts, stocks, fractional carries, the vegetation random stream and the admitted material of each pending dig. The file store and PostgreSQL keep the same binary checkpoint bytes. Restart restores the newest checkpoint, replays to the last durable tick and opens a new epoch. It rejects earlier formats and adds no time for the outage. The state hash remains independent of the storage encoding. Without a store selection or database URL the runtime uses memory. [Startup options](../README.md#quickstart)
+**Current recovery boundary.** [ADR 0014](adr/0014-complete-worlds.md) requires climate and soil for every world. [ADR 0015](adr/0015-vegetation.md) adds a required vegetation catalog and opening population, which may be empty. [ADR 0020](adr/0020-workshop.md) adds workshop jobs and an ordered list of deadlines derived from them. [ADR 0022](adr/0022-four-seasons.md) adds snow, ice and plant dormancy. [ADR 0023](adr/0023-island-redesign.md) adds baseflow and transpiration to the field ledger and each plant's transpiration carry. Start a fresh store after a change of bundle, laws, schedule or format, including between intermediate builds. [ADR 0027](adr/0027-animals.md) adds what each animal keeps to itself: its home, its goal, when it next chooses and its random stream. [ADR 0028](adr/0028-a-mind-outside-the-world.md) adds whether each creature's mind is connected. [ADR 0029](adr/0029-works-and-letters.md) adds works on objects and the letters. Recovery requires checkpoint 22 (20 sections, [ADR 0029](adr/0029-works-and-letters.md)), protocol 9.8.0, block format 3, the original bundle, the exact phase-zero schedule (weather 2, rain 3, soil 6, liquids 10, vegetation 5, resources 1, workshop 1, animals 1, minds 1, actions 12) and complete records including seed cohorts, stocks, fractional carries, the vegetation random stream and the admitted material of each pending dig. The file store and PostgreSQL keep the same binary checkpoint bytes. Restart restores the newest checkpoint, replays to the last durable tick and opens a new epoch. It rejects earlier formats and adds no time for the outage. The state hash remains independent of the storage encoding. Without a store selection or database URL the runtime uses memory. [Startup options](../README.md#quickstart)
 
 The remaining storage requirements describe the Genesis target.
 
-PostgreSQL stores world configuration, checkpoints, event log, accepted commands, creature identity, goals, memories, decisions, journal entries, telemetry, device metadata, capability definitions and usage ledger. Use migration tooling (e.g. SQL migrations and sqlc or a comparable reviewed Go DB layer). No dedicated vector database initially.
+PostgreSQL stores world configuration, checkpoints, event log, accepted commands, telemetry, device metadata and capability definitions. The mind has a database and a login of its own for its memories, its life and the usage ledger. Use migration tooling (e.g. SQL migrations and sqlc or a comparable reviewed Go DB layer). No dedicated vector database initially.
 
 Store atomic checkpoints and semantic events, not every rendered frame. Commit durable semantic mutations, accepted/completed command records, event sequences and matching state/checkpoint data together; broadcast durable events only after commit. For continuous motion, persist periodic consistent checkpoints (initial target one second, benchmark and tune); restart resumes the last committed state, not an uncommitted rendered pose. Persist pending actions, dedupe IDs, RNG state and inference reservations. Use a single active runtime writer per world; prevent duplicate startup writers. Do not retroactively advance offline simulation by default.
 
@@ -149,7 +149,7 @@ On reconnect the browser requests a snapshot and resumes deltas from a compatibl
 
 The creature has a mind with persistent identity, configurable traits, biological needs from Go, psychological drives, goals, beliefs, relationships and memory. It begins unnamed or with a temporary identifier and may propose its own name. Do not script its hobbies, beliefs or discoveries.
 
-Separate cognition into three levels: deterministic survival/routine policy, deliberation with an inexpensive model, and occasional reflective reasoning with a more capable model. Movement, action duration and resource rules never require inference. Implement `OpenAIMindProvider` with the official `openai` npm package and Responses API, alongside `RuleBasedMindProvider` for offline operation and deterministic tests. Configure separate deliberation and reflection model IDs and reasoning effort settings; select eligible models by measured quality, latency and credit consumption. Use strict Structured Outputs derived from the canonical decision schema, validate again in Go, and handle refusals, incomplete responses and API errors explicitly. Symbios owns memory and context assembly; provider conversation state is not authoritative. See the [official SDK](https://github.com/openai/openai-node) and [Structured Outputs guide](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses). Psychological drives evolve using documented rules; identity changes are validated proposals. The mind should be able to continue pursuing a goal over days without re-prompting for each movement.
+The mind has five layers ([ADR 0028](adr/0028-a-mind-outside-the-world.md)): its built-in rules, what it has learned itself, quick judgements, small thoughts and deep thoughts. The thoughts lead: about every two minutes one says what goes through its head, what it says aloud and what it wants to do. The first two layers carry that out without a model, and carry on alone when no thought comes. Movement, action duration and resource rules never require inference. What a model says of the world is a guess until the creature has tried it. [ADR 0006](adr/0006-cognition-boundary-openai-adapter.md) says when it asks, which models it uses and how an answer is checked. Symbios owns memory and context assembly; provider conversation state is not authoritative.
 
 ## Memory and journal
 
@@ -159,11 +159,11 @@ Goals include ID, motivation, priority, status, creation time, optional parent a
 
 ## Scheduler and model safety
 
-The Go scheduler tracks active actions and decides when to request cognition: completion, significant event, urgent need, blocked goal, or configurable idle threshold. Permit at most one outstanding deliberation per creature. A decision includes a request ID, deadline and revision; late responses may be rejected or revalidated. Retry with backoff and bounded attempts. When inference is unavailable, use the deterministic fallback without inventing successful decisions.
+The mind decides by plain rules when it is time for a thought: its steps are done, one of them failed, something new came in sight, or some minutes have passed. It asks one thing at a time and lives on meanwhile. A late answer counts for nothing. A layer that gives no answers is left alone, longer each time, up to half an hour.
 
-Jérôme reports receiving $100 in free OpenAI API credits monthly. Design Genesis around that allowance. Proposed defaults: $100 monthly maximum, $90 application stop threshold including outstanding reservations, and a $10 buffer for other API usage and billing uncertainty. Pace spending across the actual credit period (approximately $3/day for 30 days at the $90 threshold), with configurable reset date/time, remaining credit and pricing. Prioritize meaningful cognition rather than maximizing requests. Paid overage is not authorized; verify eligible models, credit expiry/reset and other project usage before unattended operation.
+The month's spending limit is a hard limit that the operator sets for the key at OpenAI, $50 since 23 December 2026. The mind's own ledger holds no monthly limit; it can hold one for a single trial ([ADR 0007](adr/0007-credit-aware-usage-ledger.md)). Prioritize meaningful cognition rather than maximizing requests. Verify eligible models, credit expiry and other project usage before unattended operation.
 
-Use a durable usage ledger with atomic cost reservations, reconciliation against input/cached/output token usage including billed reasoning where applicable, bounded contexts and output, and a current price table. Disable automatic SDK retries or budget each attempt. Count timeout costs conservatively until reconciled. Never start a request if its estimated upper-bound cost plus outstanding reservations exceeds the budget. Prefer a dedicated project and reconcile against platform usage; the application cap is not a provider-enforced guarantee against all charges. Expose daily/monthly spend, remaining budget, usage by model/cognition mode and projected run rate in Admin. Exhausted budget triggers rule-based fallback. Keep credentials server-side; treat external content and sensor metadata as untrusted data. Log model, request ID, latency, token usage, outcome and short rationale, not private chain-of-thought or secrets.
+Use a durable usage ledger with atomic cost reservations, reconciliation against input/cached/output token usage including billed reasoning where applicable, bounded contexts and output, and a current price table. Disable automatic SDK retries or budget each attempt. Count timeout costs conservatively until reconciled. In a trial, never start a request if its upper-bound cost plus outstanding reservations exceeds the trial's limit. Prefer a dedicated project and reconcile against platform usage. Show daily and monthly spend and usage by model and layer in the panel of the creature's mind. With the limit reached the creature lives by its own rules. Keep credentials server-side; treat external content and sensor metadata as untrusted data. Log model, request ID, latency, token usage, outcome and short rationale, not private chain-of-thought or secrets.
 
 # 5. The 3D experience
 
@@ -257,7 +257,7 @@ symbios/
   internal/api/            # HTTP and live transport
   internal/telemetry/      # MQTT and environment mapping
   internal/capabilities/   # policy interfaces and registry
-  apps/mind/               # TypeScript cognition worker
+  cmd/mind/, internal/mind/ # the creature's mind
   apps/web/                # React UI and scene renderer
   worlds/island/           # initial world data, terrain, nav config
   assets/                  # source and runtime asset manifest
@@ -282,7 +282,7 @@ Jérôme has access to Claude Code with Fable 5.2 and Opus 5.5 as well as Astra 
 | 0 review | Fable + Opus cross-review | Resolve scene coordinate conventions, snapshot/delta contract and interface drift. Human visual approval; freeze v1 contract. |
 | 1A | Astra | Go world engine, navigation, action lifecycle and deterministic ecology; owns internal/world and world data integration. |
 | 1B | Astra or Sol | Go store, migrations, checkpoint and event/command durability tests; owns internal/store. |
-| 1C | Sol or Astra | TS cognition worker, rule fallback, official OpenAI SDK, goals, memories, reflection and credit-aware inference; owns apps/mind. |
+| 1C | Sol or Astra | The creature's mind: its own rules, memory, learning, model calls within the budget; owns cmd/mind and internal/mind. |
 | 1D | Astra or Sol | Go API/runtime transport and scheduler; owns internal/api and internal/runtime. |
 | 1E | Sol or Astra | Observer panels and scene-to-live-data integration; preserve approved art and renderer architecture. |
 | 1F | Sol or Astra | MQTT ingestion, synthetic device, freshness/mapping, optional firmware; owns internal/telemetry and firmware. |
@@ -321,7 +321,7 @@ Read the approved architecture, AGENTS.md, ADRs, schemas and fixture tests. Impl
 
 - [ ] Invalid, expired and duplicate commands are handled safely; two competing commands cannot corrupt state.
 
-- [ ] Stop or slow the cognition worker; the world still progresses with bounded rule-based behavior. Stale model replies and exhausted budgets are handled predictably. Test the OpenAI Responses adapter with mocked success, refusal, timeout, invalid output and reported usage. Verify monthly reservations, rollover, reconciliation and fallback with no further calls after the application cap.
+- [ ] Stop the mind; the world still progresses and the creature dozes. Late model replies and exhausted budgets are handled predictably. Test the OpenAI adapter with mocked success, refusal, timeout, invalid output and reported usage. Verify monthly reservations, rollover, reconciliation and fallback with no further calls after the application cap.
 
 - [ ] A self-generated goal can persist across multiple actions/restarts; journal entries and memory provenance are inspectable. No scripted career needed.
 
@@ -365,7 +365,7 @@ The §9 layout is kept, with these additions and changes:
 | `packages/contracts/` | `@symbios/contracts`: generated TS types, Ajv validators, typed fixtures, the `StreamTracker` reference consumer. |
 | `tools/contractgen/` | In-repo generator and subset lint (ADR 0002). |
 | `contracts/v1/openapi/*.openapi.json` | OpenAPI 3.1 written as JSON, not YAML, so no YAML dependency is needed. A drift test checks it against the Go router. |
-| `internal/budget/` | Credit-aware usage ledger (ADR 0007). A new package, not in §9. |
+| `internal/mind/budget/` | Ledger of what thoughts cost (ADR 0007). A new package, not in §9. |
 | `config/pricing.example.json` | Synthetic, unverified price table. The real `config/pricing.json` is gitignored operator config. |
 | `scripts/smoke.sh`, `tools/smokecheck/`, `apps/web/scripts/smoke-check.ts` | The executable smoke test. |
 | `apps/web/` | Observer protocol client in Wave 0A. Wave 0B added the Three.js WebGL2 renderer and voxel asset pipeline. |
@@ -379,12 +379,11 @@ Wave 0B added `assets/` and `apps/web/src/scene/`. Firmware belongs to Wave 1F a
   - `StreamMessage`, `ClientMessage` (the stream);
   - `ApiError` (every error body);
   - `EventPage` (event backfill);
-  - `DecisionResult` (`DecisionProposal` | `DecisionFailure`);
-  - `DecisionDraft` (the strict Structured Outputs form);
+  - `ThoughtDraft` (the strict Structured Outputs form);
   - `AssetManifest`;
   - `BudgetStatus`;
   - `Environment` and related telemetry types.
-- Wave 0A froze exact-match protocol version `1.0.0`. The current runtime, mind and observer require `9.5.0`. [Compatibility policy](../contracts/README.md#compatibility-policy)
+- Wave 0A froze exact-match protocol version `1.0.0`. The current runtime, mind and observer require `9.8.0`. [Compatibility policy](../contracts/README.md#compatibility-policy)
 - **Cursor model (ADR 0005):**
   - `epoch` is the process instance;
   - `revision` is the transient projection version, valid within an epoch;
@@ -403,12 +402,11 @@ Wave 0B added `assets/` and `apps/web/src/scene/`. Firmware belongs to Wave 1F a
 - Go:
   - world core: fixed step, PCG, state hash, checkpoint v1, lifecycle state machine, command book;
   - runtime loop skeleton with an epoch, an in-memory event log and snapshot projection;
-  - observer API: health, readiness, snapshot, events, admin budget;
-  - Postgres: migration runner, single-writer lock, budget store;
+  - observer API: health, readiness, snapshot, events;
+  - Postgres: migration runner, single-writer lock;
   - capability policy invariants.
 - TypeScript:
   - contracts package and stream tracker;
-  - mind with rule-based and OpenAI providers, mocked, behind `ResponsesClient`, plus its HTTP server;
   - observer protocol client.
 - **Not implemented, by design:**
   - simulation systems (1A);
@@ -422,8 +420,8 @@ Wave 0B added `assets/` and `apps/web/src/scene/`. Firmware belongs to Wave 1F a
 
 - **Toolchain:** pnpm 12 (not aube), TypeScript 7 (native `tsc`), Node 26 running `.ts` directly through type stripping, Go 1.27 with `encoding/json/v2`, which is behind a default-on experiment (ADR 0010).
 - **Docker:** Compose currently provides Postgres only. Full-stack images are Wave 2.
-- **Grant sizing:** the mind refuses a grant whose input cap is below a byte-count upper bound of the prompt. The scheduler (1D) must size grants from the serialized request (ADR 0006).
-- **Strict output schema:** the schema sent to OpenAI is a dedicated flat contract (`decision-draft.schema.json`) and not the canonical proposal. Strict mode needs all-required, nullable fields and no `oneOf`.
+- **Sizing a request:** the mind reserves for a byte-count upper bound of the prompt (ADR 0007).
+- **Strict output schema:** the schema sent to OpenAI is a dedicated flat contract (`thought-draft.schema.json`). Strict mode needs all-required, nullable fields and no `oneOf`.
 
 ## A.6 Open decisions (consolidated)
 

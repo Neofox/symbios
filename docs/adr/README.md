@@ -2,13 +2,13 @@
 
 | ADR | Decision | Status |
 | - | - | - |
-| [0001](0001-topology-and-language-split.md) | Three processes: Go runtime is the sole authority, TS mind proposes, browser observes | Accepted (Wave 0A) |
+| [0001](0001-topology-and-language-split.md) | Three processes: the Go runtime is the sole authority, the mind connects to it, the browser observes | Accepted (Wave 0A) · mind revised by 0028 |
 | [0002](0002-contracts-and-codegen.md) | JSON Schema subset + in-repo generator for Go/TS bindings and typed fixtures | Accepted (Wave 0A) |
 | [0003](0003-coordinates-units-time-ids.md) | Coordinate system, units, prefixed IDs, island grid, GLB pivot and footprint rotation | Accepted at the v1.0.0 freeze; partly superseded by 0012 (cell size and terrain parts) |
 | [0004](0004-action-lifecycle-and-determinism.md) | Command lifecycle, idempotency, fixed step, seeded PCG, same-binary determinism | Accepted (Wave 0A) |
 | [0005](0005-durable-events-vs-transient-deltas.md) | `epoch` / `revision` / `seq`: transient deltas vs durable events, commit ordering, resync | Accepted · [stream server implemented](../../internal/api/stream.go) |
-| [0006](0006-cognition-boundary-openai-adapter.md) | MindProvider boundary, OpenAI Responses adapter, strict outputs, attempt accounting | Accepted (Wave 0A) |
-| [0007](0007-credit-aware-usage-ledger.md) | Durable reservation ledger for the $100/month allowance | Accepted (Wave 0A) |
+| [0006](0006-cognition-boundary-openai-adapter.md) | When the mind asks a language model, what an answer is worth, and the one file that calls OpenAI | Accepted (Wave 0A) · rewritten with 0028 |
+| [0007](0007-credit-aware-usage-ledger.md) | The ledger of what thoughts cost, kept by the mind; the month's limit is the provider's | Accepted (Wave 0A) · revised with 0028 |
 | [0008](0008-persistence-and-migrations.md) | Postgres via pgx, embedded SQL migrations, single-writer advisory lock | Accepted · W1 retained hand-written pgx |
 | [0009](0009-security-baseline.md) | Loopback default, bearer tokens, contract validation at every boundary, no secrets in repo | Accepted (Wave 0A) |
 | [0010](0010-toolchain-and-versions.md) | mise-pinned Go/Node/pnpm, TS 7, json/v2, package versions | Accepted (Wave 0A) |
@@ -29,5 +29,8 @@
 | [0025](0025-buildings-ladders-pick-up.md) | A home of blocks: stamped templates, ladders, `pick_up`, no cutaway; protocol 9.4.0, actions law 9 and navigation v3 | Accepted 2026-12-23 |
 | [0026](0026-light-and-sky.md) | Clouds from the world's weather as a pure function of time, and lamps with a fixed light budget that never shine through walls | Accepted 2026-12-23 |
 | [0027](0027-animals.md) | Sheep and rabbits that live by the sun, change nothing but themselves and give wool; protocol 9.5.0, animals law 1, actions law 10 and checkpoint 20 | Accepted 2026-12-23 |
+| [0028](0028-a-mind-outside-the-world.md) | The creature's mind is a program of its own that calls the world; a body dozes without it; protocol 9.6.0, minds law 1 and checkpoint 21 | Accepted 2026-12-23 |
+| [0029](0029-works-and-letters.md) | Words, pictures, carvings and tunes as data on objects, height by blocks under its feet, and a letter box between the creature and its visitors; protocol 9.7.0, actions law 12 and checkpoint 22 | Built 2026-12-23 |
+| [0030](0030-fishing-warmth-and-quiet-time.md) | Fishing in any water, warmth that walls, a bed and a campfire give, and times without a thought; protocol 9.8.0 and actions law 13 | Built 2026-12-23 |
 
 New ADRs: copy the structure of an existing one (Context, Decision, Consequences, Alternatives, Open). Number sequentially. Never rewrite an accepted decision; supersede it with a new ADR. Resolving one of an ADR's open items is the exception: append a dated `Decided` section to that ADR.

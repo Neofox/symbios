@@ -31,6 +31,7 @@
     "waterBodyId": { "$ref": "block-world.schema.json#/$defs/WaterBodyId", "description": "Water marker binding. Only a reachable, visible finite surface can supply water." },
     "placedItemType": { "$ref": "common.schema.json#/$defs/Slug", "description": "The item spent on placement, used to resolve capabilities independently of appearance." },
     "job": { "$ref": "workshop.schema.json#/$defs/StationJob" },
+    "work": { "$ref": "work.schema.json#/$defs/Work", "description": "What a creature put on this object. Taking the object away loses it." },
     "activity": { "$ref": "#/$defs/Activity" }
   },
   "$defs": {
@@ -113,7 +114,8 @@
         "progress": { "$ref": "common.schema.json#/$defs/UnitInterval" },
         "startedTick": { "$ref": "common.schema.json#/$defs/Tick" },
         "targetEntityId": { "$ref": "common.schema.json#/$defs/EntityId" },
-        "targetPosition": { "$ref": "common.schema.json#/$defs/Vec3" }
+        "targetPosition": { "$ref": "common.schema.json#/$defs/Vec3" },
+        "tune": { "$ref": "work.schema.json#/$defs/Tune", "description": "The tune it plays, from its start at startedTick." }
       }
     }
   }

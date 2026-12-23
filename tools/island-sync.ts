@@ -109,7 +109,10 @@ place("ent_000031", plan.carrot[0], plan.carrot[1], ground(...plan.carrot));
 // The cottage's opening objects, numbered from ent_000032 in a fixed order:
 // the door, the windows by x then z, the bed, the table and the lantern. The
 // kernel builds each entity with its own placement shape (cmd/islandobjects);
-// they replace every entity from ent_000032 on, the last in the file.
+// they replace the entities from ent_000032 to ent_000099. The letter box
+// follows them, in front of the cottage and left of its door. It has a name for
+// an ID, so that it takes none from what a creature places. The animals from
+// ent_000101 on stay as they are.
 {
   const cottages = stamps.filter((s) => s.template.id === "cottage");
   if (cottages.length !== 1) throw new Error(`island sync: ${cottages.length} cottages`);
@@ -118,12 +121,14 @@ place("ent_000031", plan.carrot[0], plan.carrot[1], ground(...plan.carrot));
   for (const o of objects) if (!rank.includes(o.itemType)) throw new Error(`island sync: the cottage holds an unnumbered ${o.itemType}`);
   objects.sort((a, b) => rank.indexOf(a.itemType) - rank.indexOf(b.itemType) || a.x - b.x || a.z - b.z);
   const lines = objects.map((o, i) => JSON.stringify({ entityId: `ent_${String(32 + i).padStart(6, "0")}`, itemType: o.itemType, cell: { x: o.x, y: o.y, z: o.z }, rotation: o.rotation }));
+  lines.push(JSON.stringify({ entityId: "ent_letterbox", itemType: "furniture.letter_box", cell: { x: 232, y: 29, z: 269 }, rotation: 2 }));
   const out = execFileSync("go", ["run", "./cmd/islandobjects", "-manifest", manifestPath, "-catalog", `${repo}assets/runtime/manifest.json`], { cwd: repo, input: `${lines.join("\n")}\n`, encoding: "utf8" });
   const placed = out.trim().split("\n").map((l) => `    ${JSON.stringify(JSON.parse(l), null, 2).replaceAll("\n", "\n    ")}`);
   const first = entities.search(/,\n    \{\n      "id": "ent_0000(3[2-9]|[4-9]\d)"/);
   const head = first < 0 ? entities.replace(/\n  \]\n\}\n$/, "") : entities.slice(0, first);
+  const animals = entities.search(/,\n    \{\n      "id": "ent_0001/);
   if (head === entities) throw new Error("island sync: entities.json does not end its entity list as expected");
-  entities = `${head},\n${placed.join(",\n")}\n  ]\n}\n`;
+  entities = `${head},\n${placed.join(",\n")}${animals < 0 ? "\n  ]\n}\n" : entities.slice(animals)}`;
 }
 writeFileSync(entitiesPath, entities);
 

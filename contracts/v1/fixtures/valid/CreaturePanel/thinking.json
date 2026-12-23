@@ -1,0 +1,163 @@
+{
+  "creatureId": "ent_000001",
+  "presence": "connected",
+  "toldUnixMillis": 1798000000000,
+  "panel": {
+    "tick": 18000,
+    "asleep": false,
+    "character": "sealed",
+    "doing": {
+      "tick": 17980,
+      "what": "tastes plum",
+      "why": "It supposes that plum is good to eat.",
+      "layer": "judgement"
+    },
+    "lately": [
+      {
+        "tick": 17900,
+        "what": "runs after the rabbit",
+        "why": "It makes a dash for the rabbit, for fun.",
+        "layer": "rules",
+        "came": "it got away"
+      }
+    ],
+    "next": [
+      "get 4 planks",
+      "build on the hut by the pond",
+      "rest"
+    ],
+    "pastProjects": [
+      {
+        "title": "A stool for the yard",
+        "tick": 14000,
+        "finished": true
+      }
+    ],
+    "notes": [
+      {
+        "tick": 13000,
+        "text": "Reeds grow on the far side of the pond."
+      }
+    ],
+    "asking": {
+      "tick": 17970,
+      "layer": "small_thought",
+      "about": "What is this, and what could it try: resin and twig?"
+    },
+    "thoughts": [
+      {
+        "tick": 17800,
+        "layer": "small_thought",
+        "about": "what just happened",
+        "text": "The rabbit is gone again. Fine. The wall will not run away from me.",
+        "said": "Run, then! I have walls to build."
+      },
+      {
+        "tick": 12000,
+        "layer": "deep_thought",
+        "about": "what it could make",
+        "text": "A sharp stone needs a handle."
+      }
+    ],
+    "supposes": [
+      {
+        "text": "Something comes of resin and twig together.",
+        "layer": "deep_thought"
+      },
+      {
+        "text": "One gets twig from the oak.",
+        "layer": "experience"
+      }
+    ],
+    "foods": [
+      "berry"
+    ],
+    "rules": [
+      {
+        "text": "No blocks are good to eat."
+      },
+      {
+        "text": "One gets berry from the berry bush.",
+        "right": 4,
+        "wrong": 0
+      }
+    ],
+    "makes": [
+      {
+        "makes": "knife",
+        "needs": "1 stone, 1 twig",
+        "worked": 2,
+        "failed": 1,
+        "canDo": true
+      }
+    ],
+    "remembers": [
+      {
+        "tick": 900,
+        "text": "It tasted berry, and it was good."
+      }
+    ],
+    "counts": {
+      "kinds": 41,
+      "places": 120,
+      "moments": 60,
+      "deeds": 812
+    },
+    "models": {
+      "on": true
+    },
+    "spending": {
+      "monthStartUnixMillis": 1796083200000,
+      "monthEndUnixMillis": 1798761600000,
+      "settledMicrodollars": 17250000,
+      "reservedMicrodollars": 3600,
+      "todayMicrodollars": 413600,
+      "pricingVerified": true,
+      "lasting": true,
+      "trial": {
+        "name": "first-day",
+        "limitMicrodollars": 3000000,
+        "chargedMicrodollars": 410000
+      },
+      "byModel": [
+        {
+          "model": "example-deliberation-model",
+          "mode": "small_thought",
+          "requests": 812,
+          "chargedMicrodollars": 14100000
+        },
+        {
+          "model": "example-reflection-model",
+          "mode": "deep_thought",
+          "requests": 6,
+          "chargedMicrodollars": 3150000
+        }
+      ]
+    },
+    "name": "Moss",
+    "mood": "pleased, a little impatient",
+    "project": {
+      "title": "A hut by the pond",
+      "why": "I want to hear the water when I wake up.",
+      "since": 15000,
+      "steps": [
+        {
+          "text": "find a flat place",
+          "done": true
+        },
+        {
+          "text": "get planks",
+          "done": false
+        },
+        {
+          "text": "put up the walls",
+          "done": false
+        }
+      ],
+      "blocks": {
+        "placed": 12,
+        "all": 46
+      }
+    }
+  }
+}

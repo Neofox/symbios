@@ -59,7 +59,7 @@ func (s *State) cursorHolds(a activeAction, id c.EntityID) bool {
 // item fits the pack, then the shared refusal. It returns the planned pack
 // and its changes.
 func (s *State) pickUpOffer(actor, e *c.Entity) ([]c.ItemStack, []c.InventoryChangedEvent, c.ActionReasonCode) {
-	if e.PlacedItemType == nil {
+	if e.PlacedItemType == nil || s.lastLetterBox(e) {
 		return nil, nil, c.ActionReasonCodeNotPickable
 	}
 	box, err := s.bundle.entityBox(*e)

@@ -53,8 +53,8 @@ it("keeps every workshop mesh inside its rotated footprint and exports the stati
   // The climbable ladder and the door are placed but walk-through; every other placed object blocks.
   const climbable = new Set(workshop.objects.filter(o => o.climbable).map(o => o.assetId));
   const walkThrough = new Set(["furniture.door", ...climbable]);
-  expect(stations.size).toBe(5);
-  expect(placed).toHaveLength(16);
+  expect(stations.size).toBe(6);
+  expect(placed).toHaveLength(21);
   expect([...climbable]).toEqual(["furniture.ladder"]);
   expect(held).toHaveLength(4);
   for (const assetId of [...placed, ...held]) {

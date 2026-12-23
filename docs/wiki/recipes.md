@@ -32,7 +32,7 @@ The opening pack holds three berries and two carrot seeds. The creature gathers 
 | Kiln | Fire [bricks](#fire-brick), bake [bread](#bread-twig) or a [pie](#berry-pie-twig), cook [mushroom soup](#mushroom-soup-twig) and [herb tea](#herb-tea-twig), or reach higher heat for glass and iron. |
 | Still | Ferment [juice](#juice) into a [drink](#fermented-drink) over one island day, even during sleep. |
 
-The creature works at the bench, loom or mill for the full actor time. The kiln and still each hold **one batch**. The creature pays for it when loading finishes. A ready batch occupies its station until the entire output fits in the pack and the creature collects it. [How a pickup identifies its batch](/actions#collecting-the-right-batch).
+The creature works at the bench, loom or mill for the full actor time. The kiln, the still and the [campfire](#campfire) each hold **one batch**. The creature pays for it when loading finishes. A ready batch occupies its station until the entire output fits in the pack and the creature collects it. [How a pickup identifies its batch](/actions#collecting-the-right-batch).
 
 ## Working after dark
 

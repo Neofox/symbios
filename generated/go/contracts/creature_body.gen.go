@@ -11,6 +11,9 @@ type CreatureBody struct {
 	// CarryCapacity: Equals Inventory.capacity after bonuses from carried items.
 	CarryCapacity int64 `json:"carryCapacity"`
 	Asleep        bool  `json:"asleep"`
+	// DozingSince: The tick the body dozed off because no mind is connected to it.
+	// Absent while a mind is there, and in a world driven by a script.
+	DozingSince *Tick `json:"dozingSince,omitzero"`
 	// HeldItem: Item shown in the creature's hand attachment point.
 	HeldItem *Slug `json:"heldItem,omitzero"`
 	// GazeTargetID: Entity the head should turn toward (cosmetic).

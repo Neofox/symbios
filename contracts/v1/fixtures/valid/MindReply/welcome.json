@@ -1,0 +1,11 @@
+{
+  "type": "welcome",
+  "protocolVersion": "9.8.0",
+  "worldId": "wld_island",
+  "creatureId": "ent_000001",
+  "beginning": "ep_njk6yfewt8gav9j9h05k",
+  "epoch": "ep_ez1p8zd2xbds118f3cwh",
+  "stepMillis": 100,
+  "tick": 241,
+  "savedTick": 240
+}

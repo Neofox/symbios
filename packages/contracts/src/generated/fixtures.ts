@@ -8,7 +8,7 @@ export const ActionCommandFixtures: Readonly<Record<string, T.ActionCommand>> = 
     "commandId": "cmd_01jf8z7a0000000000000000b1",
     "worldId": "wld_island",
     "creatureId": "ent_000001",
-    "issuer": "rule_fallback",
+    "issuer": "mind",
     "observedTick": 36010,
     "expiresAtTick": 36310,
     "issuedAtUnixMillis": 1796637601000,
@@ -137,7 +137,6 @@ export const ActionCommandFixtures: Readonly<Record<string, T.ActionCommand>> = 
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "issuer": "mind",
-    "decisionRequestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
     "observedTick": 36000,
     "expiresAtTick": 36600,
     "issuedAtUnixMillis": 1796637600000,
@@ -164,7 +163,7 @@ export const ActionCommandFixtures: Readonly<Record<string, T.ActionCommand>> = 
     "commandId": "cmd_01jf8z7a0000000000000000a1",
     "worldId": "wld_island",
     "creatureId": "ent_000001",
-    "issuer": "rule_fallback",
+    "issuer": "mind",
     "observedTick": 36010,
     "expiresAtTick": 36310,
     "issuedAtUnixMillis": 1796637601000,
@@ -197,11 +196,11 @@ export const ActionCommandFixtures: Readonly<Record<string, T.ActionCommand>> = 
       }
     }
   },
-  "reflex-sleep-supersedes": {
+  "sleep-supersedes": {
     "commandId": "cmd_01jf8z7b0000000000000000b2",
     "worldId": "wld_island",
     "creatureId": "ent_000001",
-    "issuer": "reflex",
+    "issuer": "mind",
     "observedTick": 36020,
     "expiresAtTick": 36050,
     "issuedAtUnixMillis": 1796637602000,
@@ -713,31 +712,31 @@ export const BlockWorldFixtures: Readonly<Record<string, T.BlockWorld>> = {
 };
 
 export const BudgetStatusFixtures: Readonly<Record<string, T.BudgetStatus>> = {
-  "mid-period": {
-    "periodStartUnixMillis": 1796083200000,
-    "periodEndUnixMillis": 1798761600000,
-    "monthlyAllowanceMicrodollars": 100000000,
-    "stopThresholdMicrodollars": 90000000,
+  "mid-month": {
+    "monthStartUnixMillis": 1796083200000,
+    "monthEndUnixMillis": 1798761600000,
     "settledMicrodollars": 17250000,
     "reservedMicrodollars": 3600,
-    "remainingMicrodollars": 72746400,
-    "dailyPaceMicrodollars": 2909856,
-    "todaySettledMicrodollars": 410000,
-    "projectedPeriodMicrodollars": 89325000,
-    "exhausted": false,
-    "pricingVerified": false,
+    "todayMicrodollars": 413600,
+    "pricingVerified": true,
+    "lasting": true,
+    "trial": {
+      "name": "first-day",
+      "limitMicrodollars": 3000000,
+      "chargedMicrodollars": 410000
+    },
     "byModel": [
       {
         "model": "example-deliberation-model",
-        "mode": "deliberation",
+        "mode": "small_thought",
         "requests": 812,
-        "settledMicrodollars": 14100000
+        "chargedMicrodollars": 14100000
       },
       {
         "model": "example-reflection-model",
-        "mode": "reflection",
+        "mode": "deep_thought",
         "requests": 6,
-        "settledMicrodollars": 3150000
+        "chargedMicrodollars": 3150000
       }
     ]
   },
@@ -804,842 +803,173 @@ export const CreatureBodyFixtures: Readonly<Record<string, T.CreatureBody>> = {
   },
 };
 
-export const DecisionDraftFixtures: Readonly<Record<string, T.DecisionDraft>> = {
-  "drink-plan": {
-    "rationale": "Hydration is low and the pond is close.",
-    "actions": [
-      {
-        "targetEntityId": "ent_000014",
-        "sceneryId": null,
-        "position": null,
-        "cell": null,
-        "itemType": null,
-        "recipeId": null,
-        "durationMillis": null,
-        "rotation": null,
-        "maxQuantity": null,
-        "kind": "move_to"
-      },
-      {
-        "targetEntityId": "ent_000014",
-        "sceneryId": null,
-        "position": null,
-        "cell": null,
-        "itemType": null,
-        "recipeId": null,
-        "durationMillis": null,
-        "rotation": null,
-        "maxQuantity": null,
-        "kind": "drink"
-      }
-    ],
-    "goalChanges": [
-      {
-        "op": "set_priority",
-        "goalId": "gol_000002",
-        "title": null,
-        "motivation": null,
-        "priority": 0.4,
-        "completionCriteria": null,
-        "status": null,
-        "parentGoalId": null
-      }
-    ],
-    "memoryWrites": [],
-    "journalEntry": null,
-    "proposedName": null
-  },
-};
-
-export const DecisionProposalFixtures: Readonly<Record<string, T.DecisionProposal>> = {
-  "dig-and-build": {
-    "outcome": "proposal",
-    "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
-    "provider": "openai",
-    "model": "example-deliberation-model",
-    "actions": [
-      {
-        "kind": "dig",
-        "cell": {
-          "x": 290,
-          "y": 25,
-          "z": 241
-        }
-      },
-      {
-        "kind": "build_block",
-        "itemType": "block.stone",
-        "cell": {
-          "x": 288,
-          "y": 25,
-          "z": 240
-        }
-      }
-    ],
-    "goalChanges": [],
-    "memoryWrites": [],
-    "rationale": "Stone lies within reach: dig it, then set it down beside me to start a wall.",
-    "usage": {
-      "attempts": [
-        {
-          "attempt": 1,
-          "model": "example-deliberation-model",
-          "providerRequestId": "req_provider_1",
-          "status": "completed",
-          "usageReported": true,
-          "inputTokens": 3000,
-          "cachedInputTokens": 1024,
-          "cacheWriteInputTokens": 0,
-          "outputTokens": 200,
-          "reasoningTokens": 64,
-          "latencyMillis": 0
-        }
-      ]
-    },
-    "latencyMillis": 0
-  },
-  "drink-plan": {
-    "outcome": "proposal",
-    "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
-    "provider": "openai",
-    "model": "example-deliberation-model",
-    "actions": [
-      {
-        "kind": "move_to",
-        "targetEntityId": "ent_000014",
-        "arriveWithinMeters": 1
-      },
-      {
-        "kind": "drink",
-        "targetEntityId": "ent_000014"
-      }
-    ],
-    "goalChanges": [
-      {
-        "op": "set_priority",
-        "goalId": "gol_000002",
-        "priority": 0.4
-      },
-      {
-        "op": "create",
-        "title": "Keep water close",
-        "motivation": "Hydration dropped low twice today.",
-        "priority": 0.7,
-        "completionCriteria": "Hydration stays above 0.4 for a full day."
-      }
-    ],
-    "memoryWrites": [
-      {
-        "type": "semantic",
-        "content": "Thirst comes on faster on warm afternoons.",
-        "epistemic": "hypothesis",
-        "importance": 0.4,
-        "confidence": 0.3,
-        "sourceEventSeqs": [
-          42
-        ],
-        "relatedEntityIds": []
-      }
-    ],
-    "rationale": "Hydration is low and the pond is close; drink first, then return to the berry question.",
-    "usage": {
-      "attempts": [
-        {
-          "attempt": 1,
-          "model": "example-deliberation-model",
-          "providerRequestId": "resp_example_0001",
-          "status": "completed",
-          "usageReported": true,
-          "inputTokens": 4210,
-          "cachedInputTokens": 2048,
-          "cacheWriteInputTokens": 0,
-          "outputTokens": 312,
-          "reasoningTokens": 128,
-          "latencyMillis": 2380
-        }
-      ]
-    },
-    "latencyMillis": 2410
-  },
-  "rule-based-wait": {
-    "outcome": "proposal",
-    "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7j",
-    "provider": "rule_based",
-    "actions": [
-      {
-        "kind": "wait",
-        "durationMillis": 5000
-      }
-    ],
-    "goalChanges": [],
-    "memoryWrites": [],
-    "rationale": "No urgent need; waiting.",
-    "usage": {
-      "attempts": []
-    },
-    "latencyMillis": 1
-  },
-};
-
-export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>> = {
-  "deliberation-with-budget": {
-    "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
-    "protocolVersion": "9.5.0",
-    "worldId": "wld_island",
+export const CreaturePanelFixtures: Readonly<Record<string, T.CreaturePanel>> = {
+  "nobody-yet": {
     "creatureId": "ent_000001",
-    "mode": "deliberation",
-    "trigger": "urgent_need",
-    "issuedUnixMillis": 1796637600000,
-    "deadlineUnixMillis": 1796637630000,
-    "observation": {
-      "worldId": "wld_island",
-      "creatureId": "ent_000001",
-      "tick": 36000,
-      "simMillis": 3600000,
-      "self": {
-        "transform": {
-          "position": {
-            "x": 0.5,
-            "y": 1.0,
-            "z": 2.5
-          },
-          "yaw": 0.0
-        },
-        "body": {
-          "species": "creature.prototype",
-          "needs": {
-            "satiety": 0.62,
-            "hydration": 0.31,
-            "energy": 0.74,
-            "health": 0.98
-          },
-          "maxSpeedMetersPerSecond": 1.4,
-          "carryCapacity": 16,
-          "asleep": false
-        },
-        "inventory": {
-          "capacity": 16,
-          "items": [
-            {
-              "itemType": "food.berry",
-              "quantity": 3
-            },
-            {
-              "itemType": "seed.carrot",
-              "quantity": 2
-            }
-          ]
-        }
+    "presence": "away"
+  },
+  "thinking": {
+    "creatureId": "ent_000001",
+    "presence": "connected",
+    "toldUnixMillis": 1798000000000,
+    "panel": {
+      "tick": 18000,
+      "asleep": false,
+      "character": "sealed",
+      "doing": {
+        "tick": 17980,
+        "what": "tastes plum",
+        "why": "It supposes that plum is good to eat.",
+        "layer": "judgement"
       },
-      "blocks": {
-        "origin": {
-          "x": -128,
-          "y": -8,
-          "z": -128
-        },
-        "blockMeters": 0.5,
-        "cell": {
-          "x": 257,
-          "y": 18,
-          "z": 261
-        },
-        "placeable": [],
-        "nearby": [],
-        "nearest": []
+      "lately": [
+        {
+          "tick": 17900,
+          "what": "runs after the rabbit",
+          "why": "It makes a dash for the rabbit, for fun.",
+          "layer": "rules",
+          "came": "it got away"
+        }
+      ],
+      "next": [
+        "get 4 planks",
+        "build on the hut by the pond",
+        "rest"
+      ],
+      "pastProjects": [
+        {
+          "title": "A stool for the yard",
+          "tick": 14000,
+          "finished": true
+        }
+      ],
+      "notes": [
+        {
+          "tick": 13000,
+          "text": "Reeds grow on the far side of the pond."
+        }
+      ],
+      "asking": {
+        "tick": 17970,
+        "layer": "small_thought",
+        "about": "What is this, and what could it try: resin and twig?"
       },
-      "scenery": [],
-      "water": [],
-      "visibleEntities": [
+      "thoughts": [
         {
-          "entityId": "ent_000010",
-          "kind": "flora",
-          "label": "berry bush",
-          "position": {
-            "x": 4.5,
-            "y": 1.0,
-            "z": -3.5
-          },
-          "distanceMeters": 7.2,
-          "affordances": [
-            "inspect",
-            "gather",
-            "eat"
-          ],
-          "resource": {
-            "resourceType": "food.berry",
-            "fill": "partial"
-          },
-          "growth": {
-            "stage": "fruiting"
-          }
+          "tick": 17800,
+          "layer": "small_thought",
+          "about": "what just happened",
+          "text": "The rabbit is gone again. Fine. The wall will not run away from me.",
+          "said": "Run, then! I have walls to build."
         },
         {
-          "entityId": "ent_000014",
-          "kind": "water",
-          "label": "pond",
-          "position": {
-            "x": 8.0,
-            "y": 0.5,
-            "z": 6.0
-          },
-          "distanceMeters": 8.0,
-          "affordances": [
-            "inspect",
-            "drink"
-          ]
+          "tick": 12000,
+          "layer": "deep_thought",
+          "about": "what it could make",
+          "text": "A sharp stone needs a handle."
         }
       ],
-      "knownPlaces": [
+      "supposes": [
         {
-          "label": "bed",
-          "position": {
-            "x": -9.0,
-            "y": 7.0,
-            "z": 11.75
-          },
-          "entityId": "ent_000036",
-          "lastVisitedTick": 30000
-        }
-      ],
-      "recentEvents": [
+          "text": "Something comes of resin and twig together.",
+          "layer": "deep_thought"
+        },
         {
-          "seq": 41,
-          "tick": 35990,
-          "eventType": "action_status_changed",
-          "summary": "Started walking toward the pond."
+          "text": "One gets twig from the oak.",
+          "layer": "experience"
         }
       ],
-      "environment": {
-        "timeOfDay": 0.42,
-        "daylight": 0.81,
-        "variables": [
+      "foods": [
+        "berry"
+      ],
+      "rules": [
+        {
+          "text": "No blocks are good to eat."
+        },
+        {
+          "text": "One gets berry from the berry bush.",
+          "right": 4,
+          "wrong": 0
+        }
+      ],
+      "makes": [
+        {
+          "makes": "knife",
+          "needs": "1 stone, 1 twig",
+          "worked": 2,
+          "failed": 1,
+          "canDo": true
+        }
+      ],
+      "remembers": [
+        {
+          "tick": 900,
+          "text": "It tasted berry, and it was good."
+        }
+      ],
+      "counts": {
+        "kinds": 41,
+        "places": 120,
+        "moments": 60,
+        "deeds": 812
+      },
+      "models": {
+        "on": true
+      },
+      "spending": {
+        "monthStartUnixMillis": 1796083200000,
+        "monthEndUnixMillis": 1798761600000,
+        "settledMicrodollars": 17250000,
+        "reservedMicrodollars": 3600,
+        "todayMicrodollars": 413600,
+        "pricingVerified": true,
+        "lasting": true,
+        "trial": {
+          "name": "first-day",
+          "limitMicrodollars": 3000000,
+          "chargedMicrodollars": 410000
+        },
+        "byModel": [
           {
-            "variable": "daylight",
-            "value": 0.81,
-            "unit": "relative",
-            "source": "hybrid",
-            "freshness": "fresh",
-            "updatedTick": 35990,
-            "mappingVersion": 1
+            "model": "example-deliberation-model",
+            "mode": "small_thought",
+            "requests": 812,
+            "chargedMicrodollars": 14100000
           },
           {
-            "variable": "air_temperature",
-            "value": 19.5,
-            "unit": "celsius",
-            "source": "simulated",
-            "freshness": "missing",
-            "updatedTick": 35990
+            "model": "example-reflection-model",
+            "mode": "deep_thought",
+            "requests": 6,
+            "chargedMicrodollars": 3150000
           }
         ]
       },
-      "availableActions": [
-        {
-          "kind": "move_to",
-          "targetEntityIds": [
-            "ent_000010",
-            "ent_000014",
-            "ent_000036"
-          ]
-        },
-        {
-          "kind": "eat",
-          "targetEntityIds": [
-            "ent_000010"
-          ]
-        },
-        {
-          "kind": "wait",
-          "targetEntityIds": []
-        }
-      ]
-    },
-    "identity": {
-      "creatureId": "ent_000001",
-      "temporaryLabel": "Creature 1",
-      "traits": [
-        {
-          "name": "curiosity",
-          "value": 0.6
-        },
-        {
-          "name": "caution",
-          "value": -0.2
-        }
-      ],
-      "drives": [
-        {
-          "name": "exploration",
-          "level": 0.7
-        },
-        {
-          "name": "comfort",
-          "level": 0.4
-        }
-      ],
-      "bornTick": 0
-    },
-    "activeGoals": [
-      {
-        "goalId": "gol_000002",
-        "creatureId": "ent_000001",
-        "title": "Find where the berries grow back fastest",
-        "motivation": "Food ran low twice near the cabin.",
-        "priority": 0.6,
-        "status": "active",
-        "completionCriteria": "Know which bush regrows within a day.",
-        "createdTick": 30000,
-        "updatedTick": 36000,
-        "provenance": {
-          "source": "deliberation",
-          "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
-          "sourceEventSeqs": [
-            38,
-            40
-          ]
-        }
-      }
-    ],
-    "memoryContext": [
-      {
-        "memoryId": "mem_000017",
-        "creatureId": "ent_000001",
-        "type": "episodic",
-        "content": "Drank from the pond at mid-morning; the water felt cold.",
-        "epistemic": "observed",
-        "importance": 0.3,
-        "confidence": 1,
-        "createdTick": 36100,
-        "createdUnixMillis": 1796637610000,
-        "provenance": {
-          "source": "observation",
-          "sourceEventSeqs": [
-            42
-          ]
-        },
-        "relatedEntityIds": [
-          "ent_000014"
+      "name": "Moss",
+      "mood": "pleased, a little impatient",
+      "project": {
+        "title": "A hut by the pond",
+        "why": "I want to hear the water when I wake up.",
+        "since": 15000,
+        "steps": [
+          {
+            "text": "find a flat place",
+            "done": true
+          },
+          {
+            "text": "get planks",
+            "done": false
+          },
+          {
+            "text": "put up the walls",
+            "done": false
+          }
         ],
-        "location": {
-          "x": 8,
-          "y": 0.5,
-          "z": 5
+        "blocks": {
+          "placed": 12,
+          "all": 46
         }
-      },
-      {
-        "memoryId": "mem_000018",
-        "creatureId": "ent_000001",
-        "type": "semantic",
-        "content": "Berry bushes near water may regrow faster.",
-        "epistemic": "hypothesis",
-        "importance": 0.5,
-        "confidence": 0.35,
-        "createdTick": 36200,
-        "createdUnixMillis": 1796637620000,
-        "provenance": {
-          "source": "reflection",
-          "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
-          "sourceEventSeqs": [
-            38,
-            42
-          ]
-        },
-        "relatedEntityIds": [
-          "ent_000010",
-          "ent_000014"
-        ]
       }
-    ],
-    "budget": {
-      "reservationId": "rsv_01jf8z6tzz0a1b2c3d4e5f6g7h",
-      "model": "example-deliberation-model",
-      "reasoningEffort": "low",
-      "maxAttempts": 2,
-      "maxInputTokensPerAttempt": 12000,
-      "maxOutputTokensPerAttempt": 800,
-      "reservedMicrodollars": 36400
     }
-  },
-  "rule-based-no-budget": {
-    "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7j",
-    "protocolVersion": "9.5.0",
-    "worldId": "wld_island",
-    "creatureId": "ent_000001",
-    "mode": "deliberation",
-    "trigger": "urgent_need",
-    "issuedUnixMillis": 1796637600000,
-    "deadlineUnixMillis": 1796637630000,
-    "observation": {
-      "worldId": "wld_island",
-      "creatureId": "ent_000001",
-      "tick": 36000,
-      "simMillis": 3600000,
-      "self": {
-        "transform": {
-          "position": {
-            "x": 0.5,
-            "y": 1.0,
-            "z": 2.5
-          },
-          "yaw": 0.0
-        },
-        "body": {
-          "species": "creature.prototype",
-          "needs": {
-            "satiety": 0.62,
-            "hydration": 0.31,
-            "energy": 0.74,
-            "health": 0.98
-          },
-          "maxSpeedMetersPerSecond": 1.4,
-          "carryCapacity": 16,
-          "asleep": false
-        },
-        "inventory": {
-          "capacity": 16,
-          "items": [
-            {
-              "itemType": "food.berry",
-              "quantity": 3
-            },
-            {
-              "itemType": "seed.carrot",
-              "quantity": 2
-            }
-          ]
-        }
-      },
-      "blocks": {
-        "origin": {
-          "x": -128,
-          "y": -8,
-          "z": -128
-        },
-        "blockMeters": 0.5,
-        "cell": {
-          "x": 257,
-          "y": 18,
-          "z": 261
-        },
-        "placeable": [],
-        "nearby": [],
-        "nearest": []
-      },
-      "scenery": [],
-      "water": [],
-      "visibleEntities": [
-        {
-          "entityId": "ent_000010",
-          "kind": "flora",
-          "label": "berry bush",
-          "position": {
-            "x": 4.5,
-            "y": 1.0,
-            "z": -3.5
-          },
-          "distanceMeters": 7.2,
-          "affordances": [
-            "inspect",
-            "gather",
-            "eat"
-          ],
-          "resource": {
-            "resourceType": "food.berry",
-            "fill": "partial"
-          },
-          "growth": {
-            "stage": "fruiting"
-          }
-        },
-        {
-          "entityId": "ent_000014",
-          "kind": "water",
-          "label": "pond",
-          "position": {
-            "x": 8.0,
-            "y": 0.5,
-            "z": 6.0
-          },
-          "distanceMeters": 8.0,
-          "affordances": [
-            "inspect",
-            "drink"
-          ]
-        }
-      ],
-      "knownPlaces": [
-        {
-          "label": "bed",
-          "position": {
-            "x": -9.0,
-            "y": 7.0,
-            "z": 11.75
-          },
-          "entityId": "ent_000036",
-          "lastVisitedTick": 30000
-        }
-      ],
-      "recentEvents": [
-        {
-          "seq": 41,
-          "tick": 35990,
-          "eventType": "action_status_changed",
-          "summary": "Started walking toward the pond."
-        }
-      ],
-      "environment": {
-        "timeOfDay": 0.42,
-        "daylight": 0.81,
-        "variables": [
-          {
-            "variable": "daylight",
-            "value": 0.81,
-            "unit": "relative",
-            "source": "hybrid",
-            "freshness": "fresh",
-            "updatedTick": 35990,
-            "mappingVersion": 1
-          },
-          {
-            "variable": "air_temperature",
-            "value": 19.5,
-            "unit": "celsius",
-            "source": "simulated",
-            "freshness": "missing",
-            "updatedTick": 35990
-          }
-        ]
-      },
-      "availableActions": [
-        {
-          "kind": "move_to",
-          "targetEntityIds": [
-            "ent_000010",
-            "ent_000014",
-            "ent_000036"
-          ]
-        },
-        {
-          "kind": "eat",
-          "targetEntityIds": [
-            "ent_000010"
-          ]
-        },
-        {
-          "kind": "wait",
-          "targetEntityIds": []
-        }
-      ]
-    },
-    "identity": {
-      "creatureId": "ent_000001",
-      "temporaryLabel": "Creature 1",
-      "traits": [
-        {
-          "name": "curiosity",
-          "value": 0.6
-        },
-        {
-          "name": "caution",
-          "value": -0.2
-        }
-      ],
-      "drives": [
-        {
-          "name": "exploration",
-          "level": 0.7
-        },
-        {
-          "name": "comfort",
-          "level": 0.4
-        }
-      ],
-      "bornTick": 0
-    },
-    "activeGoals": [
-      {
-        "goalId": "gol_000002",
-        "creatureId": "ent_000001",
-        "title": "Find where the berries grow back fastest",
-        "motivation": "Food ran low twice near the cabin.",
-        "priority": 0.6,
-        "status": "active",
-        "completionCriteria": "Know which bush regrows within a day.",
-        "createdTick": 30000,
-        "updatedTick": 36000,
-        "provenance": {
-          "source": "deliberation",
-          "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
-          "sourceEventSeqs": [
-            38,
-            40
-          ]
-        }
-      }
-    ],
-    "memoryContext": [
-      {
-        "memoryId": "mem_000017",
-        "creatureId": "ent_000001",
-        "type": "episodic",
-        "content": "Drank from the pond at mid-morning; the water felt cold.",
-        "epistemic": "observed",
-        "importance": 0.3,
-        "confidence": 1,
-        "createdTick": 36100,
-        "createdUnixMillis": 1796637610000,
-        "provenance": {
-          "source": "observation",
-          "sourceEventSeqs": [
-            42
-          ]
-        },
-        "relatedEntityIds": [
-          "ent_000014"
-        ],
-        "location": {
-          "x": 8,
-          "y": 0.5,
-          "z": 5
-        }
-      },
-      {
-        "memoryId": "mem_000018",
-        "creatureId": "ent_000001",
-        "type": "semantic",
-        "content": "Berry bushes near water may regrow faster.",
-        "epistemic": "hypothesis",
-        "importance": 0.5,
-        "confidence": 0.35,
-        "createdTick": 36200,
-        "createdUnixMillis": 1796637620000,
-        "provenance": {
-          "source": "reflection",
-          "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
-          "sourceEventSeqs": [
-            38,
-            42
-          ]
-        },
-        "relatedEntityIds": [
-          "ent_000010",
-          "ent_000014"
-        ]
-      }
-    ]
-  },
-};
-
-export const DecisionResultFixtures: Readonly<Record<string, T.DecisionResult>> = {
-  "proposal": {
-    "outcome": "proposal",
-    "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
-    "provider": "openai",
-    "model": "example-deliberation-model",
-    "actions": [
-      {
-        "kind": "move_to",
-        "targetEntityId": "ent_000014",
-        "arriveWithinMeters": 1
-      },
-      {
-        "kind": "drink",
-        "targetEntityId": "ent_000014"
-      }
-    ],
-    "goalChanges": [
-      {
-        "op": "set_priority",
-        "goalId": "gol_000002",
-        "priority": 0.4
-      },
-      {
-        "op": "create",
-        "title": "Keep water close",
-        "motivation": "Hydration dropped low twice today.",
-        "priority": 0.7,
-        "completionCriteria": "Hydration stays above 0.4 for a full day."
-      }
-    ],
-    "memoryWrites": [
-      {
-        "type": "semantic",
-        "content": "Thirst comes on faster on warm afternoons.",
-        "epistemic": "hypothesis",
-        "importance": 0.4,
-        "confidence": 0.3,
-        "sourceEventSeqs": [
-          42
-        ],
-        "relatedEntityIds": []
-      }
-    ],
-    "rationale": "Hydration is low and the pond is close; drink first, then return to the berry question.",
-    "usage": {
-      "attempts": [
-        {
-          "attempt": 1,
-          "model": "example-deliberation-model",
-          "providerRequestId": "resp_example_0001",
-          "status": "completed",
-          "usageReported": true,
-          "inputTokens": 4210,
-          "cachedInputTokens": 2048,
-          "cacheWriteInputTokens": 0,
-          "outputTokens": 312,
-          "reasoningTokens": 128,
-          "latencyMillis": 2380
-        }
-      ]
-    },
-    "latencyMillis": 2410
-  },
-  "refusal-with-usage": {
-    "outcome": "failure",
-    "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
-    "provider": "openai",
-    "code": "refused",
-    "message": "Provider refused to produce a decision.",
-    "usage": {
-      "attempts": [
-        {
-          "attempt": 1,
-          "model": "example-deliberation-model",
-          "status": "refused",
-          "usageReported": true,
-          "inputTokens": 4100,
-          "cachedInputTokens": 0,
-          "cacheWriteInputTokens": 0,
-          "outputTokens": 24,
-          "reasoningTokens": 0,
-          "latencyMillis": 900
-        }
-      ]
-    },
-    "latencyMillis": 930
-  },
-  "timeout-no-usage": {
-    "outcome": "failure",
-    "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
-    "provider": "openai",
-    "code": "timeout",
-    "message": "Attempt exceeded the request deadline.",
-    "usage": {
-      "attempts": [
-        {
-          "attempt": 1,
-          "model": "example-deliberation-model",
-          "status": "timeout",
-          "usageReported": false,
-          "inputTokens": 0,
-          "cachedInputTokens": 0,
-          "cacheWriteInputTokens": 0,
-          "outputTokens": 0,
-          "reasoningTokens": 0,
-          "latencyMillis": 25000
-        }
-      ]
-    },
-    "latencyMillis": 25003
   },
 };
 
@@ -1924,7 +1254,6 @@ export const EntityDeltaFixtures: Readonly<Record<string, T.EntityDelta>> = {
     ],
     "status": {
       "simulation": "running",
-      "cognition": "budget_exhausted",
       "telemetry": "synthetic_only",
       "timeScale": 1
     }
@@ -2158,54 +1487,6 @@ export const GeologyConfigFixtures: Readonly<Record<string, T.GeologyConfig>> = 
         }
       }
     ]
-  },
-};
-
-export const GoalFixtures: Readonly<Record<string, T.Goal>> = {
-  "active": {
-    "goalId": "gol_000002",
-    "creatureId": "ent_000001",
-    "title": "Find where the berries grow back fastest",
-    "motivation": "Food ran low twice near the cabin.",
-    "priority": 0.6,
-    "status": "active",
-    "completionCriteria": "Know which bush regrows within a day.",
-    "createdTick": 30000,
-    "updatedTick": 36000,
-    "provenance": {
-      "source": "deliberation",
-      "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
-      "sourceEventSeqs": [
-        38,
-        40
-      ]
-    }
-  },
-};
-
-export const JournalEntryFixtures: Readonly<Record<string, T.JournalEntry>> = {
-  "first-entry": {
-    "entryId": "jrn_000003",
-    "creatureId": "ent_000001",
-    "tick": 41000,
-    "wallUnixMillis": 1796638100000,
-    "title": "Cold water",
-    "body": "The pond was colder than yesterday. I think the bushes by the water have more berries; I will watch them tomorrow.",
-    "mood": "curious",
-    "referencedEventSeqs": [
-      42
-    ],
-    "referencedMemoryIds": [
-      "mem_000017",
-      "mem_000018"
-    ],
-    "provenance": {
-      "source": "reflection",
-      "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
-      "sourceEventSeqs": [
-        42
-      ]
-    }
   },
 };
 
@@ -2632,7 +1913,7 @@ export const LabLayerPageFixtures: Readonly<Record<string, T.LabLayerPage>> = {
 
 export const LabReportFixtures: Readonly<Record<string, T.LabReport>> = {
   "rain-pulse": {
-    "protocolVersion": "9.5.0",
+    "protocolVersion": "9.8.0",
     "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
     "experiment": {
       "caseId": "rain-pulse",
@@ -2803,8 +2084,8 @@ export const LabRequestFixtures: Readonly<Record<string, T.LabRequest>> = {
 
 export const LabRunFixtures: Readonly<Record<string, T.LabRun>> = {
   "fork": {
-    "protocolVersion": "9.5.0",
-    "checkpointVersion": 20,
+    "protocolVersion": "9.8.0",
+    "checkpointVersion": 22,
     "key": {
       "family": "hydrology",
       "caseId": "irrigation",
@@ -2947,7 +2228,7 @@ export const LabRunFixtures: Readonly<Record<string, T.LabRun>> = {
 export const LabStartFixtures: Readonly<Record<string, T.LabStart>> = {
   "plot": {
     "type": "lab_start",
-    "protocolVersion": "9.5.0",
+    "protocolVersion": "9.8.0",
     "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
     "experiment": {
       "caseId": "rain-pulse",
@@ -2959,7 +2240,7 @@ export const LabStartFixtures: Readonly<Record<string, T.LabStart>> = {
       "z": 7
     },
     "manifest": {
-      "protocolVersion": "9.5.0",
+      "protocolVersion": "9.8.0",
       "worldId": "wld_test",
       "name": "Lab plot",
       "seed": 20261207,
@@ -3179,7 +2460,7 @@ export const LabStartFixtures: Readonly<Record<string, T.LabStart>> = {
 
 export const LabSuiteFixtures: Readonly<Record<string, T.LabSuite>> = {
   "negative": {
-    "protocolVersion": "9.5.0",
+    "protocolVersion": "9.8.0",
     "profile": "quick",
     "partial": true,
     "rows": [
@@ -3279,53 +2560,224 @@ export const LabVegetationPageFixtures: Readonly<Record<string, T.LabVegetationP
   },
 };
 
-export const MemoryFixtures: Readonly<Record<string, T.Memory>> = {
-  "hypothesis": {
-    "memoryId": "mem_000018",
-    "creatureId": "ent_000001",
-    "type": "semantic",
-    "content": "Berry bushes near water may regrow faster.",
-    "epistemic": "hypothesis",
-    "importance": 0.5,
-    "confidence": 0.35,
-    "createdTick": 36200,
-    "createdUnixMillis": 1796637620000,
-    "provenance": {
-      "source": "reflection",
-      "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
-      "sourceEventSeqs": [
-        38,
-        42
-      ]
+export const MindPanelFixtures: Readonly<Record<string, T.MindPanel>> = {
+  "newborn": {
+    "tick": 1,
+    "asleep": false,
+    "character": "sealed",
+    "lately": [],
+    "next": [],
+    "pastProjects": [],
+    "notes": [],
+    "thoughts": [],
+    "supposes": [],
+    "foods": [],
+    "rules": [],
+    "makes": [],
+    "remembers": [],
+    "counts": {
+      "kinds": 0,
+      "places": 0,
+      "moments": 0,
+      "deeds": 0
     },
-    "relatedEntityIds": [
-      "ent_000010",
-      "ent_000014"
-    ]
+    "models": {
+      "on": false,
+      "why": "No model is asked: no key (OPENAI_API_KEY)."
+    }
   },
-  "observed-episode": {
-    "memoryId": "mem_000017",
-    "creatureId": "ent_000001",
-    "type": "episodic",
-    "content": "Drank from the pond at mid-morning; the water felt cold.",
-    "epistemic": "observed",
-    "importance": 0.3,
-    "confidence": 1,
-    "createdTick": 36100,
-    "createdUnixMillis": 1796637610000,
-    "provenance": {
-      "source": "observation",
-      "sourceEventSeqs": [
-        42
-      ]
-    },
-    "relatedEntityIds": [
-      "ent_000014"
+};
+
+export const MindReplyFixtures: Readonly<Record<string, T.MindReply>> = {
+  "heard-dozing": {
+    "type": "heard",
+    "events": [
+      {
+        "seq": 2,
+        "worldId": "wld_island",
+        "tick": 50,
+        "simMillis": 5000,
+        "wallUnixMillis": 1796637605000,
+        "subjectIds": [
+          "ent_000001"
+        ],
+        "payload": {
+          "type": "doze_changed",
+          "creatureId": "ent_000001",
+          "dozing": true,
+          "since": 50
+        }
+      }
     ],
-    "location": {
-      "x": 8,
-      "y": 0.5,
-      "z": 5
+    "cursor": 40,
+    "tick": 241,
+    "savedTick": 240
+  },
+  "refused-another-world": {
+    "type": "refused",
+    "error": {
+      "code": "conflict",
+      "message": "this mind belongs to another world"
+    }
+  },
+  "welcome": {
+    "type": "welcome",
+    "protocolVersion": "9.8.0",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "beginning": "ep_njk6yfewt8gav9j9h05k",
+    "epoch": "ep_ez1p8zd2xbds118f3cwh",
+    "stepMillis": 100,
+    "tick": 241,
+    "savedTick": 240
+  },
+};
+
+export const MindRequestFixtures: Readonly<Record<string, T.MindRequest>> = {
+  "act": {
+    "type": "act",
+    "id": 8,
+    "command": {
+      "commandId": "cmd_01jf8z7a0000000000000000b1",
+      "worldId": "wld_island",
+      "creatureId": "ent_000001",
+      "issuer": "mind",
+      "observedTick": 36010,
+      "expiresAtTick": 36310,
+      "issuedAtUnixMillis": 1796637601000,
+      "action": {
+        "kind": "build_block",
+        "itemType": "block.stone",
+        "cell": {
+          "x": 258,
+          "y": 18,
+          "z": 261
+        }
+      }
+    }
+  },
+  "hello": {
+    "type": "hello",
+    "protocolVersion": "9.8.0",
+    "beginning": "ep_njk6yfewt8gav9j9h05k",
+    "after": 412
+  },
+  "look": {
+    "type": "look",
+    "id": 7
+  },
+  "tell": {
+    "type": "tell",
+    "panel": {
+      "tick": 18000,
+      "asleep": false,
+      "character": "sealed",
+      "doing": {
+        "tick": 17980,
+        "what": "tastes plum",
+        "why": "It supposes that plum is good to eat.",
+        "layer": "judgement"
+      },
+      "lately": [
+        {
+          "tick": 17900,
+          "what": "runs after the rabbit",
+          "why": "It makes a dash for the rabbit, for fun.",
+          "layer": "rules",
+          "came": "it got away"
+        }
+      ],
+      "next": [],
+      "pastProjects": [],
+      "notes": [],
+      "asking": {
+        "tick": 17970,
+        "layer": "small_thought",
+        "about": "What is this, and what could it try: resin and twig?"
+      },
+      "thoughts": [
+        {
+          "tick": 12000,
+          "layer": "deep_thought",
+          "about": "what it could make",
+          "text": "A sharp stone needs a handle."
+        }
+      ],
+      "supposes": [
+        {
+          "text": "Something comes of resin and twig together.",
+          "layer": "deep_thought"
+        },
+        {
+          "text": "One gets twig from the oak.",
+          "layer": "experience"
+        }
+      ],
+      "foods": [
+        "berry"
+      ],
+      "rules": [
+        {
+          "text": "No blocks are good to eat."
+        },
+        {
+          "text": "One gets berry from the berry bush.",
+          "right": 4,
+          "wrong": 0
+        }
+      ],
+      "makes": [
+        {
+          "makes": "knife",
+          "needs": "1 stone, 1 twig",
+          "worked": 2,
+          "failed": 1,
+          "canDo": true
+        }
+      ],
+      "remembers": [
+        {
+          "tick": 900,
+          "text": "It tasted berry, and it was good."
+        }
+      ],
+      "counts": {
+        "kinds": 41,
+        "places": 120,
+        "moments": 60,
+        "deeds": 812
+      },
+      "models": {
+        "on": true
+      },
+      "spending": {
+        "monthStartUnixMillis": 1796083200000,
+        "monthEndUnixMillis": 1798761600000,
+        "settledMicrodollars": 17250000,
+        "reservedMicrodollars": 3600,
+        "todayMicrodollars": 413600,
+        "pricingVerified": true,
+        "lasting": true,
+        "trial": {
+          "name": "first-day",
+          "limitMicrodollars": 3000000,
+          "chargedMicrodollars": 410000
+        },
+        "byModel": [
+          {
+            "model": "example-deliberation-model",
+            "mode": "small_thought",
+            "requests": 812,
+            "chargedMicrodollars": 14100000
+          },
+          {
+            "model": "example-reflection-model",
+            "mode": "deep_thought",
+            "requests": 6,
+            "chargedMicrodollars": 3150000
+          }
+        ]
+      }
     }
   },
 };
@@ -3369,6 +2821,9 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "quantity": 2
           }
         ]
+      },
+      "warmth": {
+        "feltCelsius": -0.8
       }
     },
     "workshop": {
@@ -3958,6 +3413,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
       {
         "id": "scn_000007",
         "kind": "scenery.landmark",
+        "looks": "prop.signpost",
         "position": {
           "x": 5.5,
           "y": 6.5,
@@ -4008,6 +3464,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
       {
         "id": "scn_000006",
         "kind": "scenery.landmark",
+        "looks": "prop.stump_seat",
         "position": {
           "x": 2.5,
           "y": 6.5,
@@ -4589,6 +4046,9 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "quantity": 2
           }
         ]
+      },
+      "warmth": {
+        "feltCelsius": -0.8
       }
     },
     "workshop": {
@@ -5205,6 +4665,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
       {
         "id": "scn_000007",
         "kind": "scenery.landmark",
+        "looks": "prop.signpost",
         "position": {
           "x": 5.5,
           "y": 6.5,
@@ -5255,6 +4716,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
       {
         "id": "scn_000006",
         "kind": "scenery.landmark",
+        "looks": "prop.stump_seat",
         "position": {
           "x": 2.5,
           "y": 6.5,
@@ -5708,13 +5170,128 @@ export const StreamMessageFixtures: Readonly<Record<string, T.StreamMessage>> = 
   },
   "hello": {
     "type": "hello",
-    "protocolVersion": "9.5.0",
+    "protocolVersion": "9.8.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "serverUnixMillis": 1796637600000,
     "stepMillis": 100,
     "heartbeatIntervalMillis": 2000,
     "resume": "snapshot"
+  },
+};
+
+export const ThoughtDraftFixtures: Readonly<Record<string, T.ThoughtDraft>> = {
+  "a-hut": {
+    "thought": "The wind comes straight off the water. I want walls, and I want them here.",
+    "say": "This is where I'll sleep one day.",
+    "mood": "set on something",
+    "keepGoing": false,
+    "steps": [
+      {
+        "do": "fell",
+        "what": "t3",
+        "items": [],
+        "count": null
+      },
+      {
+        "do": "make",
+        "what": "block.plank",
+        "items": [],
+        "count": 8
+      },
+      {
+        "do": "build",
+        "what": null,
+        "items": [],
+        "count": null
+      }
+    ],
+    "project": [
+      {
+        "change": "start",
+        "title": "A hut by the pond",
+        "why": "To hear the water when I wake up.",
+        "steps": [
+          {
+            "text": "get planks",
+            "done": false
+          },
+          {
+            "text": "put up the walls",
+            "done": false
+          }
+        ],
+        "building": [
+          {
+            "blocks": [
+              {
+                "mark": "P",
+                "item": "block.plank"
+              }
+            ],
+            "layers": [
+              [
+                "PPPP",
+                "P..P",
+                "P..P",
+                "PP.P"
+              ],
+              [
+                "PPPP",
+                "P..P",
+                "P..P",
+                "PP.P"
+              ]
+            ]
+          }
+        ]
+      }
+    ],
+    "work": [],
+    "tune": [],
+    "letter": null,
+    "remember": "Reeds grow on the far side of the pond.",
+    "keepInMind": [],
+    "name": "Moss",
+    "ponder": null,
+    "guesses": []
+  },
+  "a-knife": {
+    "thought": "A sharp stone needs a handle, and blocks are hard and dry. I could bring a stone and a twig together.",
+    "say": null,
+    "mood": null,
+    "keepGoing": true,
+    "steps": [],
+    "project": [],
+    "work": [],
+    "tune": [],
+    "letter": null,
+    "remember": null,
+    "keepInMind": [],
+    "name": null,
+    "ponder": null,
+    "guesses": [
+      {
+        "says": "together",
+        "kind": null,
+        "items": [
+          "block.stone",
+          "material.twig"
+        ]
+      },
+      {
+        "says": "not_food",
+        "kind": "block.*",
+        "items": []
+      },
+      {
+        "says": "gives",
+        "kind": "scenery.oak",
+        "items": [
+          "material.twig"
+        ]
+      }
+    ]
   },
 };
 
@@ -6078,25 +5655,6 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
       }
     }
   },
-  "journal-committed": {
-    "seq": 60,
-    "worldId": "wld_island",
-    "tick": 41000,
-    "simMillis": 4100000,
-    "wallUnixMillis": 1796638100000,
-    "actorId": "ent_000001",
-    "subjectIds": [
-      "ent_000001"
-    ],
-    "correlationId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
-    "payload": {
-      "type": "mind_record_committed",
-      "creatureId": "ent_000001",
-      "record": "journal_entry",
-      "recordId": "jrn_000003",
-      "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h"
-    }
-  },
   "need-critical": {
     "seq": 57,
     "worldId": "wld_island",
@@ -6195,7 +5753,7 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
 
 export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = {
   "island": {
-    "protocolVersion": "9.5.0",
+    "protocolVersion": "9.8.0",
     "worldId": "wld_island",
     "name": "Genesis Island",
     "seed": 20261207,
@@ -12964,6 +12522,46 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         "interruptible": true,
         "exclusive": true,
         "rangeMeters": 2
+      },
+      {
+        "kind": "inscribe",
+        "description": "Write, paint or carve on an object that can bear it.",
+        "target": "entity",
+        "paramsContract": "InscribeParams",
+        "maxDurationMillis": 120000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 2
+      },
+      {
+        "kind": "fish",
+        "description": "Cast a carried rod into any water.",
+        "target": "source",
+        "paramsContract": "FishParams",
+        "maxDurationMillis": 60000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 5
+      },
+      {
+        "kind": "play",
+        "description": "Play a tune on a carried instrument.",
+        "target": "none",
+        "paramsContract": "PlayParams",
+        "maxDurationMillis": 120000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 0
+      },
+      {
+        "kind": "post_letter",
+        "description": "Put a letter to the visitors into a letter box.",
+        "target": "entity",
+        "paramsContract": "PostLetterParams",
+        "maxDurationMillis": 60000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 2
       }
     ],
     "workshop": {
@@ -13142,8 +12740,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "itemType": "block.log",
           "nutrition": 0,
-          "fuel": 0,
-          "heat": 0,
+          "fuel": 8,
+          "heat": 1,
           "hardness": 3,
           "buoyancy": 500,
           "edible": false
@@ -13389,7 +12987,25 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "edible": false
         },
         {
+          "itemType": "furniture.carving",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 4,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
           "itemType": "furniture.door",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 2,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.easel",
           "nutrition": 0,
           "fuel": 0,
           "heat": 0,
@@ -13416,11 +13032,29 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "edible": false
         },
         {
+          "itemType": "furniture.letter_box",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 2,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
           "itemType": "furniture.print",
           "nutrition": 0,
           "fuel": 0,
           "heat": 0,
           "hardness": 1,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.sign",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 2,
           "buoyancy": 500,
           "edible": false
         },
@@ -13791,6 +13425,15 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           ]
         },
         {
+          "itemType": "station.campfire",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 6,
+          "buoyancy": -500,
+          "edible": false
+        },
+        {
           "itemType": "station.kiln",
           "nutrition": 0,
           "fuel": 0,
@@ -13843,6 +13486,44 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "hardness": 8,
           "buoyancy": -500,
           "edible": false
+        },
+        {
+          "itemType": "tool.flute",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 500,
+          "edible": false,
+          "instrument": true
+        },
+        {
+          "itemType": "food.fish",
+          "nutrition": 200,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": true
+        },
+        {
+          "itemType": "food.grilled_fish",
+          "nutrition": 500,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": true
+        },
+        {
+          "itemType": "tool.rod",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 500,
+          "edible": false,
+          "rod": true
         },
         {
           "itemType": "tool.knife",
@@ -14144,6 +13825,13 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "restrictedAir": true
         },
         {
+          "itemType": "station.campfire",
+          "assetId": "station.campfire",
+          "mode": "processing",
+          "heatLimit": 1,
+          "restrictedAir": false
+        },
+        {
           "itemType": "station.loom",
           "assetId": "station.loom",
           "mode": "hands_on",
@@ -14165,6 +13853,25 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "restrictedAir": false
         }
       ],
+      "fishing": {
+        "castMillis": 20000,
+        "minLiters": 5000,
+        "bitePermille": 200,
+        "catches": [
+          {
+            "itemType": "food.fish",
+            "weight": 84
+          },
+          {
+            "itemType": "material.reed",
+            "weight": 10
+          },
+          {
+            "itemType": "material.twig",
+            "weight": 6
+          }
+        ]
+      },
       "objects": [
         {
           "itemType": "station.workbench",
@@ -14183,6 +13890,17 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "inspect",
             "craft"
           ]
+        },
+        {
+          "itemType": "station.campfire",
+          "assetId": "station.campfire",
+          "kind": "furniture",
+          "affordances": [
+            "inspect",
+            "craft"
+          ],
+          "lightPermille": 300,
+          "lightRadiusMm": 3000
         },
         {
           "itemType": "station.loom",
@@ -14309,6 +14027,52 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "affordances": [
             "inspect"
           ]
+        },
+        {
+          "itemType": "furniture.sign",
+          "assetId": "furniture.sign",
+          "kind": "furniture",
+          "affordances": [
+            "inspect",
+            "inscribe"
+          ],
+          "bears": [
+            "words"
+          ]
+        },
+        {
+          "itemType": "furniture.easel",
+          "assetId": "furniture.easel",
+          "kind": "furniture",
+          "affordances": [
+            "inspect",
+            "inscribe"
+          ],
+          "bears": [
+            "picture"
+          ]
+        },
+        {
+          "itemType": "furniture.carving",
+          "assetId": "furniture.carving",
+          "kind": "furniture",
+          "affordances": [
+            "inspect",
+            "inscribe"
+          ],
+          "bears": [
+            "shape"
+          ]
+        },
+        {
+          "itemType": "furniture.letter_box",
+          "assetId": "furniture.letter_box",
+          "kind": "furniture",
+          "affordances": [
+            "inspect",
+            "post_letter"
+          ],
+          "letterBox": true
         }
       ]
     },
@@ -15481,6 +15245,142 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         "stationAssetId": "station.workbench"
       },
       {
+        "recipeId": "recipe.sign",
+        "inputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.sign",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.easel",
+        "inputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.dye",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.easel",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 3000
+      },
+      {
+        "recipeId": "recipe.carving",
+        "inputs": [
+          {
+            "itemType": "block.stone",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.carving",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 3000
+      },
+      {
+        "recipeId": "recipe.clay_carving",
+        "inputs": [
+          {
+            "itemType": "block.clay",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.carving",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 3000
+      },
+      {
+        "recipeId": "recipe.letter_box",
+        "inputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.letter_box",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 3000
+      },
+      {
+        "recipeId": "recipe.flute",
+        "inputs": [
+          {
+            "itemType": "material.reed",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.resin",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "tool.flute",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 3000
+      },
+      {
+        "recipeId": "recipe.rod",
+        "inputs": [
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.rope",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "tool.rod",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 3000
+      },
+      {
         "recipeId": "recipe.print",
         "inputs": [
           {
@@ -15793,6 +15693,194 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         "processMillis": 60000
       },
       {
+        "recipeId": "recipe.campfire",
+        "inputs": [
+          {
+            "itemType": "block.cobble",
+            "quantity": 3
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "station.campfire",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 4000
+      },
+      {
+        "recipeId": "recipe.fire_twig",
+        "inputs": [
+          {
+            "itemType": "material.twig",
+            "quantity": 8
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.charcoal",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.campfire",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "processMillis": 240000
+      },
+      {
+        "recipeId": "recipe.fire_plank",
+        "inputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 6
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.charcoal",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.campfire",
+        "fuelItemType": "block.plank",
+        "heatRequired": 1,
+        "processMillis": 360000
+      },
+      {
+        "recipeId": "recipe.fire_log",
+        "inputs": [
+          {
+            "itemType": "block.log",
+            "quantity": 3
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.charcoal",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.campfire",
+        "fuelItemType": "block.log",
+        "heatRequired": 1,
+        "processMillis": 720000
+      },
+      {
+        "recipeId": "recipe.campfire_soup",
+        "inputs": [
+          {
+            "itemType": "material.mushroom",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.herb",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.water",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.mushroom_soup",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.campfire",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.campfire_tea",
+        "inputs": [
+          {
+            "itemType": "material.herb",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.water",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.herb_tea",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.campfire",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.grilled_fish_twig",
+        "inputs": [
+          {
+            "itemType": "food.fish",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.grilled_fish",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.campfire",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.grilled_fish_plank",
+        "inputs": [
+          {
+            "itemType": "food.fish",
+            "quantity": 1
+          },
+          {
+            "itemType": "block.plank",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.grilled_fish",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.campfire",
+        "fuelItemType": "block.plank",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
         "recipeId": "recipe.berry_pie_twig",
         "inputs": [
           {
@@ -15977,7 +16065,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
 
 export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = {
   "island-midmorning": {
-    "protocolVersion": "9.5.0",
+    "protocolVersion": "9.8.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "revision": 100,
@@ -16372,7 +16460,6 @@ export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = 
     },
     "status": {
       "simulation": "running",
-      "cognition": "online",
       "telemetry": "synthetic_only",
       "timeScale": 1
     }
@@ -16392,10 +16479,7 @@ export const validFixtures = {
   CapabilityDefinition: CapabilityDefinitionFixtures,
   ClientMessage: ClientMessageFixtures,
   CreatureBody: CreatureBodyFixtures,
-  DecisionDraft: DecisionDraftFixtures,
-  DecisionProposal: DecisionProposalFixtures,
-  DecisionRequest: DecisionRequestFixtures,
-  DecisionResult: DecisionResultFixtures,
+  CreaturePanel: CreaturePanelFixtures,
   DeviceStatus: DeviceStatusFixtures,
   Entity: EntityFixtures,
   EntityDelta: EntityDeltaFixtures,
@@ -16403,8 +16487,6 @@ export const validFixtures = {
   EnvironmentMapping: EnvironmentMappingFixtures,
   EventPage: EventPageFixtures,
   GeologyConfig: GeologyConfigFixtures,
-  Goal: GoalFixtures,
-  JournalEntry: JournalEntryFixtures,
   LabComparison: LabComparisonFixtures,
   LabComparisonPoint: LabComparisonPointFixtures,
   LabFrame: LabFrameFixtures,
@@ -16418,7 +16500,9 @@ export const validFixtures = {
   LabTraceSelection: LabTraceSelectionFixtures,
   LabVegetationBudget: LabVegetationBudgetFixtures,
   LabVegetationPage: LabVegetationPageFixtures,
-  Memory: MemoryFixtures,
+  MindPanel: MindPanelFixtures,
+  MindReply: MindReplyFixtures,
+  MindRequest: MindRequestFixtures,
   Observation: ObservationFixtures,
   ObservedEntity: ObservedEntityFixtures,
   ObservedWater: ObservedWaterFixtures,
@@ -16428,6 +16512,7 @@ export const validFixtures = {
   ResourceSupply: ResourceSupplyFixtures,
   SensorReading: SensorReadingFixtures,
   StreamMessage: StreamMessageFixtures,
+  ThoughtDraft: ThoughtDraftFixtures,
   VegetationConfig: VegetationConfigFixtures,
   WorkshopRules: WorkshopRulesFixtures,
   WorkshopView: WorkshopViewFixtures,
@@ -16441,7 +16526,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "breach-the-lake": [
     {
       "type": "hello",
-      "protocolVersion": "9.5.0",
+      "protocolVersion": "9.8.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -16452,7 +16537,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "9.5.0",
+        "protocolVersion": "9.8.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -16843,7 +16928,6 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "status": {
           "simulation": "running",
-          "cognition": "online",
           "telemetry": "synthetic_only",
           "timeScale": 1
         },
@@ -17742,7 +17826,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "build-a-wall": [
     {
       "type": "hello",
-      "protocolVersion": "9.5.0",
+      "protocolVersion": "9.8.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -17753,7 +17837,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "9.5.0",
+        "protocolVersion": "9.8.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -18144,7 +18228,6 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "status": {
           "simulation": "running",
-          "cognition": "online",
           "telemetry": "synthetic_only",
           "timeScale": 1
         },
@@ -18474,7 +18557,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "dig-a-hole": [
     {
       "type": "hello",
-      "protocolVersion": "9.5.0",
+      "protocolVersion": "9.8.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -18485,7 +18568,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "9.5.0",
+        "protocolVersion": "9.8.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -18876,7 +18959,6 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "status": {
           "simulation": "running",
-          "cognition": "online",
           "telemetry": "synthetic_only",
           "timeScale": 1
         },
@@ -19206,7 +19288,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "epoch-change": [
     {
       "type": "hello",
-      "protocolVersion": "9.5.0",
+      "protocolVersion": "9.8.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -19217,7 +19299,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "9.5.0",
+        "protocolVersion": "9.8.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -19608,7 +19690,6 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "status": {
           "simulation": "running",
-          "cognition": "online",
           "telemetry": "synthetic_only",
           "timeScale": 1
         },
@@ -19653,7 +19734,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     },
     {
       "type": "hello",
-      "protocolVersion": "9.5.0",
+      "protocolVersion": "9.8.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf9a0b1c2d3e4f5g6h7j8k9m",
       "serverUnixMillis": 1796637600000,
@@ -19698,7 +19779,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "island-walk": [
     {
       "type": "hello",
-      "protocolVersion": "9.5.0",
+      "protocolVersion": "9.8.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -19709,7 +19790,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "9.5.0",
+        "protocolVersion": "9.8.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -20100,7 +20181,6 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "status": {
           "simulation": "running",
-          "cognition": "online",
           "telemetry": "synthetic_only",
           "timeScale": 1
         },
@@ -20381,7 +20461,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "revision-gap": [
     {
       "type": "hello",
-      "protocolVersion": "9.5.0",
+      "protocolVersion": "9.8.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -20392,7 +20472,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "9.5.0",
+        "protocolVersion": "9.8.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -20783,7 +20863,6 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "status": {
           "simulation": "running",
-          "cognition": "online",
           "telemetry": "synthetic_only",
           "timeScale": 1
         },

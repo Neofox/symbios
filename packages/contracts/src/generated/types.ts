@@ -13,8 +13,6 @@ export interface ActionCommand {
   worldId: WorldId;
   creatureId: EntityId;
   issuer: CommandIssuer;
-  /** Decision request that produced this command, when issued from cognition. */
-  decisionRequestId?: RequestId;
   /** Tick of the observation the command was planned against (the spec's observation revision). */
   observedTick: Tick;
   /** Runtime rejects the command with reason expired if it has not been accepted by this tick. */
@@ -25,12 +23,12 @@ export interface ActionCommand {
   action: ActionParams;
 }
 
-/** Origin of a command. reflex is the runtime's deterministic survival policy. */
-export type CommandIssuer = "mind" | "rule_fallback" | "reflex" | "admin" | "test_script";
-export const CommandIssuerValues = ["mind", "rule_fallback", "reflex", "admin", "test_script"] as const satisfies readonly CommandIssuer[];
+/** Origin of a command. The world has no thinking part of its own. */
+export type CommandIssuer = "mind" | "admin" | "test_script";
+export const CommandIssuerValues = ["mind", "admin", "test_script"] as const satisfies readonly CommandIssuer[];
 
 /** Typed parameters of one action, discriminated by kind. */
-export type ActionParams = MoveToParams | InspectParams | GatherParams | EatParams | DrinkParams | RestParams | SleepParams | PlantParams | WaterParams | CraftParams | PlaceParams | WaitParams | DigParams | BuildBlockParams | ClearParams | PickUpParams;
+export type ActionParams = MoveToParams | InspectParams | GatherParams | EatParams | DrinkParams | RestParams | SleepParams | PlantParams | WaterParams | CraftParams | PlaceParams | WaitParams | DigParams | BuildBlockParams | ClearParams | PickUpParams | InscribeParams | PlayParams | PostLetterParams | FishParams;
 export const ActionParamsDiscriminator = "kind";
 
 /** Walk to an entity or a position. Exactly one of targetEntityId or position. */
@@ -69,15 +67,26 @@ export interface GatherParams {
   maxQuantity?: number;
 }
 
-/** Eat a carried item or directly from an entity. Exactly one of itemType or targetEntityId. */
+/**
+ * Try to eat a carried item, or directly from something in reach: an entity or wild scenery.
+ * Exactly one of the three. The world takes any try. What is food is eaten and the action
+ * completes. Anything else fails with not_food after the same time, uses nothing up and does
+ * no harm.
+ */
 // Exactly one of itemType must be set (enforced by schema validation).
 // Exactly one of targetEntityId must be set (enforced by schema validation).
+// Exactly one of sceneryId must be set (enforced by schema validation).
 export interface EatParams {
   kind: "eat";
   itemType?: Slug;
   targetEntityId?: EntityId;
+  sceneryId?: SceneryId;
 }
 
+/**
+ * Try to drink a carried item, or water in reach. As for eat, any carried item may be tried:
+ * what is no drink fails with not_drink and is not used up.
+ */
 // Exactly one of targetEntityId must be set (enforced by schema validation).
 // Exactly one of itemType must be set (enforced by schema validation).
 // Exactly one of source must be set (enforced by schema validation).
@@ -176,6 +185,38 @@ export interface PickUpParams {
   targetEntityId: EntityId;
 }
 
+/** Write, paint or carve on a placed object that can bear it. It replaces what was there. */
+export interface InscribeParams {
+  kind: "inscribe";
+  targetEntityId: EntityId;
+  work: Work;
+}
+
+/**
+ * Cast a carried rod once. The action completes with or without a bite; a fished event tells
+ * which.
+ */
+export interface FishParams {
+  kind: "fish";
+  itemType: Slug;
+  /** Where the float is to land: a visible surface cell of any water, the sea too. */
+  source: WaterSource;
+}
+
+/** Play a tune on a carried instrument. */
+export interface PlayParams {
+  kind: "play";
+  itemType: Slug;
+  tune: Tune;
+}
+
+/** Put a letter to the visitors into a letter box. */
+export interface PostLetterParams {
+  kind: "post_letter";
+  targetEntityId: EntityId;
+  words: string;
+}
+
 // ---- action-definition.schema.json ----
 
 /**
@@ -207,16 +248,16 @@ export interface ActionDefinition {
  * Initial physical actions. Journal writing and memory updates are cognition proposals, not
  * actions.
  */
-export type ActionKind = "move_to" | "inspect" | "gather" | "eat" | "drink" | "rest" | "sleep" | "plant" | "water" | "craft" | "place" | "wait" | "dig" | "build_block" | "clear" | "pick_up";
-export const ActionKindValues = ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait", "dig", "build_block", "clear", "pick_up"] as const satisfies readonly ActionKind[];
+export type ActionKind = "move_to" | "inspect" | "gather" | "eat" | "drink" | "rest" | "sleep" | "plant" | "water" | "craft" | "place" | "wait" | "dig" | "build_block" | "clear" | "pick_up" | "inscribe" | "play" | "post_letter" | "fish";
+export const ActionKindValues = ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait", "dig", "build_block", "clear", "pick_up", "inscribe", "play", "post_letter", "fish"] as const satisfies readonly ActionKind[];
 
 /**
  * A cell target is a block position (the item's base layer for place and plant; the block
  * itself for dig and build_block). A source names a water body and surface cell together.
  * Watering a cell targets the supporting solid. Clear accepts only a scenery ID.
  */
-export type ActionTargetKind = "none" | "entity" | "entity_or_position" | "entity_or_item" | "cell" | "scenery" | "entity_or_scenery" | "entity_scenery_or_source" | "entity_item_or_source" | "entity_or_cell" | "optional_entity";
-export const ActionTargetKindValues = ["none", "entity", "entity_or_position", "entity_or_item", "cell", "scenery", "entity_or_scenery", "entity_scenery_or_source", "entity_item_or_source", "entity_or_cell", "optional_entity"] as const satisfies readonly ActionTargetKind[];
+export type ActionTargetKind = "none" | "entity" | "entity_or_position" | "entity_or_item" | "cell" | "scenery" | "entity_or_scenery" | "entity_scenery_or_source" | "entity_item_or_source" | "entity_or_cell" | "optional_entity" | "source";
+export const ActionTargetKindValues = ["none", "entity", "entity_or_position", "entity_or_item", "cell", "scenery", "entity_or_scenery", "entity_scenery_or_source", "entity_item_or_source", "entity_or_cell", "optional_entity", "source"] as const satisfies readonly ActionTargetKind[];
 
 // ---- action-outcome.schema.json ----
 
@@ -256,8 +297,8 @@ export const ActionStatusValues = ["requested", "accepted", "running", "complete
 export type ActionPhase = "approach" | "perform" | "finish";
 export const ActionPhaseValues = ["approach", "perform", "finish"] as const satisfies readonly ActionPhase[];
 
-export type ActionReasonCode = "invalid_params" | "unknown_creature" | "unknown_target" | "target_out_of_range" | "precondition_failed" | "not_permitted" | "expired" | "stale_observation" | "busy" | "insufficient_resources" | "inventory_full" | "placement_blocked" | "out_of_bounds" | "path_not_found" | "interrupted" | "superseded" | "cancelled_by_issuer" | "timeout" | "world_paused" | "internal_error" | "not_diggable" | "would_unsupport" | "not_placeable" | "cell_not_empty" | "no_support" | "not_clearable" | "already_cleared" | "not_gatherable" | "depleted" | "not_pickable" | "in_use" | "job_pending";
-export const ActionReasonCodeValues = ["invalid_params", "unknown_creature", "unknown_target", "target_out_of_range", "precondition_failed", "not_permitted", "expired", "stale_observation", "busy", "insufficient_resources", "inventory_full", "placement_blocked", "out_of_bounds", "path_not_found", "interrupted", "superseded", "cancelled_by_issuer", "timeout", "world_paused", "internal_error", "not_diggable", "would_unsupport", "not_placeable", "cell_not_empty", "no_support", "not_clearable", "already_cleared", "not_gatherable", "depleted", "not_pickable", "in_use", "job_pending"] as const satisfies readonly ActionReasonCode[];
+export type ActionReasonCode = "invalid_params" | "unknown_creature" | "unknown_target" | "target_out_of_range" | "precondition_failed" | "not_permitted" | "expired" | "stale_observation" | "busy" | "insufficient_resources" | "inventory_full" | "placement_blocked" | "out_of_bounds" | "path_not_found" | "interrupted" | "superseded" | "cancelled_by_issuer" | "timeout" | "world_paused" | "internal_error" | "not_diggable" | "would_unsupport" | "not_placeable" | "cell_not_empty" | "no_support" | "not_clearable" | "already_cleared" | "not_gatherable" | "depleted" | "not_pickable" | "in_use" | "job_pending" | "not_food" | "not_drink" | "not_a_surface" | "not_an_instrument" | "not_a_letter_box" | "not_a_rod";
+export const ActionReasonCodeValues = ["invalid_params", "unknown_creature", "unknown_target", "target_out_of_range", "precondition_failed", "not_permitted", "expired", "stale_observation", "busy", "insufficient_resources", "inventory_full", "placement_blocked", "out_of_bounds", "path_not_found", "interrupted", "superseded", "cancelled_by_issuer", "timeout", "world_paused", "internal_error", "not_diggable", "would_unsupport", "not_placeable", "cell_not_empty", "no_support", "not_clearable", "already_cleared", "not_gatherable", "depleted", "not_pickable", "in_use", "job_pending", "not_food", "not_drink", "not_a_surface", "not_an_instrument", "not_a_letter_box", "not_a_rod"] as const satisfies readonly ActionReasonCode[];
 
 // ---- animal.schema.json ----
 
@@ -550,42 +591,48 @@ export interface StaticProp {
 // ---- budget-status.schema.json ----
 
 /**
- * Admin view of the credit-aware usage ledger for the current credit period (GET
- * /v1/admin/budget). The application cap is not a provider-enforced guarantee; reconcile
- * against platform usage.
+ * What the creature's thoughts have cost in the current calendar month, UTC, from its mind's
+ * own ledger. The month's limit is the one that the operator set for the key at the
+ * provider. Reconcile against platform usage.
  */
 export interface BudgetStatus {
-  periodStartUnixMillis: UnixMillis;
-  periodEndUnixMillis: UnixMillis;
-  monthlyAllowanceMicrodollars: Microdollars;
-  /**
-   * No request starts if its upper-bound cost plus settled and reserved spend would exceed
-   * this.
-   */
-  stopThresholdMicrodollars: Microdollars;
+  monthStartUnixMillis: UnixMillis;
+  monthEndUnixMillis: UnixMillis;
   settledMicrodollars: Microdollars;
   /** Outstanding reservations (in-flight or unreconciled). */
   reservedMicrodollars: Microdollars;
-  remainingMicrodollars: Microdollars;
-  /** Today's pacing allowance: remaining budget spread over the remaining days of the period. */
-  dailyPaceMicrodollars: Microdollars;
-  todaySettledMicrodollars: Microdollars;
-  /** Linear projection of period spend from the run rate so far. */
-  projectedPeriodMicrodollars: Microdollars;
-  exhausted: boolean;
+  /** Of the day so far, in UTC, open requests included. */
+  todayMicrodollars: Microdollars;
   /**
    * False until an operator confirms the price table; model inference stays disabled while
    * false.
    */
   pricingVerified: boolean;
+  /** False when a restart would forget what was spent; nothing is paid for while false. */
+  lasting: boolean;
+  /** The one experiment under way with a limit of its own, whatever periods it touches. */
+  trial?: TrialSpend;
   byModel: ModelSpend[];
+}
+
+/**
+ * The layer of thought a model is asked for: yes or no and which one; what is this; how
+ * could it work.
+ */
+export type CognitionMode = "judgement" | "small_thought" | "deep_thought";
+export const CognitionModeValues = ["judgement", "small_thought", "deep_thought"] as const satisfies readonly CognitionMode[];
+
+export interface TrialSpend {
+  name: string;
+  limitMicrodollars: Microdollars;
+  chargedMicrodollars: Microdollars;
 }
 
 export interface ModelSpend {
   model: ModelId;
   mode: CognitionMode;
   requests: number;
-  settledMicrodollars: Microdollars;
+  chargedMicrodollars: Microdollars;
 }
 
 // ---- capability-definition.schema.json ----
@@ -674,19 +721,11 @@ export type SceneryId = string;
 /** Idempotency key for an ActionCommand. Producers use a lowercase ULID body. */
 export type CommandId = string;
 
-/** Identifier of one DecisionRequest. */
+/** Identifier of one request of a mind. */
 export type RequestId = string;
 
-/** Command or decision request that caused an effect. */
+/** Command that caused an effect. */
 export type CorrelationId = string;
-
-export type ReservationId = string;
-
-export type GoalId = string;
-
-export type MemoryId = string;
-
-export type JournalEntryId = string;
 
 export type DeviceId = string;
 
@@ -816,6 +855,11 @@ export interface CreatureBody {
   /** Equals Inventory.capacity after bonuses from carried items. */
   carryCapacity: number;
   asleep: boolean;
+  /**
+   * The tick the body dozed off because no mind is connected to it. Absent while a mind is
+   * there, and in a world driven by a script.
+   */
+  dozingSince?: Tick;
   /** Item shown in the creature's hand attachment point. */
   heldItem?: Slug;
   /** Entity the head should turn toward (cosmetic). */
@@ -835,309 +879,6 @@ export const NeedKindValues = ["satiety", "hydration", "energy", "health"] as co
 
 export type NeedBand = "satisfied" | "low" | "critical";
 export const NeedBandValues = ["satisfied", "low", "critical"] as const satisfies readonly NeedBand[];
-
-// ---- decision-draft.schema.json ----
-
-/**
- * Model-authored output for OpenAI Structured Outputs (strict mode). Self-contained, every
- * property required, optionality via null, no length keywords. The mind maps it to a
- * DecisionProposal and validates the canonical contract; the runtime validates again.
- */
-export interface DecisionDraft {
-  /** One or two sentences explaining the choice. */
-  rationale: string;
-  /** Ordered plan of up to 8 actions; the first is next. Empty keeps the current activity. */
-  actions: DraftAction[];
-  goalChanges: DraftGoalChange[];
-  memoryWrites: DraftMemoryWrite[];
-  journalEntry: DraftJournalEntry | null;
-  proposedName: string | null;
-}
-
-/** Mirror of ActionKind (checked by tests). */
-export type DraftActionKind = "move_to" | "inspect" | "gather" | "eat" | "drink" | "rest" | "sleep" | "plant" | "water" | "craft" | "place" | "wait" | "dig" | "build_block" | "clear" | "pick_up";
-export const DraftActionKindValues = ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait", "dig", "build_block", "clear", "pick_up"] as const satisfies readonly DraftActionKind[];
-
-export interface DraftPosition {
-  x: number;
-  y: number;
-  z: number;
-}
-
-export interface DraftCell {
-  x: number;
-  y: number;
-  z: number;
-}
-
-/**
- * Flat action form. Fields not used by the kind must be null; the mind maps to the typed
- * ActionParams variant.
- */
-export interface DraftAction {
-  kind: DraftActionKind;
-  targetEntityId: string | null;
-  sceneryId: string | null;
-  position: DraftPosition | null;
-  cell: DraftCell | null;
-  itemType: string | null;
-  recipeId: string | null;
-  durationMillis: number | null;
-  rotation: number | null;
-  maxQuantity: number | null;
-}
-
-export type DraftGoalOp = "create" | "set_status" | "set_priority";
-export const DraftGoalOpValues = ["create", "set_status", "set_priority"] as const satisfies readonly DraftGoalOp[];
-
-export type DraftGoalStatus = "active" | "paused" | "completed" | "abandoned" | "failed";
-export const DraftGoalStatusValues = ["active", "paused", "completed", "abandoned", "failed"] as const satisfies readonly DraftGoalStatus[];
-
-export interface DraftGoalChange {
-  op: DraftGoalOp;
-  goalId: string | null;
-  title: string | null;
-  motivation: string | null;
-  priority: number | null;
-  completionCriteria: string | null;
-  status: DraftGoalStatus | null;
-  parentGoalId: string | null;
-}
-
-export type DraftMemoryType = "working" | "episodic" | "semantic" | "spatial" | "procedural" | "autobiographical";
-export const DraftMemoryTypeValues = ["working", "episodic", "semantic", "spatial", "procedural", "autobiographical"] as const satisfies readonly DraftMemoryType[];
-
-export type DraftEpistemic = "hypothesis" | "reflection";
-export const DraftEpistemicValues = ["hypothesis", "reflection"] as const satisfies readonly DraftEpistemic[];
-
-export interface DraftMemoryWrite {
-  type: DraftMemoryType;
-  content: string;
-  epistemic: DraftEpistemic;
-  importance: number;
-  confidence: number;
-  sourceEventSeqs: number[];
-  relatedEntityIds: string[];
-}
-
-export interface DraftJournalEntry {
-  title: string | null;
-  body: string;
-  mood: string | null;
-  referencedEventSeqs: number[];
-  referencedMemoryIds: string[];
-}
-
-// ---- decision-proposal.schema.json ----
-
-/**
- * Successful cognition result. Every field is a proposal: the runtime revalidates actions at
- * execution, checks references, and persists accepted changes. rationale is a brief
- * inspectable summary, never a hidden reasoning trace.
- */
-export interface DecisionProposal {
-  outcome: "proposal";
-  requestId: RequestId;
-  provider: CognitionProvider;
-  model?: ModelId;
-  /**
-   * Ordered plan; the first is next. Empty keeps the current activity. The runtime executes
-   * sequentially and requests cognition again when a step fails.
-   */
-  actions: ActionParams[];
-  goalChanges: GoalChange[];
-  memoryWrites: MemoryWrite[];
-  journalEntry?: JournalDraft;
-  proposedName?: string;
-  rationale: string;
-  usage: UsageReport;
-  latencyMillis: DurationMillis;
-}
-
-export type CognitionProvider = "openai" | "rule_based" | "scripted";
-export const CognitionProviderValues = ["openai", "rule_based", "scripted"] as const satisfies readonly CognitionProvider[];
-
-export type GoalChange = GoalCreate | GoalSetStatus | GoalSetPriority;
-export const GoalChangeDiscriminator = "op";
-
-export interface GoalCreate {
-  op: "create";
-  title: string;
-  motivation: string;
-  priority: UnitInterval;
-  completionCriteria: string;
-  parentGoalId?: GoalId;
-}
-
-export interface GoalSetStatus {
-  op: "set_status";
-  goalId: GoalId;
-  status: GoalStatus;
-  note?: string;
-}
-
-export interface GoalSetPriority {
-  op: "set_priority";
-  goalId: GoalId;
-  priority: UnitInterval;
-}
-
-/** Cognition may only write hypotheses and reflections; observed facts come from the runtime. */
-export type ProposedEpistemicStatus = "hypothesis" | "reflection";
-export const ProposedEpistemicStatusValues = ["hypothesis", "reflection"] as const satisfies readonly ProposedEpistemicStatus[];
-
-export interface MemoryWrite {
-  type: MemoryType;
-  content: string;
-  epistemic: ProposedEpistemicStatus;
-  importance: UnitInterval;
-  confidence: UnitInterval;
-  sourceEventSeqs: EventSeq[];
-  relatedEntityIds: EntityId[];
-  supersedesMemoryId?: MemoryId;
-}
-
-export interface JournalDraft {
-  title?: string;
-  body: string;
-  mood?: string;
-  referencedEventSeqs: EventSeq[];
-  referencedMemoryIds: MemoryId[];
-}
-
-/**
- * Provider outcome of one attempt. timeout and error attempts without reported usage are
- * charged at the reserved upper bound until reconciled.
- */
-export type AttemptStatus = "completed" | "incomplete" | "refused" | "invalid_output" | "error" | "timeout";
-export const AttemptStatusValues = ["completed", "incomplete", "refused", "invalid_output", "error", "timeout"] as const satisfies readonly AttemptStatus[];
-
-/**
- * Raw token usage of one provider call. Dollar cost is computed by the runtime from its
- * price table, never by the mind.
- */
-export interface UsageAttempt {
-  attempt: number;
-  model: ModelId;
-  providerRequestId?: string;
-  status: AttemptStatus;
-  /** False when the provider returned no usage (timeouts, transport errors). */
-  usageReported: boolean;
-  inputTokens: TokenCount;
-  /** Subset of inputTokens served from the prompt cache. */
-  cachedInputTokens: TokenCount;
-  /** Subset of inputTokens written to the prompt cache. */
-  cacheWriteInputTokens: TokenCount;
-  /** Billed output tokens, including reasoning tokens. */
-  outputTokens: TokenCount;
-  /** Subset of outputTokens spent on reasoning. */
-  reasoningTokens: TokenCount;
-  latencyMillis: DurationMillis;
-}
-
-export interface UsageReport {
-  /**
-   * Every provider call made for the request, including failed ones. Empty for rule-based
-   * results.
-   */
-  attempts: UsageAttempt[];
-}
-
-// ---- decision-request.schema.json ----
-
-/**
- * Runtime-to-mind request (POST /v1/decisions on the mind worker). Self-contained: the
- * runtime assembles observation, identity, goals and retrieved memories. At most one
- * outstanding request per creature.
- */
-export interface DecisionRequest {
-  requestId: RequestId;
-  protocolVersion: ProtocolVersion;
-  worldId: WorldId;
-  creatureId: EntityId;
-  mode: CognitionMode;
-  trigger: DecisionTrigger;
-  issuedUnixMillis: UnixMillis;
-  /** The runtime ignores or revalidates results arriving after this time. */
-  deadlineUnixMillis: UnixMillis;
-  observation: Observation;
-  identity: CreatureIdentity;
-  activeGoals: Goal[];
-  /** Retrieved by bounded recency, importance and entity relevance. */
-  memoryContext: Memory[];
-  /**
-   * Spending grant reserved in the runtime's usage ledger. Absent means no model inference is
-   * permitted: use the rule-based provider.
-   */
-  budget?: BudgetGrant;
-}
-
-export type CognitionMode = "deliberation" | "reflection";
-export const CognitionModeValues = ["deliberation", "reflection"] as const satisfies readonly CognitionMode[];
-
-export type DecisionTrigger = "action_completed" | "action_failed" | "significant_event" | "urgent_need" | "blocked_goal" | "idle" | "sleep" | "milestone";
-export const DecisionTriggerValues = ["action_completed", "action_failed", "significant_event", "urgent_need", "blocked_goal", "idle", "sleep", "milestone"] as const satisfies readonly DecisionTrigger[];
-
-/** Passed through to the provider; valid values depend on the configured model. */
-export type ReasoningEffort = "none" | "minimal" | "low" | "medium" | "high";
-export const ReasoningEffortValues = ["none", "minimal", "low", "medium", "high"] as const satisfies readonly ReasoningEffort[];
-
-/**
- * Upper bound on what the mind may spend on this request. The runtime prices tokens; the
- * mind obeys token caps and reports raw usage per attempt.
- */
-export interface BudgetGrant {
-  reservationId: ReservationId;
-  model: ModelId;
-  reasoningEffort?: ReasoningEffort;
-  maxAttempts: number;
-  maxInputTokensPerAttempt: number;
-  maxOutputTokensPerAttempt: number;
-  reservedMicrodollars: Microdollars;
-}
-
-export interface Trait {
-  name: Slug;
-  value: number;
-}
-
-/** Psychological drive level, evolved by documented runtime rules. */
-export interface Drive {
-  name: Slug;
-  level: UnitInterval;
-}
-
-export interface CreatureIdentity {
-  creatureId: EntityId;
-  /** Self-chosen name; absent until a proposed name is accepted. */
-  name?: string;
-  temporaryLabel: string;
-  traits: Trait[];
-  drives: Drive[];
-  bornTick: Tick;
-}
-
-// ---- decision-result.schema.json ----
-
-/**
- * Mind-to-runtime response body for POST /v1/decisions. Failures still report usage so the
- * ledger can settle the reservation.
- */
-export type DecisionResult = DecisionProposal | DecisionFailure;
-export const DecisionResultDiscriminator = "outcome";
-
-export type CognitionFailureCode = "refused" | "incomplete" | "invalid_output" | "timeout" | "provider_error" | "rate_limited" | "no_budget" | "deadline_exceeded" | "internal";
-export const CognitionFailureCodeValues = ["refused", "incomplete", "invalid_output", "timeout", "provider_error", "rate_limited", "no_budget", "deadline_exceeded", "internal"] as const satisfies readonly CognitionFailureCode[];
-
-export interface DecisionFailure {
-  outcome: "failure";
-  requestId: RequestId;
-  provider: CognitionProvider;
-  code: CognitionFailureCode;
-  message: string;
-  usage: UsageReport;
-  latencyMillis: DurationMillis;
-}
 
 // ---- device-status.schema.json ----
 
@@ -1236,6 +977,8 @@ export interface Entity {
   /** The item spent on placement, used to resolve capabilities independently of appearance. */
   placedItemType?: Slug;
   job?: StationJob;
+  /** What a creature put on this object. Taking the object away loses it. */
+  work?: Work;
   activity?: Activity;
 }
 
@@ -1297,6 +1040,8 @@ export interface Activity {
   startedTick: Tick;
   targetEntityId?: EntityId;
   targetPosition?: Vec3;
+  /** The tune it plays, from its start at startedTick. */
+  tune?: Tune;
 }
 
 // ---- environment-mapping.schema.json ----
@@ -1487,61 +1232,6 @@ export interface GeologyDeposit {
 export interface GeologyBox {
   min: BlockPos;
   max: BlockPos;
-}
-
-// ---- goal.schema.json ----
-
-/**
- * A persistent goal owned by the creature's mind. Created and updated only through validated
- * cognition proposals.
- */
-export interface Goal {
-  goalId: GoalId;
-  creatureId: EntityId;
-  title: string;
-  motivation: string;
-  priority: UnitInterval;
-  status: GoalStatus;
-  parentGoalId?: GoalId;
-  completionCriteria: string;
-  createdTick: Tick;
-  updatedTick: Tick;
-  provenance: Provenance;
-}
-
-export type GoalStatus = "active" | "paused" | "completed" | "abandoned" | "failed";
-export const GoalStatusValues = ["active", "paused", "completed", "abandoned", "failed"] as const satisfies readonly GoalStatus[];
-
-/**
- * observation: recorded by the runtime from events; deliberation/reflection:
- * model-generated; rule_policy: rule-based provider; admin_seed: initial configuration.
- */
-export type ProvenanceSource = "observation" | "deliberation" | "reflection" | "rule_policy" | "admin_seed";
-export const ProvenanceSourceValues = ["observation", "deliberation", "reflection", "rule_policy", "admin_seed"] as const satisfies readonly ProvenanceSource[];
-
-export interface Provenance {
-  source: ProvenanceSource;
-  requestId?: RequestId;
-  sourceEventSeqs: EventSeq[];
-}
-
-// ---- journal-entry.schema.json ----
-
-/**
- * Creature-authored journal text. An expression, not an authoritative fact; references link
- * it to events and memories.
- */
-export interface JournalEntry {
-  entryId: JournalEntryId;
-  creatureId: EntityId;
-  tick: Tick;
-  wallUnixMillis: UnixMillis;
-  title?: string;
-  body: string;
-  mood?: string;
-  referencedEventSeqs: EventSeq[];
-  referencedMemoryIds: MemoryId[];
-  provenance: Provenance;
 }
 
 // ---- lab-comparison.schema.json ----
@@ -2333,37 +2023,331 @@ export interface LabFailure {
   startTick?: Tick;
 }
 
-// ---- memory.schema.json ----
+// ---- letter.schema.json ----
 
-/**
- * One memory record. Logical types share one store. epistemic separates what was observed
- * from hypotheses and reflections.
- */
-export interface Memory {
-  memoryId: MemoryId;
-  creatureId: EntityId;
-  type: MemoryType;
-  content: string;
-  epistemic: EpistemicStatus;
-  importance: UnitInterval;
-  confidence: UnitInterval;
-  createdTick: Tick;
-  createdUnixMillis: UnixMillis;
-  provenance: Provenance;
-  relatedEntityIds: EntityId[];
-  location?: Vec3;
-  supersedesMemoryId?: MemoryId;
+export type LetterFrom = "creature" | "visitor";
+export const LetterFromValues = ["creature", "visitor"] as const satisfies readonly LetterFrom[];
+
+/** A letter in the letter box. A letter says something; it never commands. */
+export interface Letter {
+  /** Letters count up from 1 in one world. */
+  id: number;
+  from: LetterFrom;
+  creatureId?: EntityId;
+  /** How the visitor signed. */
+  name?: string;
+  words: string;
+  writtenTick: Tick;
+  /** When a creature read a visitor's letter. */
+  readTick?: Tick;
 }
 
-export type MemoryType = "working" | "episodic" | "semantic" | "spatial" | "procedural" | "autobiographical";
-export const MemoryTypeValues = ["working", "episodic", "semantic", "spatial", "procedural", "autobiographical"] as const satisfies readonly MemoryType[];
+/** What a visitor puts into the letter box. */
+export interface NewLetter {
+  name?: string;
+  words: string;
+}
+
+/** The letters a world still keeps, oldest first. */
+export interface LetterPage {
+  worldId: WorldId;
+  letters: Letter[];
+}
+
+// ---- mind-panel.schema.json ----
 
 /**
- * observed: runtime-recorded fact; hypothesis/reflection: model-generated;
- * confirmed/refuted: hypothesis later checked against events.
+ * What a creature's mind shows of itself, for reading only (ADR 0028). The mind writes it
+ * from what it has saved and tells it through its door; the world's server passes it on and
+ * uses none of it. Its character is never in it.
  */
-export type EpistemicStatus = "observed" | "hypothesis" | "reflection" | "confirmed" | "refuted";
-export const EpistemicStatusValues = ["observed", "hypothesis", "reflection", "confirmed", "refuted"] as const satisfies readonly EpistemicStatus[];
+export interface MindPanel {
+  tick: Tick;
+  asleep: boolean;
+  /** How warm or cold it is to its body, and why. */
+  feels?: string;
+  /** It has put its thoughts aside for a while, to rest, nap or fish. */
+  quiet?: boolean;
+  /**
+   * Always sealed: a reader learns who it is by watching. It is said here so that a missing
+   * line is not taken for a fault.
+   */
+  character: PanelCharacter;
+  /** The name it gave itself. Absent until it has one. */
+  name?: PanelText;
+  /** How it feels, in a few words of its own. */
+  mood?: PanelText;
+  /** What it is doing. Absent between two things. */
+  doing?: PanelDeed;
+  /** What it did before, the newest first. */
+  lately: PanelDeed[];
+  /** The question to a language model that it waits for. */
+  asking?: PanelQuestion;
+  /** What it means to do after that, in order. */
+  next: PanelText[];
+  /** What it has set itself to do. Absent when it has nothing in hand. */
+  project?: PanelProject;
+  /** What it had set itself before, the newest first. */
+  pastProjects: PanelPastProject[];
+  /** What it wants to keep in mind, in its own words, the newest first. */
+  notes: PanelMemory[];
+  /** Its train of thought in its own words, the newest first. */
+  thoughts: PanelThought[];
+  /** What it only supposes and has not tried, or not often enough. */
+  supposes: PanelGuess[];
+  /** What it has eaten and found good. */
+  foods: PanelText[];
+  /** Rules of thumb that it worked out itself and acts on. */
+  rules: PanelRule[];
+  /** What it has made, and whether it can do it by now. */
+  makes: PanelSkill[];
+  /** Moments that mattered to it, the newest first. */
+  remembers: PanelMemory[];
+  counts: PanelCounts;
+  models: PanelModels;
+  /** Absent when it asks no models. */
+  spending?: BudgetStatus;
+}
+
+export type PanelText = string;
+
+export type PanelCharacter = "sealed";
+export const PanelCharacterValues = ["sealed"] as const satisfies readonly PanelCharacter[];
+
+/**
+ * Where an idea came from: its built-in rules, what it learned itself, or one of three kinds
+ * of question to a language model.
+ */
+export type MindLayer = "rules" | "experience" | "judgement" | "small_thought" | "deep_thought";
+export const MindLayerValues = ["rules", "experience", "judgement", "small_thought", "deep_thought"] as const satisfies readonly MindLayer[];
+
+export interface PanelDeed {
+  /** When it set out to do it. */
+  tick: Tick;
+  what: PanelText;
+  why: PanelText;
+  layer: MindLayer;
+  /** What came of it. Absent while it is still at it. */
+  came?: PanelText;
+}
+
+export interface PanelQuestion {
+  tick: Tick;
+  layer: MindLayer;
+  about: PanelText;
+}
+
+export interface PanelThought {
+  tick: Tick;
+  layer: MindLayer;
+  about: PanelText;
+  text: PanelText;
+  /** What it said aloud with it. Absent when it kept the thought to itself. */
+  said?: PanelText;
+}
+
+export interface PanelProject {
+  title: PanelText;
+  why: PanelText;
+  since: Tick;
+  steps: PanelStep[];
+  /** How far its building is. Absent when it builds nothing. */
+  blocks?: PanelBlocks;
+}
+
+export interface PanelStep {
+  text: PanelText;
+  done: boolean;
+}
+
+export interface PanelBlocks {
+  placed: number;
+  all: number;
+}
+
+export interface PanelPastProject {
+  title: PanelText;
+  /** When it ended. */
+  tick: Tick;
+  /** False when it let go of it. */
+  finished: boolean;
+}
+
+export interface PanelGuess {
+  text: PanelText;
+  layer: MindLayer;
+}
+
+export interface PanelRule {
+  text: PanelText;
+  /** How often it held up lately. */
+  right?: number;
+  wrong?: number;
+}
+
+export interface PanelSkill {
+  makes: PanelText;
+  needs: PanelText;
+  worked: number;
+  failed: number;
+  /** False while it is only an idea: it worked once, or has failed three times in a row. */
+  canDo: boolean;
+}
+
+export interface PanelMemory {
+  tick: Tick;
+  text: PanelText;
+}
+
+export interface PanelCounts {
+  /** Kinds of things it knows. */
+  kinds: number;
+  /** Single things it remembers, and where. */
+  places: number;
+  moments: number;
+  /** All it ever set out to do. */
+  deeds: number;
+}
+
+export interface PanelModels {
+  /** Whether it can ask language models at all. */
+  on: boolean;
+  /** What is missing when it cannot. */
+  why?: PanelText;
+}
+
+/**
+ * GET /v1/worlds/{worldId}/creatures/{creatureId}/panel: what the creature's mind told last,
+ * and whether it is there.
+ */
+export interface CreaturePanel {
+  creatureId: EntityId;
+  /** away: the body dozes, and the panel is as old as toldUnixMillis says. */
+  presence: MindPresence;
+  toldUnixMillis?: UnixMillis;
+  /** Absent until a mind has told one since the server started. */
+  panel?: MindPanel;
+}
+
+// ---- mind-reply.schema.json ----
+
+/**
+ * What the world sends a creature's mind through its door (ADR 0028). savedTick says how far
+ * the world is saved. After a crash it goes on from there, so a mind keeps what it saw at a
+ * tick only once savedTick has reached that tick in the same epoch. When the epoch changed,
+ * restoredFromTick of the next world_started event it hears says what was kept.
+ */
+export type MindReply = MindWelcome | MindSeen | MindOutcome | MindHeard | MindRefusal;
+export const MindReplyDiscriminator = "type";
+
+export interface MindWelcome {
+  type: "welcome";
+  protocolVersion: ProtocolVersion;
+  worldId: WorldId;
+  creatureId: EntityId;
+  /** The epoch in which this world first started. It stays the same for the world's whole life. */
+  beginning: Epoch;
+  /**
+   * The world's present run. Another epoch than before means that it restarted, and that ticks
+   * after its last saved one never were.
+   */
+  epoch: Epoch;
+  stepMillis: number;
+  tick: Tick;
+  savedTick: Tick;
+}
+
+export interface MindSeen {
+  type: "seen";
+  id: MindRequestId;
+  savedTick: Tick;
+  observation: Observation;
+}
+
+export interface MindOutcome {
+  type: "outcome";
+  id: MindRequestId;
+  outcome: ActionOutcome;
+}
+
+/**
+ * What happened to this creature, in order, and only what its own body notices: its actions,
+ * its pack, what it inspected and drew, its mind's coming and going, its dozing, and that
+ * the world stopped and went on. Anything else it learns by looking.
+ */
+export interface MindHeard {
+  type: "heard";
+  events: WorldEvent[];
+  /**
+   * Everything of this creature up to here has been told. The mind saves it with what it made
+   * of the events.
+   */
+  cursor: EventCursor;
+  tick: Tick;
+  savedTick: Tick;
+}
+
+/**
+ * A request the door did not pass on. Without an id it is about the connection, which then
+ * closes.
+ */
+export interface MindRefusal {
+  type: "refused";
+  id?: MindRequestId;
+  error: ApiError;
+}
+
+// ---- mind-request.schema.json ----
+
+/**
+ * What a creature's mind sends through its door, one WebSocket (ADR 0028): a hello first,
+ * then looks and actions, and now and then what it shows of itself. Each request with an id
+ * gets one MindReply with the same id.
+ */
+export type MindRequest = MindHello | MindLook | MindAct | MindTell;
+export const MindRequestDiscriminator = "type";
+
+/** Chosen by the mind, to match a reply with its request on one connection. */
+export type MindRequestId = number;
+
+export interface MindHello {
+  type: "hello";
+  protocolVersion: ProtocolVersion;
+  /**
+   * The beginning of the world this mind belongs to, from its first welcome. The door refuses
+   * it in any other world. Absent for a mind that has not lived yet.
+   */
+  beginning?: Epoch;
+  /**
+   * The last event this mind has taken in, 0 for none. The door tells it everything of its
+   * creature since.
+   */
+  after: EventCursor;
+}
+
+export interface MindLook {
+  type: "look";
+  id: MindRequestId;
+}
+
+/**
+ * Asks for one action. The same commandId again is answered with the recorded outcome and
+ * done once.
+ */
+export interface MindAct {
+  type: "act";
+  id: MindRequestId;
+  command: ActionCommand;
+}
+
+/**
+ * What the mind shows of itself. The server keeps the last one for readers. It gets no reply
+ * and changes nothing in the world.
+ */
+export interface MindTell {
+  type: "tell";
+  panel: MindPanel;
+}
 
 // ---- observation.schema.json ----
 
@@ -2387,6 +2371,8 @@ export interface Observation {
   water: ObservedWater[];
   visibleEntities: ObservedEntity[];
   knownPlaces: KnownPlace[];
+  /** The letter box rings while a visitor's letter waits in it. It is heard all over the world. */
+  letterBell?: boolean;
   recentEvents: EventRef[];
   environment: Environment;
   availableActions: AvailableAction[];
@@ -2397,6 +2383,21 @@ export interface SelfState {
   body: CreatureBody;
   inventory?: Inventory;
   activity?: Activity;
+  warmth?: FeltWarmth;
+}
+
+/**
+ * What the air feels like to this body, with the wind and the sun on it, walls around it and
+ * a fire near it.
+ */
+export interface FeltWarmth {
+  feltCelsius: number;
+  /** It has a roof over its head and walls on most sides. */
+  indoors?: true;
+  /** A fire warms it. */
+  byFire?: true;
+  /** It lies in a bed. */
+  inBed?: true;
 }
 
 export type ObservedStationState = "idle" | "running" | "ready";
@@ -2417,6 +2418,12 @@ export interface ObservedEntity {
   gatherable?: boolean;
   growth?: ObservedGrowth;
   plantCondition?: PlantCondition;
+  /** What can be put on it. */
+  bears?: WorkKind[];
+  /** The title of what is on it, or its first words. */
+  workTitle?: string;
+  /** Only for a letter box: how many letters from visitors wait in it. */
+  unreadLetters?: number;
   animal?: AnimalBody;
 }
 
@@ -2522,6 +2529,11 @@ export interface ObservedWater {
    * water.
    */
   source?: WaterSource;
+  /**
+   * The farthest open surface cell that a line reaches from here. Only for a creature that
+   * carries a rod.
+   */
+  cast?: BlockPos;
   distanceMeters: number;
   cellsInRange: number;
   /** The body is frozen. Absent when it is not. */
@@ -2535,6 +2547,8 @@ export interface ObservedWater {
 export interface ObservedScenery {
   id: SceneryId;
   kind: Slug;
+  /** What it looks like, where the kind covers many different things, as landmark does. */
+  looks?: Slug;
   position: Vec3;
   clearable: boolean;
   stage?: GrowthStage;
@@ -2654,6 +2668,151 @@ export interface ErrorMessage {
   error: ApiError;
   /** True when the server will close the connection (e.g. incompatible_version). */
   fatal: boolean;
+}
+
+// ---- thought-draft.schema.json ----
+
+/**
+ * What a language model answers when the creature's mind has a thought (ADR 0028). Sent as a
+ * strict output schema, so every property is required and what does not apply is null or
+ * empty. What it wants, the creature's hands try to do. What it says of the world is only a
+ * guess until the creature has tried it.
+ */
+export interface ThoughtDraft {
+  /** What goes through its head: one to three sentences in the first person. */
+  thought: string;
+  /** What it says aloud, or null. */
+  say: string | null;
+  /** How it feels, in two to five words, or null if that did not change. */
+  mood: string | null;
+  /**
+   * True to carry on with youMeantToDoNext, and add steps after it if there are any. False to
+   * leave that and do steps instead.
+   */
+  keepGoing: boolean;
+  /** What it wants to do next, in order. */
+  steps: ThoughtStep[];
+  /** A change to its project, or empty to leave it as it is. */
+  project: ThoughtProject[];
+  /** What the step write, paint or carve is to make, or empty. */
+  work: ThoughtWork[];
+  /** What the step play is to play, or empty. */
+  tune: ThoughtTune[];
+  /** What the step send_letter is to send to the visitors, or null. */
+  letter: string | null;
+  /** One thing worth keeping in mind for days, or null. */
+  remember: string | null;
+  /**
+   * Only when the day is over: everything it wants to keep in mind from now on. Otherwise
+   * empty.
+   */
+  keepInMind: string[];
+  /** The name it takes, if it has none and one feels right, or null. */
+  name: string | null;
+  /** A question worth a long, hard thought, or null. */
+  ponder: string | null;
+  /** Ideas the creature can try, the most promising first. Empty if there is none. */
+  guesses: ThoughtGuess[];
+}
+
+export type ThoughtDeed = "go_to" | "explore" | "look_at" | "watch" | "follow" | "eat" | "drink" | "get" | "dig" | "fell" | "build" | "set_down" | "pick_up" | "plant" | "water" | "make" | "try_together" | "rest" | "nap" | "fish" | "light_fire" | "write" | "paint" | "carve" | "play" | "send_letter" | "read_letters";
+export const ThoughtDeedValues = ["go_to", "explore", "look_at", "watch", "follow", "eat", "drink", "get", "dig", "fell", "build", "set_down", "pick_up", "plant", "water", "make", "try_together", "rest", "nap", "fish", "light_fire", "write", "paint", "carve", "play", "send_letter", "read_letters"] as const satisfies readonly ThoughtDeed[];
+
+export interface ThoughtStep {
+  do: ThoughtDeed;
+  /**
+   * A mark such as t3 or p2, the name of an item, a ground or a kind of thing, or a direction.
+   * Null where nothing is needed.
+   */
+  what: string | null;
+  /** The items to try together, or the one to take from a thing. Otherwise empty. */
+  items: string[];
+  /** How many or how often, or null for one. */
+  count: number | null;
+}
+
+export type ThoughtChange = "start" | "update" | "finish" | "drop";
+export const ThoughtChangeValues = ["start", "update", "finish", "drop"] as const satisfies readonly ThoughtChange[];
+
+export interface ThoughtMilestone {
+  text: string;
+  done: boolean;
+}
+
+export interface ThoughtBlock {
+  /** One letter. */
+  mark: string;
+  /**
+   * The block it stands for, such as block.plank, or a thing to stand there, such as
+   * furniture.door.
+   */
+  item: string;
+}
+
+export interface ThoughtBuilding {
+  blocks: ThoughtBlock[];
+  /**
+   * From the ground up. A layer is a list of rows from north to south, a row one mark for each
+   * block from west to east, and a dot is left empty.
+   */
+  layers: string[][];
+}
+
+export interface ThoughtProject {
+  change: ThoughtChange;
+  /** A short name for it. */
+  title: string | null;
+  /** Why it matters to the creature. */
+  why: string | null;
+  /** All its steps, and which are done. Empty to leave them. */
+  steps: ThoughtMilestone[];
+  /** The drawing, if there is something to build or to redraw. Otherwise empty. */
+  building: ThoughtBuilding[];
+}
+
+export type ThoughtSaying = "food" | "not_food" | "gives" | "together";
+export const ThoughtSayingValues = ["food", "not_food", "gives", "together"] as const satisfies readonly ThoughtSaying[];
+
+/**
+ * food, not_food: kind is good to eat, or is not. gives: the one item can be taken from
+ * kind. together: something can be made of several of one item, or of two to four different
+ * ones.
+ */
+export interface ThoughtGuess {
+  says: ThoughtSaying;
+  /**
+   * A name from the scene, or a whole family such as block.*. For together the station it
+   * takes, or null.
+   */
+  kind: string | null;
+  /** Item names from the facts; empty for food and not_food. */
+  items: string[];
+}
+
+/** Something of its own to write, paint or carve. */
+export interface ThoughtWork {
+  /** Its title, or null. */
+  title: string | null;
+  /** What to write on a sign, or null. */
+  words: string | null;
+  /**
+   * What to paint: rows from the top down, all equally long, one letter of the pigments a
+   * cell, a dot for bare. Otherwise empty.
+   */
+  picture: string[];
+  /**
+   * What to carve: layers from the bottom up, each a list of rows from back to front, all
+   * equally large. Otherwise empty.
+   */
+  shape: string[][];
+}
+
+export interface ThoughtTune {
+  title: string | null;
+  /** How many quarter notes a minute, 50 to 200. */
+  beat: number;
+  /** Notes with their length in eighths, such as C4:2 or F#5:1, and -:2 for a rest. */
+  notes: string[];
 }
 
 // ---- vegetation.schema.json ----
@@ -2841,6 +3000,50 @@ export interface SeedLot {
   count: number;
 }
 
+// ---- work.schema.json ----
+
+/** What an object can bear. */
+export type WorkKind = "words" | "picture" | "shape";
+export const WorkKindValues = ["words", "picture", "shape"] as const satisfies readonly WorkKind[];
+
+/**
+ * One pigment a cell, from left to right: k black, w white, s stone grey, n brown, t tan, r
+ * red, o orange, y yellow, g green, d dark green, c light blue, b blue, v violet, p pink. A
+ * dot is left bare.
+ */
+export type PaintRow = string;
+
+/**
+ * What a creature wrote, painted or carved on an object. It holds what the object can bear,
+ * and nothing else.
+ */
+export interface Work {
+  title?: string;
+  words?: string;
+  /** Rows from the top down, all equally long. */
+  picture?: PaintRow[];
+  /**
+   * Layers from the bottom up, each of rows from back to front, all equally large and at most
+   * 16 cells a side.
+   */
+  shape?: PaintRow[][];
+}
+
+/** One note, or a rest when it has no pitch. */
+export interface Note {
+  /** A MIDI key: 60 is middle C. */
+  pitch?: number;
+  /** How long it lasts, in eighths of a beat pair: a quarter note is 2. */
+  eighths: number;
+}
+
+/** A melody of one voice. An eighth lasts eighthMillis. */
+export interface Tune {
+  title?: string;
+  eighthMillis: number;
+  notes: Note[];
+}
+
 // ---- workshop.schema.json ----
 
 /** Static workshop catalog. Each table is keyed by itemType. Empty tables are explicit. */
@@ -2849,6 +3052,7 @@ export interface WorkshopRules {
   tools: ToolRule[];
   stations: StationRule[];
   objects: ObjectRule[];
+  fishing?: FishingRule;
 }
 
 /**
@@ -2866,9 +3070,30 @@ export interface ItemRule {
   stackLimit?: number;
   slotBonus?: number;
   drinkable?: boolean;
+  /** A creature that carries it can fish with it. */
+  rod?: boolean;
+  /** A creature that carries it can play a tune on it. */
+  instrument?: boolean;
   seedSpecies?: Slug;
   /** Allowed supporting materials for deliberate sowing of this seed. */
   sowingSoils?: BlockMaterialSlug[];
+}
+
+/** What a line brings up. Fish live in the sea and in every body of at least minLiters. */
+export interface FishingRule {
+  castMillis: number;
+  minLiters: number;
+  /**
+   * How likely one cast brings something up. Twice that around sunrise and sunset, and half as
+   * much again in rain.
+   */
+  bitePermille: number;
+  catches: FishingCatch[];
+}
+
+export interface FishingCatch {
+  itemType: Slug;
+  weight: number;
 }
 
 /** One retained tool can have different effects on different action targets. */
@@ -2910,10 +3135,15 @@ export interface ObjectRule {
   assetId: Slug;
   kind: EntityKind;
   affordances: ActionKind[];
+  /** A station gives it only while a fire burns in it. */
   lightPermille?: number;
   lightRadiusMm?: number;
   transmissionPermille?: number;
   climbable?: boolean;
+  /** What a creature can put on it: words, a picture, a carved shape. */
+  bears?: WorkKind[];
+  /** Letters between creatures and visitors go through it. */
+  letterBox?: boolean;
 }
 
 export type StationJobState = "running" | "ready";
@@ -2978,7 +3208,7 @@ export interface WorldEvent {
  * Typed event body discriminated by type. Adding a variant is a contract change
  * (docs/adr/0002).
  */
-export type WorldEventPayload = WorldStartedEvent | SimulationStateChangedEvent | ActionStatusChangedEvent | EntityCreatedEvent | EntityRemovedEvent | InventoryChangedEvent | StationJobChangedEvent | InspectedEvent | WaterTransferredEvent | ResourceChangedEvent | NeedBandChangedEvent | GrowthStageChangedEvent | MindRecordCommittedEvent | EnvironmentSourceChangedEvent | BlocksChangedEvent | SnowCoverChangedEvent;
+export type WorldEventPayload = WorldStartedEvent | SimulationStateChangedEvent | ActionStatusChangedEvent | EntityCreatedEvent | EntityRemovedEvent | InventoryChangedEvent | StationJobChangedEvent | InspectedEvent | WaterTransferredEvent | ResourceChangedEvent | NeedBandChangedEvent | GrowthStageChangedEvent | EnvironmentSourceChangedEvent | BlocksChangedEvent | SnowCoverChangedEvent | MindPresenceChangedEvent | DozeChangedEvent | WorkChangedEvent | LetterPostedEvent | LettersReadEvent | FishedEvent;
 export const WorldEventPayloadDiscriminator = "type";
 
 export type WorldStartMode = "cold_start" | "restored";
@@ -3042,6 +3272,10 @@ export interface StationJobChangedEvent {
 export interface InspectedEvent {
   type: "inspected";
   entity: ObservedEntity;
+  /** What is written, painted or carved on it. */
+  work?: Work;
+  /** The visitors' letters it took from the box and read, oldest first. */
+  letters?: Letter[];
 }
 
 export type WaterTransferOperation = "draw" | "drink" | "irrigate";
@@ -3083,26 +3317,65 @@ export interface NeedBandChangedEvent {
   level: UnitInterval;
 }
 
+export type MindPresence = "connected" | "away";
+export const MindPresenceValues = ["connected", "away"] as const satisfies readonly MindPresence[];
+
+/**
+ * A creature's mind connected or left. An input of the world: a restart applies it again.
+ * world_started implies that every mind is away.
+ */
+export interface MindPresenceChangedEvent {
+  type: "mind_presence_changed";
+  creatureId: EntityId;
+  presence: MindPresence;
+}
+
+/** A creature wrote, painted or carved on an object. */
+export interface WorkChangedEvent {
+  type: "work_changed";
+  entityId: EntityId;
+  work: Work;
+}
+
+/** A creature drew in its line. */
+export interface FishedEvent {
+  type: "fished";
+  bodyId: WaterBodyId;
+  cell: BlockPos;
+  /** What hung on it. Absent when nothing did. */
+  itemType?: Slug;
+}
+
+/**
+ * A creature or a visitor put a letter into the letter box. A visitor's letter is an input
+ * of the world, which replay delivers again.
+ */
+export interface LetterPostedEvent {
+  type: "letter_posted";
+  letter: Letter;
+}
+
+/** A creature read visitors' letters at the letter box. */
+export interface LettersReadEvent {
+  type: "letters_read";
+  creatureId: EntityId;
+  letterIds: number[];
+}
+
+/** A body without a mind dozed off, or woke because its mind connected. */
+export interface DozeChangedEvent {
+  type: "doze_changed";
+  creatureId: EntityId;
+  dozing: boolean;
+  /** The tick it dozed off: this event's own tick when dozing is true. */
+  since: Tick;
+}
+
 export interface GrowthStageChangedEvent {
   type: "growth_stage_changed";
   entityId: EntityId;
   from: GrowthStage;
   to: GrowthStage;
-}
-
-export type MindRecordKind = "goal" | "memory" | "journal_entry" | "identity";
-export const MindRecordKindValues = ["goal", "memory", "journal_entry", "identity"] as const satisfies readonly MindRecordKind[];
-
-/**
- * A validated cognition proposal was persisted (goal, memory, journal entry or identity
- * change).
- */
-export interface MindRecordCommittedEvent {
-  type: "mind_record_committed";
-  creatureId: EntityId;
-  record: MindRecordKind;
-  recordId: string;
-  requestId?: RequestId;
 }
 
 export interface EnvironmentSourceChangedEvent {
@@ -3531,19 +3804,11 @@ export interface WorldSnapshot {
 export type SimulationState = "running" | "paused" | "stopping";
 export const SimulationStateValues = ["running", "paused", "stopping"] as const satisfies readonly SimulationState[];
 
-/**
- * online: model inference available; degraded: retries or slow; offline: worker unreachable
- * (reflex policy only); budget_exhausted: rule-based fallback; disabled: by configuration.
- */
-export type CognitionState = "online" | "degraded" | "offline" | "budget_exhausted" | "disabled";
-export const CognitionStateValues = ["online", "degraded", "offline", "budget_exhausted", "disabled"] as const satisfies readonly CognitionState[];
-
 export type TelemetryState = "live" | "stale" | "synthetic_only" | "offline";
 export const TelemetryStateValues = ["live", "stale", "synthetic_only", "offline"] as const satisfies readonly TelemetryState[];
 
 export interface RuntimeStatus {
   simulation: SimulationState;
-  cognition: CognitionState;
   telemetry: TelemetryState;
   /** Simulated seconds per wall second (1 = real time; >1 only in tests). */
   timeScale: number;

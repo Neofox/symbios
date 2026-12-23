@@ -2,7 +2,7 @@
   "description": "A block summary is required",
   "expectPath": "",
   "data": {
-    "protocolVersion": "9.5.0",
+    "protocolVersion": "9.8.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "revision": 100,
@@ -392,7 +392,6 @@
     },
     "status": {
       "simulation": "running",
-      "cognition": "online",
       "telemetry": "synthetic_only",
       "timeScale": 1
     }

@@ -211,18 +211,41 @@ function clips(): ClipDef[] {
       ],
     },
     {
+      // Sitting on the ground: the coat's hem and both legs lie on it.
       name: "rest",
       loop: true,
       durationMillis: 3600,
       tracks: [
-        pos("body", [[0, [0, -2.4, 0]], [0.5, [0, -2.6, 0]]]),
+        pos("body", [[0, [0, -4.5, 0]], [0.5, [0, -4.7, 0]]]),
         rot("body", hold([-6, 0, 0])),
+        pos("leg_l", hold([0, 2.7, 2.4])),
+        pos("leg_r", hold([0, 2.7, 2.4])),
         rot("leg_l", hold([-82, 0, 8])),
         rot("leg_r", hold([-82, 0, -8])),
         rot("arm_l", hold([-14, 0, 14])),
         rot("arm_r", hold([-14, 0, -14])),
         rot("head", [[0, [-4, -12, 3]], [0.5, [-4, 12, -3]]]),
         rot("tail", [[0, [0, -6, 0]], [0.5, [0, 6, 0]]]),
+        rot("sprout", [[0, [0, 0, -4]], [0.5, [0, 0, 4]]]),
+      ],
+    },
+    {
+      // Sitting at the water with the rod held out in both paws, its butt under the right one. How far the
+      // rod is raised to throw and to draw in comes on top of this (render/creature.ts).
+      name: "fish",
+      loop: true,
+      durationMillis: 4800,
+      tracks: [
+        pos("body", [[0, [0, -4.5, 0]], [0.5, [0, -4.7, 0]]]),
+        rot("body", hold([-5, 0, 0])),
+        pos("leg_l", hold([0, 2.7, 2.4])),
+        pos("leg_r", hold([0, 2.7, 2.4])),
+        rot("leg_l", [[0, [-83, 0, 9]], [0.3, [-79, 0, 9]], [0.6, [-83, 0, 9]]]),
+        rot("leg_r", [[0, [-83, 0, -9]], [0.7, [-83, 0, -9]], [0.85, [-79, 0, -9]]]),
+        rot("arm_r", [[0, [-52, 0, 14]], [0.5, [-53.5, 0, 14]]]),
+        rot("arm_l", [[0, [-64, 0, -34]], [0.5, [-65.5, 0, -34]]]),
+        rot("head", [[0, [5, -5, 0]], [0.4, [3, 5, -2]], [0.75, [6, 2, 2]]]),
+        rot("tail", [[0, [0, -10, 0]], [0.5, [0, 10, 0]]]),
         rot("sprout", [[0, [0, 0, -4]], [0.5, [0, 0, 4]]]),
       ],
     },
@@ -532,7 +555,7 @@ function clips(): ClipDef[] {
 
 export default {
   assetId: "creature.prototype",
-  version: 5,
+  version: 6,
   category: "creature",
   footprint: { width: 2, depth: 2 },
   blocksNavigation: false,

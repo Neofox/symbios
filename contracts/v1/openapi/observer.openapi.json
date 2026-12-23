@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Symbios runtime observer API",
-    "version": "9.5.0",
+    "version": "9.8.0",
     "description": "HTTP surface of the Go runtime. Bodies are the canonical JSON Schemas in contracts/v1 (validated before sending). Every non-2xx JSON body is an ApiError. Loopback by default; non-loopback binds require SYMBIOS_ADMIN_TOKEN."
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
@@ -222,49 +222,6 @@
         }
       }
     },
-    "/v1/admin/budget": {
-      "get": {
-        "operationId": "getBudget",
-        "summary": "Usage ledger status for the current credit period",
-        "security": [
-          {
-            "adminBearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Budget status",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "../budget-status.schema.json"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid admin token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "../api-error.schema.json"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Admin endpoints disabled (no token configured)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "../api-error.schema.json"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/v1/worlds/{worldId}/blocks": {
       "get": {
         "operationId": "getBlockWorld",
@@ -333,15 +290,239 @@
           }
         }
       }
+    },
+    "/v1/worlds/{worldId}/creatures/{creatureId}/mind": {
+      "get": {
+        "operationId": "mind",
+        "summary": "The door for a creature's mind (WebSocket)",
+        "description": "Upgrade to WebSocket with Authorization: Bearer <SYMBIOS_CREATURE_KEY>. The mind sends MindRequest (mind-request.schema.json), a hello first; the world sends MindReply (mind-reply.schema.json). While it is open the mind is connected. A second connection takes the place of the first. See ADR 0028.",
+        "parameters": [
+          {
+            "name": "worldId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../common.schema.json#/$defs/WorldId"
+            }
+          },
+          {
+            "name": "creatureId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../common.schema.json#/$defs/EntityId"
+            }
+          }
+        ],
+        "responses": {
+          "101": {
+            "description": "Switching protocols"
+          },
+          "401": {
+            "description": "Missing or wrong key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No key is configured, so no mind can connect",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown world or creature, or a world driven by a script",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/worlds/{worldId}/creatures/{creatureId}/panel": {
+      "get": {
+        "operationId": "getCreaturePanel",
+        "summary": "What the creature's mind shows of itself, as it told last, and whether the mind is there. For reading only. Its character is never in it.",
+        "parameters": [
+          {
+            "name": "worldId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../common.schema.json#/$defs/WorldId"
+            }
+          },
+          {
+            "name": "creatureId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../common.schema.json#/$defs/EntityId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The panel, or only the presence until a mind has told one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../mind-panel.schema.json#/$defs/CreaturePanel"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown world",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/worlds/{worldId}/letters": {
+      "get": {
+        "operationId": "listLetters",
+        "summary": "The letters between the creatures and the visitors that the world still keeps.",
+        "parameters": [
+          {
+            "name": "worldId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../common.schema.json#/$defs/WorldId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../letter.schema.json#/$defs/LetterPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown world",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postLetter",
+        "summary": "Put a visitor's letter into the letter box. It commands nothing: a creature may read it, and do as it likes. Refused from other origins, and without the admin token when one is set.",
+        "parameters": [
+          {
+            "name": "worldId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../common.schema.json#/$defs/WorldId"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../letter.schema.json#/$defs/NewLetter"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The letter lies in the box",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../letter.schema.json#/$defs/Letter"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a letter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "From another origin, or without the admin token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown world, or a world without a letter box",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The letter box is full",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The simulation is not running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
-    "securitySchemes": {
-      "adminBearer": {
-        "type": "http",
-        "scheme": "bearer",
-        "description": "SYMBIOS_ADMIN_TOKEN (>= 24 chars), compared in constant time."
-      }
-    }
+    "securitySchemes": {}
   }
 }

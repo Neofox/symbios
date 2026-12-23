@@ -419,7 +419,7 @@ func TestAnimalLosesItsGround(t *testing.T) {
 	sheep = animalsOf(s, "animal.sheep")[0]
 	feet, _ = cellAt(s.volume, sheep.Transform.Position)
 	support := c.BlockPos{X: int64(feet.X), Y: int64(feet.Y - 1), Z: int64(feet.Z)}
-	if s.wouldUnsupport(support) {
+	if s.wouldUnsupport(support, "") {
 		t.Error("a sheep keeps the block under it from being dug")
 	}
 	if _, ok := s.sowingLot("seed.berry", support); !ok {
@@ -431,7 +431,7 @@ func TestAnimalLosesItsGround(t *testing.T) {
 	if !s.reserveGrowth([]growthIntent{{owner: "scn_000005", box: blockBox{min: feet, max: feet}}})[0].allowed {
 		t.Error("a sheep keeps a plant from growing")
 	}
-	if !s.placementBlocked(c.BlockPos{X: int64(feet.X), Y: int64(feet.Y), Z: int64(feet.Z)}) {
+	if !s.placementBlocked(c.BlockPos{X: int64(feet.X), Y: int64(feet.Y), Z: int64(feet.Z)}, "") {
 		t.Error("a block can be built into a sheep")
 	}
 	for depth := 1; depth <= 3; depth++ {

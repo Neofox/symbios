@@ -28,6 +28,10 @@ type Config struct {
 	TimeScale float64
 	Now       func() time.Time
 	Logger    *slog.Logger
+	// Door opens a new world for minds (ADR 0028): its creatures doze while no
+	// mind is connected. Without it a script drives them. A world keeps what
+	// it began with, so Restore refuses the other.
+	Door bool
 	// CheckpointEveryTicks is the checkpoint period (D4): the step commit of
 	// every tick with tick % CheckpointEveryTicks == 0 carries a checkpoint.
 	// 0 means DefaultCheckpointEveryTicks.
@@ -67,12 +71,15 @@ type Runtime struct {
 	revision  contracts.Revision
 	paused    bool
 	running   bool
-	cognition contracts.CognitionState
 	afterTick []func(context.Context) error
 	// failed is the commit failure that stopped the runtime (D3).
 	failed error
 	// restoredFrom is the tick Restore resumed at; nil for a cold start.
 	restoredFrom *contracts.Tick
+	beginning    contracts.Epoch // the world's first epoch (Beginning)
+	savedTick    contracts.Tick  // see Progress
+	saved        chan struct{}   // closed and replaced by markSaved
+	senses       senses          // what a mind is told (senses.go)
 
 	// Stream observers (stream.go). published is the projection the last
 	// delta described; it is nil while nobody subscribes.
@@ -93,6 +100,11 @@ func New(cfg Config, data WorldData, systems []world.System, events EventLog) (*
 	s, err := world.NewState(data.Bundle, data.Entities)
 	if err != nil {
 		return nil, err
+	}
+	if cfg.Door {
+		if err := s.OpenDoor(); err != nil {
+			return nil, err
+		}
 	}
 	return build(cfg, data, systems, events, s)
 }
@@ -134,7 +146,11 @@ func build(cfg Config, data WorldData, systems []world.System, events EventLog, 
 		return nil, err
 	}
 	r := &Runtime{cfg: cfg, manifest: data.Manifest, kernel: kernel, events: events, epoch: NewEpoch(), state: s, bundle: data.Bundle,
-		cognition: contracts.CognitionStateDisabled}
+		saved: make(chan struct{})}
+	r.beginning = r.epoch
+	if r.senses, err = newSenses(data.Manifest); err != nil {
+		return nil, err
+	}
 	return r, nil
 }
 
@@ -149,7 +165,7 @@ func newKernel(s *world.State, systems []world.System) (*world.Kernel, error) {
 
 // ProductionSystems is the shared fixed-step order before runtime actions.
 func ProductionSystems() []world.System {
-	return []world.System{world.WeatherSystem{}, world.RainSystem{}, world.SoilSystem{}, world.LiquidSystem{}, world.VegetationSystem{}, world.ResourceSystem{}, world.WorkshopSystem{}, world.AnimalSystem{}}
+	return []world.System{world.WeatherSystem{}, world.RainSystem{}, world.SoilSystem{}, world.LiquidSystem{}, world.VegetationSystem{}, world.ResourceSystem{}, world.WorkshopSystem{}, world.AnimalSystem{}, world.MindSystem{}}
 }
 
 func withActions(systems []world.System) []world.System {
@@ -214,6 +230,73 @@ func (r *Runtime) SetPaused(ctx context.Context, paused bool, reason string) err
 	return nil
 }
 
+// HasMind reports whether a mind can connect to the creature.
+func (r *Runtime) HasMind(creature contracts.EntityID) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.state.HasMind(creature)
+}
+
+// SetMindPresence records that a creature's mind connected or left. It is an
+// input of the world, so its events are durable before the caller hears of
+// it, and Restore applies it again. It works while paused, like world_started.
+func (r *Runtime) SetMindPresence(ctx context.Context, creature contracts.EntityID, presence contracts.MindPresence) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := r.stopped(); err != nil {
+		return err
+	}
+	if !r.state.HasMind(creature) {
+		return fmt.Errorf("%w: %s", world.ErrNoDoor, creature) // a refusal, not a failed commit
+	}
+	events, err := r.change(ctx, false, func(s *world.State) ([]world.EventDraft, contracts.CommandID, error) {
+		var out world.StepOutput
+		err := s.SetMindPresence(creature, presence, &out)
+		return out.Events, "", err
+	})
+	if err != nil {
+		return err
+	}
+	if len(events) > 0 {
+		r.publish(events, true)
+	}
+	return nil
+}
+
+// Letters returns the letters the world keeps, oldest first.
+func (r *Runtime) Letters() []contracts.Letter {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.state.Letters()
+}
+
+// PostLetter puts a visitor's letter into the letter box. Like a mind's
+// presence it is an input of the world: durable before the visitor hears of
+// it, and applied again by Restore. The world's refusals (world.ErrNoLetter,
+// ErrNoLetterBox and ErrLetterBoxFull) change nothing.
+func (r *Runtime) PostLetter(ctx context.Context, letter contracts.NewLetter) (contracts.Letter, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := r.stopped(); err != nil {
+		return contracts.Letter{}, err
+	}
+	if err := r.state.RefuseLetter(letter); err != nil {
+		return contracts.Letter{}, err
+	}
+	var posted contracts.Letter
+	events, err := r.change(ctx, false, func(s *world.State) ([]world.EventDraft, contracts.CommandID, error) {
+		var out world.StepOutput
+		var err error
+		posted, err = s.DeliverLetter(letter, &out)
+		return out.Events, "", err
+	})
+	if err != nil {
+		return contracts.Letter{}, err
+	}
+	r.publish(events, true)
+	return posted, nil
+}
+
 // commit makes s's drafts durable in one Commit (D2). Callers hold mu, and s
 // is staged: the caller drops it when commit fails. The runtime assigns seqs
 // from the log's cursor + 1, links each status event to its command's outcome
@@ -232,7 +315,7 @@ func (r *Runtime) SetPaused(ctx context.Context, paused bool, reason string) err
 // contexts, so a stalled disk there is not bounded. admitted names the
 // command whose admission drafted the events, if any.
 func (r *Runtime) commit(ctx context.Context, s *world.State, drafts []world.EventDraft, admitted contracts.CommandID, checkpointable bool) ([]contracts.WorldEvent, error) {
-	due := checkpointable && s.Tick%contracts.Tick(r.cfg.CheckpointEveryTicks) == 0
+	due := checkpointable && r.checkpointDue(s.Tick)
 	if len(drafts) == 0 && !due {
 		return nil, nil
 	}
@@ -256,6 +339,10 @@ func (r *Runtime) commit(ctx context.Context, s *world.State, drafts []world.Eve
 		return nil, fmt.Errorf("runtime: tick %d: commit: %w", s.Tick, err)
 	}
 	return events, nil
+}
+
+func (r *Runtime) checkpointDue(tick contracts.Tick) bool {
+	return tick%contracts.Tick(r.cfg.CheckpointEveryTicks) == 0
 }
 
 // stampEvents assigns the stream cursor and stamps the corresponding command
@@ -346,6 +433,9 @@ func (r *Runtime) change(ctx context.Context, checkpointable bool, apply func(*w
 		return nil, r.fail(err)
 	}
 	r.state = next
+	if len(events) > 0 || checkpointable && r.checkpointDue(next.Tick) {
+		r.markSaved(next.Tick)
+	}
 	return events, nil
 }
 
@@ -459,7 +549,8 @@ func (r *Runtime) AfterTick(fn func(context.Context) error) {
 func (r *Runtime) Start(ctx context.Context) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	events, err := r.change(ctx, r.restoredFrom == nil, func(*world.State) ([]world.EventDraft, contracts.CommandID, error) {
+	events, err := r.change(ctx, r.restoredFrom == nil, func(s *world.State) ([]world.EventDraft, contracts.CommandID, error) {
+		s.MindsAway()
 		return startDrafts(r.epoch, r.restoredFrom), "", nil
 	})
 	if err != nil {
@@ -603,7 +694,7 @@ func (r *Runtime) snapshot() contracts.WorldSnapshot {
 		EventCursor:     r.events.Cursor(r.manifest.WorldID),
 		Entities:        r.state.Entities(),
 		Environment:     r.state.WorldEnvironment(),
-		Status: contracts.RuntimeStatus{Simulation: sim, Cognition: r.cognition,
+		Status: contracts.RuntimeStatus{Simulation: sim,
 			Telemetry: contracts.TelemetryStateSyntheticOnly, TimeScale: r.cfg.TimeScale},
 	}
 }

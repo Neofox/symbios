@@ -2,7 +2,6 @@ package runtime
 
 import (
 	"maps"
-	"os"
 	"slices"
 	"testing"
 
@@ -10,33 +9,19 @@ import (
 	"symbios/internal/blocks"
 )
 
-const digAndBuildProposal = "../../contracts/v1/fixtures/valid/DecisionProposal/dig-and-build.json"
-
-// TestMockedMindDigsAndBuilds is the last hop of plan 4's fixture chain (S3).
-// Go wrote the staged observation (TestDigAndBuildObservationFixture), the
-// mocked mind drafted this proposal from it (apps/mind dig-build.test.ts), and
-// here Go runs the proposal's actions in order on the staged island, as the
-// commands of one decision.
-func TestMockedMindDigsAndBuilds(t *testing.T) {
-	raw, err := os.ReadFile(digAndBuildProposal)
-	if err != nil {
-		t.Fatal(err)
-	}
-	proposal, err := contracts.Decode[contracts.DecisionProposal](raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Hop 4's guard: the proposal digs the staged stone and builds it back.
-	if a := proposal.Actions; len(a) != 2 || a[0].DigParams == nil || a[0].DigParams.Cell != stagedDig ||
-		a[1].BuildBlockParams == nil || a[1].BuildBlockParams.ItemType != "block.stone" || a[1].BuildBlockParams.Cell != stagedBuild {
-		t.Fatalf("proposal actions %s, want the staged dig then build_block block.stone", raw)
+// TestDigsAndBuildsFromWhatItSees ends plan 4's fixture chain (S3). Go wrote
+// the staged observation (TestDigAndBuildObservationFixture). Here it runs the
+// two actions that a mind can read off it, in order, on the staged island.
+func TestDigsAndBuildsFromWhatItSees(t *testing.T) {
+	actions := []contracts.ActionParams{
+		{DigParams: &contracts.DigParams{Cell: stagedDig}},
+		{BuildBlockParams: &contracts.BuildBlockParams{ItemType: "block.stone", Cell: stagedBuild}},
 	}
 	ids := []contracts.CommandID{"cmd_00000000000000000000000101", "cmd_00000000000000000000000102"}
-	cmds := make([]contracts.ActionCommand, len(proposal.Actions))
-	for i, action := range proposal.Actions {
-		request := proposal.RequestID
+	cmds := make([]contracts.ActionCommand, len(actions))
+	for i, action := range actions {
 		cmds[i] = contracts.ActionCommand{CommandID: ids[i], WorldID: "wld_island", CreatureID: "ent_000001",
-			Issuer: contracts.CommandIssuerMind, DecisionRequestID: &request, IssuedAtUnixMillis: stagedWallMilli, Action: action}
+			Issuer: contracts.CommandIssuerMind, IssuedAtUnixMillis: stagedWallMilli, Action: action}
 	}
 
 	r, log := stagedRuntime(t, stagedIsland(t))

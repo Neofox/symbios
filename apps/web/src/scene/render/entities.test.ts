@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
-import { parse, type Entity } from "@symbios/contracts";
+import { type Activity, parse, type Entity, type StationJob, type WorldEvent } from "@symbios/contracts";
 import { EntityFixtures, WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
-import { Box3, Raycaster, Vector3 } from "three";
+import { Box3, type Mesh, type Object3D, Raycaster, Vector3 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import { body, DEFAULT_ORIGIN, DEFAULT_SIZE, fixture, floor, rulesFor } from "../blocks/test-fixture.ts";
@@ -556,17 +556,201 @@ describe("a door", () => {
   });
 });
 
-describe("floating parts", () => {
-  /** A 2 × 2 pool, wb_pond, filled from the stone floor (layer 4) up to `levelMm`. */
-  function pond(levelMm: number) {
-    const { origin, blockMeters } = rulesFor(DEFAULT_SIZE, DEFAULT_ORIGIN).volume;
-    const top = Math.floor((levelMm / 1000 - origin.y) / blockMeters);
-    return fixture((set) => {
-      floor(set);
-      for (let y = 4; y <= top; y++) for (const [x, z] of [[4, 4], [5, 4], [4, 5], [5, 5]] as const) set(x, y, z, "water");
-    }, [body("wb_pond", { x: 4, y: 4, z: 4 }, levelMm)]).ground;
+/** A 2 × 2 pool, wb_pond, filled from the stone floor (layer 4) up to `levelMm`. */
+function pond(levelMm: number) {
+  const { origin, blockMeters } = rulesFor(DEFAULT_SIZE, DEFAULT_ORIGIN).volume;
+  const top = Math.floor((levelMm / 1000 - origin.y) / blockMeters);
+  return fixture((set) => {
+    floor(set);
+    for (let y = 4; y <= top; y++) for (const [x, z] of [[4, 4], [5, 4], [4, 5], [5, 5]] as const) set(x, y, z, "water");
+  }, [body("wb_pond", { x: 4, y: 4, z: 4 }, levelMm)]).ground;
+}
+
+describe("fishing", () => {
+  const cell = { x: 4, y: 5, z: 4 };
+  const angler = { ...structuredClone(EntityFixtures["creature-with-inventory"]!), transform: { position: { x: -1, y: 1, z: 1.25 }, yaw: 0 } };
+  delete angler.activity;
+  delete angler.creature!.heldItem;
+  const casts = (name: string, startedTick: number): Activity => ({ commandId: `cmd_cast${name}`, kind: "fish", phase: "perform", progress: 0.5, startedTick, targetPosition: { x: -1.75, y: 0.75, z: -1.75 } });
+  const ended = (name: string, tick: number, itemType?: string): WorldEvent => ({ seq: tick, worldId: "wld_island", tick, simMillis: tick * 100, wallUnixMillis: 0, actorId: angler.id, subjectIds: [angler.id], correlationId: `cmd_cast${name}`,
+    payload: { type: "fished", bodyId: "wb_pond", cell, ...(itemType ? { itemType } : {}) } });
+
+  async function bank(levelMm = 875) {
+    const v = await viewer();
+    v.registry.ground = pond(levelMm);
+    v.registry.volume = v.registry.ground.store.volume;
+    /** Draws the world at a tick, as after a seek to it, until the models are there and the creature has turned. */
+    const at = async (tick: number, activity?: Activity, ...events: WorldEvent[]) => {
+      const e: Entity = { ...angler, ...(activity ? { activity } : {}), creature: { ...angler.creature!, ...(activity?.kind === "fish" ? { heldItem: "tool.rod" } : {}) } };
+      const snap = parse("WorldSnapshot", { ...WorldSnapshotFixtures["island-midmorning"], entities: [e], tick, simMillis: tick * 100 });
+      v.store.applySnapshot(snap);
+      v.store.recentEvents.splice(0, Infinity, ...events);
+      v.interp.onSnapshot(snap, tick * 100);
+      v.interp.update(tick * 100, 16);
+      for (let i = 0; i < 60; i++) {
+        v.registry.sync(v.store, v.interp, 1 / 60, 0);
+        if (i < 3) await Promise.all([angler.assetId, "item.tool.rod", "item.food.fish", "item.material.reed", "item.material.twig"].map((id) => v.lib.get(id)));
+      }
+      v.registry.group.updateMatrixWorld(true);
+      return v.registry.object(angler.id)!;
+    };
+    const tackle = () => v.registry.group.getObjectByName("tackle");
+    /** The line's middle at both ends, and the float. */
+    const drawn = () => {
+      const [line, float] = tackle()!.children as [Mesh, Mesh], p = line.geometry.getAttribute("position");
+      const point = (i: number) => new Vector3((p.getX(i * 3) + p.getX(i * 3 + 1)) / 2, p.getY(i * 3), (p.getZ(i * 3) + p.getZ(i * 3 + 1)) / 2);
+      return { from: point(0), to: point(p.count / 3 - 1), float: float.position.clone() };
+    };
+    const tip = (root: Object3D) => {
+      const { x, y, z } = v.lib.definition("item.tool.rod")!.attachmentPoints.find((a) => a.name === "tip")!.position;
+      return root.getObjectByName("rod")!.parent!.localToWorld(new Vector3(x, y, z));
+    };
+    /** What hangs on the line, if anything is seen there. */
+    const hangs = () => {
+      const seen: string[] = [];
+      tackle()!.traverseVisible((o) => { if (["fish", "reeds", "twigs"].includes(o.name)) seen.push(o.name); });
+      return seen;
+    };
+    return { ...v, at, tackle, drawn, tip, hangs };
   }
 
+  it.each([875, 625])("runs the line from the rod's tip to a float on the real surface, %i mm", async (levelMm) => {
+    const b = await bank(levelMm);
+    const root = await b.at(100, casts("0001", 0));
+    expect(b.registry.creature(angler.id)!.current).toBe("fish");
+    const { from, to, float } = b.drawn();
+    expect(from.distanceTo(b.tip(root))).toBeLessThan(0.001);
+    expect([float.x, float.z]).toEqual([-1.75, -1.75]);
+    expect(Math.abs(float.y - levelMm / 1000)).toBeLessThan(0.04);
+    expect(Math.hypot(to.x - float.x, to.z - float.z)).toBeLessThan(0.001);
+    // The rod points over the water, away from the creature.
+    expect(b.tip(root).z).toBeLessThan(0.4);
+    expect(b.registry.warnings).toEqual([]);
+  });
+
+  it("sits on with the same rod between two casts, and shows only what the world told", async () => {
+    const b = await bank();
+    const root = await b.at(199, casts("0001", 0));
+    const rod = root.getObjectByName("rod")!.parent;
+    await b.at(202, undefined, ended("0001", 200));
+    expect(root.getObjectByName("rod")!.parent).toBe(rod);
+    expect(b.tackle()!.visible).toBe(true);
+    expect(b.hangs()).toEqual([]);
+    // The next one, and then one with something on it.
+    await b.at(204, casts("0002", 203), ended("0001", 200));
+    await b.at(404, undefined, ended("0001", 200), ended("0002", 403, "food.fish"));
+    expect(b.hangs()).toEqual([]);
+    await b.at(415, casts("0003", 405), ended("0002", 403, "food.fish"));
+    expect(b.hangs()).toEqual(["fish"]);
+    await b.at(470, casts("0003", 405), ended("0002", 403, "food.fish"));
+    expect(b.hangs()).toEqual([]);
+    expect(root.getObjectByName("rod")!.parent).toBe(rod);
+    expect(b.registry.creature(angler.id)!.clipLog.filter((c) => c === "fish")).toHaveLength(1);
+    // Nobody fishes on for ever.
+    await b.at(700, undefined, ended("0003", 605));
+    expect(b.tackle()!.visible).toBe(false);
+    expect(root.getObjectByName("rod")).toBeUndefined();
+  });
+
+  it("puts everything away at once when a cast ends early, and when the creature goes", async () => {
+    const b = await bank();
+    const root = await b.at(100, casts("0001", 0));
+    expect(b.registry.cast(angler.id)).toBeDefined();
+    await b.at(101);
+    expect(b.tackle()!.visible).toBe(false);
+    expect(b.registry.cast(angler.id)).toBeUndefined();
+    expect(root.getObjectByName("rod")).toBeUndefined();
+    expect(b.registry.creature(angler.id)!.current).not.toBe("fish");
+    // It eats after a catch, and has no line in the air meanwhile.
+    await b.at(201, { ...casts("0002", 201), kind: "eat" }, ended("0001", 200, "food.fish"));
+    expect(b.tackle()!.visible).toBe(false);
+
+    await b.at(300, casts("0003", 200));
+    const freed = vi.fn();
+    (b.tackle()!.children[0] as Mesh).geometry.addEventListener("dispose", freed);
+    b.store.entities.delete(angler.id);
+    b.registry.sync(b.store, b.interp, 1 / 60, 0);
+    expect(freed).toHaveBeenCalledTimes(1);
+    expect(b.tackle()).toBeUndefined();
+  });
+
+  it("looks the same whenever the same moment is drawn", async () => {
+    const b = await bank();
+    await b.at(9, casts("0001", 0));
+    const flies = b.drawn().float;
+    expect(flies.y).toBeGreaterThan(1);
+    await b.at(150, casts("0001", 0));
+    expect(b.drawn().float.y).toBeLessThan(1);
+    await b.at(9, casts("0001", 0));
+    expect(b.drawn().float.distanceTo(flies)).toBeLessThan(0.05);
+  });
+
+  it("draws no line where the world has no water", async () => {
+    const b = await bank();
+    await b.at(100, { ...casts("0001", 0), targetPosition: { x: 1.25, y: 0.75, z: 1.25 } });
+    expect(b.tackle()).toBeUndefined();
+  });
+});
+
+describe("a campfire", () => {
+  const fire: Entity = { ...structuredClone(placed), id: "ent_000090", assetId: "station.campfire", placedItemType: "station.campfire",
+    construction: { anchor: { x: 256, y: 16, z: 256 }, footprint: { width: 2, depth: 2 }, rotation: 0, state: "complete", progress: 1 }, transform: { position: { x: 0.5, y: 0, z: 0.5 }, yaw: 0 } };
+  const burns = (state?: StationJob["state"]): Entity => {
+    const e = structuredClone(fire);
+    if (state) e.job = { ...e.job!, state };
+    else delete e.job;
+    return e;
+  };
+  const shown = (o: Object3D): boolean => o.visible && (!o.parent || shown(o.parent));
+
+  it("lights only while it burns, and flickers with the world's time alone", async () => {
+    const { lib, registry, draw, interp, store } = await viewer();
+    draw(burns("running"));
+    await lib.get(fire.assetId);
+    const at = (simMillis: number, e: Entity) => {
+      store.simMillis = simMillis;
+      interp.clock.reset();
+      interp.onSnapshot(parse("WorldSnapshot", { ...WorldSnapshotFixtures["island-midmorning"], entities: [e], tick: simMillis / 100, simMillis }), 0);
+      const root = draw(e, 1);
+      return { flames: root.getObjectByName("tongue_1")!.scale.y, lamp: [...registry.lamps()][0]! };
+    };
+    const first = at(5000, burns("running"));
+    expect(shown(first.lamp.anchor)).toBe(true);
+    expect(first.lamp.strength).toBeGreaterThan(0.8);
+    const strength = first.lamp.strength;
+    expect(at(5100, burns("running")).flames).not.toBe(first.flames);
+    expect(at(5000, burns("running"))).toMatchObject({ flames: first.flames });
+    expect(first.lamp.strength).toBe(strength);
+    for (const state of [undefined, "ready"] as const) expect(shown(at(5200, burns(state)).lamp.anchor), state).toBe(false);
+    // Flames throw no shadow, and the stones around them do.
+    const casts = (name: string) => (registry.object(fire.id)!.getObjectByName(`${name}__geo`) as Mesh).castShadow;
+    expect([casts("tongue_1"), casts("ring")]).toEqual([false, true]);
+  });
+
+  it("has whoever rests near it turn to it while it burns", async () => {
+    const { lib, registry, draw, interp } = await viewer();
+    const actor = structuredClone(EntityFixtures["creature-with-inventory"]!);
+    const rest: Activity = { commandId: "cmd_rest0001", kind: "rest", phase: "perform", progress: 0, startedTick: 0 };
+    const facing = async (state: StationJob["state"] | undefined, x: number, activity: Activity = rest) => {
+      interp.visuals.set(actor.id, { x, y: 0, z: 0.5, yaw: 0, speed: 0, visualSpeed: 0, catchingUp: false, heldItem: undefined, activity });
+      draw(burns(state));
+      draw(actor);
+      await Promise.all([lib.get(fire.assetId), lib.get(actor.assetId)]);
+      registry.settle();
+      for (let i = 0; i < 90; i++) draw(actor);
+      const d = registry.object(actor.id)!.children[0]!.getWorldDirection(new Vector3());
+      return Math.atan2(d.x, d.z);
+    };
+    expect(await facing("running", 2.5)).toBeCloseTo(-Math.PI / 2);
+    expect(await facing("running", -1.5)).toBeCloseTo(Math.PI / 2);
+    expect(await facing("running", 4)).toBeCloseTo(0);
+    expect(await facing("ready", 2.5)).toBeCloseTo(0);
+    expect(await facing(undefined, 2.5)).toBeCloseTo(0);
+    expect(await facing("running", 2.5, { ...rest, kind: "wait" })).toBeCloseTo(0);
+  });
+});
+
+describe("floating parts", () => {
   it("lily pads follow the pond level", async () => {
     const { lib, registry, draw } = await viewer();
     const entity = WorldSnapshotFixtures["island-midmorning"]!.entities.find((e) => e.assetId === "water.pond.small")!;
@@ -588,5 +772,121 @@ describe("floating parts", () => {
       // The reeds and bank stones stay where they were authored.
       expect(root.getObjectByName("bank_stones")!.position.y).toBe(0);
     }
+  });
+});
+
+describe("what a creature made", () => {
+  const object = (itemType: string, more: Partial<Entity> = {}): Entity => ({
+    ...structuredClone(EntityFixtures.bed!), id: "ent_000070", assetId: itemType, placedItemType: itemType, affordances: ["inspect"],
+    construction: { anchor: { x: 40, y: 40, z: 40 }, footprint: { width: 2, depth: 1 }, rotation: 0, state: "complete", progress: 1 }, ...more,
+  });
+  const stands = async (e: Entity) => {
+    const v = await viewer();
+    const at = objectStance(e.construction!, v.registry.volume);
+    const placedAt = (more: Partial<Entity> = {}): Entity => ({ ...e, transform: { position: { x: at.x, y: at.y, z: at.z }, yaw: at.yaw }, ...more });
+    v.draw(placedAt());
+    await v.lib.get(e.assetId);
+    return { ...v, show: (more: Partial<Entity> = {}) => v.draw(placedAt(more)) };
+  };
+
+  it("paints the picture on the easel's cloth, and follows a new one", async () => {
+    const { show, registry, store, interp } = await stands(object("furniture.easel", { work: { picture: ["rb", "yg"] } }));
+    const root = show({ work: { picture: ["rb", "yg"] } });
+    const first = root.getObjectByName("picture") as Mesh;
+    root.updateMatrixWorld(true);
+    // The cloth's middle is 13 voxels up, and its face 2 in front.
+    const box = new Box3().setFromObject(first), local = root.worldToLocal(box.getCenter(new Vector3()));
+    expect(local.toArray().map((v) => +(v * 16).toFixed(1))).toEqual([0, 13, 2.1]);
+    const freed = vi.fn();
+    first.geometry.addEventListener("dispose", freed);
+
+    // A snapshot brings the same work as another object. Nothing is drawn again for it.
+    const { shadowRevision } = registry;
+    show({ work: { picture: ["rb", "yg"] } });
+    expect(root.getObjectByName("picture")).toBe(first);
+    expect(registry.shadowRevision).toBe(shadowRevision);
+
+    show({ work: { picture: ["w"] } });
+    const second = root.getObjectByName("picture") as Mesh;
+    expect(second).not.toBe(first);
+    expect(freed).toHaveBeenCalledTimes(1);
+    const { x, y, z } = root.position;
+    root.updateMatrixWorld(true);
+    expect(registry.pick(new Raycaster(new Vector3(x, y + 13 / 16, z + 3), new Vector3(0, 0, -1)))).toBe("ent_000070");
+
+    second.geometry.addEventListener("dispose", freed);
+    store.entities.delete("ent_000070");
+    registry.sync(store, interp, 1 / 60, 0);
+    expect(freed).toHaveBeenCalledTimes(2);
+  });
+
+  it("puts the carved shape in the place of the rough stone, and the stone back when there is none", async () => {
+    const { show } = await stands(object("furniture.carving"));
+    const rough = () => show().getObjectByName("rough")!.visible;
+    expect(rough()).toBe(true);
+    const root = show({ work: { shape: [["ss", "ss"]] } });
+    expect(root.getObjectByName("rough")!.visible).toBe(false);
+    expect(root.getObjectByName("plinth")!.visible).toBe(true);
+    root.updateMatrixWorld(true);
+    const box = new Box3().setFromObject(root.getObjectByName("shape")!);
+    expect(box.min.y - root.position.y).toBeCloseTo(3 / 16);
+    expect(rough()).toBe(true);
+    expect(root.getObjectByName("shape")).toBeUndefined();
+  });
+
+  it("raises the letter box's flag while a letter waits, and lays it down again", async () => {
+    const box = object("furniture.letter_box", { id: "ent_letterbox", construction: { anchor: { x: 40, y: 40, z: 40 }, footprint: { width: 1, depth: 1 }, rotation: 2, state: "complete", progress: 1 } });
+    const { registry, show } = await stands(box);
+    const top = () => {
+      const root = show();
+      root.updateMatrixWorld(true);
+      return (new Box3().setFromObject(root.getObjectByName("flag")!).max.y - root.position.y) * 16;
+    };
+    // Down, it lies along the box, under its roof.
+    expect(top()).toBeLessThan(16);
+    registry.letterWaits = true;
+    const rising = top();
+    expect(rising).toBeLessThan(20);
+    for (let i = 0; i < 60; i++) show();
+    expect(top()).toBeCloseTo(21);
+    const { shadowRevision } = registry;
+    show();
+    expect(registry.shadowRevision).toBe(shadowRevision);
+    registry.letterWaits = false;
+    for (let i = 0; i < 60; i++) show();
+    expect(top()).toBeLessThan(16);
+  });
+
+  it("holds the flute to its mouth while it plays, and in its paw otherwise", async () => {
+    const { lib, registry, draw, interp } = await viewer();
+    const actor = structuredClone(EntityFixtures["creature-with-inventory"]!);
+    actor.creature!.heldItem = "tool.flute";
+    const activity: Entity["activity"] = { commandId: "cmd_play0001", kind: "play", phase: "perform", progress: 0, startedTick: 0, tune: { eighthMillis: 250, notes: [{ pitch: 72, eighths: 8 }] } };
+    const pose = { ...actor.transform.position, yaw: 0, speed: 0, visualSpeed: 0, catchingUp: false, heldItem: "tool.flute" };
+    interp.visuals.set(actor.id, { ...pose, activity });
+    draw(actor);
+    await Promise.all([lib.get(actor.assetId), lib.get("item.tool.flute")]);
+    for (let i = 0; i < 90; i++) {
+      draw(actor);
+      await Promise.resolve();
+    }
+    const root = draw(actor);
+    expect(registry.creature(actor.id)!.current).toBe("play");
+    const flute = root.getObjectByName("flute")!;
+    expect(root.getObjectByName("muzzle")!.getObjectByName("flute")).toBe(flute);
+    root.updateMatrixWorld(true);
+    // It passes in front of both paws, and reaches past the right one.
+    const box = new Box3().setFromObject(flute), size = box.getSize(new Vector3());
+    expect(size.x).toBeGreaterThan(3 * size.y);
+    const paw = root.getObjectByName("grip_r")!.getWorldPosition(new Vector3());
+    expect(box.min.x).toBeLessThan(paw.x - 0.05);
+    expect(paw.distanceTo(box.clampPoint(paw, new Vector3()))).toBeLessThan(0.16);
+    expect(registry.fluteEnd(actor.id, new Vector3())!.x).toBeCloseTo(box.min.x, 1);
+
+    interp.visuals.set(actor.id, { ...pose, activity: undefined });
+    draw(actor);
+    await Promise.resolve();
+    expect(root.getObjectByName("grip_r")!.getObjectByName("flute")).toBeDefined();
+    expect(root.getObjectByName("muzzle")!.getObjectByName("flute")).toBeUndefined();
   });
 });

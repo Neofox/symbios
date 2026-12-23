@@ -58,6 +58,18 @@ func (b *Bundle) compileWorkshop() error {
 	if def, ok := b.manifestDefinition(c.ActionKindPickUp); ok && (def.Target != c.ActionTargetKindEntity || def.MaxDurationMillis < pickUpMillis) {
 		return fmt.Errorf("world: invalid pick_up target or duration")
 	}
+	for kind, want := range map[c.ActionKind]struct {
+		target c.ActionTargetKind
+		millis int64
+	}{
+		c.ActionKindInscribe:   {c.ActionTargetKindEntity, maxInscribeMillis},
+		c.ActionKindPlay:       {c.ActionTargetKindNone, maxTuneMillis},
+		c.ActionKindPostLetter: {c.ActionTargetKindEntity, maxPostMillis},
+	} {
+		if def, ok := b.manifestDefinition(kind); ok && (def.Target != want.target || int64(def.MaxDurationMillis) < want.millis) {
+			return fmt.Errorf("world: an action to create has a wrong target or duration")
+		}
+	}
 	rules := b.manifest.Workshop
 	if rules.Items == nil || rules.Tools == nil || rules.Stations == nil || rules.Objects == nil {
 		return fmt.Errorf("world: explicit workshop arrays required")
@@ -84,6 +96,9 @@ func (b *Bundle) compileWorkshop() error {
 	}
 	targets, err := b.workshopSources()
 	if err != nil {
+		return err
+	}
+	if err := b.compileFishing(rules); err != nil {
 		return err
 	}
 	if err := b.compileObjects(rules); err != nil {
@@ -228,10 +243,14 @@ func (b *Bundle) compileObjects(rules c.WorkshopRules) error {
 		}
 		for _, kind := range obj.Affordances {
 			switch kind {
-			case c.ActionKindInspect, c.ActionKindCraft, c.ActionKindRest, c.ActionKindSleep:
+			case c.ActionKindInspect, c.ActionKindCraft, c.ActionKindRest, c.ActionKindSleep, c.ActionKindInscribe, c.ActionKindPostLetter:
 			default:
 				return fmt.Errorf("world: placed object %s cannot offer %s", obj.ItemType, kind)
 			}
+		}
+		if slices.Contains(obj.Affordances, c.ActionKindInscribe) != (len(obj.Bears) > 0) ||
+			slices.Contains(obj.Affordances, c.ActionKindPostLetter) != (obj.LetterBox != nil && *obj.LetterBox) {
+			return fmt.Errorf("world: object %s offers what it cannot bear or take in", obj.ItemType)
 		}
 		if (obj.LightPermille == nil) != (obj.LightRadiusMm == nil) {
 			return fmt.Errorf("world: incomplete light for %s", obj.ItemType)

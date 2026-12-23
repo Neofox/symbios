@@ -14,12 +14,12 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
 	"symbios/generated/go/contracts"
 	"symbios/internal/api"
-	"symbios/internal/budget"
 	"symbios/internal/runtime"
 	"symbios/internal/store"
 	"symbios/internal/store/filelog"
@@ -32,7 +32,8 @@ type config struct {
 	commandFile string
 	databaseURL string
 	adminToken  string
-	pricingFile string
+	viewerHosts []string
+	creatureKey string
 	timeScale   float64
 	// store is the world's event log (J1): storePostgres, storeFile or
 	// storeMemory.
@@ -56,7 +57,8 @@ func loadConfig() (config, error) {
 		commandFile:     os.Getenv("SYMBIOS_COMMAND_FILE"),
 		databaseURL:     os.Getenv("SYMBIOS_DATABASE_URL"),
 		adminToken:      os.Getenv("SYMBIOS_ADMIN_TOKEN"),
-		pricingFile:     os.Getenv("SYMBIOS_PRICING_FILE"),
+		viewerHosts:     strings.FieldsFunc(os.Getenv("SYMBIOS_VIEWER_HOSTS"), func(r rune) bool { return r == ',' || r == ' ' }),
+		creatureKey:     os.Getenv("SYMBIOS_CREATURE_KEY"),
 		timeScale:       1,
 		store:           os.Getenv("SYMBIOS_STORE"),
 		storeDir:        os.Getenv("SYMBIOS_STORE_DIR"),
@@ -98,6 +100,9 @@ func loadConfig() (config, error) {
 	if c.adminToken != "" && len(c.adminToken) < 24 {
 		return c, errors.New("SYMBIOS_ADMIN_TOKEN must be at least 24 characters")
 	}
+	if c.creatureKey != "" && len(c.creatureKey) < 24 {
+		return c, errors.New("SYMBIOS_CREATURE_KEY must be at least 24 characters")
+	}
 	return c, api.CheckBind(c.addr, c.adminToken)
 }
 
@@ -134,44 +139,7 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
-	prices := budget.PriceTable{}
-	if cfg.pricingFile != "" {
-		if prices, err = budget.LoadPriceTable(cfg.pricingFile); err != nil {
-			return err
-		}
-	}
-	if !prices.Verified {
-		log.Warn("runtime: pricing not verified by an operator; every inference grant will be refused (rule-based cognition only)")
-	}
-
-	worldID := data.Manifest.WorldID
-	var budgetStore budget.Store = budget.NewMemoryStore()
-	if cfg.databaseURL != "" {
-		pool, err := store.Open(ctx, cfg.databaseURL)
-		if err != nil {
-			return err
-		}
-		defer pool.Close()
-		applied, err := store.Migrate(ctx, pool)
-		if err != nil {
-			return err
-		}
-		log.Info("runtime: migrations", "applied", applied)
-		// The Postgres world log takes the world's writer lock on its own
-		// pool (openLog); another session asking for it here would be refused.
-		if cfg.store != storePostgres {
-			lock, err := store.AcquireWriter(ctx, pool, string(worldID))
-			if err != nil {
-				return err
-			}
-			defer releaseLock(lock)
-		}
-		budgetStore = store.NewBudgetStore(pool)
-	} else {
-		log.Warn("runtime: SYMBIOS_DATABASE_URL unset; usage ledger is in memory and resets on restart (development only)")
-	}
-
-	events, release, err := openLog(ctx, cfg, worldID)
+	events, release, err := openLog(ctx, cfg, data.Manifest.WorldID)
 	if err != nil {
 		return err
 	}
@@ -180,11 +148,6 @@ func run(log *slog.Logger) error {
 		log.Warn("runtime: SYMBIOS_STORE=memory; world events and checkpoints are held in memory and do not survive restart (development only)")
 	} else {
 		log.Info("runtime: world store", "store", cfg.store, "checkpointEveryTicks", cfg.checkpointEvery)
-	}
-
-	ledger, err := budget.NewLedger(budgetStore, prices, budget.DefaultPolicy(), nil)
-	if err != nil {
-		return err
 	}
 
 	rt, err := startWorld(ctx, cfg, log, data, events)
@@ -199,7 +162,8 @@ func run(log *slog.Logger) error {
 	}
 	rt.AfterTick(func(ctx context.Context) error { return script.Pump(ctx, rt) })
 
-	srv := api.NewHTTPServer(cfg.addr, (&api.Server{Runtime: rt, Events: events, Budget: ledger, AdminToken: cfg.adminToken, Logger: log}).Handler())
+	server := &api.Server{Runtime: rt, Events: events, CreatureKey: cfg.creatureKey, AdminToken: cfg.adminToken, Hosts: cfg.viewerHosts, Logger: log}
+	srv := api.NewHTTPServer(cfg.addr, server.Handler())
 	ran, served := make(chan error, 1), make(chan error, 1)
 	go func() { ran <- rt.Run(ctx) }()
 	go func() {
@@ -207,7 +171,7 @@ func run(log *slog.Logger) error {
 			served <- err
 		}
 	}()
-	log.Info("runtime: listening", "addr", cfg.addr, "world", rt.WorldID(), "epoch", rt.Epoch(), "bundle", data.Bundle.ID(), "admin", cfg.adminToken != "")
+	log.Info("runtime: listening", "addr", cfg.addr, "world", rt.WorldID(), "epoch", rt.Epoch(), "bundle", data.Bundle.ID())
 
 	running := true
 	select {
@@ -222,6 +186,8 @@ func run(log *slog.Logger) error {
 	if serr := srv.Shutdown(shutdown); serr != nil && err == nil {
 		err = serr
 	}
+	// A mind that leaves is an event, so the doors close before the log does.
+	server.CloseDoors()
 	// The loop finishes its tick before the deferred release closes the log.
 	// The wait is bounded: a tick's commit runs under runtime.Config's
 	// CommitTimeout, after which Run returns the failure (the file store's
@@ -304,7 +270,9 @@ func releaseLock(lock *store.WriterLock) {
 // commits world_started{restored}). Restore refuses a damaged or diverged log
 // and leaves it untouched (D8), so startup fails rather than starting over.
 func startWorld(ctx context.Context, cfg config, log *slog.Logger, data runtime.WorldData, events runtime.EventLog) (*runtime.Runtime, error) {
-	rcfg := runtime.Config{TimeScale: cfg.timeScale, Logger: log, CheckpointEveryTicks: cfg.checkpointEvery}
+	rcfg := runtime.Config{TimeScale: cfg.timeScale, Logger: log, CheckpointEveryTicks: cfg.checkpointEvery,
+		// A command file drives the creatures itself, so no mind can connect.
+		Door: cfg.commandFile == ""}
 	worldID := data.Manifest.WorldID
 	cursor := events.Cursor(worldID)
 	if cursor == 0 {

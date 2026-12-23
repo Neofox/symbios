@@ -12,6 +12,10 @@
     "maxSpeedMetersPerSecond": { "type": "number", "minimum": 0, "maximum": 10 },
     "carryCapacity": { "description": "Equals Inventory.capacity after bonuses from carried items.", "type": "integer", "minimum": 0, "maximum": 64 },
     "asleep": { "type": "boolean" },
+    "dozingSince": {
+      "description": "The tick the body dozed off because no mind is connected to it. Absent while a mind is there, and in a world driven by a script.",
+      "$ref": "common.schema.json#/$defs/Tick"
+    },
     "heldItem": {
       "description": "Item shown in the creature's hand attachment point.",
       "$ref": "common.schema.json#/$defs/Slug"

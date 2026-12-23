@@ -19,9 +19,6 @@ type ActionCommand struct {
 	WorldID    WorldID       `json:"worldId"`
 	CreatureID EntityID      `json:"creatureId"`
 	Issuer     CommandIssuer `json:"issuer"`
-	// DecisionRequestID: Decision request that produced this command, when issued
-	// from cognition.
-	DecisionRequestID *RequestID `json:"decisionRequestId,omitzero"`
 	// ObservedTick: Tick of the observation the command was planned against (the
 	// spec's observation revision).
 	ObservedTick Tick `json:"observedTick"`
@@ -38,25 +35,23 @@ type ActionCommand struct {
 // SchemaName returns the contract name used for validation.
 func (ActionCommand) SchemaName() string { return "ActionCommand" }
 
-// CommandIssuer: Origin of a command. reflex is the runtime's deterministic
-// survival policy.
+// CommandIssuer: Origin of a command. The world has no thinking part of its
+// own.
 type CommandIssuer string
 
 const (
-	CommandIssuerMind         CommandIssuer = "mind"
-	CommandIssuerRuleFallback CommandIssuer = "rule_fallback"
-	CommandIssuerReflex       CommandIssuer = "reflex"
-	CommandIssuerAdmin        CommandIssuer = "admin"
-	CommandIssuerTestScript   CommandIssuer = "test_script"
+	CommandIssuerMind       CommandIssuer = "mind"
+	CommandIssuerAdmin      CommandIssuer = "admin"
+	CommandIssuerTestScript CommandIssuer = "test_script"
 )
 
 // CommandIssuerValues lists every CommandIssuer in schema order.
-var CommandIssuerValues = []CommandIssuer{CommandIssuerMind, CommandIssuerRuleFallback, CommandIssuerReflex, CommandIssuerAdmin, CommandIssuerTestScript}
+var CommandIssuerValues = []CommandIssuer{CommandIssuerMind, CommandIssuerAdmin, CommandIssuerTestScript}
 
 // Valid reports whether v is a declared CommandIssuer.
 func (v CommandIssuer) Valid() bool {
 	switch v {
-	case CommandIssuerMind, CommandIssuerRuleFallback, CommandIssuerReflex, CommandIssuerAdmin, CommandIssuerTestScript:
+	case CommandIssuerMind, CommandIssuerAdmin, CommandIssuerTestScript:
 		return true
 	}
 	return false
@@ -82,6 +77,10 @@ type ActionParams struct {
 	BuildBlockParams *BuildBlockParams
 	ClearParams      *ClearParams
 	PickUpParams     *PickUpParams
+	InscribeParams   *InscribeParams
+	PlayParams       *PlayParams
+	PostLetterParams *PostLetterParams
+	FishParams       *FishParams
 }
 
 // SchemaName returns the contract name used for validation.
@@ -122,6 +121,14 @@ func (u ActionParams) Kind() string {
 		return "clear"
 	case u.PickUpParams != nil:
 		return "pick_up"
+	case u.InscribeParams != nil:
+		return "inscribe"
+	case u.PlayParams != nil:
+		return "play"
+	case u.PostLetterParams != nil:
+		return "post_letter"
+	case u.FishParams != nil:
+		return "fish"
 	}
 	return ""
 }
@@ -177,6 +184,18 @@ func (u ActionParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 	}
 	if u.PickUpParams != nil {
 		v, n = u.PickUpParams, n+1
+	}
+	if u.InscribeParams != nil {
+		v, n = u.InscribeParams, n+1
+	}
+	if u.PlayParams != nil {
+		v, n = u.PlayParams, n+1
+	}
+	if u.PostLetterParams != nil {
+		v, n = u.PostLetterParams, n+1
+	}
+	if u.FishParams != nil {
+		v, n = u.FishParams, n+1
 	}
 	if n != 1 {
 		return fmt.Errorf("contracts: ActionParams needs exactly one variant, got %d", n)
@@ -246,6 +265,18 @@ func (u *ActionParams) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "pick_up":
 		u.PickUpParams = new(PickUpParams)
 		return json.Unmarshal(raw, u.PickUpParams, json.RejectUnknownMembers(true))
+	case "inscribe":
+		u.InscribeParams = new(InscribeParams)
+		return json.Unmarshal(raw, u.InscribeParams, json.RejectUnknownMembers(true))
+	case "play":
+		u.PlayParams = new(PlayParams)
+		return json.Unmarshal(raw, u.PlayParams, json.RejectUnknownMembers(true))
+	case "post_letter":
+		u.PostLetterParams = new(PostLetterParams)
+		return json.Unmarshal(raw, u.PostLetterParams, json.RejectUnknownMembers(true))
+	case "fish":
+		u.FishParams = new(FishParams)
+		return json.Unmarshal(raw, u.FishParams, json.RejectUnknownMembers(true))
 	}
 	return fmt.Errorf("contracts: ActionParams: unknown kind %q", probe.D)
 }
@@ -330,16 +361,21 @@ func (v GatherParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, p)
 }
 
-// EatParams: Eat a carried item or directly from an entity. Exactly one of
-// itemType or targetEntityId.
+// EatParams: Try to eat a carried item, or directly from something in reach:
+// an entity or wild scenery. Exactly one of the three. The world takes any
+// try. What is food is eaten and the action completes. Anything else fails
+// with not_food after the same time, uses nothing up and does no harm.
 //
 // Exactly one of itemType must be set.
 //
 // Exactly one of targetEntityId must be set.
+//
+// Exactly one of sceneryId must be set.
 type EatParams struct {
-	Kind           string    `json:"kind"`
-	ItemType       *Slug     `json:"itemType,omitzero"`
-	TargetEntityID *EntityID `json:"targetEntityId,omitzero"`
+	Kind           string     `json:"kind"`
+	ItemType       *Slug      `json:"itemType,omitzero"`
+	TargetEntityID *EntityID  `json:"targetEntityId,omitzero"`
+	SceneryID      *SceneryID `json:"sceneryId,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
@@ -353,6 +389,10 @@ func (v EatParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, p)
 }
 
+// DrinkParams: Try to drink a carried item, or water in reach. As for eat, any
+// carried item may be tried: what is no drink fails with not_drink and is not
+// used up.
+//
 // Exactly one of targetEntityId must be set.
 //
 // Exactly one of itemType must be set.
@@ -583,5 +623,81 @@ func (v PickUpParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain PickUpParams
 	p := plain(v)
 	p.Kind = "pick_up"
+	return json.MarshalEncode(enc, p)
+}
+
+// InscribeParams: Write, paint or carve on a placed object that can bear it.
+// It replaces what was there.
+type InscribeParams struct {
+	Kind           string   `json:"kind"`
+	TargetEntityID EntityID `json:"targetEntityId"`
+	Work           Work     `json:"work"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (InscribeParams) SchemaName() string { return "InscribeParams" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v InscribeParams) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain InscribeParams
+	p := plain(v)
+	p.Kind = "inscribe"
+	return json.MarshalEncode(enc, p)
+}
+
+// FishParams: Cast a carried rod once. The action completes with or without a
+// bite; a fished event tells which.
+type FishParams struct {
+	Kind     string `json:"kind"`
+	ItemType Slug   `json:"itemType"`
+	// Source: Where the float is to land: a visible surface cell of any water, the
+	// sea too.
+	Source WaterSource `json:"source"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (FishParams) SchemaName() string { return "FishParams" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v FishParams) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain FishParams
+	p := plain(v)
+	p.Kind = "fish"
+	return json.MarshalEncode(enc, p)
+}
+
+// PlayParams: Play a tune on a carried instrument.
+type PlayParams struct {
+	Kind     string `json:"kind"`
+	ItemType Slug   `json:"itemType"`
+	Tune     Tune   `json:"tune"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (PlayParams) SchemaName() string { return "PlayParams" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v PlayParams) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain PlayParams
+	p := plain(v)
+	p.Kind = "play"
+	return json.MarshalEncode(enc, p)
+}
+
+// PostLetterParams: Put a letter to the visitors into a letter box.
+type PostLetterParams struct {
+	Kind           string   `json:"kind"`
+	TargetEntityID EntityID `json:"targetEntityId"`
+	Words          string   `json:"words"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (PostLetterParams) SchemaName() string { return "PostLetterParams" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v PostLetterParams) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain PostLetterParams
+	p := plain(v)
+	p.Kind = "post_letter"
 	return json.MarshalEncode(enc, p)
 }

@@ -10,7 +10,7 @@
 
 - `commandId` (the issuer mints it; it is the idempotency key);
 - `worldId` and `creatureId`;
-- `issuer` (`mind | rule_fallback | reflex | admin | test_script`);
+- `issuer` (`mind | admin | test_script`);
 - `observedTick`, the revision of the observation the plan was made from;
 - `expiresAtTick`;
 - the typed `action` (an `ActionParams` union keyed on `kind`, one variant per `ActionKind`).

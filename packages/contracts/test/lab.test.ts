@@ -3,7 +3,7 @@ import { validFixtures } from "../src/generated/fixtures.ts";
 import { CURRENT_PROTOCOL_VERSION, parse, validate } from "../src/index.ts";
 
 it("requires a complete fork proof and representable simulation time", () => {
-  expect(CURRENT_PROTOCOL_VERSION).toBe("9.5.0");
+  expect(CURRENT_PROTOCOL_VERSION).toBe("9.8.0");
   const run = parse("LabRun", validFixtures.LabRun.fork);
   const proof = run.fork!;
   for (const field of Object.keys(proof)) {

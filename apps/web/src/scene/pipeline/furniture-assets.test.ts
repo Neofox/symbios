@@ -97,9 +97,9 @@ describe("plan 6 furniture", () => {
     const expected = Object.entries(study.ramps).flatMap(([ramp, hexes]) =>
       hexes.map((hex, i) => ({ name: `study_${ramp}_${i + 1}`, hex })));
     // Every study_* palette entry is one ramp tone, with the same hex, and every tone has one,
-    // appended after the version 4 colours so no existing index moves.
+    // appended after the version 4 colours so no existing index moves. Later colours, the flames', follow them.
     expect(paletteSource.colors.filter(c => c.name.startsWith("study_"))).toEqual(expected);
-    expect(paletteSource.colors.slice(189)).toEqual(expected);
-    expect(paletteSource.version).toBe(5);
+    expect(paletteSource.colors.slice(189, 189 + expected.length)).toEqual(expected);
+    expect(paletteSource.version).toBe(6);
   });
 });

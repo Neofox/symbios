@@ -9,7 +9,7 @@ import (
 
 const digAndBuildObservation = "../../contracts/v1/fixtures/valid/Observation/dig-and-build.json"
 
-// TestDigAndBuildObservationFixture pins the island observation shared with the mind tests.
+// TestDigAndBuildObservationFixture pins the island observation that other tests start from.
 func TestDigAndBuildObservationFixture(t *testing.T) {
 	r, _ := stagedRuntime(t, stagedIsland(t))
 	obs, err := r.Observe("ent_000001")

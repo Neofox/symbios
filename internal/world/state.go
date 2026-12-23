@@ -26,7 +26,10 @@ type State struct {
 	Rand       *Rand
 
 	resources      []resourceCarry
-	animals        []animalMind   // one per animal, in ID order
+	animals        []animalMind // one per animal, in ID order
+	door           bool         // minds can connect (OpenDoor)
+	minds          []mindLink   // behind a door one per creature, in ID order
+	letters        savedLetters
 	dueJobs        []jobDeadline  // derived from running entity jobs, by due tick then station ID
 	actions        []activeAction // sorted by creature ID, including actors removed before their next tick
 	bundle         *Bundle
@@ -96,6 +99,7 @@ func NewState(bundle *Bundle, initial []contracts.Entity) (*State, error) {
 		bundle:     bundle, volume: bundle.start.Clone(), index: bundle.startIndex, exposure: bundle.startExposure, static: bundle.static,
 		liquids:  newLiquidState(bundle, bundle.liquidStart.clone()),
 		entities: map[contracts.EntityID]*contracts.Entity{},
+		letters:  savedLetters{Next: 1, Letters: []contracts.Letter{}},
 		Commands: NewCommandBook(DefaultCommandRetentionTicks),
 	}
 	s.initWeather()
@@ -111,6 +115,9 @@ func NewState(bundle *Bundle, initial []contracts.Entity) (*State, error) {
 		}
 		if e.Creature != nil && e.Creature.Asleep {
 			return nil, fmt.Errorf("world: initial creature %s is asleep", e.ID)
+		}
+		if e.Creature != nil && e.Creature.DozingSince != nil {
+			return nil, fmt.Errorf("world: initial creature %s is dozing", e.ID)
 		}
 		if e.Creature != nil && e.Activity != nil {
 			return nil, fmt.Errorf("world: initial creature %s has an activity", e.ID)
@@ -161,6 +168,9 @@ func (s *State) Insert(e contracts.Entity) error {
 	if e.Creature != nil && e.Creature.Asleep {
 		return fmt.Errorf("world: cannot insert asleep creature %s", e.ID)
 	}
+	if e.Creature != nil && e.Creature.DozingSince != nil {
+		return fmt.Errorf("world: cannot insert dozing creature %s", e.ID)
+	}
 	if e.Creature != nil && e.Activity != nil {
 		return fmt.Errorf("world: cannot insert creature %s with an activity", e.ID)
 	}
@@ -195,6 +205,9 @@ func (s *State) Insert(e contracts.Entity) error {
 		}
 		if e.Kind == contracts.EntityKindAnimal {
 			s.addAnimal(&e)
+		}
+		if e.Creature != nil && s.door {
+			s.linkMind(e.ID)
 		}
 		if rate > 0 {
 			i, _ := s.resourceIndex(e.ID)
@@ -349,6 +362,9 @@ func (s *State) Remove(id contracts.EntityID) bool {
 	if i, ok := s.animalIndex(id); ok {
 		s.animals = slices.Delete(s.animals, i, i+1)
 	}
+	if i, ok := s.mindIndex(id); ok {
+		s.minds = slices.Delete(s.minds, i, i+1)
+	}
 	delete(s.entities, id)
 	s.removePlant(contracts.PlantKey(id))
 	i, _ := slices.BinarySearch(s.order, id)
@@ -389,6 +405,8 @@ func (s *State) Entities() []contracts.Entity {
 type hashDoc struct {
 	Resources  []resourceCarry      `json:"resourceCarries"`
 	Animals    []animalMind         `json:"animals,omitempty"`
+	Minds      *savedMinds          `json:"minds,omitempty"`
+	Letters    *savedLetters        `json:"letters,omitempty"`
 	Actions    []activeAction       `json:"actions,omitempty"`
 	Scenery    []sceneryState       `json:"scenery,omitempty"`
 	WorldID    contracts.WorldID    `json:"worldId"`
@@ -416,6 +434,12 @@ func (s *State) Hash() (string, error) {
 	}
 	doc := hashDoc{Animals: s.animals, Resources: s.resources, Actions: s.actions, Scenery: s.scenery, WorldID: s.WorldID, Tick: s.Tick, RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records(),
 		Weather: s.weather, Fields: s.savedFields(), Plants: s.plants, Liquids: s.savedLiquids(), Inputs: s.liquids.inputs, NextBody: s.liquids.nextBody}
+	if s.door {
+		doc.Minds = &savedMinds{s.door, s.minds}
+	}
+	if s.letters.Next > 1 {
+		doc.Letters = &s.letters
+	}
 	doc.Bundle = s.bundle.ID()
 	doc.Blocks = blockHash{Fingerprint: s.BlocksFingerprint(), Revision: s.BlocksRevision()}
 	for i := 0; i < s.volume.ChunkCount(); i++ {

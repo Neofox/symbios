@@ -1,0 +1,27 @@
+{
+  "description": "a thought is no command of the world: the deeds it can ask for are fixed",
+  "expectPath": "/steps/0/do",
+  "data": {
+    "thought": "Go to the lake.",
+    "say": null,
+    "mood": null,
+    "keepGoing": false,
+    "steps": [
+      {
+        "do": "move_to",
+        "what": "p1",
+        "items": [],
+        "count": null
+      }
+    ],
+    "project": [],
+    "work": [],
+    "tune": [],
+    "letter": null,
+    "remember": null,
+    "keepInMind": [],
+    "name": null,
+    "ponder": null,
+    "guesses": []
+  }
+}

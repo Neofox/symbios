@@ -50,7 +50,7 @@ test: check-gen fmt-check vet test-go typecheck test-ts
 
 db-test:          ## Postgres-backed store tests; needs SYMBIOS_TEST_DATABASE_URL
 	@test -n "$$SYMBIOS_TEST_DATABASE_URL" || { echo "set SYMBIOS_TEST_DATABASE_URL (see .env.example)"; exit 1; }
-	go test -count=1 ./internal/store/... ./internal/runtime/ ./cmd/runtime/
+	go test -count=1 ./internal/store/... ./internal/runtime/ ./cmd/runtime/ ./internal/mind/db/ ./internal/mind/live/
 
 # The race detector slows the world kernel about tenfold (internal/api's subset alone takes about
 # 4-5 min on two cores), so `race` runs the stores whole and,
@@ -62,10 +62,10 @@ RACE_RUN := ^(TestConcurrentDuplicateMovesAreAdmittedOnce|TestDurableCommitHasAD
 RACE_SKIP := ^TestStreamHeartbeatsNeverOutrunTheLastDelta$$
 
 race:             ## targeted race-detector tests (CI runs them in a parallel job)
-	go test -race -count=1 ./internal/store/...
+	go test -race -count=1 ./internal/store/... ./internal/mind/budget/... ./internal/mind/db/ ./internal/mind/models/ ./internal/mind/journal/
 	go test -race -count=1 -timeout 15m -run '$(RACE_RUN)' -skip '$(RACE_SKIP)' $(RACE_PKGS)
 
-smoke:            ## start runtime + mind locally and check them end to end (no OpenAI calls)
+smoke:            ## start the runtime and the creature's mind and check them end to end (no OpenAI calls)
 	./scripts/smoke.sh
 
 ci: test smoke

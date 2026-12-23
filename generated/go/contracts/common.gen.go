@@ -20,19 +20,11 @@ type SceneryID string
 // ULID body.
 type CommandID string
 
-// RequestID: Identifier of one DecisionRequest.
+// RequestID: Identifier of one request of a mind.
 type RequestID string
 
-// CorrelationID: Command or decision request that caused an effect.
+// CorrelationID: Command that caused an effect.
 type CorrelationID string
-
-type ReservationID string
-
-type GoalID string
-
-type MemoryID string
-
-type JournalEntryID string
 
 type DeviceID string
 

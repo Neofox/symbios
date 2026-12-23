@@ -33,6 +33,16 @@ func islandPrices() []c.Recipe {
 	planks, twigs, cobble := stack("block.plank", 4), stack("material.twig", 2), stack("block.cobble", 2)
 
 	add("knife", "", one("tool.knife"), stone, one("material.twig"))
+	// What takes words, a picture, a shape, a letter or a breath is made by hand.
+	add("sign", "", one("furniture.sign"), plank, twigs)
+	add("easel", "", one("furniture.easel"), plank, twigs, dye).DurationMillis = 3000
+	add("carving", "", one("furniture.carving"), stack("block.stone", 2)).DurationMillis = 3000
+	add("clay_carving", "", one("furniture.carving"), stack("block.clay", 2)).DurationMillis = 3000
+	add("letter_box", "", one("furniture.letter_box"), stack("block.plank", 2), one("material.twig")).DurationMillis = 3000
+	add("flute", "", one("tool.flute"), stack("material.reed", 2), one("material.resin")).DurationMillis = 3000
+	add("rod", "", one("tool.rod"), twigs, one("material.rope")).DurationMillis = 3000
+	fire := c.Slug("station.campfire")
+	add("campfire", "", one(fire), stack("block.cobble", 3), twigs).DurationMillis = 4000
 	workbench := add("workbench", "", one(bench), planks)
 	workbench.ToolItemType, workbench.DurationMillis = ptr(c.Slug("tool.knife")), 5000
 	add("kiln", bench, one(kiln), stack("block.stone", 2), stack("block.clay", 2)).DurationMillis = 5000
@@ -65,6 +75,17 @@ func islandPrices() []c.Recipe {
 	add("door", bench, one("furniture.door"), planks, iron).DurationMillis = 5000
 	lantern := add("lantern", bench, one("furniture.lantern"), one("material.glass"), iron, one("material.candle"))
 	lantern.DurationMillis, lantern.MinLightPermille = 4000, ptr(int64(100))
+	// An open fire of three woods, and what cooks on it. Two points of fuel burn
+	// for a minute, and little charcoal is left.
+	fired := func(id c.Slug, out c.ItemStack, fuel c.Slug, minutes int64, inputs ...c.ItemStack) {
+		r := add(id, fire, out, inputs...)
+		r.HeatRequired, r.ProcessMillis, r.FuelItemType = ptr(int64(1)), ptr(minutes*60000), &fuel
+	}
+	fired("fire_twig", one("material.charcoal"), "material.twig", 4, stack("material.twig", 8))
+	fired("fire_plank", one("material.charcoal"), "block.plank", 6, stack("block.plank", 6))
+	fired("fire_log", one("material.charcoal"), "block.log", 12, stack("block.log", 3))
+	fired("campfire_soup", one("food.mushroom_soup"), "material.twig", 1, stack("material.mushroom", 2), one("material.herb"), water, twigs)
+	fired("campfire_tea", one("food.herb_tea"), "material.twig", 1, one("material.herb"), water, twigs)
 	for _, fuel := range []c.ItemStack{twigs, plank} {
 		suffix := c.Slug("_twig")
 		if fuel == plank {
@@ -86,6 +107,7 @@ func islandPrices() []c.Recipe {
 		herb, flour := one("material.herb"), one("material.flour")
 		low("mushroom_soup", one("food.mushroom_soup"), stack("material.mushroom", 2), herb, water)
 		low("herb_tea", one("food.herb_tea"), herb, water)
+		low("grilled_fish", one("food.grilled_fish"), one("food.fish")).StationAssetID = &fire
 		low("berry_pie", one("food.pie"), flour, stack("food.berry", 3))
 		low("apple_pie", one("food.pie"), flour, stack("food.apple", 2))
 		low("plum_pie", one("food.pie"), flour, stack("food.plum", 2))
@@ -318,7 +340,7 @@ func auditIslandUses(t *testing.T, m c.WorldManifest, opening c.BlockWorld) {
 		useful[obj.ItemType] = true
 	}
 	for _, item := range m.Workshop.Items {
-		if item.Edible || item.Drinkable != nil && *item.Drinkable || item.SlotBonus != nil {
+		if item.Edible || item.Drinkable != nil && *item.Drinkable || item.SlotBonus != nil || item.Instrument != nil && *item.Instrument || item.Rod != nil && *item.Rod {
 			useful[item.ItemType] = true
 		}
 	}
@@ -342,6 +364,11 @@ func auditIslandUses(t *testing.T, m c.WorldManifest, opening c.BlockWorld) {
 				}
 				for _, out := range r.Outputs {
 					have[out.ItemType] = true
+				}
+			}
+			if f := m.Workshop.Fishing; f != nil && have["tool.rod"] {
+				for _, catch := range f.Catches {
+					have[catch.ItemType] = true
 				}
 			}
 			if len(have) == n {
@@ -372,7 +399,7 @@ func auditIslandUses(t *testing.T, m c.WorldManifest, opening c.BlockWorld) {
 		}
 	}
 	stations, tools := len(m.Workshop.Stations), len(m.Workshop.Tools)
-	if stations != 5 || tools != 4 || len(deadEnds) != 0 {
+	if stations != 6 || tools != 4 || len(deadEnds) != 0 {
 		t.Fatal(stations, tools, deadEnds)
 	}
 	missing := maps.Clone(raw)
@@ -383,7 +410,8 @@ func auditIslandUses(t *testing.T, m c.WorldManifest, opening c.BlockWorld) {
 	}
 	// These endpoints serve visual expression: jewel and mosaic inlays,
 	// coloured roof tiles and planks, a textile hanging and a paper print.
-	for _, id := range []c.Slug{"block.gemstone", "block.iron_mosaic", "block.yellow_tile", "block.dyed_plank", "block.dyed_felt", "material.dyed_cloth", "furniture.print"} {
+	for _, id := range []c.Slug{"block.gemstone", "block.iron_mosaic", "block.yellow_tile", "block.dyed_plank", "block.dyed_felt", "material.dyed_cloth", "furniture.print",
+		"furniture.sign", "furniture.easel", "furniture.carving", "furniture.letter_box", "tool.flute"} {
 		if !have[id] || !useful[id] {
 			t.Errorf("cannot display %s", id)
 		}

@@ -7,17 +7,19 @@
 - **Network exposure:**
   - The runtime binds `127.0.0.1:8080` by default.
   - `api.CheckBind` refuses any non-loopback address, including `:8080` and `0.0.0.0`, unless `SYMBIOS_ADMIN_TOKEN` is set.
-  - The mind binds `127.0.0.1:8090` and always requires its bearer token.
+  - The mind listens nowhere. It calls the runtime.
   - Compose publishes Postgres on loopback only.
 - **Authentication:**
   - Admin endpoints require `Authorization: Bearer <SYMBIOS_ADMIN_TOKEN>`, at least 24 characters. When the variable is unset, admin endpoints return 403.
-  - Runtime→mind calls use `SYMBIOS_MIND_TOKEN`, at least 24 characters.
-  - Both compare SHA-256 digests in constant time, so token length does not leak.
+  - No endpoint takes that token since the ledger moved to the mind (23 December 2026). It is still what an operator sets on purpose before the runtime binds beyond loopback.
+  - A creature's mind opens the door to its body with `SYMBIOS_CREATURE_KEY`, at least 24 characters, for that creature alone.
+  - Tokens are compared as SHA-256 digests in constant time, so their length does not leak.
+  - The mind's database login cannot open the world's database, and the world's cannot open the mind's (`infra/postgres/init.sh`).
   - The observer's read endpoints (`/snapshot`, `/events`, `/healthz`, `/readyz`) are **unauthenticated**. `CheckBind` lets the runtime bind a non-loopback interface once an admin token is set, and the read endpoints are then open on that interface. This is acceptable on a trusted LAN only.
   - A public observer needs redacted projections, rate limits and separate auth. That is deferred and needs an ADR (see Open).
 - **Input handling:**
-  - Bodies are limited to 64 KiB on the runtime and 1 MiB on the mind.
-  - Server timeouts are set (read-header 5 s, read 15 s, write 30 s, idle 60 s on the runtime; headers 10 s and request 60 s on the mind).
+  - Bodies are limited to 64 KiB on the runtime.
+  - Server timeouts are set (read-header 5 s, read 15 s, write 30 s, idle 60 s).
   - Every body is contract-validated on receipt and before sending.
   - Responses carry `Cache-Control: no-store`, `nosniff` and `Referrer-Policy: no-referrer`.
   - Panics become a 500 ApiError.
@@ -25,8 +27,8 @@
 - **Secrets:**
   - Secrets come from the environment only; `.env` is gitignored and `.env.example` documents the keys.
   - The OpenAI key lives only in the mind process.
-  - Secrets never appear in logs. Provider error bodies are not echoed; only status and request ID are kept.
-- **Model output is untrusted.** It is validated against the strict schema, then the canonical contract, then the world's semantic validation in Go. World and sensor text is passed to the model as data and never as instructions.
+  - Secrets never appear in logs. Provider error bodies are not echoed; only the status is kept.
+- **Model output is untrusted.** It is validated against its contract, may name only what the question named, stays a guess until the creature has tried it, and never becomes an action by itself. The world checks every action. World and sensor text is passed to the model as data and never as instructions.
 - **Capabilities (ADR placeholder for Wave 3):** `capabilities.CheckPolicy` forbids `physical_actuation`, requires `human_each_use` for `external_network` and `publish`, and requires at least install-time approval for `workshop_compute`. A test enforces this.
 - **Explicitly absent in Genesis:** arbitrary code execution, hardware actuation, unrestricted GitHub credentials, public sensitive telemetry.
 

@@ -2,7 +2,7 @@
   "description": "snapshots must carry the runtime epoch",
   "expectPath": "",
   "data": {
-    "protocolVersion": "9.5.0",
+    "protocolVersion": "9.8.0",
     "worldId": "wld_island",
     "revision": 100,
     "tick": 36000,
@@ -395,7 +395,6 @@
     },
     "status": {
       "simulation": "running",
-      "cognition": "online",
       "telemetry": "synthetic_only",
       "timeScale": 1
     }

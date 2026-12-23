@@ -94,10 +94,11 @@ func (s *State) neighbourIs(c Cell, categories ...contracts.BlockCategory) bool 
 // wouldUnsupport reports whether the cell above p is a creature's feet cell,
 // inside another entity's box, or inside the box of uncleared scenery that
 // stands on the ground, or whether p is the block a ladder is mounted on. An
-// animal finds other ground.
-func (s *State) wouldUnsupport(p contracts.BlockPos) bool {
+// animal finds other ground, and so does the creature that digs, when it
+// comes down with its floor (sinks).
+func (s *State) wouldUnsupport(p contracts.BlockPos, digger contracts.EntityID) bool {
 	above := Cell{int(p.X), int(p.Y) + 1, int(p.Z)}
-	return s.volume.Inside(above.X, above.Y, above.Z) && s.occupied(above, 0, false, func(k *contracts.SceneryKind) bool {
+	return s.volume.Inside(above.X, above.Y, above.Z) && s.occupied(above, 0, false, digger, func(k *contracts.SceneryKind) bool {
 		return k.Support == contracts.ScenerySupportGround
 	}) || s.mountsLadder(cellOf(p))
 }
@@ -105,9 +106,10 @@ func (s *State) wouldUnsupport(p contracts.BlockPos) bool {
 // placementBlocked reports whether p is a creature's body cell (bodyOf: its
 // feet cell and the three above, and the layer a creature stopped between
 // layers on a ladder also crosses), inside another entity's box, or inside
-// the box of uncleared scenery that blocks building.
-func (s *State) placementBlocked(p contracts.BlockPos) bool {
-	return s.occupied(cellOf(p), 3, true, func(k *contracts.SceneryKind) bool { return k.BlocksBuilding })
+// the box of uncleared scenery that blocks building. The body of a builder
+// that rises onto its own block (rises) is no obstacle.
+func (s *State) placementBlocked(p contracts.BlockPos, builder contracts.EntityID) bool {
+	return s.occupied(cellOf(p), 3, true, builder, func(k *contracts.SceneryKind) bool { return k.BlocksBuilding })
 }
 
 // occupied reports whether cell c, inside the volume, holds a creature's
@@ -117,11 +119,14 @@ func (s *State) placementBlocked(p contracts.BlockPos) bool {
 // between layers on a ladder also holds the layer it crosses below its feet
 // cell or above its body (bodyOf). Every other entity reserves its whole box,
 // blocking or not, and an animal only when animals is set. An entity whose box
-// cannot be computed reserves the cell.
-func (s *State) occupied(c Cell, above int, animals bool, holds func(*contracts.SceneryKind) bool) bool {
+// cannot be computed reserves the cell. The body of but does not count.
+func (s *State) occupied(c Cell, above int, animals bool, but contracts.EntityID, holds func(*contracts.SceneryKind) bool) bool {
 	for _, id := range s.order {
 		e := s.entities[id]
 		if e.Kind == contracts.EntityKindCreature && e.Creature != nil {
+			if id == but {
+				continue
+			}
 			if body, ok := s.bodyOf(e); ok && c.X == body.min.X && c.Z == body.min.Z && c.Y >= body.min.Y && c.Y <= body.max.Y-3+above {
 				return true
 			}
@@ -185,6 +190,49 @@ func (s *State) reachesBlock(actor *contracts.Entity, kind contracts.ActionKind,
 	return blockInReach(actor.Transform.Position, s.volume.Spec(), p, def.RangeMeters)
 }
 
+// standsOff is the feet cell of a creature that stands on solid ground, not
+// between the rungs of a ladder or on one.
+func (s *State) standsOff(actor *contracts.Entity) (Cell, bool) {
+	body, ok := s.bodyOf(actor)
+	if !ok || body.max.Y-body.min.Y != 3 || body.min.Y == 0 || !s.solid(s.volume.At(body.min.X, body.min.Y-1, body.min.Z)) {
+		return Cell{}, false
+	}
+	return body.min, true
+}
+
+// rises names the actor when a block in c would lift it: c is its own feet
+// cell, and there is room for its head one cell higher. So a creature climbs
+// as high as it has blocks.
+func (s *State) rises(actor *contracts.Entity, c Cell) contracts.EntityID {
+	feet, ok := s.standsOff(actor)
+	head := Cell{c.X, c.Y + 4, c.Z}
+	if !ok || feet != c || !s.volume.Inside(head.X, head.Y, head.Z) || s.at(head) != air || s.placementBlocked(posOf(head), actor.ID) {
+		return ""
+	}
+	return actor.ID
+}
+
+// sinks names the actor when it would come down by one with block c: c is
+// right under its feet, and the block below that is solid.
+func (s *State) sinks(actor *contracts.Entity, c Cell) contracts.EntityID {
+	feet, ok := s.standsOff(actor)
+	if !ok || feet != (Cell{c.X, c.Y + 1, c.Z}) || c.Y == 0 || !s.solid(s.volume.At(c.X, c.Y-1, c.Z)) {
+		return ""
+	}
+	return actor.ID
+}
+
+// shift moves the actor to the cell above or below its feet, once the block
+// that held or lifts it is written.
+func (s *State) shift(actor *contracts.Entity, to Cell, out *StepOutput) {
+	nav, err := s.Navigation()
+	if err != nil {
+		out.Err = err
+		return
+	}
+	actor.Transform.Position = nav.Centre(to)
+}
+
 // Check sight before material, support or yield at admission, start and
 // completion. A hidden block must not give away its identity by refusal.
 func (a activeAction) checkDig(s *State, actor *contracts.Entity, cmd contracts.ActionCommand) (Cell, contracts.BlockMaterial, contracts.ActionReasonCode) {
@@ -206,7 +254,7 @@ func (a activeAction) checkDig(s *State, actor *contracts.Entity, cmd contracts.
 		return c, m, contracts.ActionReasonCodeNotDiggable
 	case a.DigMaterial != nil && index != *a.DigMaterial:
 		return c, m, contracts.ActionReasonCodePreconditionFailed
-	case s.wouldUnsupport(p):
+	case s.wouldUnsupport(p, s.sinks(actor, c)):
 		return c, m, contracts.ActionReasonCodeWouldUnsupport
 	}
 	_, _, reason := s.planTransfer(actor, nil, s.digYieldAt(c, m))
@@ -234,7 +282,11 @@ func (a activeAction) completeDig(s *State, actor *contracts.Entity, cmd contrac
 	if !ok {
 		return contracts.ActionReasonCodeInventoryFull // unreachable: checkDig planned this transfer
 	}
+	sinks := s.sinks(actor, c) != ""
 	emitBlocksChanged(out, cmd, s.blocksChanged(contracts.BlockChangeCauseDig, s.applyCells([]cellWrite{{C: c, M: air}}), nil))
+	if sinks {
+		s.shift(actor, c, out)
+	}
 	s.emitUncovered(out, cmd)
 	s.emitInventory(out, cmd, changes)
 	return ""
@@ -276,7 +328,7 @@ func (s *State) checkBuild(actor *contracts.Entity, cmd contracts.ActionCommand)
 		return buildPlan{}, contracts.ActionReasonCodeCellNotEmpty
 	case !s.neighbourIs(c, contracts.BlockCategoryGround, contracts.BlockCategoryBuilding, contracts.BlockCategoryBedrock):
 		return buildPlan{}, contracts.ActionReasonCodeNoSupport
-	case s.placementBlocked(p.Cell) || !s.canAmend(c, m):
+	case s.placementBlocked(p.Cell, s.rises(actor, c)) || !s.canAmend(c, m):
 		return buildPlan{}, contracts.ActionReasonCodePlacementBlocked
 	// Only a build can introduce an exported chunk. A dig starts with
 	// a non-air cell, and even an emptied chunk retains its revision.
@@ -307,7 +359,11 @@ func completeBuild(s *State, actor *contracts.Entity, cmd contracts.ActionComman
 		return contracts.ActionReasonCodePreconditionFailed
 	}
 	s.commitInventory(actor, plan.items)
+	rises := s.rises(actor, c) != ""
 	cells, water := s.editCell(c, m)
+	if rises {
+		s.shift(actor, Cell{c.X, c.Y + 1, c.Z}, out)
+	}
 	s.applyAmendment(c, s.bundle.fields.profiles[m].CompostDose)
 	e := s.blocksChanged(contracts.BlockChangeCauseBuild, cells, nil)
 	e.Water = water

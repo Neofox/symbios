@@ -46,15 +46,19 @@ const (
 	ActionKindBuildBlock ActionKind = "build_block"
 	ActionKindClear      ActionKind = "clear"
 	ActionKindPickUp     ActionKind = "pick_up"
+	ActionKindInscribe   ActionKind = "inscribe"
+	ActionKindPlay       ActionKind = "play"
+	ActionKindPostLetter ActionKind = "post_letter"
+	ActionKindFish       ActionKind = "fish"
 )
 
 // ActionKindValues lists every ActionKind in schema order.
-var ActionKindValues = []ActionKind{ActionKindMoveTo, ActionKindInspect, ActionKindGather, ActionKindEat, ActionKindDrink, ActionKindRest, ActionKindSleep, ActionKindPlant, ActionKindWater, ActionKindCraft, ActionKindPlace, ActionKindWait, ActionKindDig, ActionKindBuildBlock, ActionKindClear, ActionKindPickUp}
+var ActionKindValues = []ActionKind{ActionKindMoveTo, ActionKindInspect, ActionKindGather, ActionKindEat, ActionKindDrink, ActionKindRest, ActionKindSleep, ActionKindPlant, ActionKindWater, ActionKindCraft, ActionKindPlace, ActionKindWait, ActionKindDig, ActionKindBuildBlock, ActionKindClear, ActionKindPickUp, ActionKindInscribe, ActionKindPlay, ActionKindPostLetter, ActionKindFish}
 
 // Valid reports whether v is a declared ActionKind.
 func (v ActionKind) Valid() bool {
 	switch v {
-	case ActionKindMoveTo, ActionKindInspect, ActionKindGather, ActionKindEat, ActionKindDrink, ActionKindRest, ActionKindSleep, ActionKindPlant, ActionKindWater, ActionKindCraft, ActionKindPlace, ActionKindWait, ActionKindDig, ActionKindBuildBlock, ActionKindClear, ActionKindPickUp:
+	case ActionKindMoveTo, ActionKindInspect, ActionKindGather, ActionKindEat, ActionKindDrink, ActionKindRest, ActionKindSleep, ActionKindPlant, ActionKindWater, ActionKindCraft, ActionKindPlace, ActionKindWait, ActionKindDig, ActionKindBuildBlock, ActionKindClear, ActionKindPickUp, ActionKindInscribe, ActionKindPlay, ActionKindPostLetter, ActionKindFish:
 		return true
 	}
 	return false
@@ -78,15 +82,16 @@ const (
 	ActionTargetKindEntityItemOrSource    ActionTargetKind = "entity_item_or_source"
 	ActionTargetKindEntityOrCell          ActionTargetKind = "entity_or_cell"
 	ActionTargetKindOptionalEntity        ActionTargetKind = "optional_entity"
+	ActionTargetKindSource                ActionTargetKind = "source"
 )
 
 // ActionTargetKindValues lists every ActionTargetKind in schema order.
-var ActionTargetKindValues = []ActionTargetKind{ActionTargetKindNone, ActionTargetKindEntity, ActionTargetKindEntityOrPosition, ActionTargetKindEntityOrItem, ActionTargetKindCell, ActionTargetKindScenery, ActionTargetKindEntityOrScenery, ActionTargetKindEntitySceneryOrSource, ActionTargetKindEntityItemOrSource, ActionTargetKindEntityOrCell, ActionTargetKindOptionalEntity}
+var ActionTargetKindValues = []ActionTargetKind{ActionTargetKindNone, ActionTargetKindEntity, ActionTargetKindEntityOrPosition, ActionTargetKindEntityOrItem, ActionTargetKindCell, ActionTargetKindScenery, ActionTargetKindEntityOrScenery, ActionTargetKindEntitySceneryOrSource, ActionTargetKindEntityItemOrSource, ActionTargetKindEntityOrCell, ActionTargetKindOptionalEntity, ActionTargetKindSource}
 
 // Valid reports whether v is a declared ActionTargetKind.
 func (v ActionTargetKind) Valid() bool {
 	switch v {
-	case ActionTargetKindNone, ActionTargetKindEntity, ActionTargetKindEntityOrPosition, ActionTargetKindEntityOrItem, ActionTargetKindCell, ActionTargetKindScenery, ActionTargetKindEntityOrScenery, ActionTargetKindEntitySceneryOrSource, ActionTargetKindEntityItemOrSource, ActionTargetKindEntityOrCell, ActionTargetKindOptionalEntity:
+	case ActionTargetKindNone, ActionTargetKindEntity, ActionTargetKindEntityOrPosition, ActionTargetKindEntityOrItem, ActionTargetKindCell, ActionTargetKindScenery, ActionTargetKindEntityOrScenery, ActionTargetKindEntitySceneryOrSource, ActionTargetKindEntityItemOrSource, ActionTargetKindEntityOrCell, ActionTargetKindOptionalEntity, ActionTargetKindSource:
 		return true
 	}
 	return false

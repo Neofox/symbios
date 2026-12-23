@@ -209,7 +209,7 @@ func (s *State) roomForObject(item c.Slug, stations int) bool {
 // structure, which has no workshop item.
 func (s *State) checkPlaced(e c.Entity) error {
 	if e.PlacedItemType == nil {
-		if e.Job != nil || e.Construction != nil && slices.ContainsFunc(s.bundle.manifest.Workshop.Objects, func(obj c.ObjectRule) bool { return obj.AssetID == e.AssetID }) {
+		if e.Job != nil || e.Work != nil || e.Construction != nil && slices.ContainsFunc(s.bundle.manifest.Workshop.Objects, func(obj c.ObjectRule) bool { return obj.AssetID == e.AssetID }) {
 			return fmt.Errorf("world: missing placed item on %s", e.ID)
 		}
 		return nil
@@ -224,6 +224,9 @@ func (s *State) checkPlaced(e c.Entity) error {
 		e.Growth != nil || e.Resource != nil || e.WaterBodyID != nil || e.Activity != nil ||
 		e.Job != nil && s.bundle.workshop.stations[p.ItemType].Mode != c.StationModeProcessing {
 		return fmt.Errorf("world: invalid placed object %s", e.ID)
+	}
+	if !s.checkWork(&e) {
+		return fmt.Errorf("world: %s cannot bear its work", e.ID)
 	}
 	var existing c.EntityID
 	if s.entities[e.ID] != nil {

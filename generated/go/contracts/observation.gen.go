@@ -18,9 +18,12 @@ type Observation struct {
 	// Scenery props in sight, nearest first.
 	Scenery []ObservedScenery `json:"scenery"`
 	// Water bodies within sight, nearest first, then by id.
-	Water            []ObservedWater   `json:"water"`
-	VisibleEntities  []ObservedEntity  `json:"visibleEntities"`
-	KnownPlaces      []KnownPlace      `json:"knownPlaces"`
+	Water           []ObservedWater  `json:"water"`
+	VisibleEntities []ObservedEntity `json:"visibleEntities"`
+	KnownPlaces     []KnownPlace     `json:"knownPlaces"`
+	// LetterBell: The letter box rings while a visitor's letter waits in it. It is
+	// heard all over the world.
+	LetterBell       *bool             `json:"letterBell,omitzero"`
 	RecentEvents     []EventRef        `json:"recentEvents"`
 	Environment      Environment       `json:"environment"`
 	AvailableActions []AvailableAction `json:"availableActions"`
@@ -34,10 +37,26 @@ type SelfState struct {
 	Body      CreatureBody `json:"body"`
 	Inventory *Inventory   `json:"inventory,omitzero"`
 	Activity  *Activity    `json:"activity,omitzero"`
+	Warmth    *FeltWarmth  `json:"warmth,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
 func (SelfState) SchemaName() string { return "SelfState" }
+
+// FeltWarmth: What the air feels like to this body, with the wind and the sun
+// on it, walls around it and a fire near it.
+type FeltWarmth struct {
+	FeltCelsius float64 `json:"feltCelsius"`
+	// Indoors: It has a roof over its head and walls on most sides.
+	Indoors *bool `json:"indoors,omitzero"`
+	// ByFire: A fire warms it.
+	ByFire *bool `json:"byFire,omitzero"`
+	// InBed: It lies in a bed.
+	InBed *bool `json:"inBed,omitzero"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (FeltWarmth) SchemaName() string { return "FeltWarmth" }
 
 type ObservedStationState string
 
@@ -74,7 +93,14 @@ type ObservedEntity struct {
 	Gatherable     *bool           `json:"gatherable,omitzero"`
 	Growth         *ObservedGrowth `json:"growth,omitzero"`
 	PlantCondition *PlantCondition `json:"plantCondition,omitzero"`
-	Animal         *AnimalBody     `json:"animal,omitzero"`
+	// Bears: What can be put on it.
+	Bears []WorkKind `json:"bears,omitzero"`
+	// WorkTitle: The title of what is on it, or its first words.
+	WorkTitle *string `json:"workTitle,omitzero"`
+	// UnreadLetters: Only for a letter box: how many letters from visitors wait in
+	// it.
+	UnreadLetters *int64      `json:"unreadLetters,omitzero"`
+	Animal        *AnimalBody `json:"animal,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
@@ -269,9 +295,12 @@ type ObservedWater struct {
 	Nearest BlockPos      `json:"nearest"`
 	// Source: A visible finite source from which a litre can currently be drawn.
 	// Omitted for unusable water.
-	Source         *WaterSource `json:"source,omitzero"`
-	DistanceMeters float64      `json:"distanceMeters"`
-	CellsInRange   int64        `json:"cellsInRange"`
+	Source *WaterSource `json:"source,omitzero"`
+	// Cast: The farthest open surface cell that a line reaches from here. Only for
+	// a creature that carries a rod.
+	Cast           *BlockPos `json:"cast,omitzero"`
+	DistanceMeters float64   `json:"distanceMeters"`
+	CellsInRange   int64     `json:"cellsInRange"`
 	// Frozen: The body is frozen. Absent when it is not.
 	Frozen *bool `json:"frozen,omitzero"`
 }
@@ -283,8 +312,11 @@ func (ObservedWater) SchemaName() string { return "ObservedWater" }
 // obtainable products only. clearable and gatherable say whether clear and
 // gather apply to it now.
 type ObservedScenery struct {
-	ID         SceneryID       `json:"id"`
-	Kind       Slug            `json:"kind"`
+	ID   SceneryID `json:"id"`
+	Kind Slug      `json:"kind"`
+	// Looks: What it looks like, where the kind covers many different things, as
+	// landmark does.
+	Looks      *Slug           `json:"looks,omitzero"`
 	Position   Vec3            `json:"position"`
 	Clearable  bool            `json:"clearable"`
 	Stage      *GrowthStage    `json:"stage,omitzero"`

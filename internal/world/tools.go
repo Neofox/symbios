@@ -23,6 +23,30 @@ func selectedTool(p c.ActionParams) *c.Slug {
 	return nil
 }
 
+// inHand is what the creature holds while it acts: its tool, instrument or rod.
+func inHand(p c.ActionParams) *c.Slug {
+	switch {
+	case p.PlayParams != nil:
+		return &p.PlayParams.ItemType
+	case p.FishParams != nil:
+		return &p.FishParams.ItemType
+	}
+	return selectedTool(p)
+}
+
+// objectTarget is the placed object that an action names.
+func objectTarget(p c.ActionParams) *c.EntityID {
+	switch {
+	case p.PickUpParams != nil:
+		return &p.PickUpParams.TargetEntityID
+	case p.InscribeParams != nil:
+		return &p.InscribeParams.TargetEntityID
+	case p.PostLetterParams != nil:
+		return &p.PostLetterParams.TargetEntityID
+	}
+	return nil
+}
+
 func (s *State) toolDuration(actor *c.Entity, kind c.ActionKind, target c.Slug, tool *c.Slug, baseMS int64) (int64, c.ActionReasonCode) {
 	ms := s.bundle.toolMillis(kind, target, tool, baseMS)
 	if ms == 0 || tool != nil && itemCount(actor.Inventory, *tool) == 0 {
@@ -96,11 +120,7 @@ func (s *State) validateTiming(a activeAction, cmd c.ActionCommand) error {
 	var base int64
 	switch a.Kind {
 	case c.ActionKindInspect, c.ActionKindEat, c.ActionKindDrink, c.ActionKindRest, c.ActionKindSleep, c.ActionKindWait:
-		// A founder survives the disappearance of a named plant. Only
-		// recovery can consult it without a prior visibility check.
-		if e := p.EatParams; e == nil || e.TargetEntityID == nil || b.edibleProduct(*e.TargetEntityID) != "" {
-			base = b.personalMillis(p)
-		}
+		base = b.personalMillis(p)
 	case c.ActionKindMoveTo:
 		return nil // restoreMove verifies the timeout and route.
 	case c.ActionKindDig:
@@ -122,6 +142,18 @@ func (s *State) validateTiming(a activeAction, cmd c.ActionCommand) error {
 		}
 	case c.ActionKindPickUp:
 		base = pickUpMillis
+	case c.ActionKindInscribe:
+		base = workMillis(p.InscribeParams.Work)
+	case c.ActionKindPlay:
+		if b.instrument(p.PlayParams.ItemType) {
+			base = tuneMillis(p.PlayParams.Tune)
+		}
+	case c.ActionKindFish:
+		if b.rod(p.FishParams.ItemType) && b.inVolume(p.FishParams.Source.Cell) {
+			base = b.manifest.Workshop.Fishing.CastMillis
+		}
+	case c.ActionKindPostLetter:
+		base = letterPostMillis(p.PostLetterParams.Words)
 	case c.ActionKindGather, c.ActionKindClear:
 		if p.GatherParams != nil && b.drawParams(p.GatherParams) {
 			base = drawMillis

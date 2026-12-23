@@ -1,4 +1,5 @@
 import type { ClockRules, Environment, LabFrame, WaterBody } from "@symbios/contracts";
+import type { Picture } from "./ui.ts";
 import { sameSupport } from "../stream/field-session.ts";
 
 const percent = (permille: number): string => `${permille / 10}%`;
@@ -58,6 +59,35 @@ export function precipitationLabel(env: Environment | undefined): "Rain" | "Snow
 export function calendarLabel(millis: number, clock: Pick<ClockRules, "dayLengthMillis" | "startTimeOfDay">, yearDays: number): string {
   const days = Math.floor(millis / clock.dayLengthMillis + clock.startTimeOfDay);
   return `Year ${1 + Math.floor(days / yearDays)} · Day ${1 + days % yearDays}`;
+}
+
+/** "Spring, day 1": the year has four seasons of the same length, and begins with spring. */
+export function seasonLabel(millis: number, clock: Pick<ClockRules, "dayLengthMillis" | "startTimeOfDay">, yearDays: number): string {
+  const day = Math.floor(millis / clock.dayLengthMillis + clock.startTimeOfDay) % yearDays;
+  const length = yearDays / 4;
+  return `${["Spring", "Summer", "Autumn", "Winter"][Math.floor(day / length)]}, day ${1 + Math.floor(day % length)}`;
+}
+
+/** The hour in a word. */
+export function partOfDay(timeOfDay: number): string {
+  const hour = timeOfDay * 24;
+  const parts: [number, string][] = [[5, "Night"], [7, "Dawn"], [11, "Morning"], [14, "Midday"], [18, "Afternoon"], [22, "Evening"]];
+  return parts.find(([until]) => hour < until)?.[1] ?? "Night";
+}
+
+/** The weather over the creature in a few words, and the picture that goes with it. */
+export function weatherWords(env: Environment | undefined, timeOfDay: number): { text: string; picture: Picture } {
+  const values = new Map(env?.variables.map((v) => [v.variable, v.value]));
+  const cloud = values.get("cloud_cover") ?? 0;
+  const falls = values.get("precipitation_rate") ?? 0;
+  const windy = (values.get("wind_speed") ?? 0) >= 8 ? ", windy" : "";
+  const up = timeOfDay > 0.25 && timeOfDay < 0.75 ? "sun" : "moon";
+  if (falls > 0) {
+    const what = precipitationLabel(env).toLowerCase() as "rain" | "snow";
+    return { text: `${falls < 1 ? "light " : falls > 4 ? "heavy " : ""}${what}${windy}`, picture: what };
+  }
+  if (!env?.region) return { text: "", picture: up };
+  return { text: `${cloud < 0.25 ? "clear sky" : cloud < 0.65 ? "some clouds" : "overcast"}${windy}`, picture: cloud < 0.65 ? up : "cloud" };
 }
 
 type Pool = Pick<WaterBody, "id" | "kind" | "volumeLiters" | "levelMm" | "falls">;

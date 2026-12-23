@@ -36,6 +36,9 @@
           "quantity": 2
         }
       ]
+    },
+    "warmth": {
+      "feltCelsius": -0.8
     }
   },
   "workshop": {
@@ -625,6 +628,7 @@
     {
       "id": "scn_000007",
       "kind": "scenery.landmark",
+      "looks": "prop.signpost",
       "position": {
         "x": 5.5,
         "y": 6.5,
@@ -675,6 +679,7 @@
     {
       "id": "scn_000006",
       "kind": "scenery.landmark",
+      "looks": "prop.stump_seat",
       "position": {
         "x": 2.5,
         "y": 6.5,

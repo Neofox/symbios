@@ -1,6 +1,6 @@
-// Command smokecheck calls the live mind through the runtime's Go MindClient
-// (request and result validated against the contracts on the Go side), then
-// follows the runtime's WebSocket world stream.
+// Command smokecheck follows the runtime's WebSocket world stream. With
+// --workshop it checks the workshop script's events, and with --mind that a
+// creature's mind came in, woke its body and did something of its own.
 // Used by scripts/smoke.sh; not part of the runtime binary.
 package main
 
@@ -17,7 +17,6 @@ import (
 	"github.com/coder/websocket"
 
 	"symbios/generated/go/contracts"
-	"symbios/internal/runtime"
 )
 
 func main() {
@@ -31,24 +30,9 @@ func run() error {
 	if len(os.Args) == 2 && os.Args[1] == "--workshop" {
 		return checkWorkshop(os.Getenv("SMOKE_RUNTIME_URL") + "/v1/worlds/wld_island")
 	}
-	raw, err := os.ReadFile("contracts/v1/fixtures/valid/DecisionRequest/rule-based-no-budget.json")
-	if err != nil {
-		return err
+	if len(os.Args) == 2 && os.Args[1] == "--mind" {
+		return checkMind(os.Getenv("SMOKE_RUNTIME_URL") + "/v1/worlds/wld_island")
 	}
-	req, err := contracts.Decode[contracts.DecisionRequest](raw)
-	if err != nil {
-		return err
-	}
-	req.DeadlineUnixMillis = contracts.UnixMillis(time.Now().Add(10 * time.Second).UnixMilli())
-	c := &runtime.MindClient{BaseURL: os.Getenv("SMOKE_MIND_URL"), Token: os.Getenv("SMOKE_MIND_TOKEN")}
-	res, err := c.Decide(context.Background(), req)
-	if err != nil {
-		return err
-	}
-	if res.DecisionProposal == nil || len(res.DecisionProposal.Actions) == 0 {
-		return fmt.Errorf("expected a proposal with actions, got %+v", res)
-	}
-	fmt.Printf("  ok  Go MindClient round-trip validates (%d actions, provider %s)\n", len(res.DecisionProposal.Actions), res.DecisionProposal.Provider)
 	return checkStream(os.Getenv("SMOKE_RUNTIME_URL"))
 }
 
@@ -266,4 +250,31 @@ func checkWorkshop(base string) error {
 		return nil
 	}
 	return fmt.Errorf("workshop: missing idle creature or inventory")
+}
+
+// checkMind waits until the mind is in its creature and an action of its own
+// has gone well.
+func checkMind(world string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	connected := false
+	for after := contracts.EventCursor(0); ctx.Err() == nil; {
+		var page contracts.EventPage
+		if err := getContract(ctx, fmt.Sprintf("%s/events?after=%d", world, after), &page); err != nil {
+			return err
+		}
+		for _, e := range page.Events {
+			if p := e.Payload.MindPresenceChangedEvent; p != nil && p.Presence == contracts.MindPresenceConnected {
+				connected = true
+			}
+			if p := e.Payload.ActionStatusChangedEvent; p != nil && connected && p.Status == contracts.ActionStatusCompleted {
+				fmt.Printf("  ok  a mind is in its creature, and its first %s went well at tick %d\n", p.Kind, e.Tick)
+				return nil
+			}
+		}
+		if after = page.Cursor; !page.HasMore {
+			time.Sleep(200 * time.Millisecond)
+		}
+	}
+	return fmt.Errorf("no action of a mind went well within a minute (connected: %v)", connected)
 }

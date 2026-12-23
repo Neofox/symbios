@@ -9,6 +9,7 @@ type WorkshopRules struct {
 	Tools    []ToolRule    `json:"tools"`
 	Stations []StationRule `json:"stations"`
 	Objects  []ObjectRule  `json:"objects"`
+	Fishing  *FishingRule  `json:"fishing,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
@@ -17,17 +18,21 @@ func (WorkshopRules) SchemaName() string { return "WorkshopRules" }
 // ItemRule: Integer properties of a carried item. Buoyancy is signed permille.
 // A slot bonus applies once per carried type.
 type ItemRule struct {
-	ItemType    Slug   `json:"itemType"`
-	Nutrition   int64  `json:"nutrition"`
-	Fuel        int64  `json:"fuel"`
-	Heat        int64  `json:"heat"`
-	Hardness    int64  `json:"hardness"`
-	Buoyancy    int64  `json:"buoyancy"`
-	Edible      bool   `json:"edible"`
-	StackLimit  *int64 `json:"stackLimit,omitzero"`
-	SlotBonus   *int64 `json:"slotBonus,omitzero"`
-	Drinkable   *bool  `json:"drinkable,omitzero"`
-	SeedSpecies *Slug  `json:"seedSpecies,omitzero"`
+	ItemType   Slug   `json:"itemType"`
+	Nutrition  int64  `json:"nutrition"`
+	Fuel       int64  `json:"fuel"`
+	Heat       int64  `json:"heat"`
+	Hardness   int64  `json:"hardness"`
+	Buoyancy   int64  `json:"buoyancy"`
+	Edible     bool   `json:"edible"`
+	StackLimit *int64 `json:"stackLimit,omitzero"`
+	SlotBonus  *int64 `json:"slotBonus,omitzero"`
+	Drinkable  *bool  `json:"drinkable,omitzero"`
+	// Rod: A creature that carries it can fish with it.
+	Rod *bool `json:"rod,omitzero"`
+	// Instrument: A creature that carries it can play a tune on it.
+	Instrument  *bool `json:"instrument,omitzero"`
+	SeedSpecies *Slug `json:"seedSpecies,omitzero"`
 	// SowingSoils: Allowed supporting materials for deliberate sowing of this
 	// seed.
 	SowingSoils []BlockMaterialSlug `json:"sowingSoils,omitzero"`
@@ -35,6 +40,28 @@ type ItemRule struct {
 
 // SchemaName returns the contract name used for validation.
 func (ItemRule) SchemaName() string { return "ItemRule" }
+
+// FishingRule: What a line brings up. Fish live in the sea and in every body
+// of at least minLiters.
+type FishingRule struct {
+	CastMillis int64 `json:"castMillis"`
+	MinLiters  int64 `json:"minLiters"`
+	// BitePermille: How likely one cast brings something up. Twice that around
+	// sunrise and sunset, and half as much again in rain.
+	BitePermille int64          `json:"bitePermille"`
+	Catches      []FishingCatch `json:"catches"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (FishingRule) SchemaName() string { return "FishingRule" }
+
+type FishingCatch struct {
+	ItemType Slug  `json:"itemType"`
+	Weight   int64 `json:"weight"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (FishingCatch) SchemaName() string { return "FishingCatch" }
 
 // ToolRule: One retained tool can have different effects on different action
 // targets.
@@ -95,14 +122,19 @@ func (StationRule) SchemaName() string { return "StationRule" }
 // ladder: a walk-through one-block object mounted on the solid block behind
 // it, which a creature can stand on and climb.
 type ObjectRule struct {
-	ItemType             Slug         `json:"itemType"`
-	AssetID              Slug         `json:"assetId"`
-	Kind                 EntityKind   `json:"kind"`
-	Affordances          []ActionKind `json:"affordances"`
-	LightPermille        *int64       `json:"lightPermille,omitzero"`
-	LightRadiusMm        *int64       `json:"lightRadiusMm,omitzero"`
-	TransmissionPermille *int64       `json:"transmissionPermille,omitzero"`
-	Climbable            *bool        `json:"climbable,omitzero"`
+	ItemType    Slug         `json:"itemType"`
+	AssetID     Slug         `json:"assetId"`
+	Kind        EntityKind   `json:"kind"`
+	Affordances []ActionKind `json:"affordances"`
+	// LightPermille: A station gives it only while a fire burns in it.
+	LightPermille        *int64 `json:"lightPermille,omitzero"`
+	LightRadiusMm        *int64 `json:"lightRadiusMm,omitzero"`
+	TransmissionPermille *int64 `json:"transmissionPermille,omitzero"`
+	Climbable            *bool  `json:"climbable,omitzero"`
+	// Bears: What a creature can put on it: words, a picture, a carved shape.
+	Bears []WorkKind `json:"bears,omitzero"`
+	// LetterBox: Letters between creatures and visitors go through it.
+	LetterBox *bool `json:"letterBox,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.

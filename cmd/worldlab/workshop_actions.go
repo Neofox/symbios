@@ -266,7 +266,7 @@ func (a *workshopAudit) complete(s *world.State, entry c.LabCommand, x workshopT
 	p := cmd.Action
 	kind := c.ActionKind(p.Kind())
 	draw := p.GatherParams != nil && p.GatherParams.Source != nil || p.DrinkParams != nil && p.DrinkParams.ItemType == nil
-	harvest := p.GatherParams != nil && !draw || p.ClearParams != nil || p.EatParams != nil && p.EatParams.TargetEntityID != nil
+	harvest := p.GatherParams != nil && !draw || p.ClearParams != nil || p.EatParams != nil && p.EatParams.ItemType == nil
 	if (x.created != nil) != (p.PlaceParams != nil) || (x.removed != nil) != (p.PickUpParams != nil) || (x.inspected != nil) != (p.InspectParams != nil) || (x.water != nil) != (draw || p.WaterParams != nil) || (x.sow != nil || x.added.Count > 0) != (p.PlantParams != nil) ||
 		x.job != nil && p.CraftParams == nil || x.harvest.Count > 0 && !harvest || x.edit != nil && !harvest && !draw && p.DigParams == nil && p.BuildBlockParams == nil {
 		return errors.New("unrelated action effects")

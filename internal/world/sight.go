@@ -48,11 +48,23 @@ func (s *State) visiblePivot(eye, pivot contracts.Vec3) bool {
 	return ok && s.sightRay(eye, c, Cell{})
 }
 
+// warmsThrough is visiblePivot for the warmth of a fire, which the shut things
+// stop as well.
+func (s *State) warmsThrough(eye, pivot contracts.Vec3, shut []blockBox) bool {
+	c, ok := cellAt(s.volume, pivot)
+	return ok && s.ray(eye, c, Cell{}, shut)
+}
+
 // Trace from the face back to the eye, starting in the adjacent voxel.
 // A zero face starts at the centre of an air or fluid cell. Each crossing
 // advances at least one axis by a block, so work is bounded by the sum of
 // the three axis spans. Only the top of the volume opens onto sky.
 func (s *State) sightRay(eye contracts.Vec3, target, face Cell) bool {
+	return s.ray(eye, target, face, nil)
+}
+
+// ray is sightRay with some boxes more in its way.
+func (s *State) ray(eye contracts.Vec3, target, face Cell, more []blockBox) bool {
 	v := s.volume
 	at := [3]int{target.X + face.X, target.Y + face.Y, target.Z + face.Z}
 	if !v.Inside(at[0], at[1], at[2]) || s.solid(v.At(at[0], at[1], at[2])) {
@@ -64,6 +76,9 @@ func (s *State) sightRay(eye contracts.Vec3, target, face Cell) bool {
 	// as in W3. A ray to anything beyond them still stops at the trunk.
 	ix := s.plantSpace()
 	blocked := func(p Cell) bool {
+		if within(more, p) {
+			return true
+		}
 		for _, i := range ix.stems[v.ChunkOf(p.X, p.Y, p.Z)] {
 			box := ix.boxes[i]
 			if !box.blocking || !box.contains(p) {

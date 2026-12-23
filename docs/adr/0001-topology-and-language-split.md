@@ -8,28 +8,29 @@ Symbios needs a world that keeps running with no browser and no model. Cognition
 
 ## Decision
 
-- **Go runtime (`cmd/runtime`)** is the only authority. It owns world state, needs, action acceptance, durable events, the usage ledger and persistence. It is the composition root.
+- **Go runtime (`cmd/runtime`)** is the only authority. It owns world state, needs, action acceptance, durable events and their persistence. It is the composition root.
   - `internal/world` is pure: no network, database, AI, wall clock or OS. `internal/world/deps_test.go` enforces this.
-- **TypeScript mind (`apps/mind`)** turns a `DecisionRequest` into a `DecisionResult` (a proposal or a failure). It never writes world state. It holds no database credentials and no world mutation API. Go calls it over HTTP with a shared bearer token.
+- **The mind (`cmd/mind`, `internal/mind`)** is a Go program of its own. It connects to the runtime with its creature's key, sees, hears and asks to act. It never writes world state and cannot read the world's database. The world runs the same without it.
 - **Observer (`apps/web`)** is read-only. It renders authoritative snapshots, deltas and events and simulates nothing.
 - Each process boundary carries generated, validated contracts (ADR 0002). Validation runs on both sides of every hop.
 
 ```
-browser ──HTTP/WS──▶ Go runtime ──HTTP──▶ mind ──▶ OpenAI Responses
-                         │
-                         └──▶ PostgreSQL
+browser ──HTTP/WS──▶ Go runtime ◀──WS── mind ──▶ OpenAI
+                         │                │
+                     PostgreSQL       PostgreSQL (its own)
 ```
 
 ## Consequences
 
 - Two backend deployables, plus Postgres and an optional MQTT broker. No queue, no service mesh.
-- Cognition can be slow, down or out of budget without stopping ticks. The scheduler (Wave 1D) calls the mind from its own goroutine, and `MindClient.Decide` is bounded by the request deadline.
-- Intelligence logic lives only in TS; world rules live only in Go. Nothing is duplicated across languages, apart from the deterministic rule fallback, which is a cognition provider.
+- The mind can be slow, down or out of money without stopping a tick. The world never asks it for anything. A body without a mind dozes.
+- The world has no thinking part, and the mind no way around the world's rules. A test keeps the mind's imports to the contracts.
 
 ## Alternatives
 
 - All-TypeScript (the earlier proposal): superseded by the architecture document.
-- Running cognition in-process in Go: it would mean either a hand-rolled OpenAI client or an unofficial SDK, and it couples a crash of the cognition code to the world.
+- Running the mind inside the runtime: a crash of the mind would stop the world.
+- A TypeScript mind that Go calls was the first decision, because Go had no official OpenAI library. It has one now, and the mind calls the world instead ([ADR 0028](0028-a-mind-outside-the-world.md), 23 December 2026).
 
 ## Decided (operator, 2026-12-07): host
 

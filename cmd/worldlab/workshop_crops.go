@@ -193,6 +193,8 @@ func (a *workshopAudit) harvest(s *world.State, entry c.LabCommand, x workshopTr
 		}
 	case p.EatParams != nil && p.EatParams.TargetEntityID != nil:
 		owner = c.PlantKey(*p.EatParams.TargetEntityID)
+	case p.EatParams != nil && p.EatParams.SceneryID != nil:
+		owner = c.PlantKey(*p.EatParams.SceneryID)
 	}
 	for _, v := range a.Sight.Scenery {
 		if c.PlantKey(v.ID) == owner {
@@ -362,6 +364,8 @@ func (a *workshopAudit) observeOwner(s *world.State, p c.ActionParams) {
 		id = p.ClearParams.SceneryID
 	case p.EatParams != nil && p.EatParams.TargetEntityID != nil:
 		id = c.SceneryID(*p.EatParams.TargetEntityID)
+	case p.EatParams != nil && p.EatParams.SceneryID != nil:
+		id = *p.EatParams.SceneryID
 	}
 	if id == "" {
 		return

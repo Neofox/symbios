@@ -1,7 +1,7 @@
 import { comparePlantKeys, validatePlantEdits, type BlocksChangedEvent, type PlantKey, type WorldEvent } from "@symbios/contracts";
 
 /** Plant and terrain edits never share a revision (ADR 0015). An eat
- * spends a named owner's product and publishes one changed fill band. */
+ * spends a named or wild plant's product and publishes one changed fill band. */
 export function checkPlantChange(p: BlocksChangedEvent): void {
   const edits = p.plants;
   if (!edits) {
@@ -15,8 +15,7 @@ export function checkPlantChange(p: BlocksChangedEvent): void {
       edits.part !== 0 || edits.parts !== 1 || edits.upserts.length + edits.removed.length !== 1 ||
       (p.cause === "clear") !== (edits.removed.length === 1))
     throw Error("Invalid plant action");
-  if (p.cause === "eat" && (!edits.upserts[0]!.ownerId.startsWith("ent_") || p.scenery.length))
-    throw Error("Invalid meal owner or edits");
+  if (p.cause === "eat" && p.scenery.length) throw Error("Invalid meal edits");
 }
 
 /** A single epoch's contiguous, schema-decoded events. An epoch change or

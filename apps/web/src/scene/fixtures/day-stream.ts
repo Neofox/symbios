@@ -291,7 +291,7 @@ export class Script {
       eventCursor: 0,
       entities: [...this.#ents.keys()].sort().map((id) => structuredClone(this.#ents.get(id)!)),
       environment: this.#environment(),
-      status: { simulation: "running", cognition: "online", telemetry: "synthetic_only", timeScale: 1 },
+      status: { simulation: "running", telemetry: "synthetic_only", timeScale: 1 },
     };
     this.out.push(
       { type: "hello", protocolVersion: CURRENT_PROTOCOL_VERSION, worldId: "wld_island", epoch: EPOCH, serverUnixMillis: WALL0 + this.#tick * STEP, stepMillis: STEP, heartbeatIntervalMillis: 2000, resume: "snapshot" },

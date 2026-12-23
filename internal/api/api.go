@@ -1,7 +1,7 @@
 // Package api serves the observer HTTP surface of the runtime: health,
-// readiness, snapshots, durable event backfill, the WebSocket world stream
-// and the admin budget view. Every body and stream message it writes is an
-// encoded contract (validated before it leaves). Failed WebSocket handshakes
+// readiness, snapshots, durable event backfill and the WebSocket world stream.
+// It also has the door for a creature's mind. Every body and stream message it
+// writes is an encoded contract (validated before it leaves). Failed WebSocket handshakes
 // are answered by coder/websocket in plain text.
 //
 // Ownership: Wave 1D (observer protocol, WebSocket stream). Wave 0A provides
@@ -10,8 +10,6 @@ package api
 
 import (
 	"compress/gzip"
-	"crypto/sha256"
-	"crypto/subtle"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -23,7 +21,6 @@ import (
 	"time"
 
 	"symbios/generated/go/contracts"
-	"symbios/internal/budget"
 	"symbios/internal/runtime"
 )
 
@@ -35,14 +32,23 @@ const (
 
 // Server wires runtime state to HTTP.
 type Server struct {
-	Runtime    *runtime.Runtime
-	Events     runtime.EventLog
-	Budget     *budget.Ledger // nil disables /v1/admin/budget
-	AdminToken string         // empty disables every admin endpoint
-	Logger     *slog.Logger
+	Runtime *runtime.Runtime
+	Events  runtime.EventLog
+	// CreatureKey opens the door for a creature's mind (door.go). Empty keeps
+	// it shut.
+	CreatureKey string
+	// AdminToken, when set, is needed to post a letter (letters.go).
+	AdminToken string
+	// Hosts are the names, besides this computer's own, at which the viewer is
+	// served to its owner's devices. Letters are taken there too (letters.go).
+	Hosts  []string
+	Logger *slog.Logger
 	// StreamHeartbeat is the stream's heartbeat interval; zero means 2 s.
 	// It must stay within hello's 100 ms to 60 s.
 	StreamHeartbeat time.Duration
+
+	doors  doorway
+	panels panels
 }
 
 // Handler returns the routed handler with the baseline middleware applied.
@@ -54,7 +60,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/worlds/{worldId}/blocks", s.blockWorld)
 	mux.HandleFunc("GET /v1/worlds/{worldId}/events", s.events)
 	mux.HandleFunc("GET /v1/worlds/{worldId}/stream", s.stream)
-	mux.HandleFunc("GET /v1/admin/budget", s.admin(s.budgetStatus))
+	mux.HandleFunc("GET /v1/worlds/{worldId}/letters", s.letters)
+	mux.HandleFunc("POST /v1/worlds/{worldId}/letters", s.postLetter)
+	mux.HandleFunc("GET /v1/worlds/{worldId}/creatures/{creatureId}/mind", s.creatureKey(s.mind))
+	mux.HandleFunc("GET /v1/worlds/{worldId}/creatures/{creatureId}/panel", s.panel)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, http.StatusNotFound, contracts.ErrorCodeNotFound, "no such endpoint")
 	})
@@ -87,26 +96,6 @@ func (s *Server) baseline(next http.Handler) http.Handler {
 		}()
 		next.ServeHTTP(w, r)
 	})
-}
-
-// admin requires "Authorization: Bearer <SYMBIOS_ADMIN_TOKEN>". Comparison is
-// constant-time over SHA-256 digests so token length does not leak.
-func (s *Server) admin(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if s.AdminToken == "" {
-			s.fail(w, http.StatusForbidden, contracts.ErrorCodeForbidden, "admin endpoints are disabled (SYMBIOS_ADMIN_TOKEN unset)")
-			return
-		}
-		got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-		want := sha256.Sum256([]byte(s.AdminToken))
-		have := sha256.Sum256([]byte(got))
-		if !ok || subtle.ConstantTimeCompare(want[:], have[:]) != 1 {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="symbios-admin"`)
-			s.fail(w, http.StatusUnauthorized, contracts.ErrorCodeUnauthorized, "missing or invalid admin token")
-			return
-		}
-		next(w, r)
-	}
 }
 
 func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
@@ -233,20 +222,6 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	s.write(w, http.StatusOK, contracts.EventPage{WorldID: id, Events: evs, Cursor: cursor, HasMore: more})
 }
 
-func (s *Server) budgetStatus(w http.ResponseWriter, r *http.Request) {
-	if s.Budget == nil {
-		s.fail(w, http.StatusNotFound, contracts.ErrorCodeNotFound, "budget ledger not configured")
-		return
-	}
-	st, err := s.Budget.Status(r.Context())
-	if err != nil {
-		s.logger().Error("api: budget status", "err", err)
-		s.fail(w, http.StatusInternalServerError, contracts.ErrorCodeInternal, "budget ledger unavailable")
-		return
-	}
-	s.write(w, http.StatusOK, st)
-}
-
 func intParam(raw string, def, lo, hi int64) (int64, error) {
 	if raw == "" {
 		return def, nil
@@ -303,7 +278,8 @@ func NewHTTPServer(addr string, h http.Handler) *http.Server {
 var ErrUnsafeBind = errors.New("api: refusing to bind a non-loopback address without SYMBIOS_ADMIN_TOKEN")
 
 // CheckBind allows loopback addresses freely; anything else (including
-// ":8080" and "0.0.0.0") requires an admin token to be configured.
+// ":8080" and "0.0.0.0") requires an admin token to be configured. An operator
+// sets it on purpose (ADR 0009), and then posting a letter takes it.
 func CheckBind(addr, adminToken string) error {
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil {

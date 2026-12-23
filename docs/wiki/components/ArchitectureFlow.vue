@@ -4,7 +4,7 @@ import { computed, onMounted, ref } from 'vue'
 
 const nodes = {
   script: { x: 20, y: 30, w: 130, label: 'Command file', sub: 'scripted actions' },
-  mind: { x: 20, y: 200, w: 130, label: 'Mind worker', sub: 'TypeScript · planned loop' },
+  mind: { x: 20, y: 200, w: 130, label: 'Creature’s mind', sub: 'a program of its own' },
   runtime: { x: 245, y: 100, w: 150, h: 110, label: 'Go runtime', sub: 'kernel · systems · API' },
   store: { x: 245, y: 290, w: 150, label: 'Store', sub: 'PostgreSQL or file' },
   observer: { x: 490, y: 40, w: 130, label: '3D observer', sub: 'browser' },
@@ -12,8 +12,8 @@ const nodes = {
 }
 const edges = {
   command: ['script', 'runtime', 'Commands'],
-  propose: ['mind', 'runtime', 'Proposal'],
-  observe: ['runtime', 'mind', 'Observation'],
+  propose: ['mind', 'runtime', 'Request to act'],
+  observe: ['runtime', 'mind', 'What it sees'],
   commit: ['runtime', 'store', 'Events and checkpoints', -8, 4, 'end'],
   restore: ['store', 'runtime', 'Restore and replay', 8, 4, 'start'],
   stream: ['runtime', 'observer', 'Stream and blocks', 0, -4],
@@ -26,8 +26,8 @@ const routes = {
   'A restart': [['restore', 'Go loads the latest checkpoint, replays the logged tail and compares the regenerated events before it starts a new epoch.'],
     ['stream', 'A reconnecting observer resumes from its cursor or downloads a fresh snapshot. It never rolls back to an older view.']],
   'An experiment': [['lab', 'World Lab runs the same scheduled systems in an isolated world on loopback. It never touches the live store.']],
-  'Planned cognition': [['observe', 'Go limits each observation to what the creature can perceive.'],
-    ['propose', 'The worker proposes a plan with rules or a budgeted model call. Go keeps authority over every outcome. The runtime does not schedule decisions yet.']]
+  'A mind of its own': [['observe', 'Go shows the creature’s mind only what the creature can perceive.'],
+    ['propose', 'The mind asks to act, by its own rules, by what it has learned or on a hunch. Go checks every request. Without a mind the creature dozes.']]
 }
 const route = ref('A scripted day'), step = ref(0)
 const active = computed(() => routes[route.value][step.value][0])
@@ -59,7 +59,7 @@ onMounted(() => { motion.value = !matchMedia('(prefers-reduced-motion: reduce)')
     <div class="controls" role="group" aria-label="Choose a path">
       <button v-for="r in Object.keys(routes)" :key="r" type="button" :aria-pressed="route === r" @click="choose(r)">{{ r }}</button>
     </div>
-    <svg viewBox="0 0 640 360" role="img" aria-label="The Go runtime at the centre, with the command file, mind worker, store, 3D observer and World Lab around it.">
+    <svg viewBox="0 0 640 360" role="img" aria-label="The Go runtime at the centre, with the command file, the creature’s mind, store, 3D observer and World Lab around it.">
       <defs>
         <marker id="af-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke" /></marker>
       </defs>

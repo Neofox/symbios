@@ -39,6 +39,7 @@
       "maxItems": 64,
       "items": { "$ref": "#/$defs/KnownPlace" }
     },
+    "letterBell": { "description": "The letter box rings while a visitor's letter waits in it. It is heard all over the world.", "type": "boolean" },
     "recentEvents": {
       "type": "array",
       "maxItems": 32,
@@ -61,7 +62,21 @@
         "transform": { "$ref": "common.schema.json#/$defs/Transform" },
         "body": { "$ref": "creature-body.schema.json" },
         "inventory": { "$ref": "entity.schema.json#/$defs/Inventory" },
-        "activity": { "$ref": "entity.schema.json#/$defs/Activity" }
+        "activity": { "$ref": "entity.schema.json#/$defs/Activity" },
+        "warmth": { "$ref": "#/$defs/FeltWarmth" }
+      }
+    },
+    "FeltWarmth": {
+      "title": "FeltWarmth",
+      "description": "What the air feels like to this body, with the wind and the sun on it, walls around it and a fire near it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["feltCelsius"],
+      "properties": {
+        "feltCelsius": { "type": "number", "minimum": -100, "maximum": 100 },
+        "indoors": { "const": true, "description": "It has a roof over its head and walls on most sides." },
+        "byFire": { "const": true, "description": "A fire warms it." },
+        "inBed": { "const": true, "description": "It lies in a bed." }
       }
     },
     "ObservedStationState": {
@@ -91,6 +106,13 @@
         "gatherable": { "type": "boolean", "description": "Whether gather currently applies to this entity." },
         "growth": { "$ref": "#/$defs/ObservedGrowth" },
         "plantCondition": { "$ref": "#/$defs/PlantCondition" },
+        "bears": {
+          "description": "What can be put on it.",
+          "type": "array", "maxItems": 3,
+          "items": { "$ref": "work.schema.json#/$defs/WorkKind" }
+        },
+        "workTitle": { "description": "The title of what is on it, or its first words.", "type": "string", "maxLength": 60 },
+        "unreadLetters": { "description": "Only for a letter box: how many letters from visitors wait in it.", "type": "integer", "minimum": 0, "maximum": 200 },
         "animal": { "$ref": "animal.schema.json#/$defs/AnimalBody" }
       }
     },
@@ -245,6 +267,7 @@
         "flowing": { "type": "boolean" },
         "nearest": { "$ref": "common.schema.json#/$defs/BlockPos" },
         "source": { "$ref": "action-command.schema.json#/$defs/WaterSource", "description": "A visible finite source from which a litre can currently be drawn. Omitted for unusable water." },
+        "cast": { "$ref": "common.schema.json#/$defs/BlockPos", "description": "The farthest open surface cell that a line reaches from here. Only for a creature that carries a rod." },
         "distanceMeters": { "type": "number", "minimum": 0, "maximum": 4096 },
         "cellsInRange": { "type": "integer", "minimum": 1, "maximum": 5329 },
         "frozen": { "const": true, "description": "The body is frozen. Absent when it is not." }
@@ -259,6 +282,7 @@
       "properties": {
         "id": { "$ref": "common.schema.json#/$defs/SceneryId" },
         "kind": { "$ref": "common.schema.json#/$defs/Slug" },
+        "looks": { "$ref": "common.schema.json#/$defs/Slug", "description": "What it looks like, where the kind covers many different things, as landmark does." },
         "position": { "$ref": "common.schema.json#/$defs/Vec3" },
         "clearable": { "type": "boolean" },
         "stage": { "$ref": "entity.schema.json#/$defs/GrowthStage" },

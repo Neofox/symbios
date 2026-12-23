@@ -1,0 +1,180 @@
+package budget
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"symbios/generated/go/contracts"
+)
+
+// State of a reservation.
+type State string
+
+const (
+	StateReserved State = "reserved" // under way, or never heard of again; charged in full
+	StateSettled  State = "settled"  // charged at what it cost
+	StateReleased State = "released" // it never reached the provider; charged nothing
+)
+
+// Reservation is one request to a provider, as the ledger keeps it.
+type Reservation struct {
+	ID         string // the question's own name, so that it is paid for once
+	CreatureID string
+	Month      time.Time // its first instant
+	CreatedAt  time.Time
+	Trial      string // empty outside a trial
+	Mode       contracts.CognitionMode
+	Model      string
+	MaxInput   int64 // tokens
+	MaxOutput  int64
+	Reserved   int64 // microdollars
+	State      State
+	Charged    int64 // microdollars that count now
+	Usage      Usage // zero when it was never reported
+	Latency    time.Duration
+}
+
+// Store keeps the reservations. Reserve must be atomic: whoever comes second
+// sees what the first reserved.
+type Store interface {
+	// Lasting says whether a restart remembers what was spent.
+	Lasting() bool
+	// Reserve sums up what r's trial holds, calls check with it, and keeps r only
+	// if check has no objection. A name that is taken is refused.
+	Reserve(ctx context.Context, r Reservation, check func(trial int64) error) error
+	// Close ends an open reservation in the given state and charge.
+	Close(ctx context.Context, id string, state State, charged int64, usage Usage, latency time.Duration) (Reservation, error)
+	Totals(ctx context.Context, month, day time.Time, trial string) (Totals, error)
+	ByModel(ctx context.Context, month time.Time) ([]contracts.ModelSpend, error)
+}
+
+// Ledger applies the prices and a trial's limit on top of a Store.
+type Ledger struct {
+	store  Store
+	prices PriceTable
+	trial  Trial
+	now    func() time.Time
+}
+
+// NewLedger checks the trial and the prices and returns a ledger.
+func NewLedger(store Store, prices PriceTable, trial Trial, now func() time.Time) (*Ledger, error) {
+	if err := trial.Validate(); err != nil {
+		return nil, err
+	}
+	prices.Models = slices.Clone(prices.Models)
+	if err := prices.validate(); err != nil {
+		return nil, err
+	}
+	if now == nil {
+		now = time.Now
+	}
+	return &Ledger{store: store, prices: prices, trial: trial, now: now}, nil
+}
+
+// Request is what a call to a provider may use at most.
+type Request struct {
+	ID         string
+	CreatureID contracts.EntityID
+	Mode       contracts.CognitionMode
+	Model      string
+	MaxInput   int64
+	MaxOutput  int64
+}
+
+// Ready says why nothing could be paid for at all, whatever the amount.
+func (l *Ledger) Ready() error {
+	switch {
+	case !l.store.Lasting():
+		return ErrNotLasting
+	case !l.prices.Verified:
+		return ErrPricingUnverified
+	}
+	return nil
+}
+
+// Reserve sets aside the most that the request can cost. The request may
+// start only if this returns no error.
+func (l *Ledger) Reserve(ctx context.Context, q Request) error {
+	if err := l.Ready(); err != nil {
+		return err
+	}
+	price, ok := l.prices.Lookup(q.Model)
+	switch {
+	case !ok:
+		return fmt.Errorf("%w: %s", ErrUnknownModel, q.Model)
+	case q.ID == "" || !q.Mode.Valid():
+		return fmt.Errorf("budget: a request needs a name and a mode, not %q and %q", q.ID, q.Mode)
+	case q.MaxInput < 1 || q.MaxInput > MaxInputTokens || q.MaxOutput < 0 || q.MaxOutput > MaxOutputTokens:
+		return fmt.Errorf("budget: a request of %d and %d tokens", q.MaxInput, q.MaxOutput)
+	}
+	amount := price.UpperBound(q.MaxInput, q.MaxOutput)
+	now := l.now()
+	month, _ := Month(now)
+	return l.store.Reserve(ctx, Reservation{ID: q.ID, CreatureID: string(q.CreatureID), Month: month, CreatedAt: now, Trial: l.trial.Name,
+		Mode: q.Mode, Model: q.Model, MaxInput: q.MaxInput, MaxOutput: q.MaxOutput, Reserved: amount, State: StateReserved, Charged: amount},
+		func(held int64) error { return l.trial.Check(held, amount) })
+}
+
+// Most is what a request can cost at most.
+func (l *Ledger) Most(q Request) int64 {
+	price, _ := l.prices.Lookup(q.Model)
+	return price.UpperBound(q.MaxInput, q.MaxOutput)
+}
+
+// Settle charges what the request cost. Numbers that cannot be true leave the
+// whole charge in place. A cost above the reserved amount is charged as it is,
+// because it was spent, and reported as ErrOverrun: the limits rest on that
+// never happening.
+func (l *Ledger) Settle(ctx context.Context, q Request, u Usage, latency time.Duration) (Reservation, error) {
+	price, ok := l.prices.Lookup(q.Model)
+	if !ok {
+		return Reservation{}, fmt.Errorf("%w: %s", ErrUnknownModel, q.Model)
+	}
+	if !u.sane() {
+		return Reservation{}, errors.New("budget: the reported usage cannot be true; the request stays charged in full")
+	}
+	cost := price.Cost(u)
+	r, err := l.store.Close(ctx, q.ID, StateSettled, cost, u, latency)
+	if err == nil && cost > r.Reserved {
+		err = fmt.Errorf("%w: %d for %d microdollars", ErrOverrun, cost, r.Reserved)
+	}
+	return r, err
+}
+
+// Release gives back what was reserved for a request that certainly never
+// reached the provider.
+func (l *Ledger) Release(ctx context.Context, id string) error {
+	_, err := l.store.Close(ctx, id, StateReleased, 0, Usage{}, 0)
+	return err
+}
+
+// Status is the month's spending as the viewer shows it.
+func (l *Ledger) Status(ctx context.Context) (contracts.BudgetStatus, error) {
+	now := l.now()
+	month, end := Month(now)
+	t, err := l.store.Totals(ctx, month, now.UTC().Truncate(24*time.Hour), l.trial.Name)
+	if err != nil {
+		return contracts.BudgetStatus{}, err
+	}
+	byModel, err := l.store.ByModel(ctx, month)
+	if err != nil {
+		return contracts.BudgetStatus{}, err
+	}
+	s := contracts.BudgetStatus{
+		MonthStartUnixMillis: contracts.UnixMillis(month.UnixMilli()),
+		MonthEndUnixMillis:   contracts.UnixMillis(end.UnixMilli()),
+		SettledMicrodollars:  contracts.Microdollars(t.Settled),
+		ReservedMicrodollars: contracts.Microdollars(t.Reserved),
+		TodayMicrodollars:    contracts.Microdollars(t.Today),
+		PricingVerified:      l.prices.Verified,
+		Lasting:              l.store.Lasting(),
+		ByModel:              byModel,
+	}
+	if l.trial.Name != "" {
+		s.Trial = &contracts.TrialSpend{Name: l.trial.Name, LimitMicrodollars: contracts.Microdollars(l.trial.Limit), ChargedMicrodollars: contracts.Microdollars(t.Trial)}
+	}
+	return s, nil
+}

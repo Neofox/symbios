@@ -37,11 +37,12 @@ func TestStartupRequiresConfiguredBlockExport(t *testing.T) {
 	t.Setenv("SYMBIOS_ADDR", "127.0.0.1:0")
 	t.Setenv("SYMBIOS_TIME_SCALE", "1")
 	t.Setenv("SYMBIOS_ADMIN_TOKEN", "")
-	t.Setenv("SYMBIOS_STORE", "")
 	t.Setenv("SYMBIOS_DATABASE_URL", "")
 	t.Setenv("SYMBIOS_CHECKPOINT_EVERY_TICKS", "")
-	// Stop before opening stores or listening even if block validation regresses.
-	t.Setenv("SYMBIOS_PRICING_FILE", filepath.Join(t.TempDir(), "missing-pricing.json"))
+	// Stop before listening even if block validation regresses: no store opens
+	// in a file.
+	t.Setenv("SYMBIOS_STORE", "file")
+	t.Setenv("SYMBIOS_STORE_DIR", filepath.Join(assetDir, "manifest.json"))
 	err = run(slog.Default())
 	var pathErr *fs.PathError
 	if !errors.As(err, &pathErr) || pathErr.Path != filepath.Join(assetDir, "world", "island.blocks.json.gz") || !errors.Is(err, fs.ErrNotExist) {
@@ -53,7 +54,7 @@ func TestStartupRequiresConfiguredBlockExport(t *testing.T) {
 // could otherwise leak into a test.
 func storeEnv(t *testing.T, kv map[string]string) {
 	t.Helper()
-	for _, k := range []string{"SYMBIOS_STORE", "SYMBIOS_STORE_DIR", "SYMBIOS_DATABASE_URL", "SYMBIOS_CHECKPOINT_EVERY_TICKS", "SYMBIOS_ADMIN_TOKEN", "SYMBIOS_COMMAND_FILE", "SYMBIOS_PRICING_FILE"} {
+	for _, k := range []string{"SYMBIOS_STORE", "SYMBIOS_STORE_DIR", "SYMBIOS_DATABASE_URL", "SYMBIOS_CHECKPOINT_EVERY_TICKS", "SYMBIOS_ADMIN_TOKEN", "SYMBIOS_COMMAND_FILE"} {
 		t.Setenv(k, "")
 	}
 	t.Setenv("SYMBIOS_ADDR", "127.0.0.1:0")
@@ -270,8 +271,8 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		t.Fatal(err)
 	}
 	cp, ok, err := log.LatestCheckpoint(t.Context(), worldID)
-	if !ok || err != nil || cp.Format != 20 {
-		t.Fatalf("opening checkpoint format %d, found %t, error %v, want format 20", cp.Format, ok, err)
+	if !ok || err != nil || cp.Format != 22 {
+		t.Fatalf("opening checkpoint format %d, found %t, error %v, want format 22", cp.Format, ok, err)
 	}
 	for range 3000 {
 		if err := r.Tick(t.Context()); err != nil {
@@ -348,6 +349,12 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		{"plan 6 row", 19, []byte("SYMB\x13"), "row format 19"},
 		{"plan 6 state", cp.Format, alter("version", "19"), "version 19"},
 		{"plan 6 prefix", cp.Format, []byte("SYMB\x13"), "version 19"},
+		{"animals row", 20, []byte("SYMB\x14"), "row format 20"},
+		{"animals state", cp.Format, alter("version", "20"), "version 20"},
+		{"animals prefix", cp.Format, []byte("SYMB\x14"), "version 20"},
+		{"dozing row", 21, []byte("SYMB\x15"), "row format 21"},
+		{"dozing state", cp.Format, alter("version", "21"), "version 21"},
+		{"dozing prefix", cp.Format, []byte("SYMB\x15"), "version 21"},
 		{"prior rain law", cp.Format, alterSchedule("rain", "version", "3", "2"), "rain"},
 		{"legacy JSON", cp.Format, []byte(`{"version":14}`), "magic"},
 		{"resource law", cp.Format, alterSchedule("resources", "version", "1", "2"), "resources"},
@@ -355,9 +362,12 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		{"workshop law", cp.Format, alterSchedule("workshop", "version", "1", "2"), "workshop"},
 		{"workshop cadence", cp.Format, alterSchedule("workshop", "cadence", "1", "2"), "workshop"},
 		{"missing carries", cp.Format, alter("resourceCarries", ""), "resource"},
-		{"prior action law", cp.Format, alterSchedule("actions", "version", "10", "9"), "actions"},
+		{"prior action law", cp.Format, alterSchedule("actions", "version", "13", "12"), "actions"},
 		{"animal law", cp.Format, alterSchedule("animals", "version", "1", "2"), "animals"},
 		{"missing animals", cp.Format, alter("animals", ""), "animals"},
+		{"mind law", cp.Format, alterSchedule("minds", "version", "1", "2"), "minds"},
+		{"missing minds", cp.Format, alter("minds", ""), "minds"},
+		{"missing letters", cp.Format, alter("letters", ""), "letters"},
 		{"missing plants", cp.Format, alter("plants", ""), "plant"},
 		{"W3 protocol", cp.Format, alter("protocol", `"4.2.0"`), "protocol"},
 		{"missing weather", cp.Format, alter("weather", ""), "weather"},
@@ -393,8 +403,8 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("restore: %v, want %s", err, tc.want)
 			}
-			if (tc.format != cp.Format || strings.Contains(tc.want, "version")) && !strings.Contains(err.Error(), "20") {
-				t.Fatalf("restore: %v, want current format 20", err)
+			if (tc.format != cp.Format || strings.Contains(tc.want, "version")) && !strings.Contains(err.Error(), "22") {
+				t.Fatalf("restore: %v, want current format 22", err)
 			}
 			kept, ok, err := store.LatestCheckpoint(t.Context(), worldID)
 			if !ok || err != nil || !slices.Equal(kept.State, old.State) || kept.Format != old.Format ||

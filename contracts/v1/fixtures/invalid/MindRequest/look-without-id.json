@@ -1,0 +1,7 @@
+{
+  "description": "A look needs an id, or its reply could not be matched.",
+  "expectPath": "",
+  "data": {
+    "type": "look"
+  }
+}

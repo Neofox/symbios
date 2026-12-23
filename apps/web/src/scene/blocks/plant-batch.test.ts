@@ -147,7 +147,7 @@ describe("W4 batch", () => {
   }, 30000);
 });
 
-it("accepts a single paid named eat upsert only after the vegetation batch", () => {
+it("accepts a single paid eat upsert, of a named or a wild plant, only after the vegetation batch", () => {
   const batch = new PlantBatch();
   const berry = { ...stem(0), ownerId: "ent_000010" };
   const eat = part(0, [berry], [], 1);
@@ -163,9 +163,10 @@ it("accepts a single paid named eat upsert only after the vegetation batch", () 
   expect(batch.push(last)).toEqual([first, last]);
   expect(batch.push(parse("WorldEvent", eat))).toEqual([eat]);
   const p = eat.payload;
+  const wild = parse("WorldEvent", { ...eat, payload: { ...p, plants: { ...p.plants!, upserts: [stem(1)] } } });
+  expect(new PlantBatch().push(wild)).toEqual([wild]);
   for (const changes of [
     { plants: undefined },
-    { plants: { ...p.plants, upserts: [stem(1)] } },
     { plants: { ...p.plants, upserts: [berry, stem(1)] } },
     { plants: { ...p.plants, upserts: [], removed: [berry.ownerId] } },
     { chunks: [{ c: 0, fingerprint: "0123456789abcdef" }] },

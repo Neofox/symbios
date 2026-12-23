@@ -42,6 +42,8 @@ import { createWater, type WaterRig } from "./water.ts";
 import { createFalls, type FallsRig } from "./falls.ts";
 import { createRain } from "./rain.ts";
 import { createFireflies, type Fireflies } from "./fireflies.ts";
+import { FloatingNotes } from "./notes.ts";
+import { type Playing, playingAt } from "../tune.ts";
 import { LampRig } from "./lamp-rig.ts";
 import { type Lamp, lampStrength, staticLamps } from "./lamplight.ts";
 import { cloudCover, Clouds } from "./clouds.ts";
@@ -169,9 +171,13 @@ export class IslandScene {
   #sunGround: ShadowGround | undefined;
   readonly #sightline = new FollowSightline();
   readonly #screen = new Vector3();
+  readonly #pageSize = new Vector2();
   readonly #creatureRoots: Object3D[] = [];
   /** Every creature and animal drawn. */
   readonly #movers: Object3D[] = [];
+  readonly #notes = new FloatingNotes(!globalThis.matchMedia?.("(prefers-reduced-motion:reduce)").matches);
+  /** The creature that plays a tune now, and how far into it the drawn world is. */
+  playing: (Playing & { readonly id: string }) | undefined;
   readonly #focus = new Vector3();
   #casterRevision = -1;
   #contacts: GroundContacts | undefined;
@@ -230,7 +236,7 @@ export class IslandScene {
     this.scene.add(this.key, this.key.target, this.hemi, this.ambient, this.#lampRig.group);
     this.scene.fog = new FogExp2(0xcfe6f5, 0.0);
     this.scene.background = this.#background;
-    this.scene.add(this.static, this.entities.group);
+    this.scene.add(this.static, this.entities.group, this.#notes.group);
   }
 
   /**
@@ -241,6 +247,7 @@ export class IslandScene {
     this.world = world;
     this.entities.volume = world.blocks.volume;
     this.entities.workshop = world.workshop;
+    this.entities.stepMillis = world.clock.stepMillis;
     let t0 = performance.now();
     const lap = (name: string) => {
       const now = performance.now();
@@ -563,6 +570,7 @@ export class IslandScene {
     const creatures = this.#creatureRoots;
     creatures.length = 0;
     this.#movers.length = 0;
+    this.playing = undefined;
     if (d) {
       this.entities.sync(d.store, this.interp, dt, lamps, lab && { playing: lab === "playing", played: lab === "playing" ? dt : stepped });
       this.#movers.push(...this.entities.movers());
@@ -573,6 +581,9 @@ export class IslandScene {
         const root = this.entities.object(id);
         if (root) creatures.push(root);
         const action = pose.activity;
+        const playing = playingAt(action, this.interp.renderTime, this.world.clock.stepMillis);
+        this.#notes.follow(id, playing, playing && this.entities.fluteEnd(id, this.#screen));
+        if (playing) this.playing ??= { ...playing, id };
         if (action?.kind !== "drink" || action.phase !== "perform") continue;
         const marker = action.targetEntityId ? d.store.entities.get(action.targetEntityId) : undefined;
         const target = d.store.targetPosition(action);
@@ -597,6 +608,7 @@ export class IslandScene {
     this.#contacts?.trackFeet(this.#movers);
     this.fireflies?.update(effectsDt, l.night, this.renderer.domElement.height);
     this.rig.update(dt);
+    this.#notes.update(effectsDt, this.rig.cur.yaw);
     if (lab) this.#labTime += effectsDt * 1000;
     if (!this.#rain) {
       this.#rain = createRain();
@@ -724,6 +736,29 @@ export class IslandScene {
     return this.vegetation?.pick(this.#ray, hit?.distance ?? ground) ?? hit?.id;
   }
 
+  /**
+   * Where a thing's top is on the page, and how tall the thing looks there, in CSS pixels. Nothing while
+   * its top is out of the picture. It reads no layout, so it may run every frame.
+   */
+  spotOf(id: string, heightMeters: number): { x: number; y: number; tall: number } | undefined {
+    const at = this.entities.object(id)?.position;
+    if (!at) return undefined;
+    const { x: w, y: h } = this.renderer.getSize(this.#pageSize);
+    const foot = this.#screen.copy(at).project(this.rig.active).y;
+    this.#screen.copy(at).y += heightMeters;
+    const { x, y, z } = this.#screen.project(this.rig.active);
+    if (Math.abs(x) > 1 || Math.abs(y) > 1 || Math.abs(z) > 1) return undefined;
+    return { x: ((x + 1) / 2) * w, y: ((1 - y) / 2) * h, tall: ((y - foot) / 2) * h };
+  }
+
+  /** How far a thing is from the eye in metres, and where it is from left to right: -1 to 1. The map view hears like the other one. */
+  hear(id: string): { distance: number; pan: number } | undefined {
+    const at = this.entities.object(id)?.position;
+    if (!at) return undefined;
+    const distance = this.rig.persp.position.distanceTo(at);
+    return { distance, pan: Math.max(-1, Math.min(1, this.#screen.copy(at).project(this.rig.active).x)) };
+  }
+
   /** Pick the drawn block face, or the selected plant's root if its model is in front. */
   pickSupport(x: number, y: number): BlockPos | undefined {
     if (!this.#fields || !this.ready || !this.#terrain || this.#terrain.busy) return undefined;
@@ -745,6 +780,7 @@ export class IslandScene {
     this.props?.dispose();
     this.#scatter?.dispose();
     this.fireflies?.dispose();
+    this.#notes.dispose();
     this.#contacts?.dispose();
     this.water?.dispose();
     this.falls?.dispose();

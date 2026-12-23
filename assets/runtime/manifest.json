@@ -150,7 +150,7 @@
     },
     {
       "assetId": "creature.prototype",
-      "version": 5,
+      "version": 6,
       "category": "creature",
       "source": {
         "path": "assets/source/creatures/creature.prototype.asset.ts",
@@ -158,7 +158,7 @@
       },
       "runtime": {
         "path": "assets/runtime/creatures/creature.prototype.glb",
-        "sizeBytes": 172372,
+        "sizeBytes": 177888,
         "triangles": 1442
       },
       "dimensionsVoxels": {
@@ -218,6 +218,11 @@
           "name": "rest",
           "loop": true,
           "durationMillis": 3600
+        },
+        {
+          "name": "fish",
+          "loop": true,
+          "durationMillis": 4800
         },
         {
           "name": "sleep",
@@ -1988,6 +1993,59 @@
       }
     },
     {
+      "assetId": "furniture.carving",
+      "version": 1,
+      "category": "furniture",
+      "source": {
+        "path": "assets/source/props/furniture.carving.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/furniture.carving.glb",
+        "sizeBytes": 23280,
+        "triangles": 458
+      },
+      "dimensionsVoxels": {
+        "x": 16,
+        "y": 16,
+        "z": 16
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.5,
+          "y": 0,
+          "z": -0.5
+        },
+        "max": {
+          "x": 0.5,
+          "y": 1,
+          "z": 0.5
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [
+        {
+          "name": "top",
+          "position": {
+            "x": 0,
+            "y": 0.1875,
+            "z": 0
+          },
+          "yaw": 0
+        }
+      ],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
       "assetId": "furniture.door",
       "version": 1,
       "category": "furniture",
@@ -2024,6 +2082,59 @@
       "blocksNavigation": false,
       "animationClips": [],
       "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "furniture.easel",
+      "version": 1,
+      "category": "furniture",
+      "source": {
+        "path": "assets/source/props/furniture.easel.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/furniture.easel.glb",
+        "sizeBytes": 11312,
+        "triangles": 216
+      },
+      "dimensionsVoxels": {
+        "x": 16,
+        "y": 21,
+        "z": 7
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.5,
+          "y": 0,
+          "z": -0.25
+        },
+        "max": {
+          "x": 0.5,
+          "y": 1.3125,
+          "z": 0.1875
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 1
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [
+        {
+          "name": "face",
+          "position": {
+            "x": 0,
+            "y": 0.8125,
+            "z": 0.125
+          },
+          "yaw": 0
+        }
+      ],
       "provenance": {
         "author": "symbios",
         "tool": "symbios-voxel-pipeline",
@@ -2160,6 +2271,49 @@
       }
     },
     {
+      "assetId": "furniture.letter_box",
+      "version": 1,
+      "category": "furniture",
+      "source": {
+        "path": "assets/source/props/furniture.letter_box.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/furniture.letter_box.glb",
+        "sizeBytes": 10012,
+        "triangles": 170
+      },
+      "dimensionsVoxels": {
+        "x": 7,
+        "y": 21,
+        "z": 8
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.1875,
+          "y": 0,
+          "z": -0.25
+        },
+        "max": {
+          "x": 0.25,
+          "y": 1.3125,
+          "z": 0.25
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
       "assetId": "furniture.print",
       "version": 1,
       "category": "furniture",
@@ -2196,6 +2350,59 @@
       "blocksNavigation": true,
       "animationClips": [],
       "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "furniture.sign",
+      "version": 1,
+      "category": "furniture",
+      "source": {
+        "path": "assets/source/props/furniture.sign.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/furniture.sign.glb",
+        "sizeBytes": 12968,
+        "triangles": 252
+      },
+      "dimensionsVoxels": {
+        "x": 16,
+        "y": 20,
+        "z": 3
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.5,
+          "y": 0,
+          "z": -0.125
+        },
+        "max": {
+          "x": 0.5,
+          "y": 1.25,
+          "z": 0.0625
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 1
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [
+        {
+          "name": "face",
+          "position": {
+            "x": 0,
+            "y": 0.84375,
+            "z": 0.0625
+          },
+          "yaw": 0
+        }
+      ],
       "provenance": {
         "author": "symbios",
         "tool": "symbios-voxel-pipeline",
@@ -2375,6 +2582,135 @@
       }
     },
     {
+      "assetId": "item.food.fish",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.food.fish.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.food.fish.glb",
+        "sizeBytes": 9564,
+        "triangles": 178
+      },
+      "dimensionsVoxels": {
+        "x": 11,
+        "y": 5,
+        "z": 3
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.375,
+          "y": -0.125,
+          "z": -0.0625
+        },
+        "max": {
+          "x": 0.3125,
+          "y": 0.1875,
+          "z": 0.125
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "item.food.grilled_fish",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.food.grilled_fish.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.food.grilled_fish.glb",
+        "sizeBytes": 12348,
+        "triangles": 238
+      },
+      "dimensionsVoxels": {
+        "x": 15,
+        "y": 5,
+        "z": 3
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.5,
+          "y": -0.125,
+          "z": -0.0625
+        },
+        "max": {
+          "x": 0.4375,
+          "y": 0.1875,
+          "z": 0.125
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "item.material.reed",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.material.reed.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.material.reed.glb",
+        "sizeBytes": 6900,
+        "triangles": 120
+      },
+      "dimensionsVoxels": {
+        "x": 3,
+        "y": 2,
+        "z": 11
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.0625,
+          "y": -0.0625,
+          "z": -0.3125
+        },
+        "max": {
+          "x": 0.125,
+          "y": 0.0625,
+          "z": 0.375
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
       "assetId": "item.material.twig",
       "version": 2,
       "category": "item",
@@ -2459,6 +2795,59 @@
           "position": {
             "x": 0,
             "y": 0.125,
+            "z": 0
+          },
+          "yaw": 0
+        }
+      ],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "item.tool.flute",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.tool.flute.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.tool.flute.glb",
+        "sizeBytes": 4684,
+        "triangles": 72
+      },
+      "dimensionsVoxels": {
+        "x": 2,
+        "y": 13,
+        "z": 2
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.0625,
+          "y": 0,
+          "z": -0.0625
+        },
+        "max": {
+          "x": 0.0625,
+          "y": 0.8125,
+          "z": 0.0625
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [
+        {
+          "name": "grip",
+          "position": {
+            "x": 0,
+            "y": 0.1875,
             "z": 0
           },
           "yaw": 0
@@ -2566,6 +2955,68 @@
             "x": 0,
             "y": 0.125,
             "z": 0
+          },
+          "yaw": 0
+        }
+      ],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "item.tool.rod",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.tool.rod.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.tool.rod.glb",
+        "sizeBytes": 9096,
+        "triangles": 168
+      },
+      "dimensionsVoxels": {
+        "x": 4,
+        "y": 29,
+        "z": 4
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.125,
+          "y": 0,
+          "z": -0.0625
+        },
+        "max": {
+          "x": 0.125,
+          "y": 1.8125,
+          "z": 0.1875
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [
+        {
+          "name": "grip",
+          "position": {
+            "x": 0,
+            "y": 0.1875,
+            "z": 0
+          },
+          "yaw": 0
+        },
+        {
+          "name": "tip",
+          "position": {
+            "x": -0.03125,
+            "y": 1.78125,
+            "z": 0.15625
           },
           "yaw": 0
         }
@@ -3602,6 +4053,49 @@
       "attachmentPoints": [],
       "provenance": {
         "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "station.campfire",
+      "version": 2,
+      "category": "furniture",
+      "source": {
+        "path": "assets/source/props/station.campfire.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/station.campfire.glb",
+        "sizeBytes": 75816,
+        "triangles": 1462
+      },
+      "dimensionsVoxels": {
+        "x": 15,
+        "y": 17,
+        "z": 15
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.5,
+          "y": 0,
+          "z": -0.5
+        },
+        "max": {
+          "x": 0.4375,
+          "y": 1.0625,
+          "z": 0.4375
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
         "tool": "symbios-voxel-pipeline",
         "license": "LicenseRef-Symbios-Original"
       }

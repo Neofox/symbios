@@ -1,0 +1,83 @@
+import type { Entity, StationJob, WorldEvent } from "@symbios/contracts";
+import { EnvironmentFixtures } from "@symbios/contracts/fixtures";
+import { expect, it } from "vitest";
+import { pickedBlocks, worldBlocks, type HudState } from "./hud.ts";
+import { meter, picture } from "./ui.ts";
+
+const needs = { satiety: 0.62, hydration: 0.31, energy: 0.1, health: 0.98 };
+const creature = {
+  id: "ent_000001", kind: "creature", assetId: "creature.prototype", transform: { position: { x: 0, y: 0, z: 0 }, yaw: 0 },
+  creature: { species: "creature.prototype", needs, maxSpeedMetersPerSecond: 1.4, carryCapacity: 16, asleep: false },
+  activity: { commandId: "cmd_1", kind: "move_to", phase: "approach", progress: 0.3, startedTick: 1 },
+  inventory: { capacity: 16, items: [{ itemType: "food.berry", quantity: 4 }, { itemType: "seed.apple", quantity: 1 }] },
+} as Entity;
+const state = {
+  info: { phase: "live" }, streamName: "live", labState: undefined, tick: 3398, timeOfDay: 0.2583, creature, name: "Moss", minding: false,
+  season: "Spring, day 1", environment: EnvironmentFixtures["regional-weather"], warnings: [], workshop: { stations: [], objects: [] }, events: [],
+} as unknown as HudState;
+const html = (s: HudState) => worldBlocks(s).map((b) => b.html).join("\n");
+
+it("tells the hour, the sky and the body in words, without raw numbers", () => {
+  const all = html(state);
+  for (const words of ["06:11", "Dawn", "Spring, day 1", "Live", "Food", "Thirsty", "Worn out", "Health", "Walking"]) expect(all).toContain(words);
+  for (const raw of ["3398", "3,398", "move to", "approach"]) expect(all).not.toContain(raw);
+  expect(html({ ...state, minding: true })).not.toContain("Walking");
+});
+
+it("shows what was clicked, and keeps ids and assets for its details", () => {
+  const [facts, raw] = pickedBlocks(creature, state);
+  expect(facts!.html).toContain("Moss");
+  expect(facts!.html).toContain("Carries 4 berry, 1 apple seed");
+  expect(facts!.html).not.toContain("ent_000001");
+  expect(raw!.html).toContain("ent_000001");
+});
+
+it("tells what it plays, and that a sign is still bare", () => {
+  const tune = { title: "<b>Dawn</b>", eighthMillis: 200, notes: [{ pitch: 72, eighths: 1 }] };
+  const plays = html({ ...state, creature: { ...creature, activity: { ...creature.activity!, kind: "play", phase: "perform", tune } } });
+  expect(plays).toContain("Playing “&lt;b&gt;Dawn&lt;/b&gt;”");
+  const rule = { itemType: "furniture.sign", assetId: "furniture.sign", kind: "furniture", affordances: ["inspect"], bears: ["words"] };
+  const sign = { id: "ent_000070", kind: "furniture", assetId: "furniture.sign", placedItemType: "furniture.sign", construction: { state: "complete" } } as Entity;
+  const picked = (e: Entity) => pickedBlocks(e, { ...state, workshop: { stations: [], objects: [rule] } } as unknown as HudState)[0]!.html;
+  expect(picked(sign)).toContain("Nothing is written on it yet");
+  expect(picked({ ...sign, work: { words: "Hello" } })).not.toContain("Nothing");
+});
+
+it("tells that it fishes, what came of a cast for a moment, and nothing about the gap between two", () => {
+  const casts = { ...creature, activity: { ...creature.activity!, kind: "fish", phase: "perform" } } as Entity;
+  const { activity: _, ...still } = casts;
+  const fished = (itemType?: string): WorldEvent => ({ seq: 9, worldId: "wld_island", tick: 3390, simMillis: 339_000, wallUnixMillis: 0, actorId: creature.id, subjectIds: [creature.id],
+    payload: { type: "fished", bodyId: "wb_pond", cell: { x: 1, y: 2, z: 3 }, ...(itemType ? { itemType } : {}) } });
+  const said = (c: Entity, itemType?: string, tick = 3398) => html({ ...state, creature: c, tick, events: [fished(itemType)] }).match(/class="title">([^<]*)/)![1];
+  expect(html({ ...state, creature: casts })).toContain("Fishing");
+  expect(["food.fish", "material.reed", "material.twig", undefined].map((item) => said(casts, item))).toEqual(["Caught a fish", "Pulled out a reed", "Pulled out a twig", "Nothing bit"]);
+  expect(said(still as Entity)).toBe("Nothing bit");
+  expect(said(casts, "food.fish", 3440)).toBe("Fishing");
+  // After something else it does not come back.
+  expect(said(creature, "food.fish")).toBe("Walking");
+  const held = { ...casts, creature: { ...casts.creature!, heldItem: "tool.rod" } };
+  expect(html({ ...state, creature: held })).toContain("Holding: fishing rod");
+  expect(pickedBlocks({ ...casts, inventory: { capacity: 16, items: [{ itemType: "food.grilled_fish", quantity: 2 }] } }, state)[0]!.html).toContain("2 grilled fish");
+});
+
+it("tells whether a campfire burns, and what is in it", () => {
+  const station = { itemType: "station.campfire", assetId: "station.campfire", mode: "processing", heatLimit: 1, restrictedAir: false };
+  const fire = { id: "ent_000080", kind: "furniture", assetId: "station.campfire", placedItemType: "station.campfire", construction: { state: "complete" } } as Entity;
+  const job = (recipeId: string, at: StationJob["state"]): Partial<Entity> => ({ job: { recipeId, loadCommandId: "cmd_fire0001", loadedTick: 1, dueTick: 2, state: at } });
+  const words = (more: Partial<Entity> = {}) => pickedBlocks({ ...fire, ...more }, { ...state, workshop: { stations: [station], objects: [] } } as unknown as HudState)[0]!.html;
+  expect(words()).toMatch(/Campfire.*Cold/);
+  expect(words(job("recipe.fire_log", "running"))).toContain("<p>Burning</p>");
+  expect(words(job("recipe.grilled_fish_twig", "running"))).toContain("Burning, with a fish on it");
+  expect(words(job("recipe.fire_twig", "ready"))).toContain("Burnt out, charcoal in it");
+  expect(words(job("recipe.campfire_soup", "ready"))).toContain("Burnt out, a soup is ready on it");
+});
+
+it("escapes a label that the stream sends", () => {
+  expect(pickedBlocks({ ...creature, creature: undefined, label: "<b>x" } as unknown as Entity, state)[0]!.html).not.toContain("<b>");
+});
+
+it("lays a block for the smallest share, and the last one only when it is all there", () => {
+  const laid = (share: number) => meter("m", share, "").match(/--full:(\d+)/)![1];
+  expect([0, 0.001, 0.5, 0.999, 1].map(laid)).toEqual(["0", "1", "5", "9", "10"]);
+  expect(picture("moon")).toMatch(/^<svg class="pic" viewBox="0 0 9 9" aria-hidden="true"><path d="M3 0h3v1h-3z/);
+});

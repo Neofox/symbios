@@ -10,7 +10,6 @@
   ],
   "status": {
     "simulation": "running",
-    "cognition": "budget_exhausted",
     "telemetry": "synthetic_only",
     "timeScale": 1
   }

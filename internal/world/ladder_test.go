@@ -568,7 +568,7 @@ func TestLadderBodyBetweenLayers(t *testing.T) {
 			requireRejected(t, s, "cmd_build0001", buildAction("block.stone", ladderX, int64(tc.hi), ladderZ), c.ActionReasonCodePlacementBlocked)
 			requireRejected(t, s, "cmd_build0002", buildAction("block.stone", ladderX, int64(tc.lo), ladderZ), c.ActionReasonCodePlacementBlocked)
 			for y := tc.lo; y <= tc.hi; y++ {
-				if !s.placementBlocked(posOf(rung(y))) {
+				if !s.placementBlocked(posOf(rung(y)), "") {
 					t.Fatalf("layer %d is open to building", y)
 				}
 			}

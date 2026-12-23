@@ -39,13 +39,20 @@ Without `stream`, the page observes `wld_island` over the same-origin WebSocket 
 | `rate` | number | Replay speed |
 | `quality` | `high`, `balanced`, `low` | DPR cap and shadow map size |
 | `dpr` | number | Fixed pixel ratio (benchmarks) |
-| `hud=0`, `follow=1`, `cinematic=1` | | Hide the HUD, follow the creature, slow drift |
+| `hud=0`, `follow=1`, `cinematic=1` | | Hide the cards, follow the creature, slow drift |
+| `mind` | `demo`, or a state such as `newborn`, `long` or `away` | A made-up mind to look at the interface with, on the dev server only (`dev/mind-demo.ts`) |
 
-Keys: `1`–`9` bookmarks, `Q`/`E` rotate 45°, `F` follow, `P` perspective/ortho, `Tab` cinematic, `H` HUD, `G` fullscreen, `WASD` pan. The mouse is look-only: left-drag pans, right-drag or Alt-drag orbits, the wheel zooms, and a click inspects an entity.
+Keys: `1`–`9` bookmarks, `Q`/`E` rotate 45°, `F` follow, `P` perspective/ortho, `Tab` cinematic, `H` cards, `M` its mind, `L` the letters, `R` its last words again, `Esc` close what was clicked, `G` fullscreen, `WASD` pan. The mouse is look-only: left-drag pans, right-drag or Alt-drag orbits, the wheel zooms, and a click inspects an entity.
 
 On a touchscreen, drag with one finger to rotate the camera. Slide two fingers together to pan across the island. Spread them to zoom in or pinch them closer to zoom out. Tap an entity to inspect it.
 
 The cottage lantern lights the room, and as the sun goes down its light falls through the windows and the open door onto the grass. The door swings open as the sprout comes through and closes behind it. A house hides the sprout while it is indoors: zoom all the way in from the door side, until the camera is in the room, or zoom in and look straight down. Individual tree crowns fade when they cross the sightline, including the resource oak. Use `?stream=day&view=creature&seek=36` to follow the sprout out of the cottage, or `?stream=day&view=bank&seek=103` to watch its muzzle reach the pond and a single ripple spread from the contact. On the live island `?view=meadow` shows the sheep. Click an animal to read what it is doing, then press F to follow it.
+
+Click a sign, a picture or a carving to see it large, with its title and who made it. A carving turns, by itself or by hand. `Esc` or a click beside it closes the view. While the creature plays its flute, a note floats up for each tone, and the speaker button turns the sound on and off. The browser keeps that choice, and plays nothing before the first click or key press.
+
+While the creature fishes, it sits at the water with its rod out. The float flies out in the first second or so and bobs on the real surface. Nobody knows before the end of a cast whether something bites, so the float is only pulled under when the world has told of a catch. Then the fish, reed or twig comes up on the line, and the next cast is thrown. The speaker button is for the plop too. A campfire flickers, smokes and lights what is around it while its batch runs, and a creature that rests within three metres turns to it. All of this follows the world's time, so it stands still with a paused lab.
+
+On the live island, a click on the letter box or **Letters** opens the letters between the creature and its visitors. A badge counts what it wrote since you last looked. The box's flag is up while a visitor's letter waits to be read. A posted letter reaches the runtime through the same-origin `/v1` proxy, which must not rewrite `Origin`, `Host` or `Sec-Fetch-Site`. A runtime with an admin token takes no letters from this page.
 
 Use **View** to jump to a bookmark and **Tools** to change the data source or camera settings. During replays the "drop connection" button simulates a socket drop. Pressing it again reconnects, skipping the messages the server sent during the outage.
 
@@ -100,8 +107,11 @@ For desktop and mobile Chrome checks use the [five-arm procedure](../../../../do
 | `pipeline/` | `build-assets.ts`: `assets/source/**/*.asset.ts` → GLB + `AssetManifest` (validated), and the island block world converted from the offline heightfield authoring (`island-authoring.ts`, `island-blocks.ts`). `--only world` or `--only id,id` rebuilds a part |
 | `render/island-scene.ts` | Renderer, lights (sun with full-strength shadows, hemisphere), fog, adaptive DPR, frame loop |
 | `render/terrain-lod.ts` | 32 m terrain chunks retain contact shading up close. Distant chunks simplify wall bands and worked ground. The coarse mesh casts the shadows. A dark floor lies under the whole volume (`underground`), so a camera inside a wall sees no bright sky through the hollow ground |
-| `render/entities.ts` | Entity → visual registry: placement (construction anchors are authoritative), growth and fill variants, floating parts on their water body's level, light hints, held items, scatter hidden under footprints |
-| `render/creature.ts` | Clip from activity, visual speed and perch (never from cosmetics), crossfades, the ease onto a perch and back, `climb` timed by height, one stretch after a sleep, gaze, blink, sprout droop by energy, fallbacks for missing clips |
+| `render/entities.ts` | Entity → visual registry: placement (construction anchors are authoritative), growth and fill variants, floating parts on their water body's level, light hints, held items, the letter box's flag, scatter hidden under footprints |
+| `render/works.ts`, `render/notes.ts`, `tune.ts` | Words, pictures and carvings on the objects that bear them, drawn again only when they change and disposed of with them; the notes that float from a flute; a tune laid out in time, so that a late viewer joins at the right place |
+| `cast.ts`, `render/tackle.ts` | A cast of the fishing line laid out in time from the activity and the `fished` event alone, with the end of the last cast drawn before the next throw; the line, float, rings and catch between the rod's `tip` and the water |
+| `render/fire.ts` | A burning campfire: the flicker of its flames and light, sparks and smoke, a pure function of the world's time |
+| `render/creature.ts` | Clip from activity, visual speed and perch (never from cosmetics), crossfades, the ease onto a perch and back, `climb` timed by height, one stretch after a sleep, gaze, blink, sprout droop by energy, the rod raised to throw and to draw in, fallbacks for missing clips |
 | `render/feet.ts` | How high a walking creature is drawn. The server changes its height at once at a block's edge. The body rises over the last quarter metre before a step up and comes down past the edge of a step down, by the distance it walks, so any replay speed looks the same. Stairs are one even slope. Ladders, perches and deep water bypass it |
 | `render/door.ts` | The leaf of a door. It opens for a creature whose way leads through the doorway or that stands in it, and closes when the body is clear. It folds back against the wall on the side away from the creature, or on the other one where a block or object leaves more room. A seek or a woken tab puts it in place at once, and a paused lab holds it |
 | `render/perch.ts` | Where the creature's model is drawn off its own position: in the bed it sleeps in (the activity's target, or the bed beside it), on the stool or bed edge it rests on, against a ladder's rungs. The entity stays on the server's position |
@@ -116,7 +126,7 @@ For desktop and mobile Chrome checks use the [five-arm procedure](../../../../do
 | `render/rain.ts` | World Lab rain streaks in the sampled quadrant, driven by precipitation and the pausable visual clock |
 | `render/props.ts`, `render/scatter.ts` | Instanced terrain props per asset and LOD, culled per instance; seeded cosmetic scatter in lazy 16 m chunks |
 | `render/metrics.ts` | Frame interval, CPU and GPU-timer percentiles, draw calls, triangles, renderer string |
-| `dev/` | Harness and HUD (original timber-and-parchment skin, CSS only); `preview.html` renders asset sources live for authoring |
+| `dev/` | Harness and interface: the cards (`hud.ts`), the creature's mind (`mind-panel.ts`) and the words over its head (`voice.ts`), the letters (`letters.ts`), a work seen large (`work-view.ts`) and the sound of the flute and the float (`flute.ts`), pale by day and dark by night (`ui.css`); `preview.html` renders asset sources live for authoring |
 | `tools/capture.ts` | Review capture: screenshots, frame metrics, in-browser stream checks, block edit timing |
 | `tools/cold-load.ts` | Cold and warm load profile of the live and day pages, alone or two servers interleaved |
 | `tools/check-live-blocks.ts` | Live block mirror check against its own runtime running the dig-and-build script: two viewers, epoch and fingerprint, live edits with no reload, cleared scenery, restart. `--script <file> --until-rest` runs another script to rest instead (plan 5's breach) and checks each viewer's falls rig against `/blocks` |

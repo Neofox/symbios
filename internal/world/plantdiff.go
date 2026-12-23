@@ -106,7 +106,7 @@ func (s *State) stampPlantPart(seq c.EventSeq, e *c.BlocksChangedEvent) error {
 		}
 		if e.Cause == c.BlockChangeCauseEat {
 			owner := p.Upserts[0].OwnerID
-			if sceneryIDPattern.MatchString(string(owner)) || s.bundle.edibleProduct(c.EntityID(owner)) == "" {
+			if eaten, ok := s.plant(owner); !ok || s.bundle.mealOf(s.bundle.species[eaten.Species]) == "" {
 				return fmt.Errorf("world: invalid meal owner %s", owner)
 			}
 		}
