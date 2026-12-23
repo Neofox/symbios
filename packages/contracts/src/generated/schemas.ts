@@ -8473,6 +8473,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "rest",
           "nap",
           "fish",
+          "light_fire",
           "write",
           "paint",
           "carve",

@@ -31,5 +31,6 @@
 | [0027](0027-animals.md) | Sheep and rabbits that live by the sun, change nothing but themselves and give wool; protocol 9.5.0, animals law 1, actions law 10 and checkpoint 20 | Accepted 2026-12-23 |
 | [0028](0028-a-mind-outside-the-world.md) | The creature's mind is a program of its own that calls the world; a body dozes without it; protocol 9.6.0, minds law 1 and checkpoint 21 | Accepted 2026-12-23 |
 | [0029](0029-works-and-letters.md) | Words, pictures, carvings and tunes as data on objects, height by blocks under its feet, and a letter box between the creature and its visitors; protocol 9.7.0, actions law 12 and checkpoint 22 | Built 2026-12-23 |
+| [0030](0030-fishing-warmth-and-quiet-time.md) | Fishing in any water, warmth that walls, a bed and a campfire give, and times without a thought; protocol 9.8.0 and actions law 13 | Built 2026-12-23 |
 
 New ADRs: copy the structure of an existing one (Context, Decision, Consequences, Alternatives, Open). Number sequentially. Never rewrite an accepted decision; supersede it with a new ADR. Resolving one of an ADR's open items is the exception: append a dated `Decided` section to that ADR.

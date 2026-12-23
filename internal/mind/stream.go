@@ -50,6 +50,12 @@ type Inner struct {
 	Works []Opus `json:"works,omitzero"`
 	Mail  []Mail `json:"mail,omitzero"`
 	Bell  bool   `json:"bell,omitzero"`
+	// Break is when it puts everything down for a while, and Idled how it spent
+	// the last such time (leisure.go).
+	Break   contracts.Tick `json:"break,omitzero"`
+	Idled   Deed           `json:"idled,omitzero"`
+	IdledAt contracts.Tick `json:"idledAt,omitzero"`
+	Feels   string         `json:"feels,omitzero"` // the warmth, at its last look
 }
 
 // Memo is a note to itself.
@@ -101,7 +107,7 @@ func (m *Mind) muses() bool {
 	in := &m.Inner
 	since := func(millis int64) bool { return in.At == 0 || m.Tick-in.At >= m.ticks(millis) }
 	switch {
-	case m.Thinking.Breath > m.Tick+m.ticks((breaths-1)*breathMillis):
+	case m.quiet(), m.Thinking.Breath > m.Tick+m.ticks((breaths-1)*breathMillis):
 		return false
 	case in.Empty && !in.Stuck && !in.Urged || in.Vain >= 2:
 		return since(emptyMillis)
@@ -123,7 +129,9 @@ func (m *Mind) thinks() bool {
 	} else if a := m.Thinking.Asking; a != nil && a.About == Musing && m.Tick-a.At < m.ticks(thinkMillis) {
 		return true
 	} else {
-		return m.led() && !in.Empty && in.Vain < 2 && m.Tick-max(in.At, in.Free) < m.ticks(thinkMillis)
+		// After a time of rest its last thought is long ago, and the next one is near.
+		calm := in.At > 0 && m.Thinking.Fails[SmallThought] == 0 && in.IdledAt == m.Tick
+		return (m.led() || calm) && !in.Empty && in.Vain < 2 && m.Tick-max(in.At, in.Free) < m.ticks(thinkMillis)
 	}
 }
 
@@ -248,18 +256,8 @@ func weather(o contracts.Observation) string {
 	case light < 0.15:
 		air = append(air, "half dark")
 	}
-	switch t := v[contracts.EnvironmentVariableAirTemperature]; {
-	case len(o.Environment.Variables) == 0:
-	case t < 0:
-		air = append(air, "freezing")
-	case t < 8:
-		air = append(air, "cold")
-	case t < 16:
-		air = append(air, "fresh")
-	case t < 25:
-		air = append(air, "warm")
-	default:
-		air = append(air, "hot")
+	if len(o.Environment.Variables) > 0 {
+		air = append(air, heat(v[contracts.EnvironmentVariableAirTemperature]))
 	}
 	switch rain := v[contracts.EnvironmentVariablePrecipitationRate]; {
 	case rain > 0 && v[contracts.EnvironmentVariableAirTemperature] < 0:
@@ -276,7 +274,15 @@ func weather(o contracts.Observation) string {
 	if v[contracts.EnvironmentVariableWindSpeed] > 7 {
 		air = append(air, "windy")
 	}
-	return strings.Join(air, ", ")
+	line := strings.Join(air, ", ")
+	if w := o.Self.Warmth; w != nil {
+		if in := shelter(*w); in != "" {
+			line += ". You are " + in + ", and here it feels " + heat(w.FeltCelsius)
+		} else if felt := heat(w.FeltCelsius); felt != heat(v[contracts.EnvironmentVariableAirTemperature]) {
+			line += ". To you it feels " + felt
+		}
+	}
+	return line
 }
 
 // Ref is what a mark in a scene stands for.
@@ -550,8 +556,10 @@ func (m *Mind) hints(t thing) string {
 		out += ", " + string(*t.scenery.Stage)
 	}
 	if t.entity != nil {
-		if t.entity.StationState != nil {
-			out += ", " + string(*t.entity.StationState)
+		if state := t.entity.StationState; state != nil && t.kind == campfire {
+			out += map[contracts.ObservedStationState]string{contracts.ObservedStationStateRunning: ", a fire burns in it", contracts.ObservedStationStateReady: ", burnt down, something is left in the ashes", contracts.ObservedStationStateIdle: ", no fire in it"}[*state]
+		} else if state != nil {
+			out += ", " + string(*state)
 		}
 		if slices.Contains(t.entity.Affordances, contracts.ActionKindSleep) {
 			out += ", one can sleep in it"
@@ -567,8 +575,15 @@ func (m *Mind) hints(t thing) string {
 			out += ", still empty"
 		}
 	}
-	if t.water != nil && t.water.Frozen != nil {
-		out += ", frozen"
+	if t.water != nil {
+		if t.water.Frozen != nil {
+			out += ", frozen"
+		}
+		if p := m.Known.Places[t.id]; p != nil && p.Bites > 0 {
+			out += fmt.Sprintf(", %d times something bit here", p.Bites)
+		} else if p != nil && p.Casts >= barrenAfter {
+			out += ", nothing ever bites here"
+		}
 	}
 	if kind := m.Known.Kinds[t.kind]; kind == nil || kind.Met == 0 && len(kind.Tried) == 0 {
 		out += ", new to you"
@@ -711,6 +726,10 @@ func (m *Mind) thought(q Asking, a Answer) {
 	in.Empty = len(steps) == 0
 	if w.KeepOn {
 		steps = first(append(slices.Clone(in.Steps), steps...), 2*roomSteps)
+	} else if m.quiet() {
+		// A thought that comes late does not end its rest. What it wants comes after.
+		in.Steps = append(slices.Clone(in.Steps[:1]), steps...)
+		return
 	}
 	// What it was at and wants still, it simply goes on with.
 	same := len(in.Steps) > 0 && len(steps) > 0 && in.Steps[0].same(steps[0])
@@ -897,8 +916,16 @@ func (m *Mind) means(w Wish, q Asking) (Step, string) {
 			s.Kind, s.Thing = "", ""
 		}
 		s.Count = min(s.Count, 5)
-	case DoRest:
-		s.Count = min(s.Count, 10)
+	case DoRest, DoNap, DoFish:
+		if w.Count == 0 {
+			s.Count = 8
+		}
+		s.Count = min(s.Count, mostLeisure)
+		if s.Do == DoFish && !strings.HasPrefix(s.Kind, "water.") || s.Way != "" {
+			s.Thing, s.Kind, s.Way = "", "", "" // then its hands find a place
+		}
+	case DoFire:
+		s = Step{Do: DoFire, Count: 1}
 	case DoBuild:
 		if m.Inner.Project == nil {
 			return s, "you have no project to build something for"
@@ -961,7 +988,7 @@ func (m *Mind) means(w Wish, q Asking) (Step, string) {
 
 func isStation(kind string) bool {
 	switch strings.TrimPrefix(kind, "station.") {
-	case "workbench", "kiln", "loom", "mill", "still":
+	case "workbench", "kiln", "loom", "mill", "still", "campfire":
 		return true
 	}
 	return false

@@ -28,13 +28,14 @@ type Known struct {
 	Rules   map[string]*Rule          `json:"rules"`   // rules of thumb (learn.go)
 	Skills  map[string]*Skill         `json:"skills"`  // by the recipe of their last step
 	Plan    *Plan                     `json:"plan,omitzero"`
-	Hunches map[string]*Hunch         `json:"hunches"`        // what it only supposes (think.go)
-	Tested  map[string]contracts.Tick `json:"tested"`         // families, by when it last tasted a new kind of one
-	Bygone  map[string]bool           `json:"bygone"`         // things it put together already
-	Trail   []string                  `json:"trail"`          // the items it came by last, in order
-	Jobs    map[string]*Job           `json:"jobs"`           // what it left in a station, by the station
-	Ground  map[string]Ground         `json:"ground"`         // where it last saw each kind of ground
-	Built   map[string]bool           `json:"built,omitzero"` // the cells of the blocks it laid itself
+	Hunches map[string]*Hunch         `json:"hunches"`         // what it only supposes (think.go)
+	Tested  map[string]contracts.Tick `json:"tested"`          // families, by when it last tasted a new kind of one
+	Bygone  map[string]bool           `json:"bygone"`          // things it put together already
+	Trail   []string                  `json:"trail"`           // the items it came by last, in order
+	Jobs    map[string]*Job           `json:"jobs"`            // what it left in a station, by the station
+	Ground  map[string]Ground         `json:"ground"`          // where it last saw each kind of ground
+	Built   map[string]bool           `json:"built,omitzero"`  // the cells of the blocks it laid itself
+	Caught  map[string]int            `json:"caught,omitzero"` // what hung on its line, and how often
 	// Scaffold is the pile of blocks that it put under its feet, from the ground up.
 	Scaffold []contracts.BlockPos      `json:"scaffold,omitzero"`
 	Stranded int                       `json:"stranded,omitzero"` // how often in a row it could not come down from it
@@ -118,6 +119,12 @@ type Place struct {
 	Bared      bool           `json:"bared,omitzero"`
 	BareFor    contracts.Tick `json:"bareFor,omitzero"` // how long after, when last seen bare
 	Failed     bool           `json:"failed,omitzero"`
+	// Casts is how often it threw its line into this water, and Bites how often
+	// something hung on it.
+	Casts int `json:"casts,omitzero"`
+	Bites int `json:"bites,omitzero"`
+	// Wide is the most blocks of its surface that it has seen at once.
+	Wide int `json:"wide,omitzero"`
 }
 
 // Ground is a spot of some kind of ground.
@@ -319,6 +326,9 @@ func (k *Known) learn(i Idea, came Result, got []Stack, now, wait contracts.Tick
 	// same for ever.
 	if !answered {
 		k.Avoid[i.about()] = now + wait
+		if i.Verb == Dig && came == Result(contracts.ActionReasonCodeInventoryFull) {
+			k.Avoid[i.Kind] = now + wait // no other block of it fits into its pack either
+		}
 	}
 	switch i.Verb {
 	case GoTo, Follow, Wander, Return, Home:
@@ -400,6 +410,9 @@ func (k *Known) learn(i Idea, came Result, got []Stack, now, wait contracts.Tick
 	}
 	if i.Verb == GoTo && came == Good {
 		kind.Met++
+	}
+	if i.Verb == Fish {
+		return // a cast is only worth remembering for what hung on it
 	}
 	k.remember(Moment{Tick: now, Verb: i.Verb, Kind: i.Kind, Thing: i.Thing, Came: came, Weight: weight})
 }

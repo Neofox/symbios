@@ -240,6 +240,8 @@ func (m *Mind) saved(tick contracts.Tick) {
 func (m *Mind) see(o contracts.Observation) {
 	m.Tick, m.LookedAt, m.View = max(m.Tick, o.Tick), o.Tick, &o
 	m.Known.glimpse(o, m.SavedTick)
+	m.waters(o)
+	m.Inner.Feels = feels(o)
 	if m.outrun(o) {
 		left := m.Doing.Command.CommandID
 		m.finish(contracts.ActionStatusCancelled, new(contracts.ActionReasonCode(GotAway)))
@@ -273,6 +275,8 @@ func (m *Mind) hear(e contracts.WorldEvent) {
 		}
 	case p.InspectedEvent != nil:
 		m.readMail(p.InspectedEvent.Letters)
+	case p.FishedEvent != nil:
+		m.fished(*p.FishedEvent)
 	case p.DozeChangedEvent != nil && !p.DozeChangedEvent.Dozing:
 		m.Known.Dozed += e.Tick - p.DozeChangedEvent.Since
 	}
