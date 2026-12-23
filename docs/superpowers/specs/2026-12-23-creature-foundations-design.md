@@ -23,6 +23,7 @@ creature then does with its days comes next.
 | C3 | While no mind is connected, the body finishes what it is doing and dozes where it is until its mind returns. | "Doze where it is" |
 | C4 | Jérôme places each creature himself: where it starts and what it carries. | "I place each one" |
 | C5 | There is one creature. More may come later, by a later decision, and nothing is built for them now. | "We still start with only one creator [...] maybe later we will decide to add more, but that's not the point yet." |
+| C6 | When it first wakes it knows its body only: how to walk, take, eat, dig and build, and the names of what it sees. It knows nothing about this island. | "Its body only" |
 
 Earlier decisions still hold: creating comes before surviving, no permanent
 death, a language model is a tool and not the creature, visitors never command
@@ -81,6 +82,28 @@ built.
 Every hook names the creature it is for, as the world's actions already do. That
 is all this phase does for a second creature.
 
+## What it knows when it first wakes
+
+Its body, and nothing else. It is not told where water is, what is good to eat,
+where its home is or that a kiln exists. Whatever it knows later, it found out.
+
+The view it gets today was checked against this on the installed island, at the
+creature's first moment. It shows only what is within 18 m and in sight. It
+marks nothing as home and names no place it has not seen. Recipes appear only
+when it holds what they need, which is how it is meant to learn them.
+
+Proposed, not yet asked:
+
+- **What is edible is no longer given away.** Today "eat" is offered only when it
+  holds or can reach something edible, so it knows before it tastes. It should
+  be able to try anything it holds or reaches, and learn from what happens.
+  This changes the world's rules for eating, so it needs a fresh store.
+- **A model's own knowledge counts as a guess.** A language model already knows
+  that berries can be eaten and what a kiln is for. No door can hide that. So
+  the mind keeps two things apart: what it has lived, and what it supposes. An
+  idea from a model starts as a guess, and becomes knowledge only when the
+  creature has tried it.
+
 ## Keeping memory and world in step
 
 The world numbers its events and tells no one about an event before it is
@@ -129,7 +152,7 @@ alone. Speed did not decide between languages.
 
 ## Open, in the order we take them
 
-1. What a creature knows when it is born, and who decides its character.
+1. Who decides its character at birth.
 2. What a mind remembers and how it forgets.
 3. When it may ask a model, who keeps the shared budget, and which program makes
    the call. The working TypeScript adapter is about 600 lines.
