@@ -1,6 +1,6 @@
 {
   "paletteId": "palette.island_warm",
-  "version": 5,
+  "version": 6,
   "notes": "Hex values are sRGB. Index 0 is empty. sway: 0..1 wind weight for foliage. emissive: 0..1 night glow. Groups are ramps from mid to dark to light; sources pick shades deliberately (highlights on top faces, shade underneath), never per-voxel white noise.",
   "colors": [
     { "name": "grass.mid", "hex": "#8bb270" },
