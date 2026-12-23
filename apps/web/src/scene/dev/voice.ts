@@ -154,13 +154,13 @@ export class Voice {
     parent.append(this.#at);
   }
 
-  /** Takes in what the mind showed. A thought that is new is told, unless it is old news to a fresh page. */
+  /** Takes in what the mind showed. A thought that is new is told, unless it is old news to a fresh page or from before its quiet. */
   hear(p: CreaturePanel | undefined): void {
     const panel = p?.panel;
     this.#wondering = p?.presence === "connected" && panel?.asking !== undefined;
     const newest = panel?.thoughts[0];
     if (!newest || (this.#newest && newest.tick === this.#newest.tick && newest.text === this.#newest.text)) return;
-    const news = this.#newest !== undefined || panel.tick - newest.tick < FRESH_TICKS;
+    const news = this.#newest !== undefined || (!panel.quiet && panel.tick - newest.tick < FRESH_TICKS);
     this.#newest = newest;
     if (news && p?.presence === "connected") this.again();
   }

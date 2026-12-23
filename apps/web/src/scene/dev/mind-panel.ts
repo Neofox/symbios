@@ -54,6 +54,11 @@ const list = (items: readonly string[], kind = "", tag = "ul") => `<${tag}${kind
 const none = (what: string) => `<p class="soft">${what}</p>`;
 const heading = (title: string, count?: number) => `<h2>${title}${count ? ` <span>${count}</span>` : ""}</h2>`;
 
+/** Its name and its mood, in its own words, and what its body feels. */
+export function whoHtml(name: string, panel: Pick<MindPanel, "mood" | "feels"> | undefined, own: boolean): string {
+  return `<h1${own ? ' class="own"' : ""}>${esc(name)}</h1><p class="own mood">${esc(panel?.mood ?? "")}</p>${panel?.feels ? `<p class="feels">${esc(upper(panel.feels))}</p>` : ""}`;
+}
+
 /** What there is to read before there is a mind to show. */
 export function emptyHtml(p: CreaturePanel | undefined): string {
   if (!p) return "<p>A script moves this creature, so there is no mind to show.</p>";
@@ -71,13 +76,16 @@ function project(p: PanelProject): string {
     steps.length ? `<ul class="steps">${steps.join("")}</ul>` : ""}`;
 }
 
-/** At a glance: its last words, what it is doing and why, its project, and what comes after. */
+/** At a glance: its last words or that it has none now, what it is doing and why, its project, and what comes after. */
 export function nowBlocks(p: CreaturePanel & { panel: MindPanel }, clock: Clock): Block[] {
   const { doing, asking, thoughts, next, models } = p.panel;
   const [last] = thoughts;
+  // Its last thought is an old one then. It stays in its story.
+  const quiet = p.panel.quiet && p.presence !== "away";
+  const when = last && onIsland(last.tick, clock).time;
   const blocks: Block[] = [];
   if (p.presence === "away") blocks.push({ key: "away", html: '<p class="notice">Its mind is away, and its body dozes. This is what it showed last.</p>' });
-  blocks.push({
+  blocks.push(quiet ? { key: "quiet", html: '<p class="title">Its thoughts are at rest</p><p class="soft">It has put them aside for a while.</p>' } : {
     key: "voice",
     html: last
       ? `${last.said ? `<p class="own said"><span class="unseen">It said: </span>${esc(last.said)}</p>` : ""}<p class="own thought"><span class="unseen">It thought: </span>${esc(last.text)}</p>`
@@ -90,7 +98,7 @@ export function nowBlocks(p: CreaturePanel & { panel: MindPanel }, clock: Clock)
     key: "wonder",
     html: asking
       ? `<p class="line"><span class="cubes" aria-hidden="true"><i></i><i></i><i></i></span><span class="cut" title="${esc(asking.about)}">Wondering: ${esc(asking.about)}</span></p>`
-      : last ? `<p class="line">${layer(last.layer)}<span>${onIsland(last.tick, clock).time}</span><button type="button" data-again title="Shows its last words above its head once more (R)">Say it again</button></p>` : "",
+      : last ? `<p class="line">${quiet ? `<span>Its last thought was at ${when}</span>` : `${layer(last.layer)}<span>${when}</span>`}<button type="button" data-again title="Shows its last words above its head once more (R)">Say it again</button></p>` : "",
   });
   blocks.push({
     key: "doing",
@@ -321,7 +329,7 @@ export class MindCard {
       if (!this.el.dataset.mind) this.#bare("<p>No word comes from its mind. The page asks again every second.</p>");
       return;
     }
-    this.#who(nameOf(p), p?.panel?.mood, p?.panel?.name !== undefined);
+    this.#who(nameOf(p), p?.panel, p?.panel?.name !== undefined);
     const state = p ? mindState(p) : "none";
     this.#state(state, state === "none" ? "No mind" : upper(state));
     // Without a mind there is no character either.
@@ -345,8 +353,8 @@ export class MindCard {
     put(this.#empty, [{ key: "empty", html }]);
   }
 
-  #who(name: string, mood: string | undefined, own = false): void {
-    this.#parts.who = `<h1${own ? ' class="own"' : ""}>${esc(name)}</h1><p class="own mood">${esc(mood ?? "")}</p>`;
+  #who(name: string, panel: Pick<MindPanel, "mood" | "feels"> | undefined, own = false): void {
+    this.#parts.who = whoHtml(name, panel, own);
     this.#putHead();
   }
 

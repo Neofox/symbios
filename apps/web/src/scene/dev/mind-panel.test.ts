@@ -2,7 +2,7 @@ import { parse, type CreaturePanel, type MindPanel, type PanelDeed } from "@symb
 import { CreaturePanelFixtures, MindPanelFixtures } from "@symbios/contracts/fixtures";
 import { expect, it } from "vitest";
 import { demoMind, STATES } from "./mind-demo.ts";
-import { costBlocks, dollars, emptyHtml, islandTime, knowsBlocks, memoryBlocks, mindState, nameOf, nowBlocks, storyBlocks, together } from "./mind-panel.ts";
+import { costBlocks, dollars, emptyHtml, islandTime, knowsBlocks, memoryBlocks, mindState, nameOf, nowBlocks, storyBlocks, together, whoHtml } from "./mind-panel.ts";
 import type { Block } from "./ui.ts";
 
 const clock = { stepMillis: 100, dayLengthMillis: 43_200_000, startTimeOfDay: 0.25 };
@@ -39,6 +39,28 @@ it("shows what it wonders about in the line where the last thought's time stands
   expect(part(nowBlocks(thinking, clock), "wonder")).toContain("Wondering: What is this, and what could it try: resin and twig?");
   const { asking: _, ...quiet } = panel;
   expect(part(nowBlocks({ ...thinking, panel: quiet }, clock), "wonder")).toMatch(/small thought.*06:59.*data-again/);
+});
+
+it("says that its thoughts are at rest, and shows no old thought as if it had it now", () => {
+  const { asking: _, ...calm } = panel;
+  const [last] = panel.thoughts;
+  const blocks = nowBlocks({ ...thinking, panel: { ...calm, quiet: true } }, clock);
+  expect(blocks[0]!.html).toContain("Its thoughts are at rest");
+  expect(html(blocks)).not.toContain(last!.text);
+  expect(html(blocks)).not.toContain(last!.said!);
+  expect(part(blocks, "wonder")).toMatch(/Its last thought was at 06:59.*data-again/);
+  expect(part(blocks, "doing")).toBe(part(nowBlocks({ ...thinking, panel: calm }, clock), "doing"));
+  expect(html(storyBlocks({ ...calm, quiet: true }, clock))).toContain("The wall will not run away from me.");
+  // Without it, or with a mind that is away, everything is as before.
+  expect(nowBlocks({ ...thinking, panel: { ...calm, quiet: false } }, clock)).toEqual(nowBlocks({ ...thinking, panel: calm }, clock));
+  expect(html(nowBlocks({ ...thinking, presence: "away", panel: { ...calm, quiet: true } }, clock))).not.toContain("at rest");
+  expect(html(nowBlocks({ ...newborn, panel: { ...newborn.panel, quiet: true } }, clock))).not.toContain("data-again");
+});
+
+it("tells beside its mood what its body feels, when that is known", () => {
+  expect(whoHtml("Moss", { mood: "content", feels: "warm by the fire, 14 °C" }, true)).toMatch(/content<.*class="feels">Warm by the fire, 14 °C</);
+  expect(whoHtml("Moss", { mood: "content" }, true)).not.toContain("feels");
+  expect(whoHtml("Moss", { feels: "<b>cold" }, false)).toContain("&lt;b&gt;cold");
 });
 
 it("tells its project with the steps, the blocks and what comes next", () => {
