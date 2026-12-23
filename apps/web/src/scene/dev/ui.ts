@@ -60,6 +60,13 @@ export interface Block {
   readonly html: string;
 }
 
+/** The same, built as an element: for a text that nobody can vouch for. It is made anew when `told` changes. */
+export interface Piece {
+  readonly key: string;
+  readonly told: string;
+  make(): HTMLElement;
+}
+
 const told = new WeakMap<Element, string>();
 
 /**
@@ -67,24 +74,44 @@ const told = new WeakMap<Element, string>();
  * keyboard focus and the scroll position survive the next reading.
  */
 export function put(host: HTMLElement, blocks: readonly Block[]): void {
-  const kept = new Map<string, HTMLElement>();
-  const keys = new Set(blocks.map((b) => b.key));
-  for (const el of [...host.children] as HTMLElement[]) {
-    if (keys.has(el.dataset.key!)) kept.set(el.dataset.key!, el);
-    else el.remove();
-  }
-  let at = host.firstElementChild;
-  for (const { key, html } of blocks) {
-    let el = kept.get(key);
-    if (!el) {
-      el = document.createElement("div");
-      el.dataset.key = key;
-    }
+  arrange(host, blocks.map(({ key }) => key), (i, el = document.createElement("div")) => {
+    const { html } = blocks[i]!;
     if (told.get(el) !== html) {
       el.innerHTML = html;
       told.set(el, html);
     }
+    return el;
+  });
+}
+
+/** Shows the pieces in their order, and like `put` leaves alone what did not change. */
+export function lay(host: HTMLElement, pieces: readonly Piece[]): void {
+  arrange(host, pieces.map(({ key }) => key), (i, el) => {
+    const piece = pieces[i]!;
+    if (el && told.get(el) === piece.told) return el;
+    const made = piece.make();
+    told.set(made, piece.told);
+    return made;
+  });
+}
+
+/** `draw` gets the element that the key had, if any, and gives the one that it has from now on. */
+function arrange(host: HTMLElement, keys: readonly string[], draw: (i: number, el?: HTMLElement) => HTMLElement): void {
+  const kept = new Map<string, HTMLElement>();
+  const wanted = new Set(keys);
+  for (const el of [...host.children] as HTMLElement[]) {
+    if (wanted.has(el.dataset.key!)) kept.set(el.dataset.key!, el);
+    else el.remove();
+  }
+  let at = host.firstElementChild;
+  keys.forEach((key, i) => {
+    const was = kept.get(key), el = draw(i, was);
+    el.dataset.key = key;
+    if (was && was !== el) {
+      if (was === at) at = el;
+      was.replaceWith(el);
+    }
     if (el === at) at = at.nextElementSibling;
     else host.insertBefore(el, at);
-  }
+  });
 }

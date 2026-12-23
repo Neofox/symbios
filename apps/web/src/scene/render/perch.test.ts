@@ -109,6 +109,24 @@ describe("resting", () => {
     }
   });
 
+  it.each(TURNS)("sits before the screen of a machine, however it came there, turned %i quarters", (rotation) => {
+    const d = turned({ ...bed, id: "ent_terminal", assetId: "furniture.terminal", placedItemType: "furniture.terminal", affordances: ["inspect", "rest"] }, rotation, { width: 2, depth: 1 });
+    const at = objectStance(d.construction!, volume), tall = around([d], { height: () => 22 * V });
+    for (const [x, z] of [[0, 0.8], [0.9, 0.2], [-0.9, -0.5]] as const) {
+      const pose = { ...beside(d, x, z), activity: doing("rest", d.id) };
+      const p = perchFor(pose, false, tall)!;
+      expect(p).toMatchObject({ kind: "desk", id: "desk ent_terminal" });
+      // Twelve voxels out from the middle of the desk, on the side of the screen, and facing it.
+      expect(p.x - at.x).toBeCloseTo(12 * V * Math.sin(at.yaw), 9);
+      expect(p.z - at.z).toBeCloseTo(12 * V * Math.cos(at.yaw), 9);
+      expect(Math.abs(wrapAngle(p.yaw - at.yaw))).toBeCloseTo(Math.PI, 9);
+      expect(p.y).toBeCloseTo(at.y + 6 * V, 9);
+    }
+    const pose = beside(d, 0, 0.8);
+    expect(perchFor({ ...pose, activity: { ...doing("rest", d.id), phase: "approach" } }, false, tall)).toBeUndefined();
+    expect(perchFor({ ...pose, activity: doing("inspect", d.id) }, false, tall)).toBeUndefined();
+  });
+
   it("rests on the ground without a seat of sitting height", () => {
     const s = stool(0);
     const pose = beside(s, 0, 0.7);

@@ -60,6 +60,14 @@ it("tells that it fishes, what came of a cast for a moment, and nothing about th
   expect(pickedBlocks({ ...casts, inventory: { capacity: 16, items: [{ itemType: "food.grilled_fish", quantity: 2 }] } }, state)[0]!.html).toContain("2 grilled fish");
 });
 
+it("tells that it sits at its machine, and that it only rests anywhere else", () => {
+  const rests = { ...creature, activity: { ...creature.activity!, kind: "rest", phase: "perform", targetEntityId: "ent_terminal" } } as Entity;
+  const thing = (item: string) => ({ id: "ent_terminal", kind: "furniture", assetId: item, placedItemType: item }) as Entity;
+  expect(html({ ...state, creature: rests, at: thing("furniture.terminal") })).toContain("Sitting at its machine");
+  for (const at of [thing("furniture.stool"), undefined]) expect(html({ ...state, creature: rests, at })).toContain("Resting");
+  expect(html({ ...state, at: thing("furniture.terminal") })).toContain("Walking");
+});
+
 it("tells whether a campfire burns, and what is in it", () => {
   const station = { itemType: "station.campfire", assetId: "station.campfire", mode: "processing", heatLimit: 1, restrictedAir: false };
   const fire = { id: "ent_000080", kind: "furniture", assetId: "station.campfire", placedItemType: "station.campfire", construction: { state: "complete" } } as Entity;

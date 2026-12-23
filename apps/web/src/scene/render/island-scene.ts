@@ -171,6 +171,7 @@ export class IslandScene {
   #sunGround: ShadowGround | undefined;
   readonly #sightline = new FollowSightline();
   readonly #screen = new Vector3();
+  readonly #seen = new Vector3();
   readonly #pageSize = new Vector2();
   readonly #creatureRoots: Object3D[] = [];
   /** Every creature and animal drawn. */
@@ -741,7 +742,7 @@ export class IslandScene {
    * its top is out of the picture. It reads no layout, so it may run every frame.
    */
   spotOf(id: string, heightMeters: number): { x: number; y: number; tall: number } | undefined {
-    const at = this.entities.object(id)?.position;
+    const at = this.entities.seenAt(id, this.#seen);
     if (!at) return undefined;
     const { x: w, y: h } = this.renderer.getSize(this.#pageSize);
     const foot = this.#screen.copy(at).project(this.rig.active).y;

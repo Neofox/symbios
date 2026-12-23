@@ -9,6 +9,7 @@
   color-scheme:only light;
   --plain:"Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif;
   --voice:Superclarendon,Rockwell,"Roboto Slab",ui-serif,Georgia,serif;
+  --code:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   --slab:#eef3e8;--side:#9fb58f;--well:#dbe6d1;--ink:#1d3228;--soft:#476052;
   --glow:#f5bb45;--on-glow:#1d3228;--good:#4d8d3d;--low:#c67a12;--bad:#b5303f;--warn:#992434;
   --say:#fffdf3;--say-side:#c9cdb2;--say-ink:#1d3228;--think:#eef3e8e8;--think-ink:#2c4437;
@@ -159,11 +160,12 @@
 .hud .mind .mood{font-size:14px;font-style:italic;color:var(--soft)}
 .hud .mind .mood:empty{display:none}
 .hud .mind .feels{font-size:13px;color:var(--soft)}
-.hud .tabs{display:flex;padding:0 10px;border-bottom:2px solid var(--well)}
-.hud .tabs button{position:relative;flex:1 1 auto;padding:0 6px;min-height:40px;background:none;color:var(--soft)}
+.hud .tabs{display:flex;padding:0 10px;border-bottom:2px solid var(--well);container-type:inline-size}
+/* Six of them are as much as a narrow phone takes. */
+.hud .tabs button{position:relative;flex:1 1 auto;padding:0 4px;min-height:40px;font-size:clamp(12px,4.4cqi,15px);background:none;color:var(--soft)}
 .hud .tabs button:hover{background:none;color:var(--ink)}
 .hud .tabs [aria-selected=true]{color:var(--ink)}
-.hud .tabs [aria-selected=true]::after{content:"";position:absolute;inset:auto 6px -2px;border-bottom:5px solid var(--glow)}
+.hud .tabs [aria-selected=true]::after{content:"";position:absolute;inset:auto 4px -2px;border-bottom:5px solid var(--glow)}
 .hud .page{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px 18px;scrollbar-width:thin;scrollbar-color:var(--side) transparent}
 .hud .mind footer{padding:9px 18px 11px;font-size:14px;line-height:1.35;color:var(--soft);border-top:2px solid var(--well)}
 .hud .grow{display:none}
@@ -211,6 +213,20 @@
 .hud .page .dated .own{font-size:15px}
 .hud .page .dated .own time{font-family:var(--plain)}
 .hud .big dd{font-size:19px}
+
+/* Its machine, with a piece of the screen for each thing it did there. The screen is dark by day too. */
+.hud .typing>li+li{margin-top:12px}
+.hud .typing .line{flex-wrap:wrap;gap:2px 10px;min-height:26px}
+.hud .trouble{font-weight:500;color:var(--soft);white-space:normal}
+.hud .console{max-height:min(250px,38dvh);overflow:auto;padding:9px 12px 10px;background:#12312d;color:#a5d8c4;border-radius:5px;corner-shape:notch;scrollbar-width:thin;scrollbar-color:#4c8375 transparent}
+.hud .console:focus-visible{outline-color:#c9ffe6}
+.hud pre{margin:0;font:500 13px/1.5 var(--code);white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;unicode-bidi:plaintext}
+.hud .typed{color:#effff8}
+.hud .run>.console>.typed::before{content:"$ ";color:#6fae9a}
+.hud .shown{margin-top:5px}
+.hud .files li{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:2px 0}
+.hud .files code{font:500 13px/1.45 var(--code);overflow-wrap:anywhere}
+.hud .files span{color:var(--soft);font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
 
 /* ---- in the middle: what it made, seen large. Board and cloth have the island's own colours, dimmer by night. */
 .hud .work{position:fixed;inset:0;margin:auto;width:fit-content;min-width:min(300px,100vw - 32px);max-width:min(720px,100vw - 32px);height:fit-content;max-height:calc(100dvh - 32px);padding:52px 24px 18px;border:0;color:var(--ink);text-align:center}
