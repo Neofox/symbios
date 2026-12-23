@@ -48,7 +48,26 @@ gave one standing permission instead, for two narrow ways and nothing else:
    checks;
 2. reading pages from a fixed list of sites, as text.
 
-Neither is built yet. The rule stays as it is for everything else.
+The rule stays as it is for everything else. Both are off until they are set up, and the
+machine itself has no part in either: the gatekeeper does them.
+
+- **The repository** (`internal/gatekeeper/repository.go`). `publish` takes the folder
+  `public` of the creature's home. The gatekeeper refuses names that are not plain (so no
+  workflow and nothing of git's own), files over 1 MB, more than 50 changes at once, and
+  anything that looks like a key, a mail address or an address of the network at home. It
+  commits as the creature and pushes to `main`, never by force, with a deploy key that opens
+  that one repository and a list of GitHub's own host keys. What somebody else puts there
+  stays. 20 times a day at most.
+- **Reading** (`internal/gatekeeper/reading.go`). `open` fetches one page of the list: the
+  Wikipedias and their sisters, Wikimedia Commons, Project Gutenberg, and the documentation
+  of Python and of the web at MDN. Only `https`, only `GET`, no query but Wikipedia's own
+  search, no cookie, no redirect off the list, and no address inside the house, whatever a
+  name says. It becomes plain text, is shown as what strangers wrote, and lands as a file in
+  its home. 40 pages a day at most.
+
+What could still go wrong there: the address of a page can carry some words out to a site
+of the list, which sees them in its log. And a page can try to talk the creature into
+something. All it could talk it into is what the creature may do anyway.
 
 ## Consequences
 
