@@ -37,10 +37,26 @@ type SelfState struct {
 	Body      CreatureBody `json:"body"`
 	Inventory *Inventory   `json:"inventory,omitzero"`
 	Activity  *Activity    `json:"activity,omitzero"`
+	Warmth    *FeltWarmth  `json:"warmth,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
 func (SelfState) SchemaName() string { return "SelfState" }
+
+// FeltWarmth: What the air feels like to this body, with the wind and the sun
+// on it, walls around it and a fire near it.
+type FeltWarmth struct {
+	FeltCelsius float64 `json:"feltCelsius"`
+	// Indoors: It has a roof over its head and walls on most sides.
+	Indoors *bool `json:"indoors,omitzero"`
+	// ByFire: A fire warms it.
+	ByFire *bool `json:"byFire,omitzero"`
+	// InBed: It lies in a bed.
+	InBed *bool `json:"inBed,omitzero"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (FeltWarmth) SchemaName() string { return "FeltWarmth" }
 
 type ObservedStationState string
 

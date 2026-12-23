@@ -124,7 +124,7 @@
         "assetId": { "$ref": "common.schema.json#/$defs/Slug" },
         "kind": { "$ref": "entity.schema.json#/$defs/EntityKind" },
         "affordances": { "type": "array", "maxItems": 12, "uniqueItems": true, "items": { "$ref": "action-definition.schema.json#/$defs/ActionKind" } },
-        "lightPermille": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "lightPermille": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "A station gives it only while a fire burns in it." },
         "lightRadiusMm": { "type": "integer", "minimum": 1, "maximum": 3000 },
         "transmissionPermille": { "type": "integer", "minimum": 1, "maximum": 1000 },
         "climbable": { "type": "boolean" },

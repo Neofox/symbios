@@ -41,6 +41,8 @@ func islandPrices() []c.Recipe {
 	add("letter_box", "", one("furniture.letter_box"), stack("block.plank", 2), one("material.twig")).DurationMillis = 3000
 	add("flute", "", one("tool.flute"), stack("material.reed", 2), one("material.resin")).DurationMillis = 3000
 	add("rod", "", one("tool.rod"), twigs, one("material.rope")).DurationMillis = 3000
+	fire := c.Slug("station.campfire")
+	add("campfire", "", one(fire), stack("block.cobble", 3), twigs).DurationMillis = 4000
 	workbench := add("workbench", "", one(bench), planks)
 	workbench.ToolItemType, workbench.DurationMillis = ptr(c.Slug("tool.knife")), 5000
 	add("kiln", bench, one(kiln), stack("block.stone", 2), stack("block.clay", 2)).DurationMillis = 5000
@@ -73,6 +75,17 @@ func islandPrices() []c.Recipe {
 	add("door", bench, one("furniture.door"), planks, iron).DurationMillis = 5000
 	lantern := add("lantern", bench, one("furniture.lantern"), one("material.glass"), iron, one("material.candle"))
 	lantern.DurationMillis, lantern.MinLightPermille = 4000, ptr(int64(100))
+	// An open fire of three woods, and what cooks on it. Two points of fuel burn
+	// for a minute, and little charcoal is left.
+	fired := func(id c.Slug, out c.ItemStack, fuel c.Slug, minutes int64, inputs ...c.ItemStack) {
+		r := add(id, fire, out, inputs...)
+		r.HeatRequired, r.ProcessMillis, r.FuelItemType = ptr(int64(1)), ptr(minutes*60000), &fuel
+	}
+	fired("fire_twig", one("material.charcoal"), "material.twig", 4, stack("material.twig", 8))
+	fired("fire_plank", one("material.charcoal"), "block.plank", 6, stack("block.plank", 6))
+	fired("fire_log", one("material.charcoal"), "block.log", 12, stack("block.log", 3))
+	fired("campfire_soup", one("food.mushroom_soup"), "material.twig", 1, stack("material.mushroom", 2), one("material.herb"), water, twigs)
+	fired("campfire_tea", one("food.herb_tea"), "material.twig", 1, one("material.herb"), water, twigs)
 	for _, fuel := range []c.ItemStack{twigs, plank} {
 		suffix := c.Slug("_twig")
 		if fuel == plank {
@@ -94,7 +107,7 @@ func islandPrices() []c.Recipe {
 		herb, flour := one("material.herb"), one("material.flour")
 		low("mushroom_soup", one("food.mushroom_soup"), stack("material.mushroom", 2), herb, water)
 		low("herb_tea", one("food.herb_tea"), herb, water)
-		low("grilled_fish", one("food.grilled_fish"), one("food.fish"))
+		low("grilled_fish", one("food.grilled_fish"), one("food.fish")).StationAssetID = &fire
 		low("berry_pie", one("food.pie"), flour, stack("food.berry", 3))
 		low("apple_pie", one("food.pie"), flour, stack("food.apple", 2))
 		low("plum_pie", one("food.pie"), flour, stack("food.plum", 2))
@@ -386,7 +399,7 @@ func auditIslandUses(t *testing.T, m c.WorldManifest, opening c.BlockWorld) {
 		}
 	}
 	stations, tools := len(m.Workshop.Stations), len(m.Workshop.Tools)
-	if stations != 5 || tools != 4 || len(deadEnds) != 0 {
+	if stations != 6 || tools != 4 || len(deadEnds) != 0 {
 		t.Fatal(stations, tools, deadEnds)
 	}
 	missing := maps.Clone(raw)

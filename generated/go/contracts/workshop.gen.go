@@ -122,14 +122,15 @@ func (StationRule) SchemaName() string { return "StationRule" }
 // ladder: a walk-through one-block object mounted on the solid block behind
 // it, which a creature can stand on and climb.
 type ObjectRule struct {
-	ItemType             Slug         `json:"itemType"`
-	AssetID              Slug         `json:"assetId"`
-	Kind                 EntityKind   `json:"kind"`
-	Affordances          []ActionKind `json:"affordances"`
-	LightPermille        *int64       `json:"lightPermille,omitzero"`
-	LightRadiusMm        *int64       `json:"lightRadiusMm,omitzero"`
-	TransmissionPermille *int64       `json:"transmissionPermille,omitzero"`
-	Climbable            *bool        `json:"climbable,omitzero"`
+	ItemType    Slug         `json:"itemType"`
+	AssetID     Slug         `json:"assetId"`
+	Kind        EntityKind   `json:"kind"`
+	Affordances []ActionKind `json:"affordances"`
+	// LightPermille: A station gives it only while a fire burns in it.
+	LightPermille        *int64 `json:"lightPermille,omitzero"`
+	LightRadiusMm        *int64 `json:"lightRadiusMm,omitzero"`
+	TransmissionPermille *int64 `json:"transmissionPermille,omitzero"`
+	Climbable            *bool  `json:"climbable,omitzero"`
 	// Bears: What a creature can put on it: words, a picture, a carved shape.
 	Bears []WorkKind `json:"bears,omitzero"`
 	// LetterBox: Letters between creatures and visitors go through it.

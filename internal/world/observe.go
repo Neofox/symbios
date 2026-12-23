@@ -64,7 +64,7 @@ func observe(s *State, id contracts.EntityID) (contracts.Observation, observeCos
 	visible := s.visibleEntities(self)
 	obs := contracts.Observation{
 		WorldID: s.WorldID, CreatureID: id, Tick: s.Tick, SimMillis: s.SimMillis(),
-		Self: contracts.SelfState{Transform: self.Transform, Body: *self.Creature, Inventory: self.Inventory, Activity: self.Activity},
+		Self: contracts.SelfState{Transform: self.Transform, Body: *self.Creature, Inventory: self.Inventory, Activity: self.Activity, Warmth: s.feltWarmth(e)},
 		Blocks: contracts.ObservedBlocks{Origin: spec.Origin, BlockMeters: spec.BlockMeters,
 			Cell: contracts.BlockPos{X: int64(feet.X), Y: int64(feet.Y), Z: int64(feet.Z)}, Placeable: s.placeable(e)},
 		Water:           []contracts.ObservedWater{},

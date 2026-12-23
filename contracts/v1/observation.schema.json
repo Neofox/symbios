@@ -62,7 +62,21 @@
         "transform": { "$ref": "common.schema.json#/$defs/Transform" },
         "body": { "$ref": "creature-body.schema.json" },
         "inventory": { "$ref": "entity.schema.json#/$defs/Inventory" },
-        "activity": { "$ref": "entity.schema.json#/$defs/Activity" }
+        "activity": { "$ref": "entity.schema.json#/$defs/Activity" },
+        "warmth": { "$ref": "#/$defs/FeltWarmth" }
+      }
+    },
+    "FeltWarmth": {
+      "title": "FeltWarmth",
+      "description": "What the air feels like to this body, with the wind and the sun on it, walls around it and a fire near it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["feltCelsius"],
+      "properties": {
+        "feltCelsius": { "type": "number", "minimum": -100, "maximum": 100 },
+        "indoors": { "const": true, "description": "It has a roof over its head and walls on most sides." },
+        "byFire": { "const": true, "description": "A fire warms it." },
+        "inBed": { "const": true, "description": "It lies in a bed." }
       }
     },
     "ObservedStationState": {

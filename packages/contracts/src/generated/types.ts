@@ -2064,6 +2064,8 @@ export interface LetterPage {
 export interface MindPanel {
   tick: Tick;
   asleep: boolean;
+  /** How warm or cold it is to its body, and why. */
+  feels?: string;
   /** It has put its thoughts aside for a while, to rest, nap or fish. */
   quiet?: boolean;
   /**
@@ -2381,6 +2383,21 @@ export interface SelfState {
   body: CreatureBody;
   inventory?: Inventory;
   activity?: Activity;
+  warmth?: FeltWarmth;
+}
+
+/**
+ * What the air feels like to this body, with the wind and the sun on it, walls around it and
+ * a fire near it.
+ */
+export interface FeltWarmth {
+  feltCelsius: number;
+  /** It has a roof over its head and walls on most sides. */
+  indoors?: true;
+  /** A fire warms it. */
+  byFire?: true;
+  /** It lies in a bed. */
+  inBed?: true;
 }
 
 export type ObservedStationState = "idle" | "running" | "ready";
@@ -3118,6 +3135,7 @@ export interface ObjectRule {
   assetId: Slug;
   kind: EntityKind;
   affordances: ActionKind[];
+  /** A station gives it only while a fire burns in it. */
   lightPermille?: number;
   lightRadiusMm?: number;
   transmissionPermille?: number;

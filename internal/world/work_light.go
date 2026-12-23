@@ -50,7 +50,7 @@ func (s *State) workLightParts(actor *c.Entity, only c.EntityID) (int64, int64) 
 		if d > 3*3 || !s.visiblePivot(eye, e.Transform.Position) {
 			continue
 		}
-		if rule.LightPermille != nil {
+		if _, station := s.bundle.workshop.stations[*e.PlacedItemType]; rule.LightPermille != nil && (!station || s.burns(e)) {
 			radius := float64(*rule.LightRadiusMm) / 1000
 			if d <= float64(radius*radius) {
 				best = max(best, *rule.LightPermille)
