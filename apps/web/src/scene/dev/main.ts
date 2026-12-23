@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { parse, validate, type LabFrame, type LabStart } from "@symbios/contracts";
+import { parse, validate, type CreaturePanel, type LabFrame, type LabStart } from "@symbios/contracts";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import { ObserverClient } from "../../observer.ts";
 import type { BlockSync } from "../blocks/sync.ts";
@@ -15,10 +15,13 @@ import { loadLabStart, resumeLab } from "../stream/field-session.ts";
 import { sampleView } from "../render/field-overlay.ts";
 import type { mountComparison } from "./comparison-panel.ts";
 import { Hud } from "./hud.ts";
-import { MindCard } from "./mind-panel.ts";
+import { MindCard, nameOf, watchMind } from "./mind-panel.ts";
 import { hasVegetationSamples, loadCharts } from "./vegetation-charts.ts";
-import { calendarLabel } from "./readings.ts";
+import { calendarLabel, seasonLabel } from "./readings.ts";
 import { bindCameraInput } from "./input.ts";
+import { PHONE, upper } from "./ui.ts";
+import { Voice } from "./voice.ts";
+import "./ui.css";
 
 /**
  * 0B harness. By default it observes the live runtime for wld_island over its WebSocket stream (hello,
@@ -31,6 +34,7 @@ import { bindCameraInput } from "./input.ts";
  *   seek=<sim seconds into the day stream>  rate=<replay speed>  quality=high|balanced|low
  *   dpr=<fixed pixel ratio>  hud=0  follow=1  cinematic=1  bench=<seconds>
  *   inspection=0 (Lab only, hide field markers and use normal lighting)
+ *   mind=demo|<state> (dev server only, a made-up mind to look at the interface with: mind-demo.ts)
  */
 
 const params = new URLSearchParams(location.search);
@@ -45,6 +49,9 @@ const streamName = live ? "live" : replayName;
 const LIVE_WORLD = "wld_island";
 /** The creature that key 3 and F follow. */
 const CREATURE = "ent_000001";
+/** The heights that its words float over: just above its hat, and lower when it lies down. */
+const HAT_METERS = 2.1;
+const LYING_METERS = 1;
 const base = "./";
 
 declare global {
@@ -66,15 +73,18 @@ declare global {
 function statusBanner(): (text: string | undefined, level: "info" | "error") => void {
   const el = document.createElement("div");
   el.id = "scene-status";
-  el.style.cssText = "position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:20;max-width:80vw;padding:6px 12px;border-radius:6px;font:13px/1.4 ui-monospace,monospace;white-space:pre-wrap;pointer-events:none";
   document.body.append(el);
   return (text, level) => {
     el.hidden = text === undefined;
     el.textContent = text ?? "";
-    if (text === undefined) return;
-    el.style.background = level === "error" ? "#fde8e6ee" : "#ffffffcc";
-    el.style.color = level === "error" ? "#8a1408" : "#223";
+    el.className = level;
   };
+}
+
+/** The cards are pale by day and dark by night, like the island behind them. In between they stay as they are. */
+function dressFor(daylight: number | undefined): void {
+  if (daylight === undefined || (daylight > 0.08 && daylight < 0.12)) return;
+  document.documentElement.dataset.light = daylight < 0.1 ? "night" : "day";
 }
 
 async function main(): Promise<void> {
@@ -93,7 +103,7 @@ async function main(): Promise<void> {
       banner(`World Lab: ${(error as Error).message}`, "error");
       const retry = document.createElement("button");
       retry.textContent = "Reconnect";
-      retry.style.cssText = "position:fixed;left:12px;top:12px;padding:7px 12px";
+      retry.className = "retry";
       retry.onclick = () => { history.replaceState(null, ""); location.reload(); };
       document.body.append(retry);
       return;
@@ -182,14 +192,15 @@ async function main(): Promise<void> {
   }
 
   // ---- HUD and controls
-  const hud = new Hud(document.body, !!lab);
+  if (lab) await import("./lab.css");
+  const hud = new Hud(document.body, !!lab, () => { scene.selected = undefined; });
   hud.visible = params.get("hud") !== "0" && params.get("cinematic") !== "1";
   const select = document.createElement("select");
   select.setAttribute("aria-label", "Data source");
   for (const n of ["live", ...(labEnabled || lab ? ["lab"] : []), ...REPLAY_STREAMS]) {
     const o = document.createElement("option");
     o.value = n;
-    o.textContent = n === "lab" ? "World Lab" : n === "live" ? "Live island" : `Replay · ${n}`;
+    o.textContent = n === "lab" ? "World Lab" : n === "live" ? "Live island" : `Recording: ${n.replaceAll("-", " ")}`;
     o.selected = n === streamName;
     select.append(o);
   }
@@ -205,7 +216,7 @@ async function main(): Promise<void> {
   };
   select.onchange = () => switchSource(select.value);
   hud.addControl(select, true);
-  if (labEnabled && !lab) hud.addButtons({ "World Lab": { onClick: () => switchSource("lab") } });
+  if (labEnabled && !lab) hud.addButton({ label: "World Lab", onClick: () => switchSource("lab") });
   let updateLabControls: (() => void) | undefined;
   const saveLab = (tick?: number) => {
     history.replaceState({
@@ -327,39 +338,24 @@ async function main(): Promise<void> {
   // A simulated drop is a replay control; the live page has no socket to drop.
   if (replay !== undefined) {
     const r = replay;
-    hud.addButtons({
-      "drop connection": {
-        onClick: () => {
-          const now = performance.now();
-          if (!dropped) {
-            r.disconnect(now);
-            driver.disconnected("socket closed (simulated)");
-          } else r.reconnect(now, driver.resumeParams(), true);
-          dropped = !dropped;
-        },
-        active: () => dropped,
+    hud.addButton({
+      label: "Drop connection",
+      onClick: () => {
+        const now = performance.now();
+        if (!dropped) {
+          r.disconnect(now);
+          driver.disconnected("socket closed (simulated)");
+        } else r.reconnect(now, driver.resumeParams(), true);
+        dropped = !dropped;
       },
+      active: () => dropped,
     }, true);
   }
-  if (!lab) hud.addButtons({
-    follow: {
-      onClick: () => (scene.rig.follow ? (scene.rig.follow = undefined) : followSelected()),
-      active: () => !!scene.rig.follow,
-    },
-    perspective: { onClick: () => scene.rig.togglePerspective(), active: () => scene.rig.goal.perspective },
-    cinematic: {
-      onClick: () => {
-        scene.rig.cinematic = !scene.rig.cinematic;
-        if (scene.rig.cinematic && !lab) followCreature();
-      },
-      active: () => scene.rig.cinematic,
-    },
-    fullscreen: { onClick: () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()) },
-  }, true);
   const views = document.createElement("select");
-  views.setAttribute("aria-label", "Camera position");
-  if (!lab) for (const name of Object.keys(BOOKMARKS)) {
-    views.add(new Option(`View · ${name}`, name, false, BOOKMARKS[name] === view));
+  views.setAttribute("aria-label", "Where to look");
+  views.title = "Where to look (keys 1 to 9)";
+  if (!lab) for (const [i, name] of Object.keys(BOOKMARKS).entries()) {
+    views.add(new Option(`${name === "creature" ? "The creature" : name === "island" ? "The whole island" : upper(name)}${i < 9 ? ` (${i + 1})` : ""}`, name, false, BOOKMARKS[name] === view));
   }
   const go = (name: string) => {
     // A lab has its own ground, so only its creature has a place there.
@@ -370,35 +366,90 @@ async function main(): Promise<void> {
     views.value = name;
   };
   views.onchange = () => go(views.value);
-  if (!lab) hud.addControl(views);
-  // Only a live world has a mind to show.
-  const observer = new ObserverClient(location.origin);
-  const mind = live ? new MindCard(hud.root, world.clock, () => observer.creaturePanel(LIVE_WORLD, CREATURE)) : undefined;
-  if (mind) hud.addButtons({ Mind: { onClick: () => mind.toggle(), active: () => mind.open } });
-  hud.addButtons({ Tools: { onClick: () => hud.toggleTools(), active: () => hud.toolsOpen } });
+  const toggleFollow = () => (scene.rig.follow ? (scene.rig.follow = undefined) : followSelected());
+  const toggleCinematic = () => {
+    scene.rig.cinematic = !scene.rig.cinematic;
+    if (scene.rig.cinematic && !lab) followCreature();
+  };
+  const toggleFullscreen = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+  if (!lab) {
+    hud.addControl(views);
+    hud.addButton({ label: "Follow", picture: "follow", hint: "Keep the camera on the creature, or on the animal you clicked (F)", onClick: toggleFollow, active: () => !!scene.rig.follow });
+    hud.addButton({ label: "Perspective", hint: "Off, the island is drawn like a map (P)", onClick: () => scene.rig.togglePerspective(), active: () => scene.rig.goal.perspective }, true);
+    hud.addButton({ label: "Cinematic", hint: "The camera drifts slowly around the creature (Tab, which also hides the cards)", onClick: toggleCinematic, active: () => scene.rig.cinematic }, true);
+    hud.addButton({ label: "Full screen", hint: "G", onClick: toggleFullscreen, active: () => !!document.fullscreenElement }, true);
+    const help = document.createElement("details");
+    help.innerHTML = `<summary>Keys and mouse</summary><dl>${[
+      ["F", "Follow the creature"], ["M", "Its mind"], ["R", "Its last words again"], ["1 to 9", "Places"], ["W A S D", "Move"], ["Q E", "Turn"], ["P", "Perspective or map"],
+      ["Tab", "Cinematic"], ["G", "Full screen"], ["H", "Hide or show the cards"], ["Esc", "Close what you clicked"], ["Drag", "Move, or turn with the right button"], ["Wheel", "Nearer or farther"],
+    ].map(([k, v]) => `<div><dt>${v}</dt><dd>${k}</dd></div>`).join("")}</dl>`;
+    hud.addNote(help);
+  }
+
+  // ---- the creature's mind and voice. Only a live world has one, or the dev server's made-up one.
+  let heard: CreaturePanel | undefined;
+  let mind: MindCard | undefined;
+  let voice: Voice | undefined;
+  let again: (() => void) | undefined;
+  const madeUp = import.meta.env.DEV ? params.get("mind") : null;
+  if (live || (madeUp && !lab)) {
+    const observer = new ObserverClient(location.origin);
+    const read = import.meta.env.DEV && madeUp
+      ? (await import("./mind-demo.ts")).demoMind(madeUp)
+      : () => observer.creaturePanel(LIVE_WORLD, CREATURE);
+    const words = voice = new Voice(document.body);
+    // Its words keep clear of the cards, and so does what the camera looks at.
+    const clear = () => {
+      const { left, top, right, bottom } = words.free = hud.free(mind?.el);
+      // On a phone it stands lower, so that there is room for its words above it.
+      const down = matchMedia(PHONE).matches ? 0.7 : 0.5;
+      scene.rig.offset = { x: (left + right) / 2 / innerWidth - 0.5, y: (top + (bottom - top) * down) / innerHeight - 0.5 };
+    };
+    again = () => {
+      // Its words float over its head, so the camera goes to it first.
+      if (!words.near) go("creature");
+      words.again();
+    };
+    const card = mind = new MindCard(hud.root, world.clock, { again, changed: clear });
+    hud.addButton({ label: "Mind", picture: "mind", hint: "What it thinks and knows (M)", onClick: () => card.toggle(), active: () => card.open });
+    hud.onResize(clear, card.el);
+    watchMind(read, (p) => {
+      if (!(p instanceof Error)) words.hear(heard = p);
+      card.show(p);
+    });
+  }
+  hud.addButton({ label: "Tools", picture: "tools", hint: "Camera, recordings, keys and all the numbers", onClick: () => hud.toggleTools(), active: () => hud.toolsOpen });
 
   bindCameraInput(canvas, scene.rig, (x, y) => {
     if (lab) {
       const bed = scene.pickSupport(x, y);
       if (bed) lab.probe(bed);
-    } else scene.selected = scene.pick(x, y);
+    } else {
+      scene.selected = scene.pick(x, y);
+      // Asked by a click, it says its last words again.
+      if (scene.selected === CREATURE) again?.();
+    }
   });
   addEventListener("keydown", (e) => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === "Tab" && (comparison || e.target instanceof HTMLButtonElement || e.shiftKey)) return;
+    // Inside a card, Tab moves the focus, and the arrows move through its tabs or scroll its text.
+    const inCard = e.target instanceof Element && e.target.closest(".card");
+    if (e.key === "Tab" && (comparison || inCard || e.shiftKey)) return;
+    if (e.key.startsWith("Arrow") && inCard && e.target.closest("[role=tablist],[role=tabpanel]")) return;
     const k = e.key.toLowerCase();
     if (k === "q") scene.rig.rotate(Math.PI / 4);
     else if (k === "e") scene.rig.rotate(-Math.PI / 4);
-    else if (k === "f") scene.rig.follow ? (scene.rig.follow = undefined) : followSelected();
+    else if (k === "f") toggleFollow();
     else if (k === "p") scene.rig.togglePerspective();
     else if (k === "h") hud.visible = !hud.visible;
     else if (k === "m") mind?.toggle();
-    else if (k === "g") void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+    else if (k === "r") again?.();
+    else if (k === "g") toggleFullscreen();
+    else if (k === "escape") scene.selected = undefined;
     else if (k === "tab") {
       e.preventDefault();
-      scene.rig.cinematic = !scene.rig.cinematic;
+      toggleCinematic();
       hud.visible = !scene.rig.cinematic;
-      if (scene.rig.cinematic && !lab) followCreature();
     } else if (/^[1-9]$/.test(k)) {
       const name = Object.keys(BOOKMARKS)[Number(k) - 1]!;
       // A comparison shows at most two runs.
@@ -462,9 +513,16 @@ async function main(): Promise<void> {
         (scene.fieldFrame === lab.frame || lab.probing));
     }
     scene.frame(now, lab ? (!lab.error && (lab.playing || !!lab.destination) ? "playing" : "paused") : undefined);
+    if (voice) {
+      const lying = driver.store.entities.get(CREATURE)?.creature?.asleep;
+      // The cards hide in the cinematic view, but its words belong to the picture.
+      const shown = scene.ready && (hud.visible || (scene.rig.cinematic && params.get("hud") !== "0"));
+      voice.frame(now, shown ? scene.spotOf(CREATURE, lying ? LYING_METERS : HAT_METERS) : undefined);
+    }
     if (now - statusTimer > 250 || (lab && scene.fieldFrame !== hudFrame)) {
       statusTimer = now;
       banner(...describe());
+      if (!lab) dressFor(driver.store.environment?.daylight);
     }
     if (hud.visible && (now - hudTimer > 250 || scene.fieldFrame !== hudFrame)) {
       hudFrame = scene.fieldFrame;
@@ -486,11 +544,14 @@ async function main(): Promise<void> {
           },
         } : {}),
         calendar: store.environment?.region ? calendarLabel(store.simMillis, world.clock, world.climate.yearLengthDays) : undefined,
+        season: store.environment?.region ? seasonLabel(store.simMillis, world.clock, world.climate.yearLengthDays) : undefined,
         environment: store.environment,
         water: sync.store?.water,
         creature: store.entities.get(CREATURE),
+        name: nameOf(heard),
+        minding: !!mind?.open && !!heard?.panel,
         events: store.recentEvents,
-        metrics: scene.metrics.snapshot(scene.renderer),
+        metrics: () => scene.metrics.snapshot(scene.renderer),
         clip: scene.entities.creature(CREATURE)?.current,
         warnings: [...scene.lib.warnings, ...scene.entities.warnings],
         workshop: world.workshop,
@@ -526,7 +587,8 @@ async function main(): Promise<void> {
 
 main().catch((e: unknown) => {
   const detail = document.createElement("pre");
-  detail.style.cssText = "position:fixed;top:8px;left:8px;color:#a00;background:#fff8;padding:8px";
+  detail.id = "scene-status";
+  detail.className = "error";
   detail.textContent = String((e as Error).stack ?? e);
   document.body.append(detail);
   throw e;
