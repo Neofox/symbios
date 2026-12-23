@@ -35,6 +35,8 @@ type dreamland struct {
 	craft  bool // the world has its recipe
 	// hidden shows the recipe only to who brings its things together on purpose.
 	hidden bool
+	// strings adds a recipe that takes many of one thing.
+	strings bool
 	// refuse is a reason for which every action comes to nothing.
 	refuse contracts.ActionReasonCode
 
@@ -94,6 +96,10 @@ func (d *dreamland) workshop() *contracts.WorkshopView {
 	w := &contracts.WorkshopView{Recipes: []contracts.RecipeOffer{}}
 	if p := d.m.Known.Plan; d.hidden && (p == nil || p.Together == "") {
 		return w
+	}
+	// Five of one thing make a string. It seldom has that many by chance.
+	if d.strings && d.pack["material.p9"] >= 5 {
+		w.Recipes = append(w.Recipes, contracts.RecipeOffer{RecipeID: "recipe.string", Inputs: []contracts.ItemStack{{ItemType: "material.p9", Quantity: 5}}, Outputs: []contracts.ItemStack{{ItemType: "item.string", Quantity: 1}}})
 	}
 	if d.craft && d.pack["material.p3"] >= 2 && d.pack["material.p6"] >= 1 {
 		w.Recipes = append(w.Recipes, contracts.RecipeOffer{RecipeID: "recipe.toy", Inputs: []contracts.ItemStack{{ItemType: "material.p3", Quantity: 2}, {ItemType: "material.p6", Quantity: 1}}, Outputs: []contracts.ItemStack{{ItemType: "item.toy", Quantity: 1}}})
@@ -192,6 +198,9 @@ func (d *dreamland) liveUntil(end contracts.Tick) {
 			d.change(w.Act.CommandID, got, 2)
 			d.bare[idea.Thing] = d.tick + crop
 			d.taken[idea.Thing]++
+		case a.CraftParams != nil && a.CraftParams.RecipeID == "recipe.string":
+			d.change(w.Act.CommandID, "material.p9", -5)
+			d.change(w.Act.CommandID, "item.string", 1)
 		case a.CraftParams != nil:
 			if len(d.workshop().Recipes) == 0 {
 				status, reason = contracts.ActionStatusRejected, contracts.ActionReasonCodeInsufficientResources

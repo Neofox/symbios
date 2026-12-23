@@ -39,8 +39,8 @@ func (v ThoughtSaying) Valid() bool {
 }
 
 // ThoughtGuess: food, not_food: kind is good to eat, or is not. gives: the one
-// item can be taken from kind. together: something can be made of two to four
-// items.
+// item can be taken from kind. together: something can be made of several of
+// one item, or of two to four different ones.
 type ThoughtGuess struct {
 	Says ThoughtSaying `json:"says"`
 	// Kind: A name from the facts, or a whole family such as block.*; null for

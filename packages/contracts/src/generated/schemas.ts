@@ -7529,7 +7529,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "ThoughtGuess": {
         "title": "ThoughtGuess",
-        "description": "food, not_food: kind is good to eat, or is not. gives: the one item can be taken from kind. together: something can be made of two to four items.",
+        "description": "food, not_food: kind is good to eat, or is not. gives: the one item can be taken from kind. together: something can be made of several of one item, or of two to four different ones.",
         "type": "object",
         "additionalProperties": false,
         "required": [

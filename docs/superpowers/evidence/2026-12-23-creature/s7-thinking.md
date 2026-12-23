@@ -113,8 +113,23 @@ All eleven cost $0.0216. An island day of some ten questions comes to 2 or 3 cen
   - *What goes together:* none of 4. From names alone that is guessing.
   - One deep thought found out that the stool failed for want of six twigs.
 
+**The questions then learned to describe.** Each kind now comes with what sort of thing
+it is and what the creature has seen growing on it, and an idea can be about many of one
+thing, as rope is of reeds. The same life was asked again, 13 questions for $0.0385:
+
+| Is it good to eat? | Name only | Described |
+| - | -: | -: |
+| Apple tree | 0.50 | 0.93 |
+| Plum tree | 0.50 | 0.70 |
+| Herb | 0.50 | 0.33 |
+| Shrub | 0.46 | 0.12 |
+| Round tree | 0.49 | 0.11 |
+
+Of 15 ideas of what goes together one can be made here, thatch and rope. The others,
+like a basket of reeds and twigs, are sensible and this island has no such recipe. The
+creature finds that out by trying.
+
 ## Still open
 
 - Eleven questions are few. Whether 0.8 and 0.2 are the right limits for a judgement
   needs more of them.
-- The questions could say what a thing looks like and what hangs on it, not only its name.

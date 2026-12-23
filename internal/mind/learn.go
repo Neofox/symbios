@@ -167,8 +167,9 @@ const (
 	planSteps  = 60
 	planMillis = 2 * 3_600_000
 	// How many of each thing it brings together before it is sure that nothing
-	// comes of them.
-	eachAtMost = 3
+	// comes of them, and how many when it is only one.
+	eachAtMost  = 4
+	aloneAtMost = 6
 )
 
 // made learns from something it made: what went in, and what came out.
@@ -289,9 +290,11 @@ func (m *Mind) together(o contracts.Observation, seen []thing, p *Plan) bool {
 	stop := func() bool {
 		m.Known.Plan = nil
 		if h != nil {
-			// It did not get as far as trying. Three times, and it lets the idea go.
+			// It did not get enough of the things to know. What it has it keeps.
+			// The third time it lets the idea go, neither right nor wrong.
 			if h.Fails++; h.Fails >= 3 {
 				delete(m.Known.Hunches, p.Together)
+				m.Known.Bygone[p.Together] = true
 			}
 			m.Known.Avoid[p.Together] = m.Tick + m.ticks(4*3_600_000)
 		}
@@ -308,17 +311,17 @@ func (m *Mind) together(o contracts.Observation, seen []thing, p *Plan) bool {
 		if m.fetch(o, seen, item, "an idea", h.Layer) {
 			return true
 		}
-		if p.Each == 0 {
-			return stop() // it has not tried at all
-		}
-		m.tried(p.Together, false)
-		m.Known.Plan = nil
-		return false
+		return stop()
 	}
+	knew := false // something comes of them, and it can make that already
 	if o.Workshop != nil {
 		for _, r := range o.Workshop.Recipes {
-			if m.Known.Skills[string(r.RecipeID)] != nil || m.Known.Avoid[string(r.RecipeID)] > m.Tick ||
+			if m.Known.Avoid[string(r.RecipeID)] > m.Tick ||
 				slices.ContainsFunc(r.Inputs, func(in contracts.ItemStack) bool { return !slices.Contains(h.Guess.Items, string(in.ItemType)) }) {
+				continue
+			}
+			if m.Known.Skills[string(r.RecipeID)] != nil {
+				knew = knew || len(r.Inputs) == len(h.Guess.Items)
 				continue
 			}
 			craft := &contracts.CraftParams{RecipeID: r.RecipeID, ToolItemType: r.ToolItemType}
@@ -330,12 +333,29 @@ func (m *Mind) together(o contracts.Observation, seen []thing, p *Plan) bool {
 			return true
 		}
 	}
-	if p.Each++; p.Each < eachAtMost {
+	most := int64(eachAtMost)
+	if len(h.Guess.Items) == 1 {
+		most = aloneAtMost
+	}
+	if p.Each++; p.Each < most {
 		return m.together(o, seen, p) // perhaps it takes more of them
 	}
-	m.tried(p.Together, false)
+	if knew {
+		// Neither right nor wrong: it is nothing new.
+		delete(m.Known.Hunches, p.Together)
+		m.Known.Bygone[p.Together] = true
+	} else {
+		m.tried(p.Together, false)
+	}
 	m.Known.Plan = nil
 	return false
+}
+
+func several(items []string) string {
+	if len(items) == 1 {
+		return "a lot of " + plain(items[0])
+	}
+	return and(items) + " together"
 }
 
 // and lists some items as one would say them.
@@ -485,7 +505,7 @@ func (m *Mind) makings(o contracts.Observation, add adder) {
 		}
 	}
 	if maybe != nil {
-		add(260+c.Curious/4, Idea{Verb: Combine, Thing: maybe.Guess.name(), Layer: maybe.Layer, Why: "It wonders what comes of " + and(maybe.Guess.Items) + " together."}, contracts.ActionParams{})
+		add(260+c.Curious/4, Idea{Verb: Combine, Thing: maybe.Guess.name(), Layer: maybe.Layer, Why: "It wonders what comes of " + several(maybe.Guess.Items) + "."}, contracts.ActionParams{})
 	}
 	// What can stand somewhere is set down, for the pleasure of it.
 	for _, obj := range o.Workshop.Objects {

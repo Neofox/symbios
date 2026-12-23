@@ -85,7 +85,8 @@ const (
 	// Food and NotFood are about a kind, or about a family of kinds.
 	Food    Saying = "food"
 	NotFood Saying = "not_food"
-	// Together: something may come of having these items at once.
+	// Together: something may come of having these items at once, or several of
+	// the one.
 	Together Saying = "together"
 )
 
@@ -303,7 +304,11 @@ func (m *Mind) judges(p *pending) []Judge {
 	if p.About == Strange {
 		out := make([]Judge, 0, len(p.Of)+1)
 		for _, kind := range p.Of {
-			out = append(out, Judge{Name: "food " + kind, Ask: fmt.Sprintf("Is %q good to eat, just as it is, for a small creature that eats fruit?", kind)})
+			ask := fmt.Sprintf("Is %q good to eat, just as it is, for a small creature that eats fruit?", kind)
+			if have := m.Known.Kinds[kind]; have != nil && len(have.Has) > 0 {
+				ask = fmt.Sprintf("Does something good to eat grow on %q, for a small creature that eats fruit? It has seen %s on it.", kind, strings.Join(have.Has, ", "))
+			}
+			out = append(out, Judge{Name: "food " + kind, Ask: ask})
 		}
 		return append(out, Judge{Name: "worth", Ask: "For those that are hard to say: is it worth thinking about them longer, or is it enough to try them some time?", Options: []string{"nothing", "small"}})
 	}
@@ -490,11 +495,15 @@ func (k *Known) suppose(g Guess, by Layer, names []string, now contracts.Tick) b
 		g.Kind = ""
 		slices.Sort(g.Items)
 		g.Items = slices.Compact(g.Items)
-		if len(g.Items) < 2 || len(g.Items) > 4 || slices.ContainsFunc(g.Items, func(i string) bool { return !known(i) }) || k.Bygone[g.name()] {
+		if len(g.Items) < 1 || len(g.Items) > 4 || slices.ContainsFunc(g.Items, func(i string) bool { return !known(i) }) || k.Bygone[g.name()] {
 			return false
 		}
-		// What it can make already is no idea.
+		// What it can make already is no idea. Of one thing alone several more may
+		// come: reeds are thatch, and with more of them rope.
 		for _, s := range k.Skills {
+			if len(g.Items) == 1 {
+				break
+			}
 			needs := make([]string, 0, len(s.Needs))
 			for _, n := range s.Needs {
 				needs = append(needs, n.Item)
@@ -557,6 +566,24 @@ func (m *Mind) gathered(kind string, got []Stack) {
 	}
 }
 
+// combined settles what it supposed would come of some things, now that it has
+// made something of them, on purpose or not.
+func (m *Mind) combined(got []Stack) {
+	var used []string
+	for _, s := range got {
+		if s.Count < 0 {
+			used = append(used, s.Item)
+		}
+	}
+	slices.Sort(used)
+	for _, name := range slices.Sorted(maps.Keys(m.Known.Hunches)) {
+		g := m.Known.Hunches[name].Guess
+		if g.Says == Together && len(used) > 0 && !slices.ContainsFunc(used, func(u string) bool { return !slices.Contains(g.Items, u) }) && (len(used) > 1 || len(g.Items) == 1) {
+			m.tried(name, true)
+		}
+	}
+}
+
 // givesMaybe says whether a hunch has it that a kind gives an item.
 func (k *Known) givesMaybe(kind, item string) *Hunch {
 	return k.Hunches[Guess{Says: Gives, Kind: kind, Items: []string{item}}.name()]
@@ -594,8 +621,8 @@ func (m *Mind) items() []string {
 type Facts struct {
 	Hour    string   `json:"hour"`
 	Holds   []Stack  `json:"holds"`
-	Sees    []string `json:"sees"`
-	Asks    []string `json:"asksAbout,omitzero"`
+	Sees    []Look   `json:"sees"`
+	Asks    []Look   `json:"asksAbout,omitzero"`
 	Eaten   []string `json:"goodToEat"`
 	NotFood []string `json:"notFood"`
 	Rules   []string `json:"ownRules,omitzero"`
@@ -604,6 +631,22 @@ type Facts struct {
 	Makes   []Making `json:"canMake"`
 	Bygone  []string `json:"triedTogetherForNothing,omitzero"`
 	Today   []string `json:"today,omitzero"`
+}
+
+// Look is a kind of thing as it looks: what sort it is, and what it has seen on
+// one of them.
+type Look struct {
+	Kind string   `json:"kind"`
+	Is   string   `json:"is,omitzero"`
+	Has  []string `json:"has,omitzero"`
+}
+
+func (k *Known) look(name string) Look {
+	l := Look{Kind: name, Is: "something to carry"} // it never stood there by itself
+	if kind := k.Kinds[name]; kind != nil && kind.Is != "" {
+		l.Is, l.Has = kind.Is, kind.Has
+	}
+	return l
 }
 
 // Gift is what a kind of thing gives, by its own experience.
@@ -627,15 +670,15 @@ const room = 60
 
 func (m *Mind) facts(o contracts.Observation, p *pending) Facts {
 	k := &m.Known
-	f := Facts{Hour: hour(o), Holds: []Stack{}, Sees: []string{}, Eaten: []string{}, NotFood: []string{}, Items: m.items(), Gives: []Gift{}, Makes: []Making{}}
+	f := Facts{Hour: hour(o), Holds: []Stack{}, Sees: []Look{}, Eaten: []string{}, NotFood: []string{}, Items: m.items(), Gives: []Gift{}, Makes: []Making{}}
 	if o.Self.Inventory != nil {
 		for _, s := range o.Self.Inventory.Items {
 			f.Holds = append(f.Holds, Stack{string(s.ItemType), s.Quantity})
 		}
 	}
 	for _, t := range things(o) {
-		if !slices.Contains(f.Sees, t.kind) && len(f.Sees) < room {
-			f.Sees = append(f.Sees, t.kind)
+		if len(f.Sees) < room && !slices.ContainsFunc(f.Sees, func(l Look) bool { return l.Kind == t.kind }) {
+			f.Sees = append(f.Sees, k.look(t.kind))
 		}
 	}
 	names := slices.Sorted(maps.Keys(k.Kinds))
@@ -668,7 +711,9 @@ func (m *Mind) facts(o contracts.Observation, p *pending) Facts {
 	}
 	f.Items = f.Items[:min(len(f.Items), 2*room)]
 	if p.About == Strange {
-		f.Asks = p.Of
+		for _, kind := range p.Of {
+			f.Asks = append(f.Asks, k.look(kind))
+		}
 	}
 	if p.About == Failing || p.About == Idle {
 		for _, name := range slices.Sorted(maps.Keys(k.Bygone)) {
@@ -690,7 +735,10 @@ func (m *Mind) facts(o contracts.Observation, p *pending) Facts {
 
 // names are all the kinds and items the facts speak of.
 func (f Facts) names() []string {
-	out := slices.Concat(f.Sees, f.Asks, f.Eaten, f.NotFood, f.Items)
+	out := slices.Concat(f.Eaten, f.NotFood, f.Items)
+	for _, l := range slices.Concat(f.Sees, f.Asks) {
+		out = append(append(out, l.Kind), l.Has...)
+	}
 	for _, s := range f.Holds {
 		out = append(out, s.Item)
 	}

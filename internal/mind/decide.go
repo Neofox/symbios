@@ -407,6 +407,21 @@ func (t thing) approach(within float64) contracts.ActionParams {
 	return contracts.ActionParams{MoveToParams: p}
 }
 
+// is says in a word what sort of thing it looks like.
+func (t thing) is() string {
+	switch {
+	case t.water != nil:
+		return "water"
+	case t.alive():
+		return "animal"
+	case t.entity != nil && (t.entity.Growth != nil || t.entity.PlantCondition != nil), t.scenery != nil && t.scenery.Stage != nil:
+		return "plant"
+	case t.entity != nil:
+		return "thing"
+	}
+	return "part of the landscape"
+}
+
 func (t thing) alive() bool { return t.entity != nil && t.entity.Animal != nil }
 
 func (t thing) offersGather() bool {

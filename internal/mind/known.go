@@ -69,6 +69,9 @@ type Kind struct {
 	Times map[Verb]int    `json:"times"`          // how often it did it
 	Well  map[Verb]int    `json:"well"`           // how often that went well
 	Asked bool            `json:"asked,omitzero"` // it has thought about this kind
+	// What sort of thing it is by its looks, and what it has seen on one.
+	Is  string   `json:"is,omitzero"`
+	Has []string `json:"has,omitzero"`
 }
 
 // Place is one thing, where it is, and how it was when last seen.
@@ -82,6 +85,7 @@ type Place struct {
 	Stood *contracts.Vec3 `json:"stood,omitzero"`
 	Good  int             `json:"good"`         // how often something good came of it
 	Had   []string        `json:"had,omitzero"` // what there was to take from it
+	Is    string          `json:"is,omitzero"`
 	Moves bool            `json:"moves,omitzero"`
 	Bed   bool            `json:"bed,omitzero"` // one can sleep in it
 	// Shows is that one can see what there is to take, as with a bush and not
@@ -145,7 +149,7 @@ func newKnown() Known {
 func (k *Known) glimpse(o contracts.Observation, saved contracts.Tick) {
 	g := glimpse{Tick: o.Tick, At: o.Self.Transform.Position, Square: square(o.Self.Transform.Position), Beside: k.Beside, Saw: map[string]Place{}}
 	for _, t := range things(o) {
-		p := Place{Kind: t.kind, At: t.at, Seen: o.Tick}
+		p := Place{Kind: t.kind, At: t.at, Seen: o.Tick, Is: t.is()}
 		if t.water == nil {
 			for _, had := range t.products() {
 				p.Had = append(p.Had, string(had.ItemType))
@@ -177,7 +181,12 @@ func (k *Known) keep(seen []glimpse, saved contracts.Tick) []glimpse {
 		for _, id := range slices.Sorted(maps.Keys(g.Saw)) {
 			now := g.Saw[id]
 			kind := k.kind(now.Kind, g.Tick)
-			kind.Last = max(kind.Last, g.Tick)
+			kind.Last, kind.Is = max(kind.Last, g.Tick), now.Is
+			for _, item := range now.Had {
+				if !slices.Contains(kind.Has, item) && len(kind.Has) < 8 {
+					kind.Has = append(kind.Has, item)
+				}
+			}
 			if was := k.Places[id]; was != nil {
 				now.Went, now.Good, now.Stood = was.Went, was.Good, was.Stood
 				now.Shows = was.Shows || len(now.Had) > 0

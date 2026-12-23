@@ -19,7 +19,7 @@ import (
 )
 
 // Version is the format of a saved mind. Another version is refused.
-const Version = 4
+const Version = 5
 
 // Input is one thing that reached the mind. Exactly one field is set.
 type Input struct {
@@ -264,8 +264,8 @@ func (m *Mind) finish(status contracts.ActionStatus, reason *contracts.ActionRea
 			}
 		}
 		m.Known.made(idea.Recipe, station, tool, d.Got, square(d.At), m.Tick)
-		if p := m.Known.Plan; p != nil && (p.Skill == idea.Recipe || p.Together != "") {
-			m.tried(p.Together, true)
+		m.combined(d.Got)
+		if p := m.Known.Plan; p != nil && (p.Skill == idea.Recipe || p.Together != "" && m.Known.Hunches[p.Together] == nil) {
 			m.Known.Plan = nil
 		}
 	}

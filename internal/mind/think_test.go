@@ -2,7 +2,6 @@ package mind_test
 
 import (
 	"os"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -31,10 +30,6 @@ func (w *wise) think(q mind.Question) (mind.Answer, contracts.Tick) {
 	}
 	if why := w.off[q.Layer]; why != "" {
 		return mind.Answer{Failed: why, Micros: 0}, 20
-	}
-	names := slices.Concat(q.Facts.Items, q.Facts.Sees)
-	for _, h := range q.Facts.Holds {
-		names = append(names, h.Item)
 	}
 	fruit := func(kind string) bool {
 		_, name, _ := strings.Cut(kind, ".")
@@ -429,5 +424,62 @@ func TestARuleOfAFamilyIsPutToTheTest(t *testing.T) {
 	t.Logf("of 12 creatures %d came to think that no plant is food, and %d of them found out better in ten days", held, ended)
 	if held < 4 || ended*3 < held*2 {
 		t.Errorf("%d held it and %d found out", held, ended)
+	}
+}
+
+// Something can come of many of one thing. The creature gathers more of it, one
+// after the other, until the world has something to make of them.
+func TestManyOfOneThing(t *testing.T) {
+	t.Parallel()
+	d := newDreamland(t, 11, mind.Character{Curious: 650, Careful: 300, Patient: 300, Playful: 500})
+	d.think = func(q mind.Question) mind.Answer {
+		if q.Layer == mind.DeepThought {
+			d.strings = true
+			return mind.Answer{ID: q.ID, Thought: "Many of them might hold.", Guesses: []mind.Guess{{Says: mind.Together, Items: []string{"material.p9"}}, {Says: mind.Together, Items: []string{"material.p12"}}}}
+		}
+		return mind.Answer{ID: q.ID, Judged: map[string]mind.Judged{"worth": {Permille: 800, Option: "deep"}}}
+	}
+	for h := 1; d.m.Known.Skills["recipe.string"] == nil && h < 20*12; h++ {
+		d.liveUntil(contracts.Tick(h * hour))
+	}
+	d.liveUntil(d.tick + 5*12*hour)
+	th := d.m.Thinking
+	t.Logf("tried %v right and %v wrong", th.Right, th.Wrong)
+	if d.m.Known.Skills["recipe.string"] == nil || th.Right[mind.DeepThought] != 1 {
+		t.Errorf("it made no string: %v", d.m.Known.Skills)
+	}
+	// Nothing comes of the other, and it does not go on for ever.
+	if d.m.Known.Hunches["together material.p12"] != nil || !d.m.Known.Bygone["together material.p12"] {
+		t.Errorf("it still wonders: %v", d.m.Known.Hunches)
+	}
+}
+
+// A question says what a thing looks like and what grows on it, as far as the
+// creature has seen it.
+func TestAQuestionDescribesWhatItIsAbout(t *testing.T) {
+	t.Parallel()
+	with, plants := 0, 0
+	w := &wise{hear: nil}
+	w.hear = func(q mind.Question) {
+		for _, l := range q.Facts.Asks {
+			if l.Is == "" {
+				t.Errorf("it asks about %s and does not say what sort of thing it is", l.Kind)
+			}
+			if l.Is == "plant" {
+				plants++
+			}
+			for _, j := range q.Judge {
+				if len(l.Has) > 0 && j.Name == "food "+l.Kind {
+					with++
+					if !strings.Contains(j.Ask, l.Has[0]) {
+						t.Errorf("it saw %v on %s and does not say so: %s", l.Has, l.Kind, j.Ask)
+					}
+				}
+			}
+		}
+	}
+	liveWith(t, mind.Birth{Seed: 3}, 4*36000, false, w.think)
+	if with < 2 || plants < 3 {
+		t.Errorf("%d questions about something with fruit on it, and %d about plants", with, plants)
 	}
 }

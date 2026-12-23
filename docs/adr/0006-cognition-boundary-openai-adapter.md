@@ -27,7 +27,9 @@ The creature lives by its own rules and by what it learned. A language model is 
 - A layer that gives no answer is left alone, from five minutes to most of a day, doubling each time. It never goes up a layer because the one below is broken, only because it is unsure.
 - An island day has at most 400 judgements, 90 small and 5 deep thoughts. That is a guard against a fault that asks without end; a usual day has about ten questions. What they cost is in the [ledger](0007-credit-aware-usage-ledger.md).
 
-**What a model says is a hunch.** It can take four forms: a kind is food, it is not, an item can be taken from a kind, or something comes of some items together. A hunch may name only what the question named. It is kept apart from kinds, rules and skills, tips a choice, and ends when the creature has tried it. Then only the world's answer counts. A bite that never happened, because the request came too late or was withdrawn, settles nothing.
+**What a model says is a hunch.** It can take four forms: a kind is food, it is not, an item can be taken from a kind, or something comes of several of one item or of some items together. A hunch may name only what the question named. It is kept apart from kinds, rules and skills, tips a choice, and ends when the creature has tried it. Then only the world's answer counts. A bite that never happened, because the request came too late or was withdrawn, settles nothing.
+
+**A question describes.** Each kind comes with what sort of thing it is and what the creature has seen growing on it. Nothing else is told: no recipe, no map, nothing it has not seen.
 
 **The question never holds the character.** So no model can give it away.
 

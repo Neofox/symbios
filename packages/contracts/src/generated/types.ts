@@ -2408,7 +2408,8 @@ export const ThoughtSayingValues = ["food", "not_food", "gives", "together"] as 
 
 /**
  * food, not_food: kind is good to eat, or is not. gives: the one item can be taken from
- * kind. together: something can be made of two to four items.
+ * kind. together: something can be made of several of one item, or of two to four different
+ * ones.
  */
 export interface ThoughtGuess {
   says: ThoughtSaying;
