@@ -15,8 +15,7 @@ Three lives with a made-up model, five hours each, with a rod in the pack
 | 3 | 19 % | 23 | 20 fish, 5 reeds | 220, none |
 | 5 | 24 % | 9 | 17 fish | 214, none |
 
-A question that goes out in the very moment in which a break begins does not count. In
-each life there was one.
+A question that goes out in the very moment in which a break begins does not count.
 
 | Check | Result |
 | - | - |
@@ -69,3 +68,12 @@ woolly feet out of its fishing spot.
   thought is to lead it then. The limits in them are the same as before. One test
   lets it try twice to dig where a rock turns out to stand: it cannot see how far
   a rock reaches.
+
+## How the living creature kept its island
+
+New laws need a fresh world, and it had just built itself a shelter against the cold.
+So the new build made a fresh opening and replayed the old log from its first event, as
+a restart does: 3,551 events of three hours, each compared with the logged one, and all
+the same. The blocks, the things and its pack were identical too. That works as long as
+new laws only add something, and it takes no code: a store with the old log and the new
+opening as its only checkpoint.
