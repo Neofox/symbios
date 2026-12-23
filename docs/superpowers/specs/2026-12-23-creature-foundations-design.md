@@ -1,9 +1,8 @@
 # Creature foundations — a world with hooks, and minds outside it
 
 **Date:** 23 December 2026 · **Status:** every question is
-settled with Jérôme but one: what becomes of the creature when the world starts
-over. It has been checked against the code by a second reviewer. Nothing here is
-built, and nothing is built before he approves the whole.
+settled with Jérôme, and a second reviewer checked it against the code. The whole
+waits for his approval. Nothing here is built, and nothing is built before that.
 
 ## Goal
 
@@ -32,6 +31,7 @@ the creature then does with its days comes next.
 | C11 | The phase ends with one island day on the real models, spending at most $3. | "Yes, one day" |
 | C12 | Its intelligence has five layers, and the decision API is one of them. | "Don't forget that we have the intelligence in like 4 or 5 layers, including the decision API." |
 | C13 | In this phase it learns both rules of thumb and skills. | "Skills too" |
+| C14 | When the world starts over, the creature stays itself. | "It stays itself" |
 
 Earlier decisions still hold: creating comes before surviving, no permanent
 death, a language model is a tool and not the creature, visitors never command
@@ -297,6 +297,23 @@ with a new ID, because the world refuses a plan made on a moment it has lost.
 **Which world.** Each world names its beginning. A mind remembers which one it
 belongs to and does not go on in another by mistake.
 
+### When the world starts over
+
+Each change of the world's laws needs a fresh island today. The creature stays
+itself (C14):
+
+- It keeps its name, character, rules, skills and memories, and it knows that this
+  is a fresh island.
+- What it remembers of places becomes uncertain until it looks again. The same
+  goes for its rules and skills when the laws changed: they are tried again before
+  they are trusted.
+- Its body starts like the first time, with the opening pack. What it built or
+  carried stayed behind.
+- Moving it is a step Jérôme takes on purpose. Until then the mind waits and the
+  new body dozes.
+
+Tests and the lab use creatures of their own and never touch this one.
+
 ## Where the mind is saved
 
 The mind has a database of its own, with its own login. It cannot read the
@@ -396,6 +413,9 @@ remembers, and sleeps. That is enough to test each part.
     it again without a paid call, from another place and with other pieces. When
     something it relies on is moved or missing, it copes or gives up, and does not
     try forever. A creature that never managed it does not have the skill.
+13. **It moves without losing itself.** On a fresh island it has the same name,
+    character, skills and memories, treats every remembered place as uncertain, and
+    hears the new world's events from the first. It never moves by itself.
 
 No test and no CI run calls a real model.
 
@@ -408,11 +428,6 @@ himself and confirms the prices, as the project requires of a person. The trial 
 judgement, a small thought and a deep one really cost, how often it asked and
 why, and whether its ideas made sense. The numbers go back into the table above,
 and he sees them before the next phase is designed.
-
-## Open
-
-When the world starts over on a fresh store, as each change of its laws needs
-today: does the creature keep its memories, or does a new one begin?
 
 ## Not in this phase
 
