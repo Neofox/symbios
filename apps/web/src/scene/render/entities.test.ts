@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { parse, type Entity } from "@symbios/contracts";
 import { EntityFixtures, WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
-import { Box3, Raycaster, Vector3 } from "three";
+import { Box3, type Mesh, Raycaster, Vector3 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import { body, DEFAULT_ORIGIN, DEFAULT_SIZE, fixture, floor, rulesFor } from "../blocks/test-fixture.ts";
@@ -588,5 +588,121 @@ describe("floating parts", () => {
       // The reeds and bank stones stay where they were authored.
       expect(root.getObjectByName("bank_stones")!.position.y).toBe(0);
     }
+  });
+});
+
+describe("what a creature made", () => {
+  const object = (itemType: string, more: Partial<Entity> = {}): Entity => ({
+    ...structuredClone(EntityFixtures.bed!), id: "ent_000070", assetId: itemType, placedItemType: itemType, affordances: ["inspect"],
+    construction: { anchor: { x: 40, y: 40, z: 40 }, footprint: { width: 2, depth: 1 }, rotation: 0, state: "complete", progress: 1 }, ...more,
+  });
+  const stands = async (e: Entity) => {
+    const v = await viewer();
+    const at = objectStance(e.construction!, v.registry.volume);
+    const placedAt = (more: Partial<Entity> = {}): Entity => ({ ...e, transform: { position: { x: at.x, y: at.y, z: at.z }, yaw: at.yaw }, ...more });
+    v.draw(placedAt());
+    await v.lib.get(e.assetId);
+    return { ...v, show: (more: Partial<Entity> = {}) => v.draw(placedAt(more)) };
+  };
+
+  it("paints the picture on the easel's cloth, and follows a new one", async () => {
+    const { show, registry, store, interp } = await stands(object("furniture.easel", { work: { picture: ["rb", "yg"] } }));
+    const root = show({ work: { picture: ["rb", "yg"] } });
+    const first = root.getObjectByName("picture") as Mesh;
+    root.updateMatrixWorld(true);
+    // The cloth's middle is 13 voxels up, and its face 2 in front.
+    const box = new Box3().setFromObject(first), local = root.worldToLocal(box.getCenter(new Vector3()));
+    expect(local.toArray().map((v) => +(v * 16).toFixed(1))).toEqual([0, 13, 2.1]);
+    const freed = vi.fn();
+    first.geometry.addEventListener("dispose", freed);
+
+    // A snapshot brings the same work as another object. Nothing is drawn again for it.
+    const { shadowRevision } = registry;
+    show({ work: { picture: ["rb", "yg"] } });
+    expect(root.getObjectByName("picture")).toBe(first);
+    expect(registry.shadowRevision).toBe(shadowRevision);
+
+    show({ work: { picture: ["w"] } });
+    const second = root.getObjectByName("picture") as Mesh;
+    expect(second).not.toBe(first);
+    expect(freed).toHaveBeenCalledTimes(1);
+    const { x, y, z } = root.position;
+    root.updateMatrixWorld(true);
+    expect(registry.pick(new Raycaster(new Vector3(x, y + 13 / 16, z + 3), new Vector3(0, 0, -1)))).toBe("ent_000070");
+
+    second.geometry.addEventListener("dispose", freed);
+    store.entities.delete("ent_000070");
+    registry.sync(store, interp, 1 / 60, 0);
+    expect(freed).toHaveBeenCalledTimes(2);
+  });
+
+  it("puts the carved shape in the place of the rough stone, and the stone back when there is none", async () => {
+    const { show } = await stands(object("furniture.carving"));
+    const rough = () => show().getObjectByName("rough")!.visible;
+    expect(rough()).toBe(true);
+    const root = show({ work: { shape: [["ss", "ss"]] } });
+    expect(root.getObjectByName("rough")!.visible).toBe(false);
+    expect(root.getObjectByName("plinth")!.visible).toBe(true);
+    root.updateMatrixWorld(true);
+    const box = new Box3().setFromObject(root.getObjectByName("shape")!);
+    expect(box.min.y - root.position.y).toBeCloseTo(3 / 16);
+    expect(rough()).toBe(true);
+    expect(root.getObjectByName("shape")).toBeUndefined();
+  });
+
+  it("raises the letter box's flag while a letter waits, and lays it down again", async () => {
+    const box = object("furniture.letter_box", { id: "ent_letterbox", construction: { anchor: { x: 40, y: 40, z: 40 }, footprint: { width: 1, depth: 1 }, rotation: 2, state: "complete", progress: 1 } });
+    const { registry, show } = await stands(box);
+    const top = () => {
+      const root = show();
+      root.updateMatrixWorld(true);
+      return (new Box3().setFromObject(root.getObjectByName("flag")!).max.y - root.position.y) * 16;
+    };
+    // Down, it lies along the box, under its roof.
+    expect(top()).toBeLessThan(16);
+    registry.letterWaits = true;
+    const rising = top();
+    expect(rising).toBeLessThan(20);
+    for (let i = 0; i < 60; i++) show();
+    expect(top()).toBeCloseTo(21);
+    const { shadowRevision } = registry;
+    show();
+    expect(registry.shadowRevision).toBe(shadowRevision);
+    registry.letterWaits = false;
+    for (let i = 0; i < 60; i++) show();
+    expect(top()).toBeLessThan(16);
+  });
+
+  it("holds the flute to its mouth while it plays, and in its paw otherwise", async () => {
+    const { lib, registry, draw, interp } = await viewer();
+    const actor = structuredClone(EntityFixtures["creature-with-inventory"]!);
+    actor.creature!.heldItem = "tool.flute";
+    const activity: Entity["activity"] = { commandId: "cmd_play0001", kind: "play", phase: "perform", progress: 0, startedTick: 0, tune: { eighthMillis: 250, notes: [{ pitch: 72, eighths: 8 }] } };
+    const pose = { ...actor.transform.position, yaw: 0, speed: 0, visualSpeed: 0, catchingUp: false, heldItem: "tool.flute" };
+    interp.visuals.set(actor.id, { ...pose, activity });
+    draw(actor);
+    await Promise.all([lib.get(actor.assetId), lib.get("item.tool.flute")]);
+    for (let i = 0; i < 90; i++) {
+      draw(actor);
+      await Promise.resolve();
+    }
+    const root = draw(actor);
+    expect(registry.creature(actor.id)!.current).toBe("play");
+    const flute = root.getObjectByName("flute")!;
+    expect(root.getObjectByName("muzzle")!.getObjectByName("flute")).toBe(flute);
+    root.updateMatrixWorld(true);
+    // It passes in front of both paws, and reaches past the right one.
+    const box = new Box3().setFromObject(flute), size = box.getSize(new Vector3());
+    expect(size.x).toBeGreaterThan(3 * size.y);
+    const paw = root.getObjectByName("grip_r")!.getWorldPosition(new Vector3());
+    expect(box.min.x).toBeLessThan(paw.x - 0.05);
+    expect(paw.distanceTo(box.clampPoint(paw, new Vector3()))).toBeLessThan(0.16);
+    expect(registry.fluteEnd(actor.id, new Vector3())!.x).toBeCloseTo(box.min.x, 1);
+
+    interp.visuals.set(actor.id, { ...pose, activity: undefined });
+    draw(actor);
+    await Promise.resolve();
+    expect(root.getObjectByName("grip_r")!.getObjectByName("flute")).toBeDefined();
+    expect(root.getObjectByName("muzzle")!.getObjectByName("flute")).toBeUndefined();
   });
 });

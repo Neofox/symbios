@@ -1,4 +1,4 @@
-import { MeshStandardMaterial, ShaderChunk, type WebGLProgramParametersWithUniforms } from "three";
+import { MeshStandardMaterial, ShaderChunk, type Texture, type WebGLProgramParametersWithUniforms } from "three";
 import { CLOUD_PARS, cloudUniforms, shadeSunlight } from "./clouds.ts";
 import { patchOnce } from "./shader-patch.ts";
 
@@ -176,3 +176,9 @@ export function glassMaterial(): MeshStandardMaterial {
   return m;
 }
 
+/** Paint on a board, in the light of the voxels around it. It belongs to whoever asked for it. */
+export function letteringMaterial(paint: Texture): MeshStandardMaterial {
+  const m = voxelMaterial({ fx: false }).clone();
+  const { onBeforeCompile, customProgramCacheKey } = voxelMaterial({ fx: false });
+  return Object.assign(m, { name: "voxel_lettering", map: paint, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, onBeforeCompile, customProgramCacheKey });
+}

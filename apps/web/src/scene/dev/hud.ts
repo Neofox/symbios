@@ -14,6 +14,14 @@ import type { Rect } from "./voice.ts";
 export interface Control {
   label: string;
   picture?: Picture;
+  /** Shows only its picture. The label is for a screen reader then. */
+  small?: true;
+  /** On a phone's narrow bar: only its picture, or not there at all, or there and nowhere else. */
+  phone?: "picture" | "never" | "only";
+  /** The picture while it is not active, if another one tells that better than the button's colour. */
+  off?: Picture;
+  /** How many new things wait behind it, and what they are. */
+  news?(): { count: number; what: string };
   /** Said when the pointer rests on it, with its key. */
   hint?: string;
   onClick(): void;
@@ -59,7 +67,7 @@ export class Hud {
   readonly #toolRow = document.createElement("div");
   readonly #numbers = document.createElement("div");
   readonly #dock = card("dock", "View and buttons");
-  readonly #buttons: { el: HTMLButtonElement; active(): boolean }[] = [];
+  readonly #buttons: (() => void)[] = [];
 
   constructor(parent: HTMLElement, lab: boolean, unpick: () => void) {
     this.root.className = lab ? "hud lab" : "hud";
@@ -94,25 +102,47 @@ export class Hud {
   }
 
   addButton(c: Control, tools = false): void {
-    const el = document.createElement("button");
-    el.type = "button";
-    el.innerHTML = `${c.picture ? picture(c.picture) : ""}<span>${esc(c.label)}</span>`;
-    if (c.hint) el.title = c.hint;
-    el.onclick = () => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.innerHTML = `${c.picture ? picture(c.picture) : ""}<span class="${c.small ? "unseen" : "label"}">${esc(c.label)}</span>`;
+    if (c.hint) button.title = c.hint;
+    if (c.small) button.classList.add("small");
+    if (c.phone) button.classList.add(`phone-${c.phone}`);
+    button.onclick = () => {
       c.onClick();
       this.refreshButtons();
     };
-    this.addControl(el, tools);
-    const active = c.active?.bind(c);
-    if (active) this.#buttons.push({ el, active });
+    this.addControl(button, tools);
+    if (c.active) this.#buttons.push(() => {
+      const on = String(c.active!());
+      if (button.getAttribute("aria-pressed") === on) return;
+      button.setAttribute("aria-pressed", on);
+      if (c.off && c.picture) button.querySelector(".pic")!.outerHTML = picture(on === "true" ? c.picture : c.off);
+    });
+    if (c.news) {
+      const badge = document.createElement("span"), what = document.createElement("span");
+      badge.className = "badge";
+      what.className = "unseen";
+      button.append(badge, what);
+      this.#buttons.push(() => {
+        const { count, what: words } = c.news!();
+        const n = count ? String(count) : "";
+        if (badge.textContent === n && badge.hidden === !n) return;
+        badge.textContent = n;
+        badge.hidden = !n;
+        what.textContent = n && ` ${words}`;
+      });
+    }
     this.refreshButtons();
   }
 
   refreshButtons(): void {
-    for (const { el, active } of this.#buttons) {
-      const on = String(active());
-      if (el.getAttribute("aria-pressed") !== on) el.setAttribute("aria-pressed", on);
-    }
+    for (const refresh of this.#buttons) refresh();
+  }
+
+  /** Puts a card over the bar, where Tools stands too. */
+  addCard(el: HTMLElement): void {
+    this.#dock.before(el);
   }
 
   toggleTools(): void {
@@ -129,16 +159,17 @@ export class Hud {
   }
 
   /** The part of the page that no card covers. It reads the layout, so ask only when a card or the page changed. */
-  free(mind: HTMLElement | undefined): Rect {
+  free(mind: HTMLElement | undefined, letters?: HTMLElement): Rect {
     const gap = 12;
     const all = { left: gap, top: gap, right: innerWidth - gap, bottom: innerHeight - gap };
     if (!this.visible) return all;
     const world = this.#world.getBoundingClientRect();
     const dock = this.#dock.getBoundingClientRect();
     const card = mind && !mind.hidden ? mind.getBoundingClientRect() : undefined;
+    const box = letters && !letters.hidden ? letters.getBoundingClientRect() : undefined;
     return matchMedia(PHONE).matches
-      ? { ...all, top: world.bottom + gap, bottom: (card ?? dock).top - gap }
-      : { ...all, left: world.right + gap, right: card ? card.left - gap : all.right };
+      ? { ...all, top: world.bottom + gap, bottom: Math.min((card ?? dock).top, box?.top ?? Infinity) - gap }
+      : { ...all, left: Math.max(world.right, box?.right ?? 0) + gap, right: card ? card.left - gap : all.right };
   }
 
   /** Tells when a card grew, shrank, opened or closed. */
@@ -173,7 +204,7 @@ function stateMark(s: HudState): string {
 const ACTS: Record<ActionKind, string> = {
   move_to: "Walking", inspect: "Looking closely", gather: "Gathering", eat: "Eating", drink: "Drinking", rest: "Resting", sleep: "Sleeping",
   plant: "Planting", water: "Watering", craft: "Making something", place: "Putting something down", wait: "Waiting", dig: "Digging",
-  build_block: "Building", clear: "Clearing", pick_up: "Picking something up",
+  build_block: "Building", clear: "Clearing", pick_up: "Picking something up", inscribe: "Making a work", play: "Playing a tune", post_letter: "Posting a letter",
 };
 
 /** Each need, its picture, and what it is called when it is fine, low and very low. */
@@ -187,6 +218,7 @@ const NEEDS = [
 function activityWords(c: Entity): string {
   if (c.creature?.dozingSince !== undefined) return "Dozing, its mind is away";
   if (c.creature?.asleep) return "Sleeping";
+  if (c.activity?.tune?.title) return `Playing “${c.activity.tune.title}”`;
   return c.activity ? ACTS[c.activity.kind] : "Standing still";
 }
 
@@ -240,6 +272,7 @@ export function pickedBlocks(e: Entity, s: Pick<HudState, "workshop" | "name">):
     const station = s.workshop.stations.find(isPlaced);
     if (station?.mode === "processing") facts.push({ idle: "Empty and ready for work", working: "Working", ready: "Done, ready to collect" }[stationVariant(e)]);
     const object = s.workshop.objects.find(isPlaced);
+    if (object?.bears && !e.work) facts.push(...object.bears.map((kind) => ({ words: "Nothing is written on it yet", picture: "Nothing is painted on it yet", shape: "The stone is still rough" })[kind]));
     if (object?.lightPermille && object.lightRadiusMm) raw.push(["Work light", `${object.lightPermille}‰, ${object.lightRadiusMm / 1000} m`]);
     if (object?.transmissionPermille) raw.push(["Daylight let through", `${object.transmissionPermille / 10}%`]);
   }

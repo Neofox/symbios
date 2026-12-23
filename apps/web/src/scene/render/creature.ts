@@ -1,5 +1,5 @@
 import type { Activity, Entity, Vec3 } from "@symbios/contracts";
-import { type AnimationAction, type AnimationClip, AnimationMixer, Euler, LoopOnce, LoopRepeat, MathUtils, type Object3D, Vector3 } from "three";
+import { type AnimationAction, AnimationClip, AnimationMixer, Euler, LoopOnce, LoopRepeat, MathUtils, type Object3D, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from "three";
 import { type VisualPose, wrapAngle } from "../stream/interpolation.ts";
 import type { Ground } from "../blocks/ground.ts";
 import { shoreContact, type WaterContact } from "./action-contact.ts";
@@ -16,7 +16,7 @@ import type { Perch, Stance } from "./perch.ts";
  */
 
 export type ClipName = "idle" | "walk" | "run" | "gather" | "eat" | "drink" | "sleep" | "rest" | "plant" | "water" | "craft" | "work" | "inspect"
-  | "climb" | "cling" | "ladder_work" | "dig" | "dig_ahead" | "build" | "build_ahead" | "pick_up" | "sit" | "wake" | "tired";
+  | "climb" | "cling" | "ladder_work" | "dig" | "dig_ahead" | "build" | "build_ahead" | "pick_up" | "sit" | "wake" | "tired" | "play";
 
 /** What the clip depends on besides the activity itself. */
 export interface Around {
@@ -95,7 +95,11 @@ function performClip(activity: Activity, around: Around): ClipName {
     case "pick_up":
       return "pick_up";
     case "clear":
+    case "inscribe":
+    case "post_letter":
       return "work";
+    case "play":
+      return "play";
     case "inspect":
       return "inspect";
     case "move_to":
@@ -133,7 +137,43 @@ const FALLBACK: Record<ClipName, ClipName[]> = {
   sit: ["rest", "idle"],
   wake: ["idle"],
   tired: ["idle"],
+  play: ["eat", "gather", "idle"],
 };
+
+type Turn = readonly [x: number, y: number, z: number];
+
+/**
+ * Playing the flute, which lies across its mouth: both paws up at it, and the body sways from side to
+ * side while a boot beats the time. Two beats a loop, and the renderer sets the tempo from the tune.
+ * It stands here and not in the asset, because the flute hangs on the mouth (entities.ts).
+ */
+export function playingClip(root: Object3D): AnimationClip {
+  const seconds = 2, tracks: (QuaternionKeyframeTrack | VectorKeyframeTrack)[] = [];
+  const turn = (name: string, ...turns: Turn[]) => {
+    if (!root.getObjectByName(name)) return;
+    // Evenly spread over the loop, which ends as it began.
+    const keys = [...turns, turns[0]!];
+    tracks.push(new QuaternionKeyframeTrack(`${name}.quaternion`, keys.map((_, i) => (i / turns.length) * seconds),
+      keys.flatMap(([x, y, z]) => new Quaternion().setFromEuler(new Euler(x * MathUtils.DEG2RAD, y * MathUtils.DEG2RAD, z * MathUtils.DEG2RAD)).toArray())));
+  };
+  const move = (name: string, x: number, y: number, z: number) => {
+    const at = root.getObjectByName(name)?.position;
+    if (at) tracks.push(new VectorKeyframeTrack(`${name}.position`, [0], [at.x + x / 16, at.y + y / 16, at.z + z / 16]));
+  };
+  turn("body", [0, 0, 3], [0, 0, 0], [0, 0, -3], [0, 0, 0]);
+  turn("leg_l", [0, 0, -3], [0, 0, 0], [0, 0, 3], [0, 0, 0]);
+  turn("leg_r", [0, 0, -3], [-16, 0, 0], [0, 0, 3], [-16, 0, 0]);
+  turn("head", [3, 5, 4], [-2, 0, 0], [3, -5, -4], [-2, 0, 0]);
+  turn("arm_r", [-106, 0, 4], [-103, 0, 4], [-106, 0, 4], [-103, 0, 4]);
+  turn("arm_l", [-103, 0, -26], [-106, 0, -26], [-103, 0, -26], [-106, 0, -26]);
+  move("arm_r", 0, 0, 1);
+  move("arm_l", 0, 0, 1);
+  turn("tail", [0, -18, 0], [0, 0, 0], [0, 18, 0], [0, 0, 0]);
+  turn("sprout", [0, 0, 6], [-6, 0, 0], [0, 0, -6], [-6, 0, 0]);
+  return new AnimationClip("play", seconds, tracks);
+}
+/** Eighths of a tune in one loop of the clip: two beats. */
+const PLAYED_EIGHTHS = 8;
 
 /** Below this energy it stands slumped. */
 const TIRED = 0.3;
@@ -199,7 +239,8 @@ export class CreatureController {
     this.#restYaw = root.rotation.y;
     this.#muzzle = root.getObjectByName("muzzle");
     this.mixer = new AnimationMixer(root);
-    for (const c of clips) {
+    // Only the creature that has a mouth can play. Whatever else has clips keeps to its own.
+    for (const c of this.#muzzle ? [...clips, playingClip(root)] : clips) {
       const a = this.mixer.clipAction(c);
       a.setLoop(c.name === "wake" ? LoopOnce : LoopRepeat, Infinity);
       a.clampWhenFinished = true;
@@ -280,6 +321,8 @@ export class CreatureController {
       // One loop is one block of rungs, so the paws and boots stay on theirs at any speed, up or down.
       cur.timeScale = 0;
       cur.time = perch.rung * cur.getClip().duration;
+    } else if (cur && this.#current === "play" && pose.activity?.tune) {
+      cur.timeScale = (cur.getClip().duration * 1000) / (PLAYED_EIGHTHS * pose.activity.tune.eighthMillis);
     } else if (cur) cur.timeScale = 1;
     // Overlays are additive on top of the clip: put back what the clips left first, so
     // values the mixer does not write again do not accumulate.
