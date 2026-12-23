@@ -83,8 +83,11 @@ code from before.
 8. A rest on a seat that was taken counted as a rest, and a save did not check where the
    float of a running cast was.
 
-Open: a closed door does not stop the warmth of a fire outside, because sight ignores
-the things that stand about.
+Fixed on 24 December: a closed door did not stop the warmth of a fire outside, because
+sight ignores the things that stand about. On the same day houses became warmer. With
+0 °C outside, its cottage had felt like 8 °C, and it wrote: "The walls keep the rain off,
+but they don't make the room warm." On a windy night at −5 °C the cottage now feels like
+16.6 °C wherever it can stand, and the bed like 23.6 °C.
 
 ## Its first fire
 

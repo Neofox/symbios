@@ -32,8 +32,14 @@ quarter of the island, whatever stood round it: the same frost in bed as on the 
   recording stays the same.
 - **Felt warmth is worked out for one body when it looks round,** and is stored nowhere:
   the air, less the wind, plus the sun. Walls in most directions at the height of its
-  head keep the wind off, and with a roof they pull the air towards 16 °C. A bed and a
-  fire add to it. It does the body neither good nor harm.
+  head keep the wind off, and with a roof they pull the air nine tenths of the way
+  towards 19 °C. A bed and a fire add to it, up to 26 °C. It does the body neither good
+  nor harm.
+- **A shut door is a wall,** for the wind and for a fire's warmth, and so is a window. The
+  kernel keeps no open or closed door ([0025](0025-buildings-ladders-pick-up.md)), so a
+  door counts as open while a creature is in it. Sight and light still ignore doors.
+  (24 December 2026: until then a fire outside warmed the room behind a shut door, and a
+  house held only six tenths, towards 16 °C. In frost its own home felt cold to it.)
 - **A campfire is a station.** Three cobbles and two twigs make one by hand. It burns
   twigs, planks or logs by the kiln's law of fuel (two points a minute), for 4, 6 or
   12 minutes, and leaves one piece of charcoal. Fish, soup and tea cook on it. It

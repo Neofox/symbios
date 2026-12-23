@@ -3,14 +3,16 @@
 **Date:** 23 December 2026 · **Design:**
 [Creature foundations](../specs/2026-12-23-creature-foundations-design.md), approved
 by Jérôme on 23 December · **Decision:** [ADR 0028](../../adr/0028-a-mind-outside-the-world.md) ·
-**Branch:** `creature-foundations`, cut from `main` at `860c46e`
+**Branch:** `creature-foundations`, cut from `main` at `860c46e`, merged on
+24 December at Jérôme's word
 
 **Goal.** One creature with a mind of its own, outside the world: it wakes, looks
 around, tries what it does not know, learns from it, remembers and sleeps. World
 and mind can each stop at any moment without harm to the other.
 
 **How it runs.** One executor builds the steps in order on this branch and pushes
-each one. Nothing merges into `main` before Jérôme says so. No step calls a real
+each one. Nothing merges into `main` before Jérôme says so; S1 to S10 did on
+24 December. No step calls a real
 model. Step 10 does, once, with his key and his limit.
 
 ## Decisions, each open to a veto

@@ -1,6 +1,7 @@
 # The creature's own computer
 
-A proposal of 23 December 2026. Nothing here is built. It needs Jérôme's decisions first.
+Proposed on 23 December 2026, approved by Jérôme on 24 December with all four
+proposals below ("you can then go with the design and Lima").
 
 > "I also want him to have a github repo he can use maybe even an internet access
 > (through a virtual computer?)"
@@ -66,7 +67,9 @@ somebody's words, like a letter, and never an instruction.
 **The cost.** An hour at the computer is about 60 everyday thoughts on Luna, some 3 to 5
 cents. One hour an island day keeps it below $5 a month.
 
-## What Jérôme decides
+## What Jérôme decided
+
+All four as proposed, on 24 December 2026.
 
 1. **Private or public?** *Proposal: private at first.* Jérôme sees everything, nobody
    else does, and he can open it any day. Public from the start is more exciting, but
@@ -85,7 +88,7 @@ cents. One hour an island day keeps it below $5 a month.
    work alone. *Proposal:* an exception for these two narrow ways only, written down as a
    decision of his: pushing to its one repository, and reading from the list.
 
-Two steps only he can take, because they are about his accounts: making the repository,
+Two steps are left that only he can take, because they are about his accounts: making the repository,
 and making the key that opens only that one.
 
 ## In which order

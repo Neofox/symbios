@@ -39,7 +39,7 @@ func TestAHouseKeepsTheColdOut(t *testing.T) {
 	}
 	placeCreature(t, s, pickUpActor, Cell{236, 30, 279}) // beside the cottage bed
 	inside := warmth(t, s)
-	if inside.Indoors == nil || inside.FeltCelsius < outside.FeltCelsius+8 || inside.FeltCelsius > 12 {
+	if inside.Indoors == nil || inside.FeltCelsius < 14 || inside.FeltCelsius > 20 {
 		t.Errorf("in the cottage it feels %+v, outside %+v", inside, outside)
 	}
 	bed := cottageBed
@@ -98,7 +98,7 @@ func TestACampfire(t *testing.T) {
 	for _, away := range []int{2, 5, 8, 11} {
 		q := s.Clone()
 		placeCreature(t, q, pickUpActor, Cell{at.X + 1, at.Y + 2, at.Z - away})
-		w := q.fireWarmth(q.Entity(pickUpActor))
+		w := q.fireWarmth(q.Entity(pickUpActor), q.shut())
 		if w >= last || away == 11 && w != 0 {
 			t.Errorf("%d blocks away it gives %d, nearer %d", away, w, last)
 		}
@@ -126,4 +126,77 @@ func TestACampfire(t *testing.T) {
 	if got := itemCount(s.Entity(pickUpActor).Inventory, "food.grilled_fish"); got != 1 {
 		t.Errorf("%d grilled fish in %v", got, items(s, pickUpActor))
 	}
+}
+
+// A fire before the cottage warms the room only while somebody holds the door
+// open, or when there is no door.
+func TestAShutDoorKeepsAFireOut(t *testing.T) {
+	s := coldNight(t)
+	fire := placeNearSpawn(t, s, "cmd_campfire1", "station.campfire")
+	door, err := s.bundle.entityBox(*s.Entity(cottageDoor))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// It burns two metres before the door, and the creature sits behind it.
+	out := Cell{door.min.X, door.min.Y, door.min.Z - 4}
+	e := s.Entity(fire.ID)
+	e.Job = &c.StationJob{RecipeID: "recipe.fire_log", State: c.StationJobStateRunning}
+	e.Transform.Position = cellCentre(s, out)
+	e.Construction = nil
+	if !s.burns(e) || s.solid(s.volume.At(out.X, out.Y, out.Z)) {
+		t.Fatal("there is no fire before the door")
+	}
+	in := Cell{door.min.X, door.min.Y, door.max.Z + 2}
+	placeCreature(t, s, pickUpActor, in)
+	feels := func(s *State) int64 { return s.fireWarmth(s.Entity(pickUpActor), s.shut()) }
+	if got := feels(s); got != 0 {
+		t.Errorf("behind the shut door the fire gives %d", got)
+	}
+	walls := s.walls(in, s.shut())
+
+	open := s.Clone()
+	open.Entity(cottageDoor).PlacedItemType = nil
+	if got := feels(open); got <= 0 {
+		t.Errorf("without a door the fire gives %d", got)
+	}
+	if n := open.walls(in, open.shut()); n >= walls {
+		t.Errorf("a shut door keeps no wind off: %d walls with it, %d without", walls, n)
+	}
+	placeCreature(t, s, pickUpActor, Cell{door.min.X, door.min.Y, door.min.Z})
+	if got := feels(s); got <= 0 {
+		t.Errorf("in the open door the fire gives %d", got)
+	}
+}
+
+// Wherever one can stand in the cottage it is as good as warm, in frost too.
+func TestTheWholeCottageIsWarm(t *testing.T) {
+	s := coldNight(t)
+	door, err := s.bundle.entityBox(*s.Entity(cottageDoor))
+	if err != nil {
+		t.Fatal(err)
+	}
+	from := Cell{236, 30, 279}
+	seen, next, least := map[Cell]bool{from: true}, []Cell{from}, 100.0
+	for len(next) > 0 {
+		at := next[0]
+		next = next[1:]
+		placeCreature(t, s, pickUpActor, at)
+		if w := warmth(t, s); w.Indoors == nil || w.FeltCelsius < 12 {
+			t.Errorf("at %v it feels %+v", at, w)
+		} else {
+			least = min(least, w.FeltCelsius)
+		}
+		for _, d := range []Cell{{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}} {
+			to := Cell{at.X + d.X, at.Y, at.Z + d.Z}
+			body := blockBox{min: to, max: Cell{to.X, to.Y + 3, to.Z}}
+			if !seen[to] && !body.intersects(door) && body.every(func(p Cell) bool { return !s.solid(s.volume.At(p.X, p.Y, p.Z)) }) {
+				seen[to] = true
+				next = append(next, to)
+			}
+		}
+	}
+	if len(seen) < 40 || len(seen) > 400 {
+		t.Fatalf("the room has %d places to stand", len(seen))
+	}
+	t.Logf("%d places to stand, the coldest feels %.1f °C", len(seen), least)
 }
