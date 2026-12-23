@@ -21,11 +21,11 @@ function device() {
     createGain: node, createStereoPanner: node, createConvolver: node, createBiquadFilter: node, createBufferSource: source,
     createBuffer: (_: number, length: number) => ({ getChannelData: () => new Float32Array(length) }),
     // A tone has four: the tremble, and its first, second and third part.
-    createOscillator: () => {
+    createOscillator: vi.fn(() => {
       const s = source();
       if (made++ % 4 === 1) tones.push(s);
       return s;
-    },
+    }),
     resume: vi.fn(async () => { ctx.state = "running"; }),
     suspend: vi.fn(async () => { ctx.state = "suspended"; }),
   };
@@ -118,6 +118,38 @@ describe("Flute", () => {
     const d = device();
     d.run(await woken(d), 0, 1600, "cmd_a", 4);
     expect(d.tones).toHaveLength(3);
+  });
+});
+
+describe("the water", () => {
+  const fishing = (key: string, age: number) => ({ ...near, splash: { key, age, size: 1 } });
+  const plops = (d: ReturnType<typeof device>) => d.ctx.createOscillator.mock.calls.length;
+
+  it("plops once for each splash, without a tune, and not for one that is over", async () => {
+    const d = device();
+    const flute = await woken(d);
+    for (const age of [0.01, 0.03, 0.05]) flute.frame(undefined, fishing("a in", age));
+    expect(plops(d)).toBe(1);
+    flute.frame(undefined, fishing("b in", 3));
+    expect(plops(d)).toBe(1);
+    flute.frame(undefined, fishing("b out", 0.1));
+    expect(plops(d)).toBe(2);
+    flute.on = false;
+    flute.frame(undefined, fishing("c in", 0.01));
+    expect(plops(d)).toBe(2);
+  });
+
+  it("takes the device in time when a line is on its way, and gives it back while the float waits", async () => {
+    const d = device();
+    const flute = await woken(d);
+    flute.frame(undefined);
+    d.ctx.currentTime += 4;
+    flute.frame(undefined);
+    expect(d.ctx.state).toBe("suspended");
+    flute.frame(undefined, { ...near, splash: undefined });
+    await new Promise((done) => setTimeout(done));
+    expect(d.ctx.state).toBe("running");
+    expect(plops(d)).toBe(0);
   });
 });
 

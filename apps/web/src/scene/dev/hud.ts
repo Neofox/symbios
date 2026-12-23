@@ -1,4 +1,4 @@
-import type { ActionKind, AnimalMode, Entity, Environment, LabExperiment, LabFrame, ObjectRule, StationRule, WaterBody, WorkshopRules, WorldEvent } from "@symbios/contracts";
+import type { ActionKind, AnimalMode, Entity, Environment, FishedEvent, LabExperiment, LabFrame, ObjectRule, StationRule, WaterBody, WorkshopRules, WorldEvent } from "@symbios/contracts";
 import { stationVariant } from "../render/entities.ts";
 import type { MetricsSnapshot } from "../render/metrics.ts";
 import type { ConnectionInfo } from "../stream/driver.ts";
@@ -204,7 +204,7 @@ function stateMark(s: HudState): string {
 const ACTS: Record<ActionKind, string> = {
   move_to: "Walking", inspect: "Looking closely", gather: "Gathering", eat: "Eating", drink: "Drinking", rest: "Resting", sleep: "Sleeping",
   plant: "Planting", water: "Watering", craft: "Making something", place: "Putting something down", wait: "Waiting", dig: "Digging",
-  build_block: "Building", clear: "Clearing", pick_up: "Picking something up", inscribe: "Making a work", play: "Playing a tune", post_letter: "Posting a letter",
+  build_block: "Building", clear: "Clearing", pick_up: "Picking something up", inscribe: "Making a work", play: "Playing a tune", post_letter: "Posting a letter", fish: "Fishing",
 };
 
 /** Each need, its picture, and what it is called when it is fine, low and very low. */
@@ -215,10 +215,23 @@ const NEEDS = [
   ["health", "health", "Health", "Hurt", "In danger"],
 ] as const;
 
-function activityWords(c: Entity): string {
+/** Ticks for which the end of a cast is told, in place of the gap before the next one: four seconds. */
+const TOLD_TICKS = 40;
+
+/** What a line brought up, in words. */
+function catchWords({ itemType }: FishedEvent): string {
+  if (!itemType) return "Nothing bit";
+  return itemType.startsWith("food.") ? `Caught a ${itemLabel(itemType).toLowerCase()}` : `Pulled out a ${itemLabel(itemType).toLowerCase()}`;
+}
+
+function activityWords(c: Entity, { events, tick }: Pick<HudState, "events" | "tick">): string {
   if (c.creature?.dozingSince !== undefined) return "Dozing, its mind is away";
   if (c.creature?.asleep) return "Sleeping";
   if (c.activity?.tune?.title) return `Playing “${c.activity.tune.title}”`;
+  if (!c.activity || c.activity.kind === "fish") {
+    const last = events.findLast((e) => e.actorId === c.id && e.payload.type === "fished");
+    if (last?.payload.type === "fished" && tick - last.tick >= 0 && tick - last.tick < TOLD_TICKS) return catchWords(last.payload);
+  }
   return c.activity ? ACTS[c.activity.kind] : "Standing still";
 }
 
@@ -244,7 +257,7 @@ export function worldBlocks(s: HudState): Block[] {
     // With its mind's card open, that one tells what it is doing.
     blocks.push({
       key: "body",
-      html: `${s.minding ? "" : `<p class="title">${esc(activityWords(c))}</p>`}<ul class="needs">${needs}</ul>${held ? `<p class="soft held">Holding: ${esc(itemLabel(held).toLowerCase())}</p>` : ""}`,
+      html: `${s.minding ? "" : `<p class="title">${esc(activityWords(c, s))}</p>`}<ul class="needs">${needs}</ul>${held ? `<p class="soft held">Holding: ${esc(itemLabel(held).toLowerCase())}</p>` : ""}`,
     });
   }
   return [...blocks, ...warningBlocks(s)];
@@ -256,21 +269,33 @@ function warningBlocks({ warnings }: HudState): Block[] {
 
 // ---- what was clicked
 
+/** What cooks on a campfire. Every other recipe of its burns wood down to charcoal. */
+const COOKS: Readonly<Record<string, string>> = {
+  "recipe.grilled_fish_twig": "a fish", "recipe.grilled_fish_plank": "a fish", "recipe.campfire_soup": "a soup", "recipe.campfire_tea": "a tea",
+};
+
+function fireWords({ job }: Entity): string {
+  if (!job) return "Cold, only a ring of stones";
+  const cooks = COOKS[job.recipeId];
+  return job.state === "running" ? `Burning${cooks ? `, with ${cooks} on it` : ""}` : cooks ? `Burnt out, ${cooks} is ready on it` : "Burnt out, charcoal in it";
+}
+
 /** What an animal is doing, in words. */
 const DOING: Record<AnimalMode, string> = {
   graze: "Grazing", walk: "Wandering", rest: "Resting", sleep: "Asleep", watch: "Watching the creature", flee: "Running away",
 };
 
-export function pickedBlocks(e: Entity, s: Pick<HudState, "workshop" | "name">): Block[] {
+export function pickedBlocks(e: Entity, s: Pick<HudState, "workshop" | "name" | "events" | "tick">): Block[] {
   const title = e.creature ? s.name : e.animal ? itemLabel(e.animal.species) : upper(e.label ?? itemLabel(e.placedItemType ?? e.assetId));
   const facts: string[] = [];
   const raw: [string, string][] = [["Id", e.id], ["Kind", e.kind.replaceAll("_", " ")], ["Asset", e.assetId]];
-  if (e.creature) facts.push(activityWords(e));
+  if (e.creature) facts.push(activityWords(e, s));
   if (e.animal) facts.push(DOING[e.animal.mode]);
   if (e.placedItemType && e.construction?.state === "complete") {
     const isPlaced = (rule: ObjectRule | StationRule) => rule.itemType === e.placedItemType && rule.assetId === e.assetId;
     const station = s.workshop.stations.find(isPlaced);
-    if (station?.mode === "processing") facts.push({ idle: "Empty and ready for work", working: "Working", ready: "Done, ready to collect" }[stationVariant(e)]);
+    if (station?.itemType === "station.campfire") facts.push(fireWords(e));
+    else if (station?.mode === "processing") facts.push({ idle: "Empty and ready for work", working: "Working", ready: "Done, ready to collect" }[stationVariant(e)]);
     const object = s.workshop.objects.find(isPlaced);
     if (object?.bears && !e.work) facts.push(...object.bears.map((kind) => ({ words: "Nothing is written on it yet", picture: "Nothing is painted on it yet", shape: "The stone is still rough" })[kind]));
     if (object?.lightPermille && object.lightRadiusMm) raw.push(["Work light", `${object.lightPermille}‰, ${object.lightRadiusMm / 1000} m`]);
@@ -364,9 +389,12 @@ function fieldList(rows: readonly (readonly [string, string])[]): string {
   return rows.length ? `<dl>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : "";
 }
 
+/** Items whose slug alone would say too little. */
+const NAMES: Readonly<Record<string, string>> = { "tool.rod": "Fishing rod" };
+
 /** "material.stone_axe" is a stone axe, and "seed.apple" is not an apple. */
 function itemLabel(slug: string): string {
-  return upper(slug.split(".").at(-1)!.replaceAll("_", " ")) + (slug.startsWith("seed.") ? " seed" : "");
+  return NAMES[slug] ?? upper(slug.split(".").at(-1)!.replaceAll("_", " ")) + (slug.startsWith("seed.") ? " seed" : "");
 }
 
 function describe(e: WorldEvent): string {
@@ -390,6 +418,8 @@ function describe(e: WorldEvent): string {
       return p.presence === "connected" ? "its mind is here" : "its mind left";
     case "doze_changed":
       return p.dozing ? "dozed off" : "woke up";
+    case "fished":
+      return catchWords(p).toLowerCase();
     default:
       return p.type.replaceAll("_", " ");
   }

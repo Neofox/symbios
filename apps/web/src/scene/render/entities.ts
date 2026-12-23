@@ -1,8 +1,9 @@
-import type { BlockVolumeSpec, Entity, GrowthStage, LabPlant, Vec3, Work, WorkshopRules } from "@symbios/contracts";
+import type { Activity, BlockPos, BlockVolumeSpec, Entity, GrowthStage, LabPlant, Vec3, Work, WorkshopRules } from "@symbios/contracts";
 import { Box3, Group, type Material, MathUtils, Matrix4, Mesh, type Object3D, type Raycaster, Vector3 } from "three";
 import type { PoseInterpolator, VisualPose } from "../stream/interpolation.ts";
 import type { WorldStore } from "../stream/world-store.ts";
 import type { Ground } from "../blocks/ground.ts";
+import { type Cast, castAt, drawsIn, lastDrawnIn, lingers } from "../cast.ts";
 import { AssetLibrary, type AssetTemplate } from "./assets.ts";
 import { type DrawnWork, drawWork, PLACE } from "./works.ts";
 import { approachCoverage, canopyMaterial, type FollowSightline, isCanopy } from "./follow-occlusion.ts";
@@ -12,7 +13,9 @@ import { AnimalController } from "./animal.ts";
 import { CreatureController } from "./creature.ts";
 import { Door, DOOR_AHEAD, type Doorway, type Leaf, leafAt, type Solid, type Walker } from "./door.ts";
 import { Feet, type Floor, LOOK_AHEAD } from "./feet.ts";
+import { Fire } from "./fire.ts";
 import { across, ladderAt, objectStance, perchFor, type Surroundings } from "./perch.ts";
+import { Tackle } from "./tackle.ts";
 import { wrapAngle } from "../stream/interpolation.ts";
 
 /**
@@ -72,6 +75,11 @@ interface Visual {
   work?: { seen: Work | undefined; key: string | undefined; drawn: DrawnWork | undefined };
   /** A letter box's flag, and how far up it is: 0 to 1. */
   flag?: { hinge: Object3D; up: number };
+  /** What a creature that fishes has on its line, and the water that it reaches: the middle of a surface block. */
+  cast?: { seen: Cast; reaches: Vec3 };
+  tackle?: Tackle;
+  /** The flames of a campfire. They are seen while it burns. */
+  fire?: Fire;
 }
 
 /** Seconds between two seeks of a lab that plays. When it plays fast every batch of ticks is one, and a door swings as it does in play. */
@@ -87,6 +95,13 @@ const ACROSS = -84 * Math.PI / 180;
 
 /** Seconds for a letter box's flag to go up or down. */
 const FLAG_SECONDS = 0.6;
+
+/** In its paw between two casts. */
+const ROD = "tool.rod";
+/** A creature that is faster than this has got up and walks (m/s). */
+const STILL = 0.12;
+/** A creature that rests within this many metres of a burning fire turns to it, if both are about as high. */
+const BY_FIRE = 3, AS_HIGH = 1.5;
 
 /**
  * Cosmetic foot placement, never authoritative: the top of the block support near an interpolated
@@ -114,9 +129,11 @@ export class EntityRegistry {
   ground: Ground | undefined;
   volume: BlockVolumeSpec;
   workshop: WorkshopRules | undefined;
+  stepMillis = 100;
   readonly #conditions = new Map<string, number>();
   shadowRevision = 0;
   readonly #surface = new Vector3();
+  readonly #tip = new Vector3();
   readonly #floor: Floor = (x, y, z) => footing(this.ground, x, y, z);
   /** A seek or a new stream since the last frame, the seconds since the one before, and whether the doors still move after it. */
   #sought = false;
@@ -181,6 +198,11 @@ export class EntityRegistry {
     return mouth?.localToWorld(out.set(-BLOWN, 0, AT_MOUTH[2]));
   }
 
+  /** What is to be seen of the creature's fishing now, if it fishes. */
+  cast(id: string): Cast | undefined {
+    return this.#visuals.get(id)?.cast?.seen;
+  }
+
   animal(id: string): AnimalController | undefined {
     return this.#visuals.get(id)?.animal;
   }
@@ -225,6 +247,8 @@ export class EntityRegistry {
   /** Draws the world `dt` seconds after the last frame. A lab says whether it plays, and how many seconds its own time went on. */
   sync(store: WorldStore, interp: PoseInterpolator, dt: number, lamplight: number, lab?: { playing: boolean; played: number }): void {
     const played = lab?.played ?? dt;
+    // A paused lab's own time stands still, and the interpolator's runs on.
+    const now = Math.min(interp.renderTime, store.simMillis);
     const seen = new Set<string>();
     const around: Surroundings = {
       volume: this.volume,
@@ -246,21 +270,25 @@ export class EntityRegistry {
       if (!v) v = this.#create(e);
       v.entity = e;
       v.pose = interp.visuals.get(id);
+      if (e.creature) this.#fish(v, store, now);
       v.lampStrength = lamplight;
       const { x, y, z } = v.root.position;
       const yaw = v.root.rotation.y;
       this.#place(v, e, around, interp, played);
       if (!v.feet && (x !== v.root.position.x || y !== v.root.position.y || z !== v.root.position.z || yaw !== v.root.rotation.y)) this.shadowRevision++;
       this.#float(v);
+      v.fire?.update(now);
       this.#applyAppearance(v);
       this.#applyWork(v);
       this.#raiseFlag(v, dt);
       if (v.creature) {
         if (v.pose) {
-          const target = v.pose.activity && store.targetPosition(v.pose.activity, interp.visuals);
+          const target = v.pose.activity && (store.targetPosition(v.pose.activity, interp.visuals) ?? this.#fireBy(v.pose));
+          v.creature.lift = v.cast?.seen.lift ?? 0;
           v.creature.update(dt, e, v.pose, targetYaw(target, v.pose), perchFor(v.pose, e.creature?.asleep, around), target ? target.y - v.root.position.y : 0);
         }
         this.#applyHeld(v);
+        this.#drawTackle(v);
       }
       if (v.animal && e.animal) v.animal.update(dt, e.animal.mode, v.pose?.visualSpeed ?? 0);
     }
@@ -300,6 +328,66 @@ export class EntityRegistry {
       door.node.rotation.y = yaw;
       this.shadowRevision++;
     }
+  }
+
+  /**
+   * Finds what there is to see of a creature's cast. The server clears its activity and its hand between
+   * two casts. It sits on with its rod then, until the line is in and a next cast had the time to begin.
+   */
+  #fish(v: Visual, store: WorldStore, now: number): void {
+    delete v.cast;
+    const { pose, entity: { creature } } = v;
+    let activity: Activity | undefined = pose?.activity;
+    if (!pose || (activity && (activity.kind !== "fish" || activity.phase !== "perform"))) return;
+    const last = lastDrawnIn(store.recentEvents, v.id, now);
+    if (!activity) {
+      if (!last || !lingers(last, now) || creature?.asleep || creature?.dozingSince !== undefined || pose.visualSpeed > STILL) return;
+      activity = { commandId: last.key, kind: "fish", phase: "perform", progress: 1, startedTick: Math.floor(last.at / this.stepMillis), targetPosition: this.#middle(last.cell) };
+      v.pose = { ...pose, activity, heldItem: ROD };
+    }
+    const reaches = last && drawsIn(last, now) ? this.#middle(last.cell) : activity.targetPosition;
+    if (reaches) v.cast = { seen: castAt(activity, last, now, this.stepMillis), reaches };
+  }
+
+  #middle(cell: BlockPos): Vec3 {
+    const { origin: o, blockMeters: b } = this.volume;
+    return { x: o.x + (cell.x + 0.5) * b, y: o.y + (cell.y + 0.5) * b, z: o.z + (cell.z + 0.5) * b };
+  }
+
+  /** Hangs the line on the tip of the rod in its paw, and lays the float on the real surface of the water. */
+  #drawTackle(v: Visual): void {
+    const tip = v.cast && v.held?.obj && this.#lib.definition(`item.${v.held.slug}`)?.attachmentPoints.find((p) => p.name === "tip");
+    const water = tip && this.#waterAt(v.cast!.reaches);
+    if (!water) return v.tackle?.hide();
+    if (!v.tackle) {
+      v.tackle = new Tackle(this.#lib, this.workshop?.fishing?.catches.map((c) => c.itemType) ?? []);
+      this.group.add(v.tackle.group);
+    }
+    v.tackle.show(v.cast!.seen, v.held!.obj!.localToWorld(this.#tip.copy(tip!.position)), water);
+  }
+
+  /** The surface in the block around `p`, or in the one below when the water has gone down since. */
+  #waterAt(p: Vec3): Vector3 | undefined {
+    const { origin: o, blockMeters: b } = this.volume;
+    const cell = { x: Math.floor((p.x - o.x) / b), y: Math.floor((p.y - o.y) / b), z: Math.floor((p.z - o.z) / b) };
+    for (let down = 0; down < 2; down++, cell.y--) {
+      const body = this.ground?.waterAtCell(cell);
+      if (body) return this.#surface.set(p.x, Math.min(body.levelMm / 1000, o.y + (cell.y + 1) * b), p.z);
+    }
+    return undefined;
+  }
+
+  /** The nearest burning fire that a creature rests at. */
+  #fireBy({ x, y, z, activity }: VisualPose): Vec3 | undefined {
+    if (activity?.kind !== "rest" || activity.phase !== "perform") return undefined;
+    let near = BY_FIRE, by: Vec3 | undefined;
+    for (const { fire, entity, root: { position: p } } of this.#visuals.values()) {
+      const far = Math.hypot(p.x - x, p.z - z);
+      if (!fire || stationVariant(entity) !== "working" || Math.abs(p.y - y) > AS_HIGH || far >= near) continue;
+      near = far;
+      by = p;
+    }
+    return by;
   }
 
   /** What a door's leaf cannot go through: blocks, and the box of every other placed object. */
@@ -344,6 +432,8 @@ export class EntityRegistry {
     const model = AssetLibrary.instantiate(t);
     v.model = model;
     v.root.add(model);
+    const fire = Fire.of(model);
+    if (fire) v.fire = fire;
     shadesLamps(model);
     this.shadowRevision++;
     model.traverse((o) => {
@@ -448,7 +538,7 @@ export class EntityRegistry {
         const rule = this.workshop?.objects.find(obj => obj.itemType === e.placedItemType && obj.assetId === e.assetId);
         strength = e.construction?.state === "complete" && rule?.lightPermille ? MathUtils.lerp(LAMP_BY_DAY, 1, v.lampStrength) : 0;
       }
-      for (const lamp of v.lights) lamp.strength = strength;
+      for (const lamp of v.lights) lamp.strength = strength * (v.fire?.glow ?? 1);
     }
     if (!v.variants.length) return;
     const stage = e.growth?.stage;
@@ -566,6 +656,8 @@ export class EntityRegistry {
     if (v.model) this.shadowRevision++;
     v.canopy?.material.dispose();
     v.work?.drawn?.dispose();
+    v.tackle?.dispose();
+    v.fire?.dispose();
     v.creature?.mixer.stopAllAction();
     v.animal?.mixer.stopAllAction();
     this.#visuals.delete(v.id);

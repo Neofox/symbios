@@ -453,10 +453,10 @@ async function main(): Promise<void> {
     if (hud.toolsOpen && letters) letters.open = false;
   }, active: () => hud.toolsOpen });
 
-  // ---- its flute. A recording that plays faster or stands still would only squeak.
+  // ---- its flute and its float. A recording that plays faster or stands still would only squeak.
   const flute = live ? new Flute(localStorage.getItem(SOUND) !== "off") : undefined;
   if (flute) {
-    const sound = { label: "Sound", hint: "The sound of its flute", active: () => flute.on, onClick: () => {
+    const sound = { label: "Sound", hint: "The sound of its flute, and of the water when it fishes", active: () => flute.on, onClick: () => {
       flute.on = !flute.on;
       localStorage.setItem(SOUND, flute.on ? "on" : "off");
     } };
@@ -589,7 +589,9 @@ async function main(): Promise<void> {
     }
     if (flute) {
       const { playing } = scene, ear = playing && scene.hear(playing.id);
-      flute.frame(ear && hearing(ear.distance) > 0 ? { ...playing, ...ear } : undefined);
+      // Between a throw and a catch there is nothing to hear from the float.
+      const cast = scene.entities.cast(CREATURE), bank = cast && (cast.afloat ?? 0) < 1 && scene.hear(CREATURE);
+      flute.frame(ear && hearing(ear.distance) > 0 ? { ...playing, ...ear } : undefined, bank && hearing(bank.distance) > 0 ? { ...bank, splash: cast.splash } : undefined);
     }
     if (now - statusTimer > 250 || (lab && scene.fieldFrame !== hudFrame)) {
       statusTimer = now;

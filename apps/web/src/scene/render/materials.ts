@@ -1,4 +1,5 @@
-import { MeshStandardMaterial, ShaderChunk, type Texture, type WebGLProgramParametersWithUniforms } from "three";
+import { BufferAttribute, type BufferGeometry, MeshStandardMaterial, ShaderChunk, type Texture, type WebGLProgramParametersWithUniforms } from "three";
+import { hexToLinear } from "../voxel/palette.ts";
 import { CLOUD_PARS, cloudUniforms, shadeSunlight } from "./clouds.ts";
 import { patchOnce } from "./shader-patch.ts";
 
@@ -165,6 +166,13 @@ totalEmissiveRadiance += diffuseColor.rgb * vEmissive * (0.12 + 2.6 * uNight);`,
   return m;
 }
 
+/** Gives a plain geometry one colour, which the voxels' shader reads at every corner. */
+export function painted<G extends BufferGeometry>(g: G, hex: string): G {
+  const n = g.getAttribute("position").count, linear = hexToLinear(hex);
+  g.setAttribute("color", new BufferAttribute(Float32Array.from({ length: n * 3 }, (_, i) => linear[i % 3]!), 3));
+  return g;
+}
+
 /** A window's panes: thin, a little blue, and nothing to a shadow. */
 export function glassMaterial(): MeshStandardMaterial {
   const hit = cache.get("glass");
@@ -181,4 +189,11 @@ export function letteringMaterial(paint: Texture): MeshStandardMaterial {
   const m = voxelMaterial({ fx: false }).clone();
   const { onBeforeCompile, customProgramCacheKey } = voxelMaterial({ fx: false });
   return Object.assign(m, { name: "voxel_lettering", map: paint, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, onBeforeCompile, customProgramCacheKey });
+}
+
+/** A ring on the water. Each has its own, which fades as the ring goes out, and it belongs to whoever asked for it. */
+export function rippleMaterial(): MeshStandardMaterial {
+  const m = voxelMaterial({ fx: false }).clone();
+  const { onBeforeCompile, customProgramCacheKey } = voxelMaterial({ fx: false });
+  return Object.assign(m, { name: "voxel_ripple", transparent: true, depthWrite: false, onBeforeCompile, customProgramCacheKey });
 }

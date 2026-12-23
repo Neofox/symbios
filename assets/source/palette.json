@@ -290,6 +290,9 @@
     { "name": "study_rock_3", "hex": "#82807b" },
     { "name": "study_rock_4", "hex": "#918d86" },
     { "name": "study_rock_5", "hex": "#b3b0aa" },
-    { "name": "study_rock_6", "hex": "#c1c0bb" }
+    { "name": "study_rock_6", "hex": "#c1c0bb" },
+    { "name": "flame.mid", "hex": "#ff9d3f", "emissive": 1 },
+    { "name": "flame.deep", "hex": "#ea6426", "emissive": 0.8 },
+    { "name": "ember", "hex": "#b8391f", "emissive": 0.5 }
   ]
 }

@@ -247,6 +247,7 @@ export class IslandScene {
     this.world = world;
     this.entities.volume = world.blocks.volume;
     this.entities.workshop = world.workshop;
+    this.entities.stepMillis = world.clock.stepMillis;
     let t0 = performance.now();
     const lap = (name: string) => {
       const now = performance.now();

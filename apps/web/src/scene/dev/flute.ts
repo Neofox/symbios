@@ -1,9 +1,11 @@
+import type { Splash } from "../cast.ts";
 import { type Playing, type Sound, soundsOf } from "../tune.ts";
 
 /**
  * The voice of the creature's flute, made from oscillators and a little breath, without a recording.
  * It keeps time with the world: each frame says how far the tune is, and the tones of the next moment
  * are laid out from there. So whoever comes late, or turns the sound on, hears it from the right place.
+ * The plop of a fishing float and of a catch that leaves the water come from the same device.
  *
  * A browser lets a page sound only once somebody clicked or pressed a key: `wake` is for that moment.
  */
@@ -26,12 +28,21 @@ export function hearing(distance: number): number {
   return loud < 0.01 ? 0 : loud;
 }
 
-/** What is heard now, and from where. */
-export interface Heard extends Playing {
+interface From {
   readonly distance: number;
   /** -1 is left and 1 is right. */
   readonly pan: number;
 }
+
+/** What is heard now, and from where. */
+export interface Heard extends Playing, From {}
+
+/** A line that is on its way through the air or out of the water, and what it stirred last. */
+export interface Fishing extends From {
+  readonly splash: Splash | undefined;
+}
+/** A splash that is older than this, in seconds, is over. */
+const FRESH = 0.25;
 
 interface Tone {
   /** Lets it die away from this moment on. */
@@ -123,6 +134,33 @@ function blow(ctx: AudioContext, way: Way, pitch: number, from: number, until: n
   };
 }
 
+/** Something breaks the water: a bubble that closes, and drops that fall back. */
+function plop(ctx: AudioContext, { breath }: Way, size: number, { distance, pan }: From): void {
+  const now = ctx.currentTime, loud = hearing(distance);
+  const out = ctx.createStereoPanner(), bubble = ctx.createOscillator(), round = ctx.createGain();
+  out.pan.value = pan * 0.7;
+  out.connect(ctx.destination);
+  bubble.frequency.setValueAtTime(330 / size, now);
+  bubble.frequency.linearRampToValueAtTime(820 / size, now + 0.07);
+  round.gain.setValueAtTime(0, now);
+  round.gain.linearRampToValueAtTime(0.13 * loud, now + 0.012);
+  round.gain.setTargetAtTime(0, now + 0.02, 0.03);
+  bubble.connect(round).connect(out);
+  bubble.start(now);
+  bubble.stop(now + 0.3);
+  const drops = ctx.createBufferSource(), wet = ctx.createBiquadFilter(), fall = ctx.createGain();
+  drops.buffer = breath;
+  wet.type = "bandpass";
+  wet.frequency.value = 2600 / size;
+  wet.Q.value = 0.7;
+  fall.gain.setValueAtTime(0, now);
+  fall.gain.linearRampToValueAtTime(0.05 * size * size * loud, now + 0.02);
+  fall.gain.setTargetAtTime(0, now + 0.04, 0.06 * size);
+  drops.connect(wet).connect(fall).connect(out);
+  drops.start(now);
+  drops.stop(now + 0.8);
+}
+
 export class Flute {
   readonly #make: () => AudioContext;
   #on: boolean;
@@ -141,6 +179,8 @@ export class Flute {
   #began = 0;
   #tone: Tone | undefined;
   #quietSince: number | undefined;
+  /** The splash that was heard last. */
+  #splashed: string | undefined;
 
   constructor(on: boolean, make: () => AudioContext = () => new AudioContext()) {
     this.#on = on;
@@ -173,11 +213,11 @@ export class Flute {
   }
 
   /** Call it every frame, with what is heard then or nothing. */
-  frame(heard: Heard | undefined): void {
+  frame(heard: Heard | undefined, fishing?: Fishing): void {
     const ctx = this.#ctx, way = this.#way;
-    this.#heard = heard !== undefined && this.#on;
+    this.#heard = (heard ?? fishing) !== undefined && this.#on;
     if (!ctx || !way) return;
-    if (!heard || !this.#on) {
+    if (!this.#heard) {
       this.#hush();
       if (ctx.state !== "running") return;
       this.#quietSince ??= ctx.currentTime;
@@ -186,6 +226,12 @@ export class Flute {
     }
     this.#quietSince = undefined;
     if (ctx.state !== "running") return this.#resume(ctx);
+    const splash = fishing?.splash;
+    if (splash && splash.key !== this.#splashed) {
+      this.#splashed = splash.key;
+      if (splash.age < FRESH) plop(ctx, way, splash.size, fishing);
+    }
+    if (!heard) return this.#hush();
     const now = ctx.currentTime, at = heard.at / 1000;
     way.level.gain.setTargetAtTime(LOUDNESS * hearing(heard.distance), now, 0.08);
     way.pan.pan.setTargetAtTime(heard.pan * 0.7, now, 0.08);

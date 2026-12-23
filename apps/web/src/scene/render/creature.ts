@@ -10,13 +10,14 @@ import type { Perch, Stance } from "./perch.ts";
  * phase) and from how far the visual pose actually moved, then crossfades.
  * It eases the model onto the bed, seat or rungs it is given (perch.ts) and
  * back to the entity's own position. Procedural layers on top: gaze toward the
- * action target, blinking and drowsy eyes, sprout droop from the energy need.
+ * action target, blinking and drowsy eyes, sprout droop from the energy need, and
+ * the rod that is raised to throw its line and to draw it in.
  * Cosmetic only: nothing here decides that an action happened; a held pose
  * plays idle, never a walk.
  */
 
 export type ClipName = "idle" | "walk" | "run" | "gather" | "eat" | "drink" | "sleep" | "rest" | "plant" | "water" | "craft" | "work" | "inspect"
-  | "climb" | "cling" | "ladder_work" | "dig" | "dig_ahead" | "build" | "build_ahead" | "pick_up" | "sit" | "wake" | "tired" | "play";
+  | "climb" | "cling" | "ladder_work" | "dig" | "dig_ahead" | "build" | "build_ahead" | "pick_up" | "sit" | "wake" | "tired" | "play" | "fish";
 
 /** What the clip depends on besides the activity itself. */
 export interface Around {
@@ -66,7 +67,7 @@ export function clipForActivity(activity: Activity | undefined, visualSpeed: num
 function worksOnLadder(activity: Activity | undefined): boolean {
   if (activity?.phase !== "perform") return false;
   const { kind } = activity;
-  return kind === "dig" || kind === "build_block" || kind === "place" || kind === "pick_up" || kind === "clear" || kind === "gather";
+  return kind === "dig" || kind === "build_block" || kind === "place" || kind === "pick_up" || kind === "clear" || kind === "gather" || kind === "fish";
 }
 
 function performClip(activity: Activity, around: Around): ClipName {
@@ -99,7 +100,8 @@ function performClip(activity: Activity, around: Around): ClipName {
     case "post_letter":
       return "work";
     case "play":
-      return "play";
+    case "fish":
+      return activity.kind;
     case "inspect":
       return "inspect";
     case "move_to":
@@ -108,8 +110,8 @@ function performClip(activity: Activity, around: Around): ClipName {
   }
 }
 
-/** The clips that turn the body toward the action's target. */
-const AIMED: ReadonlySet<ClipName> = new Set(["work", "craft", "gather", "plant", "water", "dig", "dig_ahead", "build", "build_ahead", "pick_up"]);
+/** The clips that turn the body toward the action's target, or toward the fire that it rests at. */
+const AIMED: ReadonlySet<ClipName> = new Set(["rest", "work", "craft", "gather", "plant", "water", "dig", "dig_ahead", "build", "build_ahead", "pick_up", "fish"]);
 
 /** Falls back gracefully when an asset lacks a clip. */
 const FALLBACK: Record<ClipName, ClipName[]> = {
@@ -138,6 +140,7 @@ const FALLBACK: Record<ClipName, ClipName[]> = {
   wake: ["idle"],
   tired: ["idle"],
   play: ["eat", "gather", "idle"],
+  fish: ["rest", "idle"],
 };
 
 type Turn = readonly [x: number, y: number, z: number];
@@ -187,6 +190,9 @@ const EASE: Record<Perch["kind"], { seconds: number; hop: number }> = { bed: { s
 const SHUT: Partial<Record<ClipName, readonly [number, number]>> = { wake: [0.36, 0.66], tired: [0.53, 0.73] };
 /** How far a tired creature's eyes open. */
 const DROWSY = 0.55;
+/** What moves when a rod is raised, and its share: the arm that holds it, the other paw on it, and the back. */
+const RAISES = [["arm_r", -1], ["arm_l", -0.8], ["body", -0.12]] as const;
+const ACROSS = new Vector3(1, 0, 0), TURN = new Quaternion();
 
 /** Seconds of the crossfade into `next`. Lying down and getting up take as long as the way to the bed. */
 function fadeSeconds(prev: string | undefined, next: string): number {
@@ -209,6 +215,9 @@ export class CreatureController {
   /** The overlaid nodes as the clips left them: the mixer does not write a value that did not change. */
   readonly #headClip = { position: new Vector3(), rotation: new Euler() };
   #sproutClip = 0;
+  readonly #raises: { node: Object3D; share: number; clip: Quaternion }[] = [];
+  /** Degrees that it raises its fishing rod over the place where the clip holds it (cast.ts). */
+  lift = 0;
   readonly #muzzle: Object3D | undefined;
   readonly #restPosition: Vector3;
   readonly #restYaw: number;
@@ -248,6 +257,10 @@ export class CreatureController {
     }
     this.#head = root.getObjectByName("head");
     this.#sprout = root.getObjectByName("sprout");
+    for (const [name, share] of RAISES) {
+      const node = root.getObjectByName(name);
+      if (node) this.#raises.push({ node, share: share * MathUtils.DEG2RAD, clip: new Quaternion() });
+    }
     root.traverse((o) => {
       if (o.name === "eye_l" || o.name === "eye_r") this.#eyes.push(o);
     });
@@ -331,8 +344,10 @@ export class CreatureController {
       this.#head.rotation.copy(this.#headClip.rotation);
     }
     if (this.#sprout) this.#sprout.rotation.z = this.#sproutClip;
+    for (const r of this.#raises) r.node.quaternion.copy(r.clip);
     this.mixer.update(dt);
     this.#keepClipPose();
+    if (this.#current === "fish" && this.lift) for (const r of this.#raises) r.node.quaternion.premultiply(TURN.setFromAxisAngle(ACROSS, r.share * this.lift));
 
     // Gaze: turn the head toward the target, limited, and only when awake and not walking fast.
     const sleeping = this.#current === "sleep";
@@ -358,13 +373,14 @@ export class CreatureController {
     }
   }
 
-  /** The head and sprout as the clips alone pose them. */
+  /** What the overlays move, as the clips alone pose it. */
   #keepClipPose(): void {
     if (this.#head) {
       this.#headClip.position.copy(this.#head.position);
       this.#headClip.rotation.copy(this.#head.rotation);
     }
     if (this.#sprout) this.#sproutClip = this.#sprout.rotation.z;
+    for (const r of this.#raises) r.clip.copy(r.node.quaternion);
   }
 
   /** Moves the drawn model on toward `perch`, or toward the entity's own stance without one. */
