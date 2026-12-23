@@ -123,8 +123,10 @@ type Place struct {
 	// something hung on it.
 	Casts int `json:"casts,omitzero"`
 	Bites int `json:"bites,omitzero"`
-	// Wide is the most blocks of its surface that it has seen at once.
-	Wide int `json:"wide,omitzero"`
+	// Wide is the most blocks of its surface that it has seen at once, and Ice
+	// when it saw it frozen, if it was at its last look.
+	Wide int            `json:"wide,omitzero"`
+	Ice  contracts.Tick `json:"ice,omitzero"`
 }
 
 // Ground is a spot of some kind of ground.
@@ -227,6 +229,12 @@ func (k *Known) glimpse(o contracts.Observation, saved contracts.Tick) {
 				p.Had = append(p.Had, string(had.ItemType))
 			}
 		}
+		if t.water != nil {
+			p.Wide = int(t.water.CellsInRange)
+			if t.water.Frozen != nil {
+				p.Ice = max(1, o.Tick)
+			}
+		}
 		if t.entity != nil {
 			p.Moves = t.entity.Animal != nil
 			p.Bed = slices.Contains(t.entity.Affordances, contracts.ActionKindSleep)
@@ -270,6 +278,7 @@ func (k *Known) keep(seen []glimpse, saved contracts.Tick) []glimpse {
 			}
 			if was := k.Places[id]; was != nil {
 				now.Went, now.Good, now.Stood = was.Went, was.Good, was.Stood
+				now.Casts, now.Bites, now.Wide = was.Casts, was.Bites, max(now.Wide, was.Wide)
 				now.Shows = was.Shows || len(now.Had) > 0
 				now.Picked, now.PickedItem, now.Bared, now.BareFor, now.Failed = was.Picked, was.PickedItem, was.Bared, was.BareFor, was.Failed
 				k.watchReturn(&now, g.Tick)

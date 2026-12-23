@@ -28,11 +28,13 @@ const (
 	restPiece   = 120_000      // it sits for so long at a time, and hears the bell in between
 	sleepAgain  = 3 * 3600_000 // between two naps of its own accord
 	barrenAfter = 12           // casts without a bite, and it leaves that water alone
+	iceLasts    = 6 * 3600_000 // so long it does not look again whether the ice has gone
+	mostShores  = 4            // walks in a row to some water without a cast
 )
 
-// leisure says whether a step is a time of rest.
+// leisure says whether a step is a time of rest. A minute on a stool is none.
 func (s Step) leisure() bool {
-	return s.Do == DoRest && s.Count > 1 || s.Do == DoNap || s.Do == DoFish
+	return s.Do == DoRest && s.Count != 1 || s.Do == DoNap || s.Do == DoFish
 }
 
 // quiet says that it has put its thoughts aside.
@@ -65,7 +67,7 @@ func (m *Mind) takesABreak(o contracts.Observation, seen []thing) {
 		in.Break = m.Tick + m.ticks(busyMillis+60_000*int64(m.chance(9)))
 	}
 	between := len(in.Steps) == 0 || in.Steps[0].Began == 0 || in.Steps[0].Do == DoBuild && len(m.Known.Scaffold) == 0
-	if m.Tick < in.Break || !between || !m.led() || in.Bell || evening(o) || slices.ContainsFunc(in.Steps, Step.leisure) {
+	if m.Tick < in.Break || !between || !m.led() || in.Urged || evening(o) || slices.ContainsFunc(in.Steps, Step.leisure) {
 		return
 	}
 	type choice struct {
@@ -102,6 +104,24 @@ func (m *Mind) takesABreak(o contracts.Observation, seen []thing) {
 	}
 	in.Steps = append(pause, in.Steps...)
 	m.heard("You had been busy for a while, and put everything down.")
+}
+
+// homeward ends a time of rest because it goes home for the night.
+func (m *Mind) homeward() {
+	if in := &m.Inner; m.quiet() {
+		m.rested(in.Steps[0])
+		in.Steps, in.Free = in.Steps[1:], m.Tick
+	}
+}
+
+// mostly says whether an item is what usually hangs on its line. For a twig that
+// came up once it does not go fishing.
+func (k *Known) mostly(item string) bool {
+	all := 0
+	for _, n := range k.Caught { // in any order: a sum
+		all += n
+	}
+	return 2*k.Caught[item] > all
 }
 
 // rested ends a time of rest.
@@ -191,8 +211,14 @@ func (m *Mind) rests(o contracts.Observation, seen []thing, s *Step, last Verb, 
 			}
 		}
 	}
+	if last == Rest && came != Good {
+		if s.Thing == "" {
+			return stuck, came
+		}
+		s.Thing, s.Kind = "", "" // not there, then
+	}
 	left := m.left(s)
-	if left <= 0 || last == Rest && came != Good {
+	if left <= 0 {
 		return done, ""
 	}
 	p, why := &contracts.RestParams{DurationMillis: min(left, restPiece)}, "It sits down for a while and thinks of nothing much."
@@ -286,10 +312,12 @@ func (m *Mind) fishes(o contracts.Observation, seen []thing, s *Step, last Verb,
 func (m *Mind) cast(o contracts.Observation, seen []thing, s *Step) (outcome, Result) {
 	id, t := m.fishingPlace(o, seen, s)
 	switch {
-	case id == "":
+	case id == "" || s.Walks >= mostShores && (t == nil || t.water.Cast == nil):
 		return stuck, "no_water_to_fish"
 	case t != nil && t.water.Cast != nil:
-		m.left(s)
+		if s.Walks = 0; s.Do == DoFish {
+			m.left(s)
+		}
 		slug := contracts.Slug(rod)
 		return m.act(s, Idea{Verb: Fish, Thing: t.id, Kind: t.kind, Why: "It watches the float and thinks of nothing much."},
 			contracts.ActionParams{FishParams: &contracts.FishParams{ItemType: slug, Source: contracts.WaterSource{BodyID: t.water.BodyID, Cell: *t.water.Cast}}}, o), ""
@@ -298,6 +326,7 @@ func (m *Mind) cast(o contracts.Observation, seen []thing, s *Step) (outcome, Re
 			m.Known.Avoid[id] = m.Tick + m.ticks(20*60_000) // from there its line does not reach the water
 			return m.cast(o, seen, s)
 		}
+		s.Walks++
 		return m.act(s, Idea{Verb: GoTo, Thing: id, Kind: t.kind, Why: "It wants to fish there."}, t.approach(2), o), ""
 	}
 	p := m.Known.Places[id]
@@ -306,6 +335,7 @@ func (m *Mind) cast(o contracts.Observation, seen []thing, s *Step) (outcome, Re
 		m.Known.Avoid[id] = m.Tick + m.ticks(20*60_000)
 		return m.cast(o, seen, s)
 	}
+	s.Walks++
 	return m.act(s, Idea{Verb: Return, Thing: id, Kind: p.Kind, Why: "It wants to fish there."}, contracts.ActionParams{MoveToParams: &contracts.MoveToParams{Position: &at, ArriveWithinMeters: &within}}, o), ""
 }
 
@@ -341,20 +371,12 @@ func (m *Mind) fishingPlace(o contracts.Observation, seen []thing, s *Step) (str
 		}
 	}
 	for id, p := range k.Places { // in any order: the best is the best
-		if cm := distance(from, p.At); strings.HasPrefix(p.Kind, "water.") && !sight[id] && (cm < 15_000 || id == s.Thing) {
+		ice := p.Ice > 0 && m.Tick-p.Ice < m.ticks(iceLasts)
+		if cm := distance(from, p.At); strings.HasPrefix(p.Kind, "water.") && !sight[id] && !ice && (cm < 15_000 || id == s.Thing) {
 			weigh(id, cm, nil)
 		}
 	}
 	return best, there
-}
-
-// waters remembers how wide the waters are that it sees.
-func (m *Mind) waters(o contracts.Observation) {
-	for _, w := range o.Water {
-		if p := m.Known.Places[string(w.BodyID)]; p != nil {
-			p.Wide = max(p.Wide, int(w.CellsInRange))
-		}
-	}
 }
 
 // fished takes in how a cast went.

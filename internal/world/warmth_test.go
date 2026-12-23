@@ -93,13 +93,13 @@ func TestACampfire(t *testing.T) {
 	t.Logf("%.1f beside the cold ashes, %.1f by the fire", cold.FeltCelsius, warm.FeltCelsius)
 
 	// The farther, the less, and nothing from five metres on.
-	feet, _ := s.feetOf(s.Entity(pickUpActor))
-	last := s.fireWarmth(s.Entity(pickUpActor))
-	for _, away := range []int{4, 7, 12} {
+	at := cellOf(fire.Construction.Anchor)
+	last := int64(fireWarms + 1)
+	for _, away := range []int{2, 5, 8, 11} {
 		q := s.Clone()
-		placeCreature(t, q, pickUpActor, Cell{feet.X, feet.Y + 2, feet.Z - away})
+		placeCreature(t, q, pickUpActor, Cell{at.X + 1, at.Y + 2, at.Z - away})
 		w := q.fireWarmth(q.Entity(pickUpActor))
-		if w >= last || away == 12 && w != 0 {
+		if w >= last || away == 11 && w != 0 {
 			t.Errorf("%d blocks away it gives %d, nearer %d", away, w, last)
 		}
 		last = w

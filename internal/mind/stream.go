@@ -710,7 +710,14 @@ func (m *Mind) thought(q Asking, a Answer) {
 		in.Empty = len(in.Steps) == 0
 		return
 	}
-	steps := []Step{}
+	steps, calm := []Step{}, int64(0)
+	if w.KeepOn {
+		for _, s := range in.Steps {
+			if s.leisure() {
+				calm += s.Count
+			}
+		}
+	}
 	for _, wish := range first(w.Steps, roomSteps) {
 		s, why := m.means(wish, q)
 		if why == "" {
@@ -719,6 +726,11 @@ func (m *Mind) thought(q Asking, a Answer) {
 		if why != "" {
 			m.heard("You wanted to %s %s, but %s.", strings.ReplaceAll(string(wish.Do), "_", " "), wish.What, why)
 			continue
+		}
+		if s.leisure() {
+			if calm += s.Count; calm > mostLeisure {
+				continue // that much rest is enough before the next thought
+			}
 		}
 		s.By = q.Layer
 		steps = append(steps, s)

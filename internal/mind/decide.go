@@ -169,6 +169,7 @@ func (m *Mind) decide(o contracts.Observation) {
 		return
 	}
 	if evening(o) && m.goHome(o) {
+		m.homeward()
 		return
 	}
 	if m.Inner.Slept {

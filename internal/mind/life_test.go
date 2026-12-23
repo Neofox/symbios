@@ -44,6 +44,8 @@ type life struct {
 	path     float64
 	been     map[[2]int]bool
 	over     func() bool // ends the life early
+	// alters changes what it sees, before it sees it.
+	alters func(*contracts.Observation)
 	// carries is what it wakes with, instead of three berries and two seeds.
 	carries []contracts.ItemStack
 	// blocks are the cells that were built or dug, as the world has them now.
@@ -59,6 +61,9 @@ type life struct {
 var errOver = errors.New("over")
 
 func (l *life) Take(r contracts.MindReply) (runtime.LabWant, error) {
+	if r.MindSeen != nil && l.alters != nil {
+		l.alters(&r.MindSeen.Observation)
+	}
 	want, err := l.Life.Take(r)
 	if want.Act != nil {
 		l.ideas, l.since = append(l.ideas, l.mind.Doing.Idea), append(l.since, l.mind.Tick)

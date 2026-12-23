@@ -175,10 +175,20 @@ func TestItIsNotAlwaysBusy(t *testing.T) {
 				}
 			}
 			share := calm * 100 / awake
-			for id, p := range l.mind.Known.Places {
-				if p.Casts > 0 {
-					t.Logf("life %d: %d casts into %s, %d blocks wide, %d bites", seed, p.Casts, id, p.Wide, p.Bites)
+			// It remembers of each water how often it cast there, and what bit.
+			casts, bites := 0, 0
+			for _, p := range l.mind.Known.Places {
+				casts, bites = casts+p.Casts, bites+p.Bites
+			}
+			for _, e := range l.events {
+				if f := e.Payload.FishedEvent; f != nil {
+					if casts--; f.ItemType != nil {
+						bites--
+					}
 				}
+			}
+			if casts != 0 || bites != 0 {
+				t.Errorf("life %d: its memory of the waters is off by %d casts and %d bites", seed, casts, bites)
 			}
 			t.Logf("life %d: quiet for %d%% of five hours, in %d breaks and %d ways, caught %v, asked %d questions", seed, share, breaks, len(ways), l.mind.Known.Caught, asked)
 			if share < 12 || share > 45 || len(ways) < 2 || during > 0 || asked < 60 {
@@ -187,4 +197,159 @@ func TestItIsNotAlwaysBusy(t *testing.T) {
 		})
 	}
 	all.Wait()
+}
+
+// What an independent reviewer found in its quiet time.
+
+// Its memory knows ice, too. When the ponds are frozen it does not walk from
+// one to the next.
+func TestItDoesNotFishInIce(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("lives four hours, three times")
+	}
+	var all sync.WaitGroup
+	for _, seed := range []uint64{2, 3, 5} {
+		all.Go(func() {
+			w := &wise{}
+			l := newLife(t, mind.Birth{Seed: seed}, false, w.think)
+			l.carries = []contracts.ItemStack{stack("food.berry", 3), stack("tool.rod", 1)}
+			l.alters = func(o *contracts.Observation) {
+				for i := range o.Water {
+					if o.Water[i].Kind == contracts.WaterBodyKindPool {
+						o.Water[i].Frozen, o.Water[i].Cast = new(true), nil
+					}
+				}
+			}
+			l.run(t, 4*36000)
+			row, most := 0, 0
+			for _, i := range l.ideas {
+				if row++; i.Why != "It wants to fish there." {
+					row = 0
+				}
+				most = max(most, row)
+			}
+			if most > 4 {
+				t.Errorf("life %d: with ice on the ponds it walked %d times in a row to fish somewhere", seed, most)
+			}
+		})
+	}
+	all.Wait()
+	news := ""
+	s := script(t, []contracts.ItemStack{stack("tool.rod", 1)}, steps(mind.Wish{Do: mind.DoFish}), func(q mind.Question) mind.Answer {
+		news = strings.Join(q.Scene.News, " | ")
+		return goOn(q)
+	})
+	s.l.alters = func(o *contracts.Observation) {
+		for i := range o.Water {
+			o.Water[i].Frozen, o.Water[i].Cast = new(true), nil
+		}
+	}
+	s.l.over = func() bool { return news != "" }
+	s.l.run(t, 6000)
+	if !strings.Contains(news, "no water near by to fish in") {
+		t.Errorf("with ice on all water it heard %q", news)
+	}
+}
+
+// A letter that no thought fetches does not cost it its rest for ever. And
+// one that ends a rest does not bring the next one on at once.
+func TestALetterAndItsBreaks(t *testing.T) {
+	t.Parallel()
+	begins := func(l *life) (at []contracts.Tick) {
+		for i, d := range l.ideas {
+			if d.Verb == mind.Rest && d.Layer == mind.BuiltIn && (i == 0 || l.ideas[i-1].Verb != mind.Rest) {
+				at = append(at, l.since[i])
+			}
+		}
+		return at
+	}
+	busy := steps(mind.Wish{Do: mind.DoExplore, Count: 5}, mind.Wish{Do: mind.DoExplore, Count: 5})
+	s := script(t, nil, busy)
+	s.l.visits = map[contracts.Tick][]contracts.NewLetter{600: letterFrom("Anna", "Hello!")}
+	s.l.run(t, 3*36000)
+	if n := len(begins(s.l)); n < 3 {
+		t.Errorf("with an unread letter it took %d breaks in three hours", n)
+	}
+
+	s = script(t, nil, busy)
+	var rang contracts.Tick
+	s.l.over = func() bool {
+		if rang == 0 && s.l.mind.Doing != nil && s.l.mind.Doing.Idea.Verb == mind.Rest && s.l.mind.Tick > 600 {
+			rang = s.l.mind.Tick
+			s.l.visits = map[contracts.Tick][]contracts.NewLetter{rang + 100: letterFrom("Anna", "Hello!")}
+		}
+		return rang > 0 && s.l.mind.Tick > rang+12000
+	}
+	s.l.run(t, 4*36000)
+	for _, at := range begins(s.l) {
+		if at > rang && at < rang+9000 {
+			t.Errorf("a letter ended its rest at %d, and it sat down again at %d", rang, at)
+		}
+	}
+	if rang == 0 {
+		t.Error("it never rested")
+	}
+}
+
+// A break that begins just before dusk ends when it goes home. In the evening
+// it has thoughts again.
+func TestDuskEndsItsRest(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("lives a day")
+	}
+	var dusk contracts.Tick
+	evening := 0
+	s := script(t, nil, steps(mind.Wish{Do: mind.DoRest, Count: 1}, mind.Wish{Do: mind.DoRest, Count: 1}))
+	think := s.l.Think
+	s.l.Think = func(q mind.Question) (mind.Answer, contracts.Tick) {
+		if dusk > 0 {
+			evening++
+		}
+		return think(q)
+	}
+	s.l.over = func() bool {
+		m := s.l.mind
+		if v := m.View; dusk == 0 && v != nil && v.Environment.TimeOfDay > 0.6 && v.Environment.Daylight < 0.16 {
+			dusk = m.Tick
+			m.Known.Places["ent_000036"] = &mind.Place{Kind: "furniture.bed", At: contracts.Vec3{X: -9, Y: 7, Z: 11.75}, Seen: dusk, Went: dusk, Bed: true} // it knows the way
+			m.Inner.Steps = append([]mind.Step{{Do: mind.DoRest, Count: 15, By: mind.BuiltIn}}, m.Inner.Steps...)
+		}
+		return dusk > 0 && m.Tick > dusk+18000
+	}
+	s.l.run(t, 230_000)
+	if dusk == 0 || evening < 4 {
+		t.Errorf("dusk came at %d, and in the half hour after that it had %d thoughts", dusk, evening)
+	}
+}
+
+// One thing that came up on its line once does not make it fish for more of them. And no
+// answer orders more than one long rest.
+func TestItIsNotSentToFishForTwigs(t *testing.T) {
+	t.Parallel()
+	// Of wool there is none to find here.
+	s := script(t, []contracts.ItemStack{stack("material.wool", 1), stack("tool.rod", 1)}, steps(mind.Wish{Do: mind.DoGet, What: "material.wool", Count: 8}), goOn)
+	s.l.over = func() bool {
+		s.l.mind.Known.Caught = map[string]int{"material.fish": 5, "material.wool": 1}
+		return false
+	}
+	s.l.run(t, 6000)
+	for _, i := range s.l.ideas {
+		if i.Verb == mind.Fish && i.Layer != mind.BuiltIn {
+			t.Fatalf("it fishes for wool: %+v", i)
+		}
+	}
+
+	all := make([]mind.Wish, 12)
+	for i := range all {
+		all[i] = mind.Wish{Do: []mind.Deed{mind.DoRest, mind.DoNap}[i%2], Count: 20}
+	}
+	next := contracts.Tick(0)
+	s = script(t, nil, steps(all...), func(q mind.Question) mind.Answer { next = s.l.mind.Tick; return goOn(q) })
+	s.l.over = func() bool { return next != 0 }
+	s.l.run(t, 3*36000)
+	if next == 0 || next > 25*600 {
+		t.Errorf("after an answer of twelve rests its next thought came at tick %d", next)
+	}
 }

@@ -617,7 +617,7 @@ func (m *Mind) obtain(o contracts.Observation, seen []thing, s *Step, item strin
 			return how, why
 		}
 	}
-	if m.Known.Caught[item] > 0 && held(o, rod) > 0 {
+	if m.Known.mostly(item) && held(o, rod) > 0 {
 		if how, why := m.cast(o, seen, s); how == acting {
 			return how, why
 		}

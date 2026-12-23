@@ -11,9 +11,9 @@ Three lives with a made-up model, five hours each, with a rod in the pack
 
 | Life | Quiet | Breaks | Caught | Questions, of them in quiet time |
 | - | -: | -: | - | -: |
-| 2 | 22 % | 28 | 21 fish, 3 reeds | 218, none |
-| 3 | 19 % | 23 | 20 fish, 5 reeds | 220, none |
-| 5 | 24 % | 9 | 17 fish | 214, none |
+| 2 | 20 % | 13 | 19 fish | 230, none |
+| 3 | 20 % | 12 | 17 fish, 2 reeds | 223, none |
+| 5 | 30 % | 9 | 23 fish, 4 reeds | 210, none |
 
 A question that goes out in the very moment in which a break begins does not count.
 
@@ -57,6 +57,34 @@ Two made-up moments, asked three times in all, for $0.0015:
 It made a campfire, set it down, lit it and rested by it for ten minutes. With a rod in
 its pack it went fishing at the sea, and at the pool, and told a sheep to keep its
 woolly feet out of its fishing spot.
+
+## In the viewer
+
+It sits at the water with its rod out, the float bobs on the real surface, and what hung
+on the line comes up only after the world has told it. The campfire flickers and lights
+whoever sits by it. [By day](s9c-pond.png) · [a catch](s9c-catch.png) ·
+[at dusk](s9c-dusk.png) · [by the fire](s9c-fire.png)
+
+## A fourth review
+
+A reviewer who had not seen the reasoning reported eight findings. The first seven were
+reproduced, and all of them are fixed. Four tests stand for them, and each fails on the
+code from before.
+
+1. **What it knew of a water was gone at its next look:** how often it had cast there,
+   and what bit. So it never left a pool without fish.
+2. **With ice on the ponds it walked from one to the next** for forty minutes, 58 walks in
+   a row. It remembers the ice now, and gives up after four.
+3. A letter that no thought fetched kept it from resting at all.
+4. A rest that the bell ended did not count, so the next one began a moment later.
+5. A break that began just before dusk silenced it until night.
+6. After one twig on its line it fished for twigs.
+7. One answer could order four hours of rest.
+8. A rest on a seat that was taken counted as a rest, and a save did not check where the
+   float of a running cast was.
+
+Open: a closed door does not stop the warmth of a fire outside, because sight ignores
+the things that stand about.
 
 ## Found on the way
 

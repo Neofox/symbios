@@ -240,7 +240,6 @@ func (m *Mind) saved(tick contracts.Tick) {
 func (m *Mind) see(o contracts.Observation) {
 	m.Tick, m.LookedAt, m.View = max(m.Tick, o.Tick), o.Tick, &o
 	m.Known.glimpse(o, m.SavedTick)
-	m.waters(o)
 	m.Inner.Feels = feels(o)
 	if m.outrun(o) {
 		left := m.Doing.Command.CommandID

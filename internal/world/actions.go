@@ -508,6 +508,9 @@ func (s *State) validateActionStatus(a activeAction, rec *CommandRecordState) er
 		if p := rec.Command.Action.PlayParams; act != nil && ((act.Tune != nil) != (p != nil) || p != nil && !reflect.DeepEqual(*act.Tune, p.Tune)) {
 			return fmt.Errorf("world: invalid tune for %s", a.CommandID)
 		}
+		if act != nil && rec.Command.Action.FishParams != nil && !sameSelection(act.TargetPosition, fishTarget(s, rec.Command)) {
+			return fmt.Errorf("world: invalid water for %s", a.CommandID)
+		}
 		if act != nil && isPersonal(a.Kind) && (!sameSelection(act.TargetEntityID, personalTargetID(rec.Command.Action)) || !sameSelection(act.TargetPosition, a.personalTarget(s, rec.Command))) {
 			return fmt.Errorf("world: invalid personal target for %s", a.CommandID)
 		}
