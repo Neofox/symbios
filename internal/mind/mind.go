@@ -19,7 +19,7 @@ import (
 )
 
 // Version is the format of a saved mind. Another version is refused.
-const Version = 2
+const Version = 3
 
 // Input is one thing that reached the mind. Exactly one field is set.
 type Input struct {
@@ -82,6 +82,9 @@ type Doing struct {
 	// Asked is false again after a lost connection: it is not sure that the
 	// world heard, so it asks once more under the same name.
 	Asked bool `json:"asked"`
+	// At is where it was when it had the idea, and Got how its pack changed.
+	At  contracts.Vec3 `json:"at"`
+	Got []Stack        `json:"got,omitzero"`
 }
 
 var errOrder = errors.New("mind: a life begins with one birth")
@@ -202,6 +205,10 @@ func (m *Mind) hear(e contracts.WorldEvent) {
 		}
 	case p.WorldStartedEvent != nil && p.WorldStartedEvent.RestoredFromTick != nil:
 		m.Known.settle(*p.WorldStartedEvent.RestoredFromTick)
+	case p.InventoryChangedEvent != nil:
+		if c := p.InventoryChangedEvent; m.Doing != nil && e.CorrelationID != nil && string(*e.CorrelationID) == string(m.Doing.Command.CommandID) {
+			m.Doing.Got = append(m.Doing.Got, Stack{string(c.ItemType), c.Delta})
+		}
 	case p.DozeChangedEvent != nil && !p.DozeChangedEvent.Dozing:
 		m.Known.Dozed += e.Tick - p.DozeChangedEvent.Since
 	}
@@ -224,8 +231,24 @@ func (m *Mind) finish(status contracts.ActionStatus, reason *contracts.ActionRea
 			came = Result(*reason)
 		}
 	}
-	idea := m.Doing.Idea
-	m.Known.learn(idea, came, m.Tick, m.ticks(m.patience()))
+	d := m.Doing
+	idea := d.Idea
+	m.Known.learn(idea, came, d.Got, m.Tick, m.ticks(m.patience()))
+	if idea.Verb == Make && came == Good {
+		var station, tool string
+		if c := d.Command.Action.CraftParams; c != nil {
+			if c.StationEntityID != nil && m.Known.Places[string(*c.StationEntityID)] != nil {
+				station = m.Known.Places[string(*c.StationEntityID)].Kind
+			}
+			if c.ToolItemType != nil {
+				tool = string(*c.ToolItemType)
+			}
+		}
+		m.Known.made(idea.Recipe, station, tool, d.Got, square(d.At), m.Tick)
+		if p := m.Known.Plan; p != nil && p.Skill == idea.Recipe {
+			m.Known.Plan = nil
+		}
+	}
 	if idea.Verb == Sleep && came == Good {
 		m.Known.dream(m.Tick, m.StepMS)
 	}
@@ -270,7 +293,7 @@ func (m *Mind) ticks(millis int64) contracts.Tick {
 // do turns an idea into a command of its own name.
 func (m *Mind) do(idea Idea, action contracts.ActionParams, o contracts.Observation) {
 	m.Commands++
-	m.Doing = &Doing{Idea: idea, Command: contracts.ActionCommand{
+	m.Doing = &Doing{Idea: idea, At: o.Self.Transform.Position, Command: contracts.ActionCommand{
 		CommandID: contracts.CommandID(fmt.Sprintf("cmd_%016x%010x", m.Birth.Seed, m.Commands)), WorldID: m.Birth.WorldID, CreatureID: m.Birth.CreatureID,
 		Issuer: contracts.CommandIssuerMind, ObservedTick: o.Tick, ExpiresAtTick: o.Tick + m.ticks(30_000),
 		// The mind has no clock but the world's.

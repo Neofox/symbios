@@ -23,8 +23,12 @@ type Known struct {
 	Kinds   map[string]*Kind          `json:"kinds"`
 	Places  map[string]*Place         `json:"places"`
 	Moments []Moment                  `json:"moments"` // in order
-	Been    map[string]contracts.Tick `json:"been"`    // squares of ground, by when it was last there
-	Avoid   map[string]contracts.Tick `json:"avoid"`   // things that did not work, until when it leaves them
+	Rules   map[string]*Rule          `json:"rules"`   // rules of thumb (learn.go)
+	Skills  map[string]*Skill         `json:"skills"`  // by the recipe of their last step
+	Plan    *Plan                     `json:"plan,omitzero"`
+	Trail   []string                  `json:"trail"` // the items it came by last, in order
+	Been    map[string]contracts.Tick `json:"been"`  // squares of ground, by when it was last there
+	Avoid   map[string]contracts.Tick `json:"avoid"` // things that did not work, until when it leaves them
 
 	Beside string         `json:"beside"` // the thing it went to last, while it stays there
 	Hoped  bool           `json:"hoped"`  // it came back there for what it remembered of it
@@ -50,6 +54,7 @@ const (
 	roomPlaces  = 300
 	roomMoments = 200
 	roomBeen    = 1500
+	roomRules   = 300
 )
 
 // Kind is what it knows of one kind of thing.
@@ -75,6 +80,16 @@ type Place struct {
 	Had   []string        `json:"had,omitzero"` // what there was to take from it
 	Moves bool            `json:"moves,omitzero"`
 	Bed   bool            `json:"bed,omitzero"` // one can sleep in it
+	// Shows is that one can see what there is to take, as with a bush and not
+	// with a quarry.
+	Shows bool `json:"shows,omitzero"`
+	// When it took PickedItem there, whether it has seen it bare since, and
+	// whether it was found bare long after it should have been back.
+	Picked     contracts.Tick `json:"picked,omitzero"`
+	PickedItem string         `json:"pickedItem,omitzero"`
+	Bared      bool           `json:"bared,omitzero"`
+	BareFor    contracts.Tick `json:"bareFor,omitzero"` // how long after, when last seen bare
+	Failed     bool           `json:"failed,omitzero"`
 }
 
 // Moment is something that happened to it.
@@ -95,6 +110,8 @@ const (
 	Gone Result = "gone"
 	// Bare means that it was there, with nothing left to take.
 	Bare Result = "bare"
+	// Learned means that it can do this from now on.
+	Learned Result = "learned"
 )
 
 // mattered is the weight from which a moment does not fade with time.
@@ -116,7 +133,7 @@ type Verb string
 type Result string
 
 func newKnown() Known {
-	return Known{Kinds: map[string]*Kind{}, Places: map[string]*Place{}, Moments: []Moment{}, Been: map[string]contracts.Tick{},
+	return Known{Kinds: map[string]*Kind{}, Places: map[string]*Place{}, Moments: []Moment{}, Rules: map[string]*Rule{}, Skills: map[string]*Skill{}, Trail: []string{}, Been: map[string]contracts.Tick{},
 		Avoid: map[string]contracts.Tick{}, Unsaved: []glimpse{}, Doubted: []glimpse{}}
 }
 
@@ -159,6 +176,11 @@ func (k *Known) keep(seen []glimpse, saved contracts.Tick) []glimpse {
 			kind.Last = max(kind.Last, g.Tick)
 			if was := k.Places[id]; was != nil {
 				now.Went, now.Good, now.Stood = was.Went, was.Good, was.Stood
+				now.Shows = was.Shows || len(now.Had) > 0
+				now.Picked, now.PickedItem, now.Bared, now.BareFor, now.Failed = was.Picked, was.PickedItem, was.Bared, was.BareFor, was.Failed
+				k.watchReturn(&now, g.Tick)
+			} else {
+				now.Shows = len(now.Had) > 0
 			}
 			if id == g.Beside && !now.Moves {
 				now.Stood = &g.At
@@ -191,14 +213,25 @@ func (k *Known) kind(name string, now contracts.Tick) *Kind {
 	return kind
 }
 
-// learn keeps what came of an idea.
-func (k *Known) learn(i Idea, came Result, now, wait contracts.Tick) {
+// learn keeps what came of an idea, and got is how its pack changed.
+func (k *Known) learn(i Idea, came Result, got []Stack, now, wait contracts.Tick) {
+	for _, g := range got {
+		if g.Count > 0 {
+			k.Trail = append(k.Trail, g.Item)
+			k.Trail = k.Trail[max(0, len(k.Trail)-60):]
+		}
+	}
+	if k.Plan != nil && came != Good && (i.Verb == GoTo || i.Verb == Return || i.Verb == Gather || i.Verb == Make) {
+		k.Plan.Tries++
+	}
 	if i.Verb == Rest || i.Verb == Sleep {
 		k.Rested = now
 	}
 	answered := came == Good || came == Result(contracts.ActionReasonCodeNotFood) || came == Result(contracts.ActionReasonCodeNotDrink)
-	if !answered && i.Thing != "" {
-		k.Avoid[i.Thing] = now + wait
+	// Whatever did not work it leaves alone for a while, or it would try the
+	// same for ever.
+	if !answered {
+		k.Avoid[i.about()] = now + wait
 	}
 	place := k.Places[i.Thing]
 	switch i.Verb {
@@ -220,6 +253,17 @@ func (k *Known) learn(i Idea, came Result, now, wait contracts.Tick) {
 		}
 		if came == Good && i.Verb == Eat {
 			k.Fed = now
+		}
+		if i.Verb == Gather && came == Good {
+			for _, g := range got {
+				if g.Count <= 0 {
+					continue
+				}
+				k.saw(i.Kind, Gives, g.Item, true, now)
+				if place != nil {
+					place.Picked, place.PickedItem, place.Bared, place.BareFor, place.Failed = now, g.Item, false, 0, false
+				}
+			}
 		}
 	}
 	maps.DeleteFunc(k.Avoid, func(_ string, until contracts.Tick) bool { return until <= now })
@@ -251,6 +295,8 @@ func (k *Known) weigh(kind *Kind, v Verb, came Result) int {
 		return 900
 	case times >= 2 && (came == Good && well == 0 || came != Good && well == times):
 		return 700 // it had always gone the other way
+	case times == 0 && came == Good && v == Make:
+		return 800
 	case times == 0 && came == Good && v == GoTo:
 		return 450 // it will know the kind, not the day
 	case times == 0 && came == Good:
@@ -335,6 +381,7 @@ func (k *Known) dream(now contracts.Tick, stepMS int64) {
 		return worth
 	})
 	maps.DeleteFunc(k.Been, func(_ string, at contracts.Tick) bool { return int64(now-at)*stepMS > forgetsBeen })
+	shrink(k.Rules, roomRules, func(r *Rule) int64 { return int64(r.Right) })
 	shrink(k.Been, roomBeen, func(at contracts.Tick) int64 { return int64(at) })
 	shrink(k.Kinds, roomKinds, func(kind *Kind) int64 { return int64(kind.Last) + int64(len(kind.Tried))<<40 })
 }

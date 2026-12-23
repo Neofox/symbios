@@ -45,7 +45,7 @@ laws changed, and a push.
   *Proofs 3, 5 and 8.*
 - [x] **S5 Memory.** Places, moments, what they taught, fading while it sleeps, and
   growing uncertain. *Proofs 6 and 7.*
-- [ ] **S6 Learning.** Rules of thumb, then skills (layer 1). *Proof 12.*
+- [x] **S6 Learning.** Rules of thumb, then skills (layer 1). *Proof 12.*
 - [ ] **S7 Models and money.** The ledger moves to the mind, with a limit for one
   trial. Quick judgements, small and deep thoughts (layers 2 to 4), the choice
   between layers, and made-up providers for tests. `apps/mind` and its contracts
@@ -56,6 +56,17 @@ laws changed, and a push.
   thirteen proofs in one command, the wiki, a final review. *Proof 13.*
 - [ ] **S10 The trial.** One island day on the real models, $3 at most. Waits for
   Jérôme's key and prices.
+
+## S6 as built
+
+A rule is one of two sayings so far: a kind of thing *gives* an item, and a picked one
+*returns* it after a while. A skill is what to have, how many of each, and the recipe
+of the last step. Where to get each thing is left open, and it finds that by its rules
+and its memory each time. So skills and rules work together, and a skill moves to
+another place by itself.
+
+One new built-in verb, make, and one more, setting a made thing down. Which recipes
+there are it learns only by holding what they need, as decided (C6).
 
 ## S5 as built
 
@@ -138,3 +149,4 @@ was taken for dead. Also, the doors now close before the event log does.
 | S3 | done | 725 kernel, 105 runtime, 220 World Lab and 34 interface tests. Both trips keep every event |
 | S4 | done | Proofs 3, 5 and 8 below. [Record](../evidence/2026-12-23-creature/s4-mind.md) |
 | S5 | done | Proof 7, and the way home. [Record](../evidence/2026-12-23-creature/s5-memory.md) |
+| S6 | done | Proof 12, and rules of thumb. [Record](../evidence/2026-12-23-creature/s6-learning.md) |

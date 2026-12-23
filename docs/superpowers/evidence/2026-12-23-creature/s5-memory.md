@@ -31,9 +31,10 @@ there.
 
 ## It finds its way home
 
-`TestItFindsItsWayHome`, on the real island. Of six lives, five slept the first
-night in the bed of the cottage, which they had come upon during the day. The sixth
-did not set out for one.
+`TestItFindsItsWayHome`, on the real island. Every creature that has been to the bed
+of the cottage during the day sleeps in it that night, from as far as 109 m away. Of
+six lives with the mind of step 5 those were five. With step 6 three, because they
+spend more of the day making things elsewhere.
 
 At first only two of six did. They remembered where the bed is, went there in
 a straight line, and stood outside the wall. Now it remembers where it stood when it

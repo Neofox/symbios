@@ -78,7 +78,7 @@ func RunLabLife(data WorldData, ticks contracts.Tick, now func() time.Time, crea
 		if s.Tick == ticks {
 			return nil
 		}
-		l.events, l.told = nil, 0
+		l.events, l.told, l.asked = nil, 0, 0
 		out, err := kernel.Step(s)
 		if err != nil {
 			return fmt.Errorf("runtime: %w", err)
@@ -97,7 +97,13 @@ type labLife struct {
 	now      func() time.Time
 	events   []contracts.WorldEvent // of this tick
 	told     int                    // how many of them the mind has been told
+	asked    int                    // how often it asked for something in this tick
 }
+
+// labAsks is how often a mind may ask within one tick. The live door slows a
+// mind down. Here time stands still for it, so one that never tires would
+// never end.
+const labAsks = 200
 
 func (l *labLife) stamp(drafts []world.EventDraft) error {
 	events, _, err := stampEvents(l.s, l.s.DurableCursor(), drafts, l.now)
@@ -134,6 +140,11 @@ func (l *labLife) tell(r contracts.MindReply) error {
 		want, err := l.mind.Take(queue[0])
 		if err != nil {
 			return err
+		}
+		if want.Look || want.Act != nil {
+			if l.asked++; l.asked > labAsks {
+				return fmt.Errorf("runtime: at tick %d the mind asks without end", l.s.Tick)
+			}
 		}
 		if want.Look {
 			o, err := world.Observe(l.s, l.creature)

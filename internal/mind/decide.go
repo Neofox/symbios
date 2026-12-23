@@ -29,6 +29,10 @@ const (
 	Sleep   Verb = "sleep"
 	Return  Verb = "return"
 	Home    Verb = "home"
+	Make    Verb = "make"
+	SetDown Verb = "set_down"
+	// Practise is a whole skill. Its steps are ideas of their own.
+	Practise Verb = "practise"
 )
 
 // Idea is something it thought of doing, and why.
@@ -36,7 +40,18 @@ type Idea struct {
 	Verb  Verb   `json:"verb"`
 	Thing string `json:"thing,omitzero"` // the one thing it is about
 	Kind  string `json:"kind,omitzero"`  // what kind of thing that is
-	Why   string `json:"why"`            // for the record, in its own plain words
+	// Recipe is what it makes, by the world's name for it.
+	Recipe string `json:"recipe,omitzero"`
+	Why    string `json:"why"` // for the record, in its own plain words
+}
+
+// about names what an idea is about, for leaving it alone: a thing, or else
+// doing this with such a kind.
+func (i Idea) about() string {
+	if i.Thing != "" {
+		return i.Thing
+	}
+	return string(i.Verb) + " " + i.Kind
 }
 
 type option struct {
@@ -92,7 +107,7 @@ func squareName(x, z int) string { return fmt.Sprintf("%d,%d", x, z) }
 func (m *Mind) decide(o contracts.Observation) {
 	var options []option
 	add := func(score int, idea Idea, action contracts.ActionParams) {
-		if score > 0 {
+		if score > 0 && m.Known.Avoid[idea.about()] <= m.Tick {
 			options = append(options, option{idea, action, score + m.chance(120)})
 		}
 	}
@@ -115,6 +130,9 @@ func (m *Mind) decide(o contracts.Observation) {
 	if evening(o) && m.goHome(o) {
 		return
 	}
+	if m.pursue(o, seen) {
+		return
+	}
 	for _, t := range seen {
 		if m.Known.Avoid[t.id] <= m.Tick {
 			m.about(t, add)
@@ -123,6 +141,7 @@ func (m *Mind) decide(o contracts.Observation) {
 	m.pack(o, add)
 	m.elsewhere(o, seen, add)
 	m.recall(o, seen, add)
+	m.makings(o, add)
 
 	// It rests the more willingly the longer it has been up.
 	c := m.Character
@@ -133,6 +152,13 @@ func (m *Mind) decide(o contracts.Observation) {
 		add(1, Idea{Verb: Rest, Why: "Nothing comes to mind."}, contracts.ActionParams{RestParams: &contracts.RestParams{DurationMillis: 5000 + 20*int64(c.Patient)}})
 	}
 	best := slices.MaxFunc(options, func(a, b option) int { return a.score - b.score })
+	if best.idea.Verb == Practise {
+		m.Known.Plan = &Plan{Skill: best.idea.Recipe, Began: m.Tick}
+		if !m.pursue(o, seen) {
+			m.decide(o) // it cannot even begin, knows that now, and thinks again
+		}
+		return
+	}
 	m.do(best.idea, best.action, o)
 }
 
@@ -307,6 +333,12 @@ func (m *Mind) about(t thing, add adder) {
 		}
 		if products := t.products(); len(products) > 0 {
 			p.ItemType = &products[0].ItemType
+			for i := range products { // rather something it does not have yet
+				if m.View != nil && held(*m.View, string(products[i].ItemType)) == 0 {
+					p.ItemType = &products[i].ItemType
+					break
+				}
+			}
 		}
 		add((c.Curious*3/5+100)/(1+kind.Times[Gather]), Idea{Verb: Gather, Thing: t.id, Kind: t.kind, Why: "It takes something from the " + name + " along."}, contracts.ActionParams{GatherParams: p})
 	}

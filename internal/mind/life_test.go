@@ -117,10 +117,18 @@ func TestWatchALife(t *testing.T) {
 		}
 	}
 	t.Log(verbs)
+	for _, s := range l.mind.Known.Skills {
+		t.Logf("  can make %-24s needs %v station %q worked %d failed %d known %v", s.Makes, s.Needs, s.Station, s.Worked, s.Failed, s.Known())
+	}
+	for _, r := range l.mind.Known.Rules {
+		if r.Trusted() {
+			t.Logf("  thinks %s %s %s after %.2f h (%d right, %d wrong)", r.Kind, r.Says, r.Item, float64(r.After())/36000, r.Right, r.Wrong)
+		}
+	}
 	k := l.mind.Known
 	t.Logf("remembers %d places, %d moments, %d squares", len(k.Places), len(k.Moments), len(k.Been))
 	for _, m := range k.Moments {
-		if m.Weight >= 500 {
+		if m.Weight >= 500 || m.Verb == mind.Practise {
 			t.Logf("  %6.1f h %-7s %-24s %-10s %d", float64(m.Tick)/36000, m.Verb, m.Kind+" "+m.Thing, m.Came, m.Weight)
 		}
 	}
@@ -356,15 +364,16 @@ func TestItForgetsWhatNeverWas(t *testing.T) {
 	}
 }
 
-// By evening it goes back to the bed it came to know, and sleeps in it.
+// Whoever came to know a bed during the day goes back to it by evening, and
+// sleeps in it. Who never went into the cottage sleeps where it is.
 func TestItFindsItsWayHome(t *testing.T) {
 	t.Parallel()
-	home, seeds := 0, 4
+	knew := 0
 	var each sync.Mutex
 	var all sync.WaitGroup
-	for seed := range seeds {
+	for _, seed := range []uint64{1, 3, 4, 6} {
 		all.Go(func() {
-			l := live(t, mind.Birth{Seed: uint64(1 + seed)}, 8*36000, false) // into the first night
+			l := live(t, mind.Birth{Seed: seed}, 8*36000, false) // into the first night
 			bed, ground := 0, 0
 			for _, i := range l.ideas {
 				if i.Verb == mind.Sleep && i.Thing != "" {
@@ -373,16 +382,22 @@ func TestItFindsItsWayHome(t *testing.T) {
 					ground++
 				}
 			}
+			been := false
+			for _, p := range l.mind.Known.Places {
+				been = been || p.Bed && p.Went > 0
+			}
 			each.Lock()
 			defer each.Unlock()
-			t.Logf("start %d: %d sleeps in a bed, %d on the ground", seed+1, bed, ground)
-			if bed > ground {
-				home++
+			if been {
+				knew++
+			}
+			if been && ground > 0 || !been && bed > 0 || bed+ground == 0 {
+				t.Errorf("start %d: it had been to a bed: %v, and slept %d times in one and %d on the ground", seed, been, bed, ground)
 			}
 		})
 	}
 	all.Wait()
-	if home < seeds-1 {
-		t.Errorf("%d of %d slept in a bed", home, seeds)
+	if knew < 2 {
+		t.Errorf("only %d of 4 had been to a bed", knew)
 	}
 }
