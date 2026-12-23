@@ -1,0 +1,328 @@
+package models
+
+import (
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/openai/openai-go/v4/option"
+
+	"symbios/generated/go/contracts"
+	"symbios/internal/mind"
+	"symbios/internal/mind/budget"
+	"symbios/internal/mind/budget/budgettest"
+)
+
+// provider is a made-up OpenAI on this machine. No test calls the real one.
+type provider struct {
+	t      *testing.T
+	status int
+	body   string
+	wait   time.Duration
+	calls  int
+	path   string
+	got    map[string]any
+}
+
+func (p *provider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	raw, _ := io.ReadAll(r.Body)
+	p.calls, p.path, p.got = p.calls+1, r.URL.Path, nil
+	if err := json.Unmarshal(raw, &p.got); err != nil {
+		p.t.Error(err)
+	}
+	if r.Header.Get("Authorization") != "Bearer made-up-key" {
+		p.t.Errorf("authorization %q", r.Header.Get("Authorization"))
+	}
+	if p.wait > 0 {
+		select {
+		case <-time.After(p.wait):
+		case <-r.Context().Done():
+			return
+		}
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(p.status)
+	_, _ = io.WriteString(w, p.body)
+}
+
+func setup(t *testing.T, trial int64) (*Thinker, *provider, *budget.Ledger) {
+	t.Helper()
+	p := &provider{t: t, status: 200}
+	srv := httptest.NewServer(p)
+	t.Cleanup(srv.Close)
+	policy := budget.DefaultPolicy()
+	if trial > 0 {
+		policy.Trial = budget.Trial{Name: "test", Limit: trial}
+	}
+	l, err := budget.NewLedger(budgettest.Lasting(), budgettest.Prices(), policy, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := NewOpenAI("made-up-key", option.WithBaseURL(srv.URL), option.WithUnsafeAllowHTTP())
+	quick, small, deep := Defaults()
+	quick.ID, small.ID, deep.ID = "made-up-quick", "made-up-small", "made-up-deep"
+	return &Thinker{Ledger: l, Judger: api, Writer: api, Quick: quick, Small: small, Deep: deep, Creature: "ent_000001", Log: slog.New(slog.DiscardHandler)}, p, l
+}
+
+var asked int
+
+func question(l mind.Layer) mind.Question {
+	asked++
+	q := mind.Question{ID: fmt.Sprintf("req_question%04d", asked), Layer: l, About: mind.Strange, Of: []string{"material.plum"},
+		Facts: mind.Facts{Hour: "morning", Holds: []mind.Stack{{Item: "material.plum", Count: 2}}, Items: []string{"material.plum"}}}
+	if l == mind.Judgement {
+		q.Judge = []mind.Judge{{Name: "food material.plum", Ask: "Is it good to eat?"}, {Name: "worth", Ask: "Worth it?", Options: []string{"nothing", "small"}}}
+	}
+	return q
+}
+
+const usage = `"usage":{"input_tokens":1000,"input_tokens_details":{"cached_tokens":400,"cache_write_tokens":100},"output_tokens":100,"output_tokens_details":{"reasoning_tokens":60},"total_tokens":1100}`
+
+// cost is what that usage costs at the made-up prices.
+const cost = 500 + 40 + 125 + 1000
+
+func written(text string) string {
+	raw, _ := json.Marshal(text)
+	return `{"id":"resp_1","object":"response","status":"completed","output":[{"type":"message","id":"msg_1","role":"assistant","status":"completed","content":[{"type":"output_text","text":` + string(raw) + `,"annotations":[]}]}],` + usage + `}`
+}
+
+func spent(t *testing.T, l *budget.Ledger) (settled, reserved int64) {
+	t.Helper()
+	s, err := l.Status(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return int64(s.SettledMicrodollars), int64(s.ReservedMicrodollars)
+}
+
+func TestAJudgement(t *testing.T) {
+	th, p, l := setup(t, 0)
+	p.body = `{"model":"made-up-quick","answers":[{"name":"q1","type":"predicate","probability":0.9234},{"name":"q2","type":"choice","choice":"small","confidence":0.6,"probabilities":[{"value":"small","probability":0.6}]}],` + usage + `}`
+	a := th.Think(t.Context(), question(mind.Judgement))
+	if a.Failed != "" || a.Judged["food material.plum"].Permille != 923 || a.Judged["worth"] != (mind.Judged{Permille: 600, Option: "small"}) || a.Micros != cost {
+		t.Fatalf("answer %+v", a)
+	}
+	if settled, reserved := spent(t, l); settled != cost || reserved != 0 {
+		t.Fatalf("settled %d, reserved %d", settled, reserved)
+	}
+	questions := p.got["questions"].([]any)
+	first, second := questions[0].(map[string]any), questions[1].(map[string]any)
+	if p.path != "/decisions" || p.got["model"] != "made-up-quick" || len(questions) != 2 || first["type"] != "predicate" || second["type"] != "choice" ||
+		len(second["choices"].([]any)) != 2 || !strings.Contains(p.got["input"].(string), `"material.plum"`) {
+		t.Fatalf("asked %s %v", p.path, p.got)
+	}
+}
+
+func TestAThought(t *testing.T) {
+	th, p, l := setup(t, 0)
+	p.body = written(`{"thought":"It smells\u0007 sweet.","guesses":[{"says":"food","kind":"material.plum","items":[]},{"says":"together","kind":null,"items":["material.twig","block.stone"]}]}`)
+	for _, layer := range []mind.Layer{mind.SmallThought, mind.DeepThought} {
+		a := th.Think(t.Context(), question(layer))
+		if a.Failed != "" || a.Thought != "It smells sweet." || len(a.Guesses) != 2 || a.Guesses[0].Says != mind.Food || a.Guesses[0].Kind != "material.plum" ||
+			a.Guesses[1].Says != mind.Together || len(a.Guesses[1].Items) != 2 || a.Micros != cost {
+			t.Fatalf("answer %+v", a)
+		}
+		m, effort := th.Small, "low"
+		if layer == mind.DeepThought {
+			m, effort = th.Deep, "high"
+		}
+		format := p.got["text"].(map[string]any)["format"].(map[string]any)
+		if p.path != "/responses" || p.got["model"] != m.ID || p.got["store"] != false || p.got["service_tier"] != "default" || p.got["max_output_tokens"] != float64(m.MaxOutput) ||
+			p.got["reasoning"].(map[string]any)["effort"] != effort || format["type"] != "json_schema" || format["strict"] != true || p.got["instructions"] != Instructions {
+			t.Fatalf("asked %s %v", p.path, p.got)
+		}
+	}
+	if settled, reserved := spent(t, l); settled != 2*cost || reserved != 0 {
+		t.Fatalf("settled %d, reserved %d", settled, reserved)
+	}
+}
+
+// Whatever goes wrong, the mind hears of it, one request is made, and the
+// ledger charges what may have been spent: all of it when nobody knows.
+func TestWhenAThoughtFails(t *testing.T) {
+	good := `{"thought":"Yes.","guesses":[]}`
+	for name, c := range map[string]struct {
+		status  int
+		body    string
+		wait    time.Duration
+		failed  string
+		settled int64
+		kept    bool // the whole reservation stays charged
+	}{
+		"busy":              {status: 429, body: `{"error":{"message":"slow down"}}`, failed: "busy"},
+		"turned away":       {status: 400, body: `{"error":{"message":"secret question text"}}`, failed: "error"},
+		"no such key":       {status: 401, body: `{"error":{"message":"made-up-key is wrong"}}`, failed: "error"},
+		"broken":            {status: 500, body: `{}`, failed: "error", kept: true},
+		"timed out there":   {status: 408, body: `{}`, failed: "error", kept: true},
+		"no answer in time": {status: 200, body: written(good), wait: 5 * time.Second, failed: "late", kept: true},
+		"half an answer":    {status: 200, body: `{"id":"resp_1","status":"com`, failed: "error", kept: true},
+		"no word of usage":  {status: 200, body: strings.Replace(written(good), ","+usage, "", 1), kept: true},
+		"untrue usage":      {status: 200, body: strings.Replace(written(good), `"cached_tokens":400`, `"cached_tokens":4000`, 1), kept: true},
+		"not a thought":     {status: 200, body: written(`{"thought":"Go!","orders":["dig"]}`), failed: "unusable", settled: cost},
+		"no JSON":           {status: 200, body: written("Sure! Here is"), failed: "unusable", settled: cost},
+		"cut short":         {status: 200, body: strings.Replace(written(good), `"status":"completed","output":[`, `"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"output":[`, 1), failed: "unusable", settled: cost},
+		"failed there":      {status: 200, body: strings.Replace(written(good), `"status":"completed","output":[`, `"status":"failed","output":[`, 1), failed: "error", settled: cost},
+		"refused": {status: 200, body: `{"id":"resp_1","status":"completed","output":[{"type":"message","id":"msg_1","role":"assistant","status":"completed","content":[{"type":"refusal","refusal":"no"}]}],` + usage + `}`,
+			failed: "refused", settled: cost},
+	} {
+		t.Run(name, func(t *testing.T) {
+			th, p, l := setup(t, 0)
+			var log strings.Builder
+			th.Log = slog.New(slog.NewTextHandler(&log, nil))
+			th.Small.Timeout = 300 * time.Millisecond
+			p.status, p.body, p.wait = c.status, c.body, c.wait
+			a := th.Think(t.Context(), question(mind.SmallThought))
+			settled, reserved := spent(t, l)
+			if a.Failed != c.failed || p.calls != 1 || settled != c.settled || (reserved > 0) != c.kept || a.Micros != settled+reserved {
+				t.Errorf("answer %+v after %d calls; settled %d, still reserved %d", a, p.calls, settled, reserved)
+			}
+			if out := log.String(); strings.Contains(out, "made-up-key") || strings.Contains(out, "secret") || strings.Contains(out, "plum") {
+				t.Errorf("the log tells too much: %s", out)
+			}
+		})
+	}
+}
+
+// A request that costs more than its reservation shows that the limits do not
+// hold, so nothing more is paid for.
+func TestAnOverrunStopsEverything(t *testing.T) {
+	th, p, l := setup(t, 0)
+	p.body = strings.Replace(written(`{"thought":"Yes.","guesses":[]}`), `"output_tokens":100`, `"output_tokens":90000`, 1)
+	if a := th.Think(t.Context(), question(mind.SmallThought)); a.Micros != cost-1000+900_000 {
+		t.Fatalf("answer %+v", a)
+	}
+	if a := th.Think(t.Context(), question(mind.Judgement)); a.Failed != "off" || p.calls != 1 {
+		t.Fatalf("asked on: %+v after %d calls", a, p.calls)
+	}
+	if settled, _ := spent(t, l); settled != cost-1000+900_000 {
+		t.Fatalf("settled %d", settled)
+	}
+}
+
+func TestNothingIsAskedWithoutMoney(t *testing.T) {
+	th, p, _ := setup(t, 1000) // a tenth of a cent for the whole trial
+	if a := th.Think(t.Context(), question(mind.SmallThought)); a.Failed != "no_money" || p.calls != 0 {
+		t.Fatalf("answer %+v after %d calls", a, p.calls)
+	}
+	long := question(mind.SmallThought)
+	long.Facts.Items = []string{strings.Repeat("x", int(th.Small.MaxInput))}
+	if a := th.Think(t.Context(), long); a.Failed != "unusable" || p.calls != 0 {
+		t.Fatalf("too long: %+v after %d calls", a, p.calls)
+	}
+	var none *Thinker
+	if a := none.Think(t.Context(), question(mind.SmallThought)); a.Failed != "off" {
+		t.Fatalf("without models: %+v", a)
+	}
+	ledger, err := budget.NewLedger(budget.NewMemoryStore(), budgettest.Prices(), budget.DefaultPolicy(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if th.Ledger = ledger; th.Think(t.Context(), question(mind.SmallThought)).Failed != "off" || p.calls != 0 {
+		t.Fatal("paid without a lasting ledger")
+	}
+}
+
+// Proof 9: with made-up prices, spending never passes the limit, however the
+// calls end and however many there are.
+func TestMoneyCannotRunAway(t *testing.T) {
+	const limit = 3_000_000
+	th, p, l := setup(t, limit)
+	p.wait = 0
+	bodies := []struct {
+		status int
+		body   string
+	}{{200, written(`{"thought":"Yes.","guesses":[]}`)}, {500, `{}`}, {429, `{}`}, {200, `{"id":"resp_1","status":"com`}, {200, written("no")}, {400, `{}`}}
+	refused := 0
+	for i := range 2000 {
+		b := bodies[i%len(bodies)]
+		p.status, p.body = b.status, b.body
+		before := p.calls
+		a := th.Think(t.Context(), question(mind.Layer(2+i%3)))
+		s, err := l.Status(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s.Trial.ChargedMicrodollars > limit {
+			t.Fatalf("after %d questions %d microdollars are gone", i, s.Trial.ChargedMicrodollars)
+		}
+		if a.Failed == "no_money" {
+			refused++
+			if p.calls != before {
+				t.Fatal("asked although there was no money")
+			}
+		}
+	}
+	if s, _ := l.Status(t.Context()); refused < 500 || s.Trial.ChargedMicrodollars < limit*9/10 {
+		t.Fatalf("refused %d of 2000 with %d microdollars gone: the limit was not put to the test", refused, s.Trial.ChargedMicrodollars)
+	}
+}
+
+// The mind never tells its character, so no model can give it away.
+func TestAQuestionNeverHoldsTheCharacter(t *testing.T) {
+	raw, err := json.Marshal(question(mind.DeepThought))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, word := range []string{"curious", "careful", "patient", "playful", "character"} {
+		if strings.Contains(strings.ToLower(string(raw)), word) {
+			t.Errorf("a question names %q", word)
+		}
+	}
+}
+
+// What a provider takes is the contract: self-contained, every object closed
+// and every property required.
+func TestTheSchemaIsStrict(t *testing.T) {
+	var walk func(path string, node any)
+	walk = func(path string, node any) {
+		switch v := node.(type) {
+		case []any:
+			for _, x := range v {
+				walk(path, x)
+			}
+		case map[string]any:
+			if props, ok := v["properties"].(map[string]any); ok {
+				if v["additionalProperties"] != false || len(v["required"].([]any)) != len(props) {
+					t.Errorf("%s is open", path)
+				}
+			}
+			for key, x := range v {
+				if key == "$schema" || key == "$id" || key == "title" {
+					t.Errorf("%s has %s", path, key)
+				}
+				if key == "$ref" && !strings.HasPrefix(x.(string), "#/$defs/") {
+					t.Errorf("%s points outside: %v", path, x)
+				}
+				walk(path+"/"+key, x)
+			}
+		}
+	}
+	walk("", thoughtSchema())
+	if _, err := contracts.Decode[contracts.ThoughtDraft]([]byte(`{"thought":"x","guesses":[{"says":"dig","kind":null,"items":[]}]}`)); err == nil {
+		t.Error("a thought can be an order")
+	}
+}
+
+func TestACancelledThoughtIsStillPaidFor(t *testing.T) {
+	th, p, l := setup(t, 0)
+	p.wait = 5 * time.Second
+	ctx, cancel := context.WithCancel(t.Context())
+	time.AfterFunc(100*time.Millisecond, cancel)
+	if a := th.Think(ctx, question(mind.DeepThought)); a.Failed != "late" || a.Micros == 0 {
+		t.Fatalf("answer %+v", a)
+	}
+	if _, reserved := spent(t, l); reserved == 0 {
+		t.Fatal("a request that was cut off is free")
+	}
+	if !errors.Is(ErrBusy, ErrTurnedAway) {
+		t.Fatal("a busy provider took the request")
+	}
+}

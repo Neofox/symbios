@@ -15,6 +15,7 @@ import (
 	c "symbios/generated/go/contracts"
 	"symbios/internal/mind"
 	"symbios/internal/mind/journal"
+	"symbios/internal/mind/lab"
 	"symbios/internal/runtime"
 	"symbios/internal/world"
 )
@@ -23,38 +24,28 @@ import (
 // and no waiting. Its record is the same as that of a live one.
 
 // labLife is a mind that lives here, and writes its life down if it has a
-// journal.
+// journal. No model answers it.
 type labLife struct {
-	mind    *mind.Mind
+	lab.Life
 	journal *journal.Journal
 	verbs   map[mind.Verb]int
 }
 
-func (l *labLife) take(in mind.Input) (mind.Want, error) {
-	if l.journal != nil {
-		if err := l.journal.Append(in); err != nil {
-			return mind.Want{}, err
-		}
-	}
-	w, err := l.mind.Take(in)
+func (l *labLife) Take(r c.MindReply) (runtime.LabWant, error) {
+	w, err := l.Life.Take(r)
 	if err == nil && w.Act != nil {
-		l.verbs[l.mind.Doing.Idea.Verb]++
+		l.verbs[l.Mind.Doing.Idea.Verb]++
 	}
 	if err == nil && l.journal != nil && l.journal.Full() {
-		err = l.journal.Save(l.mind)
+		err = l.journal.Save(l.Mind)
 	}
-	return w, err
-}
-
-func (l *labLife) Take(r c.MindReply) (runtime.LabWant, error) {
-	w, err := l.take(mind.Input{Reply: &r})
-	return runtime.LabWant(w), err
+	return runtime.LabWant{Look: w.Look, Act: w.Act}, err
 }
 
 // run lives ticks from birth and returns a digest of every event of the world
 // and of the mind at the end.
 func (l *labLife) run(data runtime.WorldData, birth mind.Birth, ticks c.Tick) (string, error) {
-	if _, err := l.take(mind.Input{Birth: &birth}); err != nil {
+	if _, err := l.Input(mind.Input{Birth: &birth}); err != nil {
 		return "", err
 	}
 	sum := sha256.New()
@@ -71,7 +62,7 @@ func (l *labLife) run(data runtime.WorldData, birth mind.Birth, ticks c.Tick) (s
 	if err != nil {
 		return "", err
 	}
-	raw, err := l.mind.Save()
+	raw, err := l.Mind.Save()
 	if err != nil {
 		return "", err
 	}
@@ -79,7 +70,9 @@ func (l *labLife) run(data runtime.WorldData, birth mind.Birth, ticks c.Tick) (s
 	return hex.EncodeToString(sum.Sum(nil)), nil
 }
 
-func newLabLife() *labLife { return &labLife{mind: mind.New(), verbs: map[mind.Verb]int{}} }
+func newLabLife() *labLife {
+	return &labLife{Life: lab.Life{Mind: mind.New()}, verbs: map[mind.Verb]int{}}
+}
 
 // lifeCommand lives one life and records it, or checks a recorded one.
 func lifeCommand(args []string, out io.Writer, verify bool) error {
@@ -111,7 +104,7 @@ func lifeCommand(args []string, out io.Writer, verify bool) error {
 	}
 	defer func() { _ = j.Close() }()
 	l := newLabLife()
-	l.journal = j
+	l.journal, l.Write = j, j.Append
 	ticks := c.Tick(*hours * 3_600_000 / float64(data.Manifest.Clock.StepMillis))
 	digest, err := l.run(data, mind.Birth{WorldID: data.Manifest.WorldID, CreatureID: "ent_000001", Seed: *seed}, ticks)
 	if err != nil {
@@ -124,8 +117,8 @@ func lifeCommand(args []string, out io.Writer, verify bool) error {
 }
 
 func tellLife(out io.Writer, l *labLife, digest string) error {
-	k := l.mind.Known
-	fmt.Fprintf(out, "lived to tick %d in %d inputs: %d squares of ground, %d kinds of things, %d actions\n", l.mind.Tick, l.mind.Inputs, len(k.Been), len(k.Kinds), l.mind.Commands)
+	k := l.Mind.Known
+	fmt.Fprintf(out, "lived to tick %d in %d inputs: %d squares of ground, %d kinds of things, %d actions\n", l.Mind.Tick, l.Mind.Inputs, len(k.Been), len(k.Kinds), l.Mind.Commands)
 	for _, v := range slices.Sorted(maps.Keys(l.verbs)) {
 		fmt.Fprintf(out, "  %-8s %d\n", v, l.verbs[v])
 	}
@@ -164,7 +157,7 @@ func verifyLife(dir string, data runtime.WorldData, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	b, err := fresh.mind.Save()
+	b, err := fresh.Mind.Save()
 	if err != nil {
 		return err
 	}

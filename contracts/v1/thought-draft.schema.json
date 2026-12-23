@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/thought-draft.schema.json",
+  "title": "ThoughtDraft",
+  "description": "What a language model answers when the creature's mind asks it for a small or a deep thought. Sent as a strict output schema, so every property is required and what does not apply is null. The mind keeps each guess apart from what the creature has lived, until it has tried it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["thought", "guesses"],
+  "properties": {
+    "thought": {
+      "description": "One or two plain sentences, as the creature would think them.",
+      "type": "string"
+    },
+    "guesses": {
+      "description": "Ideas the creature can try, the most promising first. Empty if there is none.",
+      "type": "array",
+      "maxItems": 8,
+      "items": { "$ref": "#/$defs/ThoughtGuess" }
+    }
+  },
+  "$defs": {
+    "ThoughtSaying": {
+      "title": "ThoughtSaying",
+      "type": "string",
+      "enum": ["food", "not_food", "gives", "together"]
+    },
+    "ThoughtGuess": {
+      "title": "ThoughtGuess",
+      "description": "food, not_food: kind is good to eat, or is not. gives: the one item can be taken from kind. together: something can be made of two to four items.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["says", "kind", "items"],
+      "properties": {
+        "says": { "$ref": "#/$defs/ThoughtSaying" },
+        "kind": {
+          "description": "A name from the facts, or a whole family such as block.*; null for together.",
+          "type": ["string", "null"]
+        },
+        "items": {
+          "description": "Item names from the facts; empty for food and not_food.",
+          "type": "array",
+          "maxItems": 4,
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}

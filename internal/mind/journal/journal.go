@@ -33,8 +33,8 @@ import (
 // ErrLocked refuses a life that another program is living.
 var ErrLocked = errors.New("journal: another program lives this life")
 
-// segment is how many inputs one file holds, some hours of a life.
-const segment = 5000
+// Segment is how many inputs one file holds, some hours of a life.
+const Segment = 5000
 
 // Journal is an open life.
 type Journal struct {
@@ -95,7 +95,7 @@ func Open(dir string) (_ *Journal, _ *mind.Mind, err error) {
 	if j.file, err = os.OpenFile(name, os.O_CREATE|os.O_RDWR, 0o600); err != nil {
 		return nil, nil, err
 	}
-	whole, err := j.relive(j.file, func(in mind.Input) error {
+	whole, err := Read(j.file, j.n, func(in mind.Input) error {
 		_, err := m.Take(in)
 		j.n++
 		return err
@@ -117,11 +117,17 @@ func (j *Journal) path(format string, n int64) string {
 	return filepath.Join(j.dir, fmt.Sprintf(format, n))
 }
 
-// relive hands on the inputs of r, which must follow j.n, and returns the
-// length of its whole lines.
-func (j *Journal) relive(r io.Reader, take func(mind.Input) error) (int64, error) {
+// Line is one input as a life keeps it: its number, from 1, and what it was.
+func Line(n int64, in mind.Input) ([]byte, error) {
+	raw, err := json.Marshal(line{n, in}, json.Deterministic(true))
+	return append(raw, '\n'), err
+}
+
+// Read hands on the inputs of r, which must follow the first n, and returns
+// the length of its whole lines.
+func Read(r io.Reader, n int64, take func(mind.Input) error) (int64, error) {
 	in := bufio.NewReaderSize(r, 1<<20)
-	whole, n := int64(0), j.n
+	whole := int64(0)
 	for {
 		raw, err := in.ReadBytes('\n')
 		if err == io.EOF {
@@ -143,14 +149,25 @@ func (j *Journal) relive(r io.Reader, take func(mind.Input) error) (int64, error
 	}
 }
 
+// Pack compresses a finished stretch of a life. Its looks are much alike.
+func Pack(raw []byte) ([]byte, error) {
+	var packed bytes.Buffer
+	z := gzip.NewWriter(&packed)
+	if _, err := z.Write(raw); err != nil {
+		return nil, err
+	}
+	err := z.Close()
+	return packed.Bytes(), err
+}
+
 // Append writes one input down. Only then may the mind take it.
 func (j *Journal) Append(in mind.Input) error {
 	if j.err != nil {
 		return j.err
 	}
-	raw, err := json.Marshal(line{j.n + 1, in}, json.Deterministic(true))
+	raw, err := Line(j.n+1, in)
 	if err == nil {
-		_, err = j.file.Write(append(raw, '\n'))
+		_, err = j.file.Write(raw)
 	}
 	if err == nil {
 		err = j.file.Sync()
@@ -164,7 +181,7 @@ func (j *Journal) Append(in mind.Input) error {
 }
 
 // Full says that the open file has had its share, and Save is due.
-func (j *Journal) Full() bool { return j.n-j.from >= segment }
+func (j *Journal) Full() bool { return j.n-j.from >= Segment }
 
 // Save keeps the whole mind, which has taken every input so far, and starts a
 // new file. A crash at any point leaves the old or the new state whole.
@@ -218,22 +235,18 @@ func (j *Journal) save(m *mind.Mind) error {
 	return nil
 }
 
-// pack compresses a finished file. Its looks are much alike.
+// pack compresses a finished file.
 func (j *Journal) pack(from int64) error {
 	name := j.path("life-%d.jsonl", from)
 	raw, err := os.ReadFile(name)
 	if err != nil {
 		return err
 	}
-	var packed bytes.Buffer
-	z := gzip.NewWriter(&packed)
-	if _, err := z.Write(raw); err != nil {
+	packed, err := Pack(raw)
+	if err != nil {
 		return err
 	}
-	if err := z.Close(); err != nil {
-		return err
-	}
-	if err := writeWhole(name+".gz", packed.Bytes()); err != nil {
+	if err := writeWhole(name+".gz", packed); err != nil {
 		return err
 	}
 	return os.Remove(name)
@@ -276,7 +289,7 @@ func Relive(dir string, take func(mind.Input) error) error {
 				return err
 			}
 		}
-		_, err = j.relive(r, count)
+		_, err = Read(r, j.n, count)
 		return err
 	}
 	for _, from := range packed {

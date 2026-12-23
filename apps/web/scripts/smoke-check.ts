@@ -1,9 +1,8 @@
 // Smoke check run by scripts/smoke.sh against live processes. Validates the
 // Go runtime's responses with the TypeScript validators (cross-language
-// contract check) and exercises the mind over HTTP. Exits non-zero on failure.
+// contract check). Exits non-zero on failure.
 import { readFile, writeFile } from "node:fs/promises";
-import { type DecisionRequest, mergePartial, parse, verifyFingerprints, type WorldEvent } from "@symbios/contracts";
-import { DecisionRequestFixtures } from "@symbios/contracts/fixtures";
+import { mergePartial, parse, verifyFingerprints, type WorldEvent } from "@symbios/contracts";
 import islandManifest from "../../../worlds/island/manifest.json" with { type: "json" };
 import { blocksChangedOf, joinedChange } from "../src/scene/blocks/events.ts";
 import { PlantBatch } from "../src/scene/blocks/plant-batch.ts";
@@ -11,9 +10,6 @@ import { BlockStore } from "../src/scene/blocks/store.ts";
 import { ObserverClient } from "../src/observer.ts";
 
 const runtimeUrl = process.env.SMOKE_RUNTIME_URL!;
-const mindUrl = process.env.SMOKE_MIND_URL!;
-const adminToken = process.env.SMOKE_ADMIN_TOKEN!;
-const mindToken = process.env.SMOKE_MIND_TOKEN!;
 
 function check(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(`smoke: ${msg}`);
@@ -238,26 +234,6 @@ check(tree?.cleared === true, `the cleared tree is cleared in /blocks (${tree?.i
 check(end.blocks.revision === lastRevision && lastRevision > 0, `snapshot blocks revision is the last blocks_changed or snow_cover_changed seq (${lastRevision})`);
 check(after.fingerprint === end.blocks.fingerprint && after.fingerprint !== full.fingerprint, `/blocks matches the snapshot fingerprint after the edits (${after.fingerprint})`);
 
-const unauth = await fetch(`${runtimeUrl}/v1/admin/budget`);
-check(unauth.status === 401, "admin endpoint rejects a missing token");
-const budget = parse(
-  "BudgetStatus",
-  await (await fetch(`${runtimeUrl}/v1/admin/budget`, { headers: { authorization: `Bearer ${adminToken}` } })).json(),
-);
-check(budget.monthlyAllowanceMicrodollars === 100_000_000 && !budget.pricingVerified, "budget status validates ($100 allowance, pricing unverified)");
-
-const req = structuredClone(DecisionRequestFixtures["rule-based-no-budget"]!) as DecisionRequest;
-req.deadlineUnixMillis = Date.now() + 10_000;
-const res = await fetch(`${mindUrl}/v1/decisions`, {
-  method: "POST",
-  headers: { "content-type": "application/json", authorization: `Bearer ${mindToken}` },
-  body: JSON.stringify(req),
-});
-const result = parse("DecisionResult", await res.json());
-check(
-  result.outcome === "proposal" && result.provider === "rule_based" && result.actions.length > 0,
-  `mind returns a valid rule-based proposal (${result.outcome === "proposal" ? result.actions.map((a) => a.kind).join(", ") : result.code})`,
-);
 console.log("smoke: TypeScript checks passed");
 
 /**

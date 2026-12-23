@@ -2,10 +2,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://symbios.invalid/contracts/v1/budget-status.schema.json",
   "title": "BudgetStatus",
-  "description": "Admin view of the credit-aware usage ledger for the current credit period (GET /v1/admin/budget). The application cap is not a provider-enforced guarantee; reconcile against platform usage.",
+  "description": "What the creature's thoughts have cost in the current credit period, from its mind's own ledger. The limits are ours and not the provider's; reconcile against platform usage.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["periodStartUnixMillis", "periodEndUnixMillis", "monthlyAllowanceMicrodollars", "stopThresholdMicrodollars", "settledMicrodollars", "reservedMicrodollars", "remainingMicrodollars", "dailyPaceMicrodollars", "todaySettledMicrodollars", "projectedPeriodMicrodollars", "exhausted", "pricingVerified", "byModel"],
+  "required": ["periodStartUnixMillis", "periodEndUnixMillis", "monthlyAllowanceMicrodollars", "stopThresholdMicrodollars", "settledMicrodollars", "reservedMicrodollars", "remainingMicrodollars", "dailyPaceMicrodollars", "todaySettledMicrodollars", "projectedPeriodMicrodollars", "exhausted", "pricingVerified", "lasting", "byModel"],
   "properties": {
     "periodStartUnixMillis": { "$ref": "common.schema.json#/$defs/UnixMillis" },
     "periodEndUnixMillis": { "$ref": "common.schema.json#/$defs/UnixMillis" },
@@ -34,6 +34,14 @@
       "description": "False until an operator confirms the price table; model inference stays disabled while false.",
       "type": "boolean"
     },
+    "lasting": {
+      "description": "False when a restart would forget what was spent; nothing is paid for while false.",
+      "type": "boolean"
+    },
+    "trial": {
+      "description": "The one experiment under way with a limit of its own, whatever periods it touches.",
+      "$ref": "#/$defs/TrialSpend"
+    },
     "byModel": {
       "type": "array",
       "maxItems": 32,
@@ -41,16 +49,33 @@
     }
   },
   "$defs": {
+    "CognitionMode": {
+      "title": "CognitionMode",
+      "description": "The layer of thought a model is asked for: yes or no and which one; what is this; how could it work.",
+      "type": "string",
+      "enum": ["judgement", "small_thought", "deep_thought"]
+    },
+    "TrialSpend": {
+      "title": "TrialSpend",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "limitMicrodollars", "chargedMicrodollars"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" },
+        "limitMicrodollars": { "$ref": "common.schema.json#/$defs/Microdollars" },
+        "chargedMicrodollars": { "$ref": "common.schema.json#/$defs/Microdollars" }
+      }
+    },
     "ModelSpend": {
       "title": "ModelSpend",
       "type": "object",
       "additionalProperties": false,
-      "required": ["model", "mode", "requests", "settledMicrodollars"],
+      "required": ["model", "mode", "requests", "chargedMicrodollars"],
       "properties": {
         "model": { "$ref": "common.schema.json#/$defs/ModelId" },
-        "mode": { "$ref": "decision-request.schema.json#/$defs/CognitionMode" },
+        "mode": { "$ref": "#/$defs/CognitionMode" },
         "requests": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
-        "settledMicrodollars": { "$ref": "common.schema.json#/$defs/Microdollars" }
+        "chargedMicrodollars": { "$ref": "common.schema.json#/$defs/Microdollars" }
       }
     }
   }

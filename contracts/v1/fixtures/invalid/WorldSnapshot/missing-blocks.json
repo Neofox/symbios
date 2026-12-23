@@ -392,7 +392,6 @@
     },
     "status": {
       "simulation": "running",
-      "cognition": "online",
       "telemetry": "synthetic_only",
       "timeScale": 1
     }

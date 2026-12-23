@@ -19,13 +19,15 @@ import (
 )
 
 // Version is the format of a saved mind. Another version is refused.
-const Version = 3
+const Version = 4
 
 // Input is one thing that reached the mind. Exactly one field is set.
 type Input struct {
 	Birth *Birth               `json:"birth,omitzero"` // the first input, and only that
 	Reply *contracts.MindReply `json:"reply,omitzero"` // what the world said
 	Lost  bool                 `json:"lost,omitzero"`  // the connection ended
+	// Answer is what a model said, or that it said nothing.
+	Answer *Answer `json:"answer,omitzero"`
 }
 
 // Birth is all that chance and Jérôme give a mind. Everything else it lives.
@@ -38,13 +40,13 @@ type Birth struct {
 	Character *Character `json:"character,omitzero"`
 }
 
-// Want is what the mind asks of the world next.
+// Want is what the mind asks for next: a look or an action of the world, and
+// now and then an answer of a model.
 type Want struct {
 	Look bool
 	Act  *contracts.ActionCommand
+	Ask  *Question
 }
-
-func (w Want) empty() bool { return !w.Look && w.Act == nil }
 
 // Mind is one creature's mind. Its exported fields are what is saved.
 type Mind struct {
@@ -70,9 +72,13 @@ type Mind struct {
 	LookedAt contracts.Tick         `json:"lookedAt"`
 	View     *contracts.Observation `json:"view,omitzero"` // the last look
 
-	Known Known `json:"known"`
+	Known    Known    `json:"known"`
+	Thinking Thinking `json:"thinking"`
 
 	whim *rand.PCG
+	// question goes out with the next Want. A crash before that loses it, and
+	// then it waits for an answer in vain, as for any that never comes.
+	question *Question
 }
 
 // Doing is the action it is about, from the moment it wants it.
@@ -115,6 +121,8 @@ func (m *Mind) Take(in Input) (Want, error) {
 		if err := m.reply(*in.Reply); err != nil {
 			return Want{}, err
 		}
+	case in.Answer != nil:
+		m.answered(*in.Answer)
 	default:
 		return Want{}, errors.New("mind: an empty input")
 	}
@@ -129,6 +137,7 @@ func (m *Mind) born(b Birth) {
 		m.Character = *b.Character
 	}
 	m.Known = newKnown()
+	m.Thinking.Notes, m.Thinking.Unsure = []Note{}, []string{}
 	m.StepMS = 100
 }
 
@@ -190,6 +199,7 @@ func (m *Mind) see(o contracts.Observation) {
 	m.Known.glimpse(o, m.SavedTick)
 	if m.Doing == nil {
 		m.compare(o)
+		m.wonder(o)
 		m.decide(o)
 	}
 }
@@ -233,7 +243,13 @@ func (m *Mind) finish(status contracts.ActionStatus, reason *contracts.ActionRea
 	}
 	d := m.Doing
 	idea := d.Idea
+	if idea.Verb == Gather && came == Good {
+		m.gathered(idea.Kind, d.Got)
+	}
 	m.Known.learn(idea, came, d.Got, m.Tick, m.ticks(m.patience()))
+	if idea.Verb == Eat && idea.Kind != "" && (came == Good || came == Result(contracts.ActionReasonCodeNotFood)) {
+		m.tasted(idea.Kind, came == Good)
+	}
 	if idea.Verb == Make && came == Good {
 		var station, tool string
 		if c := d.Command.Action.CraftParams; c != nil {
@@ -245,7 +261,8 @@ func (m *Mind) finish(status contracts.ActionStatus, reason *contracts.ActionRea
 			}
 		}
 		m.Known.made(idea.Recipe, station, tool, d.Got, square(d.At), m.Tick)
-		if p := m.Known.Plan; p != nil && p.Skill == idea.Recipe {
+		if p := m.Known.Plan; p != nil && (p.Skill == idea.Recipe || p.Together != "") {
+			m.tried(p.Together, true)
 			m.Known.Plan = nil
 		}
 	}
@@ -257,7 +274,8 @@ func (m *Mind) finish(status contracts.ActionStatus, reason *contracts.ActionRea
 
 // want is what it needs next: to ask for its action, or to look around.
 func (m *Mind) want() Want {
-	var w Want
+	w := Want{Ask: m.question}
+	m.question = nil
 	if !m.Connected {
 		return w
 	}

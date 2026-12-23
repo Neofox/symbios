@@ -21,11 +21,10 @@ import (
 
 	"symbios/generated/go/contracts"
 	"symbios/internal/api"
-	"symbios/internal/budget"
 	"symbios/internal/runtime"
 )
 
-func setup(t testing.TB, token string) (*httptest.Server, *runtime.Runtime) {
+func setup(t testing.TB) (*httptest.Server, *runtime.Runtime) {
 	t.Helper()
 	data, err := runtime.LoadWorld("../../worlds/island", "../../assets/runtime")
 	if err != nil {
@@ -39,11 +38,7 @@ func setup(t testing.TB, token string) (*httptest.Server, *runtime.Runtime) {
 	if err := rt.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	ledger, err := budget.NewLedger(budget.NewMemoryStore(), budget.PriceTable{}, budget.DefaultPolicy(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	srv := httptest.NewServer((&api.Server{Runtime: rt, Events: log, Budget: ledger, AdminToken: token}).Handler())
+	srv := httptest.NewServer((&api.Server{Runtime: rt, Events: log}).Handler())
 	t.Cleanup(srv.Close)
 	return srv, rt
 }
@@ -80,7 +75,7 @@ func mustContract[T contracts.Contract](t *testing.T, status, want int, body []b
 }
 
 func TestHealthAndReadiness(t *testing.T) {
-	srv, rt := setup(t, "")
+	srv, rt := setup(t)
 	if code, _ := get(t, srv.URL+"/healthz", ""); code != 200 {
 		t.Fatalf("healthz %d", code)
 	}
@@ -105,7 +100,7 @@ func TestHealthAndReadiness(t *testing.T) {
 }
 
 func TestSnapshotAndEvents(t *testing.T) {
-	srv, rt := setup(t, "")
+	srv, rt := setup(t)
 	for range 3 {
 		_ = rt.Tick(context.Background())
 	}
@@ -145,23 +140,6 @@ func TestSnapshotAndEvents(t *testing.T) {
 		code, body := get(t, srv.URL+url, "")
 		mustContract[contracts.APIError](t, code, want, body)
 	}
-}
-
-func TestAdminRequiresToken(t *testing.T) {
-	srv, _ := setup(t, "s3cret-admin-token")
-	code, body := get(t, srv.URL+"/v1/admin/budget", "")
-	mustContract[contracts.APIError](t, code, 401, body)
-	code, body = get(t, srv.URL+"/v1/admin/budget", "Bearer wrong")
-	mustContract[contracts.APIError](t, code, 401, body)
-	code, body = get(t, srv.URL+"/v1/admin/budget", "Bearer s3cret-admin-token")
-	st := mustContract[contracts.BudgetStatus](t, code, 200, body)
-	if st.PricingVerified || st.MonthlyAllowanceMicrodollars != 100_000_000 {
-		t.Fatalf("budget status: %+v", st)
-	}
-
-	disabled, _ := setup(t, "")
-	code, body = get(t, disabled.URL+"/v1/admin/budget", "Bearer anything")
-	mustContract[contracts.APIError](t, code, 403, body)
 }
 
 func TestCheckBind(t *testing.T) {
@@ -225,7 +203,7 @@ func download(t *testing.T, target string) contracts.BlockWorld {
 	return w
 }
 func TestBlocksAtStartEqualsExport(t *testing.T) {
-	srv, rt := setup(t, "")
+	srv, rt := setup(t)
 	_, want := bt.Island(t)
 	got := download(t, srv.URL+blockPath)
 	epoch := rt.Epoch()
@@ -236,7 +214,7 @@ func TestBlocksAtStartEqualsExport(t *testing.T) {
 	}
 }
 func TestBlocksPartialListsExactlyRequested(t *testing.T) {
-	srv, rt := setup(t, "")
+	srv, rt := setup(t)
 	w := download(t, srv.URL+blockPath+"?chunks=5119,0,17")
 	var ids []int64
 	for _, ch := range w.Chunks {
@@ -251,7 +229,7 @@ func TestBlocksPartialListsExactlyRequested(t *testing.T) {
 	}
 }
 func TestBlocksRejectsBadChunkLists(t *testing.T) {
-	srv, _ := setup(t, "")
+	srv, _ := setup(t)
 	entries := make([]string, 513)
 	for i := range entries {
 		entries[i] = strconv.Itoa(i)
@@ -271,7 +249,7 @@ func TestBlocksRejectsBadChunkLists(t *testing.T) {
 	}
 }
 func TestBlocksUnknownWorld(t *testing.T) {
-	srv, _ := setup(t, "")
+	srv, _ := setup(t)
 	code, h, body := blockResponse(t, srv.URL+"/v1/worlds/wld_missing/blocks")
 	e := mustContract[contracts.APIError](t, code, 404, body)
 	if e.Code != contracts.ErrorCodeNotFound || h.Get("Content-Encoding") != "" {
@@ -279,7 +257,7 @@ func TestBlocksUnknownWorld(t *testing.T) {
 	}
 }
 func TestBlocksIsConsistentWhileTicking(t *testing.T) {
-	srv, rt := setup(t, "")
+	srv, rt := setup(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- rt.Run(ctx) }()
@@ -318,7 +296,7 @@ func TestBlocksIsConsistentWhileTicking(t *testing.T) {
 	}
 }
 func BenchmarkBlocksFullDownload(b *testing.B) {
-	srv, _ := setup(b, "")
+	srv, _ := setup(b)
 	for b.Loop() {
 		code, _, data := blockResponse(b, srv.URL+blockPath)
 		if code != http.StatusOK {

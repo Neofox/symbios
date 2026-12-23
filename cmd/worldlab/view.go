@@ -318,7 +318,7 @@ func labSnapshot(s *world.State, epoch contracts.Epoch) contracts.StreamMessage 
 	snap := contracts.WorldSnapshot{ProtocolVersion: contracts.CurrentProtocolVersion, WorldID: s.WorldID, Epoch: epoch,
 		Revision: contracts.Revision(s.Tick) + 1, Tick: s.Tick, SimMillis: s.SimMillis(), EventCursor: s.DurableCursor(),
 		Blocks: s.BlockSummary(), Entities: s.Entities(), Environment: s.WorldEnvironment(),
-		Status: contracts.RuntimeStatus{Simulation: contracts.SimulationStatePaused, Cognition: contracts.CognitionStateDisabled, Telemetry: contracts.TelemetryStateSyntheticOnly}}
+		Status: contracts.RuntimeStatus{Simulation: contracts.SimulationStatePaused, Telemetry: contracts.TelemetryStateSyntheticOnly}}
 	return contracts.StreamMessage{SnapshotMessage: &contracts.SnapshotMessage{Snapshot: snap}}
 }
 

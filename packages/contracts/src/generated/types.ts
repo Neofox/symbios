@@ -13,8 +13,6 @@ export interface ActionCommand {
   worldId: WorldId;
   creatureId: EntityId;
   issuer: CommandIssuer;
-  /** Decision request that produced this command, when issued from cognition. */
-  decisionRequestId?: RequestId;
   /** Tick of the observation the command was planned against (the spec's observation revision). */
   observedTick: Tick;
   /** Runtime rejects the command with reason expired if it has not been accepted by this tick. */
@@ -25,9 +23,9 @@ export interface ActionCommand {
   action: ActionParams;
 }
 
-/** Origin of a command. reflex is the runtime's deterministic survival policy. */
-export type CommandIssuer = "mind" | "rule_fallback" | "reflex" | "admin" | "test_script";
-export const CommandIssuerValues = ["mind", "rule_fallback", "reflex", "admin", "test_script"] as const satisfies readonly CommandIssuer[];
+/** Origin of a command. The world has no thinking part of its own. */
+export type CommandIssuer = "mind" | "admin" | "test_script";
+export const CommandIssuerValues = ["mind", "admin", "test_script"] as const satisfies readonly CommandIssuer[];
 
 /** Typed parameters of one action, discriminated by kind. */
 export type ActionParams = MoveToParams | InspectParams | GatherParams | EatParams | DrinkParams | RestParams | SleepParams | PlantParams | WaterParams | CraftParams | PlaceParams | WaitParams | DigParams | BuildBlockParams | ClearParams | PickUpParams;
@@ -561,9 +559,8 @@ export interface StaticProp {
 // ---- budget-status.schema.json ----
 
 /**
- * Admin view of the credit-aware usage ledger for the current credit period (GET
- * /v1/admin/budget). The application cap is not a provider-enforced guarantee; reconcile
- * against platform usage.
+ * What the creature's thoughts have cost in the current credit period, from its mind's own
+ * ledger. The limits are ours and not the provider's; reconcile against platform usage.
  */
 export interface BudgetStatus {
   periodStartUnixMillis: UnixMillis;
@@ -589,14 +586,31 @@ export interface BudgetStatus {
    * false.
    */
   pricingVerified: boolean;
+  /** False when a restart would forget what was spent; nothing is paid for while false. */
+  lasting: boolean;
+  /** The one experiment under way with a limit of its own, whatever periods it touches. */
+  trial?: TrialSpend;
   byModel: ModelSpend[];
+}
+
+/**
+ * The layer of thought a model is asked for: yes or no and which one; what is this; how
+ * could it work.
+ */
+export type CognitionMode = "judgement" | "small_thought" | "deep_thought";
+export const CognitionModeValues = ["judgement", "small_thought", "deep_thought"] as const satisfies readonly CognitionMode[];
+
+export interface TrialSpend {
+  name: string;
+  limitMicrodollars: Microdollars;
+  chargedMicrodollars: Microdollars;
 }
 
 export interface ModelSpend {
   model: ModelId;
   mode: CognitionMode;
   requests: number;
-  settledMicrodollars: Microdollars;
+  chargedMicrodollars: Microdollars;
 }
 
 // ---- capability-definition.schema.json ----
@@ -685,19 +699,11 @@ export type SceneryId = string;
 /** Idempotency key for an ActionCommand. Producers use a lowercase ULID body. */
 export type CommandId = string;
 
-/** Identifier of one DecisionRequest. */
+/** Identifier of one request of a mind. */
 export type RequestId = string;
 
-/** Command or decision request that caused an effect. */
+/** Command that caused an effect. */
 export type CorrelationId = string;
-
-export type ReservationId = string;
-
-export type GoalId = string;
-
-export type MemoryId = string;
-
-export type JournalEntryId = string;
 
 export type DeviceId = string;
 
@@ -851,309 +857,6 @@ export const NeedKindValues = ["satiety", "hydration", "energy", "health"] as co
 
 export type NeedBand = "satisfied" | "low" | "critical";
 export const NeedBandValues = ["satisfied", "low", "critical"] as const satisfies readonly NeedBand[];
-
-// ---- decision-draft.schema.json ----
-
-/**
- * Model-authored output for OpenAI Structured Outputs (strict mode). Self-contained, every
- * property required, optionality via null, no length keywords. The mind maps it to a
- * DecisionProposal and validates the canonical contract; the runtime validates again.
- */
-export interface DecisionDraft {
-  /** One or two sentences explaining the choice. */
-  rationale: string;
-  /** Ordered plan of up to 8 actions; the first is next. Empty keeps the current activity. */
-  actions: DraftAction[];
-  goalChanges: DraftGoalChange[];
-  memoryWrites: DraftMemoryWrite[];
-  journalEntry: DraftJournalEntry | null;
-  proposedName: string | null;
-}
-
-/** Mirror of ActionKind (checked by tests). */
-export type DraftActionKind = "move_to" | "inspect" | "gather" | "eat" | "drink" | "rest" | "sleep" | "plant" | "water" | "craft" | "place" | "wait" | "dig" | "build_block" | "clear" | "pick_up";
-export const DraftActionKindValues = ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait", "dig", "build_block", "clear", "pick_up"] as const satisfies readonly DraftActionKind[];
-
-export interface DraftPosition {
-  x: number;
-  y: number;
-  z: number;
-}
-
-export interface DraftCell {
-  x: number;
-  y: number;
-  z: number;
-}
-
-/**
- * Flat action form. Fields not used by the kind must be null; the mind maps to the typed
- * ActionParams variant.
- */
-export interface DraftAction {
-  kind: DraftActionKind;
-  targetEntityId: string | null;
-  sceneryId: string | null;
-  position: DraftPosition | null;
-  cell: DraftCell | null;
-  itemType: string | null;
-  recipeId: string | null;
-  durationMillis: number | null;
-  rotation: number | null;
-  maxQuantity: number | null;
-}
-
-export type DraftGoalOp = "create" | "set_status" | "set_priority";
-export const DraftGoalOpValues = ["create", "set_status", "set_priority"] as const satisfies readonly DraftGoalOp[];
-
-export type DraftGoalStatus = "active" | "paused" | "completed" | "abandoned" | "failed";
-export const DraftGoalStatusValues = ["active", "paused", "completed", "abandoned", "failed"] as const satisfies readonly DraftGoalStatus[];
-
-export interface DraftGoalChange {
-  op: DraftGoalOp;
-  goalId: string | null;
-  title: string | null;
-  motivation: string | null;
-  priority: number | null;
-  completionCriteria: string | null;
-  status: DraftGoalStatus | null;
-  parentGoalId: string | null;
-}
-
-export type DraftMemoryType = "working" | "episodic" | "semantic" | "spatial" | "procedural" | "autobiographical";
-export const DraftMemoryTypeValues = ["working", "episodic", "semantic", "spatial", "procedural", "autobiographical"] as const satisfies readonly DraftMemoryType[];
-
-export type DraftEpistemic = "hypothesis" | "reflection";
-export const DraftEpistemicValues = ["hypothesis", "reflection"] as const satisfies readonly DraftEpistemic[];
-
-export interface DraftMemoryWrite {
-  type: DraftMemoryType;
-  content: string;
-  epistemic: DraftEpistemic;
-  importance: number;
-  confidence: number;
-  sourceEventSeqs: number[];
-  relatedEntityIds: string[];
-}
-
-export interface DraftJournalEntry {
-  title: string | null;
-  body: string;
-  mood: string | null;
-  referencedEventSeqs: number[];
-  referencedMemoryIds: string[];
-}
-
-// ---- decision-proposal.schema.json ----
-
-/**
- * Successful cognition result. Every field is a proposal: the runtime revalidates actions at
- * execution, checks references, and persists accepted changes. rationale is a brief
- * inspectable summary, never a hidden reasoning trace.
- */
-export interface DecisionProposal {
-  outcome: "proposal";
-  requestId: RequestId;
-  provider: CognitionProvider;
-  model?: ModelId;
-  /**
-   * Ordered plan; the first is next. Empty keeps the current activity. The runtime executes
-   * sequentially and requests cognition again when a step fails.
-   */
-  actions: ActionParams[];
-  goalChanges: GoalChange[];
-  memoryWrites: MemoryWrite[];
-  journalEntry?: JournalDraft;
-  proposedName?: string;
-  rationale: string;
-  usage: UsageReport;
-  latencyMillis: DurationMillis;
-}
-
-export type CognitionProvider = "openai" | "rule_based" | "scripted";
-export const CognitionProviderValues = ["openai", "rule_based", "scripted"] as const satisfies readonly CognitionProvider[];
-
-export type GoalChange = GoalCreate | GoalSetStatus | GoalSetPriority;
-export const GoalChangeDiscriminator = "op";
-
-export interface GoalCreate {
-  op: "create";
-  title: string;
-  motivation: string;
-  priority: UnitInterval;
-  completionCriteria: string;
-  parentGoalId?: GoalId;
-}
-
-export interface GoalSetStatus {
-  op: "set_status";
-  goalId: GoalId;
-  status: GoalStatus;
-  note?: string;
-}
-
-export interface GoalSetPriority {
-  op: "set_priority";
-  goalId: GoalId;
-  priority: UnitInterval;
-}
-
-/** Cognition may only write hypotheses and reflections; observed facts come from the runtime. */
-export type ProposedEpistemicStatus = "hypothesis" | "reflection";
-export const ProposedEpistemicStatusValues = ["hypothesis", "reflection"] as const satisfies readonly ProposedEpistemicStatus[];
-
-export interface MemoryWrite {
-  type: MemoryType;
-  content: string;
-  epistemic: ProposedEpistemicStatus;
-  importance: UnitInterval;
-  confidence: UnitInterval;
-  sourceEventSeqs: EventSeq[];
-  relatedEntityIds: EntityId[];
-  supersedesMemoryId?: MemoryId;
-}
-
-export interface JournalDraft {
-  title?: string;
-  body: string;
-  mood?: string;
-  referencedEventSeqs: EventSeq[];
-  referencedMemoryIds: MemoryId[];
-}
-
-/**
- * Provider outcome of one attempt. timeout and error attempts without reported usage are
- * charged at the reserved upper bound until reconciled.
- */
-export type AttemptStatus = "completed" | "incomplete" | "refused" | "invalid_output" | "error" | "timeout";
-export const AttemptStatusValues = ["completed", "incomplete", "refused", "invalid_output", "error", "timeout"] as const satisfies readonly AttemptStatus[];
-
-/**
- * Raw token usage of one provider call. Dollar cost is computed by the runtime from its
- * price table, never by the mind.
- */
-export interface UsageAttempt {
-  attempt: number;
-  model: ModelId;
-  providerRequestId?: string;
-  status: AttemptStatus;
-  /** False when the provider returned no usage (timeouts, transport errors). */
-  usageReported: boolean;
-  inputTokens: TokenCount;
-  /** Subset of inputTokens served from the prompt cache. */
-  cachedInputTokens: TokenCount;
-  /** Subset of inputTokens written to the prompt cache. */
-  cacheWriteInputTokens: TokenCount;
-  /** Billed output tokens, including reasoning tokens. */
-  outputTokens: TokenCount;
-  /** Subset of outputTokens spent on reasoning. */
-  reasoningTokens: TokenCount;
-  latencyMillis: DurationMillis;
-}
-
-export interface UsageReport {
-  /**
-   * Every provider call made for the request, including failed ones. Empty for rule-based
-   * results.
-   */
-  attempts: UsageAttempt[];
-}
-
-// ---- decision-request.schema.json ----
-
-/**
- * Runtime-to-mind request (POST /v1/decisions on the mind worker). Self-contained: the
- * runtime assembles observation, identity, goals and retrieved memories. At most one
- * outstanding request per creature.
- */
-export interface DecisionRequest {
-  requestId: RequestId;
-  protocolVersion: ProtocolVersion;
-  worldId: WorldId;
-  creatureId: EntityId;
-  mode: CognitionMode;
-  trigger: DecisionTrigger;
-  issuedUnixMillis: UnixMillis;
-  /** The runtime ignores or revalidates results arriving after this time. */
-  deadlineUnixMillis: UnixMillis;
-  observation: Observation;
-  identity: CreatureIdentity;
-  activeGoals: Goal[];
-  /** Retrieved by bounded recency, importance and entity relevance. */
-  memoryContext: Memory[];
-  /**
-   * Spending grant reserved in the runtime's usage ledger. Absent means no model inference is
-   * permitted: use the rule-based provider.
-   */
-  budget?: BudgetGrant;
-}
-
-export type CognitionMode = "deliberation" | "reflection";
-export const CognitionModeValues = ["deliberation", "reflection"] as const satisfies readonly CognitionMode[];
-
-export type DecisionTrigger = "action_completed" | "action_failed" | "significant_event" | "urgent_need" | "blocked_goal" | "idle" | "sleep" | "milestone";
-export const DecisionTriggerValues = ["action_completed", "action_failed", "significant_event", "urgent_need", "blocked_goal", "idle", "sleep", "milestone"] as const satisfies readonly DecisionTrigger[];
-
-/** Passed through to the provider; valid values depend on the configured model. */
-export type ReasoningEffort = "none" | "minimal" | "low" | "medium" | "high";
-export const ReasoningEffortValues = ["none", "minimal", "low", "medium", "high"] as const satisfies readonly ReasoningEffort[];
-
-/**
- * Upper bound on what the mind may spend on this request. The runtime prices tokens; the
- * mind obeys token caps and reports raw usage per attempt.
- */
-export interface BudgetGrant {
-  reservationId: ReservationId;
-  model: ModelId;
-  reasoningEffort?: ReasoningEffort;
-  maxAttempts: number;
-  maxInputTokensPerAttempt: number;
-  maxOutputTokensPerAttempt: number;
-  reservedMicrodollars: Microdollars;
-}
-
-export interface Trait {
-  name: Slug;
-  value: number;
-}
-
-/** Psychological drive level, evolved by documented runtime rules. */
-export interface Drive {
-  name: Slug;
-  level: UnitInterval;
-}
-
-export interface CreatureIdentity {
-  creatureId: EntityId;
-  /** Self-chosen name; absent until a proposed name is accepted. */
-  name?: string;
-  temporaryLabel: string;
-  traits: Trait[];
-  drives: Drive[];
-  bornTick: Tick;
-}
-
-// ---- decision-result.schema.json ----
-
-/**
- * Mind-to-runtime response body for POST /v1/decisions. Failures still report usage so the
- * ledger can settle the reservation.
- */
-export type DecisionResult = DecisionProposal | DecisionFailure;
-export const DecisionResultDiscriminator = "outcome";
-
-export type CognitionFailureCode = "refused" | "incomplete" | "invalid_output" | "timeout" | "provider_error" | "rate_limited" | "no_budget" | "deadline_exceeded" | "internal";
-export const CognitionFailureCodeValues = ["refused", "incomplete", "invalid_output", "timeout", "provider_error", "rate_limited", "no_budget", "deadline_exceeded", "internal"] as const satisfies readonly CognitionFailureCode[];
-
-export interface DecisionFailure {
-  outcome: "failure";
-  requestId: RequestId;
-  provider: CognitionProvider;
-  code: CognitionFailureCode;
-  message: string;
-  usage: UsageReport;
-  latencyMillis: DurationMillis;
-}
 
 // ---- device-status.schema.json ----
 
@@ -1503,61 +1206,6 @@ export interface GeologyDeposit {
 export interface GeologyBox {
   min: BlockPos;
   max: BlockPos;
-}
-
-// ---- goal.schema.json ----
-
-/**
- * A persistent goal owned by the creature's mind. Created and updated only through validated
- * cognition proposals.
- */
-export interface Goal {
-  goalId: GoalId;
-  creatureId: EntityId;
-  title: string;
-  motivation: string;
-  priority: UnitInterval;
-  status: GoalStatus;
-  parentGoalId?: GoalId;
-  completionCriteria: string;
-  createdTick: Tick;
-  updatedTick: Tick;
-  provenance: Provenance;
-}
-
-export type GoalStatus = "active" | "paused" | "completed" | "abandoned" | "failed";
-export const GoalStatusValues = ["active", "paused", "completed", "abandoned", "failed"] as const satisfies readonly GoalStatus[];
-
-/**
- * observation: recorded by the runtime from events; deliberation/reflection:
- * model-generated; rule_policy: rule-based provider; admin_seed: initial configuration.
- */
-export type ProvenanceSource = "observation" | "deliberation" | "reflection" | "rule_policy" | "admin_seed";
-export const ProvenanceSourceValues = ["observation", "deliberation", "reflection", "rule_policy", "admin_seed"] as const satisfies readonly ProvenanceSource[];
-
-export interface Provenance {
-  source: ProvenanceSource;
-  requestId?: RequestId;
-  sourceEventSeqs: EventSeq[];
-}
-
-// ---- journal-entry.schema.json ----
-
-/**
- * Creature-authored journal text. An expression, not an authoritative fact; references link
- * it to events and memories.
- */
-export interface JournalEntry {
-  entryId: JournalEntryId;
-  creatureId: EntityId;
-  tick: Tick;
-  wallUnixMillis: UnixMillis;
-  title?: string;
-  body: string;
-  mood?: string;
-  referencedEventSeqs: EventSeq[];
-  referencedMemoryIds: MemoryId[];
-  provenance: Provenance;
 }
 
 // ---- lab-comparison.schema.json ----
@@ -2349,38 +1997,6 @@ export interface LabFailure {
   startTick?: Tick;
 }
 
-// ---- memory.schema.json ----
-
-/**
- * One memory record. Logical types share one store. epistemic separates what was observed
- * from hypotheses and reflections.
- */
-export interface Memory {
-  memoryId: MemoryId;
-  creatureId: EntityId;
-  type: MemoryType;
-  content: string;
-  epistemic: EpistemicStatus;
-  importance: UnitInterval;
-  confidence: UnitInterval;
-  createdTick: Tick;
-  createdUnixMillis: UnixMillis;
-  provenance: Provenance;
-  relatedEntityIds: EntityId[];
-  location?: Vec3;
-  supersedesMemoryId?: MemoryId;
-}
-
-export type MemoryType = "working" | "episodic" | "semantic" | "spatial" | "procedural" | "autobiographical";
-export const MemoryTypeValues = ["working", "episodic", "semantic", "spatial", "procedural", "autobiographical"] as const satisfies readonly MemoryType[];
-
-/**
- * observed: runtime-recorded fact; hypothesis/reflection: model-generated;
- * confirmed/refuted: hypothesis later checked against events.
- */
-export type EpistemicStatus = "observed" | "hypothesis" | "reflection" | "confirmed" | "refuted";
-export const EpistemicStatusValues = ["observed", "hypothesis", "reflection", "confirmed", "refuted"] as const satisfies readonly EpistemicStatus[];
-
 // ---- mind-reply.schema.json ----
 
 /**
@@ -2782,6 +2398,36 @@ export interface ErrorMessage {
   fatal: boolean;
 }
 
+// ---- thought-draft.schema.json ----
+
+/**
+ * What a language model answers when the creature's mind asks it for a small or a deep
+ * thought. Sent as a strict output schema, so every property is required and what does not
+ * apply is null. The mind keeps each guess apart from what the creature has lived, until it
+ * has tried it.
+ */
+export interface ThoughtDraft {
+  /** One or two plain sentences, as the creature would think them. */
+  thought: string;
+  /** Ideas the creature can try, the most promising first. Empty if there is none. */
+  guesses: ThoughtGuess[];
+}
+
+export type ThoughtSaying = "food" | "not_food" | "gives" | "together";
+export const ThoughtSayingValues = ["food", "not_food", "gives", "together"] as const satisfies readonly ThoughtSaying[];
+
+/**
+ * food, not_food: kind is good to eat, or is not. gives: the one item can be taken from
+ * kind. together: something can be made of two to four items.
+ */
+export interface ThoughtGuess {
+  says: ThoughtSaying;
+  /** A name from the facts, or a whole family such as block.*; null for together. */
+  kind: string | null;
+  /** Item names from the facts; empty for food and not_food. */
+  items: string[];
+}
+
 // ---- vegetation.schema.json ----
 
 /**
@@ -3104,7 +2750,7 @@ export interface WorldEvent {
  * Typed event body discriminated by type. Adding a variant is a contract change
  * (docs/adr/0002).
  */
-export type WorldEventPayload = WorldStartedEvent | SimulationStateChangedEvent | ActionStatusChangedEvent | EntityCreatedEvent | EntityRemovedEvent | InventoryChangedEvent | StationJobChangedEvent | InspectedEvent | WaterTransferredEvent | ResourceChangedEvent | NeedBandChangedEvent | GrowthStageChangedEvent | MindRecordCommittedEvent | EnvironmentSourceChangedEvent | BlocksChangedEvent | SnowCoverChangedEvent | MindPresenceChangedEvent | DozeChangedEvent;
+export type WorldEventPayload = WorldStartedEvent | SimulationStateChangedEvent | ActionStatusChangedEvent | EntityCreatedEvent | EntityRemovedEvent | InventoryChangedEvent | StationJobChangedEvent | InspectedEvent | WaterTransferredEvent | ResourceChangedEvent | NeedBandChangedEvent | GrowthStageChangedEvent | EnvironmentSourceChangedEvent | BlocksChangedEvent | SnowCoverChangedEvent | MindPresenceChangedEvent | DozeChangedEvent;
 export const WorldEventPayloadDiscriminator = "type";
 
 export type WorldStartMode = "cold_start" | "restored";
@@ -3236,21 +2882,6 @@ export interface GrowthStageChangedEvent {
   entityId: EntityId;
   from: GrowthStage;
   to: GrowthStage;
-}
-
-export type MindRecordKind = "goal" | "memory" | "journal_entry" | "identity";
-export const MindRecordKindValues = ["goal", "memory", "journal_entry", "identity"] as const satisfies readonly MindRecordKind[];
-
-/**
- * A validated cognition proposal was persisted (goal, memory, journal entry or identity
- * change).
- */
-export interface MindRecordCommittedEvent {
-  type: "mind_record_committed";
-  creatureId: EntityId;
-  record: MindRecordKind;
-  recordId: string;
-  requestId?: RequestId;
 }
 
 export interface EnvironmentSourceChangedEvent {
@@ -3679,19 +3310,11 @@ export interface WorldSnapshot {
 export type SimulationState = "running" | "paused" | "stopping";
 export const SimulationStateValues = ["running", "paused", "stopping"] as const satisfies readonly SimulationState[];
 
-/**
- * online: model inference available; degraded: retries or slow; offline: worker unreachable
- * (reflex policy only); budget_exhausted: rule-based fallback; disabled: by configuration.
- */
-export type CognitionState = "online" | "degraded" | "offline" | "budget_exhausted" | "disabled";
-export const CognitionStateValues = ["online", "degraded", "offline", "budget_exhausted", "disabled"] as const satisfies readonly CognitionState[];
-
 export type TelemetryState = "live" | "stale" | "synthetic_only" | "offline";
 export const TelemetryStateValues = ["live", "stale", "synthetic_only", "offline"] as const satisfies readonly TelemetryState[];
 
 export interface RuntimeStatus {
   simulation: SimulationState;
-  cognition: CognitionState;
   telemetry: TelemetryState;
   /** Simulated seconds per wall second (1 = real time; >1 only in tests). */
   timeScale: number;

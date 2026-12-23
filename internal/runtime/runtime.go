@@ -71,7 +71,6 @@ type Runtime struct {
 	revision  contracts.Revision
 	paused    bool
 	running   bool
-	cognition contracts.CognitionState
 	afterTick []func(context.Context) error
 	// failed is the commit failure that stopped the runtime (D3).
 	failed error
@@ -147,7 +146,7 @@ func build(cfg Config, data WorldData, systems []world.System, events EventLog, 
 		return nil, err
 	}
 	r := &Runtime{cfg: cfg, manifest: data.Manifest, kernel: kernel, events: events, epoch: NewEpoch(), state: s, bundle: data.Bundle,
-		cognition: contracts.CognitionStateDisabled, saved: make(chan struct{})}
+		saved: make(chan struct{})}
 	r.beginning = r.epoch
 	if r.senses, err = newSenses(data.Manifest); err != nil {
 		return nil, err
@@ -661,7 +660,7 @@ func (r *Runtime) snapshot() contracts.WorldSnapshot {
 		EventCursor:     r.events.Cursor(r.manifest.WorldID),
 		Entities:        r.state.Entities(),
 		Environment:     r.state.WorldEnvironment(),
-		Status: contracts.RuntimeStatus{Simulation: sim, Cognition: r.cognition,
+		Status: contracts.RuntimeStatus{Simulation: sim,
 			Telemetry: contracts.TelemetryStateSyntheticOnly, TimeScale: r.cfg.TimeScale},
 	}
 }

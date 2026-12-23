@@ -1,0 +1,5 @@
+{
+  "description": "a thought is no command: the forms it can take are fixed",
+  "expectPath": "/guesses/0/says",
+  "data": { "thought": "Go to the lake.", "guesses": [{ "says": "move_to", "kind": "water.lake", "items": [] }] }
+}

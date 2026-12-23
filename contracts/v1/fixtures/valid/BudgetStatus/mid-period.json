@@ -14,15 +14,16 @@
   "byModel": [
     {
       "model": "example-deliberation-model",
-      "mode": "deliberation",
+      "mode": "small_thought",
       "requests": 812,
-      "settledMicrodollars": 14100000
+      "chargedMicrodollars": 14100000
     },
     {
       "model": "example-reflection-model",
-      "mode": "reflection",
+      "mode": "deep_thought",
       "requests": 6,
-      "settledMicrodollars": 3150000
+      "chargedMicrodollars": 3150000
     }
-  ]
+  ],
+  "lasting": true
 }

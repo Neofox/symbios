@@ -19,9 +19,6 @@ type ActionCommand struct {
 	WorldID    WorldID       `json:"worldId"`
 	CreatureID EntityID      `json:"creatureId"`
 	Issuer     CommandIssuer `json:"issuer"`
-	// DecisionRequestID: Decision request that produced this command, when issued
-	// from cognition.
-	DecisionRequestID *RequestID `json:"decisionRequestId,omitzero"`
 	// ObservedTick: Tick of the observation the command was planned against (the
 	// spec's observation revision).
 	ObservedTick Tick `json:"observedTick"`
@@ -38,25 +35,23 @@ type ActionCommand struct {
 // SchemaName returns the contract name used for validation.
 func (ActionCommand) SchemaName() string { return "ActionCommand" }
 
-// CommandIssuer: Origin of a command. reflex is the runtime's deterministic
-// survival policy.
+// CommandIssuer: Origin of a command. The world has no thinking part of its
+// own.
 type CommandIssuer string
 
 const (
-	CommandIssuerMind         CommandIssuer = "mind"
-	CommandIssuerRuleFallback CommandIssuer = "rule_fallback"
-	CommandIssuerReflex       CommandIssuer = "reflex"
-	CommandIssuerAdmin        CommandIssuer = "admin"
-	CommandIssuerTestScript   CommandIssuer = "test_script"
+	CommandIssuerMind       CommandIssuer = "mind"
+	CommandIssuerAdmin      CommandIssuer = "admin"
+	CommandIssuerTestScript CommandIssuer = "test_script"
 )
 
 // CommandIssuerValues lists every CommandIssuer in schema order.
-var CommandIssuerValues = []CommandIssuer{CommandIssuerMind, CommandIssuerRuleFallback, CommandIssuerReflex, CommandIssuerAdmin, CommandIssuerTestScript}
+var CommandIssuerValues = []CommandIssuer{CommandIssuerMind, CommandIssuerAdmin, CommandIssuerTestScript}
 
 // Valid reports whether v is a declared CommandIssuer.
 func (v CommandIssuer) Valid() bool {
 	switch v {
-	case CommandIssuerMind, CommandIssuerRuleFallback, CommandIssuerReflex, CommandIssuerAdmin, CommandIssuerTestScript:
+	case CommandIssuerMind, CommandIssuerAdmin, CommandIssuerTestScript:
 		return true
 	}
 	return false

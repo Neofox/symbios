@@ -136,6 +136,8 @@ type Skill struct {
 	Row    int            `json:"row"`   // failures since it last worked
 	Where  []string       `json:"where"` // the squares where it worked last
 	Last   contracts.Tick `json:"last"`
+	// Thought is when it last thought about why this fails.
+	Thought contracts.Tick `json:"thought,omitzero"`
 }
 
 // Need is one thing a skill fetches.
@@ -148,12 +150,15 @@ type Need struct {
 // a row since.
 func (s *Skill) Known() bool { return s.Worked >= 2 && s.Row < 3 }
 
-// Plan is a skill under way.
+// Plan is a skill under way, or a hunch that something comes of some things
+// together.
 type Plan struct {
-	Skill string         `json:"skill"`
-	Began contracts.Tick `json:"began"`
-	Tries int            `json:"tries"` // steps that failed
-	Steps int            `json:"steps"`
+	Skill    string         `json:"skill,omitzero"`
+	Together string         `json:"together,omitzero"` // the hunch
+	Each     int64          `json:"each,omitzero"`     // how many of each it has tried with
+	Began    contracts.Tick `json:"began"`
+	Tries    int            `json:"tries"` // steps that failed
+	Steps    int            `json:"steps"`
 }
 
 // The limits of one attempt: it copes for a while, and then gives up.
@@ -161,6 +166,9 @@ const (
 	planTries  = 6
 	planSteps  = 60
 	planMillis = 2 * 3_600_000
+	// How many of each thing it brings together before it is sure that nothing
+	// comes of them.
+	eachAtMost = 3
 )
 
 // made learns from something it made: what went in, and what came out.
@@ -231,6 +239,9 @@ func (m *Mind) pursue(o contracts.Observation, seen []thing) bool {
 	if p == nil {
 		return false
 	}
+	if p.Together != "" {
+		return m.together(o, seen, p)
+	}
 	giveUp := func(why Result) bool {
 		m.Known.failed(p, why, m.Tick)
 		m.Known.Plan = nil
@@ -245,7 +256,7 @@ func (m *Mind) pursue(o contracts.Observation, seen []thing) bool {
 		if held(o, need.Item) >= need.Count {
 			continue
 		}
-		if m.fetch(o, seen, need.Item, s) {
+		if m.fetch(o, seen, need.Item, plain(s.Makes), Experience) {
 			return true
 		}
 		return giveUp("nowhere_to_find")
@@ -259,24 +270,98 @@ func (m *Mind) pursue(o contracts.Observation, seen []thing) bool {
 		if len(r.StationEntityIDs) > 0 {
 			craft.StationEntityID = &r.StationEntityIDs[0]
 		}
-		m.do(Idea{Verb: Make, Kind: s.Makes, Recipe: s.Recipe, Why: "It has all it needs for " + plain(s.Makes) + "."}, contracts.ActionParams{CraftParams: craft}, o)
+		m.do(Idea{Verb: Make, Kind: s.Makes, Recipe: s.Recipe, Layer: Experience, Why: "It has all it needs for " + plain(s.Makes) + "."}, contracts.ActionParams{CraftParams: craft}, o)
 		return true
 	}
 	if s.Station != "" {
 		if id, place := m.nearest(o, func(id string, p *Place) bool { return p.Kind == s.Station }); place != nil && id != m.Known.Beside {
-			m.goBack(o, id, place, "It needs the "+plain(s.Station)+" for "+plain(s.Makes)+".")
+			m.goBack(o, id, place, Experience, "It needs the "+plain(s.Station)+" for "+plain(s.Makes)+".")
 			return true
 		}
 	}
 	return giveUp("cannot_be_made_here")
 }
 
+// together takes the next step of trying a hunch: it gathers the things, and
+// looks whether the world has something to make of them that it never made.
+func (m *Mind) together(o contracts.Observation, seen []thing, p *Plan) bool {
+	h := m.Known.Hunches[p.Together]
+	stop := func() bool {
+		m.Known.Plan = nil
+		if h != nil {
+			// It did not get as far as trying. Three times, and it lets the idea go.
+			if h.Fails++; h.Fails >= 3 {
+				delete(m.Known.Hunches, p.Together)
+			}
+			m.Known.Avoid[p.Together] = m.Tick + m.ticks(4*3_600_000)
+		}
+		return false
+	}
+	if h == nil || p.Tries > planTries || p.Steps > planSteps || m.Tick-p.Began > m.ticks(planMillis) {
+		return stop()
+	}
+	p.Steps++
+	for _, item := range h.Guess.Items {
+		if held(o, item) > p.Each {
+			continue
+		}
+		if m.fetch(o, seen, item, "an idea", h.Layer) {
+			return true
+		}
+		if p.Each == 0 {
+			return stop() // it has not tried at all
+		}
+		m.tried(p.Together, false)
+		m.Known.Plan = nil
+		return false
+	}
+	if o.Workshop != nil {
+		for _, r := range o.Workshop.Recipes {
+			if m.Known.Skills[string(r.RecipeID)] != nil || m.Known.Avoid[string(r.RecipeID)] > m.Tick ||
+				slices.ContainsFunc(r.Inputs, func(in contracts.ItemStack) bool { return !slices.Contains(h.Guess.Items, string(in.ItemType)) }) {
+				continue
+			}
+			craft := &contracts.CraftParams{RecipeID: r.RecipeID, ToolItemType: r.ToolItemType}
+			if len(r.StationEntityIDs) > 0 {
+				craft.StationEntityID = &r.StationEntityIDs[0]
+			}
+			out := string(r.Outputs[0].ItemType)
+			m.do(Idea{Verb: Make, Thing: string(r.RecipeID), Kind: out, Recipe: string(r.RecipeID), Layer: h.Layer, Why: "Something does come of them: " + plain(out) + "."}, contracts.ActionParams{CraftParams: craft}, o)
+			return true
+		}
+	}
+	if p.Each++; p.Each < eachAtMost {
+		return m.together(o, seen, p) // perhaps it takes more of them
+	}
+	m.tried(p.Together, false)
+	m.Known.Plan = nil
+	return false
+}
+
+// and lists some items as one would say them.
+func and(items []string) string {
+	out := ""
+	for i, item := range items {
+		switch {
+		case i == 0:
+		case i == len(items)-1:
+			out += " and "
+		default:
+			out += ", "
+		}
+		out += plain(item)
+	}
+	return out
+}
+
 // fetch goes for one item: from something in sight, or from a place where it
 // expects to find it.
-func (m *Mind) fetch(o contracts.Observation, seen []thing, item string, s *Skill) bool {
-	why := fmt.Sprintf("It wants %s for %s.", plain(item), plain(s.Makes))
+func (m *Mind) fetch(o contracts.Observation, seen []thing, item, what string, by Layer) bool {
+	why := fmt.Sprintf("It wants %s for %s.", plain(item), what)
 	// Even a guess is worth a walk, when it knows of nothing better.
-	gives := func(kind string) bool { return m.Known.Rules[ruleName(kind, Gives, item)] != nil }
+	gives := func(kind string) bool {
+		return m.Known.Rules[ruleName(kind, Gives, item)] != nil || m.Known.givesMaybe(kind, item) != nil
+	}
 	// In sight: what shows the item, or a kind that always gives it.
 	var best *thing
 	for i := range seen {
@@ -290,7 +375,10 @@ func (m *Mind) fetch(o contracts.Observation, seen []thing, item string, s *Skil
 		}
 	}
 	if best != nil {
-		idea := Idea{Thing: best.id, Kind: best.kind, Why: why}
+		idea := Idea{Thing: best.id, Kind: best.kind, Layer: by, Why: why}
+		if h := m.Known.givesMaybe(best.kind, item); h != nil {
+			idea.Layer = h.Layer
+		}
 		if best.cm > near && best.id != m.Known.Beside {
 			idea.Verb = GoTo
 			m.do(idea, best.approach(1.2), o)
@@ -319,7 +407,7 @@ func (m *Mind) fetch(o contracts.Observation, seen []thing, item string, s *Skil
 	if place == nil {
 		return false
 	}
-	m.goBack(o, id, place, why+" It remembers where there was some.")
+	m.goBack(o, id, place, by, why+" It remembers where there was some.")
 	return true
 }
 
@@ -340,12 +428,12 @@ func (m *Mind) nearest(o contracts.Observation, will func(string, *Place) bool) 
 }
 
 // goBack walks to a remembered place, to where it stood when it was there.
-func (m *Mind) goBack(o contracts.Observation, id string, p *Place, why string) {
+func (m *Mind) goBack(o contracts.Observation, id string, p *Place, by Layer, why string) {
 	at, within := p.At, 1.5
 	if p.Stood != nil {
 		at, within = *p.Stood, 0.3
 	}
-	m.do(Idea{Verb: Return, Thing: id, Kind: p.Kind, Why: why}, contracts.ActionParams{MoveToParams: &contracts.MoveToParams{Position: &at, ArriveWithinMeters: &within}}, o)
+	m.do(Idea{Verb: Return, Thing: id, Kind: p.Kind, Layer: by, Why: why}, contracts.ActionParams{MoveToParams: &contracts.MoveToParams{Position: &at, ArriveWithinMeters: &within}}, o)
 }
 
 // makings thinks of what it could make of what it carries, and of doing again
@@ -386,7 +474,18 @@ func (m *Mind) makings(o contracts.Observation, add adder) {
 	}
 	if again != nil {
 		why := "It wants to make " + plain(again.Makes) + " again."
-		add(180+c.Playful/8+c.Curious/8-10*min(again.Worked, 12), Idea{Verb: Practise, Kind: again.Makes, Recipe: again.Recipe, Why: why}, contracts.ActionParams{})
+		add(180+c.Playful/8+c.Curious/8-10*min(again.Worked, 12), Idea{Verb: Practise, Kind: again.Makes, Recipe: again.Recipe, Layer: Experience, Why: why}, contracts.ActionParams{})
+	}
+	// Of what may come of things together, the oldest idea.
+	var maybe *Hunch
+	for _, name := range slices.Sorted(maps.Keys(m.Known.Hunches)) {
+		h := m.Known.Hunches[name]
+		if h.Guess.Says == Together && m.Known.Avoid[name] <= m.Tick && (maybe == nil || h.Since < maybe.Since) {
+			maybe = h
+		}
+	}
+	if maybe != nil {
+		add(260+c.Curious/4, Idea{Verb: Combine, Thing: maybe.Guess.name(), Layer: maybe.Layer, Why: "It wonders what comes of " + and(maybe.Guess.Items) + " together."}, contracts.ActionParams{})
 	}
 	// What can stand somewhere is set down, for the pleasure of it.
 	for _, obj := range o.Workshop.Objects {

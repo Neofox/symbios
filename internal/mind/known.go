@@ -26,9 +26,11 @@ type Known struct {
 	Rules   map[string]*Rule          `json:"rules"`   // rules of thumb (learn.go)
 	Skills  map[string]*Skill         `json:"skills"`  // by the recipe of their last step
 	Plan    *Plan                     `json:"plan,omitzero"`
-	Trail   []string                  `json:"trail"` // the items it came by last, in order
-	Been    map[string]contracts.Tick `json:"been"`  // squares of ground, by when it was last there
-	Avoid   map[string]contracts.Tick `json:"avoid"` // things that did not work, until when it leaves them
+	Hunches map[string]*Hunch         `json:"hunches"` // what it only supposes (think.go)
+	Bygone  map[string]bool           `json:"bygone"`  // things it put together already
+	Trail   []string                  `json:"trail"`   // the items it came by last, in order
+	Been    map[string]contracts.Tick `json:"been"`    // squares of ground, by when it was last there
+	Avoid   map[string]contracts.Tick `json:"avoid"`   // things that did not work, until when it leaves them
 
 	Beside string         `json:"beside"` // the thing it went to last, while it stays there
 	Hoped  bool           `json:"hoped"`  // it came back there for what it remembered of it
@@ -61,10 +63,11 @@ const (
 type Kind struct {
 	First contracts.Tick  `json:"first"` // when it first saw one
 	Last  contracts.Tick  `json:"last"`
-	Met   int             `json:"met"`   // how often it went to one
-	Tried map[Verb]Result `json:"tried"` // the last result of each thing it did with one
-	Times map[Verb]int    `json:"times"` // how often it did it
-	Well  map[Verb]int    `json:"well"`  // how often that went well
+	Met   int             `json:"met"`            // how often it went to one
+	Tried map[Verb]Result `json:"tried"`          // the last result of each thing it did with one
+	Times map[Verb]int    `json:"times"`          // how often it did it
+	Well  map[Verb]int    `json:"well"`           // how often that went well
+	Asked bool            `json:"asked,omitzero"` // it has thought about this kind
 }
 
 // Place is one thing, where it is, and how it was when last seen.
@@ -133,7 +136,7 @@ type Verb string
 type Result string
 
 func newKnown() Known {
-	return Known{Kinds: map[string]*Kind{}, Places: map[string]*Place{}, Moments: []Moment{}, Rules: map[string]*Rule{}, Skills: map[string]*Skill{}, Trail: []string{}, Been: map[string]contracts.Tick{},
+	return Known{Kinds: map[string]*Kind{}, Places: map[string]*Place{}, Moments: []Moment{}, Rules: map[string]*Rule{}, Skills: map[string]*Skill{}, Hunches: map[string]*Hunch{}, Bygone: map[string]bool{}, Trail: []string{}, Been: map[string]contracts.Tick{},
 		Avoid: map[string]contracts.Tick{}, Unsaved: []glimpse{}, Doubted: []glimpse{}}
 }
 
@@ -381,6 +384,10 @@ func (k *Known) dream(now contracts.Tick, stepMS int64) {
 		return worth
 	})
 	maps.DeleteFunc(k.Been, func(_ string, at contracts.Tick) bool { return int64(now-at)*stepMS > forgetsBeen })
+	// An idea it never got round to trying was not worth much.
+	maps.DeleteFunc(k.Hunches, func(_ string, h *Hunch) bool { return int64(now-h.Since)*stepMS > 10*dayMillis })
+	shrink(k.Hunches, roomHunches, func(h *Hunch) int64 { return int64(h.Since) })
+	shrink(k.Bygone, roomRules, func(bool) int64 { return 0 })
 	shrink(k.Rules, roomRules, func(r *Rule) int64 { return int64(r.Right) })
 	shrink(k.Been, roomBeen, func(at contracts.Tick) int64 { return int64(at) })
 	shrink(k.Kinds, roomKinds, func(kind *Kind) int64 { return int64(kind.Last) + int64(len(kind.Tried))<<40 })

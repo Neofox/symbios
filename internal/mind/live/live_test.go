@@ -15,8 +15,10 @@ import (
 	"symbios/generated/go/contracts"
 	"symbios/internal/api"
 	"symbios/internal/mind"
+	"symbios/internal/mind/db"
 	"symbios/internal/mind/journal"
 	"symbios/internal/runtime"
+	"symbios/internal/store/storetest"
 )
 
 const key = "a-test-key-of-thirty-characters"
@@ -163,24 +165,88 @@ func (p *place) verdicts() (ended map[contracts.CommandID]contracts.ActionStatus
 // and none was lost without the mind's knowing. It remembers nothing that did
 // not happen. And its life, lived again from the record, is the same.
 func TestDyingLosesNothing(t *testing.T) {
-	p := newPlace(t)
 	dir := t.TempDir()
+	dyingLosesNothing(t, func(b mind.Birth) (*mind.Mind, Journal, error) { return Begin(dir, b) },
+		func(take func(mind.Input) error) error { return journal.Relive(dir, take) })
+}
+
+// The same with a life in the mind's own database.
+func TestDyingLosesNothingInADatabase(t *testing.T) {
+	d, err := db.Open(t.Context(), storetest.URL(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	dyingLosesNothing(t, func(b mind.Birth) (*mind.Mind, Journal, error) {
+		l, m, err := d.OpenLife(t.Context(), "test")
+		if err != nil {
+			return nil, nil, err
+		}
+		return m, l, Born(m, l, b)
+	}, func(take func(mind.Input) error) error { return d.Relive(t.Context(), "test", take) })
+}
+
+// models are made up: they take their time, and every third fails. No question
+// may reach them twice, for each would be paid for twice.
+type models struct {
+	t        *testing.T
+	mu       sync.Mutex
+	asked    map[string]bool
+	answered int
+}
+
+func (f *models) count() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.asked)
+}
+
+func (f *models) think(ctx context.Context, q mind.Question) mind.Answer {
+	f.mu.Lock()
+	if f.asked[q.ID] {
+		f.t.Errorf("%s was asked twice", q.ID)
+	}
+	f.asked[q.ID] = true
+	n := len(f.asked)
+	f.mu.Unlock()
+	select {
+	case <-ctx.Done():
+		return mind.Answer{ID: q.ID, Failed: "late"}
+	case <-time.After(time.Duration(n%5) * 60 * time.Millisecond):
+	}
+	if n%3 == 0 {
+		return mind.Answer{ID: q.ID, Failed: "no_money"}
+	}
+	f.mu.Lock()
+	f.answered++
+	f.mu.Unlock()
+	a := mind.Answer{ID: q.ID, Micros: 500, Judged: map[string]mind.Judged{"worth": {Permille: 600, Option: "small"}}}
+	for i, kind := range q.Of {
+		a.Judged["food "+kind] = mind.Judged{Permille: 450 * (i % 3)}
+		a.Guesses = append(a.Guesses, mind.Guess{Says: mind.Food, Kind: kind})
+	}
+	return a
+}
+
+func dyingLosesNothing(t *testing.T, begin func(mind.Birth) (*mind.Mind, Journal, error), relive func(func(mind.Input) error) error) {
+	p := newPlace(t)
 	rng := rand.New(rand.NewPCG(1, 2))
+	made := &models{t: t, asked: map[string]bool{}}
 	first := mind.Birth{WorldID: "wld_island", CreatureID: "ent_000001", Seed: 21}
 	deaths := map[string]int{}
 	worlds := 0
 	// Until enough has happened, within what a slow machine needs.
-	for end, begun := time.Now().Add(90*time.Second), int64(0); begun < 60 || len(deaths) < 3 || worlds < 7; {
+	for end, begun := time.Now().Add(120*time.Second), int64(0); begun < 60 || len(deaths) < 3 || worlds < 7 || made.count() < 8; {
 		if time.Now().After(end) {
-			t.Fatalf("after 90 s: %d actions, deaths %v, %d of the world", begun, deaths, worlds)
+			t.Fatalf("after 120 s: %d actions, deaths %v, %d of the world, %d questions", begun, deaths, worlds, made.count())
 		}
-		m, j, err := Begin(dir, first)
+		m, j, err := begin(first)
 		if err != nil {
 			t.Fatal(err)
 		}
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		after := 1 + rng.IntN(60) // takes until it dies
-		l := &Life{Mind: m, Journal: j, URL: "http://" + p.addr, Key: key, Log: slog.New(slog.DiscardHandler), pause: 20 * time.Millisecond}
+		l := &Life{Mind: m, Journal: j, URL: "http://" + p.addr, Key: key, Log: slog.New(slog.DiscardHandler), pause: 20 * time.Millisecond, Think: made.think}
 		l.halt = func(point string) bool {
 			if after--; after <= 0 {
 				deaths[point]++
@@ -216,13 +282,13 @@ func TestDyingLosesNothing(t *testing.T) {
 		}
 	}
 	// One last visit, undisturbed, until what it began is settled.
-	m, j, err := Begin(dir, first)
+	m, j, err := begin(first)
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	l := &Life{Mind: m, Journal: j, URL: "http://" + p.addr, Key: key, Log: slog.New(slog.DiscardHandler), pause: 20 * time.Millisecond}
+	l := &Life{Mind: m, Journal: j, URL: "http://" + p.addr, Key: key, Log: slog.New(slog.DiscardHandler), pause: 20 * time.Millisecond, Think: made.think}
 	left := 100
 	l.halt = func(point string) bool {
 		left--
@@ -246,7 +312,13 @@ func TestDyingLosesNothing(t *testing.T) {
 	looked := map[contracts.Tick]bool{} // the ticks it looked at since the world last went on
 	var run, last []contracts.Tick      // the looks of this run of the world, and of those before
 	var epoch contracts.Epoch
-	err = journal.Relive(dir, func(in mind.Input) error {
+	answers, failed := 0, 0
+	err = relive(func(in mind.Input) error {
+		if a := in.Answer; a != nil {
+			if answers++; a.Failed != "" {
+				failed++
+			}
+		}
 		before := again.Doing
 		if _, err := again.Take(in); err != nil {
 			return err
@@ -340,6 +412,10 @@ func TestDyingLosesNothing(t *testing.T) {
 			t.Errorf("%s never reached the world, and the mind let it go", id)
 		}
 	}
+	if len(made.asked) < 5 || answers == 0 || failed == 0 || failed == answers || len(made.asked) == answers {
+		t.Errorf("%d questions, %d answers, %d of them no: it was not put to the test", len(made.asked), answers, failed)
+	}
+	t.Logf("%d questions, of which %d got an answer to the mind, %d of them a no", len(made.asked), answers, failed)
 	t.Logf("%d actions, the mind died %v, the world %d times, %d runs of it seen, %d looks that never were, %d inputs", len(thought), deaths, worlds, restarts, lost, again.Inputs)
 }
 

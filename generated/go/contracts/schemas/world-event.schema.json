@@ -38,7 +38,6 @@
         { "$ref": "#/$defs/ResourceChangedEvent" },
         { "$ref": "#/$defs/NeedBandChangedEvent" },
         { "$ref": "#/$defs/GrowthStageChangedEvent" },
-        { "$ref": "#/$defs/MindRecordCommittedEvent" },
         { "$ref": "#/$defs/EnvironmentSourceChangedEvent" },
         { "$ref": "#/$defs/BlocksChangedEvent" },
         { "$ref": "#/$defs/SnowCoverChangedEvent" },
@@ -250,28 +249,6 @@
         "entityId": { "$ref": "common.schema.json#/$defs/EntityId" },
         "from": { "$ref": "entity.schema.json#/$defs/GrowthStage" },
         "to": { "$ref": "entity.schema.json#/$defs/GrowthStage" }
-      }
-    },
-    "MindRecordKind": {
-      "title": "MindRecordKind",
-      "type": "string",
-      "enum": ["goal", "memory", "journal_entry", "identity"]
-    },
-    "MindRecordCommittedEvent": {
-      "title": "MindRecordCommittedEvent",
-      "description": "A validated cognition proposal was persisted (goal, memory, journal entry or identity change).",
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["type", "creatureId", "record", "recordId"],
-      "properties": {
-        "type": { "const": "mind_record_committed" },
-        "creatureId": { "$ref": "common.schema.json#/$defs/EntityId" },
-        "record": { "$ref": "#/$defs/MindRecordKind" },
-        "recordId": {
-          "type": "string",
-          "pattern": "^(gol|mem|jrn|ent)_[0-9a-z]{3,40}$"
-        },
-        "requestId": { "$ref": "common.schema.json#/$defs/RequestId" }
       }
     },
     "EnvironmentSourceChangedEvent": {

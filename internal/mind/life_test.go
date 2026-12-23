@@ -14,6 +14,7 @@ import (
 
 	"symbios/generated/go/contracts"
 	"symbios/internal/mind"
+	"symbios/internal/mind/lab"
 	"symbios/internal/runtime"
 	"symbios/internal/world"
 )
@@ -27,6 +28,7 @@ var installed = sync.OnceValues(func() (runtime.WorldData, error) {
 
 // life is a mind in the lab, with all it took and did.
 type life struct {
+	lab.Life
 	mind   *mind.Mind
 	inputs []mind.Input
 	keep   bool // keep the inputs
@@ -38,30 +40,49 @@ type life struct {
 }
 
 func (l *life) Take(r contracts.MindReply) (runtime.LabWant, error) {
-	in := mind.Input{Reply: &r}
-	if l.keep {
-		l.inputs = append(l.inputs, in)
-	}
-	want, err := l.mind.Take(in)
+	want, err := l.Life.Take(r)
 	if want.Act != nil {
 		l.ideas = append(l.ideas, l.mind.Doing.Idea)
 	}
-	return runtime.LabWant(want), err
+	return runtime.LabWant{Look: want.Look, Act: want.Act}, err
 }
 
 func live(t testing.TB, birth mind.Birth, ticks contracts.Tick, keep bool) *life {
+	t.Helper()
+	return liveWith(t, birth, ticks, keep, nil)
+}
+
+// liveWith lives with made-up models.
+func liveWith(t testing.TB, birth mind.Birth, ticks contracts.Tick, keep bool, think func(mind.Question) (mind.Answer, contracts.Tick)) *life {
+	t.Helper()
+	l := newLife(t, birth, keep, think)
+	l.run(t, ticks)
+	return l
+}
+
+func newLife(t testing.TB, birth mind.Birth, keep bool, think func(mind.Question) (mind.Answer, contracts.Tick)) *life {
+	t.Helper()
+	birth.WorldID, birth.CreatureID = "wld_island", "ent_000001"
+	l := &life{mind: mind.New(), keep: keep, came: map[string]int{}, been: map[[2]int]bool{}}
+	l.Mind, l.Think = l.mind, think
+	l.Write = func(in mind.Input) error {
+		if l.keep || in.Birth != nil {
+			l.inputs = append(l.inputs, in)
+		}
+		return nil
+	}
+	if _, err := l.Input(mind.Input{Birth: &birth}); err != nil {
+		t.Fatal(err)
+	}
+	return l
+}
+
+func (l *life) run(t testing.TB, ticks contracts.Tick) {
 	t.Helper()
 	data, err := installed()
 	if err != nil {
 		t.Fatal(err)
 	}
-	birth.WorldID, birth.CreatureID = "wld_island", "ent_000001"
-	l := &life{mind: mind.New(), keep: keep, came: map[string]int{}, been: map[[2]int]bool{}}
-	born := mind.Input{Birth: &birth}
-	if _, err := l.mind.Take(born); err != nil {
-		t.Fatal(err)
-	}
-	l.inputs = append(l.inputs, born)
 	sum := sha256.New()
 	var last contracts.Vec3
 	err = runtime.RunLabLife(data, ticks, func() time.Time { return time.Unix(0, 0) }, "ent_000001", l, func(s *world.State, events []contracts.WorldEvent) error {
@@ -94,7 +115,6 @@ func live(t testing.TB, birth mind.Birth, ticks contracts.Tick, keep bool) *life
 		t.Fatal(err)
 	}
 	l.digest = hex.EncodeToString(sum.Sum(nil))
-	return l
 }
 
 func abs(x float64) float64 { return max(x, -x) }

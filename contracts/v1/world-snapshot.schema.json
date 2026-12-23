@@ -33,12 +33,6 @@
       "type": "string",
       "enum": ["running", "paused", "stopping"]
     },
-    "CognitionState": {
-      "title": "CognitionState",
-      "description": "online: model inference available; degraded: retries or slow; offline: worker unreachable (reflex policy only); budget_exhausted: rule-based fallback; disabled: by configuration.",
-      "type": "string",
-      "enum": ["online", "degraded", "offline", "budget_exhausted", "disabled"]
-    },
     "TelemetryState": {
       "title": "TelemetryState",
       "type": "string",
@@ -48,10 +42,9 @@
       "title": "RuntimeStatus",
       "type": "object",
       "additionalProperties": false,
-      "required": ["simulation", "cognition", "telemetry", "timeScale"],
+      "required": ["simulation", "telemetry", "timeScale"],
       "properties": {
         "simulation": { "$ref": "#/$defs/SimulationState" },
-        "cognition": { "$ref": "#/$defs/CognitionState" },
         "telemetry": { "$ref": "#/$defs/TelemetryState" },
         "timeScale": {
           "description": "Simulated seconds per wall second (1 = real time; >1 only in tests).",

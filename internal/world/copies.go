@@ -57,7 +57,6 @@ func copyOutcome(o contracts.ActionOutcome) contracts.ActionOutcome {
 }
 
 func copyCommand(c contracts.ActionCommand) contracts.ActionCommand {
-	c.DecisionRequestID = copyPtr(c.DecisionRequestID)
 	c.SupersedesCommandID = copyPtr(c.SupersedesCommandID)
 	a := &c.Action
 	a.MoveToParams = copyPtr(a.MoveToParams)

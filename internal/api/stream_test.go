@@ -105,7 +105,7 @@ func next(t *testing.T, c *websocket.Conn) contracts.StreamMessage {
 }
 
 func TestStreamSendsHelloSnapshotThenOneDeltaPerTick(t *testing.T) {
-	srv, rt := setup(t, "")
+	srv, rt := setup(t)
 	c := dialStream(t, srv.URL, "")
 
 	hello := next(t, c).HelloMessage
@@ -170,7 +170,7 @@ func open(t *testing.T, c *websocket.Conn) contracts.WorldSnapshot {
 }
 
 func TestStreamSendsCommittedEventsInOrderBeforeTheirDelta(t *testing.T) {
-	srv, rt := setup(t, "")
+	srv, rt := setup(t)
 	c := dialStream(t, srv.URL, "")
 	snap := open(t, c)
 
@@ -306,7 +306,7 @@ func TestStreamHeartbeatsNeverOutrunTheLastDelta(t *testing.T) {
 }
 
 func TestStreamAnswersResyncAndIgnoresOtherMessages(t *testing.T) {
-	srv, rt := setup(t, "")
+	srv, rt := setup(t)
 	c := dialStream(t, srv.URL, "")
 	open(t, c)
 	tick(t, rt, 3)
@@ -345,7 +345,7 @@ func TestStreamAnswersResyncAndIgnoresOtherMessages(t *testing.T) {
 }
 
 func TestStreamAnswersAnyResumeWithASnapshot(t *testing.T) {
-	srv, rt := setup(t, "")
+	srv, rt := setup(t)
 	tick(t, rt, 2)
 	for _, query := range []string{"epoch=ep_00000000000000000000&revision=7", "epoch=" + string(rt.Epoch()) + "&revision=1"} {
 		c := dialStream(t, srv.URL, query)
@@ -360,7 +360,7 @@ func TestStreamAnswersAnyResumeWithASnapshot(t *testing.T) {
 }
 
 func TestStreamRejectsUnknownWorldsAndForeignOrigins(t *testing.T) {
-	srv, _ := setup(t, "")
+	srv, _ := setup(t)
 	ctx := t.Context()
 
 	_, resp, err := websocket.Dial(ctx, wsURL(srv.URL, "wld_nope", ""), nil)
@@ -398,7 +398,7 @@ func smallWindow() *websocket.DialOptions {
 }
 
 func TestStreamClosesAStalledClientWithoutDelayingOthers(t *testing.T) {
-	srv, rt := setup(t, "")
+	srv, rt := setup(t)
 	stalled := dialWith(t, srv.URL, "", smallWindow())
 	healthy := dialStream(t, srv.URL, "")
 	base := open(t, healthy).Revision

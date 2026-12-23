@@ -16,8 +16,8 @@ import (
 // existing node inside it.
 func TestOpenAPIRefsResolve(t *testing.T) {
 	docs, err := filepath.Glob("../../contracts/v1/openapi/*.openapi.json")
-	if err != nil || len(docs) < 2 {
-		t.Fatalf("expected observer and mind OpenAPI documents, got %v (%v)", docs, err)
+	if err != nil || len(docs) != 1 {
+		t.Fatalf("expected the observer's OpenAPI document, got %v (%v)", docs, err)
 	}
 	for _, doc := range docs {
 		var root any

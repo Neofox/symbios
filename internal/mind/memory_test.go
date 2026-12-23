@@ -7,6 +7,7 @@ import (
 
 	"symbios/generated/go/contracts"
 	"symbios/internal/mind"
+	"symbios/internal/mind/lab"
 )
 
 // dreamland is a made-up island of 60 kinds and 26 squares either way, just
@@ -31,6 +32,32 @@ type dreamland struct {
 	taken  map[string]int // how often it took from each thing
 	toys   []contracts.Tick
 	craft  bool // the world has its recipe
+	// hidden shows the recipe only to who brings its things together on purpose.
+	hidden bool
+
+	lab lab.Life
+	// What answers its questions, at once. Without either nothing does.
+	think func(mind.Question) mind.Answer
+	hold  func(mind.Question) // hears a question and lets it wait
+}
+
+// answer is what the made-up models of this world say.
+func (d *dreamland) answer(q mind.Question) (mind.Answer, contracts.Tick) {
+	switch {
+	case d.hold != nil:
+		d.hold(q)
+		return mind.Answer{}, 1 << 50
+	case d.think != nil:
+		return d.think(q), 0
+	}
+	return mind.Answer{Failed: "off"}, 0
+}
+
+// edible says what is food here, and always was.
+func (d *dreamland) edible(kind string) bool {
+	var n int
+	_, err := fmt.Sscanf(kind, "scenery.k%d", &n)
+	return err == nil && n%6 == 0
 }
 
 const crop = 18 * hour // until a picked thing has its crop again
@@ -39,6 +66,7 @@ func newDreamland(t *testing.T, seed uint64, c mind.Character) *dreamland {
 	t.Helper()
 	d := &dreamland{t: t, m: mind.New(), did: map[string]int{}, well: map[string]int{}, gone: map[string]bool{},
 		pack: map[contracts.Slug]int64{}, bare: map[string]contracts.Tick{}, taken: map[string]int{}, craft: true}
+	d.lab = lab.Life{Mind: d.m, Think: d.answer}
 	if _, err := d.m.Take(mind.Input{Birth: &mind.Birth{WorldID: "wld_dream", CreatureID: "ent_000001", Seed: seed, Character: &c}}); err != nil {
 		t.Fatal(err)
 	}
@@ -61,8 +89,11 @@ func (d *dreamland) inventory() *contracts.Inventory {
 
 func (d *dreamland) workshop() *contracts.WorkshopView {
 	w := &contracts.WorkshopView{Recipes: []contracts.RecipeOffer{}}
+	if p := d.m.Known.Plan; d.hidden && (p == nil || p.Together == "") {
+		return w
+	}
 	if d.craft && d.pack["material.p3"] >= 2 && d.pack["material.p6"] >= 1 {
-		w.Recipes = append(w.Recipes, contracts.RecipeOffer{RecipeID: "recipe.toy", Outputs: []contracts.ItemStack{{ItemType: "item.toy", Quantity: 1}}})
+		w.Recipes = append(w.Recipes, contracts.RecipeOffer{RecipeID: "recipe.toy", Inputs: []contracts.ItemStack{{ItemType: "material.p3", Quantity: 2}, {ItemType: "material.p6", Quantity: 1}}, Outputs: []contracts.ItemStack{{ItemType: "item.toy", Quantity: 1}}})
 	}
 	return w
 }
@@ -118,7 +149,7 @@ func (d *dreamland) change(id contracts.CommandID, item contracts.Slug, n int64)
 
 func (d *dreamland) take(r contracts.MindReply) mind.Want {
 	d.t.Helper()
-	w, err := d.m.Take(mind.Input{Reply: &r})
+	w, err := d.lab.Take(r)
 	if err != nil {
 		d.t.Fatal(err)
 	}

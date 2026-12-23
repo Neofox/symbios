@@ -11,10 +11,6 @@
     "worldId": { "$ref": "common.schema.json#/$defs/WorldId" },
     "creatureId": { "$ref": "common.schema.json#/$defs/EntityId" },
     "issuer": { "$ref": "#/$defs/CommandIssuer" },
-    "decisionRequestId": {
-      "description": "Decision request that produced this command, when issued from cognition.",
-      "$ref": "common.schema.json#/$defs/RequestId"
-    },
     "observedTick": {
       "description": "Tick of the observation the command was planned against (the spec's observation revision).",
       "$ref": "common.schema.json#/$defs/Tick"
@@ -33,9 +29,9 @@
   "$defs": {
     "CommandIssuer": {
       "title": "CommandIssuer",
-      "description": "Origin of a command. reflex is the runtime's deterministic survival policy.",
+      "description": "Origin of a command. The world has no thinking part of its own.",
       "type": "string",
-      "enum": ["mind", "rule_fallback", "reflex", "admin", "test_script"]
+      "enum": ["mind", "admin", "test_script"]
     },
     "ActionParams": {
       "title": "ActionParams",

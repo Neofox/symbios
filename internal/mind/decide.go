@@ -33,6 +33,8 @@ const (
 	SetDown Verb = "set_down"
 	// Practise is a whole skill. Its steps are ideas of their own.
 	Practise Verb = "practise"
+	// Combine is to try what comes of some things together.
+	Combine Verb = "combine"
 )
 
 // Idea is something it thought of doing, and why.
@@ -42,7 +44,9 @@ type Idea struct {
 	Kind  string `json:"kind,omitzero"`  // what kind of thing that is
 	// Recipe is what it makes, by the world's name for it.
 	Recipe string `json:"recipe,omitzero"`
-	Why    string `json:"why"` // for the record, in its own plain words
+	// Layer is where the idea came from.
+	Layer Layer  `json:"layer,omitzero"`
+	Why   string `json:"why"` // for the record, in its own plain words
 }
 
 // about names what an idea is about, for leaving it alone: a thing, or else
@@ -152,8 +156,11 @@ func (m *Mind) decide(o contracts.Observation) {
 		add(1, Idea{Verb: Rest, Why: "Nothing comes to mind."}, contracts.ActionParams{RestParams: &contracts.RestParams{DurationMillis: 5000 + 20*int64(c.Patient)}})
 	}
 	best := slices.MaxFunc(options, func(a, b option) int { return a.score - b.score })
-	if best.idea.Verb == Practise {
+	if best.idea.Verb == Practise || best.idea.Verb == Combine {
 		m.Known.Plan = &Plan{Skill: best.idea.Recipe, Began: m.Tick}
+		if best.idea.Verb == Combine {
+			m.Known.Plan.Together = best.idea.Thing
+		}
 		if !m.pursue(o, seen) {
 			m.decide(o) // it cannot even begin, knows that now, and thinks again
 		}
@@ -289,8 +296,12 @@ func (m *Mind) about(t thing, add adder) {
 		} else if m.Tick-p.Went < m.ticks(3_600_000) {
 			score = 0 // it was just there
 		}
+		// What moves by itself draws the playful, before they know it.
+		if t.alive() && kind.Met == 0 {
+			score += c.Playful / 2
+		}
 		add(score, Idea{Verb: GoTo, Thing: t.id, Kind: t.kind, Why: "It wants to see the " + name + " up close."}, t.approach(1.2))
-		if t.entity != nil && t.entity.Animal != nil && kind.Met > 0 {
+		if t.alive() && kind.Met > 0 {
 			add(c.Playful*3/4/(1+kind.Times[Follow]/4)-m.effort(t.cm), Idea{Verb: Follow, Thing: t.id, Kind: t.kind, Why: "It follows the " + name + " for fun."}, t.approach(2))
 		}
 		return
@@ -306,14 +317,16 @@ func (m *Mind) about(t thing, add adder) {
 		}
 		return
 	}
-	if untried(Eat) {
+	// It tastes all kinds of things, but it does not bite what lives.
+	if untried(Eat) && !t.alive() {
 		p := &contracts.EatParams{}
 		if t.entity != nil {
 			p.TargetEntityID = &t.entity.EntityID
 		} else {
 			p.SceneryID = &t.scenery.ID
 		}
-		add(c.Curious/2-c.Careful/4+60, Idea{Verb: Eat, Thing: t.id, Kind: t.kind, Why: "It wonders whether the " + name + " is good to eat."}, contracts.ActionParams{EatParams: p})
+		score, by, why := m.taste(t.kind, c.Curious/2-c.Careful/4+60, "It wonders whether the "+name+" is good to eat.")
+		add(score, Idea{Verb: Eat, Thing: t.id, Kind: t.kind, Layer: by, Why: why}, contracts.ActionParams{EatParams: p})
 	}
 	if kind.Tried[Eat] == Good && m.peckish() && (len(t.products()) > 0 || t.scenery == nil) {
 		p := &contracts.EatParams{}
@@ -340,8 +353,25 @@ func (m *Mind) about(t thing, add adder) {
 				}
 			}
 		}
-		add((c.Curious*3/5+100)/(1+kind.Times[Gather]), Idea{Verb: Gather, Thing: t.id, Kind: t.kind, Why: "It takes something from the " + name + " along."}, contracts.ActionParams{GatherParams: p})
+		score, idea := (c.Curious*3/5+100)/(1+kind.Times[Gather]), Idea{Verb: Gather, Thing: t.id, Kind: t.kind, Why: "It takes something from the " + name + " along."}
+		if h := m.Known.mayGive(t.kind); h != nil && untried(Gather) {
+			score, idea.Layer, idea.Why = score+200, h.Layer, "It supposes that one gets "+plain(h.Guess.Items[0])+" from the "+name+"."
+		}
+		add(score, idea, contracts.ActionParams{GatherParams: p})
 	}
+}
+
+// taste tips the wish to taste a kind it never tried by what it supposes of
+// it. A no makes it less likely and not impossible: a rule can be wrong, and
+// only a try can tell.
+func (m *Mind) taste(kind string, score int, why string) (int, Layer, string) {
+	switch says, by := m.Known.supposes(kind); says {
+	case Food:
+		return score + 250, by, "It supposes that " + plain(kind) + " is good to eat."
+	case NotFood:
+		return score - 300, BuiltIn, why
+	}
+	return score, BuiltIn, why
 }
 
 // peckish is some while after its last meal. Its body does not hunger yet, so
@@ -361,6 +391,8 @@ func (t thing) approach(within float64) contracts.ActionParams {
 	}
 	return contracts.ActionParams{MoveToParams: p}
 }
+
+func (t thing) alive() bool { return t.entity != nil && t.entity.Animal != nil }
 
 func (t thing) offersGather() bool {
 	if t.entity != nil {
@@ -393,8 +425,8 @@ func (m *Mind) pack(o contracts.Observation, add adder) {
 		if tried(Eat) && kind.Tried[Eat] == Good && m.peckish() {
 			add(400, Idea{Verb: Eat, Kind: string(slug), Why: "It likes " + name + ", and has some."}, contracts.ActionParams{EatParams: &contracts.EatParams{ItemType: &slug}})
 		} else if !tried(Eat) {
-			add(c.Curious*3/5-c.Careful/6+80, Idea{Verb: Eat, Kind: string(slug), Why: "It has " + name + " and wonders whether it is good to eat."},
-				contracts.ActionParams{EatParams: &contracts.EatParams{ItemType: &slug}})
+			score, by, why := m.taste(string(slug), c.Curious*3/5-c.Careful/6+80, "It has "+name+" and wonders whether it is good to eat.")
+			add(score, Idea{Verb: Eat, Kind: string(slug), Layer: by, Why: why}, contracts.ActionParams{EatParams: &contracts.EatParams{ItemType: &slug}})
 		} else if !tried(Drink) && kind.Tried[Eat] != Good {
 			add(c.Curious/4, Idea{Verb: Drink, Kind: string(slug), Why: "It has " + name + " and wonders whether it is good to drink."},
 				contracts.ActionParams{DrinkParams: &contracts.DrinkParams{ItemType: &slug}})

@@ -222,49 +222,6 @@
         }
       }
     },
-    "/v1/admin/budget": {
-      "get": {
-        "operationId": "getBudget",
-        "summary": "Usage ledger status for the current credit period",
-        "security": [
-          {
-            "adminBearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Budget status",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "../budget-status.schema.json"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid admin token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "../api-error.schema.json"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Admin endpoints disabled (no token configured)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "../api-error.schema.json"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/v1/worlds/{worldId}/blocks": {
       "get": {
         "operationId": "getBlockWorld",
@@ -396,12 +353,6 @@
     }
   },
   "components": {
-    "securitySchemes": {
-      "adminBearer": {
-        "type": "http",
-        "scheme": "bearer",
-        "description": "SYMBIOS_ADMIN_TOKEN (>= 24 chars), compared in constant time."
-      }
-    }
+    "securitySchemes": {}
   }
 }

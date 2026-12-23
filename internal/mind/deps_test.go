@@ -28,7 +28,8 @@ func TestTheMindKnowsOnlyTheContracts(t *testing.T) {
 			files++
 			for _, imp := range f.Imports {
 				p, _ := strconv.Unquote(imp.Path.Value)
-				if strings.HasPrefix(p, "symbios/") && p != "symbios/generated/go/contracts" && !strings.HasPrefix(p, "symbios/internal/mind") {
+				// pg only opens a database and knows nothing of what is in it.
+				if strings.HasPrefix(p, "symbios/") && p != "symbios/generated/go/contracts" && p != "symbios/internal/pg" && !strings.HasPrefix(p, "symbios/internal/mind") {
 					t.Errorf("%s imports %s", path, p)
 				}
 			}

@@ -15,13 +15,28 @@ import (
 	"symbios/internal/mind/link"
 )
 
+// Journal keeps a life: a directory (journal.Journal) or a database (db.Life).
+type Journal interface {
+	// Append stores an input. Only then may the mind take it.
+	Append(mind.Input) error
+	Full() bool
+	Save(*mind.Mind) error
+	Close() error
+}
+
 // Life is one mind, its journal and its door.
 type Life struct {
 	Mind    *mind.Mind
-	Journal *journal.Journal
+	Journal Journal
 	URL     string
 	Key     string
 	Log     *slog.Logger
+	// Think asks a model. Nil is a mind without models.
+	Think func(context.Context, mind.Question) mind.Answer
+
+	// answers wait here for the mind. A thought goes on when the connection
+	// ends, for it is paid for.
+	answers chan mind.Answer
 
 	// The tests of a crash end the program at a chosen point, and do not wait
 	// long for the world to come back.
@@ -34,6 +49,7 @@ var errHalted = errors.New("halted")
 // Run lives until ctx ends or the world refuses the mind. A lost connection
 // is tried again.
 func (l *Life) Run(ctx context.Context) error {
+	l.answers = make(chan mind.Answer, 4) // it asks one thing at a time
 	first := l.pause
 	if first == 0 {
 		first = time.Second
@@ -85,18 +101,25 @@ func (l *Life) visit(ctx context.Context) error {
 	defer door.Close()
 	l.Log.Info("mind: in its body", "creature", welcome.CreatureID, "tick", welcome.Tick, "epoch", welcome.Epoch)
 
+	life := ctx
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	replies := make(chan contracts.MindReply, 2) // one look and one action at most
 	want, err := l.take(mind.Input{Reply: &contracts.MindReply{MindWelcome: &welcome}})
 	for err == nil {
 		l.ask(ctx, door, want, replies)
+		if want.Ask != nil {
+			l.think(life, *want.Ask)
+		}
 		var reply contracts.MindReply
 		select {
 		case <-ctx.Done():
 			err = ctx.Err()
 			continue
 		case reply = <-replies:
+		case a := <-l.answers:
+			want, err = l.take(mind.Input{Answer: &a})
+			continue
 		case h, ok := <-door.Heard():
 			if !ok {
 				err = door.Err()
@@ -171,22 +194,47 @@ func (l *Life) ask(ctx context.Context, door *link.Link, want mind.Want, replies
 	}
 }
 
+// think asks a model, without holding anything up. A question that a crash
+// cut off is not asked again: it may have been paid for. The mind stops
+// waiting for it by itself.
+func (l *Life) think(ctx context.Context, q mind.Question) {
+	go func() {
+		a := mind.Answer{ID: q.ID, Failed: "off"}
+		if l.Think != nil {
+			a = l.Think(ctx, q)
+		}
+		select {
+		case l.answers <- a:
+		case <-ctx.Done():
+		}
+	}()
+}
+
 // Begin opens the life in dir, and lets chance give a new one its seed.
 func Begin(dir string, birth mind.Birth) (*mind.Mind, *journal.Journal, error) {
 	j, m, err := journal.Open(dir)
 	if err != nil {
 		return nil, nil, err
 	}
-	if m.Version == 0 {
-		in := mind.Input{Birth: &birth}
-		if err = j.Append(in); err == nil {
-			_, err = m.Take(in)
-		}
-	} else if m.Birth.WorldID != birth.WorldID || m.Birth.CreatureID != birth.CreatureID {
-		err = fmt.Errorf("mind: the life in %s is %s's of %s", dir, m.Birth.CreatureID, m.Birth.WorldID)
-	}
-	if err != nil {
+	if err := Born(m, j, birth); err != nil {
 		return nil, nil, errors.Join(err, j.Close())
 	}
 	return m, j, nil
+}
+
+// Born gives a life that has not begun its birth, and checks that one that has
+// is the right creature's.
+func Born(m *mind.Mind, j Journal, birth mind.Birth) error {
+	if m.Version == 0 {
+		in := mind.Input{Birth: &birth}
+		if err := j.Append(in); err != nil {
+			return err
+		}
+		_, err := m.Take(in)
+		return err
+	}
+	if m.Birth.WorldID != birth.WorldID || m.Birth.CreatureID != birth.CreatureID {
+		return fmt.Errorf("mind: this life is %s's of %s", m.Birth.CreatureID, m.Birth.WorldID)
+	}
+	return nil
 }

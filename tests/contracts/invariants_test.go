@@ -38,15 +38,6 @@ func sameSet(t *testing.T, label string, a, b []string) {
 	}
 }
 
-// The strict model-output schema mirrors canonical enums by value because it
-// must be self-contained. These checks keep the mirrors honest.
-func TestStrictDraftMirrorsCanonicalEnums(t *testing.T) {
-	sameSet(t, "DraftActionKind vs ActionKind", strs(contracts.DraftActionKindValues), strs(contracts.ActionKindValues))
-	sameSet(t, "DraftMemoryType vs MemoryType", strs(contracts.DraftMemoryTypeValues), strs(contracts.MemoryTypeValues))
-	sameSet(t, "DraftGoalStatus vs GoalStatus", strs(contracts.DraftGoalStatusValues), strs(contracts.GoalStatusValues))
-	sameSet(t, "DraftEpistemic vs ProposedEpistemicStatus", strs(contracts.DraftEpistemicValues), strs(contracts.ProposedEpistemicStatusValues))
-}
-
 func TestActionParamsCoverEveryActionKind(t *testing.T) {
 	var kinds []string
 	for _, k := range contracts.ActionKindValues {

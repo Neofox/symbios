@@ -33,10 +33,6 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "issuer": {
         "$ref": "#/$defs/CommandIssuer"
       },
-      "decisionRequestId": {
-        "description": "Decision request that produced this command, when issued from cognition.",
-        "$ref": "common.schema.json#/$defs/RequestId"
-      },
       "observedTick": {
         "description": "Tick of the observation the command was planned against (the spec's observation revision).",
         "$ref": "common.schema.json#/$defs/Tick"
@@ -59,12 +55,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "$defs": {
       "CommandIssuer": {
         "title": "CommandIssuer",
-        "description": "Origin of a command. reflex is the runtime's deterministic survival policy.",
+        "description": "Origin of a command. The world has no thinking part of its own.",
         "type": "string",
         "enum": [
           "mind",
-          "rule_fallback",
-          "reflex",
           "admin",
           "test_script"
         ]
@@ -1595,7 +1589,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://symbios.invalid/contracts/v1/budget-status.schema.json",
     "title": "BudgetStatus",
-    "description": "Admin view of the credit-aware usage ledger for the current credit period (GET /v1/admin/budget). The application cap is not a provider-enforced guarantee; reconcile against platform usage.",
+    "description": "What the creature's thoughts have cost in the current credit period, from its mind's own ledger. The limits are ours and not the provider's; reconcile against platform usage.",
     "type": "object",
     "additionalProperties": false,
     "required": [
@@ -1611,6 +1605,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "projectedPeriodMicrodollars",
       "exhausted",
       "pricingVerified",
+      "lasting",
       "byModel"
     ],
     "properties": {
@@ -1655,6 +1650,14 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "description": "False until an operator confirms the price table; model inference stays disabled while false.",
         "type": "boolean"
       },
+      "lasting": {
+        "description": "False when a restart would forget what was spent; nothing is paid for while false.",
+        "type": "boolean"
+      },
+      "trial": {
+        "description": "The one experiment under way with a limit of its own, whatever periods it touches.",
+        "$ref": "#/$defs/TrialSpend"
+      },
       "byModel": {
         "type": "array",
         "maxItems": 32,
@@ -1664,6 +1667,38 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       }
     },
     "$defs": {
+      "CognitionMode": {
+        "title": "CognitionMode",
+        "description": "The layer of thought a model is asked for: yes or no and which one; what is this; how could it work.",
+        "type": "string",
+        "enum": [
+          "judgement",
+          "small_thought",
+          "deep_thought"
+        ]
+      },
+      "TrialSpend": {
+        "title": "TrialSpend",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "limitMicrodollars",
+          "chargedMicrodollars"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+          },
+          "limitMicrodollars": {
+            "$ref": "common.schema.json#/$defs/Microdollars"
+          },
+          "chargedMicrodollars": {
+            "$ref": "common.schema.json#/$defs/Microdollars"
+          }
+        }
+      },
       "ModelSpend": {
         "title": "ModelSpend",
         "type": "object",
@@ -1672,21 +1707,21 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "model",
           "mode",
           "requests",
-          "settledMicrodollars"
+          "chargedMicrodollars"
         ],
         "properties": {
           "model": {
             "$ref": "common.schema.json#/$defs/ModelId"
           },
           "mode": {
-            "$ref": "decision-request.schema.json#/$defs/CognitionMode"
+            "$ref": "#/$defs/CognitionMode"
           },
           "requests": {
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
           },
-          "settledMicrodollars": {
+          "chargedMicrodollars": {
             "$ref": "common.schema.json#/$defs/Microdollars"
           }
         }
@@ -1898,35 +1933,15 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "RequestId": {
         "title": "RequestId",
-        "description": "Identifier of one DecisionRequest.",
+        "description": "Identifier of one request of a mind.",
         "type": "string",
         "pattern": "^req_[0-9a-z]{8,40}$"
       },
       "CorrelationId": {
         "title": "CorrelationId",
-        "description": "Command or decision request that caused an effect.",
+        "description": "Command that caused an effect.",
         "type": "string",
         "pattern": "^(cmd|req)_[0-9a-z]{8,40}$"
-      },
-      "ReservationId": {
-        "title": "ReservationId",
-        "type": "string",
-        "pattern": "^rsv_[0-9a-z]{8,40}$"
-      },
-      "GoalId": {
-        "title": "GoalId",
-        "type": "string",
-        "pattern": "^gol_[0-9a-z]{3,40}$"
-      },
-      "MemoryId": {
-        "title": "MemoryId",
-        "type": "string",
-        "pattern": "^mem_[0-9a-z]{3,40}$"
-      },
-      "JournalEntryId": {
-        "title": "JournalEntryId",
-        "type": "string",
-        "pattern": "^jrn_[0-9a-z]{3,40}$"
       },
       "DeviceId": {
         "title": "DeviceId",
@@ -2301,1116 +2316,6 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "low",
           "critical"
         ]
-      }
-    }
-  },
-  "https://symbios.invalid/contracts/v1/decision-draft.schema.json": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://symbios.invalid/contracts/v1/decision-draft.schema.json",
-    "title": "DecisionDraft",
-    "description": "Model-authored output for OpenAI Structured Outputs (strict mode). Self-contained, every property required, optionality via null, no length keywords. The mind maps it to a DecisionProposal and validates the canonical contract; the runtime validates again.",
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-      "rationale",
-      "actions",
-      "goalChanges",
-      "memoryWrites",
-      "journalEntry",
-      "proposedName"
-    ],
-    "properties": {
-      "rationale": {
-        "description": "One or two sentences explaining the choice.",
-        "type": "string"
-      },
-      "actions": {
-        "description": "Ordered plan of up to 8 actions; the first is next. Empty keeps the current activity.",
-        "type": "array",
-        "maxItems": 8,
-        "items": {
-          "$ref": "#/$defs/DraftAction"
-        }
-      },
-      "goalChanges": {
-        "type": "array",
-        "maxItems": 8,
-        "items": {
-          "$ref": "#/$defs/DraftGoalChange"
-        }
-      },
-      "memoryWrites": {
-        "type": "array",
-        "maxItems": 8,
-        "items": {
-          "$ref": "#/$defs/DraftMemoryWrite"
-        }
-      },
-      "journalEntry": {
-        "anyOf": [
-          {
-            "$ref": "#/$defs/DraftJournalEntry"
-          },
-          {
-            "type": "null"
-          }
-        ]
-      },
-      "proposedName": {
-        "type": [
-          "string",
-          "null"
-        ]
-      }
-    },
-    "$defs": {
-      "DraftActionKind": {
-        "title": "DraftActionKind",
-        "description": "Mirror of ActionKind (checked by tests).",
-        "type": "string",
-        "enum": [
-          "move_to",
-          "inspect",
-          "gather",
-          "eat",
-          "drink",
-          "rest",
-          "sleep",
-          "plant",
-          "water",
-          "craft",
-          "place",
-          "wait",
-          "dig",
-          "build_block",
-          "clear",
-          "pick_up"
-        ]
-      },
-      "DraftPosition": {
-        "title": "DraftPosition",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "x",
-          "y",
-          "z"
-        ],
-        "properties": {
-          "x": {
-            "type": "number",
-            "minimum": -10000,
-            "maximum": 10000
-          },
-          "y": {
-            "type": "number",
-            "minimum": -10000,
-            "maximum": 10000
-          },
-          "z": {
-            "type": "number",
-            "minimum": -10000,
-            "maximum": 10000
-          }
-        }
-      },
-      "DraftCell": {
-        "title": "DraftCell",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "x",
-          "y",
-          "z"
-        ],
-        "properties": {
-          "x": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 4095
-          },
-          "y": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 4095
-          },
-          "z": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 4095
-          }
-        }
-      },
-      "DraftAction": {
-        "title": "DraftAction",
-        "description": "Flat action form. Fields not used by the kind must be null; the mind maps to the typed ActionParams variant.",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "kind",
-          "targetEntityId",
-          "sceneryId",
-          "position",
-          "cell",
-          "itemType",
-          "recipeId",
-          "durationMillis",
-          "rotation",
-          "maxQuantity"
-        ],
-        "properties": {
-          "kind": {
-            "$ref": "#/$defs/DraftActionKind"
-          },
-          "targetEntityId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "pattern": "^ent_[0-9a-z]{3,40}$"
-          },
-          "sceneryId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "pattern": "^scn_([0-9]{6}|[1-9][0-9]{6,14})$"
-          },
-          "position": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/DraftPosition"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "cell": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/DraftCell"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "itemType": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "pattern": "^[a-z][a-z0-9_]{0,31}(\\.[a-z][a-z0-9_]{0,31}){0,4}$"
-          },
-          "recipeId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "pattern": "^[a-z][a-z0-9_]{0,31}(\\.[a-z][a-z0-9_]{0,31}){0,4}$"
-          },
-          "durationMillis": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "minimum": 100,
-            "maximum": 43200000
-          },
-          "rotation": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "minimum": 0,
-            "maximum": 3
-          },
-          "maxQuantity": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "minimum": 1,
-            "maximum": 100
-          }
-        }
-      },
-      "DraftGoalOp": {
-        "title": "DraftGoalOp",
-        "type": "string",
-        "enum": [
-          "create",
-          "set_status",
-          "set_priority"
-        ]
-      },
-      "DraftGoalStatus": {
-        "title": "DraftGoalStatus",
-        "type": "string",
-        "enum": [
-          "active",
-          "paused",
-          "completed",
-          "abandoned",
-          "failed"
-        ]
-      },
-      "DraftGoalChange": {
-        "title": "DraftGoalChange",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "op",
-          "goalId",
-          "title",
-          "motivation",
-          "priority",
-          "completionCriteria",
-          "status",
-          "parentGoalId"
-        ],
-        "properties": {
-          "op": {
-            "$ref": "#/$defs/DraftGoalOp"
-          },
-          "goalId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "pattern": "^gol_[0-9a-z]{3,40}$"
-          },
-          "title": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "motivation": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "priority": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "minimum": 0,
-            "maximum": 1
-          },
-          "completionCriteria": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "status": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/DraftGoalStatus"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "parentGoalId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "pattern": "^gol_[0-9a-z]{3,40}$"
-          }
-        }
-      },
-      "DraftMemoryType": {
-        "title": "DraftMemoryType",
-        "type": "string",
-        "enum": [
-          "working",
-          "episodic",
-          "semantic",
-          "spatial",
-          "procedural",
-          "autobiographical"
-        ]
-      },
-      "DraftEpistemic": {
-        "title": "DraftEpistemic",
-        "type": "string",
-        "enum": [
-          "hypothesis",
-          "reflection"
-        ]
-      },
-      "DraftMemoryWrite": {
-        "title": "DraftMemoryWrite",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "type",
-          "content",
-          "epistemic",
-          "importance",
-          "confidence",
-          "sourceEventSeqs",
-          "relatedEntityIds"
-        ],
-        "properties": {
-          "type": {
-            "$ref": "#/$defs/DraftMemoryType"
-          },
-          "content": {
-            "type": "string"
-          },
-          "epistemic": {
-            "$ref": "#/$defs/DraftEpistemic"
-          },
-          "importance": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 1
-          },
-          "confidence": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 1
-          },
-          "sourceEventSeqs": {
-            "type": "array",
-            "maxItems": 16,
-            "items": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            }
-          },
-          "relatedEntityIds": {
-            "type": "array",
-            "maxItems": 16,
-            "items": {
-              "type": "string",
-              "pattern": "^ent_[0-9a-z]{3,40}$"
-            }
-          }
-        }
-      },
-      "DraftJournalEntry": {
-        "title": "DraftJournalEntry",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "title",
-          "body",
-          "mood",
-          "referencedEventSeqs",
-          "referencedMemoryIds"
-        ],
-        "properties": {
-          "title": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "body": {
-            "type": "string"
-          },
-          "mood": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "referencedEventSeqs": {
-            "type": "array",
-            "maxItems": 32,
-            "items": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            }
-          },
-          "referencedMemoryIds": {
-            "type": "array",
-            "maxItems": 32,
-            "items": {
-              "type": "string",
-              "pattern": "^mem_[0-9a-z]{3,40}$"
-            }
-          }
-        }
-      }
-    }
-  },
-  "https://symbios.invalid/contracts/v1/decision-proposal.schema.json": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://symbios.invalid/contracts/v1/decision-proposal.schema.json",
-    "title": "DecisionProposal",
-    "description": "Successful cognition result. Every field is a proposal: the runtime revalidates actions at execution, checks references, and persists accepted changes. rationale is a brief inspectable summary, never a hidden reasoning trace.",
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-      "outcome",
-      "requestId",
-      "provider",
-      "actions",
-      "goalChanges",
-      "memoryWrites",
-      "rationale",
-      "usage",
-      "latencyMillis"
-    ],
-    "properties": {
-      "outcome": {
-        "const": "proposal"
-      },
-      "requestId": {
-        "$ref": "common.schema.json#/$defs/RequestId"
-      },
-      "provider": {
-        "$ref": "#/$defs/CognitionProvider"
-      },
-      "model": {
-        "$ref": "common.schema.json#/$defs/ModelId"
-      },
-      "actions": {
-        "description": "Ordered plan; the first is next. Empty keeps the current activity. The runtime executes sequentially and requests cognition again when a step fails.",
-        "type": "array",
-        "maxItems": 8,
-        "items": {
-          "$ref": "action-command.schema.json#/$defs/ActionParams"
-        }
-      },
-      "goalChanges": {
-        "type": "array",
-        "maxItems": 8,
-        "items": {
-          "$ref": "#/$defs/GoalChange"
-        }
-      },
-      "memoryWrites": {
-        "type": "array",
-        "maxItems": 8,
-        "items": {
-          "$ref": "#/$defs/MemoryWrite"
-        }
-      },
-      "journalEntry": {
-        "$ref": "#/$defs/JournalDraft"
-      },
-      "proposedName": {
-        "type": "string",
-        "pattern": "^[\\p{L}][\\p{L} '-]{0,39}$"
-      },
-      "rationale": {
-        "type": "string",
-        "maxLength": 500
-      },
-      "usage": {
-        "$ref": "#/$defs/UsageReport"
-      },
-      "latencyMillis": {
-        "$ref": "common.schema.json#/$defs/DurationMillis"
-      }
-    },
-    "$defs": {
-      "CognitionProvider": {
-        "title": "CognitionProvider",
-        "type": "string",
-        "enum": [
-          "openai",
-          "rule_based",
-          "scripted"
-        ]
-      },
-      "GoalChange": {
-        "title": "GoalChange",
-        "oneOf": [
-          {
-            "$ref": "#/$defs/GoalCreate"
-          },
-          {
-            "$ref": "#/$defs/GoalSetStatus"
-          },
-          {
-            "$ref": "#/$defs/GoalSetPriority"
-          }
-        ]
-      },
-      "GoalCreate": {
-        "title": "GoalCreate",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "op",
-          "title",
-          "motivation",
-          "priority",
-          "completionCriteria"
-        ],
-        "properties": {
-          "op": {
-            "const": "create"
-          },
-          "title": {
-            "type": "string",
-            "maxLength": 120
-          },
-          "motivation": {
-            "type": "string",
-            "maxLength": 500
-          },
-          "priority": {
-            "$ref": "common.schema.json#/$defs/UnitInterval"
-          },
-          "completionCriteria": {
-            "type": "string",
-            "maxLength": 500
-          },
-          "parentGoalId": {
-            "$ref": "common.schema.json#/$defs/GoalId"
-          }
-        }
-      },
-      "GoalSetStatus": {
-        "title": "GoalSetStatus",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "op",
-          "goalId",
-          "status"
-        ],
-        "properties": {
-          "op": {
-            "const": "set_status"
-          },
-          "goalId": {
-            "$ref": "common.schema.json#/$defs/GoalId"
-          },
-          "status": {
-            "$ref": "goal.schema.json#/$defs/GoalStatus"
-          },
-          "note": {
-            "type": "string",
-            "maxLength": 200
-          }
-        }
-      },
-      "GoalSetPriority": {
-        "title": "GoalSetPriority",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "op",
-          "goalId",
-          "priority"
-        ],
-        "properties": {
-          "op": {
-            "const": "set_priority"
-          },
-          "goalId": {
-            "$ref": "common.schema.json#/$defs/GoalId"
-          },
-          "priority": {
-            "$ref": "common.schema.json#/$defs/UnitInterval"
-          }
-        }
-      },
-      "ProposedEpistemicStatus": {
-        "title": "ProposedEpistemicStatus",
-        "description": "Cognition may only write hypotheses and reflections; observed facts come from the runtime.",
-        "type": "string",
-        "enum": [
-          "hypothesis",
-          "reflection"
-        ]
-      },
-      "MemoryWrite": {
-        "title": "MemoryWrite",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "type",
-          "content",
-          "epistemic",
-          "importance",
-          "confidence",
-          "sourceEventSeqs",
-          "relatedEntityIds"
-        ],
-        "properties": {
-          "type": {
-            "$ref": "memory.schema.json#/$defs/MemoryType"
-          },
-          "content": {
-            "type": "string",
-            "maxLength": 1000
-          },
-          "epistemic": {
-            "$ref": "#/$defs/ProposedEpistemicStatus"
-          },
-          "importance": {
-            "$ref": "common.schema.json#/$defs/UnitInterval"
-          },
-          "confidence": {
-            "$ref": "common.schema.json#/$defs/UnitInterval"
-          },
-          "sourceEventSeqs": {
-            "type": "array",
-            "maxItems": 16,
-            "items": {
-              "$ref": "common.schema.json#/$defs/EventSeq"
-            }
-          },
-          "relatedEntityIds": {
-            "type": "array",
-            "maxItems": 16,
-            "items": {
-              "$ref": "common.schema.json#/$defs/EntityId"
-            }
-          },
-          "supersedesMemoryId": {
-            "$ref": "common.schema.json#/$defs/MemoryId"
-          }
-        }
-      },
-      "JournalDraft": {
-        "title": "JournalDraft",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "body",
-          "referencedEventSeqs",
-          "referencedMemoryIds"
-        ],
-        "properties": {
-          "title": {
-            "type": "string",
-            "maxLength": 120
-          },
-          "body": {
-            "type": "string",
-            "maxLength": 4000
-          },
-          "mood": {
-            "type": "string",
-            "maxLength": 40
-          },
-          "referencedEventSeqs": {
-            "type": "array",
-            "maxItems": 32,
-            "items": {
-              "$ref": "common.schema.json#/$defs/EventSeq"
-            }
-          },
-          "referencedMemoryIds": {
-            "type": "array",
-            "maxItems": 32,
-            "items": {
-              "$ref": "common.schema.json#/$defs/MemoryId"
-            }
-          }
-        }
-      },
-      "AttemptStatus": {
-        "title": "AttemptStatus",
-        "description": "Provider outcome of one attempt. timeout and error attempts without reported usage are charged at the reserved upper bound until reconciled.",
-        "type": "string",
-        "enum": [
-          "completed",
-          "incomplete",
-          "refused",
-          "invalid_output",
-          "error",
-          "timeout"
-        ]
-      },
-      "UsageAttempt": {
-        "title": "UsageAttempt",
-        "description": "Raw token usage of one provider call. Dollar cost is computed by the runtime from its price table, never by the mind.",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "attempt",
-          "model",
-          "status",
-          "usageReported",
-          "inputTokens",
-          "cachedInputTokens",
-          "cacheWriteInputTokens",
-          "outputTokens",
-          "reasoningTokens",
-          "latencyMillis"
-        ],
-        "properties": {
-          "attempt": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 3
-          },
-          "model": {
-            "$ref": "common.schema.json#/$defs/ModelId"
-          },
-          "providerRequestId": {
-            "type": "string",
-            "maxLength": 128
-          },
-          "status": {
-            "$ref": "#/$defs/AttemptStatus"
-          },
-          "usageReported": {
-            "description": "False when the provider returned no usage (timeouts, transport errors).",
-            "type": "boolean"
-          },
-          "inputTokens": {
-            "$ref": "common.schema.json#/$defs/TokenCount"
-          },
-          "cachedInputTokens": {
-            "description": "Subset of inputTokens served from the prompt cache.",
-            "$ref": "common.schema.json#/$defs/TokenCount"
-          },
-          "cacheWriteInputTokens": {
-            "description": "Subset of inputTokens written to the prompt cache.",
-            "$ref": "common.schema.json#/$defs/TokenCount"
-          },
-          "outputTokens": {
-            "description": "Billed output tokens, including reasoning tokens.",
-            "$ref": "common.schema.json#/$defs/TokenCount"
-          },
-          "reasoningTokens": {
-            "description": "Subset of outputTokens spent on reasoning.",
-            "$ref": "common.schema.json#/$defs/TokenCount"
-          },
-          "latencyMillis": {
-            "$ref": "common.schema.json#/$defs/DurationMillis"
-          }
-        }
-      },
-      "UsageReport": {
-        "title": "UsageReport",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "attempts"
-        ],
-        "properties": {
-          "attempts": {
-            "description": "Every provider call made for the request, including failed ones. Empty for rule-based results.",
-            "type": "array",
-            "maxItems": 3,
-            "items": {
-              "$ref": "#/$defs/UsageAttempt"
-            }
-          }
-        }
-      }
-    }
-  },
-  "https://symbios.invalid/contracts/v1/decision-request.schema.json": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://symbios.invalid/contracts/v1/decision-request.schema.json",
-    "title": "DecisionRequest",
-    "description": "Runtime-to-mind request (POST /v1/decisions on the mind worker). Self-contained: the runtime assembles observation, identity, goals and retrieved memories. At most one outstanding request per creature.",
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-      "requestId",
-      "protocolVersion",
-      "worldId",
-      "creatureId",
-      "mode",
-      "trigger",
-      "issuedUnixMillis",
-      "deadlineUnixMillis",
-      "observation",
-      "identity",
-      "activeGoals",
-      "memoryContext"
-    ],
-    "properties": {
-      "requestId": {
-        "$ref": "common.schema.json#/$defs/RequestId"
-      },
-      "protocolVersion": {
-        "$ref": "common.schema.json#/$defs/ProtocolVersion"
-      },
-      "worldId": {
-        "$ref": "common.schema.json#/$defs/WorldId"
-      },
-      "creatureId": {
-        "$ref": "common.schema.json#/$defs/EntityId"
-      },
-      "mode": {
-        "$ref": "#/$defs/CognitionMode"
-      },
-      "trigger": {
-        "$ref": "#/$defs/DecisionTrigger"
-      },
-      "issuedUnixMillis": {
-        "$ref": "common.schema.json#/$defs/UnixMillis"
-      },
-      "deadlineUnixMillis": {
-        "description": "The runtime ignores or revalidates results arriving after this time.",
-        "$ref": "common.schema.json#/$defs/UnixMillis"
-      },
-      "observation": {
-        "$ref": "observation.schema.json"
-      },
-      "identity": {
-        "$ref": "#/$defs/CreatureIdentity"
-      },
-      "activeGoals": {
-        "type": "array",
-        "maxItems": 16,
-        "items": {
-          "$ref": "goal.schema.json"
-        }
-      },
-      "memoryContext": {
-        "description": "Retrieved by bounded recency, importance and entity relevance.",
-        "type": "array",
-        "maxItems": 48,
-        "items": {
-          "$ref": "memory.schema.json"
-        }
-      },
-      "budget": {
-        "description": "Spending grant reserved in the runtime's usage ledger. Absent means no model inference is permitted: use the rule-based provider.",
-        "$ref": "#/$defs/BudgetGrant"
-      }
-    },
-    "$defs": {
-      "CognitionMode": {
-        "title": "CognitionMode",
-        "type": "string",
-        "enum": [
-          "deliberation",
-          "reflection"
-        ]
-      },
-      "DecisionTrigger": {
-        "title": "DecisionTrigger",
-        "type": "string",
-        "enum": [
-          "action_completed",
-          "action_failed",
-          "significant_event",
-          "urgent_need",
-          "blocked_goal",
-          "idle",
-          "sleep",
-          "milestone"
-        ]
-      },
-      "ReasoningEffort": {
-        "title": "ReasoningEffort",
-        "description": "Passed through to the provider; valid values depend on the configured model.",
-        "type": "string",
-        "enum": [
-          "none",
-          "minimal",
-          "low",
-          "medium",
-          "high"
-        ]
-      },
-      "BudgetGrant": {
-        "title": "BudgetGrant",
-        "description": "Upper bound on what the mind may spend on this request. The runtime prices tokens; the mind obeys token caps and reports raw usage per attempt.",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "reservationId",
-          "model",
-          "maxAttempts",
-          "maxInputTokensPerAttempt",
-          "maxOutputTokensPerAttempt",
-          "reservedMicrodollars"
-        ],
-        "properties": {
-          "reservationId": {
-            "$ref": "common.schema.json#/$defs/ReservationId"
-          },
-          "model": {
-            "$ref": "common.schema.json#/$defs/ModelId"
-          },
-          "reasoningEffort": {
-            "$ref": "#/$defs/ReasoningEffort"
-          },
-          "maxAttempts": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 3
-          },
-          "maxInputTokensPerAttempt": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 200000
-          },
-          "maxOutputTokensPerAttempt": {
-            "type": "integer",
-            "minimum": 16,
-            "maximum": 64000
-          },
-          "reservedMicrodollars": {
-            "$ref": "common.schema.json#/$defs/Microdollars"
-          }
-        }
-      },
-      "Trait": {
-        "title": "Trait",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "name",
-          "value"
-        ],
-        "properties": {
-          "name": {
-            "$ref": "common.schema.json#/$defs/Slug"
-          },
-          "value": {
-            "type": "number",
-            "minimum": -1,
-            "maximum": 1
-          }
-        }
-      },
-      "Drive": {
-        "title": "Drive",
-        "description": "Psychological drive level, evolved by documented runtime rules.",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "name",
-          "level"
-        ],
-        "properties": {
-          "name": {
-            "$ref": "common.schema.json#/$defs/Slug"
-          },
-          "level": {
-            "$ref": "common.schema.json#/$defs/UnitInterval"
-          }
-        }
-      },
-      "CreatureIdentity": {
-        "title": "CreatureIdentity",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "creatureId",
-          "temporaryLabel",
-          "traits",
-          "drives",
-          "bornTick"
-        ],
-        "properties": {
-          "creatureId": {
-            "$ref": "common.schema.json#/$defs/EntityId"
-          },
-          "name": {
-            "description": "Self-chosen name; absent until a proposed name is accepted.",
-            "type": "string",
-            "maxLength": 40
-          },
-          "temporaryLabel": {
-            "type": "string",
-            "maxLength": 40
-          },
-          "traits": {
-            "type": "array",
-            "maxItems": 16,
-            "items": {
-              "$ref": "#/$defs/Trait"
-            }
-          },
-          "drives": {
-            "type": "array",
-            "maxItems": 16,
-            "items": {
-              "$ref": "#/$defs/Drive"
-            }
-          },
-          "bornTick": {
-            "$ref": "common.schema.json#/$defs/Tick"
-          }
-        }
-      }
-    }
-  },
-  "https://symbios.invalid/contracts/v1/decision-result.schema.json": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://symbios.invalid/contracts/v1/decision-result.schema.json",
-    "title": "DecisionResult",
-    "description": "Mind-to-runtime response body for POST /v1/decisions. Failures still report usage so the ledger can settle the reservation.",
-    "oneOf": [
-      {
-        "$ref": "decision-proposal.schema.json"
-      },
-      {
-        "$ref": "#/$defs/DecisionFailure"
-      }
-    ],
-    "$defs": {
-      "CognitionFailureCode": {
-        "title": "CognitionFailureCode",
-        "type": "string",
-        "enum": [
-          "refused",
-          "incomplete",
-          "invalid_output",
-          "timeout",
-          "provider_error",
-          "rate_limited",
-          "no_budget",
-          "deadline_exceeded",
-          "internal"
-        ]
-      },
-      "DecisionFailure": {
-        "title": "DecisionFailure",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "outcome",
-          "requestId",
-          "provider",
-          "code",
-          "message",
-          "usage",
-          "latencyMillis"
-        ],
-        "properties": {
-          "outcome": {
-            "const": "failure"
-          },
-          "requestId": {
-            "$ref": "common.schema.json#/$defs/RequestId"
-          },
-          "provider": {
-            "$ref": "decision-proposal.schema.json#/$defs/CognitionProvider"
-          },
-          "code": {
-            "$ref": "#/$defs/CognitionFailureCode"
-          },
-          "message": {
-            "type": "string",
-            "maxLength": 500
-          },
-          "usage": {
-            "$ref": "decision-proposal.schema.json#/$defs/UsageReport"
-          },
-          "latencyMillis": {
-            "$ref": "common.schema.json#/$defs/DurationMillis"
-          }
-        }
       }
     }
   },
@@ -4529,174 +3434,6 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "$ref": "common.schema.json#/$defs/BlockPos"
           }
         }
-      }
-    }
-  },
-  "https://symbios.invalid/contracts/v1/goal.schema.json": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://symbios.invalid/contracts/v1/goal.schema.json",
-    "title": "Goal",
-    "description": "A persistent goal owned by the creature's mind. Created and updated only through validated cognition proposals.",
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-      "goalId",
-      "creatureId",
-      "title",
-      "motivation",
-      "priority",
-      "status",
-      "completionCriteria",
-      "createdTick",
-      "updatedTick",
-      "provenance"
-    ],
-    "properties": {
-      "goalId": {
-        "$ref": "common.schema.json#/$defs/GoalId"
-      },
-      "creatureId": {
-        "$ref": "common.schema.json#/$defs/EntityId"
-      },
-      "title": {
-        "type": "string",
-        "maxLength": 120
-      },
-      "motivation": {
-        "type": "string",
-        "maxLength": 500
-      },
-      "priority": {
-        "$ref": "common.schema.json#/$defs/UnitInterval"
-      },
-      "status": {
-        "$ref": "#/$defs/GoalStatus"
-      },
-      "parentGoalId": {
-        "$ref": "common.schema.json#/$defs/GoalId"
-      },
-      "completionCriteria": {
-        "type": "string",
-        "maxLength": 500
-      },
-      "createdTick": {
-        "$ref": "common.schema.json#/$defs/Tick"
-      },
-      "updatedTick": {
-        "$ref": "common.schema.json#/$defs/Tick"
-      },
-      "provenance": {
-        "$ref": "#/$defs/Provenance"
-      }
-    },
-    "$defs": {
-      "GoalStatus": {
-        "title": "GoalStatus",
-        "type": "string",
-        "enum": [
-          "active",
-          "paused",
-          "completed",
-          "abandoned",
-          "failed"
-        ]
-      },
-      "ProvenanceSource": {
-        "title": "ProvenanceSource",
-        "description": "observation: recorded by the runtime from events; deliberation/reflection: model-generated; rule_policy: rule-based provider; admin_seed: initial configuration.",
-        "type": "string",
-        "enum": [
-          "observation",
-          "deliberation",
-          "reflection",
-          "rule_policy",
-          "admin_seed"
-        ]
-      },
-      "Provenance": {
-        "title": "Provenance",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "source",
-          "sourceEventSeqs"
-        ],
-        "properties": {
-          "source": {
-            "$ref": "#/$defs/ProvenanceSource"
-          },
-          "requestId": {
-            "$ref": "common.schema.json#/$defs/RequestId"
-          },
-          "sourceEventSeqs": {
-            "type": "array",
-            "maxItems": 32,
-            "items": {
-              "$ref": "common.schema.json#/$defs/EventSeq"
-            }
-          }
-        }
-      }
-    }
-  },
-  "https://symbios.invalid/contracts/v1/journal-entry.schema.json": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://symbios.invalid/contracts/v1/journal-entry.schema.json",
-    "title": "JournalEntry",
-    "description": "Creature-authored journal text. An expression, not an authoritative fact; references link it to events and memories.",
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-      "entryId",
-      "creatureId",
-      "tick",
-      "wallUnixMillis",
-      "body",
-      "referencedEventSeqs",
-      "referencedMemoryIds",
-      "provenance"
-    ],
-    "properties": {
-      "entryId": {
-        "$ref": "common.schema.json#/$defs/JournalEntryId"
-      },
-      "creatureId": {
-        "$ref": "common.schema.json#/$defs/EntityId"
-      },
-      "tick": {
-        "$ref": "common.schema.json#/$defs/Tick"
-      },
-      "wallUnixMillis": {
-        "$ref": "common.schema.json#/$defs/UnixMillis"
-      },
-      "title": {
-        "type": "string",
-        "maxLength": 120
-      },
-      "body": {
-        "type": "string",
-        "maxLength": 4000
-      },
-      "mood": {
-        "type": "string",
-        "maxLength": 40
-      },
-      "referencedEventSeqs": {
-        "type": "array",
-        "maxItems": 32,
-        "items": {
-          "$ref": "common.schema.json#/$defs/EventSeq"
-        }
-      },
-      "referencedMemoryIds": {
-        "type": "array",
-        "maxItems": 32,
-        "items": {
-          "$ref": "common.schema.json#/$defs/MemoryId"
-        }
-      },
-      "provenance": {
-        "$ref": "goal.schema.json#/$defs/Provenance"
       }
     }
   },
@@ -7653,99 +6390,6 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       }
     }
   },
-  "https://symbios.invalid/contracts/v1/memory.schema.json": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://symbios.invalid/contracts/v1/memory.schema.json",
-    "title": "Memory",
-    "description": "One memory record. Logical types share one store. epistemic separates what was observed from hypotheses and reflections.",
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-      "memoryId",
-      "creatureId",
-      "type",
-      "content",
-      "epistemic",
-      "importance",
-      "confidence",
-      "createdTick",
-      "createdUnixMillis",
-      "provenance",
-      "relatedEntityIds"
-    ],
-    "properties": {
-      "memoryId": {
-        "$ref": "common.schema.json#/$defs/MemoryId"
-      },
-      "creatureId": {
-        "$ref": "common.schema.json#/$defs/EntityId"
-      },
-      "type": {
-        "$ref": "#/$defs/MemoryType"
-      },
-      "content": {
-        "type": "string",
-        "maxLength": 1000
-      },
-      "epistemic": {
-        "$ref": "#/$defs/EpistemicStatus"
-      },
-      "importance": {
-        "$ref": "common.schema.json#/$defs/UnitInterval"
-      },
-      "confidence": {
-        "$ref": "common.schema.json#/$defs/UnitInterval"
-      },
-      "createdTick": {
-        "$ref": "common.schema.json#/$defs/Tick"
-      },
-      "createdUnixMillis": {
-        "$ref": "common.schema.json#/$defs/UnixMillis"
-      },
-      "provenance": {
-        "$ref": "goal.schema.json#/$defs/Provenance"
-      },
-      "relatedEntityIds": {
-        "type": "array",
-        "maxItems": 16,
-        "items": {
-          "$ref": "common.schema.json#/$defs/EntityId"
-        }
-      },
-      "location": {
-        "$ref": "common.schema.json#/$defs/Vec3"
-      },
-      "supersedesMemoryId": {
-        "$ref": "common.schema.json#/$defs/MemoryId"
-      }
-    },
-    "$defs": {
-      "MemoryType": {
-        "title": "MemoryType",
-        "type": "string",
-        "enum": [
-          "working",
-          "episodic",
-          "semantic",
-          "spatial",
-          "procedural",
-          "autobiographical"
-        ]
-      },
-      "EpistemicStatus": {
-        "title": "EpistemicStatus",
-        "description": "observed: runtime-recorded fact; hypothesis/reflection: model-generated; confirmed/refuted: hypothesis later checked against events.",
-        "type": "string",
-        "enum": [
-          "observed",
-          "hypothesis",
-          "reflection",
-          "confirmed",
-          "refuted"
-        ]
-      }
-    }
-  },
   "https://symbios.invalid/contracts/v1/mind-reply.schema.json": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://symbios.invalid/contracts/v1/mind-reply.schema.json",
@@ -8868,6 +7512,75 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "fatal": {
             "description": "True when the server will close the connection (e.g. incompatible_version).",
             "type": "boolean"
+          }
+        }
+      }
+    }
+  },
+  "https://symbios.invalid/contracts/v1/thought-draft.schema.json": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://symbios.invalid/contracts/v1/thought-draft.schema.json",
+    "title": "ThoughtDraft",
+    "description": "What a language model answers when the creature's mind asks it for a small or a deep thought. Sent as a strict output schema, so every property is required and what does not apply is null. The mind keeps each guess apart from what the creature has lived, until it has tried it.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "thought",
+      "guesses"
+    ],
+    "properties": {
+      "thought": {
+        "description": "One or two plain sentences, as the creature would think them.",
+        "type": "string"
+      },
+      "guesses": {
+        "description": "Ideas the creature can try, the most promising first. Empty if there is none.",
+        "type": "array",
+        "maxItems": 8,
+        "items": {
+          "$ref": "#/$defs/ThoughtGuess"
+        }
+      }
+    },
+    "$defs": {
+      "ThoughtSaying": {
+        "title": "ThoughtSaying",
+        "type": "string",
+        "enum": [
+          "food",
+          "not_food",
+          "gives",
+          "together"
+        ]
+      },
+      "ThoughtGuess": {
+        "title": "ThoughtGuess",
+        "description": "food, not_food: kind is good to eat, or is not. gives: the one item can be taken from kind. together: something can be made of two to four items.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "says",
+          "kind",
+          "items"
+        ],
+        "properties": {
+          "says": {
+            "$ref": "#/$defs/ThoughtSaying"
+          },
+          "kind": {
+            "description": "A name from the facts, or a whole family such as block.*; null for together.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "description": "Item names from the facts; empty for food and not_food.",
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "string"
+            }
           }
         }
       }
@@ -10090,9 +8803,6 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "$ref": "#/$defs/GrowthStageChangedEvent"
           },
           {
-            "$ref": "#/$defs/MindRecordCommittedEvent"
-          },
-          {
             "$ref": "#/$defs/EnvironmentSourceChangedEvent"
           },
           {
@@ -10540,46 +9250,6 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "to": {
             "$ref": "entity.schema.json#/$defs/GrowthStage"
-          }
-        }
-      },
-      "MindRecordKind": {
-        "title": "MindRecordKind",
-        "type": "string",
-        "enum": [
-          "goal",
-          "memory",
-          "journal_entry",
-          "identity"
-        ]
-      },
-      "MindRecordCommittedEvent": {
-        "title": "MindRecordCommittedEvent",
-        "description": "A validated cognition proposal was persisted (goal, memory, journal entry or identity change).",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "type",
-          "creatureId",
-          "record",
-          "recordId"
-        ],
-        "properties": {
-          "type": {
-            "const": "mind_record_committed"
-          },
-          "creatureId": {
-            "$ref": "common.schema.json#/$defs/EntityId"
-          },
-          "record": {
-            "$ref": "#/$defs/MindRecordKind"
-          },
-          "recordId": {
-            "type": "string",
-            "pattern": "^(gol|mem|jrn|ent)_[0-9a-z]{3,40}$"
-          },
-          "requestId": {
-            "$ref": "common.schema.json#/$defs/RequestId"
           }
         }
       },
@@ -11775,18 +10445,6 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "stopping"
         ]
       },
-      "CognitionState": {
-        "title": "CognitionState",
-        "description": "online: model inference available; degraded: retries or slow; offline: worker unreachable (reflex policy only); budget_exhausted: rule-based fallback; disabled: by configuration.",
-        "type": "string",
-        "enum": [
-          "online",
-          "degraded",
-          "offline",
-          "budget_exhausted",
-          "disabled"
-        ]
-      },
       "TelemetryState": {
         "title": "TelemetryState",
         "type": "string",
@@ -11803,16 +10461,12 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "additionalProperties": false,
         "required": [
           "simulation",
-          "cognition",
           "telemetry",
           "timeScale"
         ],
         "properties": {
           "simulation": {
             "$ref": "#/$defs/SimulationState"
-          },
-          "cognition": {
-            "$ref": "#/$defs/CognitionState"
           },
           "telemetry": {
             "$ref": "#/$defs/TelemetryState"

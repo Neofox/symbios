@@ -7,8 +7,6 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"symbios/internal/budget"
-	"symbios/internal/budget/budgettest"
 	"symbios/internal/store"
 	"symbios/internal/store/storetest"
 )
@@ -47,8 +45,4 @@ func TestSingleWriterLock(t *testing.T) {
 		t.Fatalf("lock must be reacquirable after release: %v", err)
 	}
 	_ = b.Release(ctx)
-}
-
-func TestBudgetStoreConformance(t *testing.T) {
-	budgettest.Run(t, func(t *testing.T) budget.Store { return store.NewBudgetStore(testPool(t)) })
 }

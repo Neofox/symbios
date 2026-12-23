@@ -1,0 +1,8 @@
+{
+  "thought": "A sharp stone needs a handle, and blocks are hard and dry. I could bring a stone and a twig together.",
+  "guesses": [
+    { "says": "together", "kind": null, "items": ["block.stone", "material.twig"] },
+    { "says": "not_food", "kind": "block.*", "items": [] },
+    { "says": "gives", "kind": "scenery.oak", "items": ["material.twig"] }
+  ]
+}

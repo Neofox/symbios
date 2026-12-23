@@ -1,20 +1,18 @@
 #!/usr/bin/env bash
-# Executable smoke test: builds the runtime, starts the mind (rule-based only,
-# no OpenAI key) and the runtime, then checks both from TypeScript and Go.
-# Every runtime keeps its world in a fresh file store under $WORK
-# (SYMBIOS_STORE=file), so smoke never touches an operator's store; the usage
-# ledger stays in memory unless SYMBIOS_DATABASE_URL is set. The breach
-# runtime is killed with kill -9 mid-drain and restarted on its store.
-# Never calls the OpenAI API.
+# Executable smoke test: builds the runtime and the creature's mind, starts
+# them, and checks both from TypeScript and Go. Every runtime keeps its world
+# in a fresh file store under $WORK (SYMBIOS_STORE=file), and the mind its life
+# in a fresh directory there, so smoke never touches an operator's store or
+# creature. The breach runtime is killed with kill -9 mid-drain and restarted
+# on its store. Never calls the OpenAI API: the mind gets no key and no database,
+# and without them it asks no model.
 set -euo pipefail
 unset OPENAI_API_KEY
 cd "$(dirname "$0")/.."
 
 RUNTIME_PORT="${SMOKE_RUNTIME_PORT:-18080}"
-MIND_PORT="${SMOKE_MIND_PORT:-18090}"
 WORK="$(mktemp -d)"
-ADMIN_TOKEN="smoke-admin-$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')"
-MIND_TOKEN="smoke-mind-$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')"
+CREATURE_KEY="smoke-creature-$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')"
 PIDS=()
 
 cleanup() {
@@ -34,26 +32,20 @@ wait_for() { # url, name, logfile
   return 1
 }
 
-echo "smoke: building runtime"
+echo "smoke: building the runtime and the mind"
 go build -o "$WORK/runtime" ./cmd/runtime
-
-echo "smoke: starting mind on :$MIND_PORT (rule-based)"
-env -u OPENAI_API_KEY SYMBIOS_MIND_PROVIDER=rule_based SYMBIOS_MIND_TOKEN="$MIND_TOKEN" \
-  SYMBIOS_MIND_ADDR="127.0.0.1:$MIND_PORT" node apps/mind/src/main.ts 2>"$WORK/mind.log" &
-PIDS+=($!)
+go build -o "$WORK/mind" ./cmd/mind
 
 echo "smoke: starting runtime on :$RUNTIME_PORT"
-SYMBIOS_ADDR="127.0.0.1:$RUNTIME_PORT" SYMBIOS_ADMIN_TOKEN="$ADMIN_TOKEN" SYMBIOS_TIME_SCALE=10 \
+SYMBIOS_ADDR="127.0.0.1:$RUNTIME_PORT" SYMBIOS_TIME_SCALE=10 \
   SYMBIOS_STORE=file SYMBIOS_STORE_DIR="$WORK/runtime-store" SYMBIOS_CHECKPOINT_EVERY_TICKS=10 \
   SYMBIOS_COMMAND_FILE=scripts/examples/dig-and-build.json \
   SYMBIOS_WORLD_DIR=worlds/island "$WORK/runtime" 2>"$WORK/runtime.log" &
 PIDS+=($!)
 
-wait_for "http://127.0.0.1:$MIND_PORT/healthz" mind "$WORK/mind.log"
 wait_for "http://127.0.0.1:$RUNTIME_PORT/readyz" runtime "$WORK/runtime.log"
 
-export SMOKE_RUNTIME_URL="http://127.0.0.1:$RUNTIME_PORT" SMOKE_MIND_URL="http://127.0.0.1:$MIND_PORT"
-export SMOKE_ADMIN_TOKEN="$ADMIN_TOKEN" SMOKE_MIND_TOKEN="$MIND_TOKEN"
+export SMOKE_RUNTIME_URL="http://127.0.0.1:$RUNTIME_PORT"
 # Two viewers' own mirrors follow the same runtime meanwhile (plan 8).
 (cd apps/web && node scripts/mirror-check.ts --script ../../scripts/examples/dig-and-build.json) &
 MIRROR_PID=$!
@@ -74,7 +66,7 @@ go run ./tools/smokecheck
 # replays a tail rather than resuming on a checkpoint of the last durable tick.
 BREACH_PORT="${SMOKE_BREACH_PORT:-18081}"
 start_breach() { # logfile
-  env -u SYMBIOS_DATABASE_URL SYMBIOS_ADDR="127.0.0.1:$BREACH_PORT" SYMBIOS_ADMIN_TOKEN="$ADMIN_TOKEN" SYMBIOS_TIME_SCALE=10 \
+  env -u SYMBIOS_DATABASE_URL SYMBIOS_ADDR="127.0.0.1:$BREACH_PORT" SYMBIOS_TIME_SCALE=10 \
     SYMBIOS_STORE=file SYMBIOS_STORE_DIR="$WORK/breach-store" SYMBIOS_CHECKPOINT_EVERY_TICKS=600 \
     SYMBIOS_COMMAND_FILE=scripts/examples/breach.json \
     SYMBIOS_WORLD_DIR=worlds/island "$WORK/runtime" 2>"$1" &
@@ -134,7 +126,21 @@ SMOKE_RUNTIME_URL="http://127.0.0.1:$VEGETATION_PORT" node apps/web/scripts/smok
 
 SMOKE_RUNTIME_URL="http://127.0.0.1:$WORKSHOP_PORT" go run ./tools/smokecheck --workshop
 
-for log in runtime breach breach-restarted vegetation workshop; do
+# A creature of its own mind (ADR 0028): the same key on both sides, a fresh
+# island and a newborn.
+LIFE_PORT="${SMOKE_LIFE_PORT:-18084}"
+echo "smoke: starting an island with a creature's mind on :$LIFE_PORT"
+env -u SYMBIOS_DATABASE_URL -u SYMBIOS_COMMAND_FILE SYMBIOS_ADDR="127.0.0.1:$LIFE_PORT" SYMBIOS_TIME_SCALE=10 \
+  SYMBIOS_CREATURE_KEY="$CREATURE_KEY" SYMBIOS_STORE=file SYMBIOS_STORE_DIR="$WORK/life-store" \
+  SYMBIOS_WORLD_DIR=worlds/island "$WORK/runtime" 2>"$WORK/life-runtime.log" &
+PIDS+=($!)
+wait_for "http://127.0.0.1:$LIFE_PORT/readyz" "runtime with a mind" "$WORK/life-runtime.log"
+env -u OPENAI_API_KEY -u SYMBIOS_MIND_DATABASE_URL SYMBIOS_CREATURE_KEY="$CREATURE_KEY" SYMBIOS_MIND_DIR="$WORK/life" \
+  SYMBIOS_RUNTIME_URL="http://127.0.0.1:$LIFE_PORT" "$WORK/mind" 2>"$WORK/mind.log" &
+PIDS+=($!)
+SMOKE_RUNTIME_URL="http://127.0.0.1:$LIFE_PORT" go run ./tools/smokecheck --mind
+
+for log in runtime breach breach-restarted vegetation workshop life-runtime mind; do
   if grep -q '"level":"ERROR"' "$WORK/$log.log"; then
     echo "smoke: $log runtime logged errors" >&2; cat "$WORK/$log.log" >&2; exit 1
   fi

@@ -23,7 +23,7 @@ func TestOpenAPIRoutesAreServed(t *testing.T) {
 	if err := json.Unmarshal(raw, &doc); err != nil {
 		t.Fatal(err)
 	}
-	srv, _ := setup(t, "")
+	srv, _ := setup(t)
 	served := 0
 	for path, item := range doc.Paths {
 		if _, planned := item["x-symbios-planned"]; planned {

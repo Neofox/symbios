@@ -37,11 +37,12 @@ func TestStartupRequiresConfiguredBlockExport(t *testing.T) {
 	t.Setenv("SYMBIOS_ADDR", "127.0.0.1:0")
 	t.Setenv("SYMBIOS_TIME_SCALE", "1")
 	t.Setenv("SYMBIOS_ADMIN_TOKEN", "")
-	t.Setenv("SYMBIOS_STORE", "")
 	t.Setenv("SYMBIOS_DATABASE_URL", "")
 	t.Setenv("SYMBIOS_CHECKPOINT_EVERY_TICKS", "")
-	// Stop before opening stores or listening even if block validation regresses.
-	t.Setenv("SYMBIOS_PRICING_FILE", filepath.Join(t.TempDir(), "missing-pricing.json"))
+	// Stop before listening even if block validation regresses: no store opens
+	// in a file.
+	t.Setenv("SYMBIOS_STORE", "file")
+	t.Setenv("SYMBIOS_STORE_DIR", filepath.Join(assetDir, "manifest.json"))
 	err = run(slog.Default())
 	var pathErr *fs.PathError
 	if !errors.As(err, &pathErr) || pathErr.Path != filepath.Join(assetDir, "world", "island.blocks.json.gz") || !errors.Is(err, fs.ErrNotExist) {
@@ -53,7 +54,7 @@ func TestStartupRequiresConfiguredBlockExport(t *testing.T) {
 // could otherwise leak into a test.
 func storeEnv(t *testing.T, kv map[string]string) {
 	t.Helper()
-	for _, k := range []string{"SYMBIOS_STORE", "SYMBIOS_STORE_DIR", "SYMBIOS_DATABASE_URL", "SYMBIOS_CHECKPOINT_EVERY_TICKS", "SYMBIOS_ADMIN_TOKEN", "SYMBIOS_COMMAND_FILE", "SYMBIOS_PRICING_FILE"} {
+	for _, k := range []string{"SYMBIOS_STORE", "SYMBIOS_STORE_DIR", "SYMBIOS_DATABASE_URL", "SYMBIOS_CHECKPOINT_EVERY_TICKS", "SYMBIOS_ADMIN_TOKEN", "SYMBIOS_COMMAND_FILE"} {
 		t.Setenv(k, "")
 	}
 	t.Setenv("SYMBIOS_ADDR", "127.0.0.1:0")

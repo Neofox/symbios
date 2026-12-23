@@ -2,9 +2,9 @@
 
 package contracts
 
-// BudgetStatus: Admin view of the credit-aware usage ledger for the current
-// credit period (GET /v1/admin/budget). The application cap is not a
-// provider-enforced guarantee; reconcile against platform usage.
+// BudgetStatus: What the creature's thoughts have cost in the current credit
+// period, from its mind's own ledger. The limits are ours and not the
+// provider's; reconcile against platform usage.
 type BudgetStatus struct {
 	PeriodStartUnixMillis        UnixMillis   `json:"periodStartUnixMillis"`
 	PeriodEndUnixMillis          UnixMillis   `json:"periodEndUnixMillis"`
@@ -26,18 +26,55 @@ type BudgetStatus struct {
 	Exhausted                   bool         `json:"exhausted"`
 	// PricingVerified: False until an operator confirms the price table; model
 	// inference stays disabled while false.
-	PricingVerified bool         `json:"pricingVerified"`
-	ByModel         []ModelSpend `json:"byModel"`
+	PricingVerified bool `json:"pricingVerified"`
+	// Lasting: False when a restart would forget what was spent; nothing is paid
+	// for while false.
+	Lasting bool `json:"lasting"`
+	// Trial: The one experiment under way with a limit of its own, whatever
+	// periods it touches.
+	Trial   *TrialSpend  `json:"trial,omitzero"`
+	ByModel []ModelSpend `json:"byModel"`
 }
 
 // SchemaName returns the contract name used for validation.
 func (BudgetStatus) SchemaName() string { return "BudgetStatus" }
 
+// CognitionMode: The layer of thought a model is asked for: yes or no and
+// which one; what is this; how could it work.
+type CognitionMode string
+
+const (
+	CognitionModeJudgement    CognitionMode = "judgement"
+	CognitionModeSmallThought CognitionMode = "small_thought"
+	CognitionModeDeepThought  CognitionMode = "deep_thought"
+)
+
+// CognitionModeValues lists every CognitionMode in schema order.
+var CognitionModeValues = []CognitionMode{CognitionModeJudgement, CognitionModeSmallThought, CognitionModeDeepThought}
+
+// Valid reports whether v is a declared CognitionMode.
+func (v CognitionMode) Valid() bool {
+	switch v {
+	case CognitionModeJudgement, CognitionModeSmallThought, CognitionModeDeepThought:
+		return true
+	}
+	return false
+}
+
+type TrialSpend struct {
+	Name                string       `json:"name"`
+	LimitMicrodollars   Microdollars `json:"limitMicrodollars"`
+	ChargedMicrodollars Microdollars `json:"chargedMicrodollars"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (TrialSpend) SchemaName() string { return "TrialSpend" }
+
 type ModelSpend struct {
 	Model               ModelID       `json:"model"`
 	Mode                CognitionMode `json:"mode"`
 	Requests            int64         `json:"requests"`
-	SettledMicrodollars Microdollars  `json:"settledMicrodollars"`
+	ChargedMicrodollars Microdollars  `json:"chargedMicrodollars"`
 }
 
 // SchemaName returns the contract name used for validation.

@@ -61,6 +61,8 @@ export const schemaLocations = {
   WaterFall: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/WaterFall",
   StaticProp: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/StaticProp",
   BudgetStatus: "https://symbios.invalid/contracts/v1/budget-status.schema.json",
+  CognitionMode: "https://symbios.invalid/contracts/v1/budget-status.schema.json#/$defs/CognitionMode",
+  TrialSpend: "https://symbios.invalid/contracts/v1/budget-status.schema.json#/$defs/TrialSpend",
   ModelSpend: "https://symbios.invalid/contracts/v1/budget-status.schema.json#/$defs/ModelSpend",
   CapabilityDefinition: "https://symbios.invalid/contracts/v1/capability-definition.schema.json",
   EffectClass: "https://symbios.invalid/contracts/v1/capability-definition.schema.json#/$defs/EffectClass",
@@ -77,10 +79,6 @@ export const schemaLocations = {
   CommandId: "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/CommandId",
   RequestId: "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/RequestId",
   CorrelationId: "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/CorrelationId",
-  ReservationId: "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/ReservationId",
-  GoalId: "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/GoalId",
-  MemoryId: "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/MemoryId",
-  JournalEntryId: "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/JournalEntryId",
   DeviceId: "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/DeviceId",
   SensorId: "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/SensorId",
   CapabilityId: "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/CapabilityId",
@@ -111,41 +109,6 @@ export const schemaLocations = {
   Needs: "https://symbios.invalid/contracts/v1/creature-body.schema.json#/$defs/Needs",
   NeedKind: "https://symbios.invalid/contracts/v1/creature-body.schema.json#/$defs/NeedKind",
   NeedBand: "https://symbios.invalid/contracts/v1/creature-body.schema.json#/$defs/NeedBand",
-  DecisionDraft: "https://symbios.invalid/contracts/v1/decision-draft.schema.json",
-  DraftActionKind: "https://symbios.invalid/contracts/v1/decision-draft.schema.json#/$defs/DraftActionKind",
-  DraftPosition: "https://symbios.invalid/contracts/v1/decision-draft.schema.json#/$defs/DraftPosition",
-  DraftCell: "https://symbios.invalid/contracts/v1/decision-draft.schema.json#/$defs/DraftCell",
-  DraftAction: "https://symbios.invalid/contracts/v1/decision-draft.schema.json#/$defs/DraftAction",
-  DraftGoalOp: "https://symbios.invalid/contracts/v1/decision-draft.schema.json#/$defs/DraftGoalOp",
-  DraftGoalStatus: "https://symbios.invalid/contracts/v1/decision-draft.schema.json#/$defs/DraftGoalStatus",
-  DraftGoalChange: "https://symbios.invalid/contracts/v1/decision-draft.schema.json#/$defs/DraftGoalChange",
-  DraftMemoryType: "https://symbios.invalid/contracts/v1/decision-draft.schema.json#/$defs/DraftMemoryType",
-  DraftEpistemic: "https://symbios.invalid/contracts/v1/decision-draft.schema.json#/$defs/DraftEpistemic",
-  DraftMemoryWrite: "https://symbios.invalid/contracts/v1/decision-draft.schema.json#/$defs/DraftMemoryWrite",
-  DraftJournalEntry: "https://symbios.invalid/contracts/v1/decision-draft.schema.json#/$defs/DraftJournalEntry",
-  DecisionProposal: "https://symbios.invalid/contracts/v1/decision-proposal.schema.json",
-  CognitionProvider: "https://symbios.invalid/contracts/v1/decision-proposal.schema.json#/$defs/CognitionProvider",
-  GoalChange: "https://symbios.invalid/contracts/v1/decision-proposal.schema.json#/$defs/GoalChange",
-  GoalCreate: "https://symbios.invalid/contracts/v1/decision-proposal.schema.json#/$defs/GoalCreate",
-  GoalSetStatus: "https://symbios.invalid/contracts/v1/decision-proposal.schema.json#/$defs/GoalSetStatus",
-  GoalSetPriority: "https://symbios.invalid/contracts/v1/decision-proposal.schema.json#/$defs/GoalSetPriority",
-  ProposedEpistemicStatus: "https://symbios.invalid/contracts/v1/decision-proposal.schema.json#/$defs/ProposedEpistemicStatus",
-  MemoryWrite: "https://symbios.invalid/contracts/v1/decision-proposal.schema.json#/$defs/MemoryWrite",
-  JournalDraft: "https://symbios.invalid/contracts/v1/decision-proposal.schema.json#/$defs/JournalDraft",
-  AttemptStatus: "https://symbios.invalid/contracts/v1/decision-proposal.schema.json#/$defs/AttemptStatus",
-  UsageAttempt: "https://symbios.invalid/contracts/v1/decision-proposal.schema.json#/$defs/UsageAttempt",
-  UsageReport: "https://symbios.invalid/contracts/v1/decision-proposal.schema.json#/$defs/UsageReport",
-  DecisionRequest: "https://symbios.invalid/contracts/v1/decision-request.schema.json",
-  CognitionMode: "https://symbios.invalid/contracts/v1/decision-request.schema.json#/$defs/CognitionMode",
-  DecisionTrigger: "https://symbios.invalid/contracts/v1/decision-request.schema.json#/$defs/DecisionTrigger",
-  ReasoningEffort: "https://symbios.invalid/contracts/v1/decision-request.schema.json#/$defs/ReasoningEffort",
-  BudgetGrant: "https://symbios.invalid/contracts/v1/decision-request.schema.json#/$defs/BudgetGrant",
-  Trait: "https://symbios.invalid/contracts/v1/decision-request.schema.json#/$defs/Trait",
-  Drive: "https://symbios.invalid/contracts/v1/decision-request.schema.json#/$defs/Drive",
-  CreatureIdentity: "https://symbios.invalid/contracts/v1/decision-request.schema.json#/$defs/CreatureIdentity",
-  DecisionResult: "https://symbios.invalid/contracts/v1/decision-result.schema.json",
-  CognitionFailureCode: "https://symbios.invalid/contracts/v1/decision-result.schema.json#/$defs/CognitionFailureCode",
-  DecisionFailure: "https://symbios.invalid/contracts/v1/decision-result.schema.json#/$defs/DecisionFailure",
   DeviceStatus: "https://symbios.invalid/contracts/v1/device-status.schema.json",
   DeviceKind: "https://symbios.invalid/contracts/v1/device-status.schema.json#/$defs/DeviceKind",
   DeviceState: "https://symbios.invalid/contracts/v1/device-status.schema.json#/$defs/DeviceState",
@@ -182,11 +145,6 @@ export const schemaLocations = {
   GeologyLayer: "https://symbios.invalid/contracts/v1/geology.schema.json#/$defs/GeologyLayer",
   GeologyDeposit: "https://symbios.invalid/contracts/v1/geology.schema.json#/$defs/GeologyDeposit",
   GeologyBox: "https://symbios.invalid/contracts/v1/geology.schema.json#/$defs/GeologyBox",
-  Goal: "https://symbios.invalid/contracts/v1/goal.schema.json",
-  GoalStatus: "https://symbios.invalid/contracts/v1/goal.schema.json#/$defs/GoalStatus",
-  ProvenanceSource: "https://symbios.invalid/contracts/v1/goal.schema.json#/$defs/ProvenanceSource",
-  Provenance: "https://symbios.invalid/contracts/v1/goal.schema.json#/$defs/Provenance",
-  JournalEntry: "https://symbios.invalid/contracts/v1/journal-entry.schema.json",
   LabComparison: "https://symbios.invalid/contracts/v1/lab-comparison.schema.json",
   LabDifference: "https://symbios.invalid/contracts/v1/lab-comparison.schema.json#/$defs/LabDifference",
   LabComparisonPoint: "https://symbios.invalid/contracts/v1/lab-comparison.schema.json#/$defs/LabComparisonPoint",
@@ -252,9 +210,6 @@ export const schemaLocations = {
   LabSuiteRow: "https://symbios.invalid/contracts/v1/lab-suite.schema.json#/$defs/LabSuiteRow",
   LabReproducibility: "https://symbios.invalid/contracts/v1/lab-suite.schema.json#/$defs/LabReproducibility",
   LabFailure: "https://symbios.invalid/contracts/v1/lab-suite.schema.json#/$defs/LabFailure",
-  Memory: "https://symbios.invalid/contracts/v1/memory.schema.json",
-  MemoryType: "https://symbios.invalid/contracts/v1/memory.schema.json#/$defs/MemoryType",
-  EpistemicStatus: "https://symbios.invalid/contracts/v1/memory.schema.json#/$defs/EpistemicStatus",
   MindReply: "https://symbios.invalid/contracts/v1/mind-reply.schema.json",
   MindWelcome: "https://symbios.invalid/contracts/v1/mind-reply.schema.json#/$defs/MindWelcome",
   MindSeen: "https://symbios.invalid/contracts/v1/mind-reply.schema.json#/$defs/MindSeen",
@@ -299,6 +254,9 @@ export const schemaLocations = {
   LifecycleMessage: "https://symbios.invalid/contracts/v1/stream-message.schema.json#/$defs/LifecycleMessage",
   HeartbeatMessage: "https://symbios.invalid/contracts/v1/stream-message.schema.json#/$defs/HeartbeatMessage",
   ErrorMessage: "https://symbios.invalid/contracts/v1/stream-message.schema.json#/$defs/ErrorMessage",
+  ThoughtDraft: "https://symbios.invalid/contracts/v1/thought-draft.schema.json",
+  ThoughtSaying: "https://symbios.invalid/contracts/v1/thought-draft.schema.json#/$defs/ThoughtSaying",
+  ThoughtGuess: "https://symbios.invalid/contracts/v1/thought-draft.schema.json#/$defs/ThoughtGuess",
   StageOpening: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/StageOpening",
   VegetationConfig: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/VegetationConfig",
   PlantKey: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/PlantKey",
@@ -347,8 +305,6 @@ export const schemaLocations = {
   MindPresenceChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/MindPresenceChangedEvent",
   DozeChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/DozeChangedEvent",
   GrowthStageChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/GrowthStageChangedEvent",
-  MindRecordKind: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/MindRecordKind",
-  MindRecordCommittedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/MindRecordCommittedEvent",
   EnvironmentSourceChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/EnvironmentSourceChangedEvent",
   BlockChangeCause: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/BlockChangeCause",
   BlocksChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/BlocksChangedEvent",
@@ -384,7 +340,6 @@ export const schemaLocations = {
   SceneryGather: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/SceneryGather",
   WorldSnapshot: "https://symbios.invalid/contracts/v1/world-snapshot.schema.json",
   SimulationState: "https://symbios.invalid/contracts/v1/world-snapshot.schema.json#/$defs/SimulationState",
-  CognitionState: "https://symbios.invalid/contracts/v1/world-snapshot.schema.json#/$defs/CognitionState",
   TelemetryState: "https://symbios.invalid/contracts/v1/world-snapshot.schema.json#/$defs/TelemetryState",
   RuntimeStatus: "https://symbios.invalid/contracts/v1/world-snapshot.schema.json#/$defs/RuntimeStatus",
 } as const;
@@ -444,6 +399,8 @@ export interface ContractTypes {
   WaterFall: T.WaterFall;
   StaticProp: T.StaticProp;
   BudgetStatus: T.BudgetStatus;
+  CognitionMode: T.CognitionMode;
+  TrialSpend: T.TrialSpend;
   ModelSpend: T.ModelSpend;
   CapabilityDefinition: T.CapabilityDefinition;
   EffectClass: T.EffectClass;
@@ -460,10 +417,6 @@ export interface ContractTypes {
   CommandId: T.CommandId;
   RequestId: T.RequestId;
   CorrelationId: T.CorrelationId;
-  ReservationId: T.ReservationId;
-  GoalId: T.GoalId;
-  MemoryId: T.MemoryId;
-  JournalEntryId: T.JournalEntryId;
   DeviceId: T.DeviceId;
   SensorId: T.SensorId;
   CapabilityId: T.CapabilityId;
@@ -494,41 +447,6 @@ export interface ContractTypes {
   Needs: T.Needs;
   NeedKind: T.NeedKind;
   NeedBand: T.NeedBand;
-  DecisionDraft: T.DecisionDraft;
-  DraftActionKind: T.DraftActionKind;
-  DraftPosition: T.DraftPosition;
-  DraftCell: T.DraftCell;
-  DraftAction: T.DraftAction;
-  DraftGoalOp: T.DraftGoalOp;
-  DraftGoalStatus: T.DraftGoalStatus;
-  DraftGoalChange: T.DraftGoalChange;
-  DraftMemoryType: T.DraftMemoryType;
-  DraftEpistemic: T.DraftEpistemic;
-  DraftMemoryWrite: T.DraftMemoryWrite;
-  DraftJournalEntry: T.DraftJournalEntry;
-  DecisionProposal: T.DecisionProposal;
-  CognitionProvider: T.CognitionProvider;
-  GoalChange: T.GoalChange;
-  GoalCreate: T.GoalCreate;
-  GoalSetStatus: T.GoalSetStatus;
-  GoalSetPriority: T.GoalSetPriority;
-  ProposedEpistemicStatus: T.ProposedEpistemicStatus;
-  MemoryWrite: T.MemoryWrite;
-  JournalDraft: T.JournalDraft;
-  AttemptStatus: T.AttemptStatus;
-  UsageAttempt: T.UsageAttempt;
-  UsageReport: T.UsageReport;
-  DecisionRequest: T.DecisionRequest;
-  CognitionMode: T.CognitionMode;
-  DecisionTrigger: T.DecisionTrigger;
-  ReasoningEffort: T.ReasoningEffort;
-  BudgetGrant: T.BudgetGrant;
-  Trait: T.Trait;
-  Drive: T.Drive;
-  CreatureIdentity: T.CreatureIdentity;
-  DecisionResult: T.DecisionResult;
-  CognitionFailureCode: T.CognitionFailureCode;
-  DecisionFailure: T.DecisionFailure;
   DeviceStatus: T.DeviceStatus;
   DeviceKind: T.DeviceKind;
   DeviceState: T.DeviceState;
@@ -565,11 +483,6 @@ export interface ContractTypes {
   GeologyLayer: T.GeologyLayer;
   GeologyDeposit: T.GeologyDeposit;
   GeologyBox: T.GeologyBox;
-  Goal: T.Goal;
-  GoalStatus: T.GoalStatus;
-  ProvenanceSource: T.ProvenanceSource;
-  Provenance: T.Provenance;
-  JournalEntry: T.JournalEntry;
   LabComparison: T.LabComparison;
   LabDifference: T.LabDifference;
   LabComparisonPoint: T.LabComparisonPoint;
@@ -635,9 +548,6 @@ export interface ContractTypes {
   LabSuiteRow: T.LabSuiteRow;
   LabReproducibility: T.LabReproducibility;
   LabFailure: T.LabFailure;
-  Memory: T.Memory;
-  MemoryType: T.MemoryType;
-  EpistemicStatus: T.EpistemicStatus;
   MindReply: T.MindReply;
   MindWelcome: T.MindWelcome;
   MindSeen: T.MindSeen;
@@ -682,6 +592,9 @@ export interface ContractTypes {
   LifecycleMessage: T.LifecycleMessage;
   HeartbeatMessage: T.HeartbeatMessage;
   ErrorMessage: T.ErrorMessage;
+  ThoughtDraft: T.ThoughtDraft;
+  ThoughtSaying: T.ThoughtSaying;
+  ThoughtGuess: T.ThoughtGuess;
   StageOpening: T.StageOpening;
   VegetationConfig: T.VegetationConfig;
   PlantKey: T.PlantKey;
@@ -730,8 +643,6 @@ export interface ContractTypes {
   MindPresenceChangedEvent: T.MindPresenceChangedEvent;
   DozeChangedEvent: T.DozeChangedEvent;
   GrowthStageChangedEvent: T.GrowthStageChangedEvent;
-  MindRecordKind: T.MindRecordKind;
-  MindRecordCommittedEvent: T.MindRecordCommittedEvent;
   EnvironmentSourceChangedEvent: T.EnvironmentSourceChangedEvent;
   BlockChangeCause: T.BlockChangeCause;
   BlocksChangedEvent: T.BlocksChangedEvent;
@@ -767,7 +678,6 @@ export interface ContractTypes {
   SceneryGather: T.SceneryGather;
   WorldSnapshot: T.WorldSnapshot;
   SimulationState: T.SimulationState;
-  CognitionState: T.CognitionState;
   TelemetryState: T.TelemetryState;
   RuntimeStatus: T.RuntimeStatus;
 }

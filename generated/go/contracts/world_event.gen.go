@@ -44,7 +44,6 @@ type WorldEventPayload struct {
 	ResourceChangedEvent          *ResourceChangedEvent
 	NeedBandChangedEvent          *NeedBandChangedEvent
 	GrowthStageChangedEvent       *GrowthStageChangedEvent
-	MindRecordCommittedEvent      *MindRecordCommittedEvent
 	EnvironmentSourceChangedEvent *EnvironmentSourceChangedEvent
 	BlocksChangedEvent            *BlocksChangedEvent
 	SnowCoverChangedEvent         *SnowCoverChangedEvent
@@ -82,8 +81,6 @@ func (u WorldEventPayload) Type() string {
 		return "need_band_changed"
 	case u.GrowthStageChangedEvent != nil:
 		return "growth_stage_changed"
-	case u.MindRecordCommittedEvent != nil:
-		return "mind_record_committed"
 	case u.EnvironmentSourceChangedEvent != nil:
 		return "environment_source_changed"
 	case u.BlocksChangedEvent != nil:
@@ -137,9 +134,6 @@ func (u WorldEventPayload) MarshalJSONTo(enc *jsontext.Encoder) error {
 	}
 	if u.GrowthStageChangedEvent != nil {
 		v, n = u.GrowthStageChangedEvent, n+1
-	}
-	if u.MindRecordCommittedEvent != nil {
-		v, n = u.MindRecordCommittedEvent, n+1
 	}
 	if u.EnvironmentSourceChangedEvent != nil {
 		v, n = u.EnvironmentSourceChangedEvent, n+1
@@ -212,9 +206,6 @@ func (u *WorldEventPayload) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "growth_stage_changed":
 		u.GrowthStageChangedEvent = new(GrowthStageChangedEvent)
 		return json.Unmarshal(raw, u.GrowthStageChangedEvent, json.RejectUnknownMembers(true))
-	case "mind_record_committed":
-		u.MindRecordCommittedEvent = new(MindRecordCommittedEvent)
-		return json.Unmarshal(raw, u.MindRecordCommittedEvent, json.RejectUnknownMembers(true))
 	case "environment_source_changed":
 		u.EnvironmentSourceChangedEvent = new(EnvironmentSourceChangedEvent)
 		return json.Unmarshal(raw, u.EnvironmentSourceChangedEvent, json.RejectUnknownMembers(true))
@@ -604,48 +595,6 @@ func (v GrowthStageChangedEvent) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain GrowthStageChangedEvent
 	p := plain(v)
 	p.Type = "growth_stage_changed"
-	return json.MarshalEncode(enc, p)
-}
-
-type MindRecordKind string
-
-const (
-	MindRecordKindGoal         MindRecordKind = "goal"
-	MindRecordKindMemory       MindRecordKind = "memory"
-	MindRecordKindJournalEntry MindRecordKind = "journal_entry"
-	MindRecordKindIdentity     MindRecordKind = "identity"
-)
-
-// MindRecordKindValues lists every MindRecordKind in schema order.
-var MindRecordKindValues = []MindRecordKind{MindRecordKindGoal, MindRecordKindMemory, MindRecordKindJournalEntry, MindRecordKindIdentity}
-
-// Valid reports whether v is a declared MindRecordKind.
-func (v MindRecordKind) Valid() bool {
-	switch v {
-	case MindRecordKindGoal, MindRecordKindMemory, MindRecordKindJournalEntry, MindRecordKindIdentity:
-		return true
-	}
-	return false
-}
-
-// MindRecordCommittedEvent: A validated cognition proposal was persisted
-// (goal, memory, journal entry or identity change).
-type MindRecordCommittedEvent struct {
-	Type       string         `json:"type"`
-	CreatureID EntityID       `json:"creatureId"`
-	Record     MindRecordKind `json:"record"`
-	RecordID   string         `json:"recordId"`
-	RequestID  *RequestID     `json:"requestId,omitzero"`
-}
-
-// SchemaName returns the contract name used for validation.
-func (MindRecordCommittedEvent) SchemaName() string { return "MindRecordCommittedEvent" }
-
-// MarshalJSONTo always encodes const fields with their schema value.
-func (v MindRecordCommittedEvent) MarshalJSONTo(enc *jsontext.Encoder) error {
-	type plain MindRecordCommittedEvent
-	p := plain(v)
-	p.Type = "mind_record_committed"
 	return json.MarshalEncode(enc, p)
 }
 

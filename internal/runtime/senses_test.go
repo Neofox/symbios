@@ -41,16 +41,16 @@ func TestAMindIsNotToldWhatIsFood(t *testing.T) {
 	if len(foods) != 11 || len(meals) != 12 {
 		t.Fatalf("%d foods, %d meals", len(foods), len(meals))
 	}
-	raw, err := os.ReadFile("../../contracts/v1/fixtures/valid/DecisionRequest/rule-based-no-budget.json")
+	raw, err := os.ReadFile(digAndBuildObservation)
 	if err != nil {
 		t.Fatal(err)
 	}
-	req, err := c.Decode[c.DecisionRequest](raw)
+	seenBefore, err := c.Decode[c.Observation](raw)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, item := range foods {
-		o := req.Observation
+		o := seenBefore
 		stack := []c.ItemStack{{ItemType: item, Quantity: 2}}
 		product := []c.PlantProduct{{ItemType: item, Fill: c.ResourceFillFull}}
 		o.Self.Body.HeldItem = &item
@@ -97,7 +97,7 @@ func TestAMindIsNotToldWhatIsFood(t *testing.T) {
 		}
 	}
 	// It could always eat and always drink, so an offer says nothing.
-	bare := req.Observation
+	bare := seenBefore
 	bare.AvailableActions = []c.AvailableAction{}
 	if a := s.see(bare).AvailableActions; len(a) != 2 {
 		t.Errorf("offers %+v", a)

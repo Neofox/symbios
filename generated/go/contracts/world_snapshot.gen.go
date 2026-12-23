@@ -45,31 +45,6 @@ func (v SimulationState) Valid() bool {
 	return false
 }
 
-// CognitionState: online: model inference available; degraded: retries or
-// slow; offline: worker unreachable (reflex policy only); budget_exhausted:
-// rule-based fallback; disabled: by configuration.
-type CognitionState string
-
-const (
-	CognitionStateOnline          CognitionState = "online"
-	CognitionStateDegraded        CognitionState = "degraded"
-	CognitionStateOffline         CognitionState = "offline"
-	CognitionStateBudgetExhausted CognitionState = "budget_exhausted"
-	CognitionStateDisabled        CognitionState = "disabled"
-)
-
-// CognitionStateValues lists every CognitionState in schema order.
-var CognitionStateValues = []CognitionState{CognitionStateOnline, CognitionStateDegraded, CognitionStateOffline, CognitionStateBudgetExhausted, CognitionStateDisabled}
-
-// Valid reports whether v is a declared CognitionState.
-func (v CognitionState) Valid() bool {
-	switch v {
-	case CognitionStateOnline, CognitionStateDegraded, CognitionStateOffline, CognitionStateBudgetExhausted, CognitionStateDisabled:
-		return true
-	}
-	return false
-}
-
 type TelemetryState string
 
 const (
@@ -93,7 +68,6 @@ func (v TelemetryState) Valid() bool {
 
 type RuntimeStatus struct {
 	Simulation SimulationState `json:"simulation"`
-	Cognition  CognitionState  `json:"cognition"`
 	Telemetry  TelemetryState  `json:"telemetry"`
 	// TimeScale: Simulated seconds per wall second (1 = real time; >1 only in
 	// tests).
