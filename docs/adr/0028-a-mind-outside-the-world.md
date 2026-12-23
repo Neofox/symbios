@@ -1,0 +1,60 @@
+# ADR 0028 — A mind outside the world
+
+Accepted on 23 December 2026. Jérôme settled the fourteen decisions behind it one
+by one and approved the design ("Approve it").
+
+[Design](../superpowers/specs/2026-12-23-creature-foundations-design.md) ·
+[Plan](../superpowers/plans/2026-12-23-creature-foundations.md)
+
+## Context
+
+The runtime was to call a stateless TypeScript worker for each decision and to
+hold the creature's goals and memories itself ([0001](0001-topology-and-language-split.md),
+[0006](0006-cognition-boundary-openai-adapter.md)). Nothing in the live world ever
+called it. Jérôme wants the reverse: a world that is complete without any
+creature, and a mind that is a program of its own.
+
+## Decision
+
+- **The mind calls the world.** It is one Go program. The world never asks it for
+  anything and never waits for it.
+- **Three hooks,** see, hear back and act, as generated contracts. A key opens
+  them for one creature. Requests are limited before they reach the world.
+- **Presence is an input of the world.** Connecting and leaving are events, and a
+  restart applies them again. A start of the world means that no mind is there. A
+  world driven by a script has no such door, and its creatures never doze.
+- **A body without a mind dozes,** by a law of the kernel, some seconds after its
+  mind left and its action ended.
+- **A look says how far the world is saved.** The mind keeps a look as a memory
+  only once the world is saved that far.
+- **The mind owns what it is:** memories, rules, skills, character, the record of
+  its life and the ledger of its spending, in a database of its own. It cannot
+  read the world's.
+- **Five layers of intelligence,** the lowest that can handle the moment first.
+  Models advise. Plain rules choose, and the world checks.
+
+## What it replaces
+
+| Earlier | Now |
+| - | - |
+| 0001: a TypeScript mind that Go calls | A Go mind that calls Go. `apps/mind` goes in step 7 of the plan |
+| 0006: `DecisionRequest`, `DecisionResult`, providers | Hooks, and adapters inside the mind. The rules for attempts, retries and usage stay |
+| 0007: the runtime reserves money | The mind does, with the same ledger and the same limits |
+| 0009: the mind listens and takes a token | The world's hooks take the creature's key. The viewer's server passes the mind's panel on |
+
+Each of those pages keeps its text until the step that changes the code.
+
+## Consequences
+
+- The world can be run, tested and replayed with no mind at all.
+- Two programs save separately. The numbers of events, and the saved mark on each
+  look, keep them in step.
+- A world's laws change with dozing and tasting, so stores start fresh.
+
+## Alternatives
+
+- **The mind inside the runtime.** Saving both together would be simpler, but a
+  fault in the mind could stop the world, and the world would not be complete by
+  itself. Jérôme chose against it.
+- **Everything in TypeScript.** It would need its own storage and an exact replay
+  of its own, next to the Go one the world has.

@@ -1,0 +1,85 @@
+# Creature foundations: execution plan
+
+**Date:** 23 December 2026 · **Design:**
+[Creature foundations](../specs/2026-12-23-creature-foundations-design.md), approved
+by Jérôme on 23 December · **Decision:** [ADR 0028](../../adr/0028-a-mind-outside-the-world.md) ·
+**Branch:** `creature-foundations`, cut from `main` at `860c46e`
+
+**Goal.** One creature with a mind of its own, outside the world: it wakes, looks
+around, tries what it does not know, learns from it, remembers and sleeps. World
+and mind can each stop at any moment without harm to the other.
+
+**How it runs.** One executor builds the steps in order on this branch and pushes
+each one. Nothing merges into `main` before Jérôme says so. No step calls a real
+model. Step 10 does, once, with his key and his limit.
+
+## Decisions, each open to a veto
+
+| # | Decision | Why |
+| - | - | - |
+| D1 | A body dozes 5 seconds of the world's time after its mind left, once its action has ended. | "A few seconds" in the design. Long enough for a reconnect, short enough to see. |
+| D2 | `dozingSince` is on the body, the tick it dozed off. It is absent while awake. | The mind hears from when until when it dozed, the viewer needs one field, and a scripted world's records stay byte for byte the same. |
+| D3 | A world is opened either with the door or for a script. It is fixed when the world begins and saved with it. | The trips and the lab must not doze, and that must not need an event. |
+| D4 | A new kernel system, `minds`, runs after the animals and before the actions. | A law of its own, with its own version. Dozing starts on a tick a replay finds again. |
+| D5 | A dozing or absent mind's body takes no new action. | Only the mind acts, and it connects first. |
+
+## Steps
+
+Each step ends with its tests, `make test`, both recorded trips where the world's
+laws changed, and a push.
+
+- [ ] **S1 The body without a mind.** Presence as an input of the world, the
+  `minds` law, dozing in the contracts, saves and replay. The viewer shows it.
+  *Proofs 1 and 4.*
+- [ ] **S2 The door.** Connect, see, hear back and act over HTTP, with a key, a
+  limit on requests, the world's beginning and the saved mark on each look. A small
+  Go client, and a trial mind of a few lines that walks about.
+  *Proof 2, and the world's half of 3.*
+- [ ] **S3 Tasting.** The body answers a try to eat or drink. The view stops
+  marking what is edible. Wild plants can be tried. Actions law 11.
+  *The world's half of proof 6.*
+- [ ] **S4 The mind's core.** `cmd/mind` and `internal/mind`: a pure core that
+  takes recorded inputs and gives requests, its own store, intentions saved before
+  they are asked for, built-in rules (layer 0), curiosity and the drawn character.
+  World Lab gets a way in for a mind that decides as it goes.
+  *Proofs 3, 5 and 8.*
+- [ ] **S5 Memory.** Places, moments, what they taught, fading while it sleeps, and
+  growing uncertain. *Proofs 6 and 7.*
+- [ ] **S6 Learning.** Rules of thumb, then skills (layer 1). *Proof 12.*
+- [ ] **S7 Models and money.** The ledger moves to the mind, with a limit for one
+  trial. Quick judgements, small and deep thoughts (layers 2 to 4), the choice
+  between layers, and made-up providers for tests. `apps/mind` and its contracts
+  go. *Proofs 9 and 11.*
+- [ ] **S8 The panel.** What it does and why, what it remembers and supposes, its
+  spending. The character stays sealed. *Proof 10.*
+- [ ] **S9 A fresh island.** Moving it on purpose, and it stays itself. All
+  thirteen proofs in one command, the wiki, a final review. *Proof 13.*
+- [ ] **S10 The trial.** One island day on the real models, $3 at most. Waits for
+  Jérôme's key and prices.
+
+## S1 in detail
+
+1. **Contracts, 9.6.0.** `CreatureBody.dozingSince`. Events
+   `mind_presence_changed` (`connected` or `away`) and `doze_changed` (`dozing`,
+   and on waking `since`). Checkpoint 21 with a 19th section, `minds`.
+2. **Kernel.** `State.OpenDoor` before tick 1 gives each creature a link.
+   `SetMindPresence` changes it, drafts the event, and wakes the body on
+   connecting. `MindsAway` marks all as gone at a start of the world. `MindSystem`
+   puts the body to sleep. `actionActor` refuses a dozing body.
+3. **Runtime.** `Config.Door` for a cold start. `Start` marks minds as gone in the
+   commit of `world_started`, and replay does the same at that event. Presence is
+   the fourth input of replay. `cmd/runtime` opens the door unless it is given a
+   command file.
+4. **Viewer.** A dozing creature lies down like a sleeping one, and its card says
+   that it dozes.
+5. **Tests.** Dozes at exactly the right tick; not while an action runs; not after a
+   short gap; wakes on connecting; a restart in every phase gives the same state
+   hash as a run without one; a crash with a mind connected dozes afterwards; a
+   scripted world has the same event bytes and state hash as before; damaged saves
+   are refused.
+
+## Ledger
+
+| Step | State | Evidence |
+| - | - | - |
+| S1 | in progress | |
