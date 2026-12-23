@@ -1,8 +1,9 @@
 # Creature foundations — a world with hooks, and minds outside it
 
-**Date:** 23 December 2026 · **Status:** every question is
-settled with Jérôme, and a second reviewer checked it against the code. The whole
-waits for his approval. Nothing here is built, and nothing is built before that.
+**Date:** 23 December 2026 · **Status:** approved by
+Jérôme on 23 December 2026 ("Approve it"), with the choices marked below as
+proposed. A second reviewer checked it against the code. Nothing here is built
+yet.
 
 ## Goal
 
@@ -111,7 +112,7 @@ creature's first moment. It shows only what is within 18 m and in sight. It
 marks nothing as home and names no place it has not seen. Recipes appear only
 when it holds what they need, which is how it is meant to learn them.
 
-Proposed, and told to Jérôme on 23 December. To confirm with the whole design:
+Proposed to Jérôme and approved with the whole design:
 
 - **What can be eaten or drunk is no longer given away.** Today the view marks it
   in three ways: "eat" is offered only when something edible is at hand, things in
@@ -136,7 +137,7 @@ not drawn: those come from what it lives through.
 - **Within limits.** The draw keeps it curious enough to explore. No draw gives
   a creature that sits still for life.
 - **Only leanings that show.** One is added only if it changes something that can
-  be seen in what the creature does. Proposed to begin with: how curious, how
+  be seen in what the creature does. To begin with: how curious, how
   careful, how patient and how playful it is.
 - **Repeatable in the lab.** The draw comes from a seed that is saved, so World
   Lab can live the same life again, or the same start with another character.
@@ -247,7 +248,7 @@ An island day has room for about 5 deep thoughts, 90 small ones and 400 requests
 for quick judgements. The models are settings, so World Lab can compare others
 later.
 
-Proposed, and told to Jérôme on 23 December. To confirm with the whole design:
+Proposed to Jérôme and approved with the whole design:
 
 - **The mind makes the call itself, in Go.** ADR 0001 kept model calls in
   TypeScript because Go had no official library. It has one now
