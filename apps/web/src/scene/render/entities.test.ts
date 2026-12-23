@@ -1,12 +1,13 @@
 import { readFile } from "node:fs/promises";
-import { type Activity, parse, type Entity, type StationJob, type WorldEvent } from "@symbios/contracts";
+import { type Activity, parse, type Entity, type QuarterTurns, type StationJob, type WorldEvent } from "@symbios/contracts";
 import { EntityFixtures, WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
-import { Box3, type Mesh, type Object3D, Raycaster, Vector3 } from "three";
+import { Box3, InstancedMesh, Matrix4, type Mesh, type Object3D, Quaternion, Raycaster, Vector3 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import { body, DEFAULT_ORIGIN, DEFAULT_SIZE, fixture, floor, rulesFor } from "../blocks/test-fixture.ts";
 import { PoseInterpolator } from "../stream/interpolation.ts";
 import { WorldStore } from "../stream/world-store.ts";
+import { STROKES } from "../typing.ts";
 import { AssetLibrary } from "./assets.ts";
 import { EntityRegistry, stationVariant } from "./entities.ts";
 import { objectStance } from "./perch.ts";
@@ -747,6 +748,155 @@ describe("a campfire", () => {
     expect(await facing("ready", 2.5)).toBeCloseTo(0);
     expect(await facing(undefined, 2.5)).toBeCloseTo(0);
     expect(await facing("running", 2.5, { ...rest, kind: "wait" })).toBeCloseTo(0);
+  });
+});
+
+describe("a desk with a machine", () => {
+  const VOXEL = 1 / 16;
+  const actor = structuredClone(EntityFixtures["creature-with-inventory"]!);
+  const deskAt = (rotation: QuarterTurns): Entity => {
+    const { job: _, ...rest } = structuredClone(placed);
+    const construction = { anchor: { x: 256, y: 16, z: 256 }, footprint: { width: 2, depth: 1 }, rotation, state: "complete", progress: 1 } as const;
+    const { x, y, z, yaw } = objectStance(construction, world.blocks.volume);
+    return { ...rest, id: "ent_terminal", assetId: "furniture.terminal", placedItemType: "furniture.terminal", affordances: ["inspect", "rest"], construction, transform: { position: { x, y, z }, yaw } };
+  };
+  const rest: Activity = { commandId: "cmd_rest0001", kind: "rest", phase: "perform", progress: 0, startedTick: 0, targetEntityId: "ent_terminal" };
+
+  async function room(rotation: QuarterTurns = 0) {
+    const v = await viewer(), desk = deskAt(rotation);
+    /** Frames of a sixtieth of a second, at `seconds` of the world's time. The creature stands beside the desk. */
+    const at = (seconds: number, activity: Activity | undefined, frames = 1, lamps = 0) => {
+      v.store.simMillis = seconds * 1000;
+      v.store.entities.set(desk.id, desk);
+      vi.spyOn(v.interp, "renderTime", "get").mockReturnValue(seconds * 1000);
+      const { x, y, z } = desk.transform.position;
+      v.interp.visuals.set(actor.id, { x: x + 1.1, y, z: z + 0.9, yaw: 0.4, speed: 0, visualSpeed: 0, catchingUp: false, heldItem: undefined, activity });
+      for (let i = 0; i < frames; i++) v.draw(actor, lamps);
+      v.registry.group.updateMatrixWorld(true);
+    };
+    at(0, undefined);
+    await Promise.all([v.lib.get(desk.assetId), v.lib.get(actor.assetId)]);
+    at(0, undefined);
+    const model = v.registry.object(desk.id)!, screen = model.getObjectByName("screen_lit")!, stool = model.getObjectByName("stool")!;
+    const text = screen.children.find((o) => o instanceof InstancedMesh) as InstancedMesh;
+    const lights = () => { let n = 0; v.registry.group.traverse((o) => { if (o.name === "screen_light") n++; }); return n; };
+    /** Where a part of the creature is, in the desk's own frame and in voxels. */
+    const part = (name: string) => model.worldToLocal(v.registry.object(actor.id)!.getObjectByName(name)!.getWorldPosition(new Vector3())).divideScalar(VOXEL);
+    return { ...v, desk, at, model, screen, stool, text, lights, part };
+  }
+
+  it("is dark until somebody rests at it, and goes dark when they get up", async () => {
+    const r = await room();
+    const dark = () => [r.screen.visible, r.lights(), r.stool.position.z];
+    expect(dark()).toEqual([false, 0, 0]);
+    // On the way there, at rest somewhere else or doing something else to it, the glass stays dark.
+    const { targetEntityId: _, ...anywhere } = rest;
+    for (const other of [{ ...rest, phase: "approach" }, anywhere, { ...rest, targetEntityId: "ent_000032" }, { ...rest, kind: "inspect" }] as Activity[]) {
+      r.at(1, other, 90);
+      expect(dark(), other.kind).toEqual([false, 0, 0]);
+    }
+    const revision = r.registry.shadowRevision;
+    r.at(2, rest, 20);
+    // The stool comes out first, then the glass comes on.
+    expect(r.stool.position.z).toBeGreaterThan(0);
+    expect(r.screen.visible).toBe(false);
+    expect(r.registry.shadowRevision).toBeGreaterThan(revision);
+    r.at(2, rest, 60);
+    expect(r.screen.visible).toBe(true);
+    expect(r.stool.position.z / VOXEL).toBeCloseTo(12, 6);
+    expect(r.lights()).toBeGreaterThan(8);
+    r.at(3, undefined, 20);
+    expect(r.lights()).toBeGreaterThan(0);
+    r.at(3, undefined, 60);
+    expect(dark()).toEqual([false, 0, 0]);
+  });
+
+  it("is lit at once after a seek, and dark once the creature is gone", async () => {
+    const r = await room();
+    r.registry.settle();
+    r.at(5, rest);
+    expect([r.screen.visible, r.stool.position.z / VOXEL]).toEqual([true, 12]);
+    r.store.entities.delete(actor.id);
+    r.registry.settle();
+    r.registry.sync(r.store, r.interp, 1 / 60, 0);
+    expect([r.screen.visible, r.stool.position.z, r.lights()]).toEqual([false, 0, 0]);
+  });
+
+  it("writes with the world's time alone, and never beside its glass", async () => {
+    const r = await room();
+    const glass = new Box3().setFromObject(r.screen.parent!).expandByScalar(0.02);
+    const written = (seconds: number) => {
+      r.at(seconds, rest, 70);
+      const box = new Matrix4(), at = new Vector3(), size = new Vector3(), all: number[][] = [];
+      for (let i = 0; i < r.text.count; i++) {
+        r.text.getMatrixAt(i, box);
+        box.premultiply(r.text.matrixWorld).decompose(at, new Quaternion(), size);
+        expect(glass.containsBox(new Box3().setFromCenterAndSize(at, size)), `${seconds} s, box ${i}`).toBe(true);
+        all.push([...at.toArray(), ...size.toArray()]);
+      }
+      return all;
+    };
+    const then = written(21);
+    expect(then.length).toBeGreaterThan(3);
+    expect(written(21)).toEqual(then);
+    for (let s = 28; s < 42; s += 0.7) expect(written(s)).not.toEqual(then);
+    expect(written(21)).toEqual(then);
+  });
+
+  it.each([0, 1, 2, 3] as const)("has whoever rests there sit before the screen and type, turned %i quarters", async (rotation) => {
+    const r = await room(rotation);
+    r.registry.settle();
+    r.at(1, rest);
+    const creature = r.registry.creature(actor.id)!;
+    expect(creature.current).toBe("type");
+    // The entity stays where the kernel left it.
+    const { x, z } = r.desk.transform.position, root = r.registry.object(actor.id)!;
+    expect(root.position.x).toBeCloseTo(x + 1.1, 6);
+    expect(root.position.z).toBeCloseTo(z + 0.9, 6);
+    // Whatever looks at it or hangs over its head goes by where it is seen.
+    const seen = r.registry.seenAt(actor.id, new Vector3())!;
+    expect(Math.hypot(seen.x - x, seen.z - z) / VOXEL).toBeCloseTo(12, 5);
+    expect(seen.y).toBe(root.position.y);
+    // Its bottom is on the stool, and its nose in front of the glass and not in it.
+    const seat = new Box3().setFromObject(r.stool), hips = r.part("body");
+    expect(r.model.worldToLocal(seat.getCenter(new Vector3())).z / VOXEL).toBeCloseTo(12, 1);
+    expect(Math.hypot(hips.x, hips.z - 12)).toBeLessThan(0.6);
+    expect(hips.y).toBeGreaterThan(6);
+    expect(hips.y).toBeLessThan(7);
+    const nose = r.part("muzzle");
+    expect(Math.abs(nose.x)).toBeLessThan(1.5);
+    expect(nose.z).toBeGreaterThan(2);
+    expect(nose.z).toBeLessThan(6);
+    // Every stroke of the right paw goes down on the board of keys, and comes up again.
+    for (const { at } of STROKES.filter((s) => s.paw === "right").slice(0, 6)) {
+      r.at(at, rest);
+      const down = r.part("grip_r");
+      r.at(at + 0.055, rest);
+      expect(r.part("grip_r").y, `${at}`).toBeGreaterThan(down.y + 0.5);
+      expect(Math.abs(down.x), `${at}`).toBeLessThan(7);
+      expect(down.z, `${at}`).toBeGreaterThan(1);
+      expect(down.z, `${at}`).toBeLessThan(6);
+    }
+  });
+
+  it("comes and goes without a jump and without a step", async () => {
+    const r = await room();
+    const creature = r.registry.creature(actor.id)!, hips = r.registry.object(actor.id)!.getObjectByName("body")!;
+    const was = hips.getWorldPosition(new Vector3()), at = new Vector3();
+    let step = 0;
+    const go = (activity: Activity | undefined, frames: number) => {
+      for (let i = 0; i < frames; i++) {
+        r.at(1, activity);
+        step = Math.max(step, hips.getWorldPosition(at).distanceTo(was));
+        was.copy(at);
+      }
+    };
+    go(rest, 90);
+    go(undefined, 90);
+    expect(step).toBeLessThan(0.06);
+    expect(creature.clipLog).toEqual(["idle", "type", "idle"]);
+    expect(r.part("body").z / 16).toBeCloseTo(0.9, 1);
+    expect(r.registry.seenAt(actor.id, at)!.distanceTo(r.registry.object(actor.id)!.position)).toBeLessThan(1e-6);
   });
 });
 

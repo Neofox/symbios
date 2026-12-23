@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import sprout from "../../../../../assets/source/creatures/creature.prototype.asset.ts";
 import { compileAsset } from "../pipeline/compile.ts";
 import type { VisualPose } from "../stream/interpolation.ts";
+import { ROUND } from "../typing.ts";
 import { islandPalette } from "../voxel/palette.ts";
 import { clipForActivity, CreatureController, dozes, liesDown } from "./creature.ts";
 import type { Perch } from "./perch.ts";
@@ -37,7 +38,9 @@ describe("clipForActivity", () => {
     expect(clipForActivity(performing("post_letter"), 0, false)).toBe("work");
   });
 
-  it("sits on a seat and rests on the ground", () => {
+  it("sits on a seat, types at a machine and rests on the ground", () => {
+    expect(clipForActivity(performing("rest"), 0, false, { perch: "desk" })).toBe("type");
+    expect(clipForActivity(performing("rest"), 0, true, { perch: "desk" })).toBe("sleep");
     expect(clipForActivity(performing("rest"), 0, false, { perch: "seat" })).toBe("sit");
     expect(clipForActivity(performing("rest"), 0, false)).toBe("rest");
   });
@@ -141,6 +144,21 @@ describe("CreatureController", () => {
     // Twice a loop, which is eight eighths, in seven seconds.
     expect(await sways(250)).toBe(7);
     expect(await sways(125)).toBe(14);
+  });
+
+  it("types by the world's clock, and stands still with it", async () => {
+    const r = await rig(), atDesk: Perch = { kind: "desk", id: "desk ent_terminal", x: -9.5, y: 7.375, z: 11, yaw: 0 };
+    const arm = r.model.getObjectByName("arm_r")!, held = (clock: number, frames: number) => {
+      r.c.clock = clock;
+      for (let i = 0; i < frames; i++) r.frame(false, atDesk, { activity: performing("rest") });
+      return arm.quaternion.toArray();
+    };
+    const then = held(3.1, 60);
+    expect(r.c.current).toBe("type");
+    expect(held(3.1, 30)).toEqual(then);
+    expect(held(5, 1)).not.toEqual(then);
+    // A round later it does the same again.
+    near(held(3.1 + ROUND, 1), then);
   });
 
   it("dozes where it stands while its mind is away, and holds on to a ladder", async () => {

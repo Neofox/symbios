@@ -11,6 +11,7 @@ import { shadesLamps } from "./lamp-rig.ts";
 import { authoredLamp, type Lamp, type LightHint } from "./lamplight.ts";
 import { AnimalController } from "./animal.ts";
 import { CreatureController } from "./creature.ts";
+import { Desk } from "./desk.ts";
 import { Door, DOOR_AHEAD, type Doorway, type Leaf, leafAt, type Solid, type Walker } from "./door.ts";
 import { Feet, type Floor, LOOK_AHEAD } from "./feet.ts";
 import { Fire } from "./fire.ts";
@@ -80,6 +81,8 @@ interface Visual {
   tackle?: Tackle;
   /** The flames of a campfire. They are seen while it burns. */
   fire?: Fire;
+  /** The screen and the stool of a desk with a machine on it. */
+  desk?: Desk;
 }
 
 /** Seconds between two seeks of a lab that plays. When it plays fast every batch of ticks is one, and a door swings as it does in play. */
@@ -192,6 +195,18 @@ export class EntityRegistry {
     return this.#visuals.get(id)?.creature;
   }
 
+  /**
+   * Where a thing is seen. A creature in its bed, on a seat or at its machine is drawn there, up to a metre
+   * from its own position (perch.ts). The height stays its own.
+   */
+  seenAt(id: string, out: Vector3): Vector3 | undefined {
+    const v = this.#visuals.get(id);
+    if (!v) return undefined;
+    if (v.creature) v.creature.root.getWorldPosition(out);
+    else out.copy(v.root.position);
+    return out.setY(v.root.position.y);
+  }
+
   /** The far end of the flute that it holds to its mouth, in the world. */
   fluteEnd(id: string, out: Vector3): Vector3 | undefined {
     const mouth = this.#visuals.get(id)?.model?.getObjectByName("muzzle");
@@ -250,6 +265,8 @@ export class EntityRegistry {
     // A paused lab's own time stands still, and the interpolator's runs on.
     const now = Math.min(interp.renderTime, store.simMillis);
     const seen = new Set<string>();
+    /** Who sits at a machine now, by the desk's ID. */
+    const typing = new Map<string, Object3D>();
     const around: Surroundings = {
       volume: this.volume,
       entities: store.entities,
@@ -284,15 +301,21 @@ export class EntityRegistry {
       if (v.creature) {
         if (v.pose) {
           const target = v.pose.activity && (store.targetPosition(v.pose.activity, interp.visuals) ?? this.#fireBy(v.pose));
+          const perch = perchFor(v.pose, e.creature?.asleep, around);
+          if (perch?.kind === "desk") typing.set(v.pose.activity!.targetEntityId!, v.model!);
           v.creature.lift = v.cast?.seen.lift ?? 0;
-          v.creature.update(dt, e, v.pose, targetYaw(target, v.pose), perchFor(v.pose, e.creature?.asleep, around), target ? target.y - v.root.position.y : 0);
+          v.creature.clock = now / 1000;
+          v.creature.update(dt, e, v.pose, targetYaw(target, v.pose), perch, target ? target.y - v.root.position.y : 0);
         }
         this.#applyHeld(v);
         this.#drawTackle(v);
       }
       if (v.animal && e.animal) v.animal.update(dt, e.animal.mode, v.pose?.visualSpeed ?? 0);
     }
-    for (const v of [...this.#visuals.values()]) if (!seen.has(v.id)) this.#remove(v);
+    for (const v of [...this.#visuals.values()]) {
+      if (!seen.has(v.id)) this.#remove(v);
+      else if (v.desk?.update(typing.get(v.id), now, dt, lamplight, this.#sought)) this.shadowRevision++;
+    }
     this.#swingDoors(interp, dt, played, lab?.playing === true);
   }
 
@@ -434,6 +457,8 @@ export class EntityRegistry {
     v.root.add(model);
     const fire = Fire.of(model);
     if (fire) v.fire = fire;
+    const desk = Desk.of(model);
+    if (desk) v.desk = desk;
     shadesLamps(model);
     this.shadowRevision++;
     model.traverse((o) => {
@@ -658,6 +683,7 @@ export class EntityRegistry {
     v.work?.drawn?.dispose();
     v.tackle?.dispose();
     v.fire?.dispose();
+    v.desk?.dispose();
     v.creature?.mixer.stopAllAction();
     v.animal?.mixer.stopAllAction();
     this.#visuals.delete(v.id);
