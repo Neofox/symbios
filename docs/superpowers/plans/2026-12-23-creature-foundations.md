@@ -54,10 +54,41 @@ laws changed, and a push.
   spending. The character stays sealed. *Proof 10.*
 - [x] **S9 The model leads, with many hands.** Asked for by Jérôme on 23 December,
   while S8 was running. See below. *Proofs 14 and 15.*
+- [ ] **S9b More to create, and letters.** Asked for by Jérôme on 23 December. See
+  below. *Proofs 16 and 17.*
 - [ ] **S10 A fresh island.** Moving it on purpose, and it stays itself. All
-  fifteen proofs in one command, the wiki, a final review. *Proof 13.*
+  seventeen proofs in one command, the wiki, a final review. *Proof 13.*
 - [ ] **S11 The trial.** One island day on the real models, $3 at most. Waits for
   Jérôme's key and prices.
+
+## S9b: more to create, and letters
+
+> "I also feel like the current word is too limitating for its creativity." · "I also
+> want him to be able to communicate with me" · "for the thinking model, use luna
+> instead of terra"
+
+- **D14 Works are data on objects.** Words, pictures, carvings and tunes, as in
+  [ADR 0029](../../adr/0029-works-and-letters.md). A thought brings the work itself. The
+  hands find an empty sign, set one down or make one. What a model drew carelessly is
+  put right: uneven rows, colours that do not exist, notes out of range.
+- **D15 It builds on a pile.** Where it cannot reach, it lays blocks under its feet and
+  takes them away again. It fills one layer after the other, stands only where the
+  finished drawing leaves a way out, and comes down before it does anything else.
+  Doors, windows, lights and furniture can be part of a drawing and are set last.
+- **D16 A letter is what somebody says.** It goes into the next thought as a quotation.
+  The bell makes a thought come soon, and without any model the rules go and look. It
+  sends at most two letters without an answer in one island day.
+- **D17 Everyday thoughts on Luna.** Asked the same six questions, Luna's thoughts read
+  about as well as Terra's and planned as far ahead, for $0.0004 instead of $0.0027.
+  It never spoke aloud, so it is now told how long it has been silent. It has 80
+  thoughts an hour over time instead of 36.
+
+16. **It expresses itself.** Its words, picture, shape, tune and letter come to stand in
+    the world as it meant them. It builds a furnished house and a tower of twelve
+    layers exactly as drawn, and leaves no scaffold behind.
+17. **Letters go both ways.** A visitor's letter survives a crash of the world, rings
+    wherever the creature is, is read, and is not taken for an order. A page of another
+    site cannot send one.
 
 ## S9: the model leads, with many hands
 

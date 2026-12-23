@@ -27,7 +27,7 @@ the creature then does with its days comes next.
 | C6 | When it first wakes it knows its body only: how to walk, take, eat, dig and build, and the names of what it sees. It knows nothing about this island. | "Its body only" |
 | C7 | Chance decides its character. A few basic leanings are drawn once, when it first wakes, and stay for life. | "Chance" |
 | C8 | It forgets like a person. What mattered stays, ordinary days fade into what they taught it, and what it has not seen for a while grows uncertain. | "Forget like a person" |
-| C9 | Small thoughts run on GPT-6.1 Terra. Deep ones stay on GPT-6.2 Sol, as chosen before. | "Terra 6.1" |
+| C9 | Small thoughts run on GPT-6 Luna, so that it can have many. Until 23 December they ran on GPT-6.1 Terra. Deep ones stay on GPT-6.2 Sol, as chosen before. | "use luna instead of terra this way it can keeps having many small thoughts without costing too much" |
 | C10 | Jérôme can see everything in its mind but its character, which he learns by watching. | "All but its character" |
 | C11 | The phase ends with one island day on the real models, spending at most $3. | "Yes, one day" |
 | C12 | Its intelligence has five layers, and the decision API is one of them. | "Don't forget that we have the intelligence in like 4 or 5 layers, including the decision API." |
@@ -35,6 +35,9 @@ the creature then does with its days comes next.
 | C14 | When the world starts over, the creature stays itself. | "It stays itself" |
 | C15 | It can do everything the world offers, and has projects of its own. | "I want it to have A LOT of possibilities to do stuff" |
 | C16 | The language model leads. It has a train of thought and says things aloud. The rules only carry out, and take over when no model answers. This replaces the order of the layers in C12. | "I really want to put an accent on the llm, I want it to have thought, to say stuff not just a bunch of ifs" |
+| C17 | It can be as creative as possible: build high, with doors, windows and furniture, write, paint, carve and play music. | "I also want to make sure that he can be creative as much as possible." |
+| C18 | It can write to Jérôme and he to it, through a letter box on the island. A letter is never an order. | "I also want him to be able to communicate with me, so if he wants something, I can look into making it. like a letter box or something?" |
+| C19 | It gets a computer of its own with a repository and access to the internet. How, Jérôme decides first ([design](2026-12-23-creature-computer-design.md)). | "I also want him to have a github repo he can use maybe even an internet access (through a virtual computer?)" |
 
 Earlier decisions still hold: creating comes before surviving, no permanent
 death, a language model is a tool and not the creature, visitors never command

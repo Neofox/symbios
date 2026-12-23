@@ -23,6 +23,7 @@ type scripted struct {
 	n     int
 	asked map[mind.Layer]int
 	delay contracts.Tick
+	draws func(q mind.Question) mind.Answer // what it works out when it begins to paint, carve or build
 }
 
 func (s *scripted) think(q mind.Question) (mind.Answer, contracts.Tick) {
@@ -38,6 +39,9 @@ func (s *scripted) think(q mind.Question) (mind.Answer, contracts.Tick) {
 		return a, 10
 	}
 	delay := max(s.delay, 50)
+	if q.About == mind.Drawing && s.draws != nil {
+		return s.draws(q), delay
+	}
 	if q.About != mind.Musing {
 		return mind.Answer{Thought: "Hm."}, delay
 	}

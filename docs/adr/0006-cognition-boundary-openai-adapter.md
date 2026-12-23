@@ -20,7 +20,7 @@ Jérôme wants a creature with a train of thought that says things, "not just a 
 
 | Occasion | Layer | How often at most |
 | - | - | - |
-| Its steps are done | Small thought | 20 seconds after the last one, and 36 an hour over time |
+| Its steps are done | Small thought | 20 seconds after the last one, and 80 an hour over time |
 | A step failed, or something new is worth a stop | Small thought | 60 seconds |
 | It is at the last step | Small thought, so that it can go on without a pause | 75 seconds |
 | In the middle of long work | Small thought | 3 minutes |
@@ -32,7 +32,7 @@ Jérôme wants a creature with a train of thought that says things, "not just a 
 
 - While it waits for a thought it stands and thinks, up to 25 seconds. Its rules may pass the time and do nothing with its things.
 - A layer that gives no answer is left alone, from 45 seconds, or five minutes where there is no model or no money, doubling each time up to half an hour. After three thoughts in a row that never came it asks for nothing else, and lives by its rules. Its project waits.
-- An island day has at most 600 judgements, 300 small and 8 deep thoughts. That is a guard against a fault that asks without end. What they cost is in the [ledger](0007-credit-aware-usage-ledger.md).
+- An island day has at most 600 judgements, 700 small and 8 deep thoughts. That is a guard against a fault that asks without end. What they cost is in the [ledger](0007-credit-aware-usage-ledger.md).
 
 **What a model wants is a wish, and what it says of the world is a hunch.** A wish is one of 18 deeds, about things the question named, and the world still checks every action. A hunch can take four forms: a kind is food, it is not, an item can be taken from a kind, or something comes of some items together. It is kept apart from kinds, rules and skills, and ends when the creature has tried it. Then only the world's answer counts.
 
@@ -51,7 +51,7 @@ Jérôme wants a creature with a train of thought that says things, "not just a 
 | Layer | Default model | Effort | Most tokens in and out | Time |
 | - | - | - | -: | -: |
 | 2, judgement | `gpt-6-luna` | — | 200,000 · 4,096 (not charged) | 30 s |
-| 3, small thought | `gpt-6.1-terra` | low | 40,000 · 4,000 | 2 min |
+| 3, small thought | `gpt-6-luna` | low | 40,000 · 4,000 | 2 min |
 | 4, deep thought | `gpt-6.2-sol` | high | 40,000 · 16,000 | 8 min |
 
 `SYMBIOS_QUICK_MODEL`, `SYMBIOS_SMALL_MODEL`, `SYMBIOS_DEEP_MODEL` and the two `_EFFORT` settings replace them.

@@ -201,3 +201,57 @@ func TestADrawnNoteIsPlayable(t *testing.T) {
 		}
 	}
 }
+
+// A thought has the idea. What it looks like, it works out when it begins, with
+// little to distract it. A building it draws then too, from what it has.
+func TestItDrawsWhenItBegins(t *testing.T) {
+	t.Parallel()
+	var asked []mind.Question
+	s := script(t, []contracts.ItemStack{stack("block.plank", 12), stack("furniture.easel", 1)},
+		says(mind.DoPaint, func(in *mind.Inwards) { in.Work = &mind.Piece{Title: "Rain", Words: "How it falls on the pond."} }),
+		func(mind.Question) mind.Answer {
+			return mind.Answer{Inwards: mind.Inwards{Project: &mind.Change{Do: "start", Title: "A bench", Why: "To sit and look."}, Steps: []mind.Wish{{Do: mind.DoBuild}}}}
+		}, goOn)
+	s.draws = func(q mind.Question) mind.Answer {
+		asked = append(asked, q)
+		if len(asked) == 1 {
+			return mind.Answer{Thought: "Wet enough.", Inwards: mind.Inwards{Work: &mind.Piece{Title: "Something else", Picture: []string{"bcb", "bbb"}}, Steps: []mind.Wish{{Do: mind.DoDig, What: "grass", Count: 9}}}}
+		}
+		return mind.Answer{Thought: "That will hold.", Inwards: mind.Inwards{Project: draws("A bench", "block.plank", []string{"PPPP"})}}
+	}
+	s.l.over = func() bool { return len(s.l.standing("block.plank")) == 4 }
+	s.l.run(t, 12000)
+	if len(asked) != 2 || asked[0].Layer != mind.DeepThought || asked[0].Scene.Ask != `Paint the picture for your easel: "Rain". How it falls on the pond.` ||
+		len(asked[0].Scene.Sees)+len(asked[0].Scene.Holds) > 0 || len(asked[0].Scene.Nature) == 0 ||
+		asked[1].Scene.Ask != `Draw the building for your project: "A bench". To sit and look.` || !strings.Contains(strings.Join(asked[1].Scene.Holds, " "), "block.plank") {
+		t.Errorf("it worked out %d drawings: %+v", len(asked), asked)
+	}
+	if len(s.l.events) != 1 || s.l.events[0].Payload.WorkChangedEvent == nil {
+		t.Fatalf("it made %+v", s.l.events)
+	}
+	if w := s.l.events[0].Payload.WorkChangedEvent.Work; *w.Title != "Rain" || len(w.Picture) != 2 || w.Picture[0] != "bcb" {
+		t.Errorf("it painted %+v", w)
+	}
+	if n := len(s.l.standing("block.plank")); n != 4 {
+		t.Errorf("%d planks of its bench stand", n)
+	}
+	for _, i := range s.l.ideas {
+		if i.Verb == mind.Dig {
+			t.Error("what it drew told it what to do")
+		}
+	}
+}
+
+// Without a drawing there is no picture, and it says so and goes on.
+func TestNothingComesToMind(t *testing.T) {
+	t.Parallel()
+	news := ""
+	s := script(t, []contracts.ItemStack{stack("furniture.easel", 1)},
+		says(mind.DoPaint, func(in *mind.Inwards) { in.Work = &mind.Piece{Words: "The wind."} }),
+		func(q mind.Question) mind.Answer { news = strings.Join(q.Scene.News, " "); return goOn(q) })
+	s.l.over = func() bool { return news != "" }
+	s.l.run(t, 12000)
+	if len(s.l.events) != 0 || !strings.Contains(news, "it could not think of what it should look like") {
+		t.Errorf("it made %+v and heard %q", s.l.events, news)
+	}
+}

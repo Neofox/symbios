@@ -169,6 +169,7 @@ type Scene struct {
 	Remembers []string `json:"placesYouRemember"`
 	Doing     string   `json:"youAreDoing"`
 	Next      []string `json:"youMeantToDoNext"`
+	Itches    []string `json:"yourFingersItch,omitzero"`
 	News      []string `json:"happenedSinceYourLastThought"`
 	Day       []string `json:"yourDay,omitzero"`
 	Ask       string   `json:"thinkAbout,omitzero"`
@@ -500,6 +501,9 @@ func (m *Mind) scene(o contracts.Observation, p *pending) (Scene, map[string]Ref
 		}
 		s.Remembers = append(s.Remembers, mark+" "+what+", "+where(place.At))
 	}
+	if p.About != DayOver {
+		s.Itches = m.itches(o, near)
+	}
 	s.Doing = "nothing"
 	if d := m.Doing; d != nil && d.Idea.Verb != Think {
 		s.Doing = d.Idea.now()
@@ -695,7 +699,7 @@ func (m *Mind) thought(q Asking, a Answer) {
 	for _, wish := range first(w.Steps, roomSteps) {
 		s, why := m.means(wish, q)
 		if why == "" {
-			why = m.bring(&s, w)
+			why = m.bring(&s, w, q.Layer)
 		}
 		if why != "" {
 			m.heard("You wanted to %s %s, but %s.", strings.ReplaceAll(string(wish.Do), "_", " "), wish.What, why)
@@ -896,8 +900,8 @@ func (m *Mind) means(w Wish, q Asking) (Step, string) {
 	case DoRest:
 		s.Count = min(s.Count, 10)
 	case DoBuild:
-		if m.Inner.Project == nil || m.Inner.Project.Building == nil {
-			return s, "you have drawn nothing to build"
+		if m.Inner.Project == nil {
+			return s, "you have no project to build something for"
 		}
 		if w.Count == 0 {
 			s.Count = 1 // until it stands

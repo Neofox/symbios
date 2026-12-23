@@ -63,7 +63,7 @@ const (
 )
 
 // bring gives a step what its thought wants to say with it, or says why not.
-func (m *Mind) bring(s *Step, w Inwards) string {
+func (m *Mind) bring(s *Step, w Inwards, by Layer) string {
 	switch s.Do {
 	case DoWrite, DoPaint, DoCarve:
 		if w.Work == nil {
@@ -80,14 +80,20 @@ func (m *Mind) bring(s *Step, w Inwards) string {
 				return "there are no words"
 			}
 			made.Words = &words
-		case DoPaint:
-			if made.Picture = evenly(w.Work.Picture, 24, 24); made.Picture == nil {
-				return "there is nothing on the picture"
+		default:
+			sketch := *w.Work
+			sketch.Title, sketch.Words = short(m.unsaid(w.Work.Title), 60), short(m.unsaid(w.Work.Words), 300)
+			if sketch.Title == "" && sketch.Words == "" && sketch.drawn(s.Do) == nil {
+				return "you did not say what is to be seen"
 			}
-		case DoCarve:
-			if made.Shape = solidly(w.Work.Shape); made.Shape == nil {
-				return "there is nothing left of the stone"
+			s.Sketch = &sketch
+			if by != DeepThought {
+				return "" // it works out what that looks like when it begins
 			}
+			if s.Work = sketch.drawn(s.Do); s.Work == nil {
+				return "there is nothing on it"
+			}
+			return ""
 		}
 		s.Work = &made
 	case DoPlay:
@@ -106,6 +112,88 @@ func (m *Mind) bring(s *Step, w Inwards) string {
 		}
 	}
 	return ""
+}
+
+// drawn is the finished work of a sketch, or nil when there is nothing on it.
+func (p Piece) drawn(do Deed) *contracts.Work {
+	w := contracts.Work{}
+	if p.Title != "" {
+		w.Title = &p.Title
+	}
+	if do == DoPaint {
+		w.Picture = evenly(p.Picture, 24, 24)
+	} else {
+		w.Shape = solidly(p.Shape)
+	}
+	if w.Picture == nil && w.Shape == nil {
+		return nil
+	}
+	return &w
+}
+
+// sketches says what its next step needs a drawing for, if it does: a picture, a
+// carving or a building that it has thought of and not yet drawn.
+func (m *Mind) sketches() string {
+	in := &m.Inner
+	if len(in.Steps) == 0 || in.Steps[0].Drawn != 0 {
+		return ""
+	}
+	s := in.Steps[0]
+	switch {
+	case s.Sketch != nil && s.Work == nil:
+		what := s.Sketch.Words
+		if s.Sketch.Title != "" {
+			what = strings.TrimSpace(strconv.Quote(s.Sketch.Title) + ". " + what)
+		}
+		if s.Do == DoPaint {
+			return "Paint the picture for your easel: " + what
+		}
+		return "Carve the shape out of your stone: " + what
+	case s.Do == DoBuild && in.Project != nil && in.Project.Building == nil:
+		return "Draw the building for your project: " + strconv.Quote(in.Project.Title) + ". " + in.Project.Why
+	}
+	return ""
+}
+
+// mayDraw says whether a drawing for this step is on its way or can be asked for.
+func (m *Mind) mayDraw(s *Step) bool {
+	a := m.Thinking.Asking
+	return a != nil && a.About == Drawing || s.Drawn == 0 && (m.may(DeepThought) || a != nil)
+}
+
+// drew takes over a drawing. Whatever else the answer says it leaves aside.
+func (m *Mind) drew(q Asking, a Answer) {
+	in, w := &m.Inner, a.Inwards
+	n := Note{Tick: m.Tick, Layer: q.Layer, About: q.About, Thought: m.unsaid(a.Thought), Said: m.unsaid(w.Said)}
+	if n.Thought != "" || n.Said != "" {
+		m.Thinking.Notes = append(m.Thinking.Notes, n)
+		m.Thinking.Notes = m.Thinking.Notes[max(0, len(m.Thinking.Notes)-roomNotes):]
+	}
+	if len(in.Steps) == 0 {
+		return
+	}
+	switch s := &in.Steps[0]; {
+	case s.Sketch != nil && s.Work == nil && w.Work != nil:
+		piece := *w.Work
+		if piece.Title = short(m.unsaid(piece.Title), 60); s.Sketch.Title != "" {
+			piece.Title = s.Sketch.Title
+		}
+		s.Work = piece.drawn(s.Do)
+	case s.Do == DoBuild && in.Project != nil && in.Project.Building == nil && w.Project != nil && len(w.Project.Drawing) > 0:
+		b, why := m.draws(*w.Project, q)
+		if why != "" {
+			m.heard("You drew a building, but %s.", why)
+			return
+		}
+		in.Project.Building = b
+	}
+}
+
+// forArt leaves of the moment only what a picture or a carving may grow out of.
+func (s Scene) forArt() Scene {
+	none := []string{}
+	return Scene{Nature: s.Nature, Name: s.Name, Memos: s.Memos, Works: s.Works, Thoughts: s.Thoughts, Time: s.Time, Ask: s.Ask, Silent: s.Silent,
+		Makes: none, From: none, Eaten: none, NotFood: none, Holds: none, Offers: none, Sees: none, Ground: none, Remembers: none, Next: none, News: none}
 }
 
 // evenly makes a clean picture of what a model drew: rows of one length, only
@@ -275,6 +363,14 @@ func (m *Mind) express(o contracts.Observation, seen []thing, s *Step, last Verb
 	if t == nil {
 		return how, why
 	}
+	if s.Work == nil {
+		if m.mayDraw(s) {
+			return m.act(s, Idea{Verb: Think, Why: "It stands before the " + plain(t.kind) + " and thinks about what it should look like."}, contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: 3000}}, o), ""
+		}
+		if s.Work = s.Sketch.drawn(s.Do); s.Work == nil { // its own quick sketch has to do
+			return stuck, "no_picture"
+		}
+	}
 	return m.act(s, Idea{Verb: Inscribe, Thing: t.id, Kind: t.kind}, contracts.ActionParams{InscribeParams: &contracts.InscribeParams{TargetEntityID: contracts.EntityID(t.id), Work: *s.Work}}, o), ""
 }
 
@@ -424,12 +520,14 @@ func (k *Known) knowsA(kind string) bool {
 
 // says is the same step with the same thing to say.
 func (s Step) says(t Step) bool {
-	return s.Words == t.Words && reflect.DeepEqual(s.Work, t.Work) && reflect.DeepEqual(s.Tune, t.Tune)
+	return s.Words == t.Words && reflect.DeepEqual(s.Work, t.Work) && reflect.DeepEqual(s.Sketch, t.Sketch) && reflect.DeepEqual(s.Tune, t.Tune)
 }
 
 // subject is what a step has to say, in a few words.
 func (s Step) subject() string {
 	switch {
+	case s.Sketch != nil && s.Sketch.Title != "":
+		return " " + strconv.Quote(s.Sketch.Title)
 	case s.Work != nil && s.Work.Title != nil:
 		return " " + strconv.Quote(*s.Work.Title)
 	case s.Work != nil && s.Work.Words != nil:
@@ -454,4 +552,41 @@ func (m *Mind) letters() []string {
 		out = append(out, line)
 	}
 	return out[max(0, len(out)-6):]
+}
+
+// itches are what its hands would like to do with what is at hand. A thought may
+// give in to them or not.
+func (m *Mind) itches(o contracts.Observation, seen []thing) []string {
+	in := &m.Inner
+	var out []string
+	if n := len(in.Mail); n > 0 && !in.Mail[n-1].Mine {
+		out = append(out, in.Mail[n-1].From+" wrote to you and has no answer yet")
+	}
+	for _, do := range []Deed{DoPaint, DoCarve, DoWrite} {
+		want, what := surfaces[do], map[Deed]string{DoPaint: "an empty easel, and nothing painted on it", DoCarve: "a stone that nobody has carved yet", DoWrite: "a sign with nothing on it"}[do]
+		if held(o, want.item) > 0 {
+			out = append(out, "you carry "+what)
+		} else if slices.ContainsFunc(seen, func(t thing) bool {
+			return t.entity != nil && t.entity.WorkTitle == nil && slices.Contains(t.entity.Bears, want.bears)
+		}) {
+			out = append(out, "here stands "+what)
+		}
+	}
+	if held(o, flute) > 0 && !slices.ContainsFunc(in.Works, func(w Opus) bool {
+		return strings.HasPrefix(w.Text, "played") && m.Tick-w.Tick < m.ticks(90*60_000)
+	}) {
+		out = append(out, "you have a flute, and have not played for a while")
+	}
+	if o.Self.Inventory != nil && (in.Project == nil || in.Project.Building == nil) {
+		most, item := int64(0), ""
+		for _, i := range o.Self.Inventory.Items {
+			if n := held(o, string(i.ItemType)); strings.HasPrefix(string(i.ItemType), "block.") && n > most {
+				most, item = n, string(i.ItemType)
+			}
+		}
+		if most >= 24 {
+			out = append(out, fmt.Sprintf("you carry %d %s and have drawn nothing to build with them", most, item))
+		}
+	}
+	return out
 }

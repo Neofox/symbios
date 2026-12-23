@@ -36,6 +36,7 @@ const (
 	Noticed   Occasion = "noticed"   // something new came in sight while it was busy
 	Musing    Occasion = "musing"    // its train of thought
 	Pondering Occasion = "pondering" // a thought found something worth a longer one
+	Drawing   Occasion = "drawing"   // it begins to paint, carve or build, and works out what that looks like
 	DayOver   Occasion = "day"       // it goes to sleep on a day with something in it
 )
 
@@ -165,7 +166,7 @@ type Note struct {
 const (
 	perDayJudgement = 600
 	perDaySmall     = 700
-	perDayDeep      = 8
+	perDayDeep      = 24
 	answerMillis    = 5 * 60_000 // then it no longer waits for one
 	roomHunches     = 100
 	roomNotes       = 20
@@ -221,6 +222,9 @@ func (m *Mind) wonder(o contracts.Observation) {
 		q.Facts, q.Judge, t.Asking.Names = &f, m.judges(p), f.names()
 	} else {
 		s, refs, names := m.scene(o, p)
+		if p.About == Drawing && m.Inner.Steps[0].Do != DoBuild {
+			s = s.forArt()
+		}
 		q.Scene, t.Asking.Refs, t.Asking.Names, t.Asking.News = &s, refs, names, m.Inner.News
 		m.Inner.News = []string{}
 	}
@@ -239,6 +243,8 @@ func (m *Mind) wonder(o contracts.Observation) {
 		t.Breath = max(t.Breath, m.Tick) + m.ticks(breathMillis)
 	case Pondering:
 		m.Inner.Ponder = ""
+	case Drawing:
+		m.Inner.Steps[0].Drawn = m.Tick
 	case DayOver:
 		t.DayAt = m.Tick
 	}
@@ -265,6 +271,9 @@ func (m *Mind) occasion(o contracts.Observation) *pending {
 		if p := m.strange(o); p != nil {
 			return p
 		}
+	}
+	if ask := m.sketches(); ask != "" && m.may(DeepThought) {
+		return &pending{Layer: DeepThought, About: Drawing, Ask: ask}
 	}
 	if m.Inner.Ponder != "" && m.may(DeepThought) {
 		return &pending{Layer: DeepThought, About: Pondering, Ask: m.Inner.Ponder}
@@ -358,6 +367,10 @@ func (m *Mind) answered(a Answer) {
 	t.Asking, t.Fails[q.Layer] = nil, 0
 	if q.Layer == Judgement {
 		m.judged(*q, a)
+		return
+	}
+	if q.About == Drawing {
+		m.drew(*q, a)
 		return
 	}
 	for _, g := range a.Guesses {

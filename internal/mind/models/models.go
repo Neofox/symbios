@@ -134,6 +134,9 @@ func (t *Thinker) Think(ctx context.Context, q mind.Question) mind.Answer {
 			return failed("error")
 		}
 		evidence, instructions = string(scene), Instructions
+		if q.About == mind.Drawing {
+			instructions, model.Effort = Drawing, "low" // it draws no better for thinking longer
+		}
 	}
 	var err error
 	schema := thoughtSchema()

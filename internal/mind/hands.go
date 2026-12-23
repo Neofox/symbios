@@ -65,6 +65,10 @@ type Step struct {
 	Work  *contracts.Work `json:"work,omitzero"`
 	Tune  *contracts.Tune `json:"tune,omitzero"`
 	Words string          `json:"words,omitzero"`
+	// Sketch is what it wants to paint or carve, as long as it has not worked out
+	// what that looks like, and Drawn when it asked for that.
+	Sketch *Piece         `json:"sketch,omitzero"`
+	Drawn  contracts.Tick `json:"drawn,omitzero"`
 }
 
 // outcome is how a step stands.

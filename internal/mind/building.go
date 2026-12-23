@@ -188,6 +188,9 @@ func (p *Project) holds(at contracts.BlockPos) bool {
 // build lays the next block of its building.
 func (m *Mind) build(o contracts.Observation, seen []thing, s *Step, last Verb, came Result) (outcome, Result) {
 	p := m.Inner.Project
+	if p != nil && p.Building == nil && m.mayDraw(s) {
+		return m.act(s, Idea{Verb: Think, Why: "It thinks about what it wants to build."}, contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: 3000}}, o), ""
+	}
 	if p == nil || p.Building == nil {
 		return stuck, "nothing_drawn"
 	}

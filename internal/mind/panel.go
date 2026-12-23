@@ -350,6 +350,8 @@ func (r Result) words() string {
 	switch r {
 	case Good:
 		return "went well"
+	case "no_picture":
+		return "it could not think of what it should look like"
 	case "no_letters":
 		return "there was no letter in it"
 	case "no_letter_box":
@@ -487,6 +489,8 @@ func (o Occasion) words() string {
 		return "things it does not know"
 	case Noticed:
 		return "something new"
+	case Drawing:
+		return "what it is about to make"
 	}
 	return string(o)
 }
@@ -502,6 +506,8 @@ func puts(about Occasion, of []string) string {
 		return "It thinks something over."
 	case DayOver:
 		return "What was the day like?"
+	case Drawing:
+		return "What should it look like?"
 	}
 	return "What now?"
 }

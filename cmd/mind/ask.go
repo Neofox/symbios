@@ -80,4 +80,19 @@ func tell(out io.Writer, a mind.Answer) {
 			fmt.Fprintf(out, "      %s\n", strings.Join(layer, "  "))
 		}
 	}
+	if w := in.Work; w != nil {
+		fmt.Fprintf(out, "    a work: %s %s\n", w.Title, w.Words)
+		for _, row := range w.Picture {
+			fmt.Fprintf(out, "      %s\n", row)
+		}
+		for _, layer := range w.Shape {
+			fmt.Fprintf(out, "      %s\n", strings.Join(layer, "  "))
+		}
+	}
+	if t := in.Tune; t != nil {
+		fmt.Fprintf(out, "    a tune: %s, %d a minute: %s\n", t.Title, t.Beat, strings.Join(t.Notes, " "))
+	}
+	if in.Letter != "" {
+		fmt.Fprintf(out, "    a letter: %s\n", in.Letter)
+	}
 }
