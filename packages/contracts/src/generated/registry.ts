@@ -3,7 +3,7 @@
 
 import type * as T from "./types.ts";
 
-export const CURRENT_PROTOCOL_VERSION = "9.5.0";
+export const CURRENT_PROTOCOL_VERSION = "9.6.0";
 export const SCHEMA_BASE_URI = "https://symbios.invalid/contracts/v1/";
 
 /** Absolute schema location of every contract. */
@@ -332,6 +332,9 @@ export const schemaLocations = {
   InventoryChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/InventoryChangedEvent",
   ResourceChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/ResourceChangedEvent",
   NeedBandChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/NeedBandChangedEvent",
+  MindPresence: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/MindPresence",
+  MindPresenceChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/MindPresenceChangedEvent",
+  DozeChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/DozeChangedEvent",
   GrowthStageChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/GrowthStageChangedEvent",
   MindRecordKind: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/MindRecordKind",
   MindRecordCommittedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/MindRecordCommittedEvent",
@@ -701,6 +704,9 @@ export interface ContractTypes {
   InventoryChangedEvent: T.InventoryChangedEvent;
   ResourceChangedEvent: T.ResourceChangedEvent;
   NeedBandChangedEvent: T.NeedBandChangedEvent;
+  MindPresence: T.MindPresence;
+  MindPresenceChangedEvent: T.MindPresenceChangedEvent;
+  DozeChangedEvent: T.DozeChangedEvent;
   GrowthStageChangedEvent: T.GrowthStageChangedEvent;
   MindRecordKind: T.MindRecordKind;
   MindRecordCommittedEvent: T.MindRecordCommittedEvent;

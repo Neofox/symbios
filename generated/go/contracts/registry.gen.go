@@ -4,7 +4,7 @@
 package contracts
 
 // CurrentProtocolVersion is the contract set version (contracts/v1/VERSION).
-const CurrentProtocolVersion ProtocolVersion = "9.5.0"
+const CurrentProtocolVersion ProtocolVersion = "9.6.0"
 
 // SchemaBaseURI is the $id prefix of the v1 wire protocol.
 const SchemaBaseURI = "https://symbios.invalid/contracts/v1/"
@@ -381,6 +381,9 @@ var schemaLocations = map[string]string{
 	"InventoryChangedEvent":         "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/InventoryChangedEvent",
 	"ResourceChangedEvent":          "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/ResourceChangedEvent",
 	"NeedBandChangedEvent":          "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/NeedBandChangedEvent",
+	"MindPresence":                  "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/MindPresence",
+	"MindPresenceChangedEvent":      "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/MindPresenceChangedEvent",
+	"DozeChangedEvent":              "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/DozeChangedEvent",
 	"GrowthStageChangedEvent":       "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/GrowthStageChangedEvent",
 	"MindRecordKind":                "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/MindRecordKind",
 	"MindRecordCommittedEvent":      "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/MindRecordCommittedEvent",
@@ -646,6 +649,8 @@ var factories = map[string]func() Contract{
 	"InventoryChangedEvent":         func() Contract { return new(InventoryChangedEvent) },
 	"ResourceChangedEvent":          func() Contract { return new(ResourceChangedEvent) },
 	"NeedBandChangedEvent":          func() Contract { return new(NeedBandChangedEvent) },
+	"MindPresenceChangedEvent":      func() Contract { return new(MindPresenceChangedEvent) },
+	"DozeChangedEvent":              func() Contract { return new(DozeChangedEvent) },
 	"GrowthStageChangedEvent":       func() Contract { return new(GrowthStageChangedEvent) },
 	"MindRecordCommittedEvent":      func() Contract { return new(MindRecordCommittedEvent) },
 	"EnvironmentSourceChangedEvent": func() Contract { return new(EnvironmentSourceChangedEvent) },

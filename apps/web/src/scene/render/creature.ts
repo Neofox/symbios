@@ -39,6 +39,14 @@ export function liesDown(asleep: boolean | undefined, activity: Activity | undef
   return asleep === true || (activity?.kind === "sleep" && activity.phase === "perform");
 }
 
+/**
+ * Whether a creature dozes: its mind is away, and its body waits for it where it is. It lies down on
+ * the spot, never in a bed beside it, and on a ladder it holds on.
+ */
+export function dozes(creature: Entity["creature"], perch?: Perch): boolean {
+  return creature?.dozingSince !== undefined && perch?.kind !== "ladder";
+}
+
 /** Whether a height, as a part of a block, is a whole step of a ladder: the first pose of the climb, where its paws and boots hold. */
 export function onStep(rung: number): boolean {
   return Math.min(rung, 1 - rung) <= 0.04;
@@ -238,7 +246,7 @@ export class CreatureController {
    * @param targetRise height of the action target over the entity's feet, in metres
    */
   update(dt: number, entity: Entity, pose: VisualPose, targetLocalYaw: number | undefined, perch?: Perch, targetRise = 0): void {
-    const asleep = liesDown(entity.creature?.asleep, pose.activity);
+    const asleep = liesDown(entity.creature?.asleep, pose.activity) || dozes(entity.creature, perch);
     const energy = entity.creature?.needs.energy ?? 1;
     const seen = this.#seen;
     if (seen?.asleep && !asleep) this.#waking = this.#actions.get("wake")?.getClip().duration ?? 0;

@@ -48,6 +48,8 @@ type WorldEventPayload struct {
 	EnvironmentSourceChangedEvent *EnvironmentSourceChangedEvent
 	BlocksChangedEvent            *BlocksChangedEvent
 	SnowCoverChangedEvent         *SnowCoverChangedEvent
+	MindPresenceChangedEvent      *MindPresenceChangedEvent
+	DozeChangedEvent              *DozeChangedEvent
 }
 
 // SchemaName returns the contract name used for validation.
@@ -88,6 +90,10 @@ func (u WorldEventPayload) Type() string {
 		return "blocks_changed"
 	case u.SnowCoverChangedEvent != nil:
 		return "snow_cover_changed"
+	case u.MindPresenceChangedEvent != nil:
+		return "mind_presence_changed"
+	case u.DozeChangedEvent != nil:
+		return "doze_changed"
 	}
 	return ""
 }
@@ -143,6 +149,12 @@ func (u WorldEventPayload) MarshalJSONTo(enc *jsontext.Encoder) error {
 	}
 	if u.SnowCoverChangedEvent != nil {
 		v, n = u.SnowCoverChangedEvent, n+1
+	}
+	if u.MindPresenceChangedEvent != nil {
+		v, n = u.MindPresenceChangedEvent, n+1
+	}
+	if u.DozeChangedEvent != nil {
+		v, n = u.DozeChangedEvent, n+1
 	}
 	if n != 1 {
 		return fmt.Errorf("contracts: WorldEventPayload needs exactly one variant, got %d", n)
@@ -212,6 +224,12 @@ func (u *WorldEventPayload) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "snow_cover_changed":
 		u.SnowCoverChangedEvent = new(SnowCoverChangedEvent)
 		return json.Unmarshal(raw, u.SnowCoverChangedEvent, json.RejectUnknownMembers(true))
+	case "mind_presence_changed":
+		u.MindPresenceChangedEvent = new(MindPresenceChangedEvent)
+		return json.Unmarshal(raw, u.MindPresenceChangedEvent, json.RejectUnknownMembers(true))
+	case "doze_changed":
+		u.DozeChangedEvent = new(DozeChangedEvent)
+		return json.Unmarshal(raw, u.DozeChangedEvent, json.RejectUnknownMembers(true))
 	}
 	return fmt.Errorf("contracts: WorldEventPayload: unknown type %q", probe.D)
 }
@@ -508,6 +526,66 @@ func (v NeedBandChangedEvent) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain NeedBandChangedEvent
 	p := plain(v)
 	p.Type = "need_band_changed"
+	return json.MarshalEncode(enc, p)
+}
+
+type MindPresence string
+
+const (
+	MindPresenceConnected MindPresence = "connected"
+	MindPresenceAway      MindPresence = "away"
+)
+
+// MindPresenceValues lists every MindPresence in schema order.
+var MindPresenceValues = []MindPresence{MindPresenceConnected, MindPresenceAway}
+
+// Valid reports whether v is a declared MindPresence.
+func (v MindPresence) Valid() bool {
+	switch v {
+	case MindPresenceConnected, MindPresenceAway:
+		return true
+	}
+	return false
+}
+
+// MindPresenceChangedEvent: A creature's mind connected or left. An input of
+// the world: a restart applies it again. world_started implies that every mind
+// is away.
+type MindPresenceChangedEvent struct {
+	Type       string       `json:"type"`
+	CreatureID EntityID     `json:"creatureId"`
+	Presence   MindPresence `json:"presence"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (MindPresenceChangedEvent) SchemaName() string { return "MindPresenceChangedEvent" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v MindPresenceChangedEvent) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain MindPresenceChangedEvent
+	p := plain(v)
+	p.Type = "mind_presence_changed"
+	return json.MarshalEncode(enc, p)
+}
+
+// DozeChangedEvent: A body without a mind dozed off, or woke because its mind
+// connected.
+type DozeChangedEvent struct {
+	Type       string   `json:"type"`
+	CreatureID EntityID `json:"creatureId"`
+	Dozing     bool     `json:"dozing"`
+	// Since: The tick it dozed off: this event's own tick when dozing is true.
+	Since Tick `json:"since"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (DozeChangedEvent) SchemaName() string { return "DozeChangedEvent" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v DozeChangedEvent) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain DozeChangedEvent
+	p := plain(v)
+	p.Type = "doze_changed"
 	return json.MarshalEncode(enc, p)
 }
 

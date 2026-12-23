@@ -164,6 +164,10 @@ func (s *State) submitAction(cmd contracts.ActionCommand, out *StepOutput, pause
 		if reason != "" {
 			return reason, false
 		}
+		// Only its mind acts for a creature, and a mind connects first.
+		if s.mindAbsent(cmd.CreatureID) {
+			return contracts.ActionReasonCodePreconditionFailed, false
+		}
 		def, defined := s.actionDefinition(kind)
 		if d := cmd.Action.DrinkParams; d != nil && d.TargetEntityID != nil {
 			a.Drink = &contracts.WaterSource{}
@@ -253,7 +257,7 @@ func (ActionSystem) Dirty(*State) []int { return nil }
 // from an animal.
 func (ActionSystem) Spec() SystemSpec {
 	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation}
-	return SystemSpec{Version: 10, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop", "animals"}, Reads: append(all, FacetWeather), Writes: all,
+	return SystemSpec{Version: 10, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop", "animals", "minds"}, Reads: append(all, FacetWeather), Writes: all,
 		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "entity_removed", "station_job_changed", "water_transferred", "inspected", "snow_cover_changed"}}
 }
 

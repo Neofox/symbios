@@ -89,7 +89,7 @@ func TestWorldLogRefusesCheckpoint15(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := runtime.Restore(ctx, runtime.Config{}, data, runtime.ProductionSystems(), log); err == nil ||
-		!strings.Contains(err.Error(), "row format 15") || !strings.Contains(err.Error(), "format 20") {
+		!strings.Contains(err.Error(), "row format 15") || !strings.Contains(err.Error(), "format 21") {
 		t.Fatalf("want refusal naming the stored and required formats, got %v", err)
 	}
 	cp, ok, err := log.LatestCheckpoint(ctx, id)

@@ -20,7 +20,7 @@ import (
 
 func envelopeFixture() (checkpointHeader, []section) {
 	h := checkpointHeader{
-		Version: 20, Protocol: contracts.CurrentProtocolVersion, Bundle: testBundleID,
+		Version: 21, Protocol: contracts.CurrentProtocolVersion, Bundle: testBundleID,
 		Tick: 3001, EventCursor: 42, Schedule: []ScheduleEntry{{"liquids", 8, 5, 0}},
 	}
 	var sections []section
@@ -37,8 +37,8 @@ func TestEnvelopeRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.HasPrefix(b, []byte("SYMB\x14")) || !bytes.Contains(b, []byte(`"tick":3001`)) || len(b) >= 16<<10 {
-		t.Fatalf("expected format 20, a readable header and a compressed body (%d bytes)", len(b))
+	if !bytes.HasPrefix(b, []byte("SYMB\x15")) || !bytes.Contains(b, []byte(`"tick":3001`)) || len(b) >= 16<<10 {
+		t.Fatalf("expected format 21, a readable header and a compressed body (%d bytes)", len(b))
 	}
 	// Lower the byte ceiling to test both sides without a 256 MiB fixture.
 	if _, _, err := readEnvelope(b, nil, len(b)-1); err == nil || !strings.Contains(err.Error(), "too large") {
@@ -78,7 +78,7 @@ func TestEnvelopeRoundTrip(t *testing.T) {
 // of the tests below the checksum boundary exercise their target checks.
 func frameEnvelope(t testing.TB, header, compressed []byte) []byte {
 	t.Helper()
-	b := binary.AppendUvarint([]byte("SYMB"), 20)
+	b := binary.AppendUvarint([]byte("SYMB"), 21)
 	b = binary.AppendUvarint(b, uint64(len(header)))
 	b = append(b, header...)
 	b = append(b, compressed...)
@@ -145,7 +145,7 @@ func TestEnvelopeRejects(t *testing.T) {
 	reject("oversize header", frameEnvelope(t, bytes.Repeat([]byte{' '}, 65537), compressed), "header")
 
 	for _, tc := range []struct{ field, replacement, want string }{
-		{`"version":20`, `"version":19`, "version 19"},
+		{`"version":21`, `"version":20`, "version 20"},
 		{string(contracts.CurrentProtocolVersion), "2.9.0", "protocol"},
 		{testBundleID, "short", "bundle"},
 		{`"tick":3001,`, "", "header"},
@@ -205,13 +205,13 @@ func TestEnvelopeBundleBounds(t *testing.T) {
 	if err != nil || len(b) > 64<<10 {
 		t.Fatalf("expected a compact test stream, got %d bytes: %v", len(b), err)
 	}
-	if _, _, err := decodeEnvelopeForBundle(b, small); err == nil || !strings.Contains(err.Error(), "section 17 length") {
+	if _, _, err := decodeEnvelopeForBundle(b, small); err == nil || !strings.Contains(err.Error(), "section 18 length") {
 		t.Fatalf("field expansion beyond the installed geometry: %v", err)
 	}
 	if n := bytesPerOp(3, func() { _, _, _ = decodeEnvelopeForBundle(b, small) }); n >= 1<<20 {
 		t.Fatalf("read an oversized section before rejection: %d bytes allocated", n)
 	}
-	if _, err := encodeEnvelopeForBundle(h, sections, small); err == nil || !strings.Contains(err.Error(), "section 17 length") {
+	if _, err := encodeEnvelopeForBundle(h, sections, small); err == nil || !strings.Contains(err.Error(), "section 18 length") {
 		t.Fatalf("writer accepted out-of-bounds field expansion: %v", err)
 	}
 	if saved, err := encodeEnvelopeForBundle(h, sections, large); err != nil || !bytes.Equal(saved, b) {
@@ -248,7 +248,7 @@ func FuzzDecodeEnvelope(f *testing.F) {
 	f.Add(raw)
 	f.Add(valid)
 	f.Add([]byte("SYMB\x0f"))
-	f.Add([]byte("SYMB\x14\xff"))
+	f.Add([]byte("SYMB\x15\xff"))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		_, _, _ = decodeEnvelope(data)
 		// Exercise section framing independently of DEFLATE.
@@ -279,7 +279,7 @@ func TestEnvelopeShortSectionRetainsCause(t *testing.T) {
 }
 
 func TestW6Envelope(t *testing.T) {
-	if CheckpointVersion != 20 {
+	if CheckpointVersion != 21 {
 		t.Fatal(CheckpointVersion)
 	}
 	s := workWorld(t)
@@ -287,11 +287,11 @@ func TestW6Envelope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.HasPrefix(raw, []byte("SYMB\x14")) || len(envelopeTags) != 18 {
+	if !bytes.HasPrefix(raw, []byte("SYMB\x15")) || len(envelopeTags) != 19 {
 		t.Fatalf("checkpoint prefix %x, tags %d", raw[:5], len(envelopeTags))
 	}
 	// The version must win even with no header or compressed body to read.
-	if _, err := RestoreCheckpoint([]byte("SYMB\x0f"), s.bundle); err == nil || !strings.Contains(err.Error(), "version 15") || !strings.Contains(err.Error(), "version 20") {
+	if _, err := RestoreCheckpoint([]byte("SYMB\x0f"), s.bundle); err == nil || !strings.Contains(err.Error(), "version 15") || !strings.Contains(err.Error(), "version 21") {
 		t.Fatalf("expected rejection before inflation: %v", err)
 	}
 	// A job and a water source each have a fixed shape. Neither may

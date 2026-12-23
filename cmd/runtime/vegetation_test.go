@@ -20,7 +20,7 @@ func TestW4ScheduleInstalled(t *testing.T) {
 		t.Fatal(err)
 	}
 	log := runtime.NewMemoryEventLog()
-	r, err := startWorld(t.Context(), config{checkpointEvery: 600}, slog.New(slog.DiscardHandler), data, log)
+	r, err := startWorld(t.Context(), config{checkpointEvery: 600, commandFile: "a script"}, slog.New(slog.DiscardHandler), data, log)
 	if err != nil {
 		t.Fatal(err)
 	}

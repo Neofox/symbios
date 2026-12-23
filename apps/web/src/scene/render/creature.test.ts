@@ -7,7 +7,7 @@ import sprout from "../../../../../assets/source/creatures/creature.prototype.as
 import { compileAsset } from "../pipeline/compile.ts";
 import type { VisualPose } from "../stream/interpolation.ts";
 import { islandPalette } from "../voxel/palette.ts";
-import { clipForActivity, CreatureController, liesDown } from "./creature.ts";
+import { clipForActivity, CreatureController, dozes, liesDown } from "./creature.ts";
 import type { Perch } from "./perch.ts";
 
 const performing = (kind: Activity["kind"]): Activity => ({ commandId: "cmd_00000000000000000000000001", kind, phase: "perform", startedTick: 10, progress: 0.5 });
@@ -113,6 +113,18 @@ describe("CreatureController", () => {
     near(r.frame(false), [stand.x, stand.y, stand.z]);
     r.c.settle();
     near(r.frame(true, inBed), [inBed.x, inBed.y, inBed.z]);
+  });
+
+  it("dozes where it stands while its mind is away, and holds on to a ladder", async () => {
+    const r = await rig();
+    near(r.frame(false, undefined, {}, { dozingSince: 50 }), [stand.x, stand.y, stand.z]);
+    expect(r.c.current).toBe("sleep");
+    r.c.settle();
+    r.frame(false);
+    expect(r.c.current).not.toBe("sleep");
+    expect(dozes({ ...entity.creature!, dozingSince: 50 }, { ...inBed, kind: "ladder" })).toBe(false);
+    expect(dozes({ ...entity.creature!, dozingSince: 0 })).toBe(true);
+    expect(dozes(entity.creature)).toBe(false);
   });
 
   it("eases into bed and back to the server's position without a jump", async () => {

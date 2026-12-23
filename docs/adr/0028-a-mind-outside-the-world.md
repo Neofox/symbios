@@ -44,6 +44,12 @@ creature, and a mind that is a program of its own.
 
 Each of those pages keeps its text until the step that changes the code.
 
+## Versions
+
+| Step | Protocol | Checkpoint | Laws |
+| - | - | - | - |
+| 1, dozing | 9.6.0 | 21, with the section `minds` | minds 1 |
+
 ## Consequences
 
 - The world can be run, tested and replayed with no mind at all.

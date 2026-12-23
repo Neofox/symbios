@@ -28,6 +28,10 @@ type Config struct {
 	TimeScale float64
 	Now       func() time.Time
 	Logger    *slog.Logger
+	// Door opens a new world for minds (ADR 0028): its creatures doze while no
+	// mind is connected. Without it a script drives them. A world keeps what
+	// it began with, so Restore refuses the other.
+	Door bool
 	// CheckpointEveryTicks is the checkpoint period (D4): the step commit of
 	// every tick with tick % CheckpointEveryTicks == 0 carries a checkpoint.
 	// 0 means DefaultCheckpointEveryTicks.
@@ -94,6 +98,11 @@ func New(cfg Config, data WorldData, systems []world.System, events EventLog) (*
 	if err != nil {
 		return nil, err
 	}
+	if cfg.Door {
+		if err := s.OpenDoor(); err != nil {
+			return nil, err
+		}
+	}
 	return build(cfg, data, systems, events, s)
 }
 
@@ -149,7 +158,7 @@ func newKernel(s *world.State, systems []world.System) (*world.Kernel, error) {
 
 // ProductionSystems is the shared fixed-step order before runtime actions.
 func ProductionSystems() []world.System {
-	return []world.System{world.WeatherSystem{}, world.RainSystem{}, world.SoilSystem{}, world.LiquidSystem{}, world.VegetationSystem{}, world.ResourceSystem{}, world.WorkshopSystem{}, world.AnimalSystem{}}
+	return []world.System{world.WeatherSystem{}, world.RainSystem{}, world.SoilSystem{}, world.LiquidSystem{}, world.VegetationSystem{}, world.ResourceSystem{}, world.WorkshopSystem{}, world.AnimalSystem{}, world.MindSystem{}}
 }
 
 func withActions(systems []world.System) []world.System {
@@ -211,6 +220,32 @@ func (r *Runtime) SetPaused(ctx context.Context, paused bool, reason string) err
 	}
 	r.paused = paused
 	r.publish(events, true)
+	return nil
+}
+
+// SetMindPresence records that a creature's mind connected or left. It is an
+// input of the world, so its events are durable before the caller hears of
+// it, and Restore applies it again. It works while paused, like world_started.
+func (r *Runtime) SetMindPresence(ctx context.Context, creature contracts.EntityID, presence contracts.MindPresence) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := r.stopped(); err != nil {
+		return err
+	}
+	if !r.state.HasMind(creature) {
+		return fmt.Errorf("%w: %s", world.ErrNoDoor, creature) // a refusal, not a failed commit
+	}
+	events, err := r.change(ctx, false, func(s *world.State) ([]world.EventDraft, contracts.CommandID, error) {
+		var out world.StepOutput
+		err := s.SetMindPresence(creature, presence, &out)
+		return out.Events, "", err
+	})
+	if err != nil {
+		return err
+	}
+	if len(events) > 0 {
+		r.publish(events, true)
+	}
 	return nil
 }
 
@@ -459,7 +494,8 @@ func (r *Runtime) AfterTick(fn func(context.Context) error) {
 func (r *Runtime) Start(ctx context.Context) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	events, err := r.change(ctx, r.restoredFrom == nil, func(*world.State) ([]world.EventDraft, contracts.CommandID, error) {
+	events, err := r.change(ctx, r.restoredFrom == nil, func(s *world.State) ([]world.EventDraft, contracts.CommandID, error) {
+		s.MindsAway()
 		return startDrafts(r.epoch, r.restoredFrom), "", nil
 	})
 	if err != nil {

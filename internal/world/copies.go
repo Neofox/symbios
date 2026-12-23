@@ -22,6 +22,7 @@ func copyEntity(e contracts.Entity) contracts.Entity {
 	if c := e.Creature; c != nil {
 		c.HeldItem = copyPtr(c.HeldItem)
 		c.GazeTargetID = copyPtr(c.GazeTargetID)
+		c.DozingSince = copyPtr(c.DozingSince)
 	}
 	e.Animal = copyPtr(e.Animal)
 	e.Inventory = copyPtr(e.Inventory)
@@ -147,6 +148,7 @@ func (s *State) Clone() *State {
 	out.schedule = slices.Clone(s.schedule)
 	out.resources = slices.Clone(s.resources)
 	out.animals = slices.Clone(s.animals) // each stream is copied before a draw
+	out.minds = slices.Clone(s.minds)
 	out.dueJobs = slices.Clone(s.dueJobs)
 	out.actions = slices.Clone(s.actions)
 	out.uncovered = slices.Clone(s.uncovered)

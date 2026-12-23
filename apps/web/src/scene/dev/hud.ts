@@ -259,7 +259,7 @@ fieldList([["Strongest limit", p.limit],["Biomass",p.mass],["Light · before →
       } else body = '<div class="hint">Waiting for matching field readings.</div>';
     } else if (c) {
       const a = c.activity;
-      const label = c.creature?.asleep ? "sleeping" : a ? `${a.kind.replace("_", " ")} · ${a.phase}` : "idle";
+      const label = c.creature?.dozingSince !== undefined ? "dozing, its mind is away" : c.creature?.asleep ? "sleeping" : a ? `${a.kind.replace("_", " ")} · ${a.phase}` : "idle";
       body += `<div class="act">${esc(c.label ?? "the creature")} — ${label}</div>`;
       if (a) body += `<div class="bar"><i style="width:${Math.round(a.progress * 100)}%"></i></div>`;
       if (c.creature?.heldItem) body += `<div class="row"><span>Holding</span><span>${esc(itemLabel(c.creature.heldItem))}</span></div>`;
@@ -371,6 +371,10 @@ function describe(e: WorldEvent): string {
       return `growth ${p.from} → ${p.to}`;
     case "need_band_changed":
       return `${p.need} ${p.band}`;
+    case "mind_presence_changed":
+      return p.presence === "connected" ? "its mind is here" : "its mind left";
+    case "doze_changed":
+      return p.dozing ? "dozed off" : "woke up";
     default:
       return p.type.replaceAll("_", " ");
   }

@@ -2232,6 +2232,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "asleep": {
         "type": "boolean"
       },
+      "dozingSince": {
+        "description": "The tick the body dozed off because no mind is connected to it. Absent while a mind is there, and in a world driven by a script.",
+        "$ref": "common.schema.json#/$defs/Tick"
+      },
       "heldItem": {
         "description": "Item shown in the creature's hand attachment point.",
         "$ref": "common.schema.json#/$defs/Slug"
@@ -5571,7 +5575,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.5\\.0$"
+        "pattern": "^9\\.6\\.0$"
       },
       "bundleId": {
         "$ref": "lab-start.schema.json#/$defs/LabDigest"
@@ -6993,12 +6997,12 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.5\\.0$"
+        "pattern": "^9\\.6\\.0$"
       },
       "checkpointVersion": {
         "type": "integer",
-        "minimum": 20,
-        "maximum": 20
+        "minimum": 21,
+        "maximum": 21
       },
       "key": {
         "$ref": "#/$defs/LabRunKey"
@@ -7312,7 +7316,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.5\\.0$"
+        "pattern": "^9\\.6\\.0$"
       },
       "bundleId": {
         "$ref": "#/$defs/LabDigest"
@@ -7489,7 +7493,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.5\\.0$"
+        "pattern": "^9\\.6\\.0$"
       },
       "profile": {
         "$ref": "#/$defs/LabProfile"
@@ -9818,6 +9822,12 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           {
             "$ref": "#/$defs/SnowCoverChangedEvent"
+          },
+          {
+            "$ref": "#/$defs/MindPresenceChangedEvent"
+          },
+          {
+            "$ref": "#/$defs/DozeChangedEvent"
           }
         ]
       },
@@ -10173,6 +10183,63 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           }
         }
       },
+      "MindPresence": {
+        "title": "MindPresence",
+        "type": "string",
+        "enum": [
+          "connected",
+          "away"
+        ]
+      },
+      "MindPresenceChangedEvent": {
+        "title": "MindPresenceChangedEvent",
+        "description": "A creature's mind connected or left. An input of the world: a restart applies it again. world_started implies that every mind is away.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "creatureId",
+          "presence"
+        ],
+        "properties": {
+          "type": {
+            "const": "mind_presence_changed"
+          },
+          "creatureId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "presence": {
+            "$ref": "#/$defs/MindPresence"
+          }
+        }
+      },
+      "DozeChangedEvent": {
+        "title": "DozeChangedEvent",
+        "description": "A body without a mind dozed off, or woke because its mind connected.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "creatureId",
+          "dozing",
+          "since"
+        ],
+        "properties": {
+          "type": {
+            "const": "doze_changed"
+          },
+          "creatureId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "dozing": {
+            "type": "boolean"
+          },
+          "since": {
+            "description": "The tick it dozed off: this event's own tick when dozing is true.",
+            "$ref": "common.schema.json#/$defs/Tick"
+          }
+        }
+      },
       "GrowthStageChangedEvent": {
         "title": "GrowthStageChangedEvent",
         "type": "object",
@@ -10484,7 +10551,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.5\\.0$"
+        "pattern": "^9\\.6\\.0$"
       },
       "worldId": {
         "$ref": "common.schema.json#/$defs/WorldId"

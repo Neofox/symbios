@@ -816,6 +816,11 @@ export interface CreatureBody {
   /** Equals Inventory.capacity after bonuses from carried items. */
   carryCapacity: number;
   asleep: boolean;
+  /**
+   * The tick the body dozed off because no mind is connected to it. Absent while a mind is
+   * there, and in a world driven by a script.
+   */
+  dozingSince?: Tick;
   /** Item shown in the creature's hand attachment point. */
   heldItem?: Slug;
   /** Entity the head should turn toward (cosmetic). */
@@ -2978,7 +2983,7 @@ export interface WorldEvent {
  * Typed event body discriminated by type. Adding a variant is a contract change
  * (docs/adr/0002).
  */
-export type WorldEventPayload = WorldStartedEvent | SimulationStateChangedEvent | ActionStatusChangedEvent | EntityCreatedEvent | EntityRemovedEvent | InventoryChangedEvent | StationJobChangedEvent | InspectedEvent | WaterTransferredEvent | ResourceChangedEvent | NeedBandChangedEvent | GrowthStageChangedEvent | MindRecordCommittedEvent | EnvironmentSourceChangedEvent | BlocksChangedEvent | SnowCoverChangedEvent;
+export type WorldEventPayload = WorldStartedEvent | SimulationStateChangedEvent | ActionStatusChangedEvent | EntityCreatedEvent | EntityRemovedEvent | InventoryChangedEvent | StationJobChangedEvent | InspectedEvent | WaterTransferredEvent | ResourceChangedEvent | NeedBandChangedEvent | GrowthStageChangedEvent | MindRecordCommittedEvent | EnvironmentSourceChangedEvent | BlocksChangedEvent | SnowCoverChangedEvent | MindPresenceChangedEvent | DozeChangedEvent;
 export const WorldEventPayloadDiscriminator = "type";
 
 export type WorldStartMode = "cold_start" | "restored";
@@ -3081,6 +3086,28 @@ export interface NeedBandChangedEvent {
   need: NeedKind;
   band: NeedBand;
   level: UnitInterval;
+}
+
+export type MindPresence = "connected" | "away";
+export const MindPresenceValues = ["connected", "away"] as const satisfies readonly MindPresence[];
+
+/**
+ * A creature's mind connected or left. An input of the world: a restart applies it again.
+ * world_started implies that every mind is away.
+ */
+export interface MindPresenceChangedEvent {
+  type: "mind_presence_changed";
+  creatureId: EntityId;
+  presence: MindPresence;
+}
+
+/** A body without a mind dozed off, or woke because its mind connected. */
+export interface DozeChangedEvent {
+  type: "doze_changed";
+  creatureId: EntityId;
+  dozing: boolean;
+  /** The tick it dozed off: this event's own tick when dozing is true. */
+  since: Tick;
 }
 
 export interface GrowthStageChangedEvent {

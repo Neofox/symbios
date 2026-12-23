@@ -41,7 +41,9 @@
         { "$ref": "#/$defs/MindRecordCommittedEvent" },
         { "$ref": "#/$defs/EnvironmentSourceChangedEvent" },
         { "$ref": "#/$defs/BlocksChangedEvent" },
-        { "$ref": "#/$defs/SnowCoverChangedEvent" }
+        { "$ref": "#/$defs/SnowCoverChangedEvent" },
+        { "$ref": "#/$defs/MindPresenceChangedEvent" },
+        { "$ref": "#/$defs/DozeChangedEvent" }
       ]
     },
     "WorldStartMode": {
@@ -203,6 +205,39 @@
         "need": { "$ref": "creature-body.schema.json#/$defs/NeedKind" },
         "band": { "$ref": "creature-body.schema.json#/$defs/NeedBand" },
         "level": { "$ref": "common.schema.json#/$defs/UnitInterval" }
+      }
+    },
+    "MindPresence": {
+      "title": "MindPresence",
+      "type": "string",
+      "enum": ["connected", "away"]
+    },
+    "MindPresenceChangedEvent": {
+      "title": "MindPresenceChangedEvent",
+      "description": "A creature's mind connected or left. An input of the world: a restart applies it again. world_started implies that every mind is away.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "creatureId", "presence"],
+      "properties": {
+        "type": { "const": "mind_presence_changed" },
+        "creatureId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "presence": { "$ref": "#/$defs/MindPresence" }
+      }
+    },
+    "DozeChangedEvent": {
+      "title": "DozeChangedEvent",
+      "description": "A body without a mind dozed off, or woke because its mind connected.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "creatureId", "dozing", "since"],
+      "properties": {
+        "type": { "const": "doze_changed" },
+        "creatureId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "dozing": { "type": "boolean" },
+        "since": {
+          "description": "The tick it dozed off: this event's own tick when dozing is true.",
+          "$ref": "common.schema.json#/$defs/Tick"
+        }
       }
     },
     "GrowthStageChangedEvent": {

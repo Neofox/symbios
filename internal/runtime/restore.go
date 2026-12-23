@@ -21,14 +21,15 @@ const replayPage = 4096
 // (as New orders them) to the restored state, so a changed schedule is
 // refused with world.ErrScheduleChanged, and replays the log's tail after the
 // checkpoint's cursor:
-//   - world_started is skipped;
+//   - world_started marks every mind as away, and is not drafted again;
+//   - mind_presence_changed sets that mind's presence again, which drafts it;
 //   - simulation_state_changed sets the paused flag;
 //   - the first event of an admission (Admissions' FirstSeq) re-submits the
 //     command through the world path (the paused path when paused);
 //   - every other event is drafted again by the kernel's steps.
 //
-// Those three are the only inputs replay knows: world_started,
-// simulation_state_changed and admissions. A future event that enters the
+// Those four are the only inputs replay knows: world_started,
+// simulation_state_changed, mind_presence_changed and admissions. A future event that enters the
 // log as an input (one no system drafts, such as an operator edit) is not
 // regenerated, so replay refuses it as a divergence and the restart stops
 // until replay learns to apply it.
@@ -72,6 +73,10 @@ func Restore(ctx context.Context, cfg Config, data WorldData, systems []world.Sy
 	if s.Tick != cp.Tick || s.DurableCursor() != cp.EventCursor {
 		return nil, fmt.Errorf("runtime: restore the tick-%d checkpoint: its state holds tick %d and event cursor %d, its row cursor %d",
 			cp.Tick, s.Tick, s.DurableCursor(), cp.EventCursor)
+	}
+	if s.HasDoor() != cfg.Door {
+		return nil, fmt.Errorf("runtime: restore %s: this world began %s; run it that way or start a fresh store", worldID,
+			map[bool]string{true: "with a door for minds, not for a script", false: "for a script, without a door for minds"}[s.HasDoor()])
 	}
 	r, err := build(cfg, data, systems, log, s)
 	if err != nil {
@@ -158,9 +163,18 @@ func (r *Runtime) replay(ctx context.Context, sink *replaySink, admissions []Com
 		switch p := e.Payload; {
 		case p.WorldStartedEvent != nil:
 			sink.skip()
+			r.state.MindsAway()
 		case p.SimulationStateChangedEvent != nil:
 			sink.skip()
 			r.paused = p.SimulationStateChangedEvent.State == contracts.SimulationStatePaused
+		case p.MindPresenceChangedEvent != nil:
+			var out world.StepOutput
+			if err := r.state.SetMindPresence(p.MindPresenceChangedEvent.CreatureID, p.MindPresenceChangedEvent.Presence, &out); err != nil {
+				return fmt.Errorf("%w: seq %d: %w", ErrReplayDiverged, e.Seq, err)
+			}
+			if _, err := r.commit(ctx, r.state, out.Events, "", false); err != nil {
+				return err
+			}
 		case next < len(admissions) && admissions[next].FirstSeq == e.Seq:
 			cmd := admissions[next].Command
 			next++

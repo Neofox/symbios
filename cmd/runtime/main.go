@@ -304,7 +304,9 @@ func releaseLock(lock *store.WriterLock) {
 // commits world_started{restored}). Restore refuses a damaged or diverged log
 // and leaves it untouched (D8), so startup fails rather than starting over.
 func startWorld(ctx context.Context, cfg config, log *slog.Logger, data runtime.WorldData, events runtime.EventLog) (*runtime.Runtime, error) {
-	rcfg := runtime.Config{TimeScale: cfg.timeScale, Logger: log, CheckpointEveryTicks: cfg.checkpointEvery}
+	rcfg := runtime.Config{TimeScale: cfg.timeScale, Logger: log, CheckpointEveryTicks: cfg.checkpointEvery,
+		// A command file drives the creatures itself, so no mind can connect.
+		Door: cfg.commandFile == ""}
 	worldID := data.Manifest.WorldID
 	cursor := events.Cursor(worldID)
 	if cursor == 0 {
