@@ -21,6 +21,7 @@ creature then does with its days comes next.
 | C1 | The first milestone is the mind's foundations, before a day of its own and before a first project. | "The mind's foundations first" |
 | C2 | The mind is a separate program in Go. The world offers hooks to see, to interact and to do things. Many creatures can connect, each on its own. | "separate from the world. So if there is no creator, the world is fine. If there is 100 creators, the world is also fine." |
 | C3 | While no mind is connected, the body finishes what it is doing and dozes where it is until its mind returns. | "Doze where it is" |
+| C4 | Jérôme places each creature himself: where it starts and what it carries. | "I place each one" |
 
 Earlier decisions still hold: creating comes before surviving, no permanent
 death, a language model is a tool and not the creature, visitors never command
@@ -66,6 +67,24 @@ When a mind has been gone for a few seconds and its creature's action has
 ended, the body dozes. A short hiccup does not put it to sleep. When its mind
 returns it wakes, and hears from when until when it dozed. Once bodies tire and
 hunger, dozing makes nothing worse.
+
+### Placing a creature
+
+Jérôme places a body on ground where a creature can stand, chooses what is in
+its pack, and gets the key for its mind. Until a mind connects, the body dozes,
+like any body without one. The world records the placing in its history.
+
+This is an exception to "nobody plays god"
+([architecture](../../architecture.md#direction-creative-first-agreed-2026-12-09)),
+and the only one: he decides that a creature exists and how it starts, and from
+then on he cannot move it or tell it what to do. What it carries at the start is
+the one thing in the live world that does not come from the world, so the pack
+stays small.
+
+The creature that stands on the yard today becomes the first one placed.
+
+Proposed, not yet asked: he can also take a creature off the island. Its pack
+stays where it stood, and its mind keeps its memories.
 
 ## Keeping memory and world in step
 
@@ -114,13 +133,12 @@ alone. Speed did not decide between languages.
 
 ## Open, in the order we take them
 
-1. How a new creature arrives.
-2. What a creature knows when it is born.
-3. What a mind remembers and how it forgets.
-4. When it may ask a model, who keeps the shared budget, and which program makes
+1. What a creature knows when it is born, and who decides its character.
+2. What a mind remembers and how it forgets.
+3. When it may ask a model, who keeps the shared budget, and which program makes
    the call. The working TypeScript adapter is about 600 lines.
-5. What Jérôme can look into: its thoughts, its memories, its costs.
-6. What proves the foundations are done.
+4. What Jérôme can look into: its thoughts, its memories, its costs.
+5. What proves the foundations are done.
 
 ## Not in this phase
 
