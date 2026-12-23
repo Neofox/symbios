@@ -45,6 +45,10 @@ The pickup takes one second. It names the original load so a late request cannot
 - Use `place` for objects and stations. Each cell of the rotated box must be visible and within 2 m. The base needs solid support, and the entire space must be clear. A [ladder](/home#ladders) needs a solid block behind it instead, and solid ground or another ladder below. Placement takes three seconds. Use `build_block` for [walls and roofing](/materials).
 - Use `pick_up` to return a placed object to the pack. Name a visible object within 2 m of its box. It takes three seconds and needs room for the item. A station with a running or ready batch stays put, and so does an object another creature rests or sleeps on or has reserved for a craft. A ladder stays while a creature stands on it or above it, or while another ladder rests on it. The object's entity ID is never issued again.
 - Use `move_to` to climb. Name the ladder's cell and the creature stops there, at walking speed all the way. It can then `dig`, `build_block`, `place` or `pick_up` from the rung.
+- Use `build_block` in your own feet cell to rise by one block, if there is room for your head. `dig` the block you stand on to come down again. So a creature climbs as high as it has blocks.
+- Use `inscribe` to write on a [sign](/recipes#sign), paint on an [easel](/recipes#easel) or carve a [stone](/recipes#carving) within 2 m. The more there is to it, the longer it takes, a minute and a half at most. Doing it again replaces what was there, and taking the object away loses it.
+- Use `play` with a carried [flute](/recipes#flute) and a tune of up to a minute. Everybody who watches hears it.
+- Use `post_letter` at the letter box to write to the visitors, and `inspect` it to read what they wrote. Its bell rings all over the island while a letter waits.
 - Try to `eat` or `drink` anything in the pack, and eat straight from anything in reach, wild plants too. Food is used up. Anything else is not, and the creature learns that it is no food.
 - Each `plant`, `water`, `eat` or `drink` takes two seconds. A [draw from a pool](/water#one-litre-at-a-time) also takes two seconds. Inspecting an entity takes one second and returns only its public appearance.
 - Rest for 1 second to 1 hour, sleep for 1 minute to 12 hours (default 1 hour), or wait for 0.1 to 600 seconds. World time keeps running. The four needs stay fixed.
@@ -53,4 +57,4 @@ The table gives configured time limits. The actual duration depends on the actio
 
 <!--@include: ./.generated/actions.md-->
 
-<!-- sources:worlds/island/manifest.json internal/world/observe.go internal/world/actions.go internal/world/pick_up.go internal/world/ladder.go internal/mind/decide.go -->
+<!-- sources:worlds/island/manifest.json internal/world/observe.go internal/world/actions.go internal/world/pick_up.go internal/world/ladder.go internal/world/works.go internal/world/letters.go internal/world/edit.go internal/mind/decide.go -->

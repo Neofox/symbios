@@ -28,6 +28,8 @@ import { withBase } from 'vitepress'
   <div class="done"><strong>Animals</strong><span>Sheep and rabbits</span></div>
 </div>
 
+**The creature has a mind, and you can write to it.** It named itself, thinks aloud and picks its own projects. It can [write, paint, carve and play the flute](/actions), and build houses with doors and windows. When it misses something it posts a letter in the box by the cottage. Your answer rings the bell, and it reads it when it likes. A letter is never an order.
+
 **The island has company.** Five sheep and six rabbits live by the sun, watch the creature and give wool. They change nothing else: the island ran for ten days with and without them, and the rest of it stayed the same. [Sheep and rabbits](/animals) · [ADR 0027](/source/docs/adr/0027-animals.md.txt)
 
 **Light and sky.** Cloud shadows drift with the world's own weather, dusk is warm, and the lantern really lights the cottage: its light falls through the panes and the open door, and never through a wall. [Record](/source/docs/superpowers/evidence/2026-12-23-plan7/look.md.txt) · [ADR 0026](/source/docs/adr/0026-light-and-sky.md.txt)
@@ -101,7 +103,7 @@ Draining the valleys and widening the map, in separate experiment plots, kept th
 | Crafting | All fourteen chains passed on one fresh island. [W6 review and checks](/source/docs/reviews/2026-12-15-workshop.md.txt) | In the creature phase, see whether it returns to a project of its own choosing. |
 | Persistence | PostgreSQL and the file store use [checkpoint 19](/architecture#what-survives-a-restart) to preserve pending actions and station jobs. The redesigned island's checkpoint is about 125 KB at tick 51,000 and 192 KB at tick 420,000. | A recoverable seven-day run on the host machine. |
 | World Lab | [Compare two recordings](/lab#compare-two-recordings), edit future inputs in a fork and inspect ten map layers. All [179 W2–W6 trajectories](/lab#full-suite-results) finished. Without the basins and with the home trip, the suite now has 177 runs. | Use the suite as the regression check for the creature phase. |
-| Creature | Sees local cues and runs scripted actions. A standalone Mind can propose plans. | A self-chosen goal that survives a restart and guides another action. |
+| Creature | A mind of its own leads it: thoughts, projects, skills, memories, works and letters. It keeps them through a crash and on a new island. | A day on the real models, measured. Then a computer of its own, if Jérôme decides so. |
 | Observer | The island and creature render live from the stream. | Show what happened since a visit, and the creature’s intentions and journal. |
 | Sensors | Telemetry contracts exist. | Real sensor input with a smooth fallback when it goes stale. |
 

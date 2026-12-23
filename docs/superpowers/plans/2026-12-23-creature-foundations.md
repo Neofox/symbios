@@ -83,6 +83,12 @@ laws changed, and a push.
   It never spoke aloud, so it is now told how long it has been silent. It has 80
   thoughts an hour over time instead of 36.
 
+- **D18 Luna has the ideas, Sol draws them.** A thought says what a picture, a carving or
+  a building is to be. When it begins, one longer thought with its own short
+  instructions works out the look, for less than a cent.
+- **D19 Its hands itch.** A thought is told what lies ready: an empty easel, a letter
+  without an answer, a pack full of planks. It may give in or not.
+
 16. **It expresses itself.** Its words, picture, shape, tune and letter come to stand in
     the world as it meant them. It builds a furnished house and a tower of twelve
     layers exactly as drawn, and leaves no scaffold behind.
