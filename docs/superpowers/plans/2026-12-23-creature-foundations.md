@@ -50,12 +50,25 @@ laws changed, and a push.
   trial. Quick judgements, small and deep thoughts (layers 2 to 4), the choice
   between layers, and made-up providers for tests. `apps/mind` and its contracts
   go. *Proofs 9 and 11.*
-- [ ] **S8 The panel.** What it does and why, what it remembers and supposes, its
+- [x] **S8 The panel.** What it does and why, what it remembers and supposes, its
   spending. The character stays sealed. *Proof 10.*
 - [ ] **S9 A fresh island.** Moving it on purpose, and it stays itself. All
   thirteen proofs in one command, the wiki, a final review. *Proof 13.*
 - [ ] **S10 The trial.** One island day on the real models, $3 at most. Waits for
   Jérôme's key and prices.
+
+## S8 as built
+
+The mind writes its panel from what it has saved, in plain sentences, and tells it
+through its door once a second. The world's server keeps the last one in memory and
+passes it on to readers. No event, no save and no rule of the world knows of it. The
+viewer has a card for it (button "Mind", key M).
+
+- **It cannot tell the character, because it never looks at it.** With any other
+  character and the same save, the panel is the same to the letter.
+- **Names give nothing away.** Its commands and questions carried the seed of its
+  birth, from which the character can be worked out. They carry a digest now.
+- **A journal** it does not write yet, so the panel has its last thoughts instead.
 
 ## S7 as built
 
@@ -170,3 +183,4 @@ was taken for dead. Also, the doors now close before the event log does.
 | S5 | done | Proof 7, and the way home. [Record](../evidence/2026-12-23-creature/s5-memory.md) |
 | S6 | done | Proof 12, and rules of thumb. [Record](../evidence/2026-12-23-creature/s6-learning.md) |
 | S7 | done | Proofs 9 and 11, and the halves of 6 and 12 that need a model. [Record](../evidence/2026-12-23-creature/s7-thinking.md) |
+| S8 | done | Proof 10. [Record](../evidence/2026-12-23-creature/s8-panel.md) |

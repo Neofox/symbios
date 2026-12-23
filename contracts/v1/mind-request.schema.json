@@ -2,11 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://symbios.invalid/contracts/v1/mind-request.schema.json",
   "title": "MindRequest",
-  "description": "What a creature's mind sends through its door, one WebSocket (ADR 0028): a hello first, then looks and actions. Each request with an id gets one MindReply with the same id.",
+  "description": "What a creature's mind sends through its door, one WebSocket (ADR 0028): a hello first, then looks and actions, and now and then what it shows of itself. Each request with an id gets one MindReply with the same id.",
   "oneOf": [
     { "$ref": "#/$defs/MindHello" },
     { "$ref": "#/$defs/MindLook" },
-    { "$ref": "#/$defs/MindAct" }
+    { "$ref": "#/$defs/MindAct" },
+    { "$ref": "#/$defs/MindTell" }
   ],
   "$defs": {
     "MindRequestId": {
@@ -54,6 +55,17 @@
         "type": { "const": "act" },
         "id": { "$ref": "#/$defs/MindRequestId" },
         "command": { "$ref": "action-command.schema.json" }
+      }
+    },
+    "MindTell": {
+      "title": "MindTell",
+      "description": "What the mind shows of itself. The server keeps the last one for readers. It gets no reply and changes nothing in the world.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "panel"],
+      "properties": {
+        "type": { "const": "tell" },
+        "panel": { "$ref": "mind-panel.schema.json" }
       }
     }
   }

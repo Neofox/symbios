@@ -10,6 +10,8 @@
 package mind
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -19,7 +21,7 @@ import (
 )
 
 // Version is the format of a saved mind. Another version is refused.
-const Version = 6
+const Version = 7
 
 // Input is one thing that reached the mind. Exactly one field is set.
 type Input struct {
@@ -71,6 +73,7 @@ type Mind struct {
 	// Leaves is the action it has let go of while its body is still at it. The
 	// next one takes its place.
 	Leaves   *contracts.CommandID `json:"leaves,omitzero"`
+	Lately   []Did                `json:"lately"`  // what it did last, for the panel
 	Looking  bool                 `json:"looking"` // a look is under way
 	LookedAt contracts.Tick       `json:"lookedAt"`
 	// Still is until when it does nothing, not even look: what it wanted came to
@@ -148,6 +151,7 @@ func (m *Mind) born(b Birth) {
 	}
 	m.Known = newKnown()
 	m.Thinking.Notes, m.Thinking.Unsure = []Note{}, []string{}
+	m.Lately = []Did{}
 	m.StepMS = 100
 }
 
@@ -265,6 +269,8 @@ func (m *Mind) finish(status contracts.ActionStatus, reason *contracts.ActionRea
 	if idea.Verb == Gather && came == Good {
 		m.gathered(idea.Kind, d.Got)
 	}
+	m.Lately = append(m.Lately, Did{d.Command.ObservedTick, idea, came})
+	m.Lately = m.Lately[max(0, len(m.Lately)-roomLately):]
 	m.Known.learn(idea, came, d.Got, m.Tick, m.ticks(m.patience()))
 	if idea.Verb == Eat && idea.Kind != "" && (came == Good || came == Result(contracts.ActionReasonCodeNotFood)) {
 		m.tasted(idea.Kind, came == Good)
@@ -330,11 +336,19 @@ func (m *Mind) ticks(millis int64) contracts.Tick {
 	return contracts.Tick(max(1, millis/m.StepMS))
 }
 
+// mark tells its commands and questions from those of any other mind. They are
+// seen in the world's log and at a provider, and the seed they come from would
+// give away its character. So it is a digest, which leads back to nothing.
+func (m *Mind) mark() string {
+	sum := sha256.Sum256(fmt.Appendf(nil, "a mind's mark %d", m.Birth.Seed))
+	return hex.EncodeToString(sum[:8])
+}
+
 // do turns an idea into a command of its own name.
 func (m *Mind) do(idea Idea, action contracts.ActionParams, o contracts.Observation) {
 	m.Commands++
 	m.Doing = &Doing{Idea: idea, At: o.Self.Transform.Position, Command: contracts.ActionCommand{
-		CommandID: contracts.CommandID(fmt.Sprintf("cmd_%016x%010x", m.Birth.Seed, m.Commands)), WorldID: m.Birth.WorldID, CreatureID: m.Birth.CreatureID,
+		CommandID: contracts.CommandID(fmt.Sprintf("cmd_%s%010x", m.mark(), m.Commands)), WorldID: m.Birth.WorldID, CreatureID: m.Birth.CreatureID,
 		Issuer: contracts.CommandIssuerMind, ObservedTick: o.Tick, ExpiresAtTick: o.Tick + m.ticks(30_000),
 		// The mind has no clock but the world's.
 		IssuedAtUnixMillis: contracts.UnixMillis(o.SimMillis), Action: action, SupersedesCommandID: m.Leaves,

@@ -350,6 +350,52 @@
           }
         }
       }
+    },
+    "/v1/worlds/{worldId}/creatures/{creatureId}/panel": {
+      "get": {
+        "operationId": "getCreaturePanel",
+        "summary": "What the creature's mind shows of itself, as it told last, and whether the mind is there. For reading only. Its character is never in it.",
+        "parameters": [
+          {
+            "name": "worldId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../common.schema.json#/$defs/WorldId"
+            }
+          },
+          {
+            "name": "creatureId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../common.schema.json#/$defs/EntityId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The panel, or only the presence until a mind has told one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../mind-panel.schema.json#/$defs/CreaturePanel"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown world",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

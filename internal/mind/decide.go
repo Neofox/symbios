@@ -580,8 +580,13 @@ func plain(kind string) string {
 		return kind
 	}
 	name = strings.ReplaceAll(name, "_", " ")
-	if small, ok := strings.CutSuffix(name, " small"); ok {
-		name = "small " + small
+	small := strings.HasSuffix(name, " small")
+	name = strings.TrimSuffix(name, " small")
+	if name == "round" {
+		name = "round tree"
+	}
+	if small {
+		name = "small " + name
 	}
 	if group == "seed" {
 		name += " seed"

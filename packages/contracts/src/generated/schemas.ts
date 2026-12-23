@@ -6364,6 +6364,389 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       }
     }
   },
+  "https://symbios.invalid/contracts/v1/mind-panel.schema.json": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://symbios.invalid/contracts/v1/mind-panel.schema.json",
+    "title": "MindPanel",
+    "description": "What a creature's mind shows of itself, for reading only (ADR 0028). The mind writes it from what it has saved and tells it through its door; the world's server passes it on and uses none of it. Its character is never in it.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "tick",
+      "asleep",
+      "character",
+      "lately",
+      "thoughts",
+      "supposes",
+      "foods",
+      "rules",
+      "makes",
+      "remembers",
+      "counts",
+      "models"
+    ],
+    "properties": {
+      "tick": {
+        "$ref": "common.schema.json#/$defs/Tick"
+      },
+      "asleep": {
+        "type": "boolean"
+      },
+      "character": {
+        "description": "Always sealed: a reader learns who it is by watching. It is said here so that a missing line is not taken for a fault.",
+        "$ref": "#/$defs/PanelCharacter"
+      },
+      "doing": {
+        "description": "What it is doing. Absent between two things.",
+        "$ref": "#/$defs/PanelDeed"
+      },
+      "lately": {
+        "description": "What it did before, the newest first.",
+        "type": "array",
+        "maxItems": 12,
+        "items": {
+          "$ref": "#/$defs/PanelDeed"
+        }
+      },
+      "asking": {
+        "description": "The question to a language model that it waits for.",
+        "$ref": "#/$defs/PanelQuestion"
+      },
+      "thoughts": {
+        "description": "What came of small and deep thoughts, the newest first.",
+        "type": "array",
+        "maxItems": 20,
+        "items": {
+          "$ref": "#/$defs/PanelThought"
+        }
+      },
+      "supposes": {
+        "description": "What it only supposes and has not tried, or not often enough.",
+        "type": "array",
+        "maxItems": 60,
+        "items": {
+          "$ref": "#/$defs/PanelGuess"
+        }
+      },
+      "foods": {
+        "description": "What it has eaten and found good.",
+        "type": "array",
+        "maxItems": 60,
+        "items": {
+          "$ref": "#/$defs/PanelText"
+        }
+      },
+      "rules": {
+        "description": "Rules of thumb that it worked out itself and acts on.",
+        "type": "array",
+        "maxItems": 60,
+        "items": {
+          "$ref": "#/$defs/PanelRule"
+        }
+      },
+      "makes": {
+        "description": "What it has made, and whether it can do it by now.",
+        "type": "array",
+        "maxItems": 60,
+        "items": {
+          "$ref": "#/$defs/PanelSkill"
+        }
+      },
+      "remembers": {
+        "description": "Moments that mattered to it, the newest first.",
+        "type": "array",
+        "maxItems": 20,
+        "items": {
+          "$ref": "#/$defs/PanelMemory"
+        }
+      },
+      "counts": {
+        "$ref": "#/$defs/PanelCounts"
+      },
+      "models": {
+        "$ref": "#/$defs/PanelModels"
+      },
+      "spending": {
+        "description": "Absent when it asks no models.",
+        "$ref": "budget-status.schema.json"
+      }
+    },
+    "$defs": {
+      "PanelText": {
+        "title": "PanelText",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      },
+      "PanelCharacter": {
+        "title": "PanelCharacter",
+        "type": "string",
+        "enum": [
+          "sealed"
+        ]
+      },
+      "MindLayer": {
+        "title": "MindLayer",
+        "description": "Where an idea came from: its built-in rules, what it learned itself, or one of three kinds of question to a language model.",
+        "type": "string",
+        "enum": [
+          "rules",
+          "experience",
+          "judgement",
+          "small_thought",
+          "deep_thought"
+        ]
+      },
+      "PanelDeed": {
+        "title": "PanelDeed",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tick",
+          "what",
+          "why",
+          "layer"
+        ],
+        "properties": {
+          "tick": {
+            "description": "When it set out to do it.",
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "what": {
+            "$ref": "#/$defs/PanelText"
+          },
+          "why": {
+            "$ref": "#/$defs/PanelText"
+          },
+          "layer": {
+            "$ref": "#/$defs/MindLayer"
+          },
+          "came": {
+            "description": "What came of it. Absent while it is still at it.",
+            "$ref": "#/$defs/PanelText"
+          }
+        }
+      },
+      "PanelQuestion": {
+        "title": "PanelQuestion",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tick",
+          "layer",
+          "about"
+        ],
+        "properties": {
+          "tick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "layer": {
+            "$ref": "#/$defs/MindLayer"
+          },
+          "about": {
+            "$ref": "#/$defs/PanelText"
+          }
+        }
+      },
+      "PanelThought": {
+        "title": "PanelThought",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tick",
+          "layer",
+          "about",
+          "text"
+        ],
+        "properties": {
+          "tick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "layer": {
+            "$ref": "#/$defs/MindLayer"
+          },
+          "about": {
+            "$ref": "#/$defs/PanelText"
+          },
+          "text": {
+            "$ref": "#/$defs/PanelText"
+          }
+        }
+      },
+      "PanelGuess": {
+        "title": "PanelGuess",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "layer"
+        ],
+        "properties": {
+          "text": {
+            "$ref": "#/$defs/PanelText"
+          },
+          "layer": {
+            "$ref": "#/$defs/MindLayer"
+          }
+        }
+      },
+      "PanelRule": {
+        "title": "PanelRule",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "$ref": "#/$defs/PanelText"
+          },
+          "right": {
+            "description": "How often it held up lately.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "wrong": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          }
+        }
+      },
+      "PanelSkill": {
+        "title": "PanelSkill",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "makes",
+          "needs",
+          "worked",
+          "failed",
+          "canDo"
+        ],
+        "properties": {
+          "makes": {
+            "$ref": "#/$defs/PanelText"
+          },
+          "needs": {
+            "$ref": "#/$defs/PanelText"
+          },
+          "worked": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "canDo": {
+            "description": "False while it is only an idea: it worked once, or has failed three times in a row.",
+            "type": "boolean"
+          }
+        }
+      },
+      "PanelMemory": {
+        "title": "PanelMemory",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tick",
+          "text"
+        ],
+        "properties": {
+          "tick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "text": {
+            "$ref": "#/$defs/PanelText"
+          }
+        }
+      },
+      "PanelCounts": {
+        "title": "PanelCounts",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kinds",
+          "places",
+          "moments",
+          "deeds"
+        ],
+        "properties": {
+          "kinds": {
+            "description": "Kinds of things it knows.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "places": {
+            "description": "Single things it remembers, and where.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "moments": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "deeds": {
+            "description": "All it ever set out to do.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "PanelModels": {
+        "title": "PanelModels",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "on"
+        ],
+        "properties": {
+          "on": {
+            "description": "Whether it can ask language models at all.",
+            "type": "boolean"
+          },
+          "why": {
+            "description": "What is missing when it cannot.",
+            "$ref": "#/$defs/PanelText"
+          }
+        }
+      },
+      "CreaturePanel": {
+        "title": "CreaturePanel",
+        "description": "GET /v1/worlds/{worldId}/creatures/{creatureId}/panel: what the creature's mind told last, and whether it is there.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "creatureId",
+          "presence"
+        ],
+        "properties": {
+          "creatureId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "presence": {
+            "description": "away: the body dozes, and the panel is as old as toldUnixMillis says.",
+            "$ref": "world-event.schema.json#/$defs/MindPresence"
+          },
+          "toldUnixMillis": {
+            "$ref": "common.schema.json#/$defs/UnixMillis"
+          },
+          "panel": {
+            "description": "Absent until a mind has told one since the server started.",
+            "$ref": "#"
+          }
+        }
+      }
+    }
+  },
   "https://symbios.invalid/contracts/v1/mind-reply.schema.json": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://symbios.invalid/contracts/v1/mind-reply.schema.json",
@@ -6544,7 +6927,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://symbios.invalid/contracts/v1/mind-request.schema.json",
     "title": "MindRequest",
-    "description": "What a creature's mind sends through its door, one WebSocket (ADR 0028): a hello first, then looks and actions. Each request with an id gets one MindReply with the same id.",
+    "description": "What a creature's mind sends through its door, one WebSocket (ADR 0028): a hello first, then looks and actions, and now and then what it shows of itself. Each request with an id gets one MindReply with the same id.",
     "oneOf": [
       {
         "$ref": "#/$defs/MindHello"
@@ -6554,6 +6937,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       {
         "$ref": "#/$defs/MindAct"
+      },
+      {
+        "$ref": "#/$defs/MindTell"
       }
     ],
     "$defs": {
@@ -6626,6 +7012,24 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "command": {
             "$ref": "action-command.schema.json"
+          }
+        }
+      },
+      "MindTell": {
+        "title": "MindTell",
+        "description": "What the mind shows of itself. The server keeps the last one for readers. It gets no reply and changes nothing in the world.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "panel"
+        ],
+        "properties": {
+          "type": {
+            "const": "tell"
+          },
+          "panel": {
+            "$ref": "mind-panel.schema.json"
           }
         }
       }

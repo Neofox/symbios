@@ -11,14 +11,16 @@ import (
 var _ = fmt.Errorf
 
 // MindRequest: What a creature's mind sends through its door, one WebSocket
-// (ADR 0028): a hello first, then looks and actions. Each request with an id
-// gets one MindReply with the same id.
+// (ADR 0028): a hello first, then looks and actions, and now and then what it
+// shows of itself. Each request with an id gets one MindReply with the same
+// id.
 //
 // MindRequest is a discriminated union on "type"; exactly one field must be set.
 type MindRequest struct {
 	MindHello *MindHello
 	MindLook  *MindLook
 	MindAct   *MindAct
+	MindTell  *MindTell
 }
 
 // SchemaName returns the contract name used for validation.
@@ -33,6 +35,8 @@ func (u MindRequest) Type() string {
 		return "look"
 	case u.MindAct != nil:
 		return "act"
+	case u.MindTell != nil:
+		return "tell"
 	}
 	return ""
 }
@@ -49,6 +53,9 @@ func (u MindRequest) MarshalJSONTo(enc *jsontext.Encoder) error {
 	}
 	if u.MindAct != nil {
 		v, n = u.MindAct, n+1
+	}
+	if u.MindTell != nil {
+		v, n = u.MindTell, n+1
 	}
 	if n != 1 {
 		return fmt.Errorf("contracts: MindRequest needs exactly one variant, got %d", n)
@@ -79,6 +86,9 @@ func (u *MindRequest) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "act":
 		u.MindAct = new(MindAct)
 		return json.Unmarshal(raw, u.MindAct, json.RejectUnknownMembers(true))
+	case "tell":
+		u.MindTell = new(MindTell)
+		return json.Unmarshal(raw, u.MindTell, json.RejectUnknownMembers(true))
 	}
 	return fmt.Errorf("contracts: MindRequest: unknown type %q", probe.D)
 }
@@ -142,5 +152,23 @@ func (v MindAct) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain MindAct
 	p := plain(v)
 	p.Type = "act"
+	return json.MarshalEncode(enc, p)
+}
+
+// MindTell: What the mind shows of itself. The server keeps the last one for
+// readers. It gets no reply and changes nothing in the world.
+type MindTell struct {
+	Type  string    `json:"type"`
+	Panel MindPanel `json:"panel"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (MindTell) SchemaName() string { return "MindTell" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v MindTell) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain MindTell
+	p := plain(v)
+	p.Type = "tell"
 	return json.MarshalEncode(enc, p)
 }

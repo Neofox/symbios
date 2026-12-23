@@ -689,3 +689,49 @@ func TestAWorldThatStopsSendsItsMindAway(t *testing.T) {
 		t.Fatal("an event after the doors closed")
 	}
 }
+
+// What a mind shows of itself is there for every reader, the last word of it
+// also when the mind has gone, and it takes the key to say anything.
+func TestAMindShowsItselfToReaders(t *testing.T) {
+	w := newIsland(t)
+	read := func() contracts.CreaturePanel {
+		t.Helper()
+		code, body := get(t, w.srv.URL+"/v1/worlds/wld_island/creatures/ent_000001/panel", "")
+		return mustContract[contracts.CreaturePanel](t, code, http.StatusOK, body)
+	}
+	if p := read(); p.Presence != contracts.MindPresenceAway || p.Panel != nil || p.ToldUnixMillis != nil {
+		t.Fatalf("before any mind: %+v", p)
+	}
+	before := w.log.Cursor("wld_island")
+	l, _ := w.dial(w.options())
+	panel := contracts.MindPanel{Tick: 7, Character: contracts.PanelCharacterSealed, Lately: []contracts.PanelDeed{}, Thoughts: []contracts.PanelThought{}, Supposes: []contracts.PanelGuess{},
+		Foods: []contracts.PanelText{"berry"}, Rules: []contracts.PanelRule{}, Makes: []contracts.PanelSkill{}, Remembers: []contracts.PanelMemory{}}
+	for tick := range contracts.Tick(3) {
+		panel.Tick = 7 + tick
+		if err := l.Tell(t.Context(), panel); err != nil {
+			t.Fatal(err)
+		}
+	}
+	eventually(t, "the last panel", func() bool { p := read(); return p.Panel != nil && p.Panel.Tick == 9 })
+	if p := read(); p.Presence != contracts.MindPresenceConnected || len(p.Panel.Foods) != 1 || p.ToldUnixMillis == nil {
+		t.Fatalf("while it is there: %+v", p)
+	}
+	// The world itself knows nothing of it: one event for the coming, and none more.
+	if n := w.log.Cursor("wld_island") - before; n > 2 {
+		t.Errorf("telling a panel left %d events", n)
+	}
+	// It still looks and acts after telling.
+	if _, err := l.Look(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	l.Close()
+	eventually(t, "it left", func() bool { return read().Presence == contracts.MindPresenceAway })
+	if p := read(); p.Panel == nil || p.Panel.Tick != 9 {
+		t.Fatalf("after it left: %+v", p)
+	}
+	for _, path := range []string{"/v1/worlds/wld_island/creatures/ent_000002/panel", "/v1/worlds/wld_other/creatures/ent_000001/panel"} {
+		if code, body := get(t, w.srv.URL+path, ""); code != http.StatusNotFound {
+			t.Errorf("%s: %d %s", path, code, body)
+		}
+	}
+}

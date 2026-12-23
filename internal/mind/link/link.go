@@ -116,6 +116,12 @@ func (l *Link) Err() error {
 	return l.err
 }
 
+// Tell shows the world's server what the mind shows of itself. It gets no
+// reply.
+func (l *Link) Tell(ctx context.Context, p contracts.MindPanel) error {
+	return l.write(ctx, contracts.MindRequest{MindTell: &contracts.MindTell{Panel: p}})
+}
+
 // Close leaves the world. The creature dozes some seconds later.
 func (l *Link) Close() {
 	l.leave.Do(func() { close(l.closing) })

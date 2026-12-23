@@ -82,9 +82,10 @@ func run(log *slog.Logger) (err error) {
 	log.Info("mind: awake", "inputs", m.Inputs, "tick", m.Tick)
 	l := live.Life{Mind: m, Journal: j, URL: env("SYMBIOS_RUNTIME_URL", "http://127.0.0.1:8080"), Key: key, Log: log}
 	if thinker != nil {
-		l.Think = thinker.Think
+		l.Think, l.Spending, l.Models = thinker.Think, thinker.Ledger.Status, contracts.PanelModels{On: true}
 		log.Info("mind: it can ask models", "judgements", thinker.Quick.ID, "small", thinker.Small.ID, "deep", thinker.Deep.ID)
 	} else {
+		l.Models = contracts.PanelModels{Why: new(contracts.PanelText("No model is asked: " + why + "."))}
 		log.Info("mind: it lives by its own rules alone", "why", why)
 	}
 	return l.Run(ctx)

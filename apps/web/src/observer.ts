@@ -1,6 +1,7 @@
 import {
   type ApiError,
   type BlockWorld,
+  type CreaturePanel,
   ContractValidationError,
   CURRENT_PROTOCOL_VERSION,
   type Epoch,
@@ -120,6 +121,19 @@ export class ObserverClient {
     const snapshot = parse("WorldSnapshot", body);
     if (snapshot.worldId !== worldId) throw new Error(`snapshot for wrong world: expected ${worldId}, got ${snapshot.worldId}`);
     return snapshot;
+  }
+
+  /** What the creature's mind shows of itself, or undefined in a world that a script drives. */
+  async creaturePanel(worldId: string, creatureId: string): Promise<CreaturePanel | undefined> {
+    const path = `/v1/worlds/${encodeURIComponent(worldId)}/creatures/${encodeURIComponent(creatureId)}/panel`;
+    try {
+      const panel = parse("CreaturePanel", await this.#get(path));
+      if (panel.creatureId !== creatureId) throw new Error(`panel of ${panel.creatureId}, expected ${creatureId}`);
+      return panel;
+    } catch (e) {
+      if (e instanceof ObserverHttpError && e.status === 404) return undefined;
+      throw e;
+    }
   }
 
   async eventPage(worldId: string, after: number, limit = EVENT_PAGE_SIZE, signal?: AbortSignal): Promise<EventPage> {

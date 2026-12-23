@@ -15,6 +15,7 @@ import { loadLabStart, resumeLab } from "../stream/field-session.ts";
 import { sampleView } from "../render/field-overlay.ts";
 import type { mountComparison } from "./comparison-panel.ts";
 import { Hud } from "./hud.ts";
+import { MindCard } from "./mind-panel.ts";
 import { hasVegetationSamples, loadCharts } from "./vegetation-charts.ts";
 import { calendarLabel } from "./readings.ts";
 import { bindCameraInput } from "./input.ts";
@@ -370,6 +371,10 @@ async function main(): Promise<void> {
   };
   views.onchange = () => go(views.value);
   if (!lab) hud.addControl(views);
+  // Only a live world has a mind to show.
+  const observer = new ObserverClient(location.origin);
+  const mind = live ? new MindCard(hud.root, world.clock, () => observer.creaturePanel(LIVE_WORLD, CREATURE)) : undefined;
+  if (mind) hud.addButtons({ Mind: { onClick: () => mind.toggle(), active: () => mind.open } });
   hud.addButtons({ Tools: { onClick: () => hud.toggleTools(), active: () => hud.toolsOpen } });
 
   bindCameraInput(canvas, scene.rig, (x, y) => {
@@ -387,6 +392,7 @@ async function main(): Promise<void> {
     else if (k === "f") scene.rig.follow ? (scene.rig.follow = undefined) : followSelected();
     else if (k === "p") scene.rig.togglePerspective();
     else if (k === "h") hud.visible = !hud.visible;
+    else if (k === "m") mind?.toggle();
     else if (k === "g") void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
     else if (k === "tab") {
       e.preventDefault();

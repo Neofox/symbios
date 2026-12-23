@@ -210,6 +210,20 @@ export const schemaLocations = {
   LabSuiteRow: "https://symbios.invalid/contracts/v1/lab-suite.schema.json#/$defs/LabSuiteRow",
   LabReproducibility: "https://symbios.invalid/contracts/v1/lab-suite.schema.json#/$defs/LabReproducibility",
   LabFailure: "https://symbios.invalid/contracts/v1/lab-suite.schema.json#/$defs/LabFailure",
+  MindPanel: "https://symbios.invalid/contracts/v1/mind-panel.schema.json",
+  PanelText: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelText",
+  PanelCharacter: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelCharacter",
+  MindLayer: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/MindLayer",
+  PanelDeed: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelDeed",
+  PanelQuestion: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelQuestion",
+  PanelThought: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelThought",
+  PanelGuess: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelGuess",
+  PanelRule: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelRule",
+  PanelSkill: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelSkill",
+  PanelMemory: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelMemory",
+  PanelCounts: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelCounts",
+  PanelModels: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelModels",
+  CreaturePanel: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/CreaturePanel",
   MindReply: "https://symbios.invalid/contracts/v1/mind-reply.schema.json",
   MindWelcome: "https://symbios.invalid/contracts/v1/mind-reply.schema.json#/$defs/MindWelcome",
   MindSeen: "https://symbios.invalid/contracts/v1/mind-reply.schema.json#/$defs/MindSeen",
@@ -221,6 +235,7 @@ export const schemaLocations = {
   MindHello: "https://symbios.invalid/contracts/v1/mind-request.schema.json#/$defs/MindHello",
   MindLook: "https://symbios.invalid/contracts/v1/mind-request.schema.json#/$defs/MindLook",
   MindAct: "https://symbios.invalid/contracts/v1/mind-request.schema.json#/$defs/MindAct",
+  MindTell: "https://symbios.invalid/contracts/v1/mind-request.schema.json#/$defs/MindTell",
   Observation: "https://symbios.invalid/contracts/v1/observation.schema.json",
   SelfState: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/SelfState",
   ObservedStationState: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedStationState",
@@ -548,6 +563,20 @@ export interface ContractTypes {
   LabSuiteRow: T.LabSuiteRow;
   LabReproducibility: T.LabReproducibility;
   LabFailure: T.LabFailure;
+  MindPanel: T.MindPanel;
+  PanelText: T.PanelText;
+  PanelCharacter: T.PanelCharacter;
+  MindLayer: T.MindLayer;
+  PanelDeed: T.PanelDeed;
+  PanelQuestion: T.PanelQuestion;
+  PanelThought: T.PanelThought;
+  PanelGuess: T.PanelGuess;
+  PanelRule: T.PanelRule;
+  PanelSkill: T.PanelSkill;
+  PanelMemory: T.PanelMemory;
+  PanelCounts: T.PanelCounts;
+  PanelModels: T.PanelModels;
+  CreaturePanel: T.CreaturePanel;
   MindReply: T.MindReply;
   MindWelcome: T.MindWelcome;
   MindSeen: T.MindSeen;
@@ -559,6 +588,7 @@ export interface ContractTypes {
   MindHello: T.MindHello;
   MindLook: T.MindLook;
   MindAct: T.MindAct;
+  MindTell: T.MindTell;
   Observation: T.Observation;
   SelfState: T.SelfState;
   ObservedStationState: T.ObservedStationState;

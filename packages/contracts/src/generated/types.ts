@@ -1987,6 +1987,136 @@ export interface LabFailure {
   startTick?: Tick;
 }
 
+// ---- mind-panel.schema.json ----
+
+/**
+ * What a creature's mind shows of itself, for reading only (ADR 0028). The mind writes it
+ * from what it has saved and tells it through its door; the world's server passes it on and
+ * uses none of it. Its character is never in it.
+ */
+export interface MindPanel {
+  tick: Tick;
+  asleep: boolean;
+  /**
+   * Always sealed: a reader learns who it is by watching. It is said here so that a missing
+   * line is not taken for a fault.
+   */
+  character: PanelCharacter;
+  /** What it is doing. Absent between two things. */
+  doing?: PanelDeed;
+  /** What it did before, the newest first. */
+  lately: PanelDeed[];
+  /** The question to a language model that it waits for. */
+  asking?: PanelQuestion;
+  /** What came of small and deep thoughts, the newest first. */
+  thoughts: PanelThought[];
+  /** What it only supposes and has not tried, or not often enough. */
+  supposes: PanelGuess[];
+  /** What it has eaten and found good. */
+  foods: PanelText[];
+  /** Rules of thumb that it worked out itself and acts on. */
+  rules: PanelRule[];
+  /** What it has made, and whether it can do it by now. */
+  makes: PanelSkill[];
+  /** Moments that mattered to it, the newest first. */
+  remembers: PanelMemory[];
+  counts: PanelCounts;
+  models: PanelModels;
+  /** Absent when it asks no models. */
+  spending?: BudgetStatus;
+}
+
+export type PanelText = string;
+
+export type PanelCharacter = "sealed";
+export const PanelCharacterValues = ["sealed"] as const satisfies readonly PanelCharacter[];
+
+/**
+ * Where an idea came from: its built-in rules, what it learned itself, or one of three kinds
+ * of question to a language model.
+ */
+export type MindLayer = "rules" | "experience" | "judgement" | "small_thought" | "deep_thought";
+export const MindLayerValues = ["rules", "experience", "judgement", "small_thought", "deep_thought"] as const satisfies readonly MindLayer[];
+
+export interface PanelDeed {
+  /** When it set out to do it. */
+  tick: Tick;
+  what: PanelText;
+  why: PanelText;
+  layer: MindLayer;
+  /** What came of it. Absent while it is still at it. */
+  came?: PanelText;
+}
+
+export interface PanelQuestion {
+  tick: Tick;
+  layer: MindLayer;
+  about: PanelText;
+}
+
+export interface PanelThought {
+  tick: Tick;
+  layer: MindLayer;
+  about: PanelText;
+  text: PanelText;
+}
+
+export interface PanelGuess {
+  text: PanelText;
+  layer: MindLayer;
+}
+
+export interface PanelRule {
+  text: PanelText;
+  /** How often it held up lately. */
+  right?: number;
+  wrong?: number;
+}
+
+export interface PanelSkill {
+  makes: PanelText;
+  needs: PanelText;
+  worked: number;
+  failed: number;
+  /** False while it is only an idea: it worked once, or has failed three times in a row. */
+  canDo: boolean;
+}
+
+export interface PanelMemory {
+  tick: Tick;
+  text: PanelText;
+}
+
+export interface PanelCounts {
+  /** Kinds of things it knows. */
+  kinds: number;
+  /** Single things it remembers, and where. */
+  places: number;
+  moments: number;
+  /** All it ever set out to do. */
+  deeds: number;
+}
+
+export interface PanelModels {
+  /** Whether it can ask language models at all. */
+  on: boolean;
+  /** What is missing when it cannot. */
+  why?: PanelText;
+}
+
+/**
+ * GET /v1/worlds/{worldId}/creatures/{creatureId}/panel: what the creature's mind told last,
+ * and whether it is there.
+ */
+export interface CreaturePanel {
+  creatureId: EntityId;
+  /** away: the body dozes, and the panel is as old as toldUnixMillis says. */
+  presence: MindPresence;
+  toldUnixMillis?: UnixMillis;
+  /** Absent until a mind has told one since the server started. */
+  panel?: MindPanel;
+}
+
 // ---- mind-reply.schema.json ----
 
 /**
@@ -2059,9 +2189,10 @@ export interface MindRefusal {
 
 /**
  * What a creature's mind sends through its door, one WebSocket (ADR 0028): a hello first,
- * then looks and actions. Each request with an id gets one MindReply with the same id.
+ * then looks and actions, and now and then what it shows of itself. Each request with an id
+ * gets one MindReply with the same id.
  */
-export type MindRequest = MindHello | MindLook | MindAct;
+export type MindRequest = MindHello | MindLook | MindAct | MindTell;
 export const MindRequestDiscriminator = "type";
 
 /** Chosen by the mind, to match a reply with its request on one connection. */
@@ -2095,6 +2226,15 @@ export interface MindAct {
   type: "act";
   id: MindRequestId;
   command: ActionCommand;
+}
+
+/**
+ * What the mind shows of itself. The server keeps the last one for readers. It gets no reply
+ * and changes nothing in the world.
+ */
+export interface MindTell {
+  type: "tell";
+  panel: MindPanel;
 }
 
 // ---- observation.schema.json ----

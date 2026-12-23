@@ -208,7 +208,7 @@ func (m *Mind) wonder(o contracts.Observation) {
 	t.Count++
 	t.Today[p.Layer]++
 	t.Asked[p.Layer]++
-	q := &Question{ID: fmt.Sprintf("req_%016x%06x", m.Birth.Seed, t.Count), Layer: p.Layer, About: p.About, Of: p.Of, Facts: m.facts(o, p)}
+	q := &Question{ID: fmt.Sprintf("req_%s%06x", m.mark(), t.Count), Layer: p.Layer, About: p.About, Of: p.Of, Facts: m.facts(o, p)}
 	if p.Layer == Judgement {
 		q.Judge = m.judges(p)
 	}

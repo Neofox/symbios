@@ -22,7 +22,7 @@ import (
 //
 // While it is open the mind is connected. The mind says hello, and is told
 // what happened to its creature since the event it names. Then it looks and
-// acts, one request after the other. It is told of new events as they are
+// acts, one request after the other, and tells what it shows of itself. It is told of new events as they are
 // saved, and at least once a second how far the world is saved.
 //
 // The world never waits for a mind. Requests are taken at doorRequestsPerSecond
@@ -308,7 +308,11 @@ func (d *doorVisit) answer(ctx context.Context) error {
 		}
 		m, err := contracts.Decode[contracts.MindRequest](data)
 		if err != nil || m.MindHello != nil {
-			return &doorRefusal{Code: contracts.ErrorCodeInvalidContract, Message: "not a look or an action"}
+			return &doorRefusal{Code: contracts.ErrorCodeInvalidContract, Message: "not a look, an action or a panel"}
+		}
+		if m.MindTell != nil {
+			d.s.panels.put(d.id, m.MindTell.Panel)
+			continue
 		}
 		reply, err := d.reply(ctx, m)
 		if err != nil {

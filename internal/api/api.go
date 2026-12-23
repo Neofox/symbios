@@ -42,7 +42,8 @@ type Server struct {
 	// It must stay within hello's 100 ms to 60 s.
 	StreamHeartbeat time.Duration
 
-	doors doorway
+	doors  doorway
+	panels panels
 }
 
 // Handler returns the routed handler with the baseline middleware applied.
@@ -55,6 +56,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/worlds/{worldId}/events", s.events)
 	mux.HandleFunc("GET /v1/worlds/{worldId}/stream", s.stream)
 	mux.HandleFunc("GET /v1/worlds/{worldId}/creatures/{creatureId}/mind", s.creatureKey(s.mind))
+	mux.HandleFunc("GET /v1/worlds/{worldId}/creatures/{creatureId}/panel", s.panel)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, http.StatusNotFound, contracts.ErrorCodeNotFound, "no such endpoint")
 	})

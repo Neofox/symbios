@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync/atomic"
 	"time"
 
 	"symbios/generated/go/contracts"
@@ -33,6 +34,12 @@ type Life struct {
 	Log     *slog.Logger
 	// Think asks a model. Nil is a mind without models.
 	Think func(context.Context, mind.Question) mind.Answer
+	// Models says for the panel whether it can ask one, and Spending what that
+	// cost. Spending may be nil.
+	Models   contracts.PanelModels
+	Spending func(context.Context) (contracts.BudgetStatus, error)
+
+	spent atomic.Pointer[contracts.BudgetStatus] // the last that Spending said
 
 	// answers wait here for the mind. A thought goes on when the connection
 	// ends, for it is paid for.
@@ -50,6 +57,9 @@ var errHalted = errors.New("halted")
 // is tried again.
 func (l *Life) Run(ctx context.Context) error {
 	l.answers = make(chan mind.Answer, 4) // it asks one thing at a time
+	if l.Spending != nil {
+		go l.count(ctx)
+	}
 	first := l.pause
 	if first == 0 {
 		first = time.Second
@@ -106,7 +116,17 @@ func (l *Life) visit(ctx context.Context) error {
 	defer stop()
 	replies := make(chan contracts.MindReply, 2) // one look and one action at most
 	want, err := l.take(mind.Input{Reply: &contracts.MindReply{MindWelcome: &welcome}})
+	var told time.Time
 	for err == nil {
+		// The world tells the time each second, so this comes round as often.
+		if time.Since(told) >= tellEvery {
+			told = time.Now()
+			p := l.Mind.Panel()
+			p.Models, p.Spending = l.Models, l.spent.Load()
+			if err := door.Tell(ctx, p); err != nil {
+				l.Log.Warn("mind: its panel was not told", "err", err)
+			}
+		}
 		l.ask(ctx, door, want, replies)
 		if want.Ask != nil {
 			l.think(life, *want.Ask)
@@ -194,6 +214,35 @@ func (l *Life) ask(ctx context.Context, door *link.Link, want mind.Want, replies
 	}
 }
 
+// tellEvery is how often it tells its panel at most, and countEvery how often
+// it adds up what it spent. A thought is counted at once.
+const (
+	tellEvery  = time.Second
+	countEvery = time.Minute
+)
+
+func (l *Life) count(ctx context.Context) {
+	for {
+		l.addUp(ctx)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(countEvery):
+		}
+	}
+}
+
+func (l *Life) addUp(ctx context.Context) {
+	if l.Spending == nil {
+		return
+	}
+	if s, err := l.Spending(ctx); err == nil {
+		l.spent.Store(&s)
+	} else if ctx.Err() == nil {
+		l.Log.Warn("mind: what it spent could not be added up", "err", err)
+	}
+}
+
 // think asks a model, without holding anything up. A question that a crash
 // cut off is not asked again: it may have been paid for. The mind stops
 // waiting for it by itself.
@@ -202,6 +251,7 @@ func (l *Life) think(ctx context.Context, q mind.Question) {
 		a := mind.Answer{ID: q.ID, Failed: "off"}
 		if l.Think != nil {
 			a = l.Think(ctx, q)
+			l.addUp(ctx)
 		}
 		select {
 		case l.answers <- a:

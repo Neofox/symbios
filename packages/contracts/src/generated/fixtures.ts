@@ -803,6 +803,126 @@ export const CreatureBodyFixtures: Readonly<Record<string, T.CreatureBody>> = {
   },
 };
 
+export const CreaturePanelFixtures: Readonly<Record<string, T.CreaturePanel>> = {
+  "nobody-yet": {
+    "creatureId": "ent_000001",
+    "presence": "away"
+  },
+  "thinking": {
+    "creatureId": "ent_000001",
+    "presence": "connected",
+    "toldUnixMillis": 1798000000000,
+    "panel": {
+      "tick": 18000,
+      "asleep": false,
+      "character": "sealed",
+      "doing": {
+        "tick": 17980,
+        "what": "tastes plum",
+        "why": "It supposes that plum is good to eat.",
+        "layer": "judgement"
+      },
+      "lately": [
+        {
+          "tick": 17900,
+          "what": "runs after the rabbit",
+          "why": "It makes a dash for the rabbit, for fun.",
+          "layer": "rules",
+          "came": "it got away"
+        }
+      ],
+      "asking": {
+        "tick": 17970,
+        "layer": "small_thought",
+        "about": "What is this, and what could it try: resin and twig?"
+      },
+      "thoughts": [
+        {
+          "tick": 12000,
+          "layer": "deep_thought",
+          "about": "what it could make",
+          "text": "A sharp stone needs a handle."
+        }
+      ],
+      "supposes": [
+        {
+          "text": "Something comes of resin and twig together.",
+          "layer": "deep_thought"
+        },
+        {
+          "text": "One gets twig from the oak.",
+          "layer": "experience"
+        }
+      ],
+      "foods": [
+        "berry"
+      ],
+      "rules": [
+        {
+          "text": "No blocks are good to eat."
+        },
+        {
+          "text": "One gets berry from the berry bush.",
+          "right": 4,
+          "wrong": 0
+        }
+      ],
+      "makes": [
+        {
+          "makes": "knife",
+          "needs": "1 stone, 1 twig",
+          "worked": 2,
+          "failed": 1,
+          "canDo": true
+        }
+      ],
+      "remembers": [
+        {
+          "tick": 900,
+          "text": "It tasted berry, and it was good."
+        }
+      ],
+      "counts": {
+        "kinds": 41,
+        "places": 120,
+        "moments": 60,
+        "deeds": 812
+      },
+      "models": {
+        "on": true
+      },
+      "spending": {
+        "monthStartUnixMillis": 1796083200000,
+        "monthEndUnixMillis": 1798761600000,
+        "settledMicrodollars": 17250000,
+        "reservedMicrodollars": 3600,
+        "todayMicrodollars": 413600,
+        "pricingVerified": true,
+        "lasting": true,
+        "trial": {
+          "name": "first-day",
+          "limitMicrodollars": 3000000,
+          "chargedMicrodollars": 410000
+        },
+        "byModel": [
+          {
+            "model": "example-deliberation-model",
+            "mode": "small_thought",
+            "requests": 812,
+            "chargedMicrodollars": 14100000
+          },
+          {
+            "model": "example-reflection-model",
+            "mode": "deep_thought",
+            "requests": 6,
+            "chargedMicrodollars": 3150000
+          }
+        ]
+      }
+    }
+  },
+};
+
 export const DeviceStatusFixtures: Readonly<Record<string, T.DeviceStatus>> = {
   "esp32-online": {
     "deviceId": "dev_esp32a",
@@ -2390,6 +2510,31 @@ export const LabVegetationPageFixtures: Readonly<Record<string, T.LabVegetationP
   },
 };
 
+export const MindPanelFixtures: Readonly<Record<string, T.MindPanel>> = {
+  "newborn": {
+    "tick": 1,
+    "asleep": false,
+    "character": "sealed",
+    "lately": [],
+    "thoughts": [],
+    "supposes": [],
+    "foods": [],
+    "rules": [],
+    "makes": [],
+    "remembers": [],
+    "counts": {
+      "kinds": 0,
+      "places": 0,
+      "moments": 0,
+      "deeds": 0
+    },
+    "models": {
+      "on": false,
+      "why": "No model is asked: no key (OPENAI_API_KEY)."
+    }
+  },
+};
+
 export const MindReplyFixtures: Readonly<Record<string, T.MindReply>> = {
   "heard-dozing": {
     "type": "heard",
@@ -2467,6 +2612,117 @@ export const MindRequestFixtures: Readonly<Record<string, T.MindRequest>> = {
   "look": {
     "type": "look",
     "id": 7
+  },
+  "tell": {
+    "type": "tell",
+    "panel": {
+      "tick": 18000,
+      "asleep": false,
+      "character": "sealed",
+      "doing": {
+        "tick": 17980,
+        "what": "tastes plum",
+        "why": "It supposes that plum is good to eat.",
+        "layer": "judgement"
+      },
+      "lately": [
+        {
+          "tick": 17900,
+          "what": "runs after the rabbit",
+          "why": "It makes a dash for the rabbit, for fun.",
+          "layer": "rules",
+          "came": "it got away"
+        }
+      ],
+      "asking": {
+        "tick": 17970,
+        "layer": "small_thought",
+        "about": "What is this, and what could it try: resin and twig?"
+      },
+      "thoughts": [
+        {
+          "tick": 12000,
+          "layer": "deep_thought",
+          "about": "what it could make",
+          "text": "A sharp stone needs a handle."
+        }
+      ],
+      "supposes": [
+        {
+          "text": "Something comes of resin and twig together.",
+          "layer": "deep_thought"
+        },
+        {
+          "text": "One gets twig from the oak.",
+          "layer": "experience"
+        }
+      ],
+      "foods": [
+        "berry"
+      ],
+      "rules": [
+        {
+          "text": "No blocks are good to eat."
+        },
+        {
+          "text": "One gets berry from the berry bush.",
+          "right": 4,
+          "wrong": 0
+        }
+      ],
+      "makes": [
+        {
+          "makes": "knife",
+          "needs": "1 stone, 1 twig",
+          "worked": 2,
+          "failed": 1,
+          "canDo": true
+        }
+      ],
+      "remembers": [
+        {
+          "tick": 900,
+          "text": "It tasted berry, and it was good."
+        }
+      ],
+      "counts": {
+        "kinds": 41,
+        "places": 120,
+        "moments": 60,
+        "deeds": 812
+      },
+      "models": {
+        "on": true
+      },
+      "spending": {
+        "monthStartUnixMillis": 1796083200000,
+        "monthEndUnixMillis": 1798761600000,
+        "settledMicrodollars": 17250000,
+        "reservedMicrodollars": 3600,
+        "todayMicrodollars": 413600,
+        "pricingVerified": true,
+        "lasting": true,
+        "trial": {
+          "name": "first-day",
+          "limitMicrodollars": 3000000,
+          "chargedMicrodollars": 410000
+        },
+        "byModel": [
+          {
+            "model": "example-deliberation-model",
+            "mode": "small_thought",
+            "requests": 812,
+            "chargedMicrodollars": 14100000
+          },
+          {
+            "model": "example-reflection-model",
+            "mode": "deep_thought",
+            "requests": 6,
+            "chargedMicrodollars": 3150000
+          }
+        ]
+      }
+    }
   },
 };
 
@@ -15540,6 +15796,7 @@ export const validFixtures = {
   CapabilityDefinition: CapabilityDefinitionFixtures,
   ClientMessage: ClientMessageFixtures,
   CreatureBody: CreatureBodyFixtures,
+  CreaturePanel: CreaturePanelFixtures,
   DeviceStatus: DeviceStatusFixtures,
   Entity: EntityFixtures,
   EntityDelta: EntityDeltaFixtures,
@@ -15560,6 +15817,7 @@ export const validFixtures = {
   LabTraceSelection: LabTraceSelectionFixtures,
   LabVegetationBudget: LabVegetationBudgetFixtures,
   LabVegetationPage: LabVegetationPageFixtures,
+  MindPanel: MindPanelFixtures,
   MindReply: MindReplyFixtures,
   MindRequest: MindRequestFixtures,
   Observation: ObservationFixtures,

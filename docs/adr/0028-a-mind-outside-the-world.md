@@ -41,6 +41,11 @@ creature, and a mind that is a program of its own.
 - **The mind owns what it is:** memories, rules, skills, character, the record of
   its life and the ledger of its spending, in a database of its own. It cannot
   read the world's.
+- **It shows itself for reading.** Once a second it tells a panel through its door:
+  what it does and why, which layer had the idea, what it knows and apart from that
+  what it only supposes, and what its thoughts cost. The server keeps the last one in
+  memory for readers (`GET …/creatures/{id}/panel`), and the world knows nothing of it.
+  The panel is written without a look at the character and says that it is sealed.
 - **Five layers of intelligence,** the lowest that can handle the moment first.
   Models advise. Plain rules choose, and the world checks.
 
