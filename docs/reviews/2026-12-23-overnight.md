@@ -3,8 +3,7 @@
 Jérôme went to sleep with "feel free to continue and execute plan 7 and/or 8 by
 yourself", and then: "I want the world to be READY for the creature so go ham.
 Merge and push everything in main as you are doing them". This page lists what
-landed on `main`, what he has approved, what still waits for him, and what he
-can turn back.
+landed on `main`, what he has approved, and what he can still turn back.
 
 ## What landed
 
@@ -31,13 +30,12 @@ passed, and the last is the control that must fail
 ([gate](../superpowers/evidence/2026-12-21-plan6/gate.md#the-other-re-runs)).
 It was not repeated on the recipes, animals and felt.
 
-## What waits for Jérôme
+## What Jérôme approved
 
-**Plan 6's rulings 1, 3 and 7** and its gates, in the
-[review record](2026-12-21-buildings.md).
-
-He approved the light and the animals as they look on the morning of
-23 December ("Approve both").
+On the morning of 23 December: the light and the animals as they look
+("Approve both"), and rulings 1, 3 and 7 of
+[plan 6](2026-12-21-buildings.md#4-rulings-made-while-building) ("Accept all
+three"). Nothing from this night waits for him any more.
 
 ## What he can turn back
 

@@ -50,7 +50,7 @@ v3. Checkpoint 19 and block format 3 are unchanged.
 | Home trip (gate 4) | `verify-home` exit 0 at `5f922d1`: 8 milestones, 11 windows, cursor 540. Again at the gate commit `9358007`, in the full suite: passed |
 | Workshop trip | `verify-workshop` exit 0 at `5f922d1`: 14 chains, 68 windows, cursor 14,759, with the same 298 commands. Again in the full suite at `9358007`: passed, with the same closing state |
 | Crops walk | Same ten commands and events, end 2,900 / cursor 43 |
-| Trapped water | `worldlab traps`: 0 columns, 0 pools. The screen itself changed, see [section 4](#4-rulings-you-have-not-seen) |
+| Trapped water | `worldlab traps`: 0 columns, 0 pools. The screen itself changed, see [section 4](#4-rulings-made-while-building) |
 | Everything outside the stamps | Unchanged: 0 cells, 1,323 props, 1,181 plants, 37 bodies of water |
 | Three years on five climates and a repeat, scarcity twice (gate 5) | All pass at `03d5b9c` |
 | Full suite, 177 rows (gate 5) | Passed at `9358007`, exit 0: 176 rows passed, and the no-dig control failed, as it must. 4 h 54 min with seven workers |
@@ -150,10 +150,11 @@ and the panes are opaque.
 | `sit` | The workshop trip, on the stool. [Record it](../superpowers/evidence/2026-12-15-w6/trip.md#reproduce-and-verify), stop the first lab server, run `go run ./cmd/worldlab view -case workshop -results <its dir>` and reload the page. Play from tick 71,317: it sits for one second. Go to 71,321 without playing to hold it. |
 | `tired` | No recording. See the [picture](../superpowers/evidence/2026-12-21-plan6/look.md#animations-task-13e-22-december-2026). |
 
-## 4. Rulings you have not seen
+## 4. Rulings made while building
 
-Claude made these while building. As far as the records show, none was put
-to you as a question. Each has its cost if it is wrong.
+Claude made these. Jérôme accepted 1, 3 and 7 on 23 December ("Accept all
+three"). The others were not put to him one by one: he was told they are
+listed here. Each has its cost if it is wrong.
 
 **The gates and the evidence**
 
@@ -225,12 +226,14 @@ cutaway.
 - [x] **The look now:** the bed pose and the eleven new clips (section 3). Approved on 22 December: "no thats great!".
 - [x] **The watchtower.** Its plateau cannot be reached on foot, only with
       ladders. It stays: "watchtower is fine as is".
-- [ ] **Performance against `main`:** measured, within your 20% limit. The largest
+- [x] **Performance against `main`:** nothing to decide, it is within your 20% limit. The largest
       slowdown is the idle tick, +13%. One frame-time reading came out at
       +36% and did not hold up when every frame was recorded
       ([numbers](../superpowers/evidence/2026-12-21-plan6/perf-branch.md)).
-- [ ] **The rulings** in section 4, above all 1, 3 and 7.
-- [ ] **The gates.** All eight have passed or, for performance, been measured.
+- [x] **The rulings** 1, 3 and 7 in section 4. Accepted on 23 December: "Accept all
+      three". The smaller ones stand until he says otherwise.
+- [x] **The gates.** Nothing to decide: all eight have passed or, for performance,
+      been measured. The merge was approved on that condition.
 - [x] **ADR 0025,** accepted with the merge.
 - [x] **The merge.** Approved in advance on 22 December ("yeah merge of
       course"). On 23 December: "Merge and push everything in main as you are
