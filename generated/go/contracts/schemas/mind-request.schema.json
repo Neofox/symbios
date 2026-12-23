@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/mind-request.schema.json",
+  "title": "MindRequest",
+  "description": "What a creature's mind sends through its door, one WebSocket (ADR 0028): a hello first, then looks and actions. Each request with an id gets one MindReply with the same id.",
+  "oneOf": [
+    { "$ref": "#/$defs/MindHello" },
+    { "$ref": "#/$defs/MindLook" },
+    { "$ref": "#/$defs/MindAct" }
+  ],
+  "$defs": {
+    "MindRequestId": {
+      "title": "MindRequestId",
+      "description": "Chosen by the mind, to match a reply with its request on one connection.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "MindHello": {
+      "title": "MindHello",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "protocolVersion", "after"],
+      "properties": {
+        "type": { "const": "hello" },
+        "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion" },
+        "beginning": {
+          "description": "The beginning of the world this mind belongs to, from its first welcome. The door refuses it in any other world. Absent for a mind that has not lived yet.",
+          "$ref": "common.schema.json#/$defs/Epoch"
+        },
+        "after": {
+          "description": "The last event this mind has taken in, 0 for none. The door tells it everything of its creature since.",
+          "$ref": "common.schema.json#/$defs/EventCursor"
+        }
+      }
+    },
+    "MindLook": {
+      "title": "MindLook",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id"],
+      "properties": {
+        "type": { "const": "look" },
+        "id": { "$ref": "#/$defs/MindRequestId" }
+      }
+    },
+    "MindAct": {
+      "title": "MindAct",
+      "description": "Asks for one action. The same commandId again is answered with the recorded outcome and done once.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id", "command"],
+      "properties": {
+        "type": { "const": "act" },
+        "id": { "$ref": "#/$defs/MindRequestId" },
+        "command": { "$ref": "action-command.schema.json" }
+      }
+    }
+  }
+}

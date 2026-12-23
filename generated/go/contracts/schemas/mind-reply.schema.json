@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/mind-reply.schema.json",
+  "title": "MindReply",
+  "description": "What the world sends a creature's mind through its door (ADR 0028). savedTick says how far the world is saved. After a crash it goes on from there, so a mind keeps what it saw at a tick only once savedTick has reached that tick.",
+  "oneOf": [
+    { "$ref": "#/$defs/MindWelcome" },
+    { "$ref": "#/$defs/MindSeen" },
+    { "$ref": "#/$defs/MindOutcome" },
+    { "$ref": "#/$defs/MindHeard" },
+    { "$ref": "#/$defs/MindRefusal" }
+  ],
+  "$defs": {
+    "MindWelcome": {
+      "title": "MindWelcome",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "protocolVersion", "worldId", "creatureId", "beginning", "epoch", "stepMillis", "tick", "savedTick"],
+      "properties": {
+        "type": { "const": "welcome" },
+        "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion" },
+        "worldId": { "$ref": "common.schema.json#/$defs/WorldId" },
+        "creatureId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "beginning": {
+          "description": "The epoch in which this world first started. It stays the same for the world's whole life.",
+          "$ref": "common.schema.json#/$defs/Epoch"
+        },
+        "epoch": {
+          "description": "The world's present run. Another epoch than before means that it restarted, and that ticks after its last saved one never were.",
+          "$ref": "common.schema.json#/$defs/Epoch"
+        },
+        "stepMillis": { "type": "integer", "minimum": 1, "maximum": 60000 },
+        "tick": { "$ref": "common.schema.json#/$defs/Tick" },
+        "savedTick": { "$ref": "common.schema.json#/$defs/Tick" }
+      }
+    },
+    "MindSeen": {
+      "title": "MindSeen",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id", "savedTick", "observation"],
+      "properties": {
+        "type": { "const": "seen" },
+        "id": { "$ref": "mind-request.schema.json#/$defs/MindRequestId" },
+        "savedTick": { "$ref": "common.schema.json#/$defs/Tick" },
+        "observation": { "$ref": "observation.schema.json" }
+      }
+    },
+    "MindOutcome": {
+      "title": "MindOutcome",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id", "outcome"],
+      "properties": {
+        "type": { "const": "outcome" },
+        "id": { "$ref": "mind-request.schema.json#/$defs/MindRequestId" },
+        "outcome": { "$ref": "action-outcome.schema.json" }
+      }
+    },
+    "MindHeard": {
+      "title": "MindHeard",
+      "description": "What happened to this creature, in order, and only what its own body notices: its actions, its pack, what it inspected and drew, its mind's coming and going, and its dozing. Anything else it learns by looking.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "events", "cursor", "tick", "savedTick"],
+      "properties": {
+        "type": { "const": "heard" },
+        "events": { "type": "array", "maxItems": 500, "items": { "$ref": "world-event.schema.json" } },
+        "cursor": {
+          "description": "Everything of this creature up to here has been told. The mind saves it with what it made of the events.",
+          "$ref": "common.schema.json#/$defs/EventCursor"
+        },
+        "tick": { "$ref": "common.schema.json#/$defs/Tick" },
+        "savedTick": { "$ref": "common.schema.json#/$defs/Tick" }
+      }
+    },
+    "MindRefusal": {
+      "title": "MindRefusal",
+      "description": "A request the door did not pass on. Without an id it is about the connection, which then closes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "error"],
+      "properties": {
+        "type": { "const": "refused" },
+        "id": { "$ref": "mind-request.schema.json#/$defs/MindRequestId" },
+        "error": { "$ref": "api-error.schema.json" }
+      }
+    }
+  }
+}

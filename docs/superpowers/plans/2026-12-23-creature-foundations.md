@@ -28,10 +28,10 @@ model. Step 10 does, once, with his key and his limit.
 Each step ends with its tests, `make test`, both recorded trips where the world's
 laws changed, and a push.
 
-- [ ] **S1 The body without a mind.** Presence as an input of the world, the
+- [x] **S1 The body without a mind.** Presence as an input of the world, the
   `minds` law, dozing in the contracts, saves and replay. The viewer shows it.
   *Proofs 1 and 4.*
-- [ ] **S2 The door.** Connect, see, hear back and act over HTTP, with a key, a
+- [x] **S2 The door.** Connect, see, hear back and act over HTTP, with a key, a
   limit on requests, the world's beginning and the saved mark on each look. A small
   Go client, and a trial mind of a few lines that walks about.
   *Proof 2, and the world's half of 3.*
@@ -56,6 +56,18 @@ laws changed, and a push.
   thirteen proofs in one command, the wiki, a final review. *Proof 13.*
 - [ ] **S10 The trial.** One island day on the real models, $3 at most. Waits for
   Jérôme's key and prices.
+
+## S2 as built
+
+One WebSocket is the whole door: while it is open the mind is connected, so
+presence needs no lease and no clock of its own. Two things came out of building
+it:
+
+- **A mind hears less than the log knows.** A kiln that is done, a tree's exact
+  crop and the blocks of an edit name the creature as their cause, but its body
+  would not notice them from afar. The door passes on six kinds of event.
+- **A second connection takes the place of the first.** After a lost network the
+  first one is most likely a dead half, and the body should not doze for it.
 
 ## S1 in detail
 
@@ -82,4 +94,5 @@ laws changed, and a push.
 
 | Step | State | Evidence |
 | - | - | - |
-| S1 | in progress | |
+| S1 | done | 722 kernel, 103 runtime, 220 World Lab, 597 contract, 63 mind and 912 web tests. The home trip's 540 events and the workshop trip's 14,759 are byte for byte those of `main`, and both verify with exit 0. Live: dozing at 5.0 s, still dozing after `kill -9`. [Picture](../evidence/2026-12-23-creature/s1-dozing.png) |
+| S2 | done | 27 interface tests, the door's also with the race detector. Live: the trial mind woke the creature and strolled; `kill -9` of the mind and then of the world each left the other in order |

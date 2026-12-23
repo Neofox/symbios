@@ -2370,6 +2370,115 @@ export const MemoryTypeValues = ["working", "episodic", "semantic", "spatial", "
 export type EpistemicStatus = "observed" | "hypothesis" | "reflection" | "confirmed" | "refuted";
 export const EpistemicStatusValues = ["observed", "hypothesis", "reflection", "confirmed", "refuted"] as const satisfies readonly EpistemicStatus[];
 
+// ---- mind-reply.schema.json ----
+
+/**
+ * What the world sends a creature's mind through its door (ADR 0028). savedTick says how far
+ * the world is saved. After a crash it goes on from there, so a mind keeps what it saw at a
+ * tick only once savedTick has reached that tick.
+ */
+export type MindReply = MindWelcome | MindSeen | MindOutcome | MindHeard | MindRefusal;
+export const MindReplyDiscriminator = "type";
+
+export interface MindWelcome {
+  type: "welcome";
+  protocolVersion: ProtocolVersion;
+  worldId: WorldId;
+  creatureId: EntityId;
+  /** The epoch in which this world first started. It stays the same for the world's whole life. */
+  beginning: Epoch;
+  /**
+   * The world's present run. Another epoch than before means that it restarted, and that ticks
+   * after its last saved one never were.
+   */
+  epoch: Epoch;
+  stepMillis: number;
+  tick: Tick;
+  savedTick: Tick;
+}
+
+export interface MindSeen {
+  type: "seen";
+  id: MindRequestId;
+  savedTick: Tick;
+  observation: Observation;
+}
+
+export interface MindOutcome {
+  type: "outcome";
+  id: MindRequestId;
+  outcome: ActionOutcome;
+}
+
+/**
+ * What happened to this creature, in order, and only what its own body notices: its actions,
+ * its pack, what it inspected and drew, its mind's coming and going, and its dozing.
+ * Anything else it learns by looking.
+ */
+export interface MindHeard {
+  type: "heard";
+  events: WorldEvent[];
+  /**
+   * Everything of this creature up to here has been told. The mind saves it with what it made
+   * of the events.
+   */
+  cursor: EventCursor;
+  tick: Tick;
+  savedTick: Tick;
+}
+
+/**
+ * A request the door did not pass on. Without an id it is about the connection, which then
+ * closes.
+ */
+export interface MindRefusal {
+  type: "refused";
+  id?: MindRequestId;
+  error: ApiError;
+}
+
+// ---- mind-request.schema.json ----
+
+/**
+ * What a creature's mind sends through its door, one WebSocket (ADR 0028): a hello first,
+ * then looks and actions. Each request with an id gets one MindReply with the same id.
+ */
+export type MindRequest = MindHello | MindLook | MindAct;
+export const MindRequestDiscriminator = "type";
+
+/** Chosen by the mind, to match a reply with its request on one connection. */
+export type MindRequestId = number;
+
+export interface MindHello {
+  type: "hello";
+  protocolVersion: ProtocolVersion;
+  /**
+   * The beginning of the world this mind belongs to, from its first welcome. The door refuses
+   * it in any other world. Absent for a mind that has not lived yet.
+   */
+  beginning?: Epoch;
+  /**
+   * The last event this mind has taken in, 0 for none. The door tells it everything of its
+   * creature since.
+   */
+  after: EventCursor;
+}
+
+export interface MindLook {
+  type: "look";
+  id: MindRequestId;
+}
+
+/**
+ * Asks for one action. The same commandId again is answered with the recorded outcome and
+ * done once.
+ */
+export interface MindAct {
+  type: "act";
+  id: MindRequestId;
+  command: ActionCommand;
+}
+
 // ---- observation.schema.json ----
 
 /**

@@ -1,0 +1,22 @@
+{
+  "type": "act",
+  "id": 8,
+  "command": {
+    "commandId": "cmd_01jf8z7a0000000000000000b1",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "rule_fallback",
+    "observedTick": 36010,
+    "expiresAtTick": 36310,
+    "issuedAtUnixMillis": 1796637601000,
+    "action": {
+      "kind": "build_block",
+      "itemType": "block.stone",
+      "cell": {
+        "x": 258,
+        "y": 18,
+        "z": 261
+      }
+    }
+  }
+}

@@ -32,6 +32,7 @@ type config struct {
 	commandFile string
 	databaseURL string
 	adminToken  string
+	creatureKey string
 	pricingFile string
 	timeScale   float64
 	// store is the world's event log (J1): storePostgres, storeFile or
@@ -56,6 +57,7 @@ func loadConfig() (config, error) {
 		commandFile:     os.Getenv("SYMBIOS_COMMAND_FILE"),
 		databaseURL:     os.Getenv("SYMBIOS_DATABASE_URL"),
 		adminToken:      os.Getenv("SYMBIOS_ADMIN_TOKEN"),
+		creatureKey:     os.Getenv("SYMBIOS_CREATURE_KEY"),
 		pricingFile:     os.Getenv("SYMBIOS_PRICING_FILE"),
 		timeScale:       1,
 		store:           os.Getenv("SYMBIOS_STORE"),
@@ -97,6 +99,9 @@ func loadConfig() (config, error) {
 	}
 	if c.adminToken != "" && len(c.adminToken) < 24 {
 		return c, errors.New("SYMBIOS_ADMIN_TOKEN must be at least 24 characters")
+	}
+	if c.creatureKey != "" && len(c.creatureKey) < 24 {
+		return c, errors.New("SYMBIOS_CREATURE_KEY must be at least 24 characters")
 	}
 	return c, api.CheckBind(c.addr, c.adminToken)
 }
@@ -199,7 +204,7 @@ func run(log *slog.Logger) error {
 	}
 	rt.AfterTick(func(ctx context.Context) error { return script.Pump(ctx, rt) })
 
-	srv := api.NewHTTPServer(cfg.addr, (&api.Server{Runtime: rt, Events: events, Budget: ledger, AdminToken: cfg.adminToken, Logger: log}).Handler())
+	srv := api.NewHTTPServer(cfg.addr, (&api.Server{Runtime: rt, Events: events, Budget: ledger, AdminToken: cfg.adminToken, CreatureKey: cfg.creatureKey, Logger: log}).Handler())
 	ran, served := make(chan error, 1), make(chan error, 1)
 	go func() { ran <- rt.Run(ctx) }()
 	go func() {

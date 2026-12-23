@@ -77,6 +77,9 @@ type Runtime struct {
 	failed error
 	// restoredFrom is the tick Restore resumed at; nil for a cold start.
 	restoredFrom *contracts.Tick
+	beginning    contracts.Epoch // the world's first epoch (Beginning)
+	savedTick    contracts.Tick  // see Progress
+	saved        chan struct{}   // closed and replaced by markSaved
 
 	// Stream observers (stream.go). published is the projection the last
 	// delta described; it is nil while nobody subscribes.
@@ -143,7 +146,8 @@ func build(cfg Config, data WorldData, systems []world.System, events EventLog, 
 		return nil, err
 	}
 	r := &Runtime{cfg: cfg, manifest: data.Manifest, kernel: kernel, events: events, epoch: NewEpoch(), state: s, bundle: data.Bundle,
-		cognition: contracts.CognitionStateDisabled}
+		cognition: contracts.CognitionStateDisabled, saved: make(chan struct{})}
+	r.beginning = r.epoch
 	return r, nil
 }
 
@@ -223,6 +227,13 @@ func (r *Runtime) SetPaused(ctx context.Context, paused bool, reason string) err
 	return nil
 }
 
+// HasMind reports whether a mind can connect to the creature.
+func (r *Runtime) HasMind(creature contracts.EntityID) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.state.HasMind(creature)
+}
+
 // SetMindPresence records that a creature's mind connected or left. It is an
 // input of the world, so its events are durable before the caller hears of
 // it, and Restore applies it again. It works while paused, like world_started.
@@ -267,7 +278,7 @@ func (r *Runtime) SetMindPresence(ctx context.Context, creature contracts.Entity
 // contexts, so a stalled disk there is not bounded. admitted names the
 // command whose admission drafted the events, if any.
 func (r *Runtime) commit(ctx context.Context, s *world.State, drafts []world.EventDraft, admitted contracts.CommandID, checkpointable bool) ([]contracts.WorldEvent, error) {
-	due := checkpointable && s.Tick%contracts.Tick(r.cfg.CheckpointEveryTicks) == 0
+	due := checkpointable && r.checkpointDue(s.Tick)
 	if len(drafts) == 0 && !due {
 		return nil, nil
 	}
@@ -291,6 +302,10 @@ func (r *Runtime) commit(ctx context.Context, s *world.State, drafts []world.Eve
 		return nil, fmt.Errorf("runtime: tick %d: commit: %w", s.Tick, err)
 	}
 	return events, nil
+}
+
+func (r *Runtime) checkpointDue(tick contracts.Tick) bool {
+	return tick%contracts.Tick(r.cfg.CheckpointEveryTicks) == 0
 }
 
 // stampEvents assigns the stream cursor and stamps the corresponding command
@@ -381,6 +396,9 @@ func (r *Runtime) change(ctx context.Context, checkpointable bool, apply func(*w
 		return nil, r.fail(err)
 	}
 	r.state = next
+	if len(events) > 0 || checkpointable && r.checkpointDue(next.Tick) {
+		r.markSaved(next.Tick)
+	}
 	return events, nil
 }
 

@@ -255,6 +255,17 @@ export const schemaLocations = {
   Memory: "https://symbios.invalid/contracts/v1/memory.schema.json",
   MemoryType: "https://symbios.invalid/contracts/v1/memory.schema.json#/$defs/MemoryType",
   EpistemicStatus: "https://symbios.invalid/contracts/v1/memory.schema.json#/$defs/EpistemicStatus",
+  MindReply: "https://symbios.invalid/contracts/v1/mind-reply.schema.json",
+  MindWelcome: "https://symbios.invalid/contracts/v1/mind-reply.schema.json#/$defs/MindWelcome",
+  MindSeen: "https://symbios.invalid/contracts/v1/mind-reply.schema.json#/$defs/MindSeen",
+  MindOutcome: "https://symbios.invalid/contracts/v1/mind-reply.schema.json#/$defs/MindOutcome",
+  MindHeard: "https://symbios.invalid/contracts/v1/mind-reply.schema.json#/$defs/MindHeard",
+  MindRefusal: "https://symbios.invalid/contracts/v1/mind-reply.schema.json#/$defs/MindRefusal",
+  MindRequest: "https://symbios.invalid/contracts/v1/mind-request.schema.json",
+  MindRequestId: "https://symbios.invalid/contracts/v1/mind-request.schema.json#/$defs/MindRequestId",
+  MindHello: "https://symbios.invalid/contracts/v1/mind-request.schema.json#/$defs/MindHello",
+  MindLook: "https://symbios.invalid/contracts/v1/mind-request.schema.json#/$defs/MindLook",
+  MindAct: "https://symbios.invalid/contracts/v1/mind-request.schema.json#/$defs/MindAct",
   Observation: "https://symbios.invalid/contracts/v1/observation.schema.json",
   SelfState: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/SelfState",
   ObservedStationState: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedStationState",
@@ -627,6 +638,17 @@ export interface ContractTypes {
   Memory: T.Memory;
   MemoryType: T.MemoryType;
   EpistemicStatus: T.EpistemicStatus;
+  MindReply: T.MindReply;
+  MindWelcome: T.MindWelcome;
+  MindSeen: T.MindSeen;
+  MindOutcome: T.MindOutcome;
+  MindHeard: T.MindHeard;
+  MindRefusal: T.MindRefusal;
+  MindRequest: T.MindRequest;
+  MindRequestId: T.MindRequestId;
+  MindHello: T.MindHello;
+  MindLook: T.MindLook;
+  MindAct: T.MindAct;
   Observation: T.Observation;
   SelfState: T.SelfState;
   ObservedStationState: T.ObservedStationState;

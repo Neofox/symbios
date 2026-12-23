@@ -1,0 +1,10 @@
+{
+  "description": "Without savedTick a mind could keep a moment that a crash takes back.",
+  "expectPath": "",
+  "data": {
+    "type": "heard",
+    "events": [],
+    "cursor": 40,
+    "tick": 241
+  }
+}

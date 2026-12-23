@@ -128,6 +128,8 @@ The island redesign (W2.2) adds two `LabWaterBudget` flows in protocol 9.2.0. `g
 
 **A creature's mind.** `mind_presence_changed` records that a creature's mind connected or left ([ADR 0028](../docs/adr/0028-a-mind-outside-the-world.md)). It is an input of the world: a restart applies it again, and `world_started` means that every mind is away. Five seconds after its mind left, and once its action has ended, the body dozes: `doze_changed` with `dozing: true`, and `CreatureBody.dozingSince` holds the tick. Connecting wakes it, with `dozing: false` and the same `since`. A world driven by a script has no door for minds, so neither appears in it.
 
+**The door.** `GET /v1/worlds/{worldId}/creatures/{creatureId}/mind` is a WebSocket for the creature's mind, opened with `Authorization: Bearer <SYMBIOS_CREATURE_KEY>`. The mind sends `MindRequest`: a `hello` with the last event it has taken in, then `look` and `act`. The world sends `MindReply`: `welcome`, `seen`, `outcome`, `heard` and `refused`. `heard` carries only what the creature's own body notices (its actions, its pack, what it inspected and drew, its mind's coming and going, its dozing). Everything else it learns by looking. `savedTick` is how far the world is saved: after a crash the world goes on from there, so a mind keeps what it saw at a tick only once `savedTick` has reached it. `beginning` names the world for its whole life, `epoch` its present run. The door takes 20 requests a second, five at once, and lets a faster mind wait.
+
 ## Isolated World Lab
 
 The [World Lab walkthrough](../docs/wiki/lab.md) shows how to inspect a traced lineage and paired irrigation trials in 3D.

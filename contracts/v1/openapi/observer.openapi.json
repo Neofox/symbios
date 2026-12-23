@@ -333,6 +333,66 @@
           }
         }
       }
+    },
+    "/v1/worlds/{worldId}/creatures/{creatureId}/mind": {
+      "get": {
+        "operationId": "mind",
+        "summary": "The door for a creature's mind (WebSocket)",
+        "description": "Upgrade to WebSocket with Authorization: Bearer <SYMBIOS_CREATURE_KEY>. The mind sends MindRequest (mind-request.schema.json), a hello first; the world sends MindReply (mind-reply.schema.json). While it is open the mind is connected. A second connection takes the place of the first. See ADR 0028.",
+        "parameters": [
+          {
+            "name": "worldId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../common.schema.json#/$defs/WorldId"
+            }
+          },
+          {
+            "name": "creatureId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../common.schema.json#/$defs/EntityId"
+            }
+          }
+        ],
+        "responses": {
+          "101": {
+            "description": "Switching protocols"
+          },
+          "401": {
+            "description": "Missing or wrong key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No key is configured, so no mind can connect",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown world or creature, or a world driven by a script",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

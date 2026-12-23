@@ -117,6 +117,16 @@ func Restore(ctx context.Context, cfg Config, data WorldData, systems []world.Sy
 	r.state.SetDurableCursor(sink.cursor)
 	from := r.state.Tick
 	r.restoredFrom = &from
+	r.savedTick = from
+	first, _, err := log.After(ctx, worldID, 0, 1)
+	if err != nil {
+		return nil, fmt.Errorf("runtime: restore %s: read its first event: %w", worldID, err)
+	}
+	if len(first) == 1 && first[0].Payload.WorldStartedEvent != nil {
+		r.beginning = first[0].Payload.WorldStartedEvent.Epoch
+	} else {
+		return nil, fmt.Errorf("runtime: restore %s: the log does not begin with world_started", worldID)
+	}
 	return r, nil
 }
 

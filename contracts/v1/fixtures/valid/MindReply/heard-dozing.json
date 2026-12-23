@@ -1,0 +1,24 @@
+{
+  "type": "heard",
+  "events": [
+    {
+      "seq": 2,
+      "worldId": "wld_island",
+      "tick": 50,
+      "simMillis": 5000,
+      "wallUnixMillis": 1796637605000,
+      "subjectIds": [
+        "ent_000001"
+      ],
+      "payload": {
+        "type": "doze_changed",
+        "creatureId": "ent_000001",
+        "dozing": true,
+        "since": 50
+      }
+    }
+  ],
+  "cursor": 40,
+  "tick": 241,
+  "savedTick": 240
+}

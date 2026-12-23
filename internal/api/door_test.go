@@ -1,0 +1,505 @@
+package api_test
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"symbios/generated/go/contracts"
+	"symbios/internal/api"
+	"symbios/internal/mind/link"
+	"symbios/internal/runtime"
+)
+
+const creatureKey = "a-test-key-of-thirty-characters"
+
+// island is a world with a door, on a log that outlives its runtimes.
+type island struct {
+	t     *testing.T
+	data  runtime.WorldData
+	log   *runtime.MemoryEventLog
+	disk  *disk
+	wires *wires
+	rt    *runtime.Runtime
+	srv   *httptest.Server
+}
+
+// disk is a process's hold on the log. Once cut, nothing more is saved.
+type disk struct {
+	runtime.EventLog
+	cut atomic.Bool
+}
+
+func (d *disk) Commit(ctx context.Context, c runtime.Commit) error {
+	if d.cut.Load() {
+		return errors.New("the process is dead")
+	}
+	return d.EventLog.Commit(ctx, c)
+}
+
+// wires keeps a server's connections, so that a crash can cut them all. The
+// test server forgets those that became a WebSocket.
+type wires struct {
+	net.Listener
+	mu    sync.Mutex
+	conns []net.Conn
+}
+
+func (l *wires) Accept() (net.Conn, error) {
+	c, err := l.Listener.Accept()
+	if err == nil {
+		l.mu.Lock()
+		l.conns = append(l.conns, c)
+		l.mu.Unlock()
+	}
+	return c, err
+}
+
+// crash ends the process without a word: whatever it does now is not saved.
+func (w *island) crash() {
+	w.disk.cut.Store(true)
+	w.wires.mu.Lock()
+	defer w.wires.mu.Unlock()
+	for _, c := range w.wires.conns {
+		_ = c.Close()
+	}
+}
+
+// installed is the island, loaded once: a world never changes its data.
+var installed = sync.OnceValues(func() (runtime.WorldData, error) {
+	return runtime.LoadWorld("../../worlds/island", "../../assets/runtime")
+})
+
+func newIsland(t *testing.T) *island {
+	t.Helper()
+	data, err := installed()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := &island{t: t, data: data, log: runtime.NewMemoryEventLog()}
+	w.start()
+	return w
+}
+
+// start opens the world, or opens it again after a crash.
+func (w *island) start() {
+	w.t.Helper()
+	cfg := runtime.Config{Door: true, Logger: slog.New(slog.DiscardHandler)}
+	w.disk = &disk{EventLog: w.log}
+	var err error
+	if w.log.Cursor("wld_island") == 0 {
+		w.rt, err = runtime.New(cfg, w.data, runtime.ProductionSystems(), w.disk)
+	} else {
+		w.rt, err = runtime.Restore(w.t.Context(), cfg, w.data, runtime.ProductionSystems(), w.disk)
+	}
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	if err := w.rt.Start(w.t.Context()); err != nil {
+		w.t.Fatal(err)
+	}
+	w.srv = httptest.NewUnstartedServer((&api.Server{Runtime: w.rt, Events: w.disk, CreatureKey: creatureKey, Logger: slog.New(slog.DiscardHandler)}).Handler())
+	w.wires = &wires{Listener: w.srv.Listener}
+	w.srv.Listener = w.wires
+	w.srv.Start()
+	w.t.Cleanup(w.srv.Close)
+}
+
+func (w *island) ticks(n int) {
+	w.t.Helper()
+	for range n {
+		if err := w.rt.Tick(w.t.Context()); err != nil {
+			w.t.Fatal(err)
+		}
+	}
+}
+
+func (w *island) options() link.Options {
+	return link.Options{URL: w.srv.URL, WorldID: "wld_island", CreatureID: "ent_000001", Key: creatureKey}
+}
+
+func (w *island) dial(o link.Options) (*link.Link, contracts.MindWelcome) {
+	w.t.Helper()
+	l, welcome, err := link.Dial(w.t.Context(), o)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	w.t.Cleanup(l.Close)
+	return l, welcome
+}
+
+// body is the creature as every observer sees it.
+func (w *island) body() contracts.Entity {
+	for _, e := range w.rt.Snapshot().Entities {
+		if e.ID == "ent_000001" {
+			return e
+		}
+	}
+	w.t.Fatal("no creature")
+	return contracts.Entity{}
+}
+
+// eventually waits for what another goroutine does.
+func eventually(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for end := time.Now().Add(5 * time.Second); !ok(); time.Sleep(2 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("never: %s", what)
+		}
+	}
+}
+
+// presences lists the log's comings and goings.
+func (w *island) presences() (out []contracts.MindPresence) {
+	events, _, err := w.log.After(w.t.Context(), "wld_island", 0, 10000)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	for _, e := range events {
+		if p := e.Payload.MindPresenceChangedEvent; p != nil {
+			out = append(out, p.Presence)
+		}
+	}
+	return out
+}
+
+// listen gathers all a link hears until until says so.
+func listen(t *testing.T, l *link.Link, until func([]contracts.WorldEvent, contracts.MindHeard) bool) ([]contracts.WorldEvent, contracts.MindHeard) {
+	t.Helper()
+	var events []contracts.WorldEvent
+	for {
+		select {
+		case h, ok := <-l.Heard():
+			if !ok {
+				t.Fatalf("the link ended: %v", l.Err())
+			}
+			events = append(events, h.Events...)
+			if until(events, h) {
+				return events, h
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("heard no more than %+v", events)
+		}
+	}
+}
+
+func walkFrom(seen contracts.MindSeen, id contracts.CommandID, dx float64) contracts.ActionCommand {
+	to := seen.Observation.Self.Transform.Position
+	to.X += dx
+	return contracts.ActionCommand{CommandID: id, WorldID: "wld_island", CreatureID: "ent_000001", Issuer: contracts.CommandIssuerMind,
+		ObservedTick: seen.Observation.Tick, ExpiresAtTick: seen.Observation.Tick + 100, Action: contracts.ActionParams{MoveToParams: &contracts.MoveToParams{Position: &to}}}
+}
+
+// Proof 2: without the right key a program can neither see through the
+// creature nor move it, and the world hears nothing of it.
+func TestOnlyTheKeyOpensTheDoor(t *testing.T) {
+	w := newIsland(t)
+	before := w.log.Cursor("wld_island")
+	path := w.srv.URL + "/v1/worlds/wld_island/creatures/ent_000001/mind"
+	for _, auth := range []string{"", "Bearer ", "Bearer wrong", "Bearer " + creatureKey + "x", creatureKey, "Basic " + creatureKey} {
+		if code, body := get(t, path, auth); code != http.StatusUnauthorized || strings.Contains(string(body), creatureKey) {
+			t.Errorf("%q: %d %s", auth, code, body)
+		}
+	}
+	o := w.options()
+	o.Key = "another-key-of-thirty-characters"
+	if _, _, err := link.Dial(t.Context(), o); !errors.Is(err, link.ErrRefused) {
+		t.Errorf("a wrong key connected: %v", err)
+	}
+	for _, id := range []contracts.EntityID{"ent_999999", "ent_000011"} {
+		o := w.options()
+		o.CreatureID = id
+		if _, _, err := link.Dial(t.Context(), o); !errors.Is(err, link.ErrRefused) {
+			t.Errorf("%s got a mind: %v", id, err)
+		}
+	}
+	shut := httptest.NewServer((&api.Server{Runtime: w.rt, Events: w.log}).Handler())
+	defer shut.Close()
+	if code, _ := get(t, shut.URL+"/v1/worlds/wld_island/creatures/ent_000001/mind", "Bearer "); code != http.StatusForbidden {
+		t.Errorf("a door without a key answered %d", code)
+	}
+	if w.log.Cursor("wld_island") != before {
+		t.Error("a refused mind left a trace in the world")
+	}
+}
+
+// The door opens only for its own creature, too: a command for another one,
+// or in another name, is refused, and the connection goes on.
+func TestAMindActsForItsOwnCreatureOnly(t *testing.T) {
+	w := newIsland(t)
+	l, _ := w.dial(w.options())
+	seen, err := l.Look(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, edit := range map[string]func(*contracts.ActionCommand){
+		"another creature": func(c *contracts.ActionCommand) { c.CreatureID = "ent_000002" },
+		"another world":    func(c *contracts.ActionCommand) { c.WorldID = "wld_other" },
+		"another name":     func(c *contracts.ActionCommand) { c.Issuer = contracts.CommandIssuerAdmin },
+	} {
+		cmd := walkFrom(seen, "cmd_doorother01", 1)
+		edit(&cmd)
+		if _, err := l.Act(t.Context(), cmd); !errors.Is(err, link.ErrRefused) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if o, err := l.Act(t.Context(), walkFrom(seen, "cmd_doorown0001", 1)); err != nil || o.Status != contracts.ActionStatusAccepted {
+		t.Fatalf("its own action: %+v, %v", o, err)
+	}
+}
+
+// See, act and hear back, through sleep and waking.
+func TestAMindLivesThroughItsDoor(t *testing.T) {
+	w := newIsland(t)
+	w.ticks(60)
+	if since := w.body().Creature.DozingSince; since == nil || *since != 50 {
+		t.Fatalf("no mind, dozing since %v", since)
+	}
+	l, welcome := w.dial(w.options())
+	if welcome.Beginning != w.rt.Epoch() || welcome.Epoch != w.rt.Epoch() || welcome.Tick != 60 || welcome.SavedTick != 60 {
+		t.Fatalf("welcome %+v", welcome)
+	}
+	if w.body().Creature.DozingSince != nil {
+		t.Fatal("it sleeps on though its mind is here")
+	}
+	events, _ := listen(t, l, func(e []contracts.WorldEvent, _ contracts.MindHeard) bool { return len(e) >= 3 })
+	if d := events[0].Payload.DozeChangedEvent; d == nil || !d.Dozing || events[1].Payload.MindPresenceChangedEvent == nil ||
+		events[2].Payload.DozeChangedEvent == nil || events[2].Payload.DozeChangedEvent.Since != 50 {
+		t.Fatalf("a new mind hears its body's whole story: %+v", events)
+	}
+	w.ticks(3)
+	seen, err := l.Look(t.Context())
+	if err != nil || seen.Observation.Tick != 63 || seen.SavedTick != 60 {
+		t.Fatalf("looked at tick %d, saved to %d: %v", seen.Observation.Tick, seen.SavedTick, err)
+	}
+	cmd := walkFrom(seen, "cmd_doorwalk001", 1)
+	o, err := l.Act(t.Context(), cmd)
+	if err != nil || o.Status != contracts.ActionStatusAccepted {
+		t.Fatalf("%+v, %v", o, err)
+	}
+	if again, err := l.Act(t.Context(), cmd); err != nil || !again.Replayed || again.Status != contracts.ActionStatusAccepted {
+		t.Fatalf("asked twice, done %+v, %v", again, err)
+	}
+	w.ticks(40)
+	var statuses []contracts.ActionStatus
+	_, heard := listen(t, l, func(e []contracts.WorldEvent, _ contracts.MindHeard) bool {
+		statuses = nil
+		for _, e := range e {
+			if a := e.Payload.ActionStatusChangedEvent; a != nil && a.CommandID == cmd.CommandID {
+				statuses = append(statuses, a.Status)
+			}
+		}
+		return len(statuses) == 3
+	})
+	if statuses[0] != contracts.ActionStatusAccepted || statuses[1] != contracts.ActionStatusRunning || statuses[2] != contracts.ActionStatusCompleted {
+		t.Fatalf("heard %v", statuses)
+	}
+	l.Close()
+	eventually(t, "the world learns that the mind left", func() bool { return len(w.presences()) == 2 })
+	w.ticks(60)
+	if w.body().Creature.DozingSince == nil {
+		t.Fatal("its mind left and it does not doze")
+	}
+
+	// It comes back and hears only what came after the last it took in.
+	back := w.options()
+	back.Beginning, back.After = &welcome.Beginning, heard.Cursor
+	l, _ = w.dial(back)
+	events, _ = listen(t, l, func(e []contracts.WorldEvent, _ contracts.MindHeard) bool { return len(e) >= 4 })
+	for _, e := range events {
+		if contracts.EventCursor(e.Seq) <= heard.Cursor {
+			t.Fatalf("told event %d again after %d", e.Seq, heard.Cursor)
+		}
+	}
+	if p := events[0].Payload.MindPresenceChangedEvent; p == nil || p.Presence != contracts.MindPresenceAway {
+		t.Fatalf("missed its own leaving: %+v", events[0])
+	}
+}
+
+// Another connection of the same mind takes the place of the first. The body
+// never notices.
+func TestANewConnectionTakesThePlaceOfTheOld(t *testing.T) {
+	w := newIsland(t)
+	first, _ := w.dial(w.options())
+	second, _ := w.dial(w.options())
+	select {
+	case <-first.Ended():
+	case <-time.After(5 * time.Second):
+		t.Fatal("two minds in one body")
+	}
+	if _, err := second.Look(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(50 * time.Millisecond)
+	if got := w.presences(); len(got) != 1 || got[0] != contracts.MindPresenceConnected {
+		t.Fatalf("the world saw %v", got)
+	}
+}
+
+// A world that stops takes its unsaved ticks with it. A look says how far the
+// world is saved, and a restarted world names its new run and its beginning.
+func TestAWorldThatRestartsIsTheSameWorld(t *testing.T) {
+	w := newIsland(t)
+	l, welcome := w.dial(w.options())
+	w.ticks(17)
+	seen, err := l.Look(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if seen.Observation.Tick != 17 || seen.SavedTick != 10 {
+		t.Fatalf("saw tick %d of a world saved to %d", seen.Observation.Tick, seen.SavedTick)
+	}
+	w.crash()
+	select {
+	case <-l.Ended():
+	case <-time.After(5 * time.Second):
+		t.Fatal("the mind did not notice that its world is gone")
+	}
+	w.start()
+	back := w.options()
+	back.Beginning, back.After = &welcome.Beginning, 0
+	l, again := w.dial(back)
+	if again.Beginning != welcome.Beginning || again.Epoch == welcome.Epoch || again.Tick != 10 || again.SavedTick != 10 {
+		t.Fatalf("first %+v, then %+v", welcome, again)
+	}
+	if again.Tick >= seen.Observation.Tick || again.SavedTick < seen.SavedTick {
+		t.Fatal("the saved tick promised more than the world kept")
+	}
+	// A plan made on a moment that never was is refused, for good.
+	if o, err := l.Act(t.Context(), walkFrom(seen, "cmd_doorlost001", 1)); err != nil || o.Status != contracts.ActionStatusRejected || *o.ReasonCode != contracts.ActionReasonCodeStaleObservation {
+		t.Fatalf("%+v, %v", o, err)
+	}
+}
+
+func TestAMindOfAnotherWorldIsTurnedAway(t *testing.T) {
+	w := newIsland(t)
+	other := contracts.Epoch("ep_00000000000000000000")
+	before := w.log.Cursor("wld_island")
+	for name, o := range map[string]struct {
+		beginning *contracts.Epoch
+		after     contracts.EventCursor
+	}{"another beginning": {&other, 0}, "a cursor and no world": {nil, 1}, "a cursor ahead of the log": {new(w.rt.Beginning()), before + 1}} {
+		opts := w.options()
+		opts.Beginning, opts.After = o.beginning, o.after
+		if _, _, err := link.Dial(t.Context(), opts); !errors.Is(err, link.ErrRefused) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if w.log.Cursor("wld_island") != before {
+		t.Error("a mind of another world woke the creature")
+	}
+}
+
+// A mind hears what its body notices and nothing else, however much happens.
+func TestAMindHearsOnlyItsOwnBody(t *testing.T) {
+	w := newIsland(t)
+	l, _ := w.dial(w.options())
+	go func() {
+		for range 3200 { // past the first snow, soil and vegetation steps
+			if w.rt.Tick(context.Background()) != nil {
+				return
+			}
+		}
+	}()
+	events, _ := listen(t, l, func(_ []contracts.WorldEvent, h contracts.MindHeard) bool { return h.SavedTick >= 3200 })
+	all, _, err := w.log.After(t.Context(), "wld_island", 0, 10000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all) < 10 || len(events) != 1 || events[0].Payload.MindPresenceChangedEvent == nil {
+		t.Fatalf("of %d events it heard %d: %+v", len(all), len(events), events)
+	}
+}
+
+// A greedy mind waits. The world keeps its pace, and nothing is lost.
+func TestAGreedyMindIsSlowedDown(t *testing.T) {
+	w := newIsland(t)
+	l, _ := w.dial(w.options())
+	go func() {
+		for range l.Heard() {
+		}
+	}()
+	var answered atomic.Int64
+	ctx, stop := context.WithTimeout(t.Context(), time.Second)
+	defer stop()
+	done := make(chan struct{})
+	for range 50 {
+		go func() {
+			for ctx.Err() == nil {
+				if _, err := l.Look(ctx); err == nil {
+					answered.Add(1)
+				}
+			}
+			done <- struct{}{}
+		}()
+	}
+	slowest := time.Duration(0)
+	for ctx.Err() == nil {
+		at := time.Now()
+		w.ticks(1)
+		slowest = max(slowest, time.Since(at))
+		time.Sleep(5 * time.Millisecond)
+	}
+	for range 50 {
+		<-done
+	}
+	if n := answered.Load(); n < 15 || n > 27 {
+		t.Fatalf("%d looks in a second", n)
+	}
+	t.Logf("%d looks, slowest tick %v", answered.Load(), slowest)
+}
+
+// Nonsense ends the connection with a reason, and the world goes on.
+func TestNonsenseClosesTheDoor(t *testing.T) {
+	w := newIsland(t)
+	say := func(messages ...string) contracts.MindReply {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		conn, _, err := websocket.Dial(ctx, w.srv.URL+"/v1/worlds/wld_island/creatures/ent_000001/mind",
+			&websocket.DialOptions{HTTPHeader: http.Header{"Authorization": {"Bearer " + creatureKey}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = conn.CloseNow() }()
+		conn.SetReadLimit(1 << 20)
+		for _, m := range messages {
+			if err := conn.Write(ctx, websocket.MessageText, []byte(m)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for {
+			_, data, err := conn.Read(ctx)
+			if err != nil {
+				t.Fatalf("closed without a word: %v", err)
+			}
+			if m, err := contracts.Decode[contracts.MindReply](data); err != nil {
+				t.Fatal(err)
+			} else if m.MindRefusal != nil {
+				return m
+			}
+		}
+	}
+	hello := `{"type":"hello","protocolVersion":"` + string(contracts.CurrentProtocolVersion) + `","after":0}`
+	for name, m := range map[string]contracts.MindReply{
+		"no hello":     say(`{"type":"look","id":1}`),
+		"old protocol": say(`{"type":"hello","protocolVersion":"1.0.0","after":0}`),
+		"not JSON":     say(hello, `look!`),
+		"two hellos":   say(hello, hello),
+	} {
+		if m.MindRefusal.ID != nil || m.MindRefusal.Error.Message == "" {
+			t.Errorf("%s: %+v", name, m.MindRefusal)
+		}
+	}
+	w.ticks(1)
+}

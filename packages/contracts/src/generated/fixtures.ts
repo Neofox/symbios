@@ -3330,6 +3330,86 @@ export const MemoryFixtures: Readonly<Record<string, T.Memory>> = {
   },
 };
 
+export const MindReplyFixtures: Readonly<Record<string, T.MindReply>> = {
+  "heard-dozing": {
+    "type": "heard",
+    "events": [
+      {
+        "seq": 2,
+        "worldId": "wld_island",
+        "tick": 50,
+        "simMillis": 5000,
+        "wallUnixMillis": 1796637605000,
+        "subjectIds": [
+          "ent_000001"
+        ],
+        "payload": {
+          "type": "doze_changed",
+          "creatureId": "ent_000001",
+          "dozing": true,
+          "since": 50
+        }
+      }
+    ],
+    "cursor": 40,
+    "tick": 241,
+    "savedTick": 240
+  },
+  "refused-another-world": {
+    "type": "refused",
+    "error": {
+      "code": "conflict",
+      "message": "this mind belongs to another world"
+    }
+  },
+  "welcome": {
+    "type": "welcome",
+    "protocolVersion": "9.6.0",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "beginning": "ep_njk6yfewt8gav9j9h05k",
+    "epoch": "ep_ez1p8zd2xbds118f3cwh",
+    "stepMillis": 100,
+    "tick": 241,
+    "savedTick": 240
+  },
+};
+
+export const MindRequestFixtures: Readonly<Record<string, T.MindRequest>> = {
+  "act": {
+    "type": "act",
+    "id": 8,
+    "command": {
+      "commandId": "cmd_01jf8z7a0000000000000000b1",
+      "worldId": "wld_island",
+      "creatureId": "ent_000001",
+      "issuer": "rule_fallback",
+      "observedTick": 36010,
+      "expiresAtTick": 36310,
+      "issuedAtUnixMillis": 1796637601000,
+      "action": {
+        "kind": "build_block",
+        "itemType": "block.stone",
+        "cell": {
+          "x": 258,
+          "y": 18,
+          "z": 261
+        }
+      }
+    }
+  },
+  "hello": {
+    "type": "hello",
+    "protocolVersion": "9.6.0",
+    "beginning": "ep_njk6yfewt8gav9j9h05k",
+    "after": 412
+  },
+  "look": {
+    "type": "look",
+    "id": 7
+  },
+};
+
 export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
   "dig-and-build": {
     "worldId": "wld_island",
@@ -16419,6 +16499,8 @@ export const validFixtures = {
   LabVegetationBudget: LabVegetationBudgetFixtures,
   LabVegetationPage: LabVegetationPageFixtures,
   Memory: MemoryFixtures,
+  MindReply: MindReplyFixtures,
+  MindRequest: MindRequestFixtures,
   Observation: ObservationFixtures,
   ObservedEntity: ObservedEntityFixtures,
   ObservedWater: ObservedWaterFixtures,

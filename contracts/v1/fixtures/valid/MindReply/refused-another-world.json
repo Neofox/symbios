@@ -1,0 +1,7 @@
+{
+  "type": "refused",
+  "error": {
+    "code": "conflict",
+    "message": "this mind belongs to another world"
+  }
+}

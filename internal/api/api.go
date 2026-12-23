@@ -1,6 +1,6 @@
 // Package api serves the observer HTTP surface of the runtime: health,
 // readiness, snapshots, durable event backfill, the WebSocket world stream
-// and the admin budget view. Every body and stream message it writes is an
+// and the admin budget view. It also has the door for a creature's mind. Every body and stream message it writes is an
 // encoded contract (validated before it leaves). Failed WebSocket handshakes
 // are answered by coder/websocket in plain text.
 //
@@ -39,10 +39,15 @@ type Server struct {
 	Events     runtime.EventLog
 	Budget     *budget.Ledger // nil disables /v1/admin/budget
 	AdminToken string         // empty disables every admin endpoint
-	Logger     *slog.Logger
+	// CreatureKey opens the door for a creature's mind (door.go). Empty keeps
+	// it shut.
+	CreatureKey string
+	Logger      *slog.Logger
 	// StreamHeartbeat is the stream's heartbeat interval; zero means 2 s.
 	// It must stay within hello's 100 ms to 60 s.
 	StreamHeartbeat time.Duration
+
+	doors doorway
 }
 
 // Handler returns the routed handler with the baseline middleware applied.
@@ -54,6 +59,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/worlds/{worldId}/blocks", s.blockWorld)
 	mux.HandleFunc("GET /v1/worlds/{worldId}/events", s.events)
 	mux.HandleFunc("GET /v1/worlds/{worldId}/stream", s.stream)
+	mux.HandleFunc("GET /v1/worlds/{worldId}/creatures/{creatureId}/mind", s.creatureKey(s.mind))
 	mux.HandleFunc("GET /v1/admin/budget", s.admin(s.budgetStatus))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, http.StatusNotFound, contracts.ErrorCodeNotFound, "no such endpoint")
