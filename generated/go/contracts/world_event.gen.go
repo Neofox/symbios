@@ -52,6 +52,7 @@ type WorldEventPayload struct {
 	WorkChangedEvent              *WorkChangedEvent
 	LetterPostedEvent             *LetterPostedEvent
 	LettersReadEvent              *LettersReadEvent
+	FishedEvent                   *FishedEvent
 }
 
 // SchemaName returns the contract name used for validation.
@@ -100,6 +101,8 @@ func (u WorldEventPayload) Type() string {
 		return "letter_posted"
 	case u.LettersReadEvent != nil:
 		return "letters_read"
+	case u.FishedEvent != nil:
+		return "fished"
 	}
 	return ""
 }
@@ -167,6 +170,9 @@ func (u WorldEventPayload) MarshalJSONTo(enc *jsontext.Encoder) error {
 	}
 	if u.LettersReadEvent != nil {
 		v, n = u.LettersReadEvent, n+1
+	}
+	if u.FishedEvent != nil {
+		v, n = u.FishedEvent, n+1
 	}
 	if n != 1 {
 		return fmt.Errorf("contracts: WorldEventPayload needs exactly one variant, got %d", n)
@@ -248,6 +254,9 @@ func (u *WorldEventPayload) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "letters_read":
 		u.LettersReadEvent = new(LettersReadEvent)
 		return json.Unmarshal(raw, u.LettersReadEvent, json.RejectUnknownMembers(true))
+	case "fished":
+		u.FishedEvent = new(FishedEvent)
+		return json.Unmarshal(raw, u.FishedEvent, json.RejectUnknownMembers(true))
 	}
 	return fmt.Errorf("contracts: WorldEventPayload: unknown type %q", probe.D)
 }
@@ -605,6 +614,26 @@ func (v WorkChangedEvent) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain WorkChangedEvent
 	p := plain(v)
 	p.Type = "work_changed"
+	return json.MarshalEncode(enc, p)
+}
+
+// FishedEvent: A creature drew in its line.
+type FishedEvent struct {
+	Type   string      `json:"type"`
+	BodyID WaterBodyID `json:"bodyId"`
+	Cell   BlockPos    `json:"cell"`
+	// ItemType: What hung on it. Absent when nothing did.
+	ItemType *Slug `json:"itemType,omitzero"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (FishedEvent) SchemaName() string { return "FishedEvent" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v FishedEvent) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain FishedEvent
+	p := plain(v)
+	p.Type = "fished"
 	return json.MarshalEncode(enc, p)
 }
 

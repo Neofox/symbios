@@ -3,7 +3,7 @@
 
 import type * as T from "./types.ts";
 
-export const CURRENT_PROTOCOL_VERSION = "9.7.0";
+export const CURRENT_PROTOCOL_VERSION = "9.8.0";
 export const SCHEMA_BASE_URI = "https://symbios.invalid/contracts/v1/";
 
 /** Absolute schema location of every contract. */
@@ -29,6 +29,7 @@ export const schemaLocations = {
   ClearParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/ClearParams",
   PickUpParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PickUpParams",
   InscribeParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/InscribeParams",
+  FishParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/FishParams",
   PlayParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PlayParams",
   PostLetterParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PostLetterParams",
   ActionDefinition: "https://symbios.invalid/contracts/v1/action-definition.schema.json",
@@ -314,6 +315,8 @@ export const schemaLocations = {
   Tune: "https://symbios.invalid/contracts/v1/work.schema.json#/$defs/Tune",
   WorkshopRules: "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/WorkshopRules",
   ItemRule: "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/ItemRule",
+  FishingRule: "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/FishingRule",
+  FishingCatch: "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/FishingCatch",
   ToolRule: "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/ToolRule",
   ToolUse: "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/ToolUse",
   StationMode: "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/StationMode",
@@ -344,6 +347,7 @@ export const schemaLocations = {
   MindPresence: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/MindPresence",
   MindPresenceChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/MindPresenceChangedEvent",
   WorkChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/WorkChangedEvent",
+  FishedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/FishedEvent",
   LetterPostedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/LetterPostedEvent",
   LettersReadEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/LettersReadEvent",
   DozeChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/DozeChangedEvent",
@@ -410,6 +414,7 @@ export interface ContractTypes {
   ClearParams: T.ClearParams;
   PickUpParams: T.PickUpParams;
   InscribeParams: T.InscribeParams;
+  FishParams: T.FishParams;
   PlayParams: T.PlayParams;
   PostLetterParams: T.PostLetterParams;
   ActionDefinition: T.ActionDefinition;
@@ -695,6 +700,8 @@ export interface ContractTypes {
   Tune: T.Tune;
   WorkshopRules: T.WorkshopRules;
   ItemRule: T.ItemRule;
+  FishingRule: T.FishingRule;
+  FishingCatch: T.FishingCatch;
   ToolRule: T.ToolRule;
   ToolUse: T.ToolUse;
   StationMode: T.StationMode;
@@ -725,6 +732,7 @@ export interface ContractTypes {
   MindPresence: T.MindPresence;
   MindPresenceChangedEvent: T.MindPresenceChangedEvent;
   WorkChangedEvent: T.WorkChangedEvent;
+  FishedEvent: T.FishedEvent;
   LetterPostedEvent: T.LetterPostedEvent;
   LettersReadEvent: T.LettersReadEvent;
   DozeChangedEvent: T.DozeChangedEvent;

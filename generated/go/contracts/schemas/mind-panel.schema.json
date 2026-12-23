@@ -9,6 +9,7 @@
   "properties": {
     "tick": { "$ref": "common.schema.json#/$defs/Tick" },
     "asleep": { "type": "boolean" },
+    "quiet": { "type": "boolean", "description": "It has put its thoughts aside for a while, to rest, nap or fish." },
     "character": {
       "description": "Always sealed: a reader learns who it is by watching. It is said here so that a missing line is not taken for a fault.",
       "$ref": "#/$defs/PanelCharacter"

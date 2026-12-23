@@ -28,7 +28,7 @@ export type CommandIssuer = "mind" | "admin" | "test_script";
 export const CommandIssuerValues = ["mind", "admin", "test_script"] as const satisfies readonly CommandIssuer[];
 
 /** Typed parameters of one action, discriminated by kind. */
-export type ActionParams = MoveToParams | InspectParams | GatherParams | EatParams | DrinkParams | RestParams | SleepParams | PlantParams | WaterParams | CraftParams | PlaceParams | WaitParams | DigParams | BuildBlockParams | ClearParams | PickUpParams | InscribeParams | PlayParams | PostLetterParams;
+export type ActionParams = MoveToParams | InspectParams | GatherParams | EatParams | DrinkParams | RestParams | SleepParams | PlantParams | WaterParams | CraftParams | PlaceParams | WaitParams | DigParams | BuildBlockParams | ClearParams | PickUpParams | InscribeParams | PlayParams | PostLetterParams | FishParams;
 export const ActionParamsDiscriminator = "kind";
 
 /** Walk to an entity or a position. Exactly one of targetEntityId or position. */
@@ -192,6 +192,17 @@ export interface InscribeParams {
   work: Work;
 }
 
+/**
+ * Cast a carried rod once. The action completes with or without a bite; a fished event tells
+ * which.
+ */
+export interface FishParams {
+  kind: "fish";
+  itemType: Slug;
+  /** Where the float is to land: a visible surface cell of any water, the sea too. */
+  source: WaterSource;
+}
+
 /** Play a tune on a carried instrument. */
 export interface PlayParams {
   kind: "play";
@@ -237,16 +248,16 @@ export interface ActionDefinition {
  * Initial physical actions. Journal writing and memory updates are cognition proposals, not
  * actions.
  */
-export type ActionKind = "move_to" | "inspect" | "gather" | "eat" | "drink" | "rest" | "sleep" | "plant" | "water" | "craft" | "place" | "wait" | "dig" | "build_block" | "clear" | "pick_up" | "inscribe" | "play" | "post_letter";
-export const ActionKindValues = ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait", "dig", "build_block", "clear", "pick_up", "inscribe", "play", "post_letter"] as const satisfies readonly ActionKind[];
+export type ActionKind = "move_to" | "inspect" | "gather" | "eat" | "drink" | "rest" | "sleep" | "plant" | "water" | "craft" | "place" | "wait" | "dig" | "build_block" | "clear" | "pick_up" | "inscribe" | "play" | "post_letter" | "fish";
+export const ActionKindValues = ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait", "dig", "build_block", "clear", "pick_up", "inscribe", "play", "post_letter", "fish"] as const satisfies readonly ActionKind[];
 
 /**
  * A cell target is a block position (the item's base layer for place and plant; the block
  * itself for dig and build_block). A source names a water body and surface cell together.
  * Watering a cell targets the supporting solid. Clear accepts only a scenery ID.
  */
-export type ActionTargetKind = "none" | "entity" | "entity_or_position" | "entity_or_item" | "cell" | "scenery" | "entity_or_scenery" | "entity_scenery_or_source" | "entity_item_or_source" | "entity_or_cell" | "optional_entity";
-export const ActionTargetKindValues = ["none", "entity", "entity_or_position", "entity_or_item", "cell", "scenery", "entity_or_scenery", "entity_scenery_or_source", "entity_item_or_source", "entity_or_cell", "optional_entity"] as const satisfies readonly ActionTargetKind[];
+export type ActionTargetKind = "none" | "entity" | "entity_or_position" | "entity_or_item" | "cell" | "scenery" | "entity_or_scenery" | "entity_scenery_or_source" | "entity_item_or_source" | "entity_or_cell" | "optional_entity" | "source";
+export const ActionTargetKindValues = ["none", "entity", "entity_or_position", "entity_or_item", "cell", "scenery", "entity_or_scenery", "entity_scenery_or_source", "entity_item_or_source", "entity_or_cell", "optional_entity", "source"] as const satisfies readonly ActionTargetKind[];
 
 // ---- action-outcome.schema.json ----
 
@@ -286,8 +297,8 @@ export const ActionStatusValues = ["requested", "accepted", "running", "complete
 export type ActionPhase = "approach" | "perform" | "finish";
 export const ActionPhaseValues = ["approach", "perform", "finish"] as const satisfies readonly ActionPhase[];
 
-export type ActionReasonCode = "invalid_params" | "unknown_creature" | "unknown_target" | "target_out_of_range" | "precondition_failed" | "not_permitted" | "expired" | "stale_observation" | "busy" | "insufficient_resources" | "inventory_full" | "placement_blocked" | "out_of_bounds" | "path_not_found" | "interrupted" | "superseded" | "cancelled_by_issuer" | "timeout" | "world_paused" | "internal_error" | "not_diggable" | "would_unsupport" | "not_placeable" | "cell_not_empty" | "no_support" | "not_clearable" | "already_cleared" | "not_gatherable" | "depleted" | "not_pickable" | "in_use" | "job_pending" | "not_food" | "not_drink" | "not_a_surface" | "not_an_instrument" | "not_a_letter_box";
-export const ActionReasonCodeValues = ["invalid_params", "unknown_creature", "unknown_target", "target_out_of_range", "precondition_failed", "not_permitted", "expired", "stale_observation", "busy", "insufficient_resources", "inventory_full", "placement_blocked", "out_of_bounds", "path_not_found", "interrupted", "superseded", "cancelled_by_issuer", "timeout", "world_paused", "internal_error", "not_diggable", "would_unsupport", "not_placeable", "cell_not_empty", "no_support", "not_clearable", "already_cleared", "not_gatherable", "depleted", "not_pickable", "in_use", "job_pending", "not_food", "not_drink", "not_a_surface", "not_an_instrument", "not_a_letter_box"] as const satisfies readonly ActionReasonCode[];
+export type ActionReasonCode = "invalid_params" | "unknown_creature" | "unknown_target" | "target_out_of_range" | "precondition_failed" | "not_permitted" | "expired" | "stale_observation" | "busy" | "insufficient_resources" | "inventory_full" | "placement_blocked" | "out_of_bounds" | "path_not_found" | "interrupted" | "superseded" | "cancelled_by_issuer" | "timeout" | "world_paused" | "internal_error" | "not_diggable" | "would_unsupport" | "not_placeable" | "cell_not_empty" | "no_support" | "not_clearable" | "already_cleared" | "not_gatherable" | "depleted" | "not_pickable" | "in_use" | "job_pending" | "not_food" | "not_drink" | "not_a_surface" | "not_an_instrument" | "not_a_letter_box" | "not_a_rod";
+export const ActionReasonCodeValues = ["invalid_params", "unknown_creature", "unknown_target", "target_out_of_range", "precondition_failed", "not_permitted", "expired", "stale_observation", "busy", "insufficient_resources", "inventory_full", "placement_blocked", "out_of_bounds", "path_not_found", "interrupted", "superseded", "cancelled_by_issuer", "timeout", "world_paused", "internal_error", "not_diggable", "would_unsupport", "not_placeable", "cell_not_empty", "no_support", "not_clearable", "already_cleared", "not_gatherable", "depleted", "not_pickable", "in_use", "job_pending", "not_food", "not_drink", "not_a_surface", "not_an_instrument", "not_a_letter_box", "not_a_rod"] as const satisfies readonly ActionReasonCode[];
 
 // ---- animal.schema.json ----
 
@@ -2053,6 +2064,8 @@ export interface LetterPage {
 export interface MindPanel {
   tick: Tick;
   asleep: boolean;
+  /** It has put its thoughts aside for a while, to rest, nap or fish. */
+  quiet?: boolean;
   /**
    * Always sealed: a reader learns who it is by watching. It is said here so that a missing
    * line is not taken for a fault.
@@ -2499,6 +2512,11 @@ export interface ObservedWater {
    * water.
    */
   source?: WaterSource;
+  /**
+   * The farthest open surface cell that a line reaches from here. Only for a creature that
+   * carries a rod.
+   */
+  cast?: BlockPos;
   distanceMeters: number;
   cellsInRange: number;
   /** The body is frozen. Absent when it is not. */
@@ -2680,8 +2698,8 @@ export interface ThoughtDraft {
   guesses: ThoughtGuess[];
 }
 
-export type ThoughtDeed = "go_to" | "explore" | "look_at" | "watch" | "follow" | "eat" | "drink" | "get" | "dig" | "fell" | "build" | "set_down" | "pick_up" | "plant" | "water" | "make" | "try_together" | "rest" | "write" | "paint" | "carve" | "play" | "send_letter" | "read_letters";
-export const ThoughtDeedValues = ["go_to", "explore", "look_at", "watch", "follow", "eat", "drink", "get", "dig", "fell", "build", "set_down", "pick_up", "plant", "water", "make", "try_together", "rest", "write", "paint", "carve", "play", "send_letter", "read_letters"] as const satisfies readonly ThoughtDeed[];
+export type ThoughtDeed = "go_to" | "explore" | "look_at" | "watch" | "follow" | "eat" | "drink" | "get" | "dig" | "fell" | "build" | "set_down" | "pick_up" | "plant" | "water" | "make" | "try_together" | "rest" | "nap" | "fish" | "write" | "paint" | "carve" | "play" | "send_letter" | "read_letters";
+export const ThoughtDeedValues = ["go_to", "explore", "look_at", "watch", "follow", "eat", "drink", "get", "dig", "fell", "build", "set_down", "pick_up", "plant", "water", "make", "try_together", "rest", "nap", "fish", "write", "paint", "carve", "play", "send_letter", "read_letters"] as const satisfies readonly ThoughtDeed[];
 
 export interface ThoughtStep {
   do: ThoughtDeed;
@@ -3017,6 +3035,7 @@ export interface WorkshopRules {
   tools: ToolRule[];
   stations: StationRule[];
   objects: ObjectRule[];
+  fishing?: FishingRule;
 }
 
 /**
@@ -3034,11 +3053,30 @@ export interface ItemRule {
   stackLimit?: number;
   slotBonus?: number;
   drinkable?: boolean;
+  /** A creature that carries it can fish with it. */
+  rod?: boolean;
   /** A creature that carries it can play a tune on it. */
   instrument?: boolean;
   seedSpecies?: Slug;
   /** Allowed supporting materials for deliberate sowing of this seed. */
   sowingSoils?: BlockMaterialSlug[];
+}
+
+/** What a line brings up. Fish live in the sea and in every body of at least minLiters. */
+export interface FishingRule {
+  castMillis: number;
+  minLiters: number;
+  /**
+   * How likely one cast brings something up. Twice that around sunrise and sunset, and half as
+   * much again in rain.
+   */
+  bitePermille: number;
+  catches: FishingCatch[];
+}
+
+export interface FishingCatch {
+  itemType: Slug;
+  weight: number;
 }
 
 /** One retained tool can have different effects on different action targets. */
@@ -3152,7 +3190,7 @@ export interface WorldEvent {
  * Typed event body discriminated by type. Adding a variant is a contract change
  * (docs/adr/0002).
  */
-export type WorldEventPayload = WorldStartedEvent | SimulationStateChangedEvent | ActionStatusChangedEvent | EntityCreatedEvent | EntityRemovedEvent | InventoryChangedEvent | StationJobChangedEvent | InspectedEvent | WaterTransferredEvent | ResourceChangedEvent | NeedBandChangedEvent | GrowthStageChangedEvent | EnvironmentSourceChangedEvent | BlocksChangedEvent | SnowCoverChangedEvent | MindPresenceChangedEvent | DozeChangedEvent | WorkChangedEvent | LetterPostedEvent | LettersReadEvent;
+export type WorldEventPayload = WorldStartedEvent | SimulationStateChangedEvent | ActionStatusChangedEvent | EntityCreatedEvent | EntityRemovedEvent | InventoryChangedEvent | StationJobChangedEvent | InspectedEvent | WaterTransferredEvent | ResourceChangedEvent | NeedBandChangedEvent | GrowthStageChangedEvent | EnvironmentSourceChangedEvent | BlocksChangedEvent | SnowCoverChangedEvent | MindPresenceChangedEvent | DozeChangedEvent | WorkChangedEvent | LetterPostedEvent | LettersReadEvent | FishedEvent;
 export const WorldEventPayloadDiscriminator = "type";
 
 export type WorldStartMode = "cold_start" | "restored";
@@ -3279,6 +3317,15 @@ export interface WorkChangedEvent {
   type: "work_changed";
   entityId: EntityId;
   work: Work;
+}
+
+/** A creature drew in its line. */
+export interface FishedEvent {
+  type: "fished";
+  bodyId: WaterBodyId;
+  cell: BlockPos;
+  /** What hung on it. Absent when nothing did. */
+  itemType?: Slug;
 }
 
 /**

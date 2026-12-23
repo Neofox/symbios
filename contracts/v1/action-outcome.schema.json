@@ -88,7 +88,8 @@
         "not_drink",
         "not_a_surface",
         "not_an_instrument",
-        "not_a_letter_box"
+        "not_a_letter_box",
+        "not_a_rod"
       ]
     }
   }

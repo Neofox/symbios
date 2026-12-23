@@ -253,6 +253,7 @@
         "flowing": { "type": "boolean" },
         "nearest": { "$ref": "common.schema.json#/$defs/BlockPos" },
         "source": { "$ref": "action-command.schema.json#/$defs/WaterSource", "description": "A visible finite source from which a litre can currently be drawn. Omitted for unusable water." },
+        "cast": { "$ref": "common.schema.json#/$defs/BlockPos", "description": "The farthest open surface cell that a line reaches from here. Only for a creature that carries a rod." },
         "distanceMeters": { "type": "number", "minimum": 0, "maximum": 4096 },
         "cellsInRange": { "type": "integer", "minimum": 1, "maximum": 5329 },
         "frozen": { "const": true, "description": "The body is frozen. Absent when it is not." }

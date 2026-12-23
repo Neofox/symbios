@@ -192,7 +192,7 @@ func (l *labLife) tell(r contracts.MindReply) error {
 // tree's exact crop, the blocks of a landslide.
 func noticed(e contracts.WorldEvent, id contracts.EntityID) bool {
 	switch p := e.Payload; {
-	case p.ActionStatusChangedEvent != nil, p.InspectedEvent != nil, p.WaterTransferredEvent != nil:
+	case p.ActionStatusChangedEvent != nil, p.InspectedEvent != nil, p.WaterTransferredEvent != nil, p.FishedEvent != nil:
 		// Its own doing. Another's action may name it as a target.
 		return e.ActorID != nil && *e.ActorID == id
 	case p.WorldStartedEvent != nil:

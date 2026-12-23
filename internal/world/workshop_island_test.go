@@ -40,6 +40,7 @@ func islandPrices() []c.Recipe {
 	add("clay_carving", "", one("furniture.carving"), stack("block.clay", 2)).DurationMillis = 3000
 	add("letter_box", "", one("furniture.letter_box"), stack("block.plank", 2), one("material.twig")).DurationMillis = 3000
 	add("flute", "", one("tool.flute"), stack("material.reed", 2), one("material.resin")).DurationMillis = 3000
+	add("rod", "", one("tool.rod"), twigs, one("material.rope")).DurationMillis = 3000
 	workbench := add("workbench", "", one(bench), planks)
 	workbench.ToolItemType, workbench.DurationMillis = ptr(c.Slug("tool.knife")), 5000
 	add("kiln", bench, one(kiln), stack("block.stone", 2), stack("block.clay", 2)).DurationMillis = 5000
@@ -93,6 +94,7 @@ func islandPrices() []c.Recipe {
 		herb, flour := one("material.herb"), one("material.flour")
 		low("mushroom_soup", one("food.mushroom_soup"), stack("material.mushroom", 2), herb, water)
 		low("herb_tea", one("food.herb_tea"), herb, water)
+		low("grilled_fish", one("food.grilled_fish"), one("food.fish"))
 		low("berry_pie", one("food.pie"), flour, stack("food.berry", 3))
 		low("apple_pie", one("food.pie"), flour, stack("food.apple", 2))
 		low("plum_pie", one("food.pie"), flour, stack("food.plum", 2))
@@ -325,7 +327,7 @@ func auditIslandUses(t *testing.T, m c.WorldManifest, opening c.BlockWorld) {
 		useful[obj.ItemType] = true
 	}
 	for _, item := range m.Workshop.Items {
-		if item.Edible || item.Drinkable != nil && *item.Drinkable || item.SlotBonus != nil || item.Instrument != nil && *item.Instrument {
+		if item.Edible || item.Drinkable != nil && *item.Drinkable || item.SlotBonus != nil || item.Instrument != nil && *item.Instrument || item.Rod != nil && *item.Rod {
 			useful[item.ItemType] = true
 		}
 	}
@@ -349,6 +351,11 @@ func auditIslandUses(t *testing.T, m c.WorldManifest, opening c.BlockWorld) {
 				}
 				for _, out := range r.Outputs {
 					have[out.ItemType] = true
+				}
+			}
+			if f := m.Workshop.Fishing; f != nil && have["tool.rod"] {
+				for _, catch := range f.Catches {
+					have[catch.ItemType] = true
 				}
 			}
 			if len(have) == n {

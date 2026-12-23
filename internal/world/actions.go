@@ -66,6 +66,8 @@ func (a activeAction) handler() (actionHandler, bool) {
 		return actionHandler{admit: admitPlay, complete: completePlay}, true
 	case contracts.ActionKindPostLetter:
 		return actionHandler{admit: admitPost, complete: completePost, target: postTarget}, true
+	case contracts.ActionKindFish:
+		return actionHandler{admit: admitFish, complete: completeFish, target: fishTarget}, true
 	}
 	return actionHandler{}, false
 }
@@ -265,11 +267,11 @@ func (ActionSystem) Dirty(*State) []int { return nil }
 // or reaches, wild scenery too, and learns at the end whether it was food.
 // Law 12: a creature inscribes objects, plays tunes and posts letters, and a
 // block built into its own feet cell lifts it, as one dug from under them
-// lowers it.
+// lowers it. Law 13: a creature with a rod fishes in any water.
 func (ActionSystem) Spec() SystemSpec {
 	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation}
-	return SystemSpec{Version: 12, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop", "animals", "minds"}, Reads: append(all, FacetWeather), Writes: all,
-		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "entity_removed", "station_job_changed", "water_transferred", "inspected", "snow_cover_changed", "work_changed", "letter_posted", "letters_read"}}
+	return SystemSpec{Version: 13, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop", "animals", "minds"}, Reads: append(all, FacetWeather), Writes: all,
+		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "entity_removed", "station_job_changed", "water_transferred", "inspected", "snow_cover_changed", "work_changed", "letter_posted", "letters_read", "fished"}}
 }
 
 func (ActionSystem) Step(s *State, out *StepOutput) {

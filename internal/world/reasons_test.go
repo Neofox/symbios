@@ -156,6 +156,9 @@ var reasonScenarios = map[contracts.ActionReasonCode]reasonScenario{
 	contracts.ActionReasonCodeNotAnInstrument: islandScenario("play/a stool", func(contracts.EntityID) contracts.ActionParams {
 		return contracts.ActionParams{PlayParams: &contracts.PlayParams{ItemType: "furniture.stool", Tune: contracts.Tune{EighthMillis: 200, Notes: []contracts.Note{{Pitch: new(int64(60)), Eighths: 2}}}}}
 	}),
+	contracts.ActionReasonCodeNotARod: islandScenario("fish/a stool", func(contracts.EntityID) contracts.ActionParams {
+		return contracts.ActionParams{FishParams: &contracts.FishParams{ItemType: "furniture.stool", Source: contracts.WaterSource{BodyID: "wb_pond"}}}
+	}),
 	contracts.ActionReasonCodeNotALetterBox: islandScenario("post_letter/a stool", func(stool contracts.EntityID) contracts.ActionParams {
 		return contracts.ActionParams{PostLetterParams: &contracts.PostLetterParams{TargetEntityID: stool, Words: "Hi"}}
 	}),

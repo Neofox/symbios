@@ -16,6 +16,8 @@ func TestABodyNoticesItsOwnDoing(t *testing.T) {
 		want bool
 	}{
 		{"its own action", c.WorldEvent{ActorID: &me, SubjectIDs: []c.EntityID{me}, Payload: step}, true},
+		{"what hung on its line", c.WorldEvent{ActorID: &me, SubjectIDs: []c.EntityID{me}, Payload: c.WorldEventPayload{FishedEvent: &c.FishedEvent{}}}, true},
+		{"another's line", c.WorldEvent{ActorID: &other, SubjectIDs: []c.EntityID{other}, Payload: c.WorldEventPayload{FishedEvent: &c.FishedEvent{}}}, false},
 		{"another walks to it", c.WorldEvent{ActorID: &other, SubjectIDs: []c.EntityID{other, me}, Payload: step}, false},
 		{"its own pack", c.WorldEvent{Payload: c.WorldEventPayload{InventoryChangedEvent: &c.InventoryChangedEvent{EntityID: me}}}, true},
 		{"another's pack", c.WorldEvent{ActorID: &me, Payload: c.WorldEventPayload{InventoryChangedEvent: &c.InventoryChangedEvent{EntityID: other}}}, false},

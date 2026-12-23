@@ -152,6 +152,7 @@ func copyCommand(c contracts.ActionCommand) contracts.ActionCommand {
 		a.PlayParams.Tune = *copyTune(&a.PlayParams.Tune)
 	}
 	a.PostLetterParams = copyPtr(a.PostLetterParams)
+	a.FishParams = copyPtr(a.FishParams)
 	return c
 }
 

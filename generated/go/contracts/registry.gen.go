@@ -4,7 +4,7 @@
 package contracts
 
 // CurrentProtocolVersion is the contract set version (contracts/v1/VERSION).
-const CurrentProtocolVersion ProtocolVersion = "9.7.0"
+const CurrentProtocolVersion ProtocolVersion = "9.8.0"
 
 // SchemaBaseURI is the $id prefix of the v1 wire protocol.
 const SchemaBaseURI = "https://symbios.invalid/contracts/v1/"
@@ -77,6 +77,7 @@ var schemaLocations = map[string]string{
 	"ClearParams":                   "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/ClearParams",
 	"PickUpParams":                  "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PickUpParams",
 	"InscribeParams":                "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/InscribeParams",
+	"FishParams":                    "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/FishParams",
 	"PlayParams":                    "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PlayParams",
 	"PostLetterParams":              "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PostLetterParams",
 	"ActionDefinition":              "https://symbios.invalid/contracts/v1/action-definition.schema.json",
@@ -362,6 +363,8 @@ var schemaLocations = map[string]string{
 	"Tune":                          "https://symbios.invalid/contracts/v1/work.schema.json#/$defs/Tune",
 	"WorkshopRules":                 "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/WorkshopRules",
 	"ItemRule":                      "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/ItemRule",
+	"FishingRule":                   "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/FishingRule",
+	"FishingCatch":                  "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/FishingCatch",
 	"ToolRule":                      "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/ToolRule",
 	"ToolUse":                       "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/ToolUse",
 	"StationMode":                   "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/StationMode",
@@ -392,6 +395,7 @@ var schemaLocations = map[string]string{
 	"MindPresence":                  "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/MindPresence",
 	"MindPresenceChangedEvent":      "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/MindPresenceChangedEvent",
 	"WorkChangedEvent":              "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/WorkChangedEvent",
+	"FishedEvent":                   "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/FishedEvent",
 	"LetterPostedEvent":             "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/LetterPostedEvent",
 	"LettersReadEvent":              "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/LettersReadEvent",
 	"DozeChangedEvent":              "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/DozeChangedEvent",
@@ -457,6 +461,7 @@ var factories = map[string]func() Contract{
 	"ClearParams":                   func() Contract { return new(ClearParams) },
 	"PickUpParams":                  func() Contract { return new(PickUpParams) },
 	"InscribeParams":                func() Contract { return new(InscribeParams) },
+	"FishParams":                    func() Contract { return new(FishParams) },
 	"PlayParams":                    func() Contract { return new(PlayParams) },
 	"PostLetterParams":              func() Contract { return new(PostLetterParams) },
 	"ActionDefinition":              func() Contract { return new(ActionDefinition) },
@@ -654,6 +659,8 @@ var factories = map[string]func() Contract{
 	"Tune":                          func() Contract { return new(Tune) },
 	"WorkshopRules":                 func() Contract { return new(WorkshopRules) },
 	"ItemRule":                      func() Contract { return new(ItemRule) },
+	"FishingRule":                   func() Contract { return new(FishingRule) },
+	"FishingCatch":                  func() Contract { return new(FishingCatch) },
 	"ToolRule":                      func() Contract { return new(ToolRule) },
 	"ToolUse":                       func() Contract { return new(ToolUse) },
 	"StationRule":                   func() Contract { return new(StationRule) },
@@ -677,6 +684,7 @@ var factories = map[string]func() Contract{
 	"NeedBandChangedEvent":          func() Contract { return new(NeedBandChangedEvent) },
 	"MindPresenceChangedEvent":      func() Contract { return new(MindPresenceChangedEvent) },
 	"WorkChangedEvent":              func() Contract { return new(WorkChangedEvent) },
+	"FishedEvent":                   func() Contract { return new(FishedEvent) },
 	"LetterPostedEvent":             func() Contract { return new(LetterPostedEvent) },
 	"LettersReadEvent":              func() Contract { return new(LettersReadEvent) },
 	"DozeChangedEvent":              func() Contract { return new(DozeChangedEvent) },

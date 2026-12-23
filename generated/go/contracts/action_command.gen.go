@@ -80,6 +80,7 @@ type ActionParams struct {
 	InscribeParams   *InscribeParams
 	PlayParams       *PlayParams
 	PostLetterParams *PostLetterParams
+	FishParams       *FishParams
 }
 
 // SchemaName returns the contract name used for validation.
@@ -126,6 +127,8 @@ func (u ActionParams) Kind() string {
 		return "play"
 	case u.PostLetterParams != nil:
 		return "post_letter"
+	case u.FishParams != nil:
+		return "fish"
 	}
 	return ""
 }
@@ -190,6 +193,9 @@ func (u ActionParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 	}
 	if u.PostLetterParams != nil {
 		v, n = u.PostLetterParams, n+1
+	}
+	if u.FishParams != nil {
+		v, n = u.FishParams, n+1
 	}
 	if n != 1 {
 		return fmt.Errorf("contracts: ActionParams needs exactly one variant, got %d", n)
@@ -268,6 +274,9 @@ func (u *ActionParams) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "post_letter":
 		u.PostLetterParams = new(PostLetterParams)
 		return json.Unmarshal(raw, u.PostLetterParams, json.RejectUnknownMembers(true))
+	case "fish":
+		u.FishParams = new(FishParams)
+		return json.Unmarshal(raw, u.FishParams, json.RejectUnknownMembers(true))
 	}
 	return fmt.Errorf("contracts: ActionParams: unknown kind %q", probe.D)
 }
@@ -633,6 +642,27 @@ func (v InscribeParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain InscribeParams
 	p := plain(v)
 	p.Kind = "inscribe"
+	return json.MarshalEncode(enc, p)
+}
+
+// FishParams: Cast a carried rod once. The action completes with or without a
+// bite; a fished event tells which.
+type FishParams struct {
+	Kind     string `json:"kind"`
+	ItemType Slug   `json:"itemType"`
+	// Source: Where the float is to land: a visible surface cell of any water, the
+	// sea too.
+	Source WaterSource `json:"source"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (FishParams) SchemaName() string { return "FishParams" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v FishParams) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain FishParams
+	p := plain(v)
+	p.Kind = "fish"
 	return json.MarshalEncode(enc, p)
 }
 

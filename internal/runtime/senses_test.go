@@ -38,7 +38,7 @@ func TestAMindIsNotToldWhatIsFood(t *testing.T) {
 			foods = append(foods, item.ItemType)
 		}
 	}
-	if len(foods) != 11 || len(meals) != 12 {
+	if len(foods) != 13 || len(meals) != 14 {
 		t.Fatalf("%d foods, %d meals", len(foods), len(meals))
 	}
 	raw, err := os.ReadFile(digAndBuildObservation)
@@ -89,6 +89,7 @@ func TestAMindIsNotToldWhatIsFood(t *testing.T) {
 		for _, e := range []c.WorldEventPayload{
 			{InventoryChangedEvent: &c.InventoryChangedEvent{EntityID: "ent_000001", ItemType: item, Delta: 1, QuantityAfter: 1}},
 			{InspectedEvent: &c.InspectedEvent{Entity: o.VisibleEntities[0]}},
+			{FishedEvent: &c.FishedEvent{BodyID: "wb_pond", ItemType: &item}},
 		} {
 			told, err := c.Encode(s.hear(c.WorldEvent{Seq: 1, WorldID: "wld_island", SubjectIDs: []c.EntityID{}, Payload: e}))
 			if err != nil || strings.Contains(string(told), "food.") || strings.Contains(string(told), `"eat"`) {

@@ -45,7 +45,8 @@
         { "$ref": "#/$defs/DozeChangedEvent" },
         { "$ref": "#/$defs/WorkChangedEvent" },
         { "$ref": "#/$defs/LetterPostedEvent" },
-        { "$ref": "#/$defs/LettersReadEvent" }
+        { "$ref": "#/$defs/LettersReadEvent" },
+        { "$ref": "#/$defs/FishedEvent" }
       ]
     },
     "WorldStartMode": {
@@ -242,6 +243,19 @@
         "type": { "const": "work_changed" },
         "entityId": { "$ref": "common.schema.json#/$defs/EntityId" },
         "work": { "$ref": "work.schema.json#/$defs/Work" }
+      }
+    },
+    "FishedEvent": {
+      "title": "FishedEvent",
+      "description": "A creature drew in its line.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "bodyId", "cell"],
+      "properties": {
+        "type": { "const": "fished" },
+        "bodyId": { "$ref": "block-world.schema.json#/$defs/WaterBodyId" },
+        "cell": { "$ref": "common.schema.json#/$defs/BlockPos" },
+        "itemType": { "$ref": "common.schema.json#/$defs/Slug", "description": "What hung on it. Absent when nothing did." }
       }
     },
     "LetterPostedEvent": {

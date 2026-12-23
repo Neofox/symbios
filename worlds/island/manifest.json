@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "9.7.0",
+  "protocolVersion": "9.8.0",
   "worldId": "wld_island",
   "name": "Genesis Island",
   "seed": 20261207,
@@ -3229,6 +3229,16 @@
       "rangeMeters": 2
     },
     {
+      "kind": "fish",
+      "description": "Cast a carried rod into any water.",
+      "target": "source",
+      "paramsContract": "FishParams",
+      "maxDurationMillis": 60000,
+      "interruptible": true,
+      "exclusive": true,
+      "rangeMeters": 5
+    },
+    {
       "kind": "play",
       "description": "Play a tune on a carried instrument.",
       "target": "none",
@@ -3351,6 +3361,9 @@
       {"itemType": "station.workbench", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 3, "buoyancy": 500, "edible": false},
       {"itemType": "tool.axe", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 8, "buoyancy": -500, "edible": false},
       {"itemType": "tool.flute", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 1, "buoyancy": 500, "edible": false, "instrument": true},
+      {"itemType": "food.fish", "nutrition": 200, "fuel": 0, "heat": 0, "hardness": 0, "buoyancy": 0, "edible": true},
+      {"itemType": "food.grilled_fish", "nutrition": 500, "fuel": 0, "heat": 0, "hardness": 0, "buoyancy": 0, "edible": true},
+      {"itemType": "tool.rod", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 1, "buoyancy": 500, "edible": false, "rod": true},
       {"itemType": "tool.knife", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 6, "buoyancy": -500, "edible": false},
       {"itemType": "tool.pick", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 8, "buoyancy": -500, "edible": false},
       {"itemType": "tool.spade", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 6, "buoyancy": -500, "edible": false}
@@ -3423,6 +3436,16 @@
       {"itemType": "station.mill", "assetId": "station.mill", "mode": "hands_on", "heatLimit": 0, "restrictedAir": false},
       {"itemType": "station.still", "assetId": "station.still", "mode": "processing", "heatLimit": 0, "restrictedAir": false}
     ],
+    "fishing": {
+      "castMillis": 20000,
+      "minLiters": 5000,
+      "bitePermille": 200,
+      "catches": [
+        {"itemType": "food.fish", "weight": 84},
+        {"itemType": "material.reed", "weight": 10},
+        {"itemType": "material.twig", "weight": 6}
+      ]
+    },
     "objects": [
       {"itemType": "station.workbench", "assetId": "station.workbench", "kind": "furniture", "affordances": ["inspect", "craft"]},
       {"itemType": "station.kiln", "assetId": "station.kiln", "kind": "furniture", "affordances": ["inspect", "craft"]},
@@ -3985,6 +4008,12 @@
       "durationMillis": 3000
     },
     {
+      "recipeId": "recipe.rod",
+      "inputs": [{"itemType": "material.twig", "quantity": 2}, {"itemType": "material.rope", "quantity": 1}],
+      "outputs": [{"itemType": "tool.rod", "quantity": 1}],
+      "durationMillis": 3000
+    },
+    {
       "recipeId": "recipe.print",
       "inputs": [{"itemType": "material.paper", "quantity": 1}, {"itemType": "material.dye", "quantity": 1}],
       "outputs": [{"itemType": "furniture.print", "quantity": 1}],
@@ -4080,6 +4109,26 @@
       "recipeId": "recipe.herb_tea_plank",
       "inputs": [{"itemType": "material.herb", "quantity": 1}, {"itemType": "material.water", "quantity": 1}, {"itemType": "block.plank", "quantity": 1}],
       "outputs": [{"itemType": "food.herb_tea", "quantity": 1}],
+      "durationMillis": 2000,
+      "stationAssetId": "station.kiln",
+      "fuelItemType": "block.plank",
+      "heatRequired": 1,
+      "processMillis": 60000
+    },
+    {
+      "recipeId": "recipe.grilled_fish_twig",
+      "inputs": [{"itemType": "food.fish", "quantity": 1}, {"itemType": "material.twig", "quantity": 2}],
+      "outputs": [{"itemType": "food.grilled_fish", "quantity": 1}],
+      "durationMillis": 2000,
+      "stationAssetId": "station.kiln",
+      "fuelItemType": "material.twig",
+      "heatRequired": 1,
+      "processMillis": 60000
+    },
+    {
+      "recipeId": "recipe.grilled_fish_plank",
+      "inputs": [{"itemType": "food.fish", "quantity": 1}, {"itemType": "block.plank", "quantity": 1}],
+      "outputs": [{"itemType": "food.grilled_fish", "quantity": 1}],
       "durationMillis": 2000,
       "stationAssetId": "station.kiln",
       "fuelItemType": "block.plank",

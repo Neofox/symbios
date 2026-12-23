@@ -123,6 +123,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           {
             "$ref": "#/$defs/PostLetterParams"
+          },
+          {
+            "$ref": "#/$defs/FishParams"
           }
         ]
       },
@@ -608,6 +611,29 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           }
         }
       },
+      "FishParams": {
+        "title": "FishParams",
+        "description": "Cast a carried rod once. The action completes with or without a bite; a fished event tells which.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "itemType",
+          "source"
+        ],
+        "properties": {
+          "kind": {
+            "const": "fish"
+          },
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "source": {
+            "$ref": "#/$defs/WaterSource",
+            "description": "Where the float is to land: a visible surface cell of any water, the sea too."
+          }
+        }
+      },
       "PlayParams": {
         "title": "PlayParams",
         "description": "Play a tune on a carried instrument.",
@@ -731,7 +757,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "pick_up",
           "inscribe",
           "play",
-          "post_letter"
+          "post_letter",
+          "fish"
         ]
       },
       "ActionTargetKind": {
@@ -749,7 +776,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "entity_scenery_or_source",
           "entity_item_or_source",
           "entity_or_cell",
-          "optional_entity"
+          "optional_entity",
+          "source"
         ]
       }
     }
@@ -889,7 +917,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "not_drink",
           "not_a_surface",
           "not_an_instrument",
-          "not_a_letter_box"
+          "not_a_letter_box",
+          "not_a_rod"
         ]
       }
     }
@@ -4388,7 +4417,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.7\\.0$"
+        "pattern": "^9\\.8\\.0$"
       },
       "bundleId": {
         "$ref": "lab-start.schema.json#/$defs/LabDigest"
@@ -5810,7 +5839,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.7\\.0$"
+        "pattern": "^9\\.8\\.0$"
       },
       "checkpointVersion": {
         "type": "integer",
@@ -6129,7 +6158,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.7\\.0$"
+        "pattern": "^9\\.8\\.0$"
       },
       "bundleId": {
         "$ref": "#/$defs/LabDigest"
@@ -6306,7 +6335,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.7\\.0$"
+        "pattern": "^9\\.8\\.0$"
       },
       "profile": {
         "$ref": "#/$defs/LabProfile"
@@ -6587,6 +6616,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "asleep": {
         "type": "boolean"
+      },
+      "quiet": {
+        "type": "boolean",
+        "description": "It has put its thoughts aside for a while, to rest, nap or fish."
       },
       "character": {
         "description": "Always sealed: a reader learns who it is by watching. It is said here so that a missing line is not taken for a fault.",
@@ -7858,6 +7891,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "$ref": "action-command.schema.json#/$defs/WaterSource",
             "description": "A visible finite source from which a litre can currently be drawn. Omitted for unusable water."
           },
+          "cast": {
+            "$ref": "common.schema.json#/$defs/BlockPos",
+            "description": "The farthest open surface cell that a line reaches from here. Only for a creature that carries a rod."
+          },
           "distanceMeters": {
             "type": "number",
             "minimum": 0,
@@ -8398,6 +8435,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "make",
           "try_together",
           "rest",
+          "nap",
+          "fish",
           "write",
           "paint",
           "carve",
@@ -9565,6 +9604,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "items": {
               "$ref": "#/$defs/ObjectRule"
             }
+          },
+          "fishing": {
+            "$ref": "#/$defs/FishingRule"
           }
         }
       },
@@ -9627,6 +9669,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "drinkable": {
             "type": "boolean"
           },
+          "rod": {
+            "type": "boolean",
+            "description": "A creature that carries it can fish with it."
+          },
           "instrument": {
             "type": "boolean",
             "description": "A creature that carries it can play a tune on it."
@@ -9643,6 +9689,63 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "items": {
               "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug"
             }
+          }
+        }
+      },
+      "FishingRule": {
+        "title": "FishingRule",
+        "description": "What a line brings up. Fish live in the sea and in every body of at least minLiters.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "castMillis",
+          "minLiters",
+          "bitePermille",
+          "catches"
+        ],
+        "properties": {
+          "castMillis": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 120000
+          },
+          "minLiters": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000000
+          },
+          "bitePermille": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 333,
+            "description": "How likely one cast brings something up. Twice that around sunrise and sunset, and half as much again in rain."
+          },
+          "catches": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/$defs/FishingCatch"
+            }
+          }
+        }
+      },
+      "FishingCatch": {
+        "title": "FishingCatch",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "itemType",
+          "weight"
+        ],
+        "properties": {
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "weight": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
           }
         }
       },
@@ -10067,6 +10170,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           {
             "$ref": "#/$defs/LettersReadEvent"
+          },
+          {
+            "$ref": "#/$defs/FishedEvent"
           }
         ]
       },
@@ -10486,6 +10592,32 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           }
         }
       },
+      "FishedEvent": {
+        "title": "FishedEvent",
+        "description": "A creature drew in its line.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "bodyId",
+          "cell"
+        ],
+        "properties": {
+          "type": {
+            "const": "fished"
+          },
+          "bodyId": {
+            "$ref": "block-world.schema.json#/$defs/WaterBodyId"
+          },
+          "cell": {
+            "$ref": "common.schema.json#/$defs/BlockPos"
+          },
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug",
+            "description": "What hung on it. Absent when nothing did."
+          }
+        }
+      },
       "LetterPostedEvent": {
         "title": "LetterPostedEvent",
         "description": "A creature or a visitor put a letter into the letter box. A visitor's letter is an input of the world, which replay delivers again.",
@@ -10831,7 +10963,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.7\\.0$"
+        "pattern": "^9\\.8\\.0$"
       },
       "worldId": {
         "$ref": "common.schema.json#/$defs/WorldId"

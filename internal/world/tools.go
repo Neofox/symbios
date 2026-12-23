@@ -23,10 +23,13 @@ func selectedTool(p c.ActionParams) *c.Slug {
 	return nil
 }
 
-// inHand is what the creature holds while it acts: its tool or instrument.
+// inHand is what the creature holds while it acts: its tool, instrument or rod.
 func inHand(p c.ActionParams) *c.Slug {
-	if p.PlayParams != nil {
+	switch {
+	case p.PlayParams != nil:
 		return &p.PlayParams.ItemType
+	case p.FishParams != nil:
+		return &p.FishParams.ItemType
 	}
 	return selectedTool(p)
 }
@@ -144,6 +147,10 @@ func (s *State) validateTiming(a activeAction, cmd c.ActionCommand) error {
 	case c.ActionKindPlay:
 		if b.instrument(p.PlayParams.ItemType) {
 			base = tuneMillis(p.PlayParams.Tune)
+		}
+	case c.ActionKindFish:
+		if b.rod(p.FishParams.ItemType) && b.inVolume(p.FishParams.Source.Cell) {
+			base = b.manifest.Workshop.Fishing.CastMillis
 		}
 	case c.ActionKindPostLetter:
 		base = letterPostMillis(p.PostLetterParams.Words)

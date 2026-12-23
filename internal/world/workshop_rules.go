@@ -98,6 +98,9 @@ func (b *Bundle) compileWorkshop() error {
 	if err != nil {
 		return err
 	}
+	if err := b.compileFishing(rules); err != nil {
+		return err
+	}
 	if err := b.compileObjects(rules); err != nil {
 		return err
 	}

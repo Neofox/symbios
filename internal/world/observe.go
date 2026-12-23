@@ -81,6 +81,7 @@ func observe(s *State, id contracts.EntityID) (contracts.Observation, observeCos
 	obs.Scenery, cost.Props = s.observedScenery(&self)
 	obs.Water, cost.WaterColumns = s.observedWater(from, feet)
 	banks := s.projectWaterSources(e, obs.Water)
+	s.projectCasts(e, obs.Water)
 	workshop, stations, hand := s.workshopView(e, visible)
 	obs.Workshop = &workshop
 	obs.AvailableActions = s.availableActions(e, &obs, banks, stations, hand)
@@ -579,6 +580,8 @@ func (s *State) availableActions(actor *contracts.Entity, obs *contracts.Observa
 			usable = len(targets) > 0
 		case contracts.ActionKindPlay:
 			usable = actor.Inventory != nil && slices.ContainsFunc(actor.Inventory.Items, func(i contracts.ItemStack) bool { return s.bundle.instrument(i.ItemType) })
+		case contracts.ActionKindFish:
+			usable = slices.ContainsFunc(obs.Water, func(w contracts.ObservedWater) bool { return w.Cast != nil })
 		case contracts.ActionKindCraft:
 			targets = stations
 			usable = hand || len(targets) > 0

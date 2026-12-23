@@ -9,6 +9,8 @@ package contracts
 type MindPanel struct {
 	Tick   Tick `json:"tick"`
 	Asleep bool `json:"asleep"`
+	// Quiet: It has put its thoughts aside for a while, to rest, nap or fish.
+	Quiet *bool `json:"quiet,omitzero"`
 	// Character: Always sealed: a reader learns who it is by watching. It is said
 	// here so that a missing line is not taken for a fault.
 	Character PanelCharacter `json:"character"`

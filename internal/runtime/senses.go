@@ -147,6 +147,11 @@ func (s senses) hear(e contracts.WorldEvent) contracts.WorldEvent {
 		told.Entity = s.entity(p.Entity)
 		e.Payload.InspectedEvent = &told
 	}
+	if p := e.Payload.FishedEvent; p != nil && p.ItemType != nil {
+		told := *p
+		told.ItemType = new(s.name(*p.ItemType))
+		e.Payload.FishedEvent = &told
+	}
 	return e
 }
 

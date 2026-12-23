@@ -9,6 +9,7 @@ type WorkshopRules struct {
 	Tools    []ToolRule    `json:"tools"`
 	Stations []StationRule `json:"stations"`
 	Objects  []ObjectRule  `json:"objects"`
+	Fishing  *FishingRule  `json:"fishing,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
@@ -27,6 +28,8 @@ type ItemRule struct {
 	StackLimit *int64 `json:"stackLimit,omitzero"`
 	SlotBonus  *int64 `json:"slotBonus,omitzero"`
 	Drinkable  *bool  `json:"drinkable,omitzero"`
+	// Rod: A creature that carries it can fish with it.
+	Rod *bool `json:"rod,omitzero"`
 	// Instrument: A creature that carries it can play a tune on it.
 	Instrument  *bool `json:"instrument,omitzero"`
 	SeedSpecies *Slug `json:"seedSpecies,omitzero"`
@@ -37,6 +40,28 @@ type ItemRule struct {
 
 // SchemaName returns the contract name used for validation.
 func (ItemRule) SchemaName() string { return "ItemRule" }
+
+// FishingRule: What a line brings up. Fish live in the sea and in every body
+// of at least minLiters.
+type FishingRule struct {
+	CastMillis int64 `json:"castMillis"`
+	MinLiters  int64 `json:"minLiters"`
+	// BitePermille: How likely one cast brings something up. Twice that around
+	// sunrise and sunset, and half as much again in rain.
+	BitePermille int64          `json:"bitePermille"`
+	Catches      []FishingCatch `json:"catches"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (FishingRule) SchemaName() string { return "FishingRule" }
+
+type FishingCatch struct {
+	ItemType Slug  `json:"itemType"`
+	Weight   int64 `json:"weight"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (FishingCatch) SchemaName() string { return "FishingCatch" }
 
 // ToolRule: One retained tool can have different effects on different action
 // targets.

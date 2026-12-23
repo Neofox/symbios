@@ -279,9 +279,12 @@ type ObservedWater struct {
 	Nearest BlockPos      `json:"nearest"`
 	// Source: A visible finite source from which a litre can currently be drawn.
 	// Omitted for unusable water.
-	Source         *WaterSource `json:"source,omitzero"`
-	DistanceMeters float64      `json:"distanceMeters"`
-	CellsInRange   int64        `json:"cellsInRange"`
+	Source *WaterSource `json:"source,omitzero"`
+	// Cast: The farthest open surface cell that a line reaches from here. Only for
+	// a creature that carries a rod.
+	Cast           *BlockPos `json:"cast,omitzero"`
+	DistanceMeters float64   `json:"distanceMeters"`
+	CellsInRange   int64     `json:"cellsInRange"`
 	// Frozen: The body is frozen. Absent when it is not.
 	Frozen *bool `json:"frozen,omitzero"`
 }

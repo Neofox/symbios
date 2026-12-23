@@ -55,7 +55,8 @@
         { "$ref": "#/$defs/PickUpParams" },
         { "$ref": "#/$defs/InscribeParams" },
         { "$ref": "#/$defs/PlayParams" },
-        { "$ref": "#/$defs/PostLetterParams" }
+        { "$ref": "#/$defs/PostLetterParams" },
+        { "$ref": "#/$defs/FishParams" }
       ]
     },
     "MoveToParams": {
@@ -280,6 +281,18 @@
         "kind": { "const": "inscribe" },
         "targetEntityId": { "$ref": "common.schema.json#/$defs/EntityId" },
         "work": { "$ref": "work.schema.json#/$defs/Work" }
+      }
+    },
+    "FishParams": {
+      "title": "FishParams",
+      "description": "Cast a carried rod once. The action completes with or without a bite; a fished event tells which.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "itemType", "source"],
+      "properties": {
+        "kind": { "const": "fish" },
+        "itemType": { "$ref": "common.schema.json#/$defs/Slug" },
+        "source": { "$ref": "#/$defs/WaterSource", "description": "Where the float is to land: a visible surface cell of any water, the sea too." }
       }
     },
     "PlayParams": {
