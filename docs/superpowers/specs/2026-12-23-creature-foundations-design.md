@@ -11,8 +11,8 @@ program of its own. It plugs into the world through a few hooks, sees what its
 creature can see, hears what happened to it and asks it to act.
 
 **There is one creature,** with its own mind, its own thoughts and its own
-actions. This phase builds the door and the core of that one mind behind it. What the
-creature then does with its days comes next.
+actions. This phase builds the door and the core of that one mind behind it. What
+the creature then does with its days comes next.
 
 ## Settled
 
@@ -27,6 +27,7 @@ creature then does with its days comes next.
 | C7 | Chance decides its character. A few basic leanings are drawn once, when it first wakes, and stay for life. | "Chance" |
 | C8 | It forgets like a person. What mattered stays, ordinary days fade into what they taught it, and what it has not seen for a while grows uncertain. | "Forget like a person" |
 | C9 | Small thoughts run on GPT-6.1 Terra. Deep ones stay on GPT-6.2 Sol, as chosen before. | "Terra 6.1" |
+| C10 | Jérôme can see everything in its mind but its character, which he learns by watching. | "All but its character" |
 
 Earlier decisions still hold: creating comes before surviving, no permanent
 death, a language model is a tool and not the creature, visitors never command
@@ -64,7 +65,7 @@ Around them:
   greedy or broken mind cannot slow the world.
 - **Connecting is part of history.** The world records when a mind connects and
   leaves, as it records commands, because dozing changes the world and a replay
-  must doze too.
+  must doze too. Replay knows three kinds of input today; this is a fourth.
 
 ### Dozing
 
@@ -95,7 +96,7 @@ creature's first moment. It shows only what is within 18 m and in sight. It
 marks nothing as home and names no place it has not seen. Recipes appear only
 when it holds what they need, which is how it is meant to learn them.
 
-Proposed, not yet asked:
+Proposed, and told to Jérôme on 23 December. To confirm with the whole design:
 
 - **What is edible is no longer given away.** Today "eat" is offered only when it
   holds or can reach something edible, so it knows before it tastes. It should
@@ -121,8 +122,8 @@ not drawn: those come from what it lives through.
 - **Repeatable in the lab.** The draw comes from a seed that is saved, so World
   Lab can live the same life again, or the same start with another character.
 
-Whether Jérôme can look the leanings up, or finds out by watching, belongs to
-the question of what he can look into.
+Jérôme does not see the leanings (C10). They stay in the mind's own save, and can
+be opened if a test or a fault needs them.
 
 ## What it remembers
 
@@ -163,7 +164,7 @@ thought and 8,000 for a deep one.
 So an island day has room for about five deep thoughts and 115 small ones. Both
 models are settings, so World Lab can compare others later.
 
-Proposed, not yet asked:
+Proposed, and told to Jérôme on 23 December. To confirm with the whole design:
 
 - **The mind makes the call itself, in Go.** ADR 0001 kept model calls in
   TypeScript because Go had no official library. It has one now
@@ -173,6 +174,22 @@ Proposed, not yet asked:
 - **The spending ledger moves with it.** The ledger is Go already. It reserves the
   worst case before each call and refuses what does not fit. What a quiet day
   does not spend is kept for later days in the same month.
+
+## What Jérôme can see
+
+A panel in the viewer, for reading only:
+
+- what it is doing and why, in a sentence it writes for the record;
+- what it remembers, and apart from that what it only supposes;
+- its journal, once it writes one;
+- what it has spent today and this month;
+- whether it is awake, thinking, or dozing because its mind is away.
+
+It does not show its character. It says that the character is sealed, so that a
+missing line is not taken for a fault. The mind serves the panel itself, because
+the world does not know any of this. Like the viewer, it stays on the home network
+([ADR 0009](../../adr/0009-security-baseline.md)). The reasons are short notes and
+not a model's full reasoning, which the provider does not show.
 
 ## Keeping memory and world in step
 
@@ -193,9 +210,9 @@ the same start. Answers from a model are recorded and played back.
 ## The world has room
 
 One creature is the plan. This only shows that the choice of hooks does not stand
-in the way of more. Measured on 23 December 2026 on an Apple M2 Pro: creatures on the installed
-island for five simulated minutes, each walking to places within 12 m and
-looking around every two seconds. A step has 100 ms.
+in the way of more. Measured on 23 December 2026 on an Apple M2 Pro: creatures on
+the installed island for five simulated minutes, each walking to places within
+12 m and looking around every two seconds. A step has 100 ms.
 
 | Creatures | Step, median | 95% | Slowest | One look, median |
 | -: | -: | -: | -: | -: |
@@ -222,11 +239,39 @@ alone. Speed did not decide between languages.
 - The command issuers `reflex` and `rule_fallback` go: the world has no thinking
   part.
 
-## Open, in the order we take them
+## What proves the foundations are done
 
-1. What Jérôme can look into: its character, its thoughts, its memories, its
-   costs.
-2. What proves the foundations are done.
+In this phase the creature does little: it wakes, looks around, walks to things
+it does not know, tries them, remembers, and sleeps. That is enough to test each
+part.
+
+1. **The world needs no mind.** With none connected, everything but the dozing
+   body runs exactly as before. Both recorded trips keep every event; a script
+   that gives commands counts as a mind, so its creature does not doze.
+2. **One key, one creature.** Without the right key, a program can neither see
+   through the creature nor move it.
+3. **A mind that dies loses nothing.** Stopped at any moment, it comes back with
+   its memories, hears what it missed, and remembers nothing that did not happen.
+   The same holds when the world is the one that stops.
+4. **The body dozes and wakes** as C3 says, and a replay dozes at the same ticks.
+5. **The same start gives the same life.** World Lab lives several island days
+   twice, with model answers played back, and both runs are identical.
+6. **It learns only by living.** Nothing it has not seen or tried is ever marked
+   as known, and a model's idea stays a guess until it is tried.
+7. **It forgets in bounds.** After many island days its memory has stopped
+   growing, and the moments that mattered are still there.
+8. **Character shows.** Across many starts, a curious draw and a careful draw
+   behave measurably differently.
+9. **Money cannot run away.** With made-up prices and failing calls, spending
+   never passes the limit, and the creature lives on by its own rules.
+10. **The panel tells the truth.** What it shows matches the mind's save, and the
+    character is not in anything it sends.
+
+No test and no CI run calls a real model.
+
+## Open
+
+Whether the phase ends with a trial on the real models, and with how much money.
 
 ## Not in this phase
 
