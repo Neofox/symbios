@@ -712,19 +712,19 @@ export const BlockWorldFixtures: Readonly<Record<string, T.BlockWorld>> = {
 };
 
 export const BudgetStatusFixtures: Readonly<Record<string, T.BudgetStatus>> = {
-  "mid-period": {
-    "periodStartUnixMillis": 1796083200000,
-    "periodEndUnixMillis": 1798761600000,
-    "monthlyAllowanceMicrodollars": 100000000,
-    "stopThresholdMicrodollars": 90000000,
+  "mid-month": {
+    "monthStartUnixMillis": 1796083200000,
+    "monthEndUnixMillis": 1798761600000,
     "settledMicrodollars": 17250000,
     "reservedMicrodollars": 3600,
-    "remainingMicrodollars": 72746400,
-    "dailyPaceMicrodollars": 2909856,
-    "todaySettledMicrodollars": 410000,
-    "projectedPeriodMicrodollars": 89325000,
-    "exhausted": false,
-    "pricingVerified": false,
+    "todayMicrodollars": 413600,
+    "pricingVerified": true,
+    "lasting": true,
+    "trial": {
+      "name": "first-day",
+      "limitMicrodollars": 3000000,
+      "chargedMicrodollars": 410000
+    },
     "byModel": [
       {
         "model": "example-deliberation-model",
@@ -738,8 +738,7 @@ export const BudgetStatusFixtures: Readonly<Record<string, T.BudgetStatus>> = {
         "requests": 6,
         "chargedMicrodollars": 3150000
       }
-    ],
-    "lasting": true
+    ]
   },
 };
 

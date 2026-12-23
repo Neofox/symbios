@@ -559,28 +559,18 @@ export interface StaticProp {
 // ---- budget-status.schema.json ----
 
 /**
- * What the creature's thoughts have cost in the current credit period, from its mind's own
- * ledger. The limits are ours and not the provider's; reconcile against platform usage.
+ * What the creature's thoughts have cost in the current calendar month, UTC, from its mind's
+ * own ledger. The month's limit is the one that the operator set for the key at the
+ * provider. Reconcile against platform usage.
  */
 export interface BudgetStatus {
-  periodStartUnixMillis: UnixMillis;
-  periodEndUnixMillis: UnixMillis;
-  monthlyAllowanceMicrodollars: Microdollars;
-  /**
-   * No request starts if its upper-bound cost plus settled and reserved spend would exceed
-   * this.
-   */
-  stopThresholdMicrodollars: Microdollars;
+  monthStartUnixMillis: UnixMillis;
+  monthEndUnixMillis: UnixMillis;
   settledMicrodollars: Microdollars;
   /** Outstanding reservations (in-flight or unreconciled). */
   reservedMicrodollars: Microdollars;
-  remainingMicrodollars: Microdollars;
-  /** Today's pacing allowance: remaining budget spread over the remaining days of the period. */
-  dailyPaceMicrodollars: Microdollars;
-  todaySettledMicrodollars: Microdollars;
-  /** Linear projection of period spend from the run rate so far. */
-  projectedPeriodMicrodollars: Microdollars;
-  exhausted: boolean;
+  /** Of the day so far, in UTC, open requests included. */
+  todayMicrodollars: Microdollars;
   /**
    * False until an operator confirms the price table; model inference stays disabled while
    * false.

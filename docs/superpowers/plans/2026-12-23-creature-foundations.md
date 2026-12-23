@@ -71,6 +71,10 @@ one request ([ADR 0007](../../adr/0007-credit-aware-usage-ledger.md)).
 - **The question never holds its character,** so that no model can give it away (C10).
 - **The world has no admin endpoint any more.** The ledger was the only thing behind it.
 - **Postgres tests run here now,** in a throwaway container.
+- **The month's limit is the provider's** (Jérôme, 23 December). The ledger keeps the
+  record and can hold a limit for one trial.
+- **Measured with the real models:** a judgement costs $0.0001, a small thought $0.002
+  and a deep one $0.007, about a tenth of the estimates.
 
 ## S6 as built
 
@@ -165,4 +169,4 @@ was taken for dead. Also, the doors now close before the event log does.
 | S4 | done | Proofs 3, 5 and 8 below. [Record](../evidence/2026-12-23-creature/s4-mind.md) |
 | S5 | done | Proof 7, and the way home. [Record](../evidence/2026-12-23-creature/s5-memory.md) |
 | S6 | done | Proof 12, and rules of thumb. [Record](../evidence/2026-12-23-creature/s6-learning.md) |
-| S7 | done, with made-up models only | Proofs 9 and 11, and the halves of 6 and 12 that need a model. [Record](../evidence/2026-12-23-creature/s7-thinking.md) |
+| S7 | done | Proofs 9 and 11, and the halves of 6 and 12 that need a model. [Record](../evidence/2026-12-23-creature/s7-thinking.md) |

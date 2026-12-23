@@ -237,6 +237,11 @@ measured here.
 
 ### What the money allows
 
+> **Changed on 23 December 2026.** The month's limit is now the hard limit that Jérôme
+> set for the key at OpenAI, $50, and the ledger's own monthly and daily limits are gone
+> at his word. Real thoughts cost about a tenth of the estimates below
+> ([measured](../evidence/2026-12-23-creature/s7-thinking.md#what-a-thought-really-costs)).
+
 $90 a month is about $3 a day of ours, which is two days on the island. Prices
 are from [OpenAI's page](https://developers.openai.com/api/docs/pricing) on
 23 December 2026. The size of a thought is an estimate, not a measurement:

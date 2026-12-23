@@ -23,40 +23,34 @@ func NewMemoryStore() *MemoryStore { return &MemoryStore{rows: map[string]*Reser
 
 func (m *MemoryStore) Lasting() bool { return false }
 
-func (m *MemoryStore) totals(periodStart, dayStart time.Time, trial string) Totals {
+func (m *MemoryStore) totals(month, day time.Time, trial string) Totals {
 	var t Totals
 	for _, r := range m.rows {
 		if trial != "" && r.Trial == trial {
 			t.Trial += r.Charged
 		}
-		if !r.PeriodStart.Equal(periodStart) {
+		if !r.Month.Equal(month) {
 			continue
 		}
-		open := r.State == StateReserved
-		if open {
-			t.PeriodReserved += r.Charged
+		if r.State == StateReserved {
+			t.Reserved += r.Charged
 		} else {
-			t.PeriodSettled += r.Charged
+			t.Settled += r.Charged
 		}
-		if r.CreatedAt.Before(dayStart) {
-			t.BeforeToday += r.Charged
-			continue
-		}
-		t.Today += r.Charged
-		if !open {
-			t.TodaySettled += r.Charged
+		if !r.CreatedAt.Before(day) {
+			t.Today += r.Charged
 		}
 	}
 	return t
 }
 
-func (m *MemoryStore) Reserve(_ context.Context, r Reservation, dayStart time.Time, check func(Totals) error) error {
+func (m *MemoryStore) Reserve(_ context.Context, r Reservation, check func(int64) error) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.rows[r.ID] != nil {
 		return fmt.Errorf("budget: %s was reserved before", r.ID)
 	}
-	if err := check(m.totals(r.PeriodStart, dayStart, r.Trial)); err != nil {
+	if err := check(m.totals(r.Month, r.Month, r.Trial).Trial); err != nil {
 		return err
 	}
 	m.rows[r.ID] = &r
@@ -74,18 +68,18 @@ func (m *MemoryStore) Close(_ context.Context, id string, state State, charged i
 	return *r, nil
 }
 
-func (m *MemoryStore) Totals(_ context.Context, periodStart, dayStart time.Time, trial string) (Totals, error) {
+func (m *MemoryStore) Totals(_ context.Context, month, day time.Time, trial string) (Totals, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.totals(periodStart, dayStart, trial), nil
+	return m.totals(month, day, trial), nil
 }
 
-func (m *MemoryStore) ByModel(_ context.Context, periodStart time.Time) ([]contracts.ModelSpend, error) {
+func (m *MemoryStore) ByModel(_ context.Context, month time.Time) ([]contracts.ModelSpend, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	sums := map[string]*contracts.ModelSpend{}
 	for _, r := range m.rows {
-		if !r.PeriodStart.Equal(periodStart) || r.State == StateReleased {
+		if !r.Month.Equal(month) || r.State == StateReleased {
 			continue
 		}
 		key := r.Model + "\x00" + string(r.Mode)

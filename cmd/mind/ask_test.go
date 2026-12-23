@@ -30,7 +30,7 @@ func (e *echo) Write(context.Context, models.WriteRequest) (models.WriteResult, 
 }
 
 func TestAskSaysWhatEachThoughtCost(t *testing.T) {
-	l, err := budget.NewLedger(budgettest.Lasting(), budgettest.Prices(), budget.DefaultPolicy(), nil)
+	l, err := budget.NewLedger(budgettest.Lasting(), budgettest.Prices(), budget.Trial{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

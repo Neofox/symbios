@@ -29,17 +29,17 @@ func Prices() budget.PriceTable {
 }
 
 var (
-	periodA = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	periodB = time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
-	dayA    = time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	monthA = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	monthB = time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
+	dayA   = time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
 )
 
-func row(id string, period, created time.Time, amount int64, trial string) budget.Reservation {
-	return budget.Reservation{ID: id, PeriodStart: period, CreatedAt: created, Trial: trial, CreatureID: "ent_000001", Mode: contracts.CognitionModeSmallThought,
+func row(id string, month, created time.Time, amount int64, trial string) budget.Reservation {
+	return budget.Reservation{ID: id, Month: month, CreatedAt: created, Trial: trial, CreatureID: "ent_000001", Mode: contracts.CognitionModeSmallThought,
 		Model: "made-up-small", MaxInput: 1000, MaxOutput: 100, Reserved: amount, State: budget.StateReserved, Charged: amount}
 }
 
-func free(budget.Totals) error { return nil }
+func free(int64) error { return nil }
 
 // Run runs the checks. newStore returns an empty store of its own each time.
 func Run(t *testing.T, newStore func(t *testing.T) budget.Store) {
@@ -50,9 +50,9 @@ func Run(t *testing.T, newStore func(t *testing.T) budget.Store) {
 			t.Fatal(err)
 		}
 	}
-	totals := func(t *testing.T, s budget.Store, period, day time.Time, trial string) budget.Totals {
+	totals := func(t *testing.T, s budget.Store, month, day time.Time, trial string) budget.Totals {
 		t.Helper()
-		got, err := s.Totals(ctx, period, day, trial)
+		got, err := s.Totals(ctx, month, day, trial)
 		must(t, err)
 		return got
 	}
@@ -66,12 +66,12 @@ func Run(t *testing.T, newStore func(t *testing.T) budget.Store) {
 		for i := range workers {
 			all.Go(func() {
 				// Half of them in another month: one trial has one limit.
-				period, at := periodA, dayA
+				month, at := monthA, dayA
 				if i%2 == 1 {
-					period, at = periodB, periodB
+					month, at = monthB, monthB
 				}
-				err := s.Reserve(ctx, row(fmt.Sprintf("req_many%04d", i), period, at, amount, "race"), at, func(t budget.Totals) error {
-					if t.Trial+amount > amount*allowed {
+				err := s.Reserve(ctx, row(fmt.Sprintf("req_many%04d", i), month, at, amount, "race"), func(held int64) error {
+					if held+amount > amount*allowed {
 						return budget.ErrTrialSpent
 					}
 					return nil
@@ -92,15 +92,15 @@ func Run(t *testing.T, newStore func(t *testing.T) budget.Store) {
 		if granted != allowed || refused != workers-allowed {
 			t.Fatalf("granted %d of %d, refused %d", granted, allowed, refused)
 		}
-		if got := totals(t, s, periodA, dayA, "race"); got.Trial != amount*allowed {
+		if got := totals(t, s, monthA, dayA, "race"); got.Trial != amount*allowed {
 			t.Fatalf("the trial holds %+v", got)
 		}
 	})
 
 	t.Run("a request is charged once", func(t *testing.T) {
 		s := newStore(t)
-		must(t, s.Reserve(ctx, row("req_once00001", periodA, dayA, 500, ""), dayA, free))
-		if err := s.Reserve(ctx, row("req_once00001", periodA, dayA, 500, ""), dayA, free); err == nil {
+		must(t, s.Reserve(ctx, row("req_once00001", monthA, dayA, 500, ""), free))
+		if err := s.Reserve(ctx, row("req_once00001", monthA, dayA, 500, ""), free); err == nil {
 			t.Fatal("reserved the same request twice")
 		}
 		u := budget.Usage{Input: 100, Cached: 40, CacheWrite: 10, Output: 7, Reasoning: 3}
@@ -114,48 +114,48 @@ func Run(t *testing.T, newStore func(t *testing.T) budget.Store) {
 				t.Errorf("closing %s again: %v", id, err)
 			}
 		}
-		if got := totals(t, s, periodA, dayA, ""); got != (budget.Totals{PeriodSettled: 120, Today: 120, TodaySettled: 120}) {
+		if got := totals(t, s, monthA, dayA, ""); got != (budget.Totals{Settled: 120, Today: 120}) {
 			t.Fatalf("totals %+v", got)
 		}
 	})
 
 	t.Run("one that is never heard of again counts in full", func(t *testing.T) {
 		s := newStore(t)
-		must(t, s.Reserve(ctx, row("req_silent001", periodA, dayA, 700, ""), dayA, free))
-		must(t, s.Reserve(ctx, row("req_nevergone", periodA, dayA, 300, ""), dayA, free))
+		must(t, s.Reserve(ctx, row("req_silent001", monthA, dayA, 700, ""), free))
+		must(t, s.Reserve(ctx, row("req_nevergone", monthA, dayA, 300, ""), free))
 		_, err := s.Close(ctx, "req_nevergone", budget.StateReleased, 0, budget.Usage{}, 0)
 		must(t, err)
-		if got := totals(t, s, periodA, dayA, ""); got != (budget.Totals{PeriodReserved: 700, Today: 700}) {
+		if got := totals(t, s, monthA, dayA, ""); got != (budget.Totals{Reserved: 700, Today: 700}) {
 			t.Fatalf("totals %+v", got)
 		}
 	})
 
 	t.Run("days and months are kept apart", func(t *testing.T) {
 		s := newStore(t)
-		for _, r := range []budget.Reservation{row("req_yesterday", periodA, dayA.Add(-time.Second), 250, "a"), row("req_today0001", periodA, dayA, 150, "a"),
-			row("req_nextmonth", periodB, periodB, 90, "a"), row("req_othertrial", periodB, periodB, 5, "b"), row("req_notrial01", periodB, periodB, 6, "")} {
-			must(t, s.Reserve(ctx, r, dayA, free))
+		for _, r := range []budget.Reservation{row("req_yesterday", monthA, dayA.Add(-time.Second), 250, "a"), row("req_today0001", monthA, dayA, 150, "a"),
+			row("req_nextmonth", monthB, monthB, 90, "a"), row("req_othertrial", monthB, monthB, 5, "b"), row("req_notrial01", monthB, monthB, 6, "")} {
+			must(t, s.Reserve(ctx, r, free))
 		}
-		if got := totals(t, s, periodA, dayA, "a"); got != (budget.Totals{PeriodReserved: 400, BeforeToday: 250, Today: 150, Trial: 490}) {
+		if got := totals(t, s, monthA, dayA, "a"); got != (budget.Totals{Reserved: 400, Today: 150, Trial: 490}) {
 			t.Errorf("the first month %+v", got)
 		}
-		if got := totals(t, s, periodB, periodB, ""); got != (budget.Totals{PeriodReserved: 101, Today: 101}) {
+		if got := totals(t, s, monthB, monthB, ""); got != (budget.Totals{Reserved: 101, Today: 101}) {
 			t.Errorf("the second month %+v", got)
 		}
 	})
 
 	t.Run("spending is told by model and kind", func(t *testing.T) {
 		s := newStore(t)
-		deep := row("req_model0003", periodA, dayA, 100, "")
+		deep := row("req_model0003", monthA, dayA, 100, "")
 		deep.Mode, deep.Model = contracts.CognitionModeDeepThought, "made-up-deep"
-		for _, r := range []budget.Reservation{row("req_model0001", periodA, dayA, 100, ""), row("req_model0002", periodA, dayA, 100, ""), deep, row("req_model0004", periodA, dayA, 100, "")} {
-			must(t, s.Reserve(ctx, r, dayA, free))
+		for _, r := range []budget.Reservation{row("req_model0001", monthA, dayA, 100, ""), row("req_model0002", monthA, dayA, 100, ""), deep, row("req_model0004", monthA, dayA, 100, "")} {
+			must(t, s.Reserve(ctx, r, free))
 		}
 		_, err := s.Close(ctx, "req_model0001", budget.StateSettled, 40, budget.Usage{Input: 1}, 0)
 		must(t, err)
 		_, err = s.Close(ctx, "req_model0004", budget.StateReleased, 0, budget.Usage{}, 0)
 		must(t, err)
-		got, err := s.ByModel(ctx, periodA)
+		got, err := s.ByModel(ctx, monthA)
 		must(t, err)
 		want := []contracts.ModelSpend{{Model: "made-up-deep", Mode: contracts.CognitionModeDeepThought, Requests: 1, ChargedMicrodollars: 100},
 			{Model: "made-up-small", Mode: contracts.CognitionModeSmallThought, Requests: 2, ChargedMicrodollars: 140}}
@@ -173,11 +173,10 @@ func ledger(t *testing.T, s budget.Store) {
 		s = pretend{s}
 	}
 	ctx := context.Background()
-	now := time.Date(2026, 12, 31, 23, 0, 0, 0, time.UTC) // the last day: the day's share is all that is left
-	policy := budget.DefaultPolicy()
-	policy.Trial = budget.Trial{Name: "first-day", Limit: 25_000}
+	now := time.Date(2026, 12, 31, 23, 0, 0, 0, time.UTC) // the month ends during the trial
+	trial := budget.Trial{Name: "first-day", Limit: 25_000}
 	open := func() *budget.Ledger {
-		l, err := budget.NewLedger(s, Prices(), policy, func() time.Time { return now })
+		l, err := budget.NewLedger(s, Prices(), trial, func() time.Time { return now })
 		if err != nil {
 			t.Fatal(err)
 		}

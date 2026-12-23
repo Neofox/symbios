@@ -65,10 +65,12 @@ type WriteResult struct {
 }
 
 // ErrTurnedAway is a provider's answer that it did not take the request, so
-// that nothing was spent. ErrBusy is one of those.
+// that nothing was spent. ErrBusy and ErrNoMoney are two of those. The second is
+// the operator's own limit at the provider, or a balance that is used up.
 var (
 	ErrTurnedAway = errors.New("models: the provider did not take the request")
 	ErrBusy       = fmt.Errorf("%w: too many at once", ErrTurnedAway)
+	ErrNoMoney    = fmt.Errorf("%w: the spending limit there is reached", ErrTurnedAway)
 )
 
 // Model is one of the three it asks.
@@ -137,7 +139,7 @@ func (t *Thinker) Think(ctx context.Context, q mind.Question) mind.Answer {
 		return failed("unusable")
 	}
 	if err := t.Ledger.Reserve(ctx, r); err != nil {
-		if errors.Is(err, budget.ErrPeriodExhausted) || errors.Is(err, budget.ErrDailyPace) || errors.Is(err, budget.ErrTrialSpent) {
+		if errors.Is(err, budget.ErrTrialSpent) {
 			return failed("no_money")
 		}
 		t.Log.Error("mind: the ledger did not take a request", "err", err)
@@ -168,6 +170,8 @@ func (t *Thinker) Think(ctx context.Context, q mind.Question) mind.Answer {
 	if err != nil {
 		why := "error"
 		switch {
+		case errors.Is(err, ErrNoMoney):
+			why = "no_money"
 		case errors.Is(err, ErrBusy):
 			why = "busy"
 		case errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled):

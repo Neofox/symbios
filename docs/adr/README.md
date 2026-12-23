@@ -8,7 +8,7 @@
 | [0004](0004-action-lifecycle-and-determinism.md) | Command lifecycle, idempotency, fixed step, seeded PCG, same-binary determinism | Accepted (Wave 0A) |
 | [0005](0005-durable-events-vs-transient-deltas.md) | `epoch` / `revision` / `seq`: transient deltas vs durable events, commit ordering, resync | Accepted · [stream server implemented](../../internal/api/stream.go) |
 | [0006](0006-cognition-boundary-openai-adapter.md) | When the mind asks a language model, what an answer is worth, and the one file that calls OpenAI | Accepted (Wave 0A) · rewritten with 0028 |
-| [0007](0007-credit-aware-usage-ledger.md) | Durable reservation ledger for the $100/month allowance, kept by the mind | Accepted (Wave 0A) · revised with 0028 |
+| [0007](0007-credit-aware-usage-ledger.md) | The ledger of what thoughts cost, kept by the mind; the month's limit is the provider's | Accepted (Wave 0A) · revised with 0028 |
 | [0008](0008-persistence-and-migrations.md) | Postgres via pgx, embedded SQL migrations, single-writer advisory lock | Accepted · W1 retained hand-written pgx |
 | [0009](0009-security-baseline.md) | Loopback default, bearer tokens, contract validation at every boundary, no secrets in repo | Accepted (Wave 0A) |
 | [0010](0010-toolchain-and-versions.md) | mise-pinned Go/Node/pnpm, TS 7, json/v2, package versions | Accepted (Wave 0A) |

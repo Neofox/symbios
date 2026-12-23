@@ -2,28 +2,18 @@
 
 package contracts
 
-// BudgetStatus: What the creature's thoughts have cost in the current credit
-// period, from its mind's own ledger. The limits are ours and not the
-// provider's; reconcile against platform usage.
+// BudgetStatus: What the creature's thoughts have cost in the current calendar
+// month, UTC, from its mind's own ledger. The month's limit is the one that
+// the operator set for the key at the provider. Reconcile against platform
+// usage.
 type BudgetStatus struct {
-	PeriodStartUnixMillis        UnixMillis   `json:"periodStartUnixMillis"`
-	PeriodEndUnixMillis          UnixMillis   `json:"periodEndUnixMillis"`
-	MonthlyAllowanceMicrodollars Microdollars `json:"monthlyAllowanceMicrodollars"`
-	// StopThresholdMicrodollars: No request starts if its upper-bound cost plus
-	// settled and reserved spend would exceed this.
-	StopThresholdMicrodollars Microdollars `json:"stopThresholdMicrodollars"`
-	SettledMicrodollars       Microdollars `json:"settledMicrodollars"`
+	MonthStartUnixMillis UnixMillis   `json:"monthStartUnixMillis"`
+	MonthEndUnixMillis   UnixMillis   `json:"monthEndUnixMillis"`
+	SettledMicrodollars  Microdollars `json:"settledMicrodollars"`
 	// ReservedMicrodollars: Outstanding reservations (in-flight or unreconciled).
-	ReservedMicrodollars  Microdollars `json:"reservedMicrodollars"`
-	RemainingMicrodollars Microdollars `json:"remainingMicrodollars"`
-	// DailyPaceMicrodollars: Today's pacing allowance: remaining budget spread
-	// over the remaining days of the period.
-	DailyPaceMicrodollars    Microdollars `json:"dailyPaceMicrodollars"`
-	TodaySettledMicrodollars Microdollars `json:"todaySettledMicrodollars"`
-	// ProjectedPeriodMicrodollars: Linear projection of period spend from the run
-	// rate so far.
-	ProjectedPeriodMicrodollars Microdollars `json:"projectedPeriodMicrodollars"`
-	Exhausted                   bool         `json:"exhausted"`
+	ReservedMicrodollars Microdollars `json:"reservedMicrodollars"`
+	// TodayMicrodollars: Of the day so far, in UTC, open requests included.
+	TodayMicrodollars Microdollars `json:"todayMicrodollars"`
 	// PricingVerified: False until an operator confirms the price table; model
 	// inference stays disabled while false.
 	PricingVerified bool `json:"pricingVerified"`

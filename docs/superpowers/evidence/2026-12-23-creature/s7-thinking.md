@@ -1,7 +1,7 @@
 # Models and money: what was run
 
-23 December 2026, Apple M2 Pro, branch `creature-foundations`. No real model was
-asked. Every model here is made up.
+23 December 2026, Apple M2 Pro, branch `creature-foundations`. The
+proofs use made-up models. The measurement at the end asked the real ones.
 
 ## Proof 9: money cannot run away
 
@@ -88,8 +88,33 @@ With these changes rules about crops are learned as before: over 16 creatures 7.
 trusted rules on average in step 6, 7.7 before the review and 6.8 now, from 2 to 15 in
 single ones. The test of rules had used one lucky creature. It now takes three.
 
+## What a thought really costs
+
+The same afternoon, with Jérôme's key and his word on the prices: 11 typical questions
+from two days of a life in the lab, seed 3, asked once each.
+`go run ./cmd/worldlab questions -seed 3`, then `go run ./cmd/mind -ask`.
+
+| | Questions | Tokens in | Tokens out | Cost each | Estimate | Seconds |
+| - | -: | -: | -: | -: | -: | -: |
+| Judgement, `gpt-6-luna` | 6 | 756–1,467 | 0 | $0.0001 | $0.0005 | 0.3–1.8 |
+| Small thought, `gpt-6.1-terra` | 3 | 676–2,046 | 119–146 | $0.0022 | $0.009 | 4.5–5.3 |
+| Deep thought, `gpt-6.2-sol` | 2 | 1,176–1,627 | 330–445 | $0.0070 | $0.09 | 8.1–9.2 |
+
+All eleven cost $0.0216. An island day of some ten questions comes to 2 or 3 cents.
+
+- **A judgement pays for its evidence once for each question.** 1,286 tokens for 7
+  questions on some 170 tokens of evidence fit nothing else. The reservation covers it.
+- **Did the ideas make sense?** Held against the island's rules, by hand:
+  - *Judgements:* all nine firm answers were right: doors, tables, beds, lanterns,
+    windows, rope, an old oak and scenery are no food. It never said yes, and gave plums
+    and apples 0.5. It hears only `scenery.plum`, which is the name of a tree.
+  - *What gives what, and what is food:* 7 of 11 right. The four wrong ones all look for
+    twigs on trees that have none.
+  - *What goes together:* none of 4. From names alone that is guessing.
+  - One deep thought found out that the stool failed for want of six twigs.
+
 ## Still open
 
-- What a thought really costs, how good the ideas are, and whether 0.8 and 0.2 are the
-  right limits for a judgement. That needs the real models. The questions for a first
-  measurement are ready.
+- Eleven questions are few. Whether 0.8 and 0.2 are the right limits for a judgement
+  needs more of them.
+- The questions could say what a thing looks like and what hangs on it, not only its name.

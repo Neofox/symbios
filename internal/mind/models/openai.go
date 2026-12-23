@@ -117,12 +117,20 @@ func (o *OpenAI) Write(ctx context.Context, q WriteRequest) (WriteResult, error)
 	return out, nil
 }
 
+// usedUp are OpenAI's words for a limit or a balance that is used up.
+// https://developers.openai.com/api/docs/guides/error-codes
+var usedUp = map[string]bool{"api_key_spend_limit_exceeded": true, "project_spend_limit_exceeded": true, "organization_spend_limit_exceeded": true,
+	"organization_usage_limit_exceeded": true, "credit_balance_exhausted": true, "insufficient_quota": true}
+
 // plainError keeps what matters of a failure. The provider's own text can hold
 // parts of the question, and the library's the key, so neither is passed on.
 func plainError(err error) error {
 	var api *openai.Error
 	switch {
 	case errors.As(err, &api) && api.StatusCode == 429:
+		if usedUp[api.Code] {
+			return ErrNoMoney
+		}
 		return ErrBusy
 	case errors.As(err, &api) && api.StatusCode >= 400 && api.StatusCode < 500 && api.StatusCode != 408:
 		return fmt.Errorf("%w: status %d", ErrTurnedAway, api.StatusCode)

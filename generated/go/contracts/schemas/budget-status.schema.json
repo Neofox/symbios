@@ -2,34 +2,22 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://symbios.invalid/contracts/v1/budget-status.schema.json",
   "title": "BudgetStatus",
-  "description": "What the creature's thoughts have cost in the current credit period, from its mind's own ledger. The limits are ours and not the provider's; reconcile against platform usage.",
+  "description": "What the creature's thoughts have cost in the current calendar month, UTC, from its mind's own ledger. The month's limit is the one that the operator set for the key at the provider. Reconcile against platform usage.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["periodStartUnixMillis", "periodEndUnixMillis", "monthlyAllowanceMicrodollars", "stopThresholdMicrodollars", "settledMicrodollars", "reservedMicrodollars", "remainingMicrodollars", "dailyPaceMicrodollars", "todaySettledMicrodollars", "projectedPeriodMicrodollars", "exhausted", "pricingVerified", "lasting", "byModel"],
+  "required": ["monthStartUnixMillis", "monthEndUnixMillis", "settledMicrodollars", "reservedMicrodollars", "todayMicrodollars", "pricingVerified", "lasting", "byModel"],
   "properties": {
-    "periodStartUnixMillis": { "$ref": "common.schema.json#/$defs/UnixMillis" },
-    "periodEndUnixMillis": { "$ref": "common.schema.json#/$defs/UnixMillis" },
-    "monthlyAllowanceMicrodollars": { "$ref": "common.schema.json#/$defs/Microdollars" },
-    "stopThresholdMicrodollars": {
-      "description": "No request starts if its upper-bound cost plus settled and reserved spend would exceed this.",
-      "$ref": "common.schema.json#/$defs/Microdollars"
-    },
+    "monthStartUnixMillis": { "$ref": "common.schema.json#/$defs/UnixMillis" },
+    "monthEndUnixMillis": { "$ref": "common.schema.json#/$defs/UnixMillis" },
     "settledMicrodollars": { "$ref": "common.schema.json#/$defs/Microdollars" },
     "reservedMicrodollars": {
       "description": "Outstanding reservations (in-flight or unreconciled).",
       "$ref": "common.schema.json#/$defs/Microdollars"
     },
-    "remainingMicrodollars": { "$ref": "common.schema.json#/$defs/Microdollars" },
-    "dailyPaceMicrodollars": {
-      "description": "Today's pacing allowance: remaining budget spread over the remaining days of the period.",
+    "todayMicrodollars": {
+      "description": "Of the day so far, in UTC, open requests included.",
       "$ref": "common.schema.json#/$defs/Microdollars"
     },
-    "todaySettledMicrodollars": { "$ref": "common.schema.json#/$defs/Microdollars" },
-    "projectedPeriodMicrodollars": {
-      "description": "Linear projection of period spend from the run rate so far.",
-      "$ref": "common.schema.json#/$defs/Microdollars"
-    },
-    "exhausted": { "type": "boolean" },
     "pricingVerified": {
       "description": "False until an operator confirms the price table; model inference stays disabled while false.",
       "type": "boolean"

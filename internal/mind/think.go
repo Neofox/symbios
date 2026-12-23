@@ -153,8 +153,8 @@ type Note struct {
 	Thought string         `json:"thought"`
 }
 
-// The limits on asking. The ledger has the last word on money; these keep a
-// day's questions near what a day has room for, whatever happens.
+// The limits on asking. A usual day has about ten questions, so these only
+// guard against a fault that would ask without end.
 const (
 	perDayJudgement = 400
 	perDaySmall     = 90

@@ -60,11 +60,11 @@ func setup(t *testing.T, trial int64) (*Thinker, *provider, *budget.Ledger) {
 	p := &provider{t: t, status: 200}
 	srv := httptest.NewServer(p)
 	t.Cleanup(srv.Close)
-	policy := budget.DefaultPolicy()
+	var limit budget.Trial
 	if trial > 0 {
-		policy.Trial = budget.Trial{Name: "test", Limit: trial}
+		limit = budget.Trial{Name: "test", Limit: trial}
 	}
-	l, err := budget.NewLedger(budgettest.Lasting(), budgettest.Prices(), policy, nil)
+	l, err := budget.NewLedger(budgettest.Lasting(), budgettest.Prices(), limit, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,6 +160,9 @@ func TestWhenAThoughtFails(t *testing.T) {
 		kept    bool // the whole reservation stays charged
 	}{
 		"busy":              {status: 429, body: `{"error":{"message":"slow down"}}`, failed: "busy"},
+		"the key's limit":   {status: 429, body: `{"error":{"message":"secret","code":"api_key_spend_limit_exceeded"}}`, failed: "no_money"},
+		"the project's":     {status: 429, body: `{"error":{"message":"secret","code":"project_spend_limit_exceeded"}}`, failed: "no_money"},
+		"no credit left":    {status: 429, body: `{"error":{"message":"secret","code":"credit_balance_exhausted"}}`, failed: "no_money"},
 		"turned away":       {status: 400, body: `{"error":{"message":"secret question text"}}`, failed: "error"},
 		"no such key":       {status: 401, body: `{"error":{"message":"made-up-key is wrong"}}`, failed: "error"},
 		"broken":            {status: 500, body: `{}`, failed: "error", kept: true},
@@ -223,7 +226,7 @@ func TestNothingIsAskedWithoutMoney(t *testing.T) {
 	if a := none.Think(t.Context(), question(mind.SmallThought)); a.Failed != "off" {
 		t.Fatalf("without models: %+v", a)
 	}
-	ledger, err := budget.NewLedger(budget.NewMemoryStore(), budgettest.Prices(), budget.DefaultPolicy(), nil)
+	ledger, err := budget.NewLedger(budget.NewMemoryStore(), budgettest.Prices(), budget.Trial{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

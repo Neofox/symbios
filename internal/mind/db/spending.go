@@ -23,26 +23,26 @@ func (d *DB) Spending() Spending { return Spending{d} }
 
 func (Spending) Lasting() bool { return true }
 
-// spendingLock lets one reservation in at a time, whatever period and trial
-// it belongs to. So each sees all that the ones before it reserved.
+// spendingLock lets one reservation in at a time, whatever month it belongs to.
+// So each sees all that the ones before it reserved.
 const spendingLock = 0x5350454e44 // "SPEND"
 
-func (s Spending) Reserve(ctx context.Context, r budget.Reservation, dayStart time.Time, check func(budget.Totals) error) error {
+func (s Spending) Reserve(ctx context.Context, r budget.Reservation, check func(int64) error) error {
 	return pgx.BeginFunc(ctx, s.db.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, int64(spendingLock)); err != nil {
 			return err
 		}
-		t, err := totals(ctx, tx, r.PeriodStart, dayStart, r.Trial)
-		if err != nil {
+		var held int64
+		if err := tx.QueryRow(ctx, `SELECT coalesce(sum(charged), 0)::bigint FROM spending WHERE trial = $1 AND trial <> ''`, r.Trial).Scan(&held); err != nil {
 			return err
 		}
-		if err := check(t); err != nil {
+		if err := check(held); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO spending
-			(request_id, creature_id, period_start, created_at, trial, mode, model, max_input, max_output, reserved, state, charged)
+		_, err := tx.Exec(ctx, `INSERT INTO spending
+			(request_id, creature_id, month, created_at, trial, mode, model, max_input, max_output, reserved, state, charged)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'reserved', $10)`,
-			r.ID, r.CreatureID, r.PeriodStart, r.CreatedAt, r.Trial, string(r.Mode), r.Model, r.MaxInput, r.MaxOutput, r.Reserved)
+			r.ID, r.CreatureID, r.Month, r.CreatedAt, r.Trial, string(r.Mode), r.Model, r.MaxInput, r.MaxOutput, r.Reserved)
 		if taken := (*pgconn.PgError)(nil); errors.As(err, &taken) && taken.Code == "23505" {
 			return fmt.Errorf("budget: %s was reserved before", r.ID)
 		}
@@ -55,9 +55,9 @@ func (s Spending) Close(ctx context.Context, id string, state budget.State, char
 	var mode string
 	err := s.db.pool.QueryRow(ctx, `UPDATE spending SET state = $2, charged = $3, input = $4, cached = $5, cache_write = $6, output = $7, reasoning = $8, latency_ms = $9
 		WHERE request_id = $1 AND state = 'reserved'
-		RETURNING creature_id, period_start, created_at, trial, mode, model, max_input, max_output, reserved`,
+		RETURNING creature_id, month, created_at, trial, mode, model, max_input, max_output, reserved`,
 		id, string(state), charged, u.Input, u.Cached, u.CacheWrite, u.Output, u.Reasoning, latency.Milliseconds()).
-		Scan(&r.CreatureID, &r.PeriodStart, &r.CreatedAt, &r.Trial, &mode, &r.Model, &r.MaxInput, &r.MaxOutput, &r.Reserved)
+		Scan(&r.CreatureID, &r.Month, &r.CreatedAt, &r.Trial, &mode, &r.Model, &r.MaxInput, &r.MaxOutput, &r.Reserved)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return budget.Reservation{}, fmt.Errorf("%w: %s", budget.ErrNotOpen, id)
 	}
@@ -65,29 +65,20 @@ func (s Spending) Close(ctx context.Context, id string, state budget.State, char
 	return r, err
 }
 
-func totals(ctx context.Context, q interface {
-	QueryRow(context.Context, string, ...any) pgx.Row
-}, periodStart, dayStart time.Time, trial string) (budget.Totals, error) {
+func (s Spending) Totals(ctx context.Context, month, day time.Time, trial string) (budget.Totals, error) {
 	var t budget.Totals
-	err := q.QueryRow(ctx, `SELECT
-		coalesce(sum(charged) FILTER (WHERE period_start = $1 AND state <> 'reserved'), 0)::bigint,
-		coalesce(sum(charged) FILTER (WHERE period_start = $1 AND state = 'reserved'), 0)::bigint,
-		coalesce(sum(charged) FILTER (WHERE period_start = $1 AND created_at < $2), 0)::bigint,
-		coalesce(sum(charged) FILTER (WHERE period_start = $1 AND created_at >= $2), 0)::bigint,
-		coalesce(sum(charged) FILTER (WHERE period_start = $1 AND created_at >= $2 AND state <> 'reserved'), 0)::bigint,
+	err := s.db.pool.QueryRow(ctx, `SELECT
+		coalesce(sum(charged) FILTER (WHERE month = $1 AND state <> 'reserved'), 0)::bigint,
+		coalesce(sum(charged) FILTER (WHERE month = $1 AND state = 'reserved'), 0)::bigint,
+		coalesce(sum(charged) FILTER (WHERE month = $1 AND created_at >= $2), 0)::bigint,
 		coalesce(sum(charged) FILTER (WHERE trial = $3 AND trial <> ''), 0)::bigint
-		FROM spending WHERE period_start = $1 OR (trial = $3 AND trial <> '')`, periodStart, dayStart, trial).
-		Scan(&t.PeriodSettled, &t.PeriodReserved, &t.BeforeToday, &t.Today, &t.TodaySettled, &t.Trial)
+		FROM spending WHERE month = $1 OR (trial = $3 AND trial <> '')`, month, day, trial).Scan(&t.Settled, &t.Reserved, &t.Today, &t.Trial)
 	return t, err
 }
 
-func (s Spending) Totals(ctx context.Context, periodStart, dayStart time.Time, trial string) (budget.Totals, error) {
-	return totals(ctx, s.db.pool, periodStart, dayStart, trial)
-}
-
-func (s Spending) ByModel(ctx context.Context, periodStart time.Time) ([]contracts.ModelSpend, error) {
+func (s Spending) ByModel(ctx context.Context, month time.Time) ([]contracts.ModelSpend, error) {
 	rows, err := s.db.pool.Query(ctx, `SELECT model, mode, count(*), sum(charged)::bigint FROM spending
-		WHERE period_start = $1 AND state <> 'released' GROUP BY model, mode ORDER BY model COLLATE "C", mode COLLATE "C"`, periodStart)
+		WHERE month = $1 AND state <> 'released' GROUP BY model, mode ORDER BY model COLLATE "C", mode COLLATE "C"`, month)
 	if err != nil {
 		return nil, err
 	}
