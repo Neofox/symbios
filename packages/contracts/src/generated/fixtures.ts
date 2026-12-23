@@ -3410,6 +3410,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
       {
         "id": "scn_000007",
         "kind": "scenery.landmark",
+        "looks": "prop.signpost",
         "position": {
           "x": 5.5,
           "y": 6.5,
@@ -3460,6 +3461,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
       {
         "id": "scn_000006",
         "kind": "scenery.landmark",
+        "looks": "prop.stump_seat",
         "position": {
           "x": 2.5,
           "y": 6.5,
@@ -4657,6 +4659,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
       {
         "id": "scn_000007",
         "kind": "scenery.landmark",
+        "looks": "prop.signpost",
         "position": {
           "x": 5.5,
           "y": 6.5,
@@ -4707,6 +4710,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
       {
         "id": "scn_000006",
         "kind": "scenery.landmark",
+        "looks": "prop.stump_seat",
         "position": {
           "x": 2.5,
           "y": 6.5,

@@ -46,8 +46,10 @@ creature, and a mind that is a program of its own.
   what it only supposes, and what its thoughts cost. The server keeps the last one in
   memory for readers (`GET …/creatures/{id}/panel`), and the world knows nothing of it.
   The panel is written without a look at the character and says that it is sealed.
-- **Five layers of intelligence,** the lowest that can handle the moment first.
-  Models advise. Plain rules choose, and the world checks.
+- **Five layers of intelligence.** Small and deep thoughts lead: they say what it
+  wants. Quick judgements say what is food and what is worth a stop. What it learned
+  itself and its built-in rules carry that out, and take over when no thought comes.
+  The world checks every action ([ADR 0006](0006-cognition-boundary-openai-adapter.md)).
 
 ## What it replaces
 

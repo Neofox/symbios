@@ -167,7 +167,9 @@ func (l Layer) word() contracts.MindLayer {
 func the(kind string) string {
 	group, _, ok := strings.Cut(kind, ".")
 	switch group {
-	case "material", "block", "seed", "item", "ground":
+	case "ground":
+		return "the " + plain(kind)
+	case "material", "block", "seed", "item":
 		if ok {
 			return plain(kind)
 		}
@@ -402,6 +404,8 @@ func (g Guess) words() string {
 			from += " plant" // apples come from what the world calls an apple, too
 		}
 		return "One gets " + plain(g.Items[0]) + " from the " + from + "."
+	case g.Says == Fells && len(g.Items) > 0:
+		return "One gets " + plain(g.Items[0]) + " by felling " + the(g.Kind) + "."
 	case g.Says == Together:
 		return "Something comes of " + several(g.Items) + "."
 	}

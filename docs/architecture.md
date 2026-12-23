@@ -149,7 +149,7 @@ On reconnect the browser requests a snapshot and resumes deltas from a compatibl
 
 The creature has a mind with persistent identity, configurable traits, biological needs from Go, psychological drives, goals, beliefs, relationships and memory. It begins unnamed or with a temporary identifier and may propose its own name. Do not script its hobbies, beliefs or discoveries.
 
-The mind has five layers, and the lowest that can handle the moment does ([ADR 0028](adr/0028-a-mind-outside-the-world.md)): its built-in rules, what it has learned itself, quick judgements, small thoughts and deep thoughts. The first two use no model and carry on alone when the others are out of reach. Movement, action duration and resource rules never require inference. What a model says is a guess until the creature has tried it. [ADR 0006](adr/0006-cognition-boundary-openai-adapter.md) says when it asks, which models it uses and how an answer is checked. Symbios owns memory and context assembly; provider conversation state is not authoritative.
+The mind has five layers ([ADR 0028](adr/0028-a-mind-outside-the-world.md)): its built-in rules, what it has learned itself, quick judgements, small thoughts and deep thoughts. The thoughts lead: about every two minutes one says what goes through its head, what it says aloud and what it wants to do. The first two layers carry that out without a model, and carry on alone when no thought comes. Movement, action duration and resource rules never require inference. What a model says of the world is a guess until the creature has tried it. [ADR 0006](adr/0006-cognition-boundary-openai-adapter.md) says when it asks, which models it uses and how an answer is checked. Symbios owns memory and context assembly; provider conversation state is not authoritative.
 
 ## Memory and journal
 
@@ -159,7 +159,7 @@ Goals include ID, motivation, priority, status, creation time, optional parent a
 
 ## Scheduler and model safety
 
-The mind decides by plain rules when a moment is worth a question: things it knows nothing of, skills that keep failing, a quiet moment, the end of a day. It asks one thing at a time and lives on meanwhile. A late answer counts for nothing. A layer that gives no answers is left alone, longer each time.
+The mind decides by plain rules when it is time for a thought: its steps are done, one of them failed, something new came in sight, or some minutes have passed. It asks one thing at a time and lives on meanwhile. A late answer counts for nothing. A layer that gives no answers is left alone, longer each time, up to half an hour.
 
 The month's spending limit is a hard limit that the operator sets for the key at OpenAI, $50 since 23 December 2026. The mind's own ledger holds no monthly limit; it can hold one for a single trial ([ADR 0007](adr/0007-credit-aware-usage-ledger.md)). Prioritize meaningful cognition rather than maximizing requests. Verify eligible models, credit expiry and other project usage before unattended operation.
 
