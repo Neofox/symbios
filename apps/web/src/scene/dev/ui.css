@@ -1,0 +1,245 @@
+/*
+ * The interface is built like the island: flat blocks with notched corners and a darker side below,
+ * pale by day and dark by night (main.ts sets data-light from the island's own daylight).
+ * Two typefaces tell who is talking: the creature's own words are set in a chunky slab (.own),
+ * and everything that is told about it in the plain sans.
+ */
+:root{
+  /* "only" keeps a browser that darkens pages by itself away from the day colours. */
+  color-scheme:only light;
+  --plain:"Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif;
+  --voice:Superclarendon,Rockwell,"Roboto Slab",ui-serif,Georgia,serif;
+  --slab:#eef3e8;--side:#9fb58f;--well:#dbe6d1;--ink:#1d3228;--soft:#476052;
+  --glow:#f5bb45;--on-glow:#1d3228;--good:#4d8d3d;--low:#c67a12;--bad:#b5303f;--warn:#992434;
+  --say:#fffdf3;--say-side:#c9cdb2;--say-ink:#1d3228;--think:#eef3e8e8;--think-ink:#2c4437;
+  --rules:#7d867c;--experience:#4d8d3d;--judgement:#2f7db3;--small_thought:#7b5fc0;--deep_thought:#bb3f7c;
+}
+:root[data-light=night]{
+  color-scheme:dark;
+  --slab:#1a2d35;--side:#0b171c;--well:#29424c;--ink:#e8f1e6;--soft:#a8c0b5;
+  --glow:#ffc861;--good:#7fbd62;--low:#f0a53c;--bad:#ff7a80;--warn:#ffa3a5;
+  --say:#ffecc0;--say-side:#b98f4d;--say-ink:#2b2210;--think:#29454fe6;--think-ink:#e8f1e6;
+  --rules:#96a29b;--experience:#7fbd62;--judgement:#62b1e6;--small_thought:#ab93ee;--deep_thought:#f07fb2;
+}
+
+.hud,.voice,#scene-status{font:500 15px/1.45 var(--plain);color:var(--ink)}
+.hud{position:fixed;inset:0;z-index:5;pointer-events:none;--gap:16px}
+.hud [hidden],.hud[hidden]{display:none!important}
+.hud *,.voice *{box-sizing:border-box}
+.hud :is(p,ul,ol,dl,dd,h1,h2){margin:0;padding:0}
+.hud :is(ul,ol){list-style:none}
+.hud h1{font-size:21px;line-height:1.2;font-weight:700}
+.hud h2{font-size:14px;line-height:1.3;font-weight:600;color:var(--soft)}
+.hud p,.hud li{text-wrap:pretty;overflow-wrap:break-word}
+.hud .title{font-size:17px;line-height:1.35;font-weight:600}
+.hud .soft{color:var(--soft)}
+.hud .soft,.hud .line,.hud dl,.hud time,.hud details{font-size:14px}
+.hud .warn{color:var(--warn)}
+.hud .own{font-family:var(--voice)}
+.unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.pic{width:18px;height:18px;flex:none;fill:currentColor;shape-rendering:crispEdges}
+
+.hud .card{pointer-events:auto;background:var(--slab);padding:14px 16px;border-radius:8px;corner-shape:notch;box-shadow:0 5px 0 var(--side);
+  overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--side) transparent}
+
+.hud :is(button,select,input){font:600 15px/1.2 var(--plain);color:var(--ink);background:var(--well);border:0;border-radius:4px;corner-shape:notch;min-height:36px;padding:0 12px;max-width:100%}
+.hud button{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;white-space:nowrap}
+.hud button:disabled{opacity:.55;cursor:default}
+.hud button:not(:disabled):hover,.hud select:hover{background:color-mix(in oklab,var(--well),var(--ink) 12%)}
+.hud button:not(:disabled):active{translate:0 1px}
+.hud button[aria-pressed=true]{background:var(--glow);color:var(--on-glow)}
+.hud button[aria-pressed=true]:hover{background:color-mix(in oklab,var(--glow),var(--slab) 25%)}
+.hud :focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
+.hud [aria-pressed=true]:focus-visible{outline-color:var(--on-glow)}
+.hud summary{cursor:pointer;font-weight:600;color:var(--soft);padding:4px 0}
+.hud dl>div{display:flex;justify-content:space-between;gap:12px;padding:2px 0}
+.hud dt{color:var(--soft)}
+.hud dd{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+
+/* A row of blocks, --full of --blocks laid. */
+.meter{display:block;flex:1;height:10px;min-width:0;--fill:var(--ink);
+  --step:calc((100% + 2px)/var(--blocks));
+  background:linear-gradient(90deg,var(--fill) calc(var(--step)*var(--full)),color-mix(in oklab,var(--well),var(--ink) 14%) 0);
+  mask:repeating-linear-gradient(90deg,#000 0 calc(var(--step) - 2px),#0000 0 var(--step))}
+.meter.good{--fill:var(--good)}.meter.low{--fill:var(--low)}.meter.bad{--fill:var(--bad)}
+
+/* How things stand, or where an idea came from: a word with a small block of its colour. */
+.state,.layer{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.state::before,.layer::before{content:"";width:9px;height:9px;flex:none;background:var(--mark)}
+.state{--mark:var(--low);font-size:14px;font-weight:600;color:var(--ink)}
+.layer{color:var(--soft)}
+.state:is(.live,.awake,.running){--mark:var(--good)}
+.state:is(.recording,.asleep){--mark:var(--judgement)}
+.state:is(.none,.away,.paused){--mark:var(--rules)}
+.state:is(.disconnected,.fatal,.silent,.stopped){--mark:var(--bad)}
+.state.thinking{--mark:var(--small_thought)}
+.layer.rules{--mark:var(--rules)}.layer.experience{--mark:var(--experience)}.layer.judgement{--mark:var(--judgement)}
+.layer.small_thought{--mark:var(--small_thought)}.layer.deep_thought{--mark:var(--deep_thought)}
+.cubes{display:inline-flex;gap:5px;flex:none}
+.cubes i{width:8px;height:8px;background:currentColor;opacity:.35}
+@media(prefers-reduced-motion:no-preference){
+  .cubes i{animation:wonder 1.2s infinite steps(1)}
+  .cubes i:nth-child(2){animation-delay:.2s}.cubes i:nth-child(3){animation-delay:.4s}
+}
+@keyframes wonder{0%,100%{opacity:.35}30%{opacity:1}70%{opacity:.35}}
+
+/* ---- left: the island, what was clicked, the tools and the bar */
+.hud .left{position:absolute;inset:var(--gap) auto calc(var(--gap) + 5px) var(--gap);width:340px;display:flex;flex-direction:column;align-items:flex-start;gap:15px}
+.hud .world,.hud .picked{width:264px;flex:none}
+.hud .world{display:grid;gap:12px}
+.hud .world [data-key=sky]{display:grid;grid-template-columns:36px 1fr;column-gap:12px;align-items:center}
+.hud .world [data-key=sky]>.pic{width:36px;height:36px;grid-row:span 2}
+.hud .clock{display:flex;justify-content:space-between;align-items:baseline;font-variant-numeric:tabular-nums}
+.hud .clock b{font-size:26px;line-height:1.1;font-weight:700}
+.hud .clock span{font-size:19px;font-weight:600}
+.hud .season{grid-column:1/-1;display:flex;justify-content:space-between;gap:8px;margin-top:8px}
+.hud .needs{display:grid;gap:5px}
+.hud .title+.needs{margin-top:6px}
+.hud .needs li{display:grid;grid-template-columns:18px 68px 1fr;gap:9px;align-items:center;font-size:14px}
+.hud .needs li:not(.good)>span:not(.meter){font-weight:700}
+.hud .needs .good>.pic{color:var(--soft)}
+.hud .needs .low>.pic{color:var(--low)}.hud .needs .bad>.pic{color:var(--bad)}
+.hud .held{margin-top:7px}
+.hud .picked{position:relative;max-height:45%}
+.hud .picked h1{padding-right:34px;margin-bottom:4px}
+.hud .close{position:absolute;top:8px;right:8px;z-index:1;padding:0;width:36px;background:none}
+.hud .picked details{margin-top:6px}
+.hud .tools{flex:0 1 auto;width:340px;max-width:100%;min-height:120px;margin-top:auto}
+.hud .tools>.row{display:flex;flex-wrap:wrap;gap:8px}
+.hud .tools>.row>select{flex:1 1 100%}
+.hud .tools>.row>button{padding:0 10px}
+.hud .tools h2{margin:12px 0 2px}
+.hud .tools>details{margin-top:10px}
+.hud .dock{flex:none;display:flex;gap:8px;padding:8px;width:max-content}
+.hud .dock>*{flex:none}
+.hud .tools[hidden]+.dock{margin-top:auto}
+
+/* ---- right: its mind */
+.hud .mind{position:absolute;top:var(--gap);right:var(--gap);width:clamp(352px,27vw,420px);display:flex;flex-direction:column;padding:0;overflow:hidden}
+.hud .mind[data-mind]{height:min(100% - 2*var(--gap) - 5px,860px)}
+.hud .mind:not([data-mind]) :is(.tabs,[role=tabpanel]),.hud .mind[data-mind] .empty{display:none}
+.hud .mind>header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:16px 18px 10px}
+.hud .mind header h1{font-size:23px;text-wrap:balance}
+.hud .mind header [data-key=who]{flex:1;min-width:0}
+.hud .mind .mood{font-size:14px;font-style:italic;color:var(--soft)}
+.hud .mind .mood:empty{display:none}
+.hud .tabs{display:flex;padding:0 10px;border-bottom:2px solid var(--well)}
+.hud .tabs button{position:relative;flex:1 1 auto;padding:0 6px;min-height:40px;background:none;color:var(--soft)}
+.hud .tabs button:hover{background:none;color:var(--ink)}
+.hud .tabs [aria-selected=true]{color:var(--ink)}
+.hud .tabs [aria-selected=true]::after{content:"";position:absolute;inset:auto 6px -2px;border-bottom:5px solid var(--glow)}
+.hud .page{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px 18px;scrollbar-width:thin;scrollbar-color:var(--side) transparent}
+.hud .mind footer{padding:9px 18px 11px;font-size:14px;line-height:1.35;color:var(--soft);border-top:2px solid var(--well)}
+.hud .grow{display:none}
+.hud .page>*+*{margin-top:18px}
+.hud .page h2{margin-bottom:5px}
+.hud .page h2>span{font-weight:500}
+.hud .line{display:flex;align-items:center;gap:10px;color:var(--soft);min-height:30px}
+.hud .line button{margin-left:auto;min-height:30px;padding:0 10px;font-size:14px}
+.hud .cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hud .notice{padding:9px 12px;background:var(--well)}
+
+/* Its words. Aloud, they stand in a bubble like the one in the scene. */
+.hud .said{position:relative;width:fit-content;padding:10px 14px;margin:0 0 17px;font-size:17px;line-height:1.45;font-weight:600;background:var(--say);color:var(--say-ink);
+  border-radius:6px;corner-shape:notch;filter:drop-shadow(0 3px 0 var(--say-side))}
+.hud .said::after{content:"";position:absolute;left:22px;top:100%;width:12px;height:6px;background:var(--say);box-shadow:-3px 6px 0 -3px var(--say)}
+.hud .thought{font-size:16px;line-height:1.5;font-style:italic}
+.hud .now [data-key=wonder]{margin-top:4px}
+.hud .now [data-key=doing]{min-height:104px;padding-top:16px;border-top:2px solid var(--well);margin-top:12px}
+.hud .now .own.why{font-size:15px;font-style:italic;margin:2px 0 8px}
+.hud .built{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--soft)}
+.hud .built .meter{height:12px;--fill:var(--glow)}
+.hud .built span:last-child{white-space:nowrap}
+.hud .steps{margin-top:8px}
+.hud .steps li{position:relative;padding:2px 0 2px 24px}
+.hud .steps li::before{content:"";position:absolute;left:0;top:7px;width:12px;height:12px;border:2px solid var(--soft)}
+.hud .steps .done{color:var(--soft)}
+.hud .steps .done::before{background:var(--soft)}
+.hud .steps .current{font-weight:700}
+.hud .steps .current::before{border-color:var(--ink);background:var(--glow)}
+.hud .next{counter-reset:next}
+.hud .next li{counter-increment:next;position:relative;padding:2px 0 2px 24px}
+.hud .next li::before{content:counter(next);position:absolute;left:1px;color:var(--soft);font-weight:600;font-variant-numeric:tabular-nums}
+
+.hud .entry{display:grid;grid-template-columns:44px 1fr;gap:10px}
+.hud time{color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}
+.hud .entry>time{padding-top:1px}
+.hud .story .said{font-size:16px;margin-bottom:15px}
+.hud .story .thought{font-size:15px}
+.hud .page .sure li,.hud .page .maybe li,.hud .page .dated li{position:relative;padding:3px 0 3px 20px}
+.hud .sure li::before,.hud .maybe li::before{content:"";position:absolute;left:1px;top:10px;width:8px;height:8px}
+.hud .sure li::before{background:var(--good)}
+.hud .maybe li::before{border:2px dotted var(--soft)}
+.hud .maybe+.line{margin-top:6px}
+.hud .page .dated li{padding-left:0}
+.hud .page .dated .own{font-size:15px}
+.hud .page .dated .own time{font-family:var(--plain)}
+.hud .big dd{font-size:19px}
+
+/* ---- over its head */
+.voice{position:fixed;inset:0 auto auto 0;z-index:4;pointer-events:none;will-change:transform}
+.voice .bubble{position:relative;width:max-content;max-width:min(330px,100vw - 32px);opacity:0;transition:opacity .25s}
+.voice .bubble.on{opacity:1}
+.voice p{margin:0;font-family:var(--voice);text-wrap:balance;overflow-wrap:break-word}
+.voice [data-kind=said]{padding:12px 17px 13px;background:var(--say);color:var(--say-ink);border-radius:8px;corner-shape:notch;box-shadow:0 5px 0 var(--say-side)}
+.voice [data-kind=said] p{font-size:19px;line-height:1.38;font-weight:600}
+.voice :is([data-kind=thought],[data-kind=cubes]){padding:9px 14px 10px;background:var(--think);color:var(--think-ink);border-radius:8px;corner-shape:notch}
+.voice [data-kind=thought] p{font-size:16px;line-height:1.42;font-style:italic}
+.voice .cubes{display:flex;padding:4px 0}
+/* The way to its head: a stepped tail for speech, loose cubes for a thought. */
+.voice .bubble::before,.voice .bubble::after{content:"";position:absolute;top:100%;left:var(--tail)}
+.voice [data-kind=said]::before{width:16px;height:7px;margin-left:-8px;background:var(--say)}
+.voice [data-kind=said]::after{width:8px;height:7px;margin:7px 0 0 -8px;background:var(--say)}
+.voice :is([data-kind=thought],[data-kind=cubes])::before{width:10px;height:10px;margin:3px 0 0 -10px;background:var(--think)}
+.voice :is([data-kind=thought],[data-kind=cubes])::after{width:6px;height:6px;margin-top:11px;background:var(--think)}
+.voice :is([data-side=left],[data-side=right])::before,.voice :is([data-side=left],[data-side=right])::after{top:var(--tail);margin:-4px 0 0;height:9px;width:7px}
+.voice :is([data-side=left],[data-side=right])::after{margin-top:0;height:5px;width:7px}
+.voice [data-side=right]::before{left:-7px}.voice [data-side=right]::after{left:-14px}
+.voice [data-side=left]::before{left:100%}.voice [data-side=left]::after{left:calc(100% + 7px)}
+
+.voice [data-side=under]::before,.voice [data-side=under]::after{display:none}
+
+/* ---- loading, stale and broken, shown even without the cards */
+#scene-status{position:fixed;left:50%;top:12px;translate:-50%;z-index:20;max-width:min(640px,80vw);margin:0;padding:9px 14px;background:var(--slab);white-space:pre-wrap;pointer-events:none;border-radius:6px;corner-shape:notch;box-shadow:0 4px 0 var(--side)}
+#scene-status.error{color:var(--warn);font-weight:600}
+.retry{position:fixed;left:12px;top:12px;padding:9px 14px;font:600 15px var(--plain)}
+
+/* ---- a phone: the island on top, its mind as a sheet above the bar. PHONE in ui.ts has the same width. */
+@media(max-width:760px){
+  .hud{--gap:8px}
+  .hud .left{inset:max(var(--gap),env(safe-area-inset-top)) var(--gap) calc(max(var(--gap),env(safe-area-inset-bottom)) + 4px);width:auto;gap:12px}
+  .hud .card{box-shadow:0 4px 0 var(--side)}
+  .hud .world{width:100%;gap:9px;padding:10px 14px}
+  .hud .world [data-key=sky]{grid-template-columns:27px auto 1fr auto;column-gap:9px;align-items:baseline}
+  .hud .world [data-key=sky]>.pic{width:27px;height:27px;grid-row:auto;align-self:center}
+  .hud .world .season{display:none}
+  .hud .clock{display:contents}
+  .hud .clock b{font-size:21px}
+  .hud .clock span{order:1}
+  .hud .needs{grid-template-columns:repeat(4,1fr);gap:4px 12px}
+  .hud .needs li{grid-template-columns:18px 1fr;gap:3px 7px}
+  .hud .needs li>span:not(.meter){display:none}
+  .hud .needs .meter{height:9px}
+  .hud .world .title{font-size:15px}
+  .hud .picked{width:100%;max-height:30dvh}
+  .hud .tools{width:100%;max-height:56dvh;z-index:2}
+  .hud .dock{width:100%;z-index:2}
+  .hud .dock>button{flex:0 1 auto;padding:0 11px}
+  .hud .dock .pic{display:none}
+  .hud .dock select{flex:1 1 0;min-width:0}
+  .hud .mind,.hud .mind[data-mind]{top:auto;right:var(--gap);left:var(--gap);bottom:calc(max(var(--gap),env(safe-area-inset-bottom)) + 80px);width:auto;height:auto;max-height:36dvh}
+  .hud .mind[data-mind]{height:36dvh}
+  .hud .mind[data-mind].tall{height:68dvh;max-height:68dvh}
+  .hud .mind>header{padding:12px 56px 6px 16px}
+  .hud .mind:not(.tall) :is(h1,.mood){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hud .mind footer{padding:6px 16px 8px}
+  .hud .mind[data-mind] .grow{display:inline-flex;position:absolute;top:8px;right:6px;padding:0;width:44px;background:none}
+  .hud .mind.tall .grow{rotate:180deg}
+  .hud .page{padding:12px 16px}
+  .voice [data-kind=said]{padding:10px 14px}
+  .voice [data-kind=said] p{font-size:17px}
+  .voice [data-kind=thought] p{font-size:15px}
+}
+@media(pointer:coarse){.hud :is(button,select,input){min-height:44px}}
+/* A phone on its side has no room for both. */
+@media(max-height:520px){.hud .world [data-key=body]{display:none}}

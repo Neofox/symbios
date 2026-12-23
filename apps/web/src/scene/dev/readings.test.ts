@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EnvironmentFixtures, LabFrameFixtures } from "@symbios/contracts/fixtures";
-import { calendarLabel, fieldReadings, precipitationLabel, readings } from "./readings.ts";
+import { calendarLabel, fieldReadings, partOfDay, precipitationLabel, readings, seasonLabel, weatherWords } from "./readings.ts";
 
 describe("private readings", () => {
   it("describes the selected local region, soil reserves and plant without landmark assumptions", () => {
@@ -108,5 +108,25 @@ describe("precipitation label", () => {
     const row = (air: number) => fieldReadings({ ...f, probe: { ...probe, weather: withAir(air) } }).fields.find(([, v]) => v.endsWith(" mm/h") && !v.includes("·"));
     expect(row(-2)?.[0]).toBe("Snow");
     expect(row(9)?.[0]).toBe("Rain");
+  });
+});
+
+describe("plain words", () => {
+  const clock = { dayLengthMillis: 43200000, startTimeOfDay: 0.25 };
+  it("names the season and its day", () => {
+    const at = (days: number) => seasonLabel(days * clock.dayLengthMillis, clock, 60);
+    expect([0, 14.9, 15, 44.7, 59.7, 60].map(at)).toEqual(["Spring, day 1", "Summer, day 1", "Summer, day 1", "Autumn, day 15", "Winter, day 15", "Spring, day 1"]);
+  });
+
+  it("names the hour and the sky", () => {
+    expect([0.1, 0.25, 0.4, 0.5, 0.7, 0.85, 0.99].map(partOfDay)).toEqual(["Night", "Dawn", "Morning", "Midday", "Afternoon", "Evening", "Night"]);
+    const e = EnvironmentFixtures["regional-weather"]!;
+    const sky = (changes: Record<string, number>, timeOfDay = 0.5) =>
+      weatherWords({ ...e, variables: e.variables.map((v) => ({ ...v, value: changes[v.variable] ?? 0 })) }, timeOfDay);
+    expect(sky({ air_temperature: 12 })).toEqual({ text: "clear sky", picture: "sun" });
+    expect(sky({ air_temperature: 12 }, 0.9).picture).toBe("moon");
+    expect(sky({ cloud_cover: 0.9, air_temperature: 12 })).toEqual({ text: "overcast", picture: "cloud" });
+    expect(sky({ precipitation_rate: 6, air_temperature: 4, wind_speed: 9 })).toEqual({ text: "heavy rain, windy", picture: "rain" });
+    expect(sky({ precipitation_rate: 0.4, air_temperature: -2 })).toEqual({ text: "light snow", picture: "snow" });
   });
 });

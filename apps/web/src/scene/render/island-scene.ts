@@ -169,6 +169,7 @@ export class IslandScene {
   #sunGround: ShadowGround | undefined;
   readonly #sightline = new FollowSightline();
   readonly #screen = new Vector3();
+  readonly #pageSize = new Vector2();
   readonly #creatureRoots: Object3D[] = [];
   /** Every creature and animal drawn. */
   readonly #movers: Object3D[] = [];
@@ -722,6 +723,21 @@ export class IslandScene {
     const ground = this.#ray.intersectObjects(terrain, false)[0]?.distance;
     const hit = this.entities.pickHit(this.#ray, ground);
     return this.vegetation?.pick(this.#ray, hit?.distance ?? ground) ?? hit?.id;
+  }
+
+  /**
+   * Where a thing's top is on the page, and how tall the thing looks there, in CSS pixels. Nothing while
+   * its top is out of the picture. It reads no layout, so it may run every frame.
+   */
+  spotOf(id: string, heightMeters: number): { x: number; y: number; tall: number } | undefined {
+    const at = this.entities.object(id)?.position;
+    if (!at) return undefined;
+    const { x: w, y: h } = this.renderer.getSize(this.#pageSize);
+    const foot = this.#screen.copy(at).project(this.rig.active).y;
+    this.#screen.copy(at).y += heightMeters;
+    const { x, y, z } = this.#screen.project(this.rig.active);
+    if (Math.abs(x) > 1 || Math.abs(y) > 1 || Math.abs(z) > 1) return undefined;
+    return { x: ((x + 1) / 2) * w, y: ((1 - y) / 2) * h, tall: ((y - foot) / 2) * h };
   }
 
   /** Pick the drawn block face, or the selected plant's root if its model is in front. */

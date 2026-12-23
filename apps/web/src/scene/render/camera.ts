@@ -63,9 +63,12 @@ export class CameraRig {
   follow: { id: string; get(): [number, number, number] | undefined } | undefined;
   cinematic = false;
   maxPitch = 1.35;
+  /** Where the target is drawn: how far from the middle, in shares of the width and the height, so that cards beside or below the scene do not hide it. */
+  offset = { x: 0, y: 0 };
   panBounds = { minX: -PAN_LIMIT, maxX: PAN_LIMIT, minZ: -PAN_LIMIT, maxZ: PAN_LIMIT };
   #aspect = 16 / 9;
   #blend = 0; // 0 ortho → 1 perspective
+  readonly #shift = { x: 0, y: 0 };
   #t = 0;
 
   constructor() {
@@ -159,14 +162,16 @@ export class CameraRig {
     this.ortho.bottom = -h / 2;
     this.ortho.position.copy(t).addScaledVector(dir, ORTHO_DIST);
     this.ortho.lookAt(t);
-    this.ortho.updateProjectionMatrix();
     // Perspective framed to show the same height at the target.
     const dist = h / (2 * Math.tan(MathUtils.degToRad(this.persp.fov / 2)));
     this.persp.position.copy(t).addScaledVector(dir, dist);
     this.persp.near = Math.max(0.05, dist * 0.02);
     this.persp.far = dist + 1400;
     this.persp.lookAt(t);
-    this.persp.updateProjectionMatrix();
+    for (const axis of ["x", "y"] as const) this.#shift[axis] += (this.offset[axis] - this.#shift[axis]) * k;
+    const { x, y } = this.#shift;
+    // Shown through a window on the same view that lies the other way.
+    for (const cam of [this.ortho, this.persp]) cam.setViewOffset(this.#aspect, 1, -x * this.#aspect, -y, this.#aspect, 1);
   }
 
   // A narrow viewer keeps the cottage and its trees in frame when the side panel resizes.

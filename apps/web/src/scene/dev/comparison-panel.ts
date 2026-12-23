@@ -188,8 +188,8 @@ function drawPlot(plot: HTMLElement, lines: (Reading | undefined)[][], ticks: nu
       (segment.length === 1 ? `<circle class="dot-${side(i)}" cx="${x(segment[0]!.tick)}" cy="${y(segment[0]!)}" r="3"/>` : "");
   }).join("")).join("");
   plot.innerHTML = `<svg viewBox="0 0 1000 100" preserveAspectRatio="none" role="img">
-    <path d="M0 6H1000M0 50H1000M0 94H1000" stroke="#d9dbc9" vector-effect="non-scaling-stroke"/>
-    ${paths}<line y1="0" y2="100" stroke="#493f32" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg>`;
+    <path d="M0 6H1000M0 50H1000M0 94H1000" stroke="var(--side)" vector-effect="non-scaling-stroke"/>
+    ${paths}<line y1="0" y2="100" stroke="var(--ink)" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg>`;
   const svg = plot.querySelector("svg")!;
   const cursor = svg.querySelector("line")!;
   const scale = number(low) + " – " + number(high) + " " + points[0]!.unit;

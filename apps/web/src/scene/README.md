@@ -39,9 +39,10 @@ Without `stream`, the page observes `wld_island` over the same-origin WebSocket 
 | `rate` | number | Replay speed |
 | `quality` | `high`, `balanced`, `low` | DPR cap and shadow map size |
 | `dpr` | number | Fixed pixel ratio (benchmarks) |
-| `hud=0`, `follow=1`, `cinematic=1` | | Hide the HUD, follow the creature, slow drift |
+| `hud=0`, `follow=1`, `cinematic=1` | | Hide the cards, follow the creature, slow drift |
+| `mind` | `demo`, or a state such as `newborn`, `long` or `away` | A made-up mind to look at the interface with, on the dev server only (`dev/mind-demo.ts`) |
 
-Keys: `1`–`9` bookmarks, `Q`/`E` rotate 45°, `F` follow, `P` perspective/ortho, `Tab` cinematic, `H` HUD, `G` fullscreen, `WASD` pan. The mouse is look-only: left-drag pans, right-drag or Alt-drag orbits, the wheel zooms, and a click inspects an entity.
+Keys: `1`–`9` bookmarks, `Q`/`E` rotate 45°, `F` follow, `P` perspective/ortho, `Tab` cinematic, `H` cards, `M` its mind, `R` its last words again, `Esc` close what was clicked, `G` fullscreen, `WASD` pan. The mouse is look-only: left-drag pans, right-drag or Alt-drag orbits, the wheel zooms, and a click inspects an entity.
 
 On a touchscreen, drag with one finger to rotate the camera. Slide two fingers together to pan across the island. Spread them to zoom in or pinch them closer to zoom out. Tap an entity to inspect it.
 
@@ -116,7 +117,7 @@ For desktop and mobile Chrome checks use the [five-arm procedure](../../../../do
 | `render/rain.ts` | World Lab rain streaks in the sampled quadrant, driven by precipitation and the pausable visual clock |
 | `render/props.ts`, `render/scatter.ts` | Instanced terrain props per asset and LOD, culled per instance; seeded cosmetic scatter in lazy 16 m chunks |
 | `render/metrics.ts` | Frame interval, CPU and GPU-timer percentiles, draw calls, triangles, renderer string |
-| `dev/` | Harness and HUD (original timber-and-parchment skin, CSS only); `preview.html` renders asset sources live for authoring |
+| `dev/` | Harness and interface: the cards (`hud.ts`), the creature's mind (`mind-panel.ts`) and the words over its head (`voice.ts`), pale by day and dark by night (`ui.css`); `preview.html` renders asset sources live for authoring |
 | `tools/capture.ts` | Review capture: screenshots, frame metrics, in-browser stream checks, block edit timing |
 | `tools/cold-load.ts` | Cold and warm load profile of the live and day pages, alone or two servers interleaved |
 | `tools/check-live-blocks.ts` | Live block mirror check against its own runtime running the dig-and-build script: two viewers, epoch and fingerprint, live edits with no reload, cleared scenery, restart. `--script <file> --until-rest` runs another script to rest instead (plan 5's breach) and checks each viewer's falls rig against `/blocks` |
