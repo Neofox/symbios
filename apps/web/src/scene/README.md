@@ -234,6 +234,17 @@ Two alternating comparisons used the island bookmark at `seek=118&rate=0&quality
 | Previous art viewer at `a0e2dfb` | 90 / 90 | 11.37 / 10.50 ms | 17.52 / 16.59 ms |
 | Updated viewer | 6 / 7 | 9.97 / 8.05 ms | 16.20 / 14.47 ms |
 
+## The lighthouse's light, 24 December 2026
+
+Ardia on an Apple M2 Pro, 2626 × 1678 pixels at DPR 2 on high quality, at night (`?stream=day&seek=440&beacon=lit&hud=0`). The light was turned on and off in turns of six seconds. The numbers are the medians of five turns each for the whole island and three each for `view=lighthouse`.
+
+| View | GPU p50, light on / off | CPU p50, on / off | Draw calls |
+| - | - | - | - |
+| island | 11.64 / 10.84 ms (each turn: 11.2–14.8 / 10.7–12.0) | 1.2 / 1.0 ms | +2 |
+| lighthouse | 3.52 / 3.41 ms | 0.6 / 0.5 ms | +2 |
+
+Other work ran on the Mac during the first turns, so a tenth of a millisecond means nothing here. The frame interval stayed at 8.3 ms. By day, and as long as the tower is not finished, a pixel compares one number and nothing more is drawn. What that comparison costs was not measured.
+
 ## First load and stream checks, 9 December 2026
 
 Machine: Apple M1 Max (Chrome's renderer string), Chrome, 1600 × 900 at DPR 2 for the load. `pnpm --filter @symbios/web run cold-load --base <dev server> --runs 5 --max-task 50` opens each page in a fresh browser context and times it to the first frame drawn ready, with the `symbios:*` spans (`scene/timing.ts`), long tasks and long animation frames. Medians:
