@@ -190,3 +190,27 @@ it("has words for what is new in the record", () => {
   const restored = (stage: number, done: boolean) => said({ type: "restoration", entityId: "ent_lighthouse", assetId: "x", done, restoration: { stage, stages: 4, wants: [] } });
   expect([restored(1, false), restored(2, true), restored(4, true)]).toEqual(["something was brought, ent_lighthouse", "second stage done, ent_lighthouse", "all rebuilt, ent_lighthouse"]);
 });
+
+it("reads the order from the board and updates only what is still missing and what changed hands", () => {
+  const { assetId, label, orders } = islandManifest.finds.trade;
+  const { words, wants, gives } = orders.find((o) => o.gives[0]!.itemType === "furniture.kite")!;
+  const boat: Entity = { id: "ent_boat", kind: "structure", assetId, label, transform: creature.transform, trade: { words, wants, gives } };
+  const card = (left = wants, text = words) => pickedBlocks({ ...boat, trade: { words: text, wants: left, gives } }, state)[0]!.html;
+  expect(card()).toContain("<h1>Little boat</h1>");
+  expect(card()).toContain(words);
+  expect(card()).toContain("Still wants 3 cloth and 2 ropes");
+  expect(card()).toContain("Gives a kite");
+  expect(card(wants.slice(1))).toContain("Still wants 2 ropes");
+  expect(card([])).toContain("It has got everything");
+  expect(card([])).toContain("Gave a kite");
+  expect(card([], "<i>test</i>")).toContain("&lt;i&gt;");
+  const brings = { ...creature, activity: { ...creature.activity!, kind: "put_in", phase: "perform", targetEntityId: boat.id } } as Entity;
+  expect(html({ ...state, creature: brings, at: boat })).toContain("Trading with the little boat");
+
+  const said = (payload: object) => describe({ payload } as WorldEvent, "Moss");
+  expect(said({ type: "entity_created", assetId })).toBe("a little boat landed");
+  expect(said({ type: "entity_created", assetId: "curio.shell" })).toBe("entity created");
+  expect(said({ type: "traded", done: false, trade: { wants: wants.slice(1), gives } })).toBe("delivery to the boat, still wants 2 ropes");
+  expect(said({ type: "traded", done: true, trade: { wants: [], gives } })).toBe("Moss got a kite in trade");
+  expect(said({ type: "entity_removed", reason: "sailed_away" })).toBe("the boat sailed away");
+});

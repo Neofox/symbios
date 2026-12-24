@@ -330,3 +330,18 @@ it("starts a new note when the clock was set back, and does not wait for the old
 it("holds what the contract calls an event", () => {
   for (const e of [posted(letter(4, "creature")), snow(1, 1), deed(2, { deed: "came_ashore" }), created(BOTTLE, "curio.bottle"), made(SIGN, { words: "x" }), doze(1, true), restored(1, 4), wornOut("tool.knife"), spoiled(["food.fish", 2])]) expect(() => parse("WorldEvent", e)).not.toThrow();
 });
+
+it("keeps one line about the boat, preferring the reward over a delivery or a sailing", () => {
+  const id = "ent_boat", rules = finds.trade!, boat = thing(id, rules.assetId, { placedItemType: undefined });
+  const land = created(id, rules.assetId), sail = event(7, { type: "entity_removed", entityId: id, reason: "sailed_away" });
+  const { words, wants, gives } = rules.orders.find((o) => o.gives[0]!.itemType === "furniture.kite")!;
+  const delivery = (done: boolean) => event(5, { type: "traded", entityId: id, creatureId: PIP, trade: { words, wants: done ? [] : wants.slice(1), gives }, done }, PIP);
+  const one = (events: WorldEvent[], stands: Entity[] = []) => newsLines(facts(events, { stands })).map((l) => [say(l), l.goal]);
+  const here = { to: "thing", id };
+  expect(one([land], [boat])).toEqual([["A little boat landed on the beach.", here]]);
+  expect(one([land, sail])).toEqual([["The little boat sailed away.", undefined]]);
+  expect(one([land, delivery(false)], [boat])).toEqual([["Pip brought part of the order to the boat.", here]]);
+  expect(one([land, delivery(false), delivery(true), sail])).toEqual([["Pip got a kite in trade from the boat.", undefined]]);
+  expect(one([sail, land], [boat])).toEqual([["A little boat landed on the beach.", here]]);
+  expect(one([created(id, "curio.not_a_boat")])).toEqual([]);
+});

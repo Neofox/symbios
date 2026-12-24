@@ -5,7 +5,7 @@ import { BOTTLE, MAP } from "../render/works.ts";
 import type { ConnectionInfo } from "../stream/driver.ts";
 import { isBeacon, isRestored } from "../restoring.ts";
 import { DRUM } from "../tune.ts";
-import { article, count, itemLabel, listed, ordinal, some } from "./names.ts";
+import { article, count, itemLabel, listed, ordinal, reward, some } from "./names.ts";
 import { fieldReadings, partOfDay, readings, weatherWords } from "./readings.ts";
 import { esc, meter, PHONE, picture, put, upper, type Block, type Picture } from "./ui.ts";
 import type { Rect } from "./voice.ts";
@@ -265,6 +265,7 @@ function activityWords(c: Entity, { events, tick, at }: Pick<HudState, "events" 
     // Whatever is long and made of wood is a stick to a dog.
     return HANDLING[c.activity.how](at.animal.name ?? `the ${kind}`, kind, !held || held === "material.twig" || held === "curio.driftwood" ? "a stick" : some(held));
   }
+  if (c.activity?.kind === "put_in" && at?.trade) return "Trading with the little boat";
   // What one puts into an old thing makes it whole again.
   if (c.activity?.kind === "put_in" && at?.restoration) return `Working on the ${at.label ?? "old thing"}`;
   if (c.activity?.kind === "rest" && at?.placedItemType === "furniture.terminal") return "Sitting at its machine";
@@ -385,6 +386,10 @@ export function pickedBlocks(e: Entity, s: Pick<HudState, "workshop" | "restorat
     if (object?.lightPermille && object.lightRadiusMm) raw.push(["Work light", `${object.lightPermille}‰, ${object.lightRadiusMm / 1000} m`]);
     if (object?.transmissionPermille) raw.push(["Daylight let through", `${object.transmissionPermille / 10}%`]);
   }
+  if (e.trade) {
+    const { wants, gives } = e.trade;
+    facts.push(wants.length ? `Still wants ${listed(wants)}` : "It has got everything", `${wants.length ? "Gives" : "Gave"} ${reward(gives)}`);
+  }
   if (e.restoration) {
     facts.push(...restorationWords(e.restoration));
     if (isBeacon(e, s.restorations)) facts.push("Its lamp burns from dusk to dawn");
@@ -397,8 +402,9 @@ export function pickedBlocks(e: Entity, s: Pick<HudState, "workshop" | "restorat
   }
   facts.push(...wearWords(e.creature?.wear));
   if (e.affordances?.length) raw.push(["Can be used to", e.affordances.map((a) => a.replaceAll("_", " ")).join(", ")]);
+  const board = e.trade ? `<blockquote class="order" dir="auto">${esc(e.trade.words)}</blockquote>` : "";
   return [
-    { key: `facts ${e.id}`, html: `<h1>${esc(title)}</h1>${facts.map((f) => `<p>${esc(f)}</p>`).join("")}` },
+    { key: `facts ${e.id}`, html: `<h1>${esc(title)}</h1>${board}${facts.map((f) => `<p>${esc(f)}</p>`).join("")}` },
     { key: `raw ${e.id}`, html: `<details><summary>Details</summary>${fieldList(raw)}</details>` },
   ];
 }
@@ -438,7 +444,7 @@ function numberBlocks(s: HudState): Block[] {
   return [
     { key: "world", html: `<h2>World</h2>${fieldList(world)}` },
     ...(c ? [{ key: "body", html: `<h2>Creature</h2>${fieldList(body)}` }] : []),
-    ...(events.length ? [{ key: "events", html: `<h2>Latest events</h2>${fieldList(events.map((e) => [`#${e.seq}`, describe(e)]))}` }] : []),
+    ...(events.length ? [{ key: "events", html: `<h2>Latest events</h2>${fieldList(events.map((e) => [`#${e.seq}`, describe(e, s.name)]))}` }] : []),
     drawing,
   ];
 }
@@ -485,7 +491,7 @@ function restoredWords({ entityId, restoration: r, done }: RestorationEvent): st
   return !done ? `something was brought, ${entityId}` : isRestored({ restoration: r }) ? `all rebuilt, ${entityId}` : `${ordinal(r.stage)} stage done, ${entityId}`;
 }
 
-export function describe(e: WorldEvent): string {
+export function describe(e: WorldEvent, name = "The creature"): string {
   const p = e.payload;
   switch (p.type) {
     case "blocks_changed":
@@ -514,6 +520,12 @@ export function describe(e: WorldEvent): string {
       return `${itemLabel(p.itemType).toLowerCase()} wore out`;
     case "food_spoiled":
       return `went off: ${listed(p.spoiled)}`;
+    case "entity_created":
+      return p.assetId === "landmark.trade_boat" ? "a little boat landed" : "entity created";
+    case "entity_removed":
+      return p.reason === "sailed_away" ? "the boat sailed away" : "entity removed";
+    case "traded":
+      return p.done ? `${name} got ${reward(p.trade.gives)} in trade` : `delivery to the boat, still wants ${listed(p.trade.wants)}`;
     case "restoration":
       return restoredWords(p);
     default:

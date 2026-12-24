@@ -2,7 +2,7 @@ import type { AnimalTrust, ClockRules, CreaturePanel, Entity, EventPage, FindRul
 import { ObserverHttpError } from "../../observer.ts";
 import { BOTTLE, MAP } from "../render/works.ts";
 import { isBeacon, isRestored } from "../restoring.ts";
-import { article, count, itemLabel, listed, ordinal, some, workLabel } from "./names.ts";
+import { article, count, itemLabel, listed, ordinal, reward, some, workLabel } from "./names.ts";
 import { partOfDay } from "./readings.ts";
 import { upper } from "./ui.ts";
 
@@ -86,7 +86,7 @@ type Page = (after: number, limit: number) => Promise<EventPage>;
 
 const TOLD: ReadonlySet<WorldEvent["payload"]["type"]> = new Set([
   "letter_posted", "letters_read", "animal_deed", "work_changed", "entity_created", "entity_removed", "fished", "doze_changed", "snow_cover_changed",
-  "restoration", "tool_worn_out", "food_spoiled",
+  "restoration", "traded", "tool_worn_out", "food_spoiled",
 ]);
 /** What lies where a map leads. */
 const TREASURES: ReadonlySet<string> = new Set(["curio.treasure_box", "curio.sea_chest"]);
@@ -299,6 +299,18 @@ export function newsLines(f: Facts): Line[] {
   const stages = heard("restoration").filter((e) => e.payload.done), rebuilt = lastOf(stages, (e) => e.payload.entityId);
   const oldOf = (e: (typeof stages)[number]) => `old ${(plain(things.get(e.payload.entityId)?.label) || itemLabel(e.payload.assetId).toLowerCase()).replace(/^old /, "")}`;
   for (const e of rebuilt) if (isRestored(e.payload)) tell([`The ${oldOf(e)} ${isBeacon(e.payload, f.restorations) ? "shines" : "stands"} again`], at(e.payload.entityId));
+
+  // One line for the boat, even over several visits. If it has sailed, leave out the link.
+  const deliveries = heard("traded").filter((e) => e.payload.creatureId === creatureId);
+  const delivery = (deliveries.findLast((e) => e.payload.done) ?? deliveries.at(-1))?.payload;
+  if (delivery) {
+    tell([Its, delivery.done ? ` got ${reward(delivery.trade.gives)} in trade from the boat` : " brought part of the order to the boat"], at(delivery.entityId));
+  } else {
+    const visit = since.events.findLast(({ payload: p }) =>
+      (p.type === "entity_created" && p.assetId === f.finds?.trade?.assetId) || (p.type === "entity_removed" && p.reason === "sailed_away"))?.payload;
+    if (visit?.type === "entity_created") tell(["A little boat landed on the beach"], at(visit.entityId));
+    if (visit?.type === "entity_removed") tell(["The little boat sailed away"]);
+  }
 
   // ---- an animal that came, got a name, or grew closer
   const deeds = heard("animal_deed");
