@@ -47,7 +47,7 @@ func (m *Mind) arrives(now contracts.Tick) {
 
 // leave makes it doubt what may be different now, and forget what cannot be there.
 func (k *Known) leave() {
-	maps.DeleteFunc(k.Places, func(_ string, p *Place) bool { return p.Own || p.Moves })
+	maps.DeleteFunc(k.Places, func(_ string, p *Place) bool { return p.Own || p.Moves || p.Gives != nil })
 	for _, p := range k.Places { // in any order: each is changed by itself
 		p.Before, p.Picked, p.PickedItem, p.Bared, p.Failed = true, 0, "", false, false
 		p.Box, p.Inside, p.Store, p.Room, p.Read = false, false, nil, 0, false

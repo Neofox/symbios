@@ -504,10 +504,20 @@ func (m *Mind) scene(o contracts.Observation, p *pending) (Scene, map[string]Ref
 		for _, i := range t.products() {
 			name(string(i.ItemType))
 		}
+		if t.entity != nil && t.entity.Trade != nil {
+			for _, side := range [][]contracts.ItemStack{t.entity.Trade.Wants, t.entity.Trade.Gives} {
+				for _, i := range side {
+					name(string(i.ItemType))
+				}
+			}
+		}
 	}
 	for _, id := range slices.Sorted(maps.Keys(k.Places)) {
-		for _, i := range k.Places[id].Store {
-			name(i.Item)
+		p := k.Places[id]
+		for _, stacks := range [][]Stack{p.Store, p.Wants, p.Gives} {
+			for _, i := range stacks {
+				name(i.Item)
+			}
 		}
 	}
 	for _, b := range o.Blocks.Nearest {

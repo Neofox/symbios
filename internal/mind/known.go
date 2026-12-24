@@ -310,9 +310,18 @@ func (k *Known) keep(seen []glimpse, saved contracts.Tick) []glimpse {
 			k.News = g.Tick
 		}
 		k.Been[g.Square] = g.Tick
+		// Only one boat visits. Seeing it elsewhere also settles whether
+		// it is still at the beach remembered from a previous visit.
+		sawBoat := false
+		for _, p := range g.Saw {
+			if p.Gives != nil {
+				sawBoat = true
+				break
+			}
+		}
 		maps.DeleteFunc(k.Places, func(id string, p *Place) bool {
 			_, there := g.Saw[id]
-			return p.Gives != nil && !there && distance(g.At, p.At) <= sailedFrom // the boat has gone
+			return p.Gives != nil && !there && (sawBoat || distance(g.At, p.At) <= sailedFrom)
 		})
 		maps.Copy(k.Ground, g.Ground)
 		for _, id := range slices.Sorted(maps.Keys(g.Saw)) {

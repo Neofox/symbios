@@ -93,7 +93,7 @@ func (m *Mind) restores(o contracts.Observation, seen []thing, s *Step, last Ver
 	if s.Got == 0 { // counted from one, so that stage zero is told from none
 		s.Got = p.Stage + 1
 	}
-	if p.Stage >= s.Got && p.Gives != nil {
+	if p.Gives != nil && p.Stage >= p.Stages {
 		return done, "it_has_all"
 	}
 	if p.Stage >= s.Got {

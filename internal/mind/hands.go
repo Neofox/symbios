@@ -1256,7 +1256,9 @@ var sizes = map[string][3]int64{"furniture.bed": {2, 3, 2}, "furniture.table": {
 	"station.workbench": {3, 2, 3}, "station.loom": {3, 1, 3}, "station.kiln": {2, 2, 3}, "station.mill": {2, 2, 3}, "station.still": {2, 2, 3}, campfire: {2, 2, 3}, stove: {2, 2, 4}, "furniture.terminal": {2, 1, 3},
 	"furniture.chest": {2, 1, 2}, "furniture.chair": {1, 1, 3}, "furniture.shelf": {2, 1, 3}, "furniture.rug": {3, 2, 1}, "furniture.vase": {1, 1, 2}, "furniture.flower_pot": {1, 1, 3},
 	"furniture.flag": {2, 1, 4}, "furniture.scarecrow": {2, 1, 4}, "furniture.birdhouse": {1, 1, 4}, "furniture.wind_chime": {2, 1, 4}, "furniture.sundial": {2, 2, 3}, "furniture.bell": {2, 1, 4},
-	"furniture.fence": {2, 1, 2}, "furniture.telescope": {2, 2, 4}, "furniture.glass_lamp": {1, 1, 2}, "curio.feather": {1, 1, 2}}
+	"furniture.fence": {2, 1, 2}, "furniture.telescope": {2, 2, 4}, "furniture.glass_lamp": {1, 1, 2}, "curio.feather": {1, 1, 2},
+	"furniture.globe": {1, 1, 3}, "furniture.gramophone": {1, 1, 3}, "furniture.paper_lantern": {1, 1, 4},
+	"furniture.kite": {1, 1, 6}, "furniture.parasol": {2, 2, 5}, "furniture.rocking_horse": {2, 1, 3}}
 
 // setReach is how far off it can set something down, in centimetres.
 const setReach = 199
