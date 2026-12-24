@@ -195,3 +195,16 @@ func TestAnItchRestsWhenItWasScratched(t *testing.T) {
 		t.Errorf("hours later: %s", all)
 	}
 }
+
+// Its mind counts on after a move to a younger island. The panel speaks of the
+// island's own time everywhere, also of when a project began.
+func TestThePanelTellsTheIslandsTime(t *testing.T) {
+	m := newborn(t, 3, 50_000)
+	m.Ahead = 40_000
+	m.Inner.Project = &Project{Title: "A post", Why: "To talk.", Since: 48_000}
+	m.Inner.Past = []Past{{Title: "A fire", Tick: 47_000, Finished: true}}
+	p := m.Panel()
+	if p.Tick != 10_000 || p.Project.Since != 8000 || p.PastProjects[0].Tick != 7000 {
+		t.Errorf("at %d, a project since %d and one that ended at %d", p.Tick, p.Project.Since, p.PastProjects[0].Tick)
+	}
+}

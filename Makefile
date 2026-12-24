@@ -40,8 +40,10 @@ test-go:          ## Go unit + contract tests (Postgres tests skip without SYMBI
 test-lab:         ## the World Lab's tests alone
 	go test -timeout 20m ./cmd/worldlab
 
+# SHARD=1/3 runs the first third of them, as CI does on three machines.
+SHARD ?= 1/1
 test-mind:        ## the tests of the creature's mind alone
-	go test -timeout 20m ./internal/mind
+	go test -timeout 20m -run "^($$(go test -list '^Test' ./internal/mind | grep '^Test' | awk -v s=$(SHARD) 'BEGIN { split(s, a, "/") } NR % a[2] == a[1] % a[2]' | paste -sd '|' -))$$" ./internal/mind
 
 typecheck:
 	pnpm -r run typecheck

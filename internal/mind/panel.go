@@ -128,7 +128,7 @@ func (m *Mind) inside(p *contracts.MindPanel) {
 	}
 	p.Next = first(p.Next, 12)
 	if j := in.Project; j != nil {
-		p.Project = &contracts.PanelProject{Title: text(j.Title), Why: text(j.Why), Since: j.Since, Steps: []contracts.PanelStep{}}
+		p.Project = &contracts.PanelProject{Title: text(j.Title), Why: text(j.Why), Since: m.yonder(j.Since), Steps: []contracts.PanelStep{}}
 		for _, s := range j.Steps {
 			p.Project.Steps = append(p.Project.Steps, contracts.PanelStep{Text: text(s.Text), Done: s.Done})
 		}
