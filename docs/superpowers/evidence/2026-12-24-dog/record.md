@@ -10,14 +10,16 @@
 | What | Result |
 | - | - |
 | `internal/world` | 759 passed |
-| `internal/mind` | 109 passed, 2 studies skipped |
+| `internal/mind` | 113 passed, 2 studies skipped |
 | `cmd/worldlab` | 221 passed |
 | All other Go packages | passed |
 | Postgres suites | passed |
 | `apps/web` | 1,224 passed, types and build in order, 124 asset files match |
 | `make smoke` | passed. A run beside three other test suites failed: the viewers' downloads were so slow that they saw the water at two different heights and not at three. |
 
-`node scripts/creature-proofs.mjs --trips`: PROOFS
+`node scripts/creature-proofs.mjs --trips`: 23 of 23 proofs hold, and both recorded trips verify
+against the new laws, in 1,175 s. That was at `a8e64800`. What changed after it (the second review,
+and looking at the sky) was tested with all of the mind's and the world's tests.
 
 ## What the tests with a real model showed
 
@@ -45,14 +47,17 @@ meal 85 m away, a second chest was never set down when the first was full, the c
 outside when the northern lights ended before it had looked up, and four statements in the
 documents were wrong.
 
+A second look at the fixes found four more, all fixed with tests: with a full pack its own will
+asked for the same refused craft up to fifteen times a second, it learned from afar that the dog had
+grown closer, and to make room it laid down gemstones, the plank for its easel and the logs for
+its fire.
+
 ## Not checked
 
 - Nobody has listened to the dog, the drum, the fire, the rain or the thunder.
 - The pictures here are made-up scenes. On the living island the dog has not come ashore yet.
 - One dog adds roughly 0.3 ms CPU and 0.7 ms GPU a frame, measured on a busy Mac. Phones were not
   tried.
-- Bread, pies and soups have no model of their own, so the paw looks empty when they are fed to
-  the dog.
 
 | | |
 | - | - |
