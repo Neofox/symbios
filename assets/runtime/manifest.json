@@ -5420,6 +5420,49 @@
       }
     },
     {
+      "assetId": "station.stove",
+      "version": 1,
+      "category": "furniture",
+      "source": {
+        "path": "assets/source/props/station.stove.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/station.stove.glb",
+        "sizeBytes": 104100,
+        "triangles": 2114
+      },
+      "dimensionsVoxels": {
+        "x": 16,
+        "y": 32,
+        "z": 15
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.5,
+          "y": 0,
+          "z": -0.4375
+        },
+        "max": {
+          "x": 0.5,
+          "y": 2,
+          "z": 0.5
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
       "assetId": "station.workbench",
       "version": 1,
       "category": "furniture",
