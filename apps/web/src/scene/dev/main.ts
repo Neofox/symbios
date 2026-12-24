@@ -569,10 +569,17 @@ async function main(): Promise<void> {
   let statusTimer = 0;
   const loop = (now: number) => {
     for (const m of transport.pump(now)) driver.receive(m, now);
-    if (scene.ground && madeUpDog) document.body.dataset.pretended = madeUpDog(driver.store, place, (upserts, speed) => scene.interp.onDelta({
-      upserts, poses: upserts.map((e) => ({ entityId: e.id, transform: e.transform, speedMetersPerSecond: e.animal ? speed : 0, ...(e.activity ? { activity: e.activity } : {}) })),
-      simMillis: driver.store.simMillis,
-    } as EntityDelta, now))?.toFixed(1);
+    if (scene.ready && madeUpDog) document.body.dataset.pretended = madeUpDog(driver.store, place, (upserts, speed) => {
+      // Where the recording has them meanwhile is another place.
+      for (const { id, transform: { position: at } } of upserts) {
+        const samples = scene.interp.tracks.get(id)?.samples;
+        samples?.splice(0, samples.length, ...samples.filter((s) => Math.hypot(s.x - at.x, s.z - at.z) < 3));
+      }
+      scene.interp.onDelta({
+        upserts, poses: upserts.map((e) => ({ entityId: e.id, transform: e.transform, speedMetersPerSecond: e.animal ? speed : 0, ...(e.activity ? { activity: e.activity } : {}) })),
+        simMillis: driver.store.simMillis,
+      } as EntityDelta, now);
+    })?.toFixed(1);
     if (lab) {
       const state = sync.status.state;
       if (driver.info.phase === "fatal" || state === "fatal" || state === "stale" || state === "resyncing" || scene.error) {

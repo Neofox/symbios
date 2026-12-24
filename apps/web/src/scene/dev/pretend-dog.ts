@@ -42,7 +42,7 @@ function going(t: number, t0: number, a: readonly [number, number], b: readonly 
   return { x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, yaw: Math.atan2(b[0] - a[0], b[1] - a[1]), speed: f > 0 && f < 1 ? speed : 0, there: f === 1 };
 }
 
-const BEFORE: readonly [number, number] = [0, 1.25], FAR: readonly [number, number] = [-1.5, 9.5], STICK: readonly [number, number] = [5.2, 5.4];
+const BEFORE: readonly [number, number] = [0, 1.6], FAR: readonly [number, number] = [-1.5, 9.5], STICK: readonly [number, number] = [5.2, 5.4];
 
 /** The creature stands in the middle and looks to +z. */
 export function playAt(seconds: number): Moment {

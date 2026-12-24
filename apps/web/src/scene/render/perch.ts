@@ -50,8 +50,11 @@ const SEAT_METERS = { min: 0.2, max: 0.75 };
 export const RUG_METERS = 0.1;
 /** A bed this near the creature's middle, on its floor, is the one it sleeps in. */
 const BED_REACH = 0.8;
-/** From the middle of a creature to that of an animal whose head is under its paw, and the farthest that it is moved for it, in metres. */
-const STROKES = 1.15, STEPS_UP = 0.7;
+/**
+ * From the middle of a creature to that of an animal whose head is under its right paw, ahead and aside, in
+ * metres: the muzzle goes past its flank, under the arm. And the farthest that it is moved for that.
+ */
+const STROKES = { ahead: 0.95, aside: 0.42 }, STEPS_UP = 0.8;
 /** Feet this far over the floor are on the rungs. */
 const OFF_FLOOR = 0.04;
 
@@ -97,8 +100,9 @@ function strokePerch(pose: Vec3 & Pick<VisualPose, "yaw" | "activity">, { entiti
   if (!animal) return undefined;
   const { x, z } = animal.transform.position, dx = x - pose.x, dz = z - pose.z, far = Math.hypot(dx, dz);
   if (far < 0.05) return undefined;
-  const step = Math.max(-STEPS_UP / 2, Math.min(STEPS_UP, far - STROKES)) / far;
-  return { kind: "beside", id: `beside ${animal.id}`, x: pose.x + dx * step, y: pose.y, z: pose.z + dz * step, yaw: Math.atan2(dx, dz) };
+  const yaw = Math.atan2(dx, dz), ideal = from({ x, y: pose.y, z, yaw }, STROKES.aside, -STROKES.ahead);
+  const sx = ideal.x - pose.x, sz = ideal.z - pose.z, step = Math.min(1, STEPS_UP / Math.hypot(sx, sz));
+  return { kind: "beside", id: `beside ${animal.id}`, x: pose.x + sx * step, y: pose.y, z: pose.z + sz * step, yaw };
 }
 
 /** The bed the sleep names; a sleeper whose target is not known has the bed it stands next to. */
