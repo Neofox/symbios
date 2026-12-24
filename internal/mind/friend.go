@@ -103,6 +103,9 @@ func (m *Mind) animals(s Step, w Wish, q Asking) (Step, string) {
 
 // deals goes on with a step about an animal.
 func (m *Mind) deals(o contracts.Observation, seen []thing, s *Step, last Verb, came Result) (outcome, Result) {
+	if s.Do == DoThrow && len(s.Items) > 0 && m.Known.good(s.Items[0], Eat) {
+		s.Do = DoFeed // whoever throws it something good to eat means to feed it
+	}
 	how, verb := map[Deed]contracts.AnimalHandling{DoCall: contracts.AnimalHandlingCall, DoFeed: contracts.AnimalHandlingFeed, DoStroke: contracts.AnimalHandlingStroke, DoThrow: contracts.AnimalHandlingThrow, DoNameThing: contracts.AnimalHandlingName}[s.Do], Verb(s.Do)
 	if last == verb {
 		switch {

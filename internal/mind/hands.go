@@ -355,12 +355,16 @@ func (m *Mind) perform(o contracts.Observation, seen []thing, s *Step) (outcome,
 				return done, ""
 			}
 		}
-		t, how, why := m.reach(o, seen, s, last, came)
+		// One looks at a shy animal from where one is. It would run from a closer look.
+		t, how, why := find(seen, s), acting, Result("")
+		if t == nil || t.trust() != contracts.AnimalTrustStrange {
+			t, how, why = m.reach(o, seen, s, last, came)
+		}
 		if t == nil {
 			return how, why
 		}
 		idea := Idea{Thing: t.id, Kind: t.kind}
-		if s.Do == DoLook && t.entity != nil && slices.Contains(t.entity.Affordances, contracts.ActionKindInspect) && last != Inspect {
+		if s.Do == DoLook && t.trust() != contracts.AnimalTrustStrange && t.entity != nil && slices.Contains(t.entity.Affordances, contracts.ActionKindInspect) && last != Inspect {
 			idea.Verb = Inspect
 			return m.act(s, idea, contracts.ActionParams{InspectParams: &contracts.InspectParams{TargetEntityID: t.entity.EntityID}}, o), ""
 		}

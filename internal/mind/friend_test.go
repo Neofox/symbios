@@ -119,3 +119,26 @@ func TestWhatOneCannotDoWithAnAnimal(t *testing.T) {
 		}
 	}
 }
+
+// It throws a shy dog something good to eat, and looks at it from where it is:
+// neither frightens it.
+func TestItIsGentleWithAShyDog(t *testing.T) {
+	t.Parallel()
+	news := ""
+	s := script(t, []contracts.ItemStack{stack("food.berry", 3)},
+		steps(mind.Wish{Do: mind.DoEat, What: "berry"}, mind.Wish{Do: mind.DoLook, What: "dog"}, mind.Wish{Do: mind.DoThrow, What: "dog", Items: []string{"berry"}}),
+		func(q mind.Question) mind.Answer { news += strings.Join(q.Scene.News, "\n") + "\n"; return goOn(q) })
+	s.l.where = withDog(0)
+	s.l.over = func() bool { return s.n >= 3 }
+	s.l.run(t, 9000)
+	for _, want := range []string{"You did what you wanted: look at the dog", "You did what you wanted: feed the dog with berry"} {
+		if !strings.Contains(news, want) {
+			t.Errorf("it was not told %q: %s", want, news)
+		}
+	}
+	for _, d := range s.l.ideas {
+		if d.Kind == "dog" && d.Verb == mind.Inspect {
+			t.Error("it walked up to a shy dog")
+		}
+	}
+}

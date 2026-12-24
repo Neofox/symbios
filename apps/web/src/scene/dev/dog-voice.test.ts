@@ -7,7 +7,7 @@ const did = (key: string, deed: Done["deed"], age = 0): Done => ({ key, animalId
 it("barks at what it barks at, and yips when it comes or brings something", () => {
   const kind = (deed: Done["deed"]) => new Calls().next([did("1", deed)], 100)?.kind;
   expect(["barked", "came", "fetched", "brought"].map((deed) => kind(deed as Done["deed"]))).toEqual(["bark", "yip", "yip", "yip"]);
-  for (const deed of ["ate", "enjoyed", "flinched", "named", "grew_closer", "came_ashore"] as const) expect(kind(deed)).toBeUndefined();
+  for (const deed of ["ate", "enjoyed", "named", "grew_closer", "came_ashore"] as const) expect(kind(deed)).toBeUndefined();
 });
 
 it("is heard at most once every few seconds, however much goes on", () => {

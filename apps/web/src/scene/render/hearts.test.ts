@@ -29,7 +29,7 @@ it("lets hearts rise for a good deed, one after the other and once for each", ()
 
 it("has none for a bark, for what is long over, or for an animal that is not there", () => {
   const h = new Hearts();
-  h.follow([did("barked"), did("flinched"), did("enjoyed", "old", 2)], over);
+  h.follow([did("barked"), did("enjoyed", "old", 2)], over);
   h.follow([did("fetched", "gone")], () => undefined);
   expect(h.size).toBe(0);
   // Once it is drawn, it may still come.
