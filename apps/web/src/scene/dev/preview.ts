@@ -9,6 +9,7 @@ import manifest from "../../../../../worlds/island/manifest.json" with { type: "
 //     &lod=1|2|4|all   level of detail to show (all: one row per level)
 //     &time=0.42       time of day (0.25 sunrise, 0.5 noon, 0.75 sunset, 0.95 night)
 //     &scale=0         hide the creature
+//     &zoom=3          how many times nearer the camera stands, for small things
 //     &clips=walk:0.25,graze   each asset once per clip, held at that part of it (default its start)
 //
 // tools/preview-asset.ts screenshots this page from the command line.
@@ -73,6 +74,7 @@ const lodParam = params.get("lod") ?? "1";
 const levels = lodParam === "all" ? [1, 2, 4] : [Number(lodParam)];
 const time = Number(params.get("time") ?? "0.42");
 const showScale = params.get("scale") !== "0";
+const zoom = Number(params.get("zoom") ?? "1");
 const clips = (params.get("clips") ?? "").split(",").filter(Boolean);
 const loader = new GLTFLoader();
 
@@ -241,9 +243,9 @@ async function main(): Promise<void> {
   const aspect = innerWidth / 2 / innerHeight;
   const views = [0.62, 0.62 + Math.PI].map((yaw) => {
     const cam = new PerspectiveCamera(30, aspect, 0.05, 500);
-    const dist = (radius / Math.sin((15 * Math.PI) / 180)) * (aspect < 1 ? 1 / aspect : 1) * 0.95;
+    const dist = (radius / Math.sin((15 * Math.PI) / 180)) * (aspect < 1 ? 1 / aspect : 1) * 0.95 / zoom;
     const pitch = 0.5;
-    const target = new Vector3(0, size.y * 0.4, 0);
+    const target = new Vector3(0, size.y * (zoom > 1 ? 0.5 : 0.4), 0);
     cam.position.set(target.x + Math.sin(yaw) * Math.cos(pitch) * dist, target.y + Math.sin(pitch) * dist, target.z + Math.cos(yaw) * Math.cos(pitch) * dist);
     cam.lookAt(target);
     return cam;
