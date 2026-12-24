@@ -538,7 +538,7 @@ export class EntityRegistry {
         const id = this.#inPaw(slug), t = id === undefined ? undefined : await this.#lib.get(id);
         if (!t || t.placeholder) return biteOf(slug);
         const o = AssetLibrary.instantiate(t);
-        if (id !== `item.${slug}`) o.scale.setScalar(HELD);
+        if (id === slug) o.scale.setScalar(HELD);
         return o;
       });
       this.group.add(v.thrown.group);
@@ -587,9 +587,8 @@ export class EntityRegistry {
   /** The model of an item in a paw: its own, or that of a small thing which looks the same wherever it is. */
   #inPaw(slug: string): string | undefined {
     if (this.#lib.definition(`item.${slug}`)) return `item.${slug}`;
-    // An egg is a food, and looks like what a hen laid.
-    const id = this.#lib.definition(slug) ? slug : this.workshop?.objects.find((o) => o.itemType === slug)?.assetId, def = id && this.#lib.definition(id);
-    return def && !def.blocksNavigation && def.footprint.width === 1 && def.footprint.depth === 1 && def.boundsMeters.max.y <= IN_PAW ? id : undefined;
+    const def = this.#lib.definition(slug);
+    return def && !def.blocksNavigation && def.footprint.width === 1 && def.footprint.depth === 1 && def.boundsMeters.max.y <= IN_PAW ? slug : undefined;
   }
 
   #swingDoors(interp: PoseInterpolator, dt: number, played: number, playing: boolean): void {
@@ -976,7 +975,7 @@ export class EntityRegistry {
         o.position.set(-p.x, -p.y, -p.z).applyQuaternion(o.quaternion);
       }
       // A find lies on the tip of its paw, where one sees it too when the paw is before its face.
-      if (assetId !== `item.${slug}`) {
+      if (assetId === slug) {
         o.scale.setScalar(HELD);
         o.position.set(0, -2.5 / 16, 0);
         o.rotation.x = Math.PI / 2;

@@ -512,25 +512,6 @@ describe("authoritative workshop models", () => {
     expect(hand.children).toHaveLength(0);
   });
 
-  it("holds an egg as the hen laid it, and nothing for a thing that is too large", async () => {
-    const { lib, draw } = await viewer();
-    const actor = structuredClone(EntityFixtures["creature-with-inventory"]!);
-    actor.creature!.heldItem = "food.egg";
-    const root = draw(actor);
-    await lib.get(actor.assetId);
-    draw(actor);
-    await lib.get("curio.egg");
-    const hand = root.getObjectByName("grip_r")!;
-    expect(hand.children).toHaveLength(1);
-    expect(hand.children[0]!.scale.x).toBeLessThan(1);
-    for (const slug of ["furniture.fence", "material.dyed_cloth"]) {
-      actor.creature!.heldItem = slug;
-      draw(actor);
-      await Promise.resolve();
-      expect(hand.children, slug).toHaveLength(0);
-    }
-  });
-
   it("attaches the selected grip to the animated paw, discarding late loads and cleared tools", async () => {
     const { lib, delay, draw } = await viewer();
     const actor = structuredClone(EntityFixtures["creature-with-inventory"]!);
