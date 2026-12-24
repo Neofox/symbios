@@ -1215,11 +1215,16 @@ func (m *Mind) setDown(o contracts.Observation, seen []thing, s *Step, item stri
 // walledIn is how many walks in a row found no way before it breaks out.
 const walledIn = 8
 
-// wayOut breaks out of where there is no way from: it takes a piece out of the
-// wall, or, in a pit, digs itself a stair.
+// wayOut breaks out of where there is no way from: it picks up what it has set
+// down round itself, takes a piece out of the wall, or, in a pit, digs a stair.
 func (m *Mind) wayOut(o contracts.Observation) bool {
 	if m.Known.Walled < walledIn {
 		return false
+	}
+	if t := m.inItsWay(o); t != nil {
+		m.Known.Walled = 0
+		m.do(Idea{Verb: PickUp, Thing: t.id, Kind: t.kind, Why: "There is no way out of here, and the " + plain(t.kind) + " is in its way."}, contracts.ActionParams{PickUpParams: &contracts.PickUpParams{TargetEntityID: t.entity.EntityID}}, o)
+		return true
 	}
 	here := o.Blocks.Cell
 	solid := map[contracts.BlockPos]string{}
@@ -1276,6 +1281,25 @@ func (m *Mind) wayOut(o contracts.Observation) bool {
 		m.Known.Walled = 0
 	}
 	return true
+}
+
+// inItsWay is the nearest thing right beside it that it can pick up.
+func (m *Mind) inItsWay(o contracts.Observation) *thing {
+	if spare(o) == 0 {
+		return nil
+	}
+	var best *thing
+	for _, a := range o.AvailableActions {
+		if a.Kind != contracts.ActionKindPickUp {
+			continue
+		}
+		for _, t := range things(o) {
+			if t.entity != nil && t.cm <= 170 && !strings.HasPrefix(t.kind, curio) && slices.Contains(a.TargetEntityIDs, t.entity.EntityID) && m.Known.Avoid[t.id] <= m.Tick && (best == nil || t.cm < best.cm) {
+				best = &t
+			}
+		}
+	}
+	return best
 }
 
 // aside walks a few metres on, to where there may be room.
