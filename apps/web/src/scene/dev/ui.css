@@ -94,6 +94,12 @@
 .hud .clock b{font-size:26px;line-height:1.1;font-weight:700}
 .hud .clock span{font-size:19px;font-weight:600}
 .hud .season{grid-column:1/-1;display:flex;justify-content:space-between;gap:8px;margin-top:8px}
+.hud .needs{display:grid;gap:5px}
+.hud .title+.needs{margin-top:6px}
+.hud .needs li{display:grid;grid-template-columns:18px 90px 1fr;gap:9px;align-items:center;font-size:14px}
+.hud .needs li:not(.good)>span:not(.meter){font-weight:700}
+.hud .needs .good>.pic{color:var(--soft)}
+.hud .needs .low>.pic{color:var(--low)}.hud .needs .bad>.pic{color:var(--bad)}
 .hud .held{margin-top:7px}
 .hud .picked{position:relative;max-height:45%}
 .hud .picked h1{padding-right:34px;margin-bottom:4px}
@@ -286,6 +292,10 @@
   .hud .clock{display:contents}
   .hud .clock b{font-size:21px}
   .hud .clock span{order:1}
+  .hud .needs{grid-template-columns:repeat(3,1fr);gap:4px 12px}
+  .hud .needs li{grid-template-columns:18px 1fr;gap:3px 7px}
+  .hud .needs li>span:not(.meter){display:none}
+  .hud .needs .meter{height:9px}
   .hud .world .title{font-size:15px}
   .hud .picked{width:100%;max-height:30dvh}
   .hud .tools{width:100%;max-height:56dvh;z-index:2}
