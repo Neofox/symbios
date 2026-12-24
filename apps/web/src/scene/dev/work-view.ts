@@ -1,5 +1,5 @@
 import type { Entity, PaintRow, Work } from "@symbios/contracts";
-import { BOTTLE, kindOf, PIGMENTS, shapeGrid, pictureGrid } from "../render/works.ts";
+import { BOTTLE, kindOf, MAP, PIGMENTS, shapeGrid, pictureGrid } from "../render/works.ts";
 import type { VoxelGrid } from "../voxel/grid.ts";
 import { FLAG, workLabel } from "./names.ts";
 import { el, PHONE, picture, upper } from "./ui.ts";
@@ -10,6 +10,7 @@ import { el, PHONE, picture, upper } from "./ui.ts";
 /** The heading and the line under it. A title is somebody's text, like the words. `on` is the item that bears it. */
 export function caption(work: Work, maker: string, on?: string): { title: string; by: string } {
   if (on === BOTTLE) return { title: work.title ?? "A letter in a bottle", by: "Nobody knows who wrote it" };
+  if (on === MAP) return { title: work.title ?? "An old map", by: "Nobody knows who drew it" };
   const what = upper(workLabel(work, on));
   return work.title ? { title: work.title, by: `${what} by ${maker}` } : { title: what, by: `by ${maker}` };
 }
@@ -298,7 +299,7 @@ export class WorkView {
     this.#dialog.dataset.kind = on === FLAG ? "flag" : kindOf(work) ?? "";
     this.#shown.replaceChildren();
     if (work.words) {
-      const board = el("p", on === BOTTLE ? "own sheet" : "own board", work.words);
+      const board = el("p", on === BOTTLE || on === MAP ? "own sheet" : "own board", work.words);
       board.style.setProperty("--long", String(work.words.length));
       this.#shown.append(board);
     }

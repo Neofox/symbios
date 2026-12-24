@@ -1,7 +1,7 @@
 import type { ActionKind, AnimalBody, AnimalHandling, AnimalMode, AnimalTrust, Entity, Environment, FishedEvent, LabExperiment, LabFrame, ObjectRule, Restoration, RestorationEvent, RestorationRule, StationRule, ToolWear, WaterBody, WorkKind, WorkshopRules, WorldEvent } from "@symbios/contracts";
 import { stationVariant } from "../render/entities.ts";
 import type { MetricsSnapshot } from "../render/metrics.ts";
-import { BOTTLE } from "../render/works.ts";
+import { BOTTLE, MAP } from "../render/works.ts";
 import type { ConnectionInfo } from "../stream/driver.ts";
 import { isBeacon, isRestored } from "../restoring.ts";
 import { DRUM } from "../tune.ts";
@@ -236,6 +236,9 @@ const BARE: Record<WorkKind, string> = {
   words: "Nothing is written on it yet", picture: "Nothing is painted on it yet", shape: "The stone is still rough", pages: "All its pages are blank",
 };
 
+/** The same for what comes from the sea with words on it, and once without. */
+const EMPTY: Readonly<Record<string, string>> = { [BOTTLE]: "There is no letter in it", [MAP]: "The sea has washed it clean" };
+
 /** Each need, its picture, and what it is called when it is fine, low and very low. */
 const NEEDS = [
   ["satiety", "food", "Food", "Hungry", "Very hungry"],
@@ -378,7 +381,7 @@ export function pickedBlocks(e: Entity, s: Pick<HudState, "workshop" | "restorat
     if (cold) facts.push(fireWords(cold, e));
     else if (station?.mode === "processing") facts.push({ idle: "Empty and ready for work", working: "Working", ready: "Done, ready to collect" }[stationVariant(e)]);
     const object = s.workshop.objects.find(isPlaced);
-    if (object?.bears && !e.work) facts.push(...object.bears.map((kind) => (e.placedItemType === BOTTLE ? "There is no letter in it" : BARE[kind])));
+    if (object?.bears && !e.work) facts.push(...object.bears.map((kind) => (EMPTY[e.placedItemType!] ?? BARE[kind])));
     if (object?.lightPermille && object.lightRadiusMm) raw.push(["Work light", `${object.lightPermille}‰, ${object.lightRadiusMm / 1000} m`]);
     if (object?.transmissionPermille) raw.push(["Daylight let through", `${object.transmissionPermille / 10}%`]);
   }

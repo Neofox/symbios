@@ -52,8 +52,8 @@ const LEADING = 1.2;
  */
 export const PLACE: Readonly<Record<WorkKind, string>> = { words: "face", picture: "face", shape: "top", pages: "pages" };
 
-/** What bears words that nobody signed. */
-export const BOTTLE = "curio.bottle";
+/** What bears words that nobody signed: a letter in a bottle, and a map to something that somebody hid. */
+export const BOTTLE = "curio.bottle", MAP = "curio.map";
 
 export const kindOf = (w: Work): WorkKind | undefined => (w.shape ? "shape" : w.picture ? "picture" : w.pages ? "pages" : w.words ? "words" : undefined);
 

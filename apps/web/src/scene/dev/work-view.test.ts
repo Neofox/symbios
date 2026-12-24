@@ -11,6 +11,7 @@ it("says what it is and who made it", () => {
   expect(caption({ picture: ["b"] }, "Pip", "furniture.flag")).toEqual({ title: "A flag", by: "by Pip" });
   // Whoever threw the bottle into the sea did not say.
   expect(caption({ words: "Hello" }, "Pip", "curio.bottle").by).not.toContain("Pip");
+  expect(caption({ words: "A cross beside a tree." }, "Pip", "curio.map")).toEqual({ title: "An old map", by: "Nobody knows who drew it" });
 });
 
 it("opens a book at whole spreads, and at single pages on a narrow screen", () => {

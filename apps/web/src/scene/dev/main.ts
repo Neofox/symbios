@@ -23,7 +23,8 @@ import { hasVegetationSamples, loadCharts } from "./vegetation-charts.ts";
 import { calendarLabel, seasonLabel } from "./readings.ts";
 import { bindCameraInput } from "./input.ts";
 import { Calls } from "./dog-voice.ts";
-import { type Burning, crackling, Flute, hearing } from "./flute.ts";
+import { type Burning, type Called, crackling, Flute, hearing } from "./flute.ts";
+import { cluckAt, clucking } from "./hen-voice.ts";
 import { LetterCard, Mailbox } from "./letters.ts";
 import { WorkView } from "./work-view.ts";
 import { PHONE, upper } from "./ui.ts";
@@ -493,7 +494,7 @@ async function main(): Promise<void> {
           if (box.state !== "ready") throw new Error("the letters are not there yet");
           const lines = newsLines({
             since, now: driver.store.tick, creatureId: CREATURE, panel: await read(), letters: box.letters, unopened: box.unopened, visitor: box.visitor,
-            things: driver.store.entities, finds: world.finds, clock: world.clock,
+            things: driver.store.entities, finds: world.finds, restorations: world.restorations, clock: world.clock,
           });
           if (lines.length) news.show(spanWords(visit, gone, since, Date.now(), world.clock), lines, first);
         },
@@ -525,13 +526,27 @@ async function main(): Promise<void> {
     hud.addButton({ ...button, phone: "only" }, true);
   }
 
-  // ---- its flute, its drum, its float, its fires, the dog and the weather. A recording that plays faster or stands still would only squeak.
+  // ---- its flute, its drum, its float, its fires, the animals and the weather. A recording that plays faster or stands still would only squeak.
   const audible = localStorage.getItem(SOUND) !== "off";
   const calls = new Calls();
   const flute = live || madeUpDog || madeUpBeacon ? new Flute(audible) : undefined;
+  /** What calls now, near enough to be heard: a dog, or else where somebody builds, or else the nearest hen. */
+  const calling = (): Called | undefined => {
+    const seconds = scene.interp.renderTime / 1000;
+    const call = calls.next(scene.entities.deeds, seconds), from = call && scene.hear(call.animalId);
+    if (from && hearing(from.distance) > 0) return { ...call, ...from };
+    const built = scene.entities.brought.at(-1), site = built && scene.hear(built.entityId);
+    if (site && hearing(site.distance) > 0) return { ...built, ...site, kind: "blocks" };
+    let near: Called | undefined;
+    for (const id of scene.entities.hens()) {
+      const says = cluckAt(id, seconds), there = says && scene.hear(id);
+      if (there && clucking(there.distance) > (near ? clucking(near.distance) : 0)) near = { ...says, ...there, kind: "cluck" };
+    }
+    return near;
+  };
   const weather = live || (replay && (scene.pretend || madeUpDog || madeUpBeacon)) ? new WeatherSound(audible) : undefined;
   if (weather) {
-    const sound = { label: "Sound", hint: "Rain and thunder, its flute and its drum, the water when it fishes, a fire near by, and the dog", active: () => weather.on, onClick: () => {
+    const sound = { label: "Sound", hint: "Rain and thunder, its flute and its drum, the water when it fishes, a fire near by, the dog and the hens", active: () => weather.on, onClick: () => {
       weather.on = !weather.on;
       if (flute) flute.on = weather.on;
       localStorage.setItem(SOUND, weather.on ? "on" : "off");
@@ -696,15 +711,13 @@ async function main(): Promise<void> {
       const { playing } = scene, ear = playing && scene.hear(playing.id);
       // Between a throw and a catch there is nothing to hear from the float.
       const cast = scene.entities.cast(CREATURE), bank = cast && (cast.afloat ?? 0) < 1 && scene.hear(CREATURE);
-      const call = calls.next(scene.entities.deeds, scene.interp.renderTime / 1000), by = call && scene.hear(call.animalId);
       // Of several fires one hears the one that is loudest here.
       let fire: Burning | undefined;
       for (const { id, closed } of scene.entities.fires()) {
         const from = scene.hear(id), here = from && { ...from, closed };
         if (here && crackling(here) > (fire ? crackling(fire) : 0)) fire = here;
       }
-      flute.frame(ear && hearing(ear.distance) > 0 ? { ...playing, ...ear } : undefined, bank && hearing(bank.distance) > 0 ? { ...bank, splash: cast.splash } : undefined, fire,
-        by && hearing(by.distance) > 0 ? { ...call, ...by } : undefined);
+      flute.frame(ear && hearing(ear.distance) > 0 ? { ...playing, ...ear } : undefined, bank && hearing(bank.distance) > 0 ? { ...bank, splash: cast.splash } : undefined, fire, calling());
     }
     if (weather) {
       weather.frame({ rain: scene.rain.rain.shown, distance: scene.rig.distance });

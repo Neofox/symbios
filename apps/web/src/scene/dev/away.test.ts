@@ -1,4 +1,4 @@
-import { parse, type CreaturePanel, type Entity, type EventPage, type FindRules, type Letter, type WorldEvent } from "@symbios/contracts";
+import { parse, type CreaturePanel, type Entity, type EventPage, type FindRules, type Letter, type RestorationRule, type WorldEvent } from "@symbios/contracts";
 import { CreaturePanelFixtures } from "@symbios/contracts/fixtures";
 import { expect, it, vi } from "vitest";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
@@ -7,7 +7,7 @@ import { awayFor, type Facts, howLong, type Line, MOST_EVENTS, MOST_LINES, newsL
 
 const PIP = "ent_000001", DOG = "ent_000200", SIGN = "ent_000300", BOTTLE = "ent_find000001";
 const clock = { dayLengthMillis: 43_200_000, startTimeOfDay: 0.25, stepMillis: 100 };
-const finds = islandManifest.finds as unknown as FindRules;
+const finds = islandManifest.finds as unknown as FindRules, restorations = islandManifest.restorations as RestorationRule[];
 /** Ticks: an hour of the island, which is half of a real one, and the last visit, on day 2 at 06:00. */
 const HOUR = 18_000, SEEN = 432_000, NOW = SEEN + 10 * HOUR;
 
@@ -25,7 +25,7 @@ const panelWith = (more: object = {}, name: string | undefined = "Pip"): Creatur
 const facts = (events: WorldEvent[], more: Omit<Partial<Facts>, "since"> & { since?: Partial<Since>; stands?: Entity[] } = {}): Facts => {
   const { since, stands = [], ...rest } = more;
   return {
-    now: NOW, creatureId: PIP, panel: panelWith(), letters: [], unopened: 9, visitor: "", finds, clock, things: new Map(stands.map((e) => [e.id, e])), ...rest,
+    now: NOW, creatureId: PIP, panel: panelWith(), letters: [], unopened: 9, visitor: "", finds, restorations, clock, things: new Map(stands.map((e) => [e.id, e])), ...rest,
     since: { events, anew: false, tick: SEEN, bare: true, ...since },
   };
 };
@@ -73,6 +73,51 @@ it("has a line for each kind of news, with the place that it leads to", () => {
   expect(one([created(SIGN, "furniture.stool", PIP)], { stands: [thing(SIGN, "furniture.stool")] })).toEqual([["Pip set up a stool.", SIGN]]);
   expect(one([event(1, { type: "fished", bodyId: "wb_lake", cell: { x: 0, y: 0, z: 0 }, itemType: "food.fish" } as Payload, PIP), event(1, { type: "fished", bodyId: "wb_lake", cell: { x: 0, y: 0, z: 0 } } as Payload, PIP)])).toEqual([["Pip caught a fish.", undefined]]);
   expect(one([doze(1, true), doze(4, false, 1)])).toEqual([["Pip dozed for 90 minutes while its mind was away.", undefined]]);
+});
+
+const LIGHT = "ent_lighthouse";
+const lighthouse = thing(LIGHT, "landmark.lighthouse", { label: "old lighthouse", placedItemType: undefined });
+const restored = (hour: number, stage: number, done = true, actorId: string | undefined = PIP) => event(hour, { type: "restoration", entityId: LIGHT, assetId: restorations[0]!.stages[stage]!.assetId, done, restoration: { stage, stages: 4, wants: [] } } as Payload, actorId);
+const pickedUp = (hour: number, itemType: string, id = "ent_box", command = `cmd_${id}`) => [
+  { ...event(hour, { type: "entity_removed", entityId: id, reason: "picked_up" } as Payload, PIP), correlationId: command },
+  { ...event(hour, { type: "inventory_changed", entityId: PIP, itemType, delta: 1, quantityAfter: 1 } as Payload, PIP), correlationId: command },
+] as WorldEvent[];
+const wornOut = (itemType: string) => event(4, { type: "tool_worn_out", creatureId: PIP, itemType } as Payload, PIP);
+const spoiled = (...stacks: [string, number][]) => event(5, { type: "food_spoiled", holderId: PIP, spoiled: stacks.map(([itemType, quantity]) => ({ itemType, quantity })) } as Payload);
+
+it("tells of the lighthouse, a treasure, a tool that wore out, food that went off, and eggs", () => {
+  const one = (events: WorldEvent[], more?: Parameters<typeof facts>[1]) => newsLines(facts(events, more)).map((l) => [say(l), l.goal && ("id" in l.goal ? l.goal.id : l.goal.to)]);
+  const stands = [lighthouse];
+  expect(one([restored(1, 1, false), restored(2, 2)], { stands })).toEqual([["Pip finished the second stage of the old lighthouse.", LIGHT]]);
+  expect(one([restored(1, 1), restored(2, 2), restored(3, 3)], { stands })).toEqual([["Pip finished 3 stages of the old lighthouse.", LIGHT]]);
+  expect(one([restored(2, 3), restored(3, 4)], { stands })).toEqual([["The old lighthouse shines again.", LIGHT]]);
+  expect(one([restored(3, 4)], { stands, restorations: undefined })).toEqual([["The old lighthouse stands again.", LIGHT]]);
+  expect(one([restored(1, 1, false)], { stands })).toEqual([]);
+  expect(one(pickedUp(1, "curio.treasure_box"))).toEqual([["Pip dug up a treasure box.", undefined]]);
+  expect(one([...pickedUp(1, "curio.treasure_box"), ...pickedUp(2, "curio.sea_chest", "ent_chest")])).toEqual([["Pip dug up 2 treasures, the last a sea chest.", undefined]]);
+  expect(one([wornOut("tool.knife")])).toEqual([["Pip's knife wore out.", undefined]]);
+  expect(one([wornOut("tool.knife"), wornOut("tool.axe")])).toEqual([["Pip's knife and axe wore out.", undefined]]);
+  expect(one([wornOut("tool.knife"), wornOut("tool.rod"), wornOut("tool.axe")])).toEqual([["Pip wore out 3 tools, the last an axe.", undefined]]);
+  expect(one([spoiled(["food.fish", 1]), spoiled(["food.fish", 1])])).toEqual([["Some food went off: 2 fish.", undefined]]);
+  expect(one([spoiled(["food.fish", 2], ["food.egg", 1])])).toEqual([["Some food went off: 2 fish and 1 egg.", undefined]]);
+  expect(one([spoiled(["food.berry", 9], ["food.fish", 2], ["food.egg", 1], ["food.bread", 3])])).toEqual([["Some food went off: 9 berries, 3 bread, 2 fish and more.", undefined]]);
+  expect(one([created("ent_egg1", "curio.egg"), created("ent_egg2", "curio.egg")], { stands: [thing("ent_egg1", "food.egg")] })).toEqual([["The hens laid 2 eggs.", "ent_egg1"]]);
+  expect(one([created("ent_egg1", "curio.egg")])).toEqual([["The hens laid an egg.", undefined]]);
+  expect(told(facts([wornOut("tool.knife")], { panel: undefined }))).toEqual(["The creature's knife wore out."]);
+  expect(one([created("ent_find1", "curio.bottle"), created("ent_find2", "curio.map")])).toEqual([["2 things washed up on the beach, a map among them.", undefined]]);
+});
+
+it("does not take a treasure for dug up that it had set up itself, or took out of a chest", () => {
+  const [, inPack] = pickedUp(2, "curio.sea_chest", "ent_mine");
+  expect(told(facts([inPack!]))).toEqual([]);
+  expect(told(facts([created("ent_mine", "curio.sea_chest", PIP), ...pickedUp(2, "curio.sea_chest", "ent_mine")]))).toEqual([]);
+});
+
+it("keeps to six lines, with the light among the first and the eggs only where there is room", () => {
+  const all = [posted(letter(4, "creature")), spoiled(["food.fish", 2]), wornOut("tool.knife"), created("ent_egg1", "curio.egg"), restored(3, 4), ...pickedUp(1, "curio.treasure_box"), event(6, { type: "fished", bodyId: "wb_pond", cell: { x: 1, y: 2, z: 3 }, itemType: "food.fish" } as Payload, PIP)];
+  const lines = told(facts(all, { stands: [lighthouse] }));
+  expect(lines).toEqual(["A letter from Pip is waiting.", "The old lighthouse shines again.", "Pip dug up a treasure box.", "Pip caught a fish.", "Pip's knife wore out.", "Some food went off: 2 fish."]);
+  expect(told(facts(all.slice(1), { stands: [lighthouse] })).at(-1)).toBe("The hens laid an egg.");
 });
 
 it("counts what happened more than once, and names the last", () => {
@@ -283,5 +328,5 @@ it("starts a new note when the clock was set back, and does not wait for the old
 });
 
 it("holds what the contract calls an event", () => {
-  for (const e of [posted(letter(4, "creature")), snow(1, 1), deed(2, { deed: "came_ashore" }), created(BOTTLE, "curio.bottle"), made(SIGN, { words: "x" }), doze(1, true)]) expect(() => parse("WorldEvent", e)).not.toThrow();
+  for (const e of [posted(letter(4, "creature")), snow(1, 1), deed(2, { deed: "came_ashore" }), created(BOTTLE, "curio.bottle"), made(SIGN, { words: "x" }), doze(1, true), restored(1, 4), wornOut("tool.knife"), spoiled(["food.fish", 2])]) expect(() => parse("WorldEvent", e)).not.toThrow();
 });
