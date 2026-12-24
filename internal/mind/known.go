@@ -287,7 +287,7 @@ func (k *Known) keep(seen []glimpse, saved contracts.Tick) []glimpse {
 			} else {
 				now.Shows = len(now.Had) > 0
 			}
-			if id == g.Beside && !now.Moves {
+			if id == g.Beside && !now.Moves && (!strings.HasPrefix(now.Kind, "water.") || distance(g.At, now.At) <= 2*near) {
 				now.Stood = &g.At
 			}
 			k.Places[id] = &now

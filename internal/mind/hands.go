@@ -151,6 +151,9 @@ func (m *Mind) carry(o contracts.Observation, seen []thing) bool {
 			in.Steps, in.Free = in.Steps[1:], m.Tick
 			continue
 		}
+		if s.Care {
+			m.tendedInVain(s.Thing)
+		}
 		// It thinks again soon. Until then it goes on with what is left.
 		m.heard("You wanted to %s, and it did not work: %s.", s.words(), why.words())
 		in.Steps, in.Stuck, in.Free = in.Steps[1:], true, m.Tick
@@ -437,7 +440,14 @@ func (m *Mind) reach(o contracts.Observation, seen []thing, s *Step, last Verb, 
 	case t != nil && !walked && came == Result(contracts.ActionReasonCodeTargetOutOfRange):
 		// It stands beside it, and still a little too far off.
 		return nil, m.act(s, Idea{Verb: GoTo, Thing: t.id, Kind: t.kind}, t.approach(0.8), o), ""
-	case t != nil && (t.cm <= near || t.id == m.Known.Beside || walked && came == Good):
+	case t != nil && t.water != nil && walked && came == Good && t.cm > 2*near && s.Tries < 3:
+		// Where it once stood there is no water now. It goes to what it sees.
+		if p := m.Known.Places[t.id]; p != nil {
+			p.Stood = nil
+		}
+		s.Tries++
+		return nil, m.act(s, Idea{Verb: GoTo, Thing: t.id, Kind: t.kind}, t.approach(1.2), o), ""
+	case t != nil && (t.cm <= near || t.id == m.Known.Beside && (t.water == nil || t.cm <= 2*near) || walked && came == Good):
 		s.Thing = t.id
 		return t, done, ""
 	case t != nil && walked && s.Tries >= 2:
@@ -515,7 +525,7 @@ func (m *Mind) head(o contracts.Observation, s *Step) (outcome, Result) {
 // taking eats or drinks, from its pack or from a thing.
 func (m *Mind) taking(o contracts.Observation, seen []thing, s *Step, last Verb, came Result) (outcome, Result) {
 	verb := map[Deed]Verb{DoEat: Eat, DoDrink: Drink}[s.Do]
-	if last == verb {
+	if last == verb && (came != Result(contracts.ActionReasonCodeTargetOutOfRange) || s.Tries >= 3) { // else it steps closer
 		if s.Got++; came != Good {
 			return stuck, came
 		} else if s.Got >= s.Count || s.Care && enough(o, s.Do) {

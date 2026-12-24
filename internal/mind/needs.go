@@ -125,6 +125,15 @@ func (m *Mind) tends(o contracts.Observation, seen []thing) {
 	in.Steps = append(care, in.Steps...)
 }
 
+// tendedInVain leaves a place alone that gave it nothing, and lets its hands
+// look for another one soon.
+func (m *Mind) tendedInVain(thing string) {
+	if thing != "" {
+		m.Known.Avoid[thing] = m.Tick + m.ticks(20*60_000)
+	}
+	m.Inner.Wants.Later = m.Tick + m.ticks(60_000)
+}
+
 // meal is the food in its pack that it knows to be good: the most of one kind.
 func (m *Mind) meal(o contracts.Observation) string {
 	best, most := "", int64(0)

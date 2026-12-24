@@ -220,34 +220,6 @@ func TestItKnowsWhereTheWaterIs(t *testing.T) {
 	}
 }
 
-// Water does not walk off. When it stands at the bank and does not see it, a
-// ledge may hide it: it keeps what it knows of it, and looks again another time.
-func TestAHiddenPoolIsNotGone(t *testing.T) {
-	t.Parallel()
-	s := script(t, nil, steps(mind.Wish{Do: mind.DoDrink, What: "water", Count: 1}))
-	s.l.run(t, 20_000)
-	k, id := &s.l.mind.Known, ""
-	for at, p := range k.Places {
-		if p.Kind == "water.pool" && p.Good > 0 {
-			id = at
-		}
-	}
-	if id == "" {
-		t.Fatalf("it never drank: %v", s.l.came)
-	}
-	k.Places[id].Casts, k.Places[id].Bites = 7, 3
-	hidden := 0
-	s.l.alters = func(o *contracts.Observation) {
-		o.Self.Body.Needs = contracts.Needs{Satiety: 0.9, Hydration: 0.1, Energy: 0.9}
-		hidden += len(o.Water)
-		o.Water = nil
-	}
-	s.l.run(t, 6_000)
-	if p := k.Places[id]; hidden == 0 || p == nil || p.Casts != 7 || p.Bites != 3 {
-		t.Errorf("hidden %d times, and it remembers %+v", hidden, p)
-	}
-}
-
 // From a long rest it gets up when it is thirsty, and rests on after its drink.
 func TestItGetsUpForADrink(t *testing.T) {
 	t.Parallel()
@@ -274,5 +246,76 @@ func TestItGetsUpForADrink(t *testing.T) {
 	s.l.run(t, 30_000)
 	if drinks < 4 || !resumed {
 		t.Errorf("%d drinks, went on resting: %v; %v", drinks, resumed, s.l.came)
+	}
+}
+
+// drinker is a life that has drunk from a pool once and then rests a lot. From
+// then on, meddle changes its memory of that pool once, and it is thirsty until
+// it has had three more drinks.
+func drinker(t *testing.T, meddle func(p *mind.Place), sees func(p *mind.Place, o *contracts.Observation)) (l *life, id string, drinks *int) {
+	t.Helper()
+	drinks = new(int)
+	s := script(t, nil, steps(mind.Wish{Do: mind.DoDrink, What: "water", Count: 1}),
+		steps(mind.Wish{Do: mind.DoExplore, What: "west", Count: 2}, mind.Wish{Do: mind.DoRest, Count: 20}))
+	l = s.l
+	l.alters = func(o *contracts.Observation) {
+		*drinks = 0
+		for _, d := range l.ideas {
+			if d.Verb == mind.Drink {
+				*drinks++
+			}
+		}
+		n := &o.Self.Body.Needs
+		n.Satiety, n.Energy, n.Hydration = 0.9, 0.9, 0.9
+		if s.n < 2 || len(l.mind.Inner.Steps) == 0 || id == "" && l.mind.Inner.Steps[0].Do != mind.DoRest {
+			return
+		}
+		if id == "" { // it has gone off and rests
+			for at, p := range l.mind.Known.Places {
+				if p.Kind == "water.pool" && p.Good > 0 {
+					id = at
+				}
+			}
+			if id == "" {
+				t.Fatalf("it never drank: %v", l.came)
+			}
+			meddle(l.mind.Known.Places[id])
+		}
+		n.Hydration = min(1, 0.2+0.25*contracts.UnitInterval(*drinks-1))
+		sees(l.mind.Known.Places[id], o)
+	}
+	l.over = func() bool { return *drinks >= 4 }
+	l.run(t, 40_000)
+	return l, id, drinks
+}
+
+// Water does not walk off. When it stands at the bank and does not see it, a
+// ledge may hide it: it keeps what it knows of it, and looks again another time.
+func TestAHiddenPoolIsNotGone(t *testing.T) {
+	t.Parallel()
+	hidden, missed := 0, false
+	l, id, drinks := drinker(t, func(p *mind.Place) { p.Casts, p.Bites = 7, 3 }, func(p *mind.Place, o *contracts.Observation) {
+		if missed = missed || p == nil || p.Hidden; !missed {
+			hidden += len(o.Water)
+			o.Water = nil
+		}
+	})
+	if p := l.mind.Known.Places[id]; hidden == 0 || !missed || p == nil || p.Casts != 7 || p.Bites != 3 || *drinks < 4 {
+		t.Errorf("hidden %d times, missed %v, %d drinks, and it remembers %+v", hidden, missed, *drinks, p)
+	}
+}
+
+// It remembers a bank from which the water has since gone. It finds that out
+// when it stands there, and goes on to the water that it sees.
+func TestItFindsTheWaterThatMoved(t *testing.T) {
+	t.Parallel()
+	// From here it sees the pond, three and a half metres off, and more water far away.
+	wrong := contracts.Vec3{X: 11.35, Y: 3.5, Z: 6.97}
+	l, id, drinks := drinker(t, func(p *mind.Place) { p.Stood = &wrong }, func(*mind.Place, *contracts.Observation) {})
+	if at := l.mind.Known.Places[id].Stood; *drinks < 4 || at != nil && *at == wrong {
+		t.Errorf("%d drinks, and it still goes to %v: %v", *drinks, at, l.came)
+	}
+	if n := l.came["drink rejected target_out_of_range"]; n > 0 {
+		t.Errorf("%d times it reached for water that was too far off", n)
 	}
 }
