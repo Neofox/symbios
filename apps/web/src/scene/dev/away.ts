@@ -189,7 +189,10 @@ export interface Line {
 /** Somebody's text in one line, and short. What turns the direction of the text around it, or shows nothing, is left out. */
 export function plain(text: string | undefined, most = MOST_SHOWN): string {
   const all = [...(text ?? "").replace(/[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "").replace(/[\s\p{Cc}]+/gu, " ").replace(/(\p{M}{3})\p{M}+/gu, "$1").trim()];
-  return all.length > most ? `${all.slice(0, most - 1).join("").trimEnd()}…` : all.join("");
+  if (all.length <= most) return all.join("");
+  // It ends with a whole word, unless that would take too much of it.
+  const cut = all.slice(0, most - 1).join(""), whole = cut.lastIndexOf(" ");
+  return `${(whole > cut.length * 0.6 && all[most - 1] !== " " ? cut.slice(0, whole) : cut).replace(/[\s,;:.–-]+$/u, "")}…`;
 }
 
 const textOf = (words: readonly Words[]): string => words.map((w) => (typeof w === "string" ? w : "own" in w ? w.own : w.signed)).join("");
@@ -358,6 +361,6 @@ function snowLine({ since, now, clock }: Facts, changes: readonly (Pick<WorldEve
     else if (lay && !white.size) ticks += tick - from;
   }
   if (!falls) return undefined;
-  const fell = falls === 1 ? `Snow fell ${when(first, now, clock)}` : `Snow fell ${falls} times`;
+  const fell = falls === 1 ? `Snow fell ${when(first, now, clock)}` : `Snow fell ${falls === 2 ? "twice" : `${falls} times`}`;
   return white.size ? `${fell} and still lies` : since.bare ? `${fell} and lay for ${howLong(ticks * clock.stepMillis)}${falls === 1 ? "" : " in all"}` : fell;
 }

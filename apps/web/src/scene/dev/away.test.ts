@@ -111,7 +111,7 @@ it("says which day it was once that day is over, and has a word for a creature w
 it("reads from the cover of the ground that it snowed, and takes no thaw for a snowfall", () => {
   expect(told(facts([snow(1, 1, 1), snow(2, 1, 0), snow(5, 0, 0)]))).toEqual(["Snow fell in the morning and lay for 2 hours."]);
   expect(told(facts([snow(1, 1, 1), snow(2, 2, 1)]))).toEqual(["Snow fell in the morning and still lies."]);
-  expect(told(facts([snow(1, 1), snow(3, 0), snow(5, 1), snow(7, 0)]))).toEqual(["Snow fell 2 times and lay for 2 hours in all."]);
+  expect(told(facts([snow(1, 1), snow(3, 0), snow(5, 1), snow(7, 0)]))).toEqual(["Snow fell twice and lay for 2 hours in all."]);
   // Snow that lay before melts from deep to a dusting, and then away.
   expect(told(facts([snow(1, 1), snow(2, 0)], { since: { bare: false } }))).toEqual([]);
   expect(told(facts([snow(2, 0)]))).toEqual([]);
@@ -128,6 +128,8 @@ it("makes strange text short and harmless, and leaves it apart from its own word
   expect(plain("\u200b \ufeff")).toBe("");
   expect([...plain("🦊".repeat(80))]).toHaveLength(44);
   expect(plain(`e${"\u0301".repeat(50)}`)).toHaveLength(4);
+  expect(plain("A very long wall of round stones, all the way from the pond")).toBe("A very long wall of round stones, all the…");
+  expect(plain("A wall of round stones, all the way from here, and back")).toBe("A wall of round stones, all the way from…");
   const title = `<img src=x onerror=alert(1)> ${"very long ".repeat(5)}`;
   const [l] = newsLines(facts([made(SIGN, { title, words: "x" })]));
   expect(l!.words).toEqual(["Pip", " wrote a sign", ": ", { own: "<img src=x onerror=alert(1)> very long very…" }]);

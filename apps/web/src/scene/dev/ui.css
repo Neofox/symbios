@@ -302,7 +302,8 @@
   .hud .dock button:has(>.pic){min-width:42px;padding:0 8px}
   .hud .dock .label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
-@media(min-width:761px) and (max-width:880px){.hud .dock{gap:6px}.hud .dock select{width:104px}}
+@media(min-width:761px) and (max-width:900px){.hud .dock{gap:6px}.hud .dock select{width:104px}}
+@media(min-width:761px) and (max-width:815px){.hud .dock{gap:3px}.hud .dock select{width:72px}}
 
 /* ---- a phone: the island on top, its mind as a sheet above the bar. PHONE in ui.ts has the same width. */
 @media(max-width:760px){
