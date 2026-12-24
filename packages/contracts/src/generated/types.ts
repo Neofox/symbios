@@ -28,7 +28,7 @@ export type CommandIssuer = "mind" | "admin" | "test_script";
 export const CommandIssuerValues = ["mind", "admin", "test_script"] as const satisfies readonly CommandIssuer[];
 
 /** Typed parameters of one action, discriminated by kind. */
-export type ActionParams = MoveToParams | InspectParams | GatherParams | EatParams | DrinkParams | RestParams | SleepParams | PlantParams | WaterParams | CraftParams | PlaceParams | WaitParams | DigParams | BuildBlockParams | ClearParams | PickUpParams | InscribeParams | PlayParams | PostLetterParams | FishParams;
+export type ActionParams = MoveToParams | InspectParams | GatherParams | EatParams | DrinkParams | RestParams | SleepParams | PlantParams | WaterParams | CraftParams | PlaceParams | WaitParams | DigParams | BuildBlockParams | ClearParams | PickUpParams | InscribeParams | PlayParams | PostLetterParams | FishParams | BreakIceParams;
 export const ActionParamsDiscriminator = "kind";
 
 /** Walk to an entity or a position. Exactly one of targetEntityId or position. */
@@ -203,6 +203,14 @@ export interface FishParams {
   source: WaterSource;
 }
 
+/** Break a hole into the ice of a frozen body, with something hard that the creature carries. */
+export interface BreakIceParams {
+  kind: "break_ice";
+  itemType: Slug;
+  /** A visible surface cell of the frozen body. */
+  source: WaterSource;
+}
+
 /** Play a tune on a carried instrument. */
 export interface PlayParams {
   kind: "play";
@@ -248,8 +256,8 @@ export interface ActionDefinition {
  * Initial physical actions. Journal writing and memory updates are cognition proposals, not
  * actions.
  */
-export type ActionKind = "move_to" | "inspect" | "gather" | "eat" | "drink" | "rest" | "sleep" | "plant" | "water" | "craft" | "place" | "wait" | "dig" | "build_block" | "clear" | "pick_up" | "inscribe" | "play" | "post_letter" | "fish";
-export const ActionKindValues = ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait", "dig", "build_block", "clear", "pick_up", "inscribe", "play", "post_letter", "fish"] as const satisfies readonly ActionKind[];
+export type ActionKind = "move_to" | "inspect" | "gather" | "eat" | "drink" | "rest" | "sleep" | "plant" | "water" | "craft" | "place" | "wait" | "dig" | "build_block" | "clear" | "pick_up" | "inscribe" | "play" | "post_letter" | "fish" | "break_ice";
+export const ActionKindValues = ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait", "dig", "build_block", "clear", "pick_up", "inscribe", "play", "post_letter", "fish", "break_ice"] as const satisfies readonly ActionKind[];
 
 /**
  * A cell target is a block position (the item's base layer for place and plant; the block
@@ -297,8 +305,8 @@ export const ActionStatusValues = ["requested", "accepted", "running", "complete
 export type ActionPhase = "approach" | "perform" | "finish";
 export const ActionPhaseValues = ["approach", "perform", "finish"] as const satisfies readonly ActionPhase[];
 
-export type ActionReasonCode = "invalid_params" | "unknown_creature" | "unknown_target" | "target_out_of_range" | "precondition_failed" | "not_permitted" | "expired" | "stale_observation" | "busy" | "insufficient_resources" | "inventory_full" | "placement_blocked" | "out_of_bounds" | "path_not_found" | "interrupted" | "superseded" | "cancelled_by_issuer" | "timeout" | "world_paused" | "internal_error" | "not_diggable" | "would_unsupport" | "not_placeable" | "cell_not_empty" | "no_support" | "not_clearable" | "already_cleared" | "not_gatherable" | "depleted" | "not_pickable" | "in_use" | "job_pending" | "not_food" | "not_drink" | "not_a_surface" | "not_an_instrument" | "not_a_letter_box" | "not_a_rod";
-export const ActionReasonCodeValues = ["invalid_params", "unknown_creature", "unknown_target", "target_out_of_range", "precondition_failed", "not_permitted", "expired", "stale_observation", "busy", "insufficient_resources", "inventory_full", "placement_blocked", "out_of_bounds", "path_not_found", "interrupted", "superseded", "cancelled_by_issuer", "timeout", "world_paused", "internal_error", "not_diggable", "would_unsupport", "not_placeable", "cell_not_empty", "no_support", "not_clearable", "already_cleared", "not_gatherable", "depleted", "not_pickable", "in_use", "job_pending", "not_food", "not_drink", "not_a_surface", "not_an_instrument", "not_a_letter_box", "not_a_rod"] as const satisfies readonly ActionReasonCode[];
+export type ActionReasonCode = "invalid_params" | "unknown_creature" | "unknown_target" | "target_out_of_range" | "precondition_failed" | "not_permitted" | "expired" | "stale_observation" | "busy" | "insufficient_resources" | "inventory_full" | "placement_blocked" | "out_of_bounds" | "path_not_found" | "interrupted" | "superseded" | "cancelled_by_issuer" | "timeout" | "world_paused" | "internal_error" | "not_diggable" | "would_unsupport" | "not_placeable" | "cell_not_empty" | "no_support" | "not_clearable" | "already_cleared" | "not_gatherable" | "depleted" | "not_pickable" | "in_use" | "job_pending" | "not_food" | "not_drink" | "not_a_surface" | "not_an_instrument" | "not_a_letter_box" | "not_a_rod" | "frozen" | "too_soft";
+export const ActionReasonCodeValues = ["invalid_params", "unknown_creature", "unknown_target", "target_out_of_range", "precondition_failed", "not_permitted", "expired", "stale_observation", "busy", "insufficient_resources", "inventory_full", "placement_blocked", "out_of_bounds", "path_not_found", "interrupted", "superseded", "cancelled_by_issuer", "timeout", "world_paused", "internal_error", "not_diggable", "would_unsupport", "not_placeable", "cell_not_empty", "no_support", "not_clearable", "already_cleared", "not_gatherable", "depleted", "not_pickable", "in_use", "job_pending", "not_food", "not_drink", "not_a_surface", "not_an_instrument", "not_a_letter_box", "not_a_rod", "frozen", "too_soft"] as const satisfies readonly ActionReasonCode[];
 
 // ---- animal.schema.json ----
 
@@ -561,6 +569,11 @@ export interface WaterBody {
   pending?: BlockPos[];
   /** The body is frozen. Absent when it is not. */
   frozen?: true;
+  /**
+   * Surface cells of a frozen body that somebody has broken open. Ascending by volume cell
+   * index and unique; absent when there are none.
+   */
+  holes?: BlockPos[];
 }
 
 /**
@@ -2525,6 +2538,12 @@ export interface FeltWarmth {
   byFire?: true;
   /** It lies in a bed. */
   inBed?: true;
+  /** Something solid is over its head. */
+  roofed?: true;
+  /** Rain or snow falls on it. */
+  rainedOn?: true;
+  /** Under a roof: in how many of eight directions no wall, window or shut door stands near. */
+  openSides?: number;
 }
 
 export type ObservedStationState = "idle" | "running" | "ready";
@@ -2665,6 +2684,8 @@ export interface ObservedWater {
   cellsInRange: number;
   /** The body is frozen. Absent when it is not. */
   frozen?: true;
+  /** The nearest visible hole in its ice. Only there can one drink, draw water or fish. */
+  hole?: BlockPos;
 }
 
 /**
@@ -2842,8 +2863,8 @@ export interface ThoughtDraft {
   guesses: ThoughtGuess[];
 }
 
-export type ThoughtDeed = "go_to" | "explore" | "look_at" | "watch" | "follow" | "eat" | "drink" | "get" | "dig" | "fell" | "build" | "set_down" | "pick_up" | "plant" | "water" | "make" | "try_together" | "rest" | "nap" | "fish" | "light_fire" | "use_machine" | "write" | "paint" | "carve" | "play" | "send_letter" | "read_letters";
-export const ThoughtDeedValues = ["go_to", "explore", "look_at", "watch", "follow", "eat", "drink", "get", "dig", "fell", "build", "set_down", "pick_up", "plant", "water", "make", "try_together", "rest", "nap", "fish", "light_fire", "use_machine", "write", "paint", "carve", "play", "send_letter", "read_letters"] as const satisfies readonly ThoughtDeed[];
+export type ThoughtDeed = "go_to" | "explore" | "look_at" | "watch" | "follow" | "eat" | "drink" | "get" | "dig" | "fell" | "build" | "set_down" | "pick_up" | "plant" | "water" | "make" | "try_together" | "rest" | "nap" | "fish" | "break_ice" | "light_fire" | "use_machine" | "write" | "paint" | "carve" | "play" | "send_letter" | "read_letters";
+export const ThoughtDeedValues = ["go_to", "explore", "look_at", "watch", "follow", "eat", "drink", "get", "dig", "fell", "build", "set_down", "pick_up", "plant", "water", "make", "try_together", "rest", "nap", "fish", "break_ice", "light_fire", "use_machine", "write", "paint", "carve", "play", "send_letter", "read_letters"] as const satisfies readonly ThoughtDeed[];
 
 export interface ThoughtStep {
   do: ThoughtDeed;

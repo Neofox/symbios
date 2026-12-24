@@ -145,6 +145,9 @@ type WaterBody struct {
 	Pending []BlockPos `json:"pending,omitzero"`
 	// Frozen: The body is frozen. Absent when it is not.
 	Frozen *bool `json:"frozen,omitzero"`
+	// Holes: Surface cells of a frozen body that somebody has broken open.
+	// Ascending by volume cell index and unique; absent when there are none.
+	Holes []BlockPos `json:"holes,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.

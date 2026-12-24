@@ -61,10 +61,11 @@ func (s *State) surfaceOf(at Cell) bodySlot {
 }
 
 // castCell is the farthest open surface cell of a body that a line reaches,
-// ties to the lower volume index, or nil when none is near or ice covers it.
+// ties to the lower volume index, or nil when none is near. Under ice that is a
+// hole.
 func (s *State) castCell(actor *c.Entity, body c.WaterBodyID) *c.BlockPos {
 	feet, ok := s.feetOf(actor)
-	if !ok || s.bodyFrozen(body) {
+	if !ok {
 		return nil
 	}
 	def, _ := s.actionDefinition(c.ActionKindFish)
@@ -76,7 +77,7 @@ func (s *State) castCell(actor *c.Entity, body c.WaterBodyID) *c.BlockPos {
 		for x := max(feet.X-r, 0); x <= min(feet.X+r, s.liquids.index.sx-1); x++ {
 			y, _ := s.liquids.index.top(x, z)
 			at := Cell{x, y, z}
-			if b := s.surfaceOf(at); b == 0 || s.liquids.index.idOf(b) != body {
+			if b := s.surfaceOf(at); b == 0 || s.liquids.index.idOf(b) != body || !s.openWater(body, at) {
 				continue
 			}
 			p, i := posOf(at), s.volumeIndex(at)
@@ -108,8 +109,8 @@ func (s *State) checkCast(actor *c.Entity, p *c.FishParams) c.ActionReasonCode {
 		return c.ActionReasonCodeNotARod
 	case b == 0 || s.liquids.index.idOf(b) != p.Source.BodyID || !s.seesCell(actor, cellOf(p.Source.Cell)):
 		return c.ActionReasonCodeUnknownTarget
-	case s.bodyFrozen(p.Source.BodyID):
-		return c.ActionReasonCodePreconditionFailed
+	case !s.openWater(p.Source.BodyID, cellOf(p.Source.Cell)):
+		return c.ActionReasonCodeFrozen
 	case !s.reachesBlock(actor, c.ActionKindFish, p.Source.Cell):
 		return c.ActionReasonCodeTargetOutOfRange
 	}

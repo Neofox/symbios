@@ -114,6 +114,11 @@ func (s *State) projectWaterSources(actor *contracts.Entity, visible []contracts
 	var banks []contracts.WaterBodyID
 	for i, w := range visible {
 		source := contracts.WaterSource{BodyID: w.BodyID, Cell: w.Nearest}
+		if w.Frozen != nil {
+			if visible[i].Hole = s.nearestHole(actor, w.BodyID); visible[i].Hole != nil {
+				source.Cell = *visible[i].Hole
+			}
+		}
 		if canDrink {
 			if _, why := s.checkVisibleDraw(actor, source, contracts.ActionKindDrink); why == "" {
 				banks = append(banks, w.BodyID)

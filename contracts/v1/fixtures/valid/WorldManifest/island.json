@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "10.0.0",
+  "protocolVersion": "10.1.0",
   "worldId": "wld_island",
   "name": "Genesis Island",
   "seed": 20261207,
@@ -3237,6 +3237,16 @@
       "interruptible": true,
       "exclusive": true,
       "rangeMeters": 5
+    },
+    {
+      "kind": "break_ice",
+      "description": "Break a hole into the ice of a frozen pool with something hard.",
+      "target": "source",
+      "paramsContract": "BreakIceParams",
+      "maxDurationMillis": 30000,
+      "interruptible": true,
+      "exclusive": true,
+      "rangeMeters": 2
     },
     {
       "kind": "play",

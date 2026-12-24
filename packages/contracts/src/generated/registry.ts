@@ -3,7 +3,7 @@
 
 import type * as T from "./types.ts";
 
-export const CURRENT_PROTOCOL_VERSION = "10.0.0";
+export const CURRENT_PROTOCOL_VERSION = "10.1.0";
 export const SCHEMA_BASE_URI = "https://symbios.invalid/contracts/v1/";
 
 /** Absolute schema location of every contract. */
@@ -30,6 +30,7 @@ export const schemaLocations = {
   PickUpParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PickUpParams",
   InscribeParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/InscribeParams",
   FishParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/FishParams",
+  BreakIceParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/BreakIceParams",
   PlayParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PlayParams",
   PostLetterParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PostLetterParams",
   ActionDefinition: "https://symbios.invalid/contracts/v1/action-definition.schema.json",
@@ -427,6 +428,7 @@ export interface ContractTypes {
   PickUpParams: T.PickUpParams;
   InscribeParams: T.InscribeParams;
   FishParams: T.FishParams;
+  BreakIceParams: T.BreakIceParams;
   PlayParams: T.PlayParams;
   PostLetterParams: T.PostLetterParams;
   ActionDefinition: T.ActionDefinition;

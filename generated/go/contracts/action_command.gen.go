@@ -81,6 +81,7 @@ type ActionParams struct {
 	PlayParams       *PlayParams
 	PostLetterParams *PostLetterParams
 	FishParams       *FishParams
+	BreakIceParams   *BreakIceParams
 }
 
 // SchemaName returns the contract name used for validation.
@@ -129,6 +130,8 @@ func (u ActionParams) Kind() string {
 		return "post_letter"
 	case u.FishParams != nil:
 		return "fish"
+	case u.BreakIceParams != nil:
+		return "break_ice"
 	}
 	return ""
 }
@@ -196,6 +199,9 @@ func (u ActionParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 	}
 	if u.FishParams != nil {
 		v, n = u.FishParams, n+1
+	}
+	if u.BreakIceParams != nil {
+		v, n = u.BreakIceParams, n+1
 	}
 	if n != 1 {
 		return fmt.Errorf("contracts: ActionParams needs exactly one variant, got %d", n)
@@ -277,6 +283,9 @@ func (u *ActionParams) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "fish":
 		u.FishParams = new(FishParams)
 		return json.Unmarshal(raw, u.FishParams, json.RejectUnknownMembers(true))
+	case "break_ice":
+		u.BreakIceParams = new(BreakIceParams)
+		return json.Unmarshal(raw, u.BreakIceParams, json.RejectUnknownMembers(true))
 	}
 	return fmt.Errorf("contracts: ActionParams: unknown kind %q", probe.D)
 }
@@ -663,6 +672,26 @@ func (v FishParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain FishParams
 	p := plain(v)
 	p.Kind = "fish"
+	return json.MarshalEncode(enc, p)
+}
+
+// BreakIceParams: Break a hole into the ice of a frozen body, with something
+// hard that the creature carries.
+type BreakIceParams struct {
+	Kind     string `json:"kind"`
+	ItemType Slug   `json:"itemType"`
+	// Source: A visible surface cell of the frozen body.
+	Source WaterSource `json:"source"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (BreakIceParams) SchemaName() string { return "BreakIceParams" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v BreakIceParams) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain BreakIceParams
+	p := plain(v)
+	p.Kind = "break_ice"
 	return json.MarshalEncode(enc, p)
 }
 

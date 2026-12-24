@@ -76,7 +76,10 @@
         "feltCelsius": { "type": "number", "minimum": -100, "maximum": 100 },
         "indoors": { "const": true, "description": "It has a roof over its head and walls on most sides." },
         "byFire": { "const": true, "description": "A fire warms it." },
-        "inBed": { "const": true, "description": "It lies in a bed." }
+        "inBed": { "const": true, "description": "It lies in a bed." },
+        "roofed": { "const": true, "description": "Something solid is over its head." },
+        "rainedOn": { "const": true, "description": "Rain or snow falls on it." },
+        "openSides": { "type": "integer", "minimum": 0, "maximum": 8, "description": "Under a roof: in how many of eight directions no wall, window or shut door stands near." }
       }
     },
     "ObservedStationState": {
@@ -270,7 +273,8 @@
         "cast": { "$ref": "common.schema.json#/$defs/BlockPos", "description": "The farthest open surface cell that a line reaches from here. Only for a creature that carries a rod." },
         "distanceMeters": { "type": "number", "minimum": 0, "maximum": 4096 },
         "cellsInRange": { "type": "integer", "minimum": 1, "maximum": 5329 },
-        "frozen": { "const": true, "description": "The body is frozen. Absent when it is not." }
+        "frozen": { "const": true, "description": "The body is frozen. Absent when it is not." },
+        "hole": { "$ref": "common.schema.json#/$defs/BlockPos", "description": "The nearest visible hole in its ice. Only there can one drink, draw water or fish." }
       }
     },
     "ObservedScenery": {

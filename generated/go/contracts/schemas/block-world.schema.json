@@ -109,7 +109,14 @@
           "items": { "$ref": "common.schema.json#/$defs/BlockPos" },
           "description": "Seeds of a split that is still being resolved: cells of the body's liquid that may no longer be connected to anchor. The region is the component of the anchor and of every seed flooded together. Ascending by volume cell index and unique; absent when empty."
         },
-        "frozen": { "const": true, "description": "The body is frozen. Absent when it is not." }
+        "frozen": { "const": true, "description": "The body is frozen. Absent when it is not." },
+        "holes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": { "$ref": "common.schema.json#/$defs/BlockPos" },
+          "description": "Surface cells of a frozen body that somebody has broken open. Ascending by volume cell index and unique; absent when there are none."
+        }
       }
     },
     "WaterFall": {

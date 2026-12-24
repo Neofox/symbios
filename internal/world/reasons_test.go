@@ -159,6 +159,13 @@ var reasonScenarios = map[contracts.ActionReasonCode]reasonScenario{
 	contracts.ActionReasonCodeNotARod: islandScenario("fish/a stool", func(contracts.EntityID) contracts.ActionParams {
 		return contracts.ActionParams{FishParams: &contracts.FishParams{ItemType: "furniture.stool", Source: contracts.WaterSource{BodyID: "wb_pond"}}}
 	}),
+	contracts.ActionReasonCodeTooSoft: islandScenario("break_ice/a stool", func(contracts.EntityID) contracts.ActionParams {
+		return breakIce("furniture.stool", "wb_pond", contracts.BlockPos{})
+	}),
+	contracts.ActionReasonCodeFrozen: {"drink/closed ice", func(t *testing.T) contracts.ActionOutcome {
+		s, at := frozenPond(t)
+		return s.SubmitAction(workCommand(s, "cmd_reason001", drinkFrom("wb_pond", at)), &StepOutput{})
+	}},
 	contracts.ActionReasonCodeNotALetterBox: islandScenario("post_letter/a stool", func(stool contracts.EntityID) contracts.ActionParams {
 		return contracts.ActionParams{PostLetterParams: &contracts.PostLetterParams{TargetEntityID: stool, Words: "Hi"}}
 	}),

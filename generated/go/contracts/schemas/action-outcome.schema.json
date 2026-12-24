@@ -89,7 +89,9 @@
         "not_a_surface",
         "not_an_instrument",
         "not_a_letter_box",
-        "not_a_rod"
+        "not_a_rod",
+        "frozen",
+        "too_soft"
       ]
     }
   }

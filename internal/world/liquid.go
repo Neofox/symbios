@@ -200,18 +200,23 @@ func (l LiquidSystem) step(s *State, out *StepOutput) liquidCost {
 }
 
 // emitIce drafts one blocks_changed, cause ice, carrying the full body of
-// each of changed, the bodies that froze or thawed, and no cell.
+// each of changed, the bodies that froze or thawed or whose holes changed, and no cell.
 func (s *State) emitIce(out *StepOutput, changed []contracts.WaterBodyID) {
 	if len(changed) == 0 {
 		return
 	}
+	emitFlow(out, s.iceChanged(changed))
+}
+
+// iceChanged is that event.
+func (s *State) iceChanged(changed []contracts.WaterBodyID) contracts.BlocksChangedEvent {
 	e := s.blocksChanged(contracts.BlockChangeCauseIce, nil, nil)
 	for _, w := range s.volume.Water() {
 		if slices.Contains(changed, w.ID) {
 			e.Water.Bodies = append(e.Water.Bodies, w)
 		}
 	}
-	emitFlow(out, e)
+	return e
 }
 
 // levelPhases runs phases 0–2 of liquid spec: its inputs, its spill, its

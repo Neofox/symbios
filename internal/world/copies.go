@@ -153,6 +153,7 @@ func copyCommand(c contracts.ActionCommand) contracts.ActionCommand {
 	}
 	a.PostLetterParams = copyPtr(a.PostLetterParams)
 	a.FishParams = copyPtr(a.FishParams)
+	a.BreakIceParams = copyPtr(a.BreakIceParams)
 	return c
 }
 

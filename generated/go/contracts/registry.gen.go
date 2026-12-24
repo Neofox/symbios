@@ -4,7 +4,7 @@
 package contracts
 
 // CurrentProtocolVersion is the contract set version (contracts/v1/VERSION).
-const CurrentProtocolVersion ProtocolVersion = "10.0.0"
+const CurrentProtocolVersion ProtocolVersion = "10.1.0"
 
 // SchemaBaseURI is the $id prefix of the v1 wire protocol.
 const SchemaBaseURI = "https://symbios.invalid/contracts/v1/"
@@ -81,6 +81,7 @@ var schemaLocations = map[string]string{
 	"PickUpParams":                  "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PickUpParams",
 	"InscribeParams":                "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/InscribeParams",
 	"FishParams":                    "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/FishParams",
+	"BreakIceParams":                "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/BreakIceParams",
 	"PlayParams":                    "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PlayParams",
 	"PostLetterParams":              "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PostLetterParams",
 	"ActionDefinition":              "https://symbios.invalid/contracts/v1/action-definition.schema.json",
@@ -477,6 +478,7 @@ var factories = map[string]func() Contract{
 	"PickUpParams":                  func() Contract { return new(PickUpParams) },
 	"InscribeParams":                func() Contract { return new(InscribeParams) },
 	"FishParams":                    func() Contract { return new(FishParams) },
+	"BreakIceParams":                func() Contract { return new(BreakIceParams) },
 	"PlayParams":                    func() Contract { return new(PlayParams) },
 	"PostLetterParams":              func() Contract { return new(PostLetterParams) },
 	"ActionDefinition":              func() Contract { return new(ActionDefinition) },

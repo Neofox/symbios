@@ -255,5 +255,5 @@ func TestNoFishingThroughIceOrIntoAFullPack(t *testing.T) {
 	if got := s.castCell(s.Entity(pickUpActor), "wb_pond"); got != nil {
 		t.Errorf("it is told to cast at the ice: %v", got)
 	}
-	refused(t, s, "cmd_onice0001", cast("tool.rod", "wb_pond", at), c.ActionReasonCodePreconditionFailed)
+	refused(t, s, "cmd_onice0001", cast("tool.rod", "wb_pond", at), c.ActionReasonCodeFrozen)
 }

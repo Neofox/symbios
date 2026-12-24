@@ -53,6 +53,13 @@ type FeltWarmth struct {
 	ByFire *bool `json:"byFire,omitzero"`
 	// InBed: It lies in a bed.
 	InBed *bool `json:"inBed,omitzero"`
+	// Roofed: Something solid is over its head.
+	Roofed *bool `json:"roofed,omitzero"`
+	// RainedOn: Rain or snow falls on it.
+	RainedOn *bool `json:"rainedOn,omitzero"`
+	// OpenSides: Under a roof: in how many of eight directions no wall, window or
+	// shut door stands near.
+	OpenSides *int64 `json:"openSides,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
@@ -303,6 +310,9 @@ type ObservedWater struct {
 	CellsInRange   int64     `json:"cellsInRange"`
 	// Frozen: The body is frozen. Absent when it is not.
 	Frozen *bool `json:"frozen,omitzero"`
+	// Hole: The nearest visible hole in its ice. Only there can one drink, draw
+	// water or fish.
+	Hole *BlockPos `json:"hole,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.

@@ -338,9 +338,17 @@ func terrainDigest(chunks []string, bodies []contracts.WaterBody) string {
 			int16s(p.X, p.Y, p.Z)
 		}
 		// Format 3: a frozen body ends with a 1 byte, any other with a 0 byte.
-		if b.Frozen != nil && *b.Frozen {
+		// One with holes in its ice ends with a 2, their count and each cell.
+		switch {
+		case len(b.Holes) > 0:
+			buf.WriteByte(2)
+			buf.Write(binary.LittleEndian.AppendUint16(nil, uint16(len(b.Holes))))
+			for _, h := range b.Holes {
+				int16s(h.X, h.Y, h.Z)
+			}
+		case b.Frozen != nil && *b.Frozen:
 			buf.WriteByte(1)
-		} else {
+		default:
 			buf.WriteByte(0)
 		}
 	}

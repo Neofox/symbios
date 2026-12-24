@@ -126,6 +126,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           {
             "$ref": "#/$defs/FishParams"
+          },
+          {
+            "$ref": "#/$defs/BreakIceParams"
           }
         ]
       },
@@ -634,6 +637,29 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           }
         }
       },
+      "BreakIceParams": {
+        "title": "BreakIceParams",
+        "description": "Break a hole into the ice of a frozen body, with something hard that the creature carries.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "itemType",
+          "source"
+        ],
+        "properties": {
+          "kind": {
+            "const": "break_ice"
+          },
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "source": {
+            "$ref": "#/$defs/WaterSource",
+            "description": "A visible surface cell of the frozen body."
+          }
+        }
+      },
       "PlayParams": {
         "title": "PlayParams",
         "description": "Play a tune on a carried instrument.",
@@ -758,7 +784,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "inscribe",
           "play",
           "post_letter",
-          "fish"
+          "fish",
+          "break_ice"
         ]
       },
       "ActionTargetKind": {
@@ -918,7 +945,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "not_a_surface",
           "not_an_instrument",
           "not_a_letter_box",
-          "not_a_rod"
+          "not_a_rod",
+          "frozen",
+          "too_soft"
         ]
       }
     }
@@ -1632,6 +1661,15 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "frozen": {
             "const": true,
             "description": "The body is frozen. Absent when it is not."
+          },
+          "holes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": {
+              "$ref": "common.schema.json#/$defs/BlockPos"
+            },
+            "description": "Surface cells of a frozen body that somebody has broken open. Ascending by volume cell index and unique; absent when there are none."
           }
         }
       },
@@ -4663,7 +4701,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^10\\.0\\.0$"
+        "pattern": "^10\\.1\\.0$"
       },
       "bundleId": {
         "$ref": "lab-start.schema.json#/$defs/LabDigest"
@@ -6085,7 +6123,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^10\\.0\\.0$"
+        "pattern": "^10\\.1\\.0$"
       },
       "checkpointVersion": {
         "type": "integer",
@@ -6404,7 +6442,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^10\\.0\\.0$"
+        "pattern": "^10\\.1\\.0$"
       },
       "bundleId": {
         "$ref": "#/$defs/LabDigest"
@@ -6581,7 +6619,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^10\\.0\\.0$"
+        "pattern": "^10\\.1\\.0$"
       },
       "profile": {
         "$ref": "#/$defs/LabProfile"
@@ -7881,6 +7919,20 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "inBed": {
             "const": true,
             "description": "It lies in a bed."
+          },
+          "roofed": {
+            "const": true,
+            "description": "Something solid is over its head."
+          },
+          "rainedOn": {
+            "const": true,
+            "description": "Rain or snow falls on it."
+          },
+          "openSides": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8,
+            "description": "Under a roof: in how many of eight directions no wall, window or shut door stands near."
           }
         }
       },
@@ -8273,6 +8325,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "frozen": {
             "const": true,
             "description": "The body is frozen. Absent when it is not."
+          },
+          "hole": {
+            "$ref": "common.schema.json#/$defs/BlockPos",
+            "description": "The nearest visible hole in its ice. Only there can one drink, draw water or fish."
           }
         }
       },
@@ -8802,6 +8858,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "rest",
           "nap",
           "fish",
+          "break_ice",
           "light_fire",
           "use_machine",
           "write",
@@ -11331,7 +11388,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^10\\.0\\.0$"
+        "pattern": "^10\\.1\\.0$"
       },
       "worldId": {
         "$ref": "common.schema.json#/$defs/WorldId"

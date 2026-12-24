@@ -139,6 +139,7 @@ func (s *State) feltWarmth(actor *c.Entity) *c.FeltWarmth {
 	// Walls keep the wind off, and a roof with them keeps a room mild.
 	felt -= int64(region.WindDeciMPS) * max(0, 200-felt) / 400 * (wallsAround - walls) / wallsAround
 	if s.roofed(feet) {
+		out.Roofed, out.OpenSides = &yes, new(wallsAround-walls)
 		felt += (houseIsLike - felt) * walls / wallsAround * houseHolds / 100
 		if walls >= indoorsWalls {
 			out.Indoors = &yes
@@ -147,6 +148,7 @@ func (s *State) feltWarmth(actor *c.Entity) *c.FeltWarmth {
 		felt += int64(region.transmittedLight(s.CelestialAt(s.Tick))) / 4000 * sunWarms / 1000
 		if region.rainMmPerHour() > 0 {
 			felt -= rainChills
+			out.RainedOn = &yes
 		}
 	}
 	if s.inBed(actor) {
