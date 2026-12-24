@@ -57,6 +57,7 @@ func newCheckpointJSONBudget(b *Bundle) *checkpointJSONBudget {
 			"water":   checkpointList[contracts.WaterBody](maxLiquidBodies),
 			"falls":   checkpointList[contracts.WaterFall](256),
 			"pending": checkpointList[contracts.BlockPos](maxPendingSeeds),
+			"holes":   checkpointList[contracts.BlockPos](mostIceHoles),
 		},
 		tagLiquids: {
 			"liquids": checkpointList[savedLiquid](len(b.liquidSpecs)),
@@ -65,6 +66,7 @@ func newCheckpointJSONBudget(b *Bundle) *checkpointJSONBudget {
 			"scans":   checkpointList[liquidScan](height * maxLiquidBodies),
 			"lips":    checkpointList[savedLips](maxLiquidBodies),
 			"ice":     checkpointList[bodyIce](maxLiquidBodies),
+			"holes":   checkpointList[iceHole](maxLiquidBodies * mostIceHoles),
 			"splits":  checkpointList[splitState](maxLiquidBodies),
 			"groups":  checkpointList[splitGroup](maxPendingSeeds),
 			"dirty":   checkpointList[int64](cells),

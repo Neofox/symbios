@@ -56,7 +56,8 @@
         { "$ref": "#/$defs/InscribeParams" },
         { "$ref": "#/$defs/PlayParams" },
         { "$ref": "#/$defs/PostLetterParams" },
-        { "$ref": "#/$defs/FishParams" }
+        { "$ref": "#/$defs/FishParams" },
+        { "$ref": "#/$defs/BreakIceParams" }
       ]
     },
     "MoveToParams": {
@@ -293,6 +294,18 @@
         "kind": { "const": "fish" },
         "itemType": { "$ref": "common.schema.json#/$defs/Slug" },
         "source": { "$ref": "#/$defs/WaterSource", "description": "Where the float is to land: a visible surface cell of any water, the sea too." }
+      }
+    },
+    "BreakIceParams": {
+      "title": "BreakIceParams",
+      "description": "Break a hole into the ice of a frozen body, with something hard that the creature carries.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "itemType", "source"],
+      "properties": {
+        "kind": { "const": "break_ice" },
+        "itemType": { "$ref": "common.schema.json#/$defs/Slug" },
+        "source": { "$ref": "#/$defs/WaterSource", "description": "A visible surface cell of the frozen body." }
       }
     },
     "PlayParams": {

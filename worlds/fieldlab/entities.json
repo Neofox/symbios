@@ -5,7 +5,7 @@
       "transform": {"position": {"x": -0.25, "y": 0.5, "z": -3.25}, "yaw": 0},
       "creature": {
         "species": "creature.prototype",
-        "needs": {"satiety": 0.8, "hydration": 0.8, "energy": 0.8, "health": 1},
+        "needs": {"satiety": 0.8, "hydration": 0.8, "energy": 0.8},
         "maxSpeedMetersPerSecond": 1.4, "carryCapacity": 16, "asleep": false
       },
       "inventory": {"capacity": 16, "items": [{"itemType": "block.plank", "quantity": 8}]}

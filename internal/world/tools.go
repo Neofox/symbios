@@ -30,6 +30,8 @@ func inHand(p c.ActionParams) *c.Slug {
 		return &p.PlayParams.ItemType
 	case p.FishParams != nil:
 		return &p.FishParams.ItemType
+	case p.BreakIceParams != nil:
+		return &p.BreakIceParams.ItemType
 	}
 	return selectedTool(p)
 }
@@ -151,6 +153,10 @@ func (s *State) validateTiming(a activeAction, cmd c.ActionCommand) error {
 	case c.ActionKindFish:
 		if b.rod(p.FishParams.ItemType) && b.inVolume(p.FishParams.Source.Cell) {
 			base = b.manifest.Workshop.Fishing.CastMillis
+		}
+	case c.ActionKindBreakIce:
+		if b.inVolume(p.BreakIceParams.Source.Cell) {
+			base = b.iceMillis(p.BreakIceParams.ItemType)
 		}
 	case c.ActionKindPostLetter:
 		base = letterPostMillis(p.PostLetterParams.Words)

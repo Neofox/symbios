@@ -163,7 +163,7 @@ func TestW4Restart(t *testing.T) {
 			return nil
 		})
 		want := []world.ScheduleEntry{
-			{Name: "weather", Version: 2, Cadence: 300},
+			{Name: "weather", Version: 3, Cadence: 300},
 			{Name: "rain", Version: 3, Cadence: 5},
 			{Name: "soil", Version: 6, Cadence: 300},
 			{Name: "liquids", Version: 10, Cadence: 5},
@@ -172,7 +172,8 @@ func TestW4Restart(t *testing.T) {
 			{Name: "workshop", Version: 1, Cadence: 1},
 			{Name: "animals", Version: 1, Cadence: 1},
 			{Name: "minds", Version: 1, Cadence: 1},
-			{Name: "actions", Version: 13, Cadence: 1},
+			{Name: "needs", Version: 1, Cadence: 60},
+			{Name: "actions", Version: 15, Cadence: 1},
 		}
 		if err != nil || !slices.Equal(schedule, want) {
 			t.Fatal(schedule, err)

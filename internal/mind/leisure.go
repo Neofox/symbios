@@ -64,7 +64,11 @@ func (m *Mind) calls() {
 func (m *Mind) takesABreak(o contracts.Observation, seen []thing) {
 	in := &m.Inner
 	if in.Break == 0 {
-		in.Break = m.Tick + m.ticks(busyMillis+60_000*int64(m.chance(9)))
+		busy := busyMillis + 60_000*int64(m.chance(9))
+		if m.tired() {
+			busy /= 2
+		}
+		in.Break = m.Tick + m.ticks(busy)
 	}
 	between := len(in.Steps) == 0 || in.Steps[0].Began == 0 || in.Steps[0].Do == DoBuild && len(m.Known.Scaffold) == 0
 	if m.Tick < in.Break || !between || !m.led() || in.Urged || evening(o) || slices.ContainsFunc(in.Steps, Step.leisure) {
@@ -79,8 +83,8 @@ func (m *Mind) takesABreak(o contracts.Observation, seen []thing) {
 		all = append(all, choice{Step{Do: DoFish}, 6})
 	}
 	cold := chilly(o)
-	if t := o.Environment.TimeOfDay; t > 0.46 && t < 0.68 && m.Tick-m.Known.Rested > m.ticks(sleepAgain) && !cold {
-		all = append(all, choice{Step{Do: DoNap}, 3})
+	if t := o.Environment.TimeOfDay; (t > 0.46 || m.tired()) && t < 0.68 && m.Tick-m.Known.Rested > m.ticks(sleepAgain) && !cold {
+		all = append(all, choice{Step{Do: DoNap}, 3 + 6*m.Inner.Wants.Energy})
 	}
 	sum := 0
 	for i := range all {
@@ -165,6 +169,8 @@ func shelter(w contracts.FeltWarmth) string {
 		return "in bed"
 	case yes(w.Indoors):
 		return "indoors"
+	case yes(w.Roofed) && w.OpenSides != nil:
+		return fmt.Sprintf("under a roof, open on %d of 8 sides", *w.OpenSides)
 	}
 	return ""
 }
@@ -321,6 +327,12 @@ func (m *Mind) cast(o contracts.Observation, seen []thing, s *Step) (outcome, Re
 		slug := contracts.Slug(rod)
 		return m.act(s, Idea{Verb: Fish, Thing: t.id, Kind: t.kind, Why: "It watches the float and thinks of nothing much."},
 			contracts.ActionParams{FishParams: &contracts.FishParams{ItemType: slug, Source: contracts.WaterSource{BodyID: t.water.BodyID, Cell: *t.water.Cast}}}, o), ""
+	case t != nil && t.iced() && (t.cm <= near || s.Spot == id && s.Came == Good) && s.Tries < 5:
+		if how, _ := m.breaksOpen(o, seen, s, t); how == acting {
+			return how, ""
+		}
+		m.Known.Avoid[id] = m.Tick + m.ticks(60*60_000)
+		return m.cast(o, seen, s)
 	case t != nil:
 		if s.Spot == id && s.Came == Good {
 			m.Known.Avoid[id] = m.Tick + m.ticks(20*60_000) // from there its line does not reach the water
@@ -365,15 +377,20 @@ func (m *Mind) fishingPlace(o contracts.Observation, seen []thing, s *Step) (str
 	for i := range seen {
 		if t := &seen[i]; t.water != nil {
 			sight[t.id] = true
-			if t.water.Frozen == nil {
+			if !t.iced() {
 				weigh(t.id, t.cm, t)
+			} else if breaker(o) != "" {
+				weigh(t.id, t.cm+2*icedFar, t)
 			}
 		}
 	}
 	for id, p := range k.Places { // in any order: the best is the best
-		ice := p.Ice > 0 && m.Tick-p.Ice < m.ticks(iceLasts)
-		if cm := distance(from, p.At); strings.HasPrefix(p.Kind, "water.") && !sight[id] && !ice && (cm < 15_000 || id == s.Thing) {
-			weigh(id, cm, nil)
+		if cm := distance(from, p.At); strings.HasPrefix(p.Kind, "water.") && !sight[id] && (cm < 15_000 || id == s.Thing) {
+			if !m.icedOver(p) {
+				weigh(id, cm, nil)
+			} else if breaker(o) != "" {
+				weigh(id, cm+2*icedFar, nil)
+			}
 		}
 	}
 	return best, there

@@ -255,11 +255,12 @@ export class Ground {
     const by = this.#scan(bx, bz, start, above);
     if (this.#frozen) {
       // Ice: the first water cell down the column that has no water above it. Open water ends the
-      // search (the creature wades to the bed); a frozen body's top cell is the floor.
+      // search (the creature wades to the bed); a frozen body's top cell is the floor, but for a hole in its ice.
       for (let y = start; y > by; y--) {
         if (this.#cat(bx, y, bz) !== FLUID) continue;
         if (y + 1 < s.y && this.#cat(bx, y + 1, bz) === FLUID) continue;
-        if (this.waterAtCell({ x: bx, y, z: bz })?.frozen === true) return this.#hit(bx, y, bz);
+        const body = this.waterAtCell({ x: bx, y, z: bz });
+        if (body?.frozen === true && !body.holes?.some((h) => h.x === bx && h.y === y && h.z === bz)) return this.#hit(bx, y, bz);
         break;
       }
     }

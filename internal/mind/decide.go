@@ -109,7 +109,12 @@ func things(o contracts.Observation) []thing {
 	}
 	for i := range o.Water {
 		w := &o.Water[i]
-		out = append(out, thing{id: string(w.BodyID), kind: "water." + string(w.Kind), at: corner(o, w.Nearest), cm: int(w.DistanceMeters * 100), water: w})
+		t := thing{id: string(w.BodyID), kind: "water." + string(w.Kind), at: corner(o, w.Nearest), cm: int(w.DistanceMeters * 100), water: w}
+		if w.Hole != nil {
+			t.at = corner(o, *w.Hole)
+			t.cm = distance(from, t.at)
+		}
+		out = append(out, t)
 	}
 	return out
 }
@@ -168,7 +173,7 @@ func (m *Mind) decide(o contracts.Observation) {
 		m.do(idea, contracts.ActionParams{SleepParams: p}, o)
 		return
 	}
-	if evening(o) && !m.atDesk() && m.goHome(o) {
+	if (evening(o) || m.tired() && dusky(o)) && !m.atDesk() && m.goHome(o) {
 		m.homeward()
 		return
 	}
@@ -186,6 +191,7 @@ func (m *Mind) decide(o contracts.Observation) {
 	// nothing, or when no thought comes.
 	m.answersBell(o)
 	m.takesABreak(o, seen)
+	m.tends(o, seen)
 	if m.wayOut(o) || m.carry(o, seen) {
 		return
 	}
@@ -312,6 +318,13 @@ func (m *Mind) compare(o contracts.Observation) {
 	if p.Bed && !p.Before {
 		// Beds do not walk off. There is a wall between, and it tries again.
 		m.Known.Avoid[id] = m.Tick + m.ticks(5*60_000)
+		return
+	}
+	if strings.HasPrefix(p.Kind, "water.") && !p.Hidden {
+		// Nor does water, but it can run dry. A bank may hide it from here, so it
+		// is gone only when it is not there the next time either.
+		p.Hidden = true
+		m.Known.Avoid[id] = m.Tick + m.ticks(20*60_000)
 		return
 	}
 	m.Known.missed(id, Gone, m.Tick)

@@ -50,15 +50,16 @@ const (
 	ActionKindPlay       ActionKind = "play"
 	ActionKindPostLetter ActionKind = "post_letter"
 	ActionKindFish       ActionKind = "fish"
+	ActionKindBreakIce   ActionKind = "break_ice"
 )
 
 // ActionKindValues lists every ActionKind in schema order.
-var ActionKindValues = []ActionKind{ActionKindMoveTo, ActionKindInspect, ActionKindGather, ActionKindEat, ActionKindDrink, ActionKindRest, ActionKindSleep, ActionKindPlant, ActionKindWater, ActionKindCraft, ActionKindPlace, ActionKindWait, ActionKindDig, ActionKindBuildBlock, ActionKindClear, ActionKindPickUp, ActionKindInscribe, ActionKindPlay, ActionKindPostLetter, ActionKindFish}
+var ActionKindValues = []ActionKind{ActionKindMoveTo, ActionKindInspect, ActionKindGather, ActionKindEat, ActionKindDrink, ActionKindRest, ActionKindSleep, ActionKindPlant, ActionKindWater, ActionKindCraft, ActionKindPlace, ActionKindWait, ActionKindDig, ActionKindBuildBlock, ActionKindClear, ActionKindPickUp, ActionKindInscribe, ActionKindPlay, ActionKindPostLetter, ActionKindFish, ActionKindBreakIce}
 
 // Valid reports whether v is a declared ActionKind.
 func (v ActionKind) Valid() bool {
 	switch v {
-	case ActionKindMoveTo, ActionKindInspect, ActionKindGather, ActionKindEat, ActionKindDrink, ActionKindRest, ActionKindSleep, ActionKindPlant, ActionKindWater, ActionKindCraft, ActionKindPlace, ActionKindWait, ActionKindDig, ActionKindBuildBlock, ActionKindClear, ActionKindPickUp, ActionKindInscribe, ActionKindPlay, ActionKindPostLetter, ActionKindFish:
+	case ActionKindMoveTo, ActionKindInspect, ActionKindGather, ActionKindEat, ActionKindDrink, ActionKindRest, ActionKindSleep, ActionKindPlant, ActionKindWater, ActionKindCraft, ActionKindPlace, ActionKindWait, ActionKindDig, ActionKindBuildBlock, ActionKindClear, ActionKindPickUp, ActionKindInscribe, ActionKindPlay, ActionKindPostLetter, ActionKindFish, ActionKindBreakIce:
 		return true
 	}
 	return false

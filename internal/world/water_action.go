@@ -43,6 +43,9 @@ func (s *State) checkVisibleDraw(actor *c.Entity, source c.WaterSource, kind c.A
 	if b == 0 || y != at.Y || x.idOf(b) != source.BodyID || x.levelOf(b) <= x.bottom(y) || x.liquidOf(b) != s.bundle.fields.water || fixedLevel(x.kindOf(b)) {
 		return 0, c.ActionReasonCodeUnknownTarget
 	}
+	if !s.openWater(source.BodyID, at) {
+		return 0, c.ActionReasonCodeFrozen
+	}
 	if !s.reachesBlock(actor, kind, source.Cell) {
 		return 0, c.ActionReasonCodeTargetOutOfRange
 	}

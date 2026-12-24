@@ -206,16 +206,17 @@ function stateMark(s: HudState): string {
 const ACTS: Record<ActionKind, string> = {
   move_to: "Walking", inspect: "Looking closely", gather: "Gathering", eat: "Eating", drink: "Drinking", rest: "Resting", sleep: "Sleeping",
   plant: "Planting", water: "Watering", craft: "Making something", place: "Putting something down", wait: "Waiting", dig: "Digging",
-  build_block: "Building", clear: "Clearing", pick_up: "Picking something up", inscribe: "Making a work", play: "Playing a tune", post_letter: "Posting a letter", fish: "Fishing",
+  build_block: "Building", clear: "Clearing", pick_up: "Picking something up", inscribe: "Making a work", play: "Playing a tune", post_letter: "Posting a letter", fish: "Fishing", break_ice: "Breaking the ice",
 };
 
 /** Each need, its picture, and what it is called when it is fine, low and very low. */
 const NEEDS = [
-  ["satiety", "food", "Food", "Hungry", "Starving"],
-  ["hydration", "water", "Water", "Thirsty", "Parched"],
-  ["energy", "energy", "Energy", "Tired", "Worn out"],
-  ["health", "health", "Health", "Hurt", "In danger"],
+  ["satiety", "food", "Food", "Hungry", "Very hungry"],
+  ["hydration", "water", "Water", "Thirsty", "Very thirsty"],
+  ["energy", "energy", "Energy", "Tired", "Very tired"],
 ] as const;
+/** The reserve below which a need is low, and below which it is very low. */
+const LOW = 0.3, VERY_LOW = 0.1;
 
 /** Ticks for which the end of a cast is told, in place of the gap before the next one: four seconds. */
 const TOLD_TICKS = 40;
@@ -252,7 +253,7 @@ export function worldBlocks(s: HudState): Block[] {
   const n = c?.creature?.needs;
   if (c && n) {
     const needs = NEEDS.map(([key, pic, fine, low, bad]) => {
-      const state = n[key] < 0.25 ? "bad" : n[key] < 0.5 ? "low" : "good";
+      const state = n[key] < VERY_LOW ? "bad" : n[key] < LOW ? "low" : "good";
       const word = { good: fine, low, bad }[state];
       return `<li class="${state}">${picture(pic)}<span>${word}</span>${meter(fine, n[key], `${Math.round(n[key] * 100)}%, ${word}`, state)}</li>`;
     }).join("");

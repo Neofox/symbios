@@ -119,6 +119,8 @@ type Place struct {
 	Bared      bool           `json:"bared,omitzero"`
 	BareFor    contracts.Tick `json:"bareFor,omitzero"` // how long after, when last seen bare
 	Failed     bool           `json:"failed,omitzero"`
+	// Hidden is that it stood at this water and did not see it, the last time.
+	Hidden bool `json:"hidden,omitzero"`
 	// Casts is how often it threw its line into this water, and Bites how often
 	// something hung on it.
 	Casts int `json:"casts,omitzero"`
@@ -285,7 +287,7 @@ func (k *Known) keep(seen []glimpse, saved contracts.Tick) []glimpse {
 			} else {
 				now.Shows = len(now.Had) > 0
 			}
-			if id == g.Beside && !now.Moves {
+			if id == g.Beside && !now.Moves && (!strings.HasPrefix(now.Kind, "water.") || distance(g.At, now.At) <= 2*near) {
 				now.Stood = &g.At
 			}
 			k.Places[id] = &now

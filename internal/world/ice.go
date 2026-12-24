@@ -178,7 +178,9 @@ func (s *State) stepIce(dtMS int64, done []int) []contracts.WaterBodyID {
 		next = nil
 	}
 	s.liquids.Ice = next
-	if len(changed) > 0 {
+	changed = append(changed, s.stepHoles()...)
+	slices.Sort(changed)
+	if changed = slices.Compact(changed); len(changed) > 0 {
 		s.setWater(s.volume.Water())
 		s.refreshMorePages(done, s.refreshIce())
 	}
@@ -341,7 +343,8 @@ func (s *State) liftEmbedded() {
 }
 
 // deriveIce is the ice bits per volume chunk: the highest liquid cell of each
-// column whose top belongs to a frozen body. It is nil without ice.
+// column whose top belongs to a frozen body, but for its holes. It is nil
+// without ice.
 func (s *State) deriveIce() []*cellBits {
 	if !s.liquids.anyFrozen() {
 		return nil
@@ -364,7 +367,7 @@ func (s *State) deriveIce() []*cellBits {
 				continue
 			}
 			c := Cell{x0 + j%16, int(y), z0 + j/16}
-			if !frozen[x.slotAt(c)] {
+			if !frozen[x.slotAt(c)] || len(s.liquids.Holes) > 0 && s.holeAt(c) {
 				continue
 			}
 			if out == nil {
@@ -419,6 +422,9 @@ func (s *State) refreshIce() []int {
 func (s *State) initIce() error {
 	x := s.liquids.index
 	for _, w := range s.volume.Water() {
+		if len(w.Holes) > 0 {
+			return fmt.Errorf("world: start body %s has holes in its ice", w.ID)
+		}
 		if w.Frozen == nil || !*w.Frozen {
 			continue
 		}

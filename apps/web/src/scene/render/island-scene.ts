@@ -40,7 +40,7 @@ import { Readiness } from "./readiness.ts";
 import { addConstructionColumns, buildScatter, type Scatter } from "./scatter.ts";
 import { createWater, type WaterRig } from "./water.ts";
 import { createFalls, type FallsRig } from "./falls.ts";
-import { createRain } from "./rain.ts";
+import { Rain } from "./rain.ts";
 import { createFireflies, type Fireflies } from "./fireflies.ts";
 import { FloatingNotes } from "./notes.ts";
 import { type Playing, playingAt } from "../tune.ts";
@@ -67,6 +67,11 @@ export interface IslandSceneOptions {
 
 /** Exponential-squared haze: about 10 % at 250 m, a third of the way to white at 500 m. */
 const FOG_DENSITY = 0.0013;
+/**
+ * What the hardest rain or snow adds to it: at most `most`, and no more than makes `at` over the way to the
+ * target. So the hills behind a close view go pale, and the whole island is still seen.
+ */
+const RAIN_HAZE = { most: 0.005, at: 0.16 } as const;
 
 /** Terrain meshing per frame while a new world builds, and once it is drawn. */
 const TERRAIN_BUDGETS = { build: 12, edit: 4 } as const;
@@ -237,7 +242,7 @@ export class IslandScene {
     this.scene.add(this.key, this.key.target, this.hemi, this.ambient, this.#lampRig.group);
     this.scene.fog = new FogExp2(0xcfe6f5, 0.0);
     this.scene.background = this.#background;
-    this.scene.add(this.static, this.entities.group, this.#notes.group);
+    this.scene.add(this.static, this.entities.group, this.#notes.group, this.rain.group);
   }
 
   /**
@@ -530,7 +535,7 @@ export class IslandScene {
   #labTime = 0;
   /** The world's time at the last frame. */
   #simMillis = 0;
-  #rain: ReturnType<typeof createRain> | undefined;
+  readonly rain = new Rain();
 
   /** A paused experiment still accepts camera input. */
   frame(now: number, lab?: "playing" | "paused"): void {
@@ -611,16 +616,13 @@ export class IslandScene {
     this.rig.update(dt);
     this.#notes.update(effectsDt, this.rig.cur.yaw);
     if (lab) this.#labTime += effectsDt * 1000;
-    if (!this.#rain) {
-      this.#rain = createRain();
-      this.scene.add(this.#rain.lines, this.#rain.flakes);
-    }
     const weather = this.ready && d?.info.phase === "live" && d.store.epoch === this.ground?.store.epoch ? env : undefined;
-    this.#rain.update((lab ? this.#labTime : now) / 1000, this.rig.cur, weather, this.ground);
+    this.rain.update((lab ? this.#labTime : now) / 1000, jumped ? Infinity : dt, this.rig, weather, this.ground, l);
     this.falls?.update(lab ? this.#labTime : now, l);
     this.#applyLighting(l);
     // Aerial perspective: distant land and sea fade into the horizon colour.
-    (this.scene.fog as FogExp2).density = this.rig.cur.perspective ? FOG_DENSITY : 0;
+    const haze = this.rain.amount * Math.min(RAIN_HAZE.most, RAIN_HAZE.at / this.rig.distance);
+    (this.scene.fog as FogExp2).density = this.rig.cur.perspective ? FOG_DENSITY + haze : 0;
     const cam = this.rig.active;
     cam.updateMatrixWorld();
     // Match page extents to this frame's eased camera, including while paused.
@@ -786,7 +788,7 @@ export class IslandScene {
     this.water?.dispose();
     this.falls?.dispose();
     this.#lampRig.dispose();
-    this.#rain?.dispose();
+    this.rain.dispose();
     this.#fields?.dispose();
     this.renderer.dispose();
   }

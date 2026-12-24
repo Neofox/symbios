@@ -118,7 +118,13 @@ function terrainDigest(chunkFps, bodies) {
     parts.push(k);
     for (const s of pending) parts.push(int16(s.x, s.y, s.z));
     // Format 3: a frozen body ends with a 1 byte, any other with a 0 byte.
-    parts.push(Buffer.from([b.frozen ? 1 : 0]));
+    // One with holes in its ice ends with a 2, their count and each cell.
+    parts.push(Buffer.from([b.holes ? 2 : b.frozen ? 1 : 0]));
+    if (b.holes) {
+      const n = Buffer.alloc(2);
+      n.writeUInt16LE(b.holes.length);
+      parts.push(n, ...b.holes.map((h) => int16(h.x, h.y, h.z)));
+    }
   }
   return sha8(Buffer.concat(parts));
 }
@@ -641,6 +647,8 @@ const fingerprintCases = [];
   const c = worldCases.find((k) => k.world === wSnow);
   fingerprintCases.push({ name: "snow patches and a frozen body, on W0's chunks", chunkFingerprints: c.chunkFingerprints, water: wSnow.water, snow: wSnow.snow, worldFingerprint: wSnow.fingerprint });
   fingerprintCases.push({ name: "the same chunks and bodies without snow", chunkFingerprints: c.chunkFingerprints, water: wSnow.water, worldFingerprint: worldFp(c.chunkFingerprints, wSnow.water) });
+  const holed = wSnow.water.map((b) => (b.frozen ? { ...b, holes: [{ x: 5, y: 3, z: 6 }, { x: 260, y: 3, z: 6 }] } : b));
+  fingerprintCases.push({ name: "the same chunks, snow and bodies with two holes in the ice", chunkFingerprints: c.chunkFingerprints, water: holed, snow: wSnow.snow, worldFingerprint: worldFp(c.chunkFingerprints, holed, [], [], wSnow.snow) });
   fingerprintCases.push({ name: "the same chunks, snow and bodies with the pool thawed", chunkFingerprints: c.chunkFingerprints, water: w0.water, snow: wSnow.snow, worldFingerprint: worldFp(c.chunkFingerprints, w0.water, [], [], wSnow.snow) });
 }
 

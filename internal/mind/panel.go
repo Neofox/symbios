@@ -238,6 +238,8 @@ func (i Idea) now() string {
 		return "plays the flute"
 	case Fish:
 		return "fishes in " + what
+	case BreakIce:
+		return "breaks the ice of " + what
 	case Type:
 		return "sits at its machine"
 	case Post:
@@ -305,6 +307,8 @@ func (e Moment) words() string {
 		return "It sat down at the machine with the screen for the first time, and typed something."
 	case Fish:
 		did = "It caught " + plain(e.Kind) + " on its line"
+	case BreakIce:
+		did = "It broke a hole into the ice of " + the(e.Kind)
 	case Post:
 		did = "It sent a letter to the visitors"
 	case "letter":
@@ -388,6 +392,16 @@ func (r Result) words() string {
 		return "it has no place for a fire, and does not know yet how to make one"
 	case "no_rod":
 		return "it has nothing to fish with, and does not know yet how to make it"
+	case Result(contracts.ActionReasonCodeFrozen):
+		return "there is ice on it"
+	case Result(contracts.ActionReasonCodeTooSoft):
+		return "that is too soft for it"
+	case "nothing_hard":
+		return "it has nothing hard to break the ice with"
+	case "there_is_a_hole":
+		return "there is a hole in the ice now"
+	case "no_ice":
+		return "there is no ice"
 	case "no_water_to_fish":
 		return "it knows no water near by to fish in"
 	case Result(contracts.ActionReasonCodeNotARod):

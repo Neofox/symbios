@@ -202,7 +202,7 @@ func (s *State) tryScenery(actor *c.Entity, id c.SceneryID) c.ActionReasonCode {
 
 // bite eats one serving straight from a plant. Anything without a ripe
 // serving, a stone as much as a bush without berries, is not food.
-func (s *State) bite(id c.PlantKey, cmd c.ActionCommand, out *StepOutput) c.ActionReasonCode {
+func (s *State) bite(actor *c.Entity, id c.PlantKey, cmd c.ActionCommand, out *StepOutput) c.ActionReasonCode {
 	p, ok := s.plant(id)
 	if !ok {
 		return c.ActionReasonCodeNotFood
@@ -215,7 +215,11 @@ func (s *State) bite(id c.PlantKey, cmd c.ActionCommand, out *StepOutput) c.Acti
 	if _, _, why := p.gatherOffer(sp, item, 1); why != "" {
 		return c.ActionReasonCodeNotFood
 	}
-	return s.takeProduct(id, c.ItemStack{ItemType: item, Quantity: 1}, c.BlockChangeCauseEat, cmd, out)
+	why := s.takeProduct(id, c.ItemStack{ItemType: item, Quantity: 1}, c.BlockChangeCauseEat, cmd, out)
+	if why == "" {
+		s.fed(actor.Creature, item, false)
+	}
+	return why
 }
 
 func (s *State) planServing(actor *c.Entity, kind c.ActionKind, item c.Slug) ([]c.ItemStack, []c.InventoryChangedEvent, c.ActionReasonCode) {
@@ -359,10 +363,10 @@ func (a activeAction) completePersonal(s *State, actor *c.Entity, cmd c.ActionCo
 		return c.ActionReasonCodeUnknownTarget
 	case p.EatParams != nil:
 		if id := p.EatParams.TargetEntityID; id != nil {
-			return s.bite(c.PlantKey(*id), cmd, out)
+			return s.bite(actor, c.PlantKey(*id), cmd, out)
 		}
 		if id := p.EatParams.SceneryID; id != nil {
-			return s.bite(c.PlantKey(*id), cmd, out)
+			return s.bite(actor, c.PlantKey(*id), cmd, out)
 		}
 		item = *p.EatParams.ItemType
 	case p.DrinkParams != nil:
@@ -374,6 +378,7 @@ func (a activeAction) completePersonal(s *State, actor *c.Entity, cmd c.ActionCo
 				return why
 			}
 			s.drawLitre(slot, cmd, out)
+			fill(&actor.Creature.Needs.Hydration, litreQuenches)
 			return ""
 		}
 		item = *d.ItemType
@@ -395,6 +400,7 @@ func (a activeAction) completePersonal(s *State, actor *c.Entity, cmd c.ActionCo
 	}
 	s.commitInventory(actor, items)
 	s.emitInventory(out, cmd, changes)
+	s.fed(actor.Creature, item, a.Kind == c.ActionKindDrink)
 	return ""
 }
 

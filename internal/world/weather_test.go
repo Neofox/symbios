@@ -108,10 +108,9 @@ func TestWeatherEnvironmentRegions(t *testing.T) {
 			}
 		}
 	}
-	if len(seen) < 2 {
-		t.Fatal("no spatial variation")
+	if len(seen) != 1 {
+		t.Fatalf("the island has more than one weather: %v", seen)
 	}
-
 }
 
 func TestWeatherRejectsMalformedCheckpoint(t *testing.T) {
@@ -153,7 +152,7 @@ func checkpointRegion(w map[string]any) map[string]any {
 
 func TestWeatherSeedVectors(t *testing.T) {
 	s := weatherWorld(t)
-	var got [][4][7]int
+	var got [][7]int
 	var prev [4]int
 	firstStorm := false
 	for t0 := contracts.Tick(0); t0 <= 99000; t0 += 3000 {
@@ -168,24 +167,28 @@ func TestWeatherSeedVectors(t *testing.T) {
 			}
 			prev[i] = r.rainMmPerHour()
 			v[i] = [7]int{r.TemperatureDeciC, r.HumidityPermille, r.CloudPermille, r.WindDeciMPS, r.rainMmPerHour(), r.TemperatureMemory, r.HumidityMemory}
-			if !firstStorm && (i == 1 || i == 3) && r.rainMmPerHour() >= 6 {
-				t.Logf("first wet eastern quadrant %s at tick %d, %d mm/hour", r.ID, t0, r.rainMmPerHour())
+			if !firstStorm && r.rainMmPerHour() >= 6 {
+				t.Logf("the first storm at tick %d, %d mm/hour", t0, r.rainMmPerHour())
 				firstStorm = true
 			}
 		}
+		// The island has one weather.
+		if v[1] != v[0] || v[2] != v[0] || v[3] != v[0] {
+			t.Fatalf("tick %d: the quadrants differ: %v", t0, v)
+		}
 		if t0 <= 6000 {
-			got = append(got, v)
+			got = append(got, v[0])
 		}
 	}
 	if !firstStorm {
-		t.Fatal("dry throughout the eastern finite basins")
+		t.Fatal("dry throughout")
 	}
 	// In each vector: deci-°C, humidity and cloud permille, deci-m/s,
 	// mm/hour, temperature and humidity exponential sums.
-	want := [][4][7]int{
-		{{142, 677, 588, 28, 0, 18176, 86656}, {147, 695, 539, 19, 0, 18816, 88960}, {124, 683, 551, 30, 0, 15872, 87424}, {124, 686, 557, 20, 0, 15872, 87808}},
-		{{144, 702, 633, 37, 0, 18178, 86681}, {147, 676, 485, 24, 0, 18816, 88941}, {125, 614, 490, 32, 0, 15873, 87355}, {125, 683, 518, 22, 0, 15873, 87805}},
-		{{145, 770, 750, 37, 5, 18181, 86774}, {149, 653, 408, 27, 0, 18818, 88900}, {128, 614, 420, 31, 0, 15877, 87287}, {127, 761, 612, 25, 0, 15876, 87881}},
+	want := [][7]int{
+		{124, 686, 557, 20, 0, 15872, 87808},
+		{125, 683, 518, 22, 0, 15873, 87805},
+		{127, 761, 612, 25, 0, 15876, 87881},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("vectors: %#v", got)
@@ -215,6 +218,28 @@ func TestWeatherIndependentStreams(t *testing.T) {
 	b.weather.Regions[2].RNG.Uint64()
 	if hash(t, b) == before {
 		t.Fatal("regional RNG omitted from hash")
+	}
+}
+
+// The island is too small for two weathers (ADR 0032): for a day and a half of
+// samples every quadrant has the same one.
+func TestOneWeatherEverywhere(t *testing.T) {
+	s := weatherWorld(t)
+	rained := false
+	for range 216 {
+		s.Tick += 3000
+		(WeatherSystem{}).Step(s, &StepOutput{})
+		first, _ := s.EnvironmentForRegion(weatherRegions[0])
+		for i, id := range weatherRegions {
+			e, _ := s.EnvironmentForRegion(id)
+			if !reflect.DeepEqual(e.Variables, first.Variables) || *e.SeasonalCondition != *first.SeasonalCondition {
+				t.Fatalf("tick %d: %s has %+v, %s has %+v", s.Tick, id, e.Variables, weatherRegions[0], first.Variables)
+			}
+			rained = rained || s.weather.Regions[i].rainMmPerHour() > 0
+		}
+	}
+	if !rained {
+		t.Fatal("it never rained")
 	}
 }
 

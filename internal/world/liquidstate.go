@@ -25,6 +25,8 @@ type liquidState struct {
 	// Ice is the pools' ice state (liquids law 9, ice.go), ascending by
 	// body. It is replaced whole, never written in place.
 	Ice []bodyIce
+	// Holes are the open cells in it (ADR 0033, icehole.go), replaced whole too.
+	Holes []iceHole
 
 	// Immutable copy of the committed bodies, including their falls.
 	// Shared across steps and forks until setWater replaces the list.
@@ -119,7 +121,7 @@ func newLiquidState(b *Bundle, index *liquidIndex) *liquidState {
 
 func (l *liquidState) clone() *liquidState {
 	out := &liquidState{opening: l.opening, exportedChunks: l.exportedChunks, index: l.index.clone(), runs: slices.Clone(l.runs), inputs: slices.Clone(l.inputs), nextBody: l.nextBody,
-		Ice: slices.Clone(l.Ice)}
+		Ice: slices.Clone(l.Ice), Holes: slices.Clone(l.Holes)}
 	if len(l.unstampedExports) > 0 {
 		out.unstampedExports = maps.Clone(l.unstampedExports)
 	}
@@ -244,6 +246,7 @@ type savedLiquid struct {
 	Splits     []splitState                `json:"splits"`
 	Ledger     *liquidLedger               `json:"ledger"`
 	Ice        []bodyIce                   `json:"ice,omitempty"`
+	Holes      []iceHole                   `json:"holes,omitempty"`
 }
 
 // savedLips is one body's lips, ascending volume indices. A body without lips
@@ -263,7 +266,7 @@ func (s *State) savedLiquids() []savedLiquid {
 		saved := savedLiquid{PoolDenied: run.poolDenied, Material: spec.Slug, Denied: slices.Clone(run.denied), Dirty: make([]int64, len(run.dirty)), Waiting: slices.Clone(run.waiting),
 			Scans: slices.Clone(run.scans), Lips: []savedLips{}, Splits: []splitState{}, Ledger: &run.ledger}
 		if spec.Material == s.bundle.fields.water {
-			saved.Ice = slices.Clone(s.liquids.Ice)
+			saved.Ice, saved.Holes = slices.Clone(s.liquids.Ice), slices.Clone(s.liquids.Holes)
 		}
 		for _, sp := range run.splits {
 			saved.Splits = append(saved.Splits, sp.clone())
@@ -334,7 +337,7 @@ func (s *State) restoreLiquids(saved []savedLiquid, inputs []LiquidInput, nextBo
 		if in.PoolDenied && (spec.Material != s.bundle.fields.water) {
 			return fmt.Errorf("world: invalid pool admission debt for %s", spec.Slug)
 		}
-		if len(in.Ice) > 0 && spec.Material != s.bundle.fields.water {
+		if len(in.Ice)+len(in.Holes) > 0 && spec.Material != s.bundle.fields.water {
 			return fmt.Errorf("world: checkpoint %s holds ice, which only the fields' liquid forms", spec.Slug)
 		}
 		run.poolDenied = in.PoolDenied
@@ -404,9 +407,10 @@ func (s *State) restoreLiquids(saved []savedLiquid, inputs []LiquidInput, nextBo
 		return fmt.Errorf("world: checkpoint exceeds the block export limit")
 	}
 	var ice []bodyIce
+	var holes []iceHole
 	for k, spec := range specs {
 		if spec.Material == s.bundle.fields.water {
-			ice = saved[k].Ice
+			ice, holes = saved[k].Ice, saved[k].Holes
 		}
 	}
 	if err := s.checkIce(ice); err != nil {
@@ -414,6 +418,12 @@ func (s *State) restoreLiquids(saved []savedLiquid, inputs []LiquidInput, nextBo
 	}
 	if len(ice) > 0 {
 		s.liquids.Ice = slices.Clone(ice)
+	}
+	if err := s.checkHoles(holes); err != nil {
+		return err
+	}
+	if len(holes) > 0 {
+		s.liquids.Holes = slices.Clone(holes)
 	}
 	s.liquids.runs, s.liquids.nextBody = runs, nextBody
 	if len(inputs) > 0 {

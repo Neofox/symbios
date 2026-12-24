@@ -76,6 +76,18 @@ class MeshBuilder {
     this.indices.push(b, b + 1, b + 2, b, b + 2, b + 3);
   }
 
+  /** The four cut sides of a hole, facing into it, from the ice at `y` down by `deep`. */
+  sides(x0: number, x1: number, y: number, z0: number, z1: number, deep: number): void {
+    const corners: [number, number][] = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+    corners.forEach(([ax, az], k) => {
+      const [bx, bz] = corners[(k + 1) % 4]!;
+      const b = this.positions.length / 3;
+      this.positions.push(ax, y, az, ax, y - deep, az, bx, y - deep, bz, bx, y, bz);
+      for (let n = 0; n < 4; n++) this.normals.push(0, 1, 0);
+      this.indices.push(b, b + 2, b + 1, b, b + 3, b + 2);
+    });
+  }
+
   get empty(): boolean {
     return this.indices.length === 0;
   }
@@ -97,7 +109,20 @@ interface Layout {
   readonly frozen: ReadonlySet<string>;
   /** Snow level (0, 1 or 2) on each frozen body's ice: that of the patch holding its anchor. */
   readonly snow: ReadonlyMap<string, 0 | 1 | 2>;
+  /** The holes in the ice (ADR 0033), as cells keyed by `cellKey`. */
+  readonly holes: ReadonlySet<number>;
 }
+
+const cellKey = (ground: Ground, x: number, y: number, z: number): number => {
+  const { size } = ground.store.volume;
+  return x + size.x * (z + size.z * y);
+};
+/** Added to a body's mask key for a hole in its ice. */
+const HOLE = 1 << 24;
+/** How far the water in a hole stands below the ice around it, in metres. */
+const HOLE_DEEP = 0.12;
+/** The suffix of the open water in the holes of a frozen body. */
+const HOLES = "_holes";
 
 function layoutOf(ground: Ground): Layout {
   const store = ground.store;
@@ -105,12 +130,14 @@ function layoutOf(ground: Ground): Layout {
   const liquid = new Map<string, string>();
   const frozen = new Set<string>();
   const snow = new Map<string, 0 | 1 | 2>();
+  const holes = new Set<number>();
   store.water.forEach((b, i) => {
     bodyIndex.set(b.id, i + 1);
     liquid.set(b.id, store.materials[store.materialAt(b.anchor)]!);
     if (b.frozen === true) {
       frozen.add(b.id);
       snow.set(b.id, store.snowLevel(b.anchor.x, b.anchor.z));
+      for (const h of b.holes ?? []) holes.add(cellKey(ground, h.x, h.y, h.z));
     }
   });
   return {
@@ -121,6 +148,7 @@ function layoutOf(ground: Ground): Layout {
     liquid,
     frozen,
     snow,
+    holes,
   };
 }
 
@@ -150,9 +178,10 @@ function regionOfChunk(layout: Layout, index: number): number {
 /**
  * Top faces of one region: per block layer, a greedy merge of the top cells of each body's columns
  * (the cell above is not the body's) at min(level, the cell's top), into `out` of the body's key
- * (its 1-based index in the store's list) and whether the cells are capped below the level.
+ * (its 1-based index in the store's list), whether the cells are capped below the level, and
+ * whether they are holes in its ice. A hole's sides go to the ice.
  */
-function regionSurfaces(layout: Layout, rx: number, rz: number, out: (key: number, capped: boolean) => MeshBuilder): void {
+function regionSurfaces(layout: Layout, rx: number, rz: number, out: (key: number, capped: boolean, hole: boolean) => MeshBuilder): void {
   const { ground, bm } = layout;
   const store = ground.store;
   const v = store.volume;
@@ -198,7 +227,7 @@ function regionSurfaces(layout: Layout, rx: number, rz: number, out: (key: numbe
               const key = keys[ord]!;
               const x = (cx << 4) + lx, z = (cz << 4) + lz;
               if (covered(ground, x, by, z, Math.min(bodies[key - 1]!.levelMm, topMm))) continue;
-              mask[x - x0 + w * (z - z0)] = key;
+              mask[x - x0 + w * (z - z0)] = layout.holes.size > 0 && layout.holes.has(cellKey(ground, x, by, z)) ? key + HOLE : key;
               any = true;
             }
           }
@@ -214,8 +243,11 @@ function regionSurfaces(layout: Layout, rx: number, rz: number, out: (key: numbe
           let ez = z + 1;
           grow: for (; ez < d; ez++) for (let i = x; i < ex; i++) if (mask[i + w * ez] !== key) break grow;
           for (let j = z; j < ez; j++) for (let i = x; i < ex; i++) mask[i + w * j] = 0;
-          const level = bodies[key - 1]!.levelMm;
-          out(key, level > topMm).top(v.origin.x + (x0 + x) * bm, v.origin.x + (x0 + ex) * bm, Math.min(level, topMm) / 1000, v.origin.z + (z0 + z) * bm, v.origin.z + (z0 + ez) * bm);
+          const hole = key >= HOLE, body = hole ? key - HOLE : key;
+          const level = bodies[body - 1]!.levelMm, y = Math.min(level, topMm) / 1000;
+          const ax = v.origin.x + (x0 + x) * bm, bx = v.origin.x + (x0 + ex) * bm, az = v.origin.z + (z0 + z) * bm, bz = v.origin.z + (z0 + ez) * bm;
+          out(body, level > topMm, hole).top(ax, bx, hole ? y - HOLE_DEEP : y, az, bz);
+          if (hole) out(body, level > topMm, false).sides(ax, bx, y, az, bz, HOLE_DEEP);
         }
       }
     }
@@ -224,22 +256,23 @@ function regionSurfaces(layout: Layout, rx: number, rz: number, out: (key: numbe
 
 /**
  * The surfaces of region `key`, per mesh name suffix: a body's ID for the columns drawn at its
- * level, and its ID plus `_capped` for the columns capped at their cells' tops. Absent when empty.
+ * level, its ID plus `_capped` for the columns capped at their cells' tops, and either plus
+ * `_holes` for the open water in its ice. Absent when empty.
  */
-function regionBodies(layout: Layout, key: number): Map<string, { readonly id: string; readonly data: WaterMeshData }> {
+function regionBodies(layout: Layout, key: number): Map<string, { readonly id: string; readonly hole: boolean; readonly data: WaterMeshData }> {
   const builders = new Map<number, MeshBuilder>();
   const rx = key % layout.regions.x, rz = Math.floor(key / layout.regions.x);
-  // Builder key: 2 * body key, plus 1 when capped.
-  regionSurfaces(layout, rx, rz, (k, capped) => {
-    const b = 2 * k + (capped ? 1 : 0);
+  // Builder key: 4 * body key, plus 1 when capped and 2 in a hole.
+  regionSurfaces(layout, rx, rz, (k, capped, hole) => {
+    const b = 4 * k + (capped ? 1 : 0) + (hole ? 2 : 0);
     return builders.get(b) ?? builders.set(b, new MeshBuilder()).get(b)!;
   });
-  const out = new Map<string, { id: string; data: WaterMeshData }>();
+  const out = new Map<string, { id: string; hole: boolean; data: WaterMeshData }>();
   const bodies = layout.ground.store.water;
   for (const [k, b] of builders) {
     if (b.empty) continue;
-    const id = bodies[(k >> 1) - 1]!.id;
-    out.set((k & 1) === 1 ? `${id}${CAPPED}` : id, { id, data: b.build() });
+    const id = bodies[(k >> 2) - 1]!.id, hole = (k & 2) !== 0;
+    out.set(`${id}${(k & 1) === 1 ? CAPPED : ""}${hole ? HOLES : ""}`, { id, hole, data: b.build() });
   }
   return out;
 }
@@ -497,9 +530,9 @@ export function createWater(): WaterRig {
       current.delete(id);
     }
     const store = layout.ground.store;
-    for (const [name, { id, data }] of fresh) {
+    for (const [name, { id, hole, data }] of fresh) {
       const builtMm = store.water[layout.bodyIndex.get(id)! - 1]!.levelMm;
-      const m = materialFor(layout.liquid.get(id)!, layout.frozen.has(id), layout.snow.get(id) ?? 0);
+      const m = materialFor(layout.liquid.get(id)!, layout.frozen.has(id) && !hole, layout.snow.get(id) ?? 0);
       const old = current.get(name);
       if (old && old.mesh.material === m && sameData(old.data, data)) {
         old.mesh.position.y = 0;
@@ -589,8 +622,9 @@ export function createWater(): WaterRig {
           const a = prev.waterBody(id), b = next.waterBody(id);
           if (a !== undefined && b !== undefined && sameSurface(a, b)) continue;
           if ((a?.kind === "sea" || b?.kind === "sea") && a?.levelMm !== b?.levelMm) sea = true;
-          // A body that froze or thawed is redrawn in its other look, wherever its level is.
-          const iced = a !== undefined && b !== undefined && (a.frozen === true) !== (b.frozen === true);
+          // A body that froze or thawed is redrawn in its other look, wherever its level is, and
+          // one with holes in its ice whenever it changes.
+          const iced = a !== undefined && b !== undefined && ((a.frozen === true) !== (b.frozen === true) || a.holes !== undefined || b.holes !== undefined);
           if (a !== undefined && b !== undefined && !iced) {
             if (a.levelMm === b.levelMm) continue; // its falls only, which falls.ts draws
             if (surfaceKey(ground, a.levelMm) === surfaceKey(ground, b.levelMm)) {

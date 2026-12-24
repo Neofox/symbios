@@ -358,12 +358,12 @@ func TestW3RainInstalledStorm(t *testing.T) {
 		if s.Tick == 54000 {
 			t.Logf("tick %d: SE remainder %d/3600000 mm, pond %d L (opening %d L)", s.Tick, s.weather.Regions[3].RainRemainder, litersOf(t, s, "wb_pond"), opening)
 		}
-		if s.Tick == 6000 && s.weather.Regions[0].rainMmPerHour() != 3 || s.Tick == 42000 && s.weather.Regions[3].rainMmPerHour() != 7 {
-			t.Fatalf("regional weather vector changed at %d", s.Tick)
+		if s.Tick == 42000 && (s.weather.Regions[0].rainMmPerHour() != 7 || s.weather.Regions[3].rainMmPerHour() != 7) {
+			t.Fatalf("the weather changed at %d", s.Tick)
 		}
 	}
 	if s.fields.RainMM[3] != 0 {
-		t.Fatal("early southeast credit")
+		t.Fatal("early credit")
 	}
 	// Isolate the gross credit before settlement. Net volume also reflects
 	// infiltration, evaporation and other exchanges since the opening.
@@ -371,8 +371,8 @@ func TestW3RainInstalledStorm(t *testing.T) {
 	pulse.Tick++
 	RainSystem{}.Step(pulse, &StepOutput{})
 	i := slices.IndexFunc(pulse.fields.PoolRain, func(c poolCredit) bool { return c.Body == "wb_pond" })
-	if i < 0 || pulse.fields.PoolRain[i].ML != 144*250 {
-		t.Fatalf("one mm over the pond's 144 exposed columns in the southeast: %+v", pulse.fields.PoolRain)
+	if i < 0 || pulse.fields.PoolRain[i].ML != 164*250 {
+		t.Fatalf("one mm over the pond's 164 exposed columns: %+v", pulse.fields.PoolRain[i])
 	}
 	before := s.WaterBudget()
 	if _, err := k.Step(s); err != nil {
@@ -380,12 +380,12 @@ func TestW3RainInstalledStorm(t *testing.T) {
 	}
 	after := s.WaterBudget()
 	gross := after.AdmittedRainML - before.AdmittedRainML + after.ExcludedRainML - before.ExcludedRainML
-	if gross != 256*256*250 || s.fields.RainMM[3] != 1 || after.AdmittedRainML <= before.AdmittedRainML || after.OtherInputsML != 0 {
-		t.Fatalf("SE gross %d mL, totals %+v", gross, after)
+	if gross != 512*512*250 || s.fields.RainMM[3] != 1 || after.AdmittedRainML <= before.AdmittedRainML || after.OtherInputsML != 0 {
+		t.Fatalf("gross %d mL, totals %+v", gross, after)
 	}
 	if err := s.CheckFieldBalances(); err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("tick %d: pond gross rain 36000 mL, net since opening %+d L, regional admitted %d mL, excluded %d mL", s.Tick,
+	t.Logf("tick %d: pond gross rain 41000 mL, net since opening %+d L, admitted %d mL, excluded %d mL", s.Tick,
 		litersOf(t, s, "wb_pond")-opening, after.AdmittedRainML-before.AdmittedRainML, after.ExcludedRainML-before.ExcludedRainML)
 }

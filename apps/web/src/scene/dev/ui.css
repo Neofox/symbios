@@ -96,7 +96,7 @@
 .hud .season{grid-column:1/-1;display:flex;justify-content:space-between;gap:8px;margin-top:8px}
 .hud .needs{display:grid;gap:5px}
 .hud .title+.needs{margin-top:6px}
-.hud .needs li{display:grid;grid-template-columns:18px 68px 1fr;gap:9px;align-items:center;font-size:14px}
+.hud .needs li{display:grid;grid-template-columns:18px 90px 1fr;gap:9px;align-items:center;font-size:14px}
 .hud .needs li:not(.good)>span:not(.meter){font-weight:700}
 .hud .needs .good>.pic{color:var(--soft)}
 .hud .needs .low>.pic{color:var(--low)}.hud .needs .bad>.pic{color:var(--bad)}
@@ -292,7 +292,7 @@
   .hud .clock{display:contents}
   .hud .clock b{font-size:21px}
   .hud .clock span{order:1}
-  .hud .needs{grid-template-columns:repeat(4,1fr);gap:4px 12px}
+  .hud .needs{grid-template-columns:repeat(3,1fr);gap:4px 12px}
   .hud .needs li{grid-template-columns:18px 1fr;gap:3px 7px}
   .hud .needs li>span:not(.meter){display:none}
   .hud .needs .meter{height:9px}

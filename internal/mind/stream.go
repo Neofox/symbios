@@ -56,6 +56,7 @@ type Inner struct {
 	Idled   Deed           `json:"idled,omitzero"`
 	IdledAt contracts.Tick `json:"idledAt,omitzero"`
 	Feels   string         `json:"feels,omitzero"` // the warmth, at its last look
+	Wants   Wants          `json:"wants,omitzero"` // what its body misses (needs.go)
 }
 
 // Memo is a note to itself.
@@ -170,6 +171,7 @@ type Scene struct {
 	Thoughts  []string `json:"yourLastThoughts"`
 	Silent    int      `json:"thoughtsSinceYouSpoke"`
 	Time      string   `json:"now"`
+	Body      string   `json:"yourBodySays,omitzero"`
 	Holds     []string `json:"inYourPack"`
 	Offers    []string `json:"couldBeMadeRightHere"`
 	Making    []string `json:"atWorkInYourStations,omitzero"`
@@ -260,7 +262,8 @@ func weather(o contracts.Observation) string {
 	if len(o.Environment.Variables) > 0 {
 		air = append(air, heat(v[contracts.EnvironmentVariableAirTemperature]))
 	}
-	switch rain := v[contracts.EnvironmentVariablePrecipitationRate]; {
+	rain := v[contracts.EnvironmentVariablePrecipitationRate]
+	switch {
 	case rain > 0 && v[contracts.EnvironmentVariableAirTemperature] < 0:
 		air = append(air, "it snows")
 	case rain > 3:
@@ -275,12 +278,24 @@ func weather(o contracts.Observation) string {
 	if v[contracts.EnvironmentVariableWindSpeed] > 7 {
 		air = append(air, "windy")
 	}
+	if rain <= 0 && len(o.Environment.Variables) > 0 {
+		air = append(air, "no rain")
+	}
 	line := strings.Join(air, ", ")
 	if w := o.Self.Warmth; w != nil {
 		if in := shelter(*w); in != "" {
 			line += ". You are " + in + ", and here it feels " + heat(w.FeltCelsius)
 		} else if felt := heat(w.FeltCelsius); felt != heat(v[contracts.EnvironmentVariableAirTemperature]) {
 			line += ". To you it feels " + felt
+		}
+		falls := ""
+		if rain > 0 && v[contracts.EnvironmentVariableAirTemperature] <= 0 {
+			falls = "snow"
+		} else if rain > 0 {
+			falls = "rain"
+		}
+		if on := onIt(*w, falls); on != "" {
+			line += ". " + on
 		}
 	}
 	return line
@@ -428,6 +443,7 @@ func (m *Mind) scene(o contracts.Observation, p *pending) (Scene, map[string]Ref
 		}
 	}
 	s.Time = m.moment(m.Tick) + ", " + weather(o)
+	s.Body = m.bodySays()
 	if o.Self.Inventory != nil {
 		for _, i := range o.Self.Inventory.Items {
 			s.Holds = append(s.Holds, fmt.Sprintf("%d %s", i.Quantity, i.ItemType))
@@ -501,6 +517,9 @@ func (m *Mind) scene(o contracts.Observation, p *pending) (Scene, map[string]Ref
 		switch {
 		case place.Own && place.Is == "bed":
 			what = "where you planted " + what
+			if n := k.planted(place.Kind); n > mostAlike {
+				what += fmt.Sprintf(" (%d such places)", n)
+			}
 		case place.Own:
 			what = "your building: " + what
 		case place.Bed:
@@ -583,7 +602,9 @@ func (m *Mind) hints(t thing) string {
 		}
 	}
 	if t.water != nil {
-		if t.water.Frozen != nil {
+		if t.water.Hole != nil {
+			out += ", frozen, with a hole in the ice"
+		} else if t.water.Frozen != nil {
 			out += ", frozen"
 		}
 		if p := m.Known.Places[t.id]; p != nil && p.Bites > 0 {
@@ -598,17 +619,40 @@ func (m *Mind) hints(t thing) string {
 	return out
 }
 
-// worthKnowing are the places out of sight that a plan may need: beds and
-// stations, what is its own, water, and where there was something to take.
+// mostAlike is how many places of one kind a question names, but for what it built.
+const mostAlike = 2
+
+// planted is how many places it knows in which it planted one kind.
+func (k *Known) planted(kind string) int {
+	n := 0
+	for _, p := range k.Places {
+		if p.Own && p.Is == "bed" && p.Kind == kind {
+			n++
+		}
+	}
+	return n
+}
+
+// worthKnowing are the places out of sight that a plan may need: the nearest
+// water that is good to drink, beds and stations, what is its own, and where
+// there was something to take.
 func (m *Mind) worthKnowing(from contracts.Vec3, inSight map[string]bool) []string {
 	k := &m.Known
 	worth := map[string]int{}
+	drink, near := "", 0
+	for id, p := range k.Places { // in any order: the nearest is the nearest
+		if cm := distance(from, p.At); strings.HasPrefix(p.Kind, "water.") && k.good(p.Kind, Drink) && (drink == "" || cm < near || cm == near && id < drink) {
+			drink, near = id, cm
+		}
+	}
 	for id, p := range k.Places {
 		if inSight[id] || p.Moves {
 			continue
 		}
 		w := 0
 		switch {
+		case id == drink:
+			w = 2000
 		case p.Own:
 			w = 900
 		case p.Bed:
@@ -635,7 +679,7 @@ func (m *Mind) worthKnowing(from contracts.Vec3, inSight map[string]bool) []stri
 		p := k.Places[id]
 		what := p.Kind + strings.Join(p.Had, "+")
 		kinds[what]++
-		return kinds[what] > 2 && !p.Own
+		return kinds[what] > mostAlike && (!p.Own || p.Is == "bed")
 	})
 	return first(order, 14)
 }
@@ -717,6 +761,12 @@ func (m *Mind) thought(q Asking, a Answer) {
 		in.Empty = len(in.Steps) == 0
 		return
 	}
+	// What its body needs its hands see to first, whatever comes to its mind.
+	var care []Step
+	for len(in.Steps) > 0 && in.Steps[0].Care {
+		care, in.Steps = append(care, in.Steps[0]), in.Steps[1:]
+	}
+	defer func() { in.Steps = append(care, in.Steps...) }()
 	steps, calm := []Step{}, int64(0)
 	if w.KeepOn {
 		for _, s := range in.Steps {
@@ -756,7 +806,7 @@ func (m *Mind) thought(q Asking, a Answer) {
 		steps[0] = in.Steps[0]
 	}
 	in.Steps = steps
-	if len(steps) > 0 && !w.KeepOn && !same {
+	if len(steps) > 0 && !w.KeepOn && !same && len(care) == 0 {
 		m.breakOff()
 	}
 }
@@ -926,7 +976,9 @@ func (m *Mind) means(w Wish, q Asking) (Step, string) {
 	} else if _, ok := ways[what]; ok {
 		s.Way = what
 	} else if what != "" {
-		s.Kind = q.named(what, w.Do)
+		if s.Kind = q.named(what, w.Do); s.Kind == "" || s.Kind == "material.water" {
+			s.Kind = cmp.Or(m.Known.waters(what, w.Do), s.Kind)
+		}
 	}
 	const unknown = "you do not know what that is"
 	switch w.Do {
@@ -945,6 +997,10 @@ func (m *Mind) means(w Wish, q Asking) (Step, string) {
 		}
 	case DoFire:
 		s = Step{Do: DoFire, Count: 1}
+	case DoIce:
+		if s.Count = 1; !strings.HasPrefix(s.Kind, "water.") {
+			s.Thing, s.Kind, s.Way = "", "", "" // then its hands find some
+		}
 	case DoDesk:
 		if s.Kind != machine {
 			s.Thing, s.Kind, s.Way = "", machine, ""
@@ -1017,6 +1073,41 @@ func (m *Mind) means(w Wish, q Asking) (Step, string) {
 		return s, "you cannot do that"
 	}
 	return s, ""
+}
+
+// waters is the kind of water that a word means, for one who wants to go there
+// or drink from it. Of the water in its pack it says nothing.
+func (k *Known) waters(what string, do Deed) string {
+	switch do {
+	case DoGo, DoLook, DoWatch, DoDrink, DoFish, DoIce:
+	default:
+		return ""
+	}
+	word := strings.ToLower(strings.TrimPrefix(strings.TrimPrefix(what, "the "), "material."))
+	kinds := []string{"water.pool"}
+	switch word {
+	case "water", "drink", "a drink":
+		kinds = nil
+		for _, kind := range slices.Sorted(maps.Keys(k.Kinds)) {
+			if strings.HasPrefix(kind, "water.") && k.good(kind, Drink) {
+				kinds = append(kinds, kind)
+			}
+		}
+		kinds = append(kinds, "water.pool", "water.spring", "water.sea")
+	case "pool", "pond", "brook", "creek", "stream", "river", "lake":
+	case "spring":
+		kinds = []string{"water.spring"}
+	case "sea", "ocean":
+		kinds = []string{"water.sea"}
+	default:
+		return ""
+	}
+	for _, kind := range kinds {
+		if k.knowsA(kind) {
+			return kind
+		}
+	}
+	return ""
 }
 
 func isStation(kind string) bool {

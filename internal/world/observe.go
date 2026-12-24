@@ -582,6 +582,8 @@ func (s *State) availableActions(actor *contracts.Entity, obs *contracts.Observa
 			usable = actor.Inventory != nil && slices.ContainsFunc(actor.Inventory.Items, func(i contracts.ItemStack) bool { return s.bundle.instrument(i.ItemType) })
 		case contracts.ActionKindFish:
 			usable = slices.ContainsFunc(obs.Water, func(w contracts.ObservedWater) bool { return w.Cast != nil })
+		case contracts.ActionKindBreakIce:
+			usable = s.canBreakIce(actor, obs.Water)
 		case contracts.ActionKindCraft:
 			targets = stations
 			usable = hand || len(targets) > 0

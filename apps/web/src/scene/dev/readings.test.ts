@@ -126,7 +126,9 @@ describe("plain words", () => {
     expect(sky({ air_temperature: 12 })).toEqual({ text: "clear sky", picture: "sun" });
     expect(sky({ air_temperature: 12 }, 0.9).picture).toBe("moon");
     expect(sky({ cloud_cover: 0.9, air_temperature: 12 })).toEqual({ text: "overcast", picture: "cloud" });
-    expect(sky({ precipitation_rate: 6, air_temperature: 4, wind_speed: 9 })).toEqual({ text: "heavy rain, windy", picture: "rain" });
+    expect(sky({ precipitation_rate: 6, air_temperature: 4, wind_speed: 9 })).toEqual({ text: "rain, windy", picture: "rain" });
+    expect(sky({ precipitation_rate: 8, air_temperature: 4 }).text).toBe("heavy rain");
+    expect(sky({ precipitation_rate: 4, air_temperature: -2 }).text).toBe("heavy snow");
     expect(sky({ precipitation_rate: 0.4, air_temperature: -2 })).toEqual({ text: "light snow", picture: "snow" });
   });
 });

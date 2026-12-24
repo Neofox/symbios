@@ -27,7 +27,7 @@ export const CLOUD_SPEEDS = [1.5, 4, 9] as const;
 /** Half the soft edge of a shadow, in ranks. */
 export const CLOUD_EDGE = 0.09;
 /** The world has a wind speed and no direction: it always blows from the west-south-west. X is east, Z is south. */
-const DOWNWIND = { x: 0.92, z: -0.39 };
+export const DOWNWIND = { x: 0.92, z: -0.39 };
 /** Metres the shadows may move in a second of watching before they begin to fade, and by when they have. */
 const STREAKS = [40, 200] as const;
 /** Blocks round the horizon, and how many a second the far and the near bank drift per metre per second of wind. */

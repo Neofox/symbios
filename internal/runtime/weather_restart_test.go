@@ -117,10 +117,10 @@ func TestStormRestartParity(t *testing.T) {
 			t.Fatalf("expected a fractional southeast mm at tick 54000: tick %d, regions %v", cp.Tick, regions)
 		}
 		before := allEvents(t, log)
-		// Seventeen settlement events follow the weather boundary. The
-		// eighteenth credits the first southeast millimetre over the pond.
-		if len(before) != int(cp.EventCursor)+18 || before[len(before)-1].Tick != pondPulseTick {
-			t.Fatalf("expected eighteen events after cursor %d, got %d total", cp.EventCursor, len(before))
+		// Two flows follow the weather boundary. The third event credits the
+		// first southeast millimetre over the pond.
+		if len(before) != int(cp.EventCursor)+3 || before[len(before)-1].Tick != pondPulseTick {
+			t.Fatalf("expected three events after cursor %d, got %d total", cp.EventCursor, len(before))
 		}
 		recovered, err := runtime.Restore(t.Context(), cfg, data, runtime.ProductionSystems(), log)
 		if err != nil {

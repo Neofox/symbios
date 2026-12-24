@@ -91,6 +91,7 @@ function performClip(activity: Activity, around: Around): ClipName {
     case "craft":
       return activity.kind;
     case "dig":
+    case "break_ice":
       return around.ahead ? "dig_ahead" : "dig";
     case "place":
     case "build_block":

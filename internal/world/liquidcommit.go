@@ -178,7 +178,7 @@ func sameBody(a, b contracts.WaterBody) bool {
 	frozen := func(p *bool) bool { return p != nil && *p }
 	return a.ID == b.ID && a.Kind == b.Kind && a.Anchor == b.Anchor && a.LevelMm == b.LevelMm &&
 		value(a.VolumeLiters) == value(b.VolumeLiters) && value(a.InflowLitersPerTick) == value(b.InflowLitersPerTick) &&
-		slices.Equal(a.Falls, b.Falls) && slices.Equal(a.Pending, b.Pending) && frozen(a.Frozen) == frozen(b.Frozen)
+		slices.Equal(a.Falls, b.Falls) && slices.Equal(a.Pending, b.Pending) && frozen(a.Frozen) == frozen(b.Frozen) && slices.Equal(a.Holes, b.Holes)
 }
 
 // bodyChange is a flow event's water: the full body of each body whose

@@ -164,23 +164,26 @@ const samePos = (p: BlockPos, q: BlockPos): boolean => p.x === q.x && p.y === q.
 const sameFalls = (a: WaterBody, b: WaterBody): boolean =>
   a.falls.length === b.falls.length && a.falls.every((f, k) => f.to === b.falls[k]!.to && samePos(f.at, b.falls[k]!.at));
 
+const sameHoles = (a: WaterBody, b: WaterBody): boolean =>
+  (a.holes?.length ?? 0) === (b.holes?.length ?? 0) && (a.holes ?? []).every((h, k) => samePos(h, b.holes![k]!));
+
 /** Whether two bodies are equal field by field, pending seeds included. */
 export function sameBody(a: WaterBody, b: WaterBody): boolean {
   const p = a.pending ?? [], q = b.pending ?? [];
   return (
     a.id === b.id && a.kind === b.kind && samePos(a.anchor, b.anchor) &&
     a.levelMm === b.levelMm && a.volumeLiters === b.volumeLiters && a.inflowLitersPerTick === b.inflowLitersPerTick &&
-    (a.frozen === true) === (b.frozen === true) && sameFalls(a, b) && p.length === q.length && p.every((c, k) => samePos(c, q[k]!))
+    (a.frozen === true) === (b.frozen === true) && sameHoles(a, b) && sameFalls(a, b) && p.length === q.length && p.every((c, k) => samePos(c, q[k]!))
   );
 }
 
 /**
  * Whether two bodies draw the same surface (plan 5, V2): the same ID, kind, level, falls and
- * frozen state (W2.1: ice is another look). A body's volume, inflow, anchor and pending seeds do
+ * frozen state (W2.1: ice is another look) with the holes in it. A body's volume, inflow, anchor and pending seeds do
  * not show; its cells are the Ground's labels.
  */
 export function sameSurface(a: WaterBody, b: WaterBody): boolean {
-  return a.id === b.id && a.kind === b.kind && a.levelMm === b.levelMm && (a.frozen === true) === (b.frozen === true) && sameFalls(a, b);
+  return a.id === b.id && a.kind === b.kind && a.levelMm === b.levelMm && (a.frozen === true) === (b.frozen === true) && sameHoles(a, b) && sameFalls(a, b);
 }
 
 /** IDs, ascending, of bodies that differ between two lists (added, removed or changed). */

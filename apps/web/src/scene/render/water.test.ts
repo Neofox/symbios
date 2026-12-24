@@ -1,6 +1,7 @@
 import type { Color, Mesh, Object3D, ShaderMaterial } from "three";
 import { describe, expect, it } from "vitest";
 import { sameBody, sameSurface } from "../blocks/store.ts";
+import type { Ground } from "../blocks/ground.ts";
 import { body, changeBetween, editBetween, fixture, floor, type Fixture, type Setter } from "../blocks/test-fixture.ts";
 import type { BlockPublication } from "../blocks/sync.ts";
 import { lightingFor } from "./daylight.ts";
@@ -423,6 +424,36 @@ describe("frozen bodies (W2.1)", () => {
     rig.apply(iced.update({ ...thaw, previous: freeze.store }), { ...thaw, previous: freeze.store });
     expect(p1(rig)).toHaveLength(1);
     expect((p1(rig)[0]!.material as ShaderMaterial).uniforms.uOpacity!.value).toBe(192 / 255);
+    rig.dispose();
+  });
+
+  it("draws a hole as open water a little below the ice, with cut sides, and closes it", () => {
+    const start = pool();
+    const rig = createWater();
+    rig.apply(start.ground);
+    const change = (from: Ground, holes: { x: number; y: number; z: number }[] | undefined, seq: number) => {
+      const { frozen: _f, holes: _h, ...rest } = structuredClone(from.store.waterBody("p1")!);
+      const publication: BlockPublication = { kind: "edit", previous: from.store, ...from.store.applyChange({ cells: [], wet: [], bodies: [{ ...rest, frozen: true, ...(holes && { holes }) }], removedBodies: [], chunks: [], scenery: [] }, seq) };
+      const next = from.update(publication);
+      rig.apply(next, publication);
+      return next;
+    };
+    const open = () => rig.group.children.filter((o): o is Mesh => o.name.endsWith("_p1_holes"));
+    const area = (m: Mesh) => m.geometry.index!.count;
+    const iced = change(start.ground, undefined, 1);
+    const closed = area(p1(rig)[0]!);
+    expect(open()).toHaveLength(0);
+    const holed = change(iced, [{ x: 17, y: 4, z: 17 }], 2);
+    expect(open()).toHaveLength(1);
+    expect((open()[0]!.material as ShaderMaterial).uniforms.uOpacity!.value).toBe(192 / 255);
+    expect((p1(rig)[0]!.material as ShaderMaterial).uniforms.uOpacity!.value).toBe(ICE_LOOK.opacity);
+    const at = open()[0]!.geometry.getAttribute("position");
+    expect(at.count).toBe(4);
+    expect(at.getY(0)).toBeCloseTo(0.2 - 0.12);
+    expect(area(p1(rig)[0]!)).toBeGreaterThan(closed + 4 * 6 - 1); // the four sides, and more tops around the gap
+    change(holed, undefined, 3);
+    expect(open()).toHaveLength(0);
+    expect(area(p1(rig)[0]!)).toBe(closed);
     rig.dispose();
   });
 

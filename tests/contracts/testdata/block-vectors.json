@@ -24408,6 +24408,85 @@
    "worldFingerprint": "342eb63f1b7ad418"
   },
   {
+   "name": "the same chunks, snow and bodies with two holes in the ice",
+   "chunkFingerprints": [
+    "4965633b12cca60e",
+    "",
+    "8033a9ad4f533ccd",
+    "09386faeaabe7507"
+   ],
+   "water": [
+    {
+     "id": "wb_pool",
+     "kind": "pool",
+     "anchor": {
+      "x": 5,
+      "y": 8,
+      "z": 16
+     },
+     "levelMm": -3625,
+     "volumeLiters": 1594,
+     "falls": [
+      {
+       "at": {
+        "x": 5,
+        "y": 8,
+        "z": 16
+       },
+       "to": "wb_sea"
+      }
+     ],
+     "frozen": true,
+     "holes": [
+      {
+       "x": 5,
+       "y": 3,
+       "z": 6
+      },
+      {
+       "x": 260,
+       "y": 3,
+       "z": 6
+      }
+     ]
+    },
+    {
+     "id": "wb_sea",
+     "kind": "sea",
+     "anchor": {
+      "x": 0,
+      "y": 4,
+      "z": 0
+     },
+     "levelMm": -5125,
+     "falls": []
+    }
+   ],
+   "snow": [
+    {
+     "x": 0,
+     "z": 0,
+     "level": 1
+    },
+    {
+     "x": 4,
+     "z": 0,
+     "level": 2
+    },
+    {
+     "x": 0,
+     "z": 4,
+     "level": 1
+    },
+    {
+     "x": 28,
+     "z": 28,
+     "level": 2
+    }
+   ],
+   "worldFingerprint": "db2e5e831958bbb1"
+  },
+  {
    "name": "the same chunks, snow and bodies with the pool thawed",
    "chunkFingerprints": [
     "4965633b12cca60e",

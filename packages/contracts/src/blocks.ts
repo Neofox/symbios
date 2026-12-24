@@ -256,7 +256,18 @@ function terrainDigest(chunks: readonly string[], bodies: readonly WaterBody[]):
     });
     parts.push(seeds);
     // Format 3: a frozen body ends with a 1 byte, any other with a 0 byte.
-    parts.push(Uint8Array.of(b.frozen ? 1 : 0));
+    // One with holes in its ice ends with a 2, their count and each cell.
+    const holes = b.holes ?? [];
+    const end = new Uint8Array(holes.length ? 3 + 6 * holes.length : 1);
+    const ev = new DataView(end.buffer);
+    ev.setUint8(0, holes.length ? 2 : b.frozen ? 1 : 0);
+    if (holes.length) ev.setUint16(1, holes.length, true);
+    holes.forEach((h, k) => {
+      ev.setInt16(3 + 6 * k, h.x, true);
+      ev.setInt16(5 + 6 * k, h.y, true);
+      ev.setInt16(7 + 6 * k, h.z, true);
+    });
+    parts.push(end);
   }
   const total = parts.reduce((n, p) => n + p.length, 0);
   const buf = new Uint8Array(total);

@@ -302,7 +302,7 @@ func (s *State) setWater(bodies []contracts.WaterBody) {
 		}
 	}
 	for i := range bodies {
-		bodies[i].Frozen = s.frozenFlag(bodies[i].ID)
+		bodies[i].Frozen, bodies[i].Holes = s.frozenFlag(bodies[i].ID), s.holesOf(bodies[i].ID)
 	}
 	for _, w := range bodies {
 		b, ok := x.slotOf(w.ID)

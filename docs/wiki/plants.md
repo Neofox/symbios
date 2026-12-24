@@ -16,9 +16,9 @@ On the [workshop trip](/lab#replay-the-workshop), the creature sowed two flax se
 
 | Plant | Harvest tick | What it supplied |
 | --- | ---: | --- |
-| Flax `scn_001512` | 6,126,767 | Three fibre for the [loom](/recipes#thread) |
-| Flax `scn_001513` | 6,126,798 | Three more fibre |
-| Wheat `scn_001514` | 6,126,829 | Three grain, one milled into [flour](/recipes#flour) |
+| Flax `scn_001428` | 6,126,767 | Three fibre for the [loom](/recipes#thread) |
+| Flax `scn_001429` | 6,126,798 | Three more fibre |
+| Wheat `scn_001430` | 6,126,829 | Three grain, one milled into [flour](/recipes#flour) |
 
 The creature had already used the wild flax for rope and left the wild wheat standing. The fibre and grain above came from its own garden. See the [harvest record](/source/docs/superpowers/evidence/2026-12-15-w6/trip.md.txt) for each bed and its payments.
 

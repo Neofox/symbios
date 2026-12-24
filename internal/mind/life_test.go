@@ -48,6 +48,8 @@ type life struct {
 	alters func(*contracts.Observation)
 	// carries is what it wakes with, instead of three berries and two seeds.
 	carries []contracts.ItemStack
+	// where is another world than the installed one.
+	where func() (runtime.WorldData, error)
 	// blocks are the cells that were built or dug, as the world has them now.
 	blocks map[contracts.BlockPos]string
 	// created are the things that came to stand in the world, and events what
@@ -56,6 +58,8 @@ type life struct {
 	events  []contracts.WorldEvent
 	// visits are the letters that a visitor writes, by when they arrive.
 	visits map[contracts.Tick][]contracts.NewLetter
+	// needs are what its body missed, once a minute.
+	needs []contracts.Needs
 }
 
 var errOver = errors.New("over")
@@ -104,7 +108,11 @@ func newLife(t testing.TB, birth mind.Birth, keep bool, think func(mind.Question
 
 func (l *life) run(t testing.TB, ticks contracts.Tick) {
 	t.Helper()
-	data, err := installed()
+	from := installed
+	if l.where != nil {
+		from = l.where
+	}
+	data, err := from()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,6 +156,9 @@ func (l *life) run(t testing.TB, ticks contracts.Tick) {
 					l.ended[a.CommandID] = name
 				}
 			}
+		}
+		if s.Tick%600 == 0 {
+			l.needs = append(l.needs, s.Entity("ent_000001").Creature.Needs)
 		}
 		at := s.Entity("ent_000001").Transform.Position
 		if s.Tick > 0 {

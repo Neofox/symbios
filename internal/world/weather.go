@@ -10,13 +10,16 @@ import (
 	"symbios/generated/go/contracts"
 )
 
-// Weather law v2. Targets come from the manifest's climate curves; the RNG
-// seed strings keep their v1 spelling. A sample holds for five simulated minutes, rounded up to
-// a whole tick. Region IDs seed independent PCG streams using FNV-1a-64 of
-// "weather.v1/<id>" XOR the manifest seed. Region order is z, then x.
+// Weather law v3. Targets come from the manifest's climate curves; the RNG
+// seed string keeps its v1 spelling. A sample holds for five simulated minutes, rounded up to
+// a whole tick. The island is small and has one weather: all four quadrants draw
+// the same PCG stream, seeded with FNV-1a-64 of weatherStream XOR the manifest
+// seed, and so always agree (ADR 0032). They stay apart in the records because the World
+// Lab measures by quadrant and can rain on one alone. Region order is z, then x.
 // Temperature is in tenths of °C, humidity and cloud in permille, wind in
 // tenths of m/s, rain in whole mm/hour. All divisions truncate toward zero.
 // The equations below and TestWeatherSeedVectors pin the restart law.
+const weatherStream = "weather.v1/southeast"
 const weatherIntervalMillis = 300_000
 const maxWeatherRainMmPerHour = 44 // (1000-735)/6, at saturated humidity and cloud cover
 const weatherMemory = 128          // exponential mean with weight 1/128 per sample (~10.7 simulated hours)
@@ -84,7 +87,7 @@ func (s *State) initWeather() {
 	w := &weatherState{}
 	for i, id := range weatherRegions {
 		h := fnv.New64a()
-		h.Write([]byte("weather.v1/" + id))
+		h.Write([]byte(weatherStream))
 		r := &w.Regions[i]
 		r.ID, r.RNG = id, NewRand(s.Seed^h.Sum64())
 		r.TemperatureDeciC = bounded(temp+r.jitter(15), -400, 500)
@@ -104,7 +107,7 @@ type WeatherSystem struct{}
 func (WeatherSystem) Name() string       { return "weather" }
 func (WeatherSystem) Dirty(*State) []int { return nil }
 func (WeatherSystem) Spec() SystemSpec {
-	return SystemSpec{Version: 2, Reads: []Facet{FacetWeather}, Writes: []Facet{FacetWeather}}
+	return SystemSpec{Version: 3, Reads: []Facet{FacetWeather}, Writes: []Facet{FacetWeather}}
 }
 func (WeatherSystem) Cadence(s *State) int {
 	return int((weatherIntervalMillis + s.StepMillis - 1) / s.StepMillis)

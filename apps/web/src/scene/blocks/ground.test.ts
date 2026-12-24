@@ -707,4 +707,12 @@ describe("ice footing (W2.1)", () => {
     const open = iced.update({ ...thaw, previous: freeze.store });
     expect(open.supportBelow(x, 5, z)?.block.y).toBe(3);
   });
+
+  it("does not stand on a hole in the ice", () => {
+    const f = pond();
+    const applied = f.store.applyChange({ cells: [], wet: [], bodies: [{ ...structuredClone(f.store.waterBody("p1")!), frozen: true, holes: [{ x: 9, y: 4, z: 9 }] }], removedBodies: [], chunks: [], scenery: [] }, 1);
+    const iced = f.ground.update({ kind: "edit", previous: f.store, ...applied });
+    expect(iced.supportBelow(x, 5, z)?.block.y).toBe(3);
+    expect(iced.supportBelow(x + 0.5, 5, z)?.block).toEqual({ x: 10, y: 4, z: 9 });
+  });
 });

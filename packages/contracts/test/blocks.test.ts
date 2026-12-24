@@ -121,6 +121,7 @@ describe("vectors", () => {
     const snowy = named("snow patches and a frozen body");
     const bare = named("the same chunks and bodies without snow");
     const thawed = named("the same chunks, snow and bodies with the pool thawed");
+    const holed = named("the same chunks, snow and bodies with two holes in the ice");
     const base = vectors.worldCases[0]!.world;
     const water = parse("BlockWorld", { ...base, water: snowy.water }).water;
     const snow = parse("BlockWorld", { ...base, snow: snowy.snow }).snow!;
@@ -130,7 +131,8 @@ describe("vectors", () => {
     expect(got).toBe(snowy.worldFingerprint);
     expect(worldFingerprint(bare.chunkFingerprints, water, [], [], [])).toBe(bare.worldFingerprint);
     expect(worldFingerprint(thawed.chunkFingerprints, parse("BlockWorld", { ...base, water: thawed.water }).water, [], [], snow)).toBe(thawed.worldFingerprint);
-    expect(new Set([got, bare.worldFingerprint, thawed.worldFingerprint]).size).toBe(3);
+    expect(worldFingerprint(holed.chunkFingerprints, parse("BlockWorld", { ...base, water: holed.water }).water, [], [], snow)).toBe(holed.worldFingerprint);
+    expect(new Set([got, bare.worldFingerprint, thawed.worldFingerprint, holed.worldFingerprint]).size).toBe(4);
     expect(worldFingerprint(snowy.chunkFingerprints, water, [], [], [{ ...snow[0]!, level: 2 }, ...snow.slice(1)])).not.toBe(got);
   });
 

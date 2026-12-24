@@ -23,7 +23,7 @@ const drainedMm = 5500
 const restartWallMilli = 1_796_637_600_000
 
 func restartConfig() runtime.Config {
-	return runtime.Config{CheckpointEveryTicks: 195, Logger: slog.New(slog.DiscardHandler), Now: func() time.Time { return time.UnixMilli(restartWallMilli) }}
+	return runtime.Config{CheckpointEveryTicks: 209, Logger: slog.New(slog.DiscardHandler), Now: func() time.Time { return time.UnixMilli(restartWallMilli) }}
 }
 
 // tickView is what must stay equal tick for tick across the restart (J2).
@@ -77,7 +77,7 @@ func viewOf(t *testing.T, r *runtime.Runtime) (contracts.Tick, tickView) {
 	return snap.Tick, tickView{fingerprint: snap.Blocks.Fingerprint, entities: jsonString(t, snap.Entities)}
 }
 
-// The 195-tick period places a checkpoint at rest (tick 5265), allowing
+// The 209-tick period places a checkpoint at rest (tick 5225), allowing
 // a direct comparison of both ledgers after all the resumed edits.
 func restBudget(t *testing.T, log runtime.EventLog, data runtime.WorldData, tick contracts.Tick) world.WaterBudget {
 	t.Helper()

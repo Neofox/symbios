@@ -51,8 +51,9 @@ type Step struct {
 	By    Layer    `json:"by"`
 
 	Began contracts.Tick `json:"began,omitzero"`
-	Had   int64          `json:"had,omitzero"` // how many of the item it had at the start
-	Got   int64          `json:"got,omitzero"` // how often it did what the step is for
+	Care  bool           `json:"care,omitzero"` // its hands see to its body in passing
+	Had   int64          `json:"had,omitzero"`  // how many of the item it had at the start
+	Got   int64          `json:"got,omitzero"`  // how often it did what the step is for
 	Acts  int            `json:"acts,omitzero"`
 	Tries int            `json:"tries,omitzero"` // actions that failed
 	Walks int            `json:"walks,omitzero"` // places it went back to in vain
@@ -150,6 +151,9 @@ func (m *Mind) carry(o contracts.Observation, seen []thing) bool {
 			in.Steps, in.Free = in.Steps[1:], m.Tick
 			continue
 		}
+		if s.Care {
+			m.tendedInVain(s.Thing)
+		}
 		// It thinks again soon. Until then it goes on with what is left.
 		m.heard("You wanted to %s, and it did not work: %s.", s.words(), why.words())
 		in.Steps, in.Stuck, in.Free = in.Steps[1:], true, m.Tick
@@ -238,6 +242,8 @@ func (s Step) words() string {
 		return "take a nap"
 	case DoFish:
 		return "go fishing"
+	case DoIce:
+		return "break the ice"
 	case DoFire:
 		return "light a fire"
 	case DoDesk:
@@ -403,6 +409,8 @@ func (m *Mind) perform(o contracts.Observation, seen []thing, s *Step) (outcome,
 		return m.naps(o, seen, s, last, came)
 	case DoFish:
 		return m.fishes(o, seen, s, last, came)
+	case DoIce:
+		return m.breaks(o, seen, s, last, came)
 	case DoFire:
 		return m.lights(o, seen, s, last, came)
 	case DoDesk:
@@ -436,7 +444,14 @@ func (m *Mind) reach(o contracts.Observation, seen []thing, s *Step, last Verb, 
 	case t != nil && !walked && came == Result(contracts.ActionReasonCodeTargetOutOfRange):
 		// It stands beside it, and still a little too far off.
 		return nil, m.act(s, Idea{Verb: GoTo, Thing: t.id, Kind: t.kind}, t.approach(0.8), o), ""
-	case t != nil && (t.cm <= near || t.id == m.Known.Beside || walked && came == Good):
+	case t != nil && t.water != nil && walked && came == Good && t.cm > 2*near && s.Tries < 3:
+		// Where it once stood there is no water now. It goes to what it sees.
+		if p := m.Known.Places[t.id]; p != nil {
+			p.Stood = nil
+		}
+		s.Tries++
+		return nil, m.act(s, Idea{Verb: GoTo, Thing: t.id, Kind: t.kind}, t.approach(1.2), o), ""
+	case t != nil && (t.cm <= near || t.id == m.Known.Beside && (t.water == nil || t.cm <= 2*near) || walked && came == Good):
 		s.Thing = t.id
 		return t, done, ""
 	case t != nil && walked && s.Tries >= 2:
@@ -514,10 +529,11 @@ func (m *Mind) head(o contracts.Observation, s *Step) (outcome, Result) {
 // taking eats or drinks, from its pack or from a thing.
 func (m *Mind) taking(o contracts.Observation, seen []thing, s *Step, last Verb, came Result) (outcome, Result) {
 	verb := map[Deed]Verb{DoEat: Eat, DoDrink: Drink}[s.Do]
-	if last == verb {
+	if last == verb && (came != Result(contracts.ActionReasonCodeTargetOutOfRange) || s.Tries >= 3) { // else it steps closer
 		if s.Got++; came != Good {
 			return stuck, came
-		} else if s.Got >= s.Count {
+		} else if s.Got >= s.Count && !(verb == Drink && s.Got < 4 && !enough(o, s.Do)) || s.Care && enough(o, s.Do) {
+			// At the water it drinks its fill, however often it meant to.
 			return done, "it_was_good"
 		}
 	}
@@ -538,8 +554,13 @@ func (m *Mind) taking(o contracts.Observation, seen []thing, s *Step, last Verb,
 		idea.Layer = by // whoever had the idea that it may be food
 	}
 	switch {
+	case t.iced() && verb == Drink:
+		if last == BreakIce && came != Good && s.Tries > 4 {
+			return stuck, came
+		}
+		return m.breaksOpen(o, seen, s, t)
 	case t.water != nil && verb == Drink:
-		return m.act(s, idea, contracts.ActionParams{DrinkParams: &contracts.DrinkParams{Source: &contracts.WaterSource{BodyID: t.water.BodyID, Cell: t.water.Nearest}}}, o), ""
+		return m.act(s, idea, contracts.ActionParams{DrinkParams: &contracts.DrinkParams{Source: &contracts.WaterSource{BodyID: t.water.BodyID, Cell: t.open()}}}, o), ""
 	case t.entity != nil && verb == Drink:
 		return m.act(s, idea, contracts.ActionParams{DrinkParams: &contracts.DrinkParams{TargetEntityID: &t.entity.EntityID}}, o), ""
 	case t.alive() || t.water != nil || verb == Drink || t.entity == nil && t.scenery == nil:
@@ -882,13 +903,15 @@ func (m *Mind) toGround(o contracts.Observation, s *Step, ground string) bool {
 
 // draw takes a litre of water from what is in sight or remembered.
 func (m *Mind) draw(o contracts.Observation, seen []thing, s *Step) (outcome, Result) {
-	var best *thing
-	for i := range seen {
-		if t := &seen[i]; t.water != nil && m.Known.Avoid[t.id] <= m.Tick && (best == nil || t.cm < best.cm) {
-			best = t
+	best := m.nearestDraw(seen)
+	if best != nil && best.iced() && (best.cm <= near || s.Spot == best.id && s.Came == Good) {
+		if how, _ := m.breaksOpen(o, seen, s, best); how == acting {
+			return how, ""
 		}
+		m.Known.Avoid[best.id] = m.Tick + m.ticks(60*60_000)
+		return m.draw(o, seen, s)
 	}
-	if best != nil && best.water.Source == nil && (best.cm <= 300 || s.Spot == best.id && s.Came == Good) {
+	if best != nil && !best.iced() && best.water.Source == nil && (best.cm <= 300 || s.Spot == best.id && s.Came == Good) {
 		// From this one nothing can be drawn, as from the sea.
 		m.Known.Avoid[best.id] = m.Tick + m.ticks(dayMillis)
 		return m.draw(o, seen, s)
