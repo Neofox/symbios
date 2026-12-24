@@ -1,7 +1,7 @@
 // Plan 6: the fixtures and furniture the cottage places (ladder, door, bed, table, lantern, window)
 // follow the voxel-look study. Their footprints come from their voxel bounds, their sizes from the
 // study's proportions against the creature, and their colours from the study's ramps only.
-import { type AssetDefinition, parse } from "@symbios/contracts";
+import { type AssetDefinition, parse, parseJSON } from "@symbios/contracts";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import catalogJson from "../../../../../assets/runtime/manifest.json" with { type: "json" };
@@ -113,7 +113,9 @@ describe("plan 6 furniture", () => {
 });
 
 describe("things to live with, and finds", () => {
-  const { objects } = JSON.parse(readFileSync(new URL("worlds/island/manifest.json", repo), "utf8")).workshop as { objects: { assetId: string; itemType: string; slots?: number; bears?: string[]; lightPermille?: number }[] };
+  const { workshop: { objects }, finds } = parseJSON("WorldManifest", readFileSync(new URL("worlds/island/manifest.json", repo), "utf8"));
+  const trade = finds!.trade!;
+  const goods = trade.orders.filter(order => order.once).flatMap(order => order.gives.map(gift => gift.itemType));
   const FURNITURE = ["chest", "chair", "shelf", "rug", "vase", "flower_pot", "flag", "scarecrow", "birdhouse", "wind_chime", "sundial", "bell", "book", "telescope", "glass_lamp"].map((n) => `furniture.${n}`);
   const FINDS = objects.map((o) => o.assetId).filter((id) => id.startsWith("curio."));
   const parts = async (id: string) => {
@@ -162,8 +164,33 @@ describe("things to live with, and finds", () => {
     expect(asset("item.tool.drum").attachmentPoints.map((p) => p.name)).toEqual(["grip", "skin"]);
   });
 
+  it("fits the trading boat on six by three blocks with a writing surface facing +Z at the bow", () => {
+    const boat = asset(trade.assetId);
+    expect(boat.category).toBe("structure");
+    expect(boat.blocksNavigation).toBe(true);
+    expect(boat.footprint).toEqual({ width: 6, depth: 3 });
+    expect(boat.boundsMeters.min.y).toBe(0);
+    expect(height(boat)).toBe(3);
+    expect(extentX(boat)).toBe(boat.footprint.width * BLOCK);
+    expect(extentZ(boat)).toBeLessThanOrEqual(boat.footprint.depth * BLOCK);
+    const v = catalog.voxelSizeMeters;
+    expect(boat.attachmentPoints).toContainEqual({ name: "face", position: { x: 15 * v, y: 20 * v, z: 2 * v }, yaw: 0 });
+  });
+
+  it("gives each one-off reward a placeable model and hangs the kite and lantern in the wind", async () => {
+    expect(new Set(goods).size).toBe(8);
+    for (const id of goods) {
+      expect(objects.find(o => o.itemType === id)?.assetId, id).toBe(id);
+      expect(asset(id).runtime, id).toBeDefined();
+    }
+    const mod = (await import(new URL(asset("furniture.kite").source.path, repo).href)) as { default: AssetSource };
+    const sail = mod.default.build(buildContext(islandPalette)).parts.find(p => p.name === "swing_1");
+    expect(sail?.children?.map(p => p.name)).toContain("swing_2");
+    expect(await parts("furniture.paper_lantern")).toContain("swing_1");
+  });
+
   it("shines only where the workshop gives light", async () => {
-    for (const id of [...FURNITURE, ...FINDS]) {
+    for (const id of [...FURNITURE, ...FINDS, ...goods]) {
       const glows = (await colourNames(id)).filter((n) => islandPalette.get(islandPalette.index(n)).emissive > 0);
       expect(glows.length > 0, id).toBe(objects.some((o) => o.assetId === id && o.lightPermille !== undefined));
     }

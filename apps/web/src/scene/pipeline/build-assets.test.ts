@@ -50,13 +50,13 @@ it("keeps every workshop mesh inside its rotated footprint and exports the stati
   const stations = new Set(workshop.stations.map(s => s.assetId));
   const held = workshop.tools.map(t => `item.${t.itemType}`);
   const placed = workshop.objects.map(o => o.assetId);
-  // One walks through a door and a ladder, and over a rug, a book and all that is found. Every other placed object blocks.
+  // One walks through a door and a ladder, under a parasol, and over a rug, a book and all that is found. Every other placed object blocks.
   const climbable = new Set(workshop.objects.filter(o => o.climbable).map(o => o.assetId));
   const finds = placed.filter(id => id.startsWith("curio."));
-  const walkThrough = new Set(["furniture.door", "furniture.rug", "furniture.book", ...climbable, ...finds]);
+  const walkThrough = new Set(["furniture.door", "furniture.rug", "furniture.book", "furniture.parasol", ...climbable, ...finds]);
   expect(stations.size).toBe(7);
   expect(finds).toHaveLength(16);
-  expect(placed).toHaveLength(55);
+  expect(placed).toHaveLength(63);
   expect([...climbable]).toEqual(["furniture.ladder"]);
   expect(held).toHaveLength(4);
   for (const assetId of [...placed, ...held]) {

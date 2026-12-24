@@ -3437,6 +3437,92 @@
       }
     },
     {
+      "assetId": "furniture.globe",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/props/furniture.globe.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/furniture.globe.glb",
+        "sizeBytes": 36344,
+        "triangles": 760
+      },
+      "dimensionsVoxels": {
+        "x": 8,
+        "y": 19,
+        "z": 8
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.25,
+          "y": 0,
+          "z": -0.25
+        },
+        "max": {
+          "x": 0.25,
+          "y": 1.1875,
+          "z": 0.25
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "furniture.gramophone",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/props/furniture.gramophone.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/furniture.gramophone.glb",
+        "sizeBytes": 45176,
+        "triangles": 934
+      },
+      "dimensionsVoxels": {
+        "x": 8,
+        "y": 20,
+        "z": 8
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.25,
+          "y": 0,
+          "z": -0.25
+        },
+        "max": {
+          "x": 0.25,
+          "y": 1.25,
+          "z": 0.25
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
       "assetId": "furniture.hanging",
       "version": 1,
       "category": "furniture",
@@ -3475,6 +3561,49 @@
       "attachmentPoints": [],
       "provenance": {
         "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "furniture.kite",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/props/furniture.kite.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/furniture.kite.glb",
+        "sizeBytes": 27768,
+        "triangles": 536
+      },
+      "dimensionsVoxels": {
+        "x": 8,
+        "y": 48,
+        "z": 8
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.25,
+          "y": 0,
+          "z": -0.25
+        },
+        "max": {
+          "x": 0.25,
+          "y": 3,
+          "z": 0.25
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
         "tool": "symbios-voxel-pipeline",
         "license": "LicenseRef-Symbios-Original"
       }
@@ -3609,6 +3738,92 @@
       }
     },
     {
+      "assetId": "furniture.paper_lantern",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/props/furniture.paper_lantern.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/furniture.paper_lantern.glb",
+        "sizeBytes": 24460,
+        "triangles": 480
+      },
+      "dimensionsVoxels": {
+        "x": 8,
+        "y": 31,
+        "z": 7
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.25,
+          "y": 0,
+          "z": -0.25
+        },
+        "max": {
+          "x": 0.25,
+          "y": 1.9375,
+          "z": 0.1875
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "furniture.parasol",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/props/furniture.parasol.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/furniture.parasol.glb",
+        "sizeBytes": 68824,
+        "triangles": 1448
+      },
+      "dimensionsVoxels": {
+        "x": 16,
+        "y": 40,
+        "z": 16
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.5,
+          "y": 0,
+          "z": -0.5
+        },
+        "max": {
+          "x": 0.5,
+          "y": 2.5,
+          "z": 0.5
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
       "assetId": "furniture.print",
       "version": 1,
       "category": "furniture",
@@ -3647,6 +3862,49 @@
       "attachmentPoints": [],
       "provenance": {
         "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "furniture.rocking_horse",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/props/furniture.rocking_horse.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/furniture.rocking_horse.glb",
+        "sizeBytes": 51628,
+        "triangles": 1092
+      },
+      "dimensionsVoxels": {
+        "x": 16,
+        "y": 19,
+        "z": 8
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.5,
+          "y": 0,
+          "z": -0.25
+        },
+        "max": {
+          "x": 0.5,
+          "y": 1.1875,
+          "z": 0.25
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 1
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
         "tool": "symbios-voxel-pipeline",
         "license": "LicenseRef-Symbios-Original"
       }
@@ -3776,6 +4034,49 @@
       "attachmentPoints": [],
       "provenance": {
         "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "furniture.ship_clock",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/props/furniture.ship_clock.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/furniture.ship_clock.glb",
+        "sizeBytes": 21072,
+        "triangles": 428
+      },
+      "dimensionsVoxels": {
+        "x": 8,
+        "y": 15,
+        "z": 6
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.25,
+          "y": 0,
+          "z": -0.1875
+        },
+        "max": {
+          "x": 0.25,
+          "y": 0.9375,
+          "z": 0.1875
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
         "tool": "symbios-voxel-pipeline",
         "license": "LicenseRef-Symbios-Original"
       }
@@ -3958,6 +4259,49 @@
       "attachmentPoints": [],
       "provenance": {
         "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "furniture.tea_set",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/props/furniture.tea_set.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/furniture.tea_set.glb",
+        "sizeBytes": 18680,
+        "triangles": 376
+      },
+      "dimensionsVoxels": {
+        "x": 8,
+        "y": 7,
+        "z": 8
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.25,
+          "y": 0,
+          "z": -0.25
+        },
+        "max": {
+          "x": 0.25,
+          "y": 0.4375,
+          "z": 0.25
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
         "tool": "symbios-voxel-pipeline",
         "license": "LicenseRef-Symbios-Original"
       }
@@ -5912,6 +6256,60 @@
         "tool": "symbios-voxel-pipeline",
         "license": "LicenseRef-Symbios-Original",
         "notes": "Old lighthouse, third of five stages: the tower."
+      }
+    },
+    {
+      "assetId": "landmark.trade_boat",
+      "version": 1,
+      "category": "structure",
+      "source": {
+        "path": "assets/source/coast/landmark.trade_boat.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/coast/landmark.trade_boat.glb",
+        "sizeBytes": 273912,
+        "triangles": 5848
+      },
+      "dimensionsVoxels": {
+        "x": 48,
+        "y": 48,
+        "z": 22
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -1.5,
+          "y": 0,
+          "z": -0.6875
+        },
+        "max": {
+          "x": 1.5,
+          "y": 3,
+          "z": 0.6875
+        }
+      },
+      "footprint": {
+        "width": 6,
+        "depth": 3
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [
+        {
+          "name": "face",
+          "position": {
+            "x": 0.9375,
+            "y": 1.25,
+            "z": 0.125
+          },
+          "yaw": 0
+        }
+      ],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "The boat of somebody who wants to swap things. Its bow is +X, and the board's face looks to +Z."
       }
     },
     {
