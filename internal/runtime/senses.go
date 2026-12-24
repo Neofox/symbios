@@ -218,6 +218,10 @@ func (s senses) mean(cmd contracts.ActionCommand) (contracts.ActionCommand, bool
 		p := *a.HandleAnimalParams
 		item(&p.ItemType)
 		a.HandleAnimalParams = &p
+	case a.PlaceParams != nil:
+		p := *a.PlaceParams
+		p.ItemType = one(p.ItemType)
+		a.PlaceParams = &p
 	case a.PutInParams != nil:
 		p := *a.PutInParams
 		p.ItemType = one(p.ItemType)

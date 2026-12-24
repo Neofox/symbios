@@ -14,7 +14,7 @@ import (
 const (
 	DoRestore Deed = "restore"
 
-	lighthouse = "landmark.lighthouse"
+	lighthouse = "old lighthouse"
 	egg        = "material.egg"
 	chart      = "curio.map"
 	treasure   = "curio.treasure_box"
@@ -25,6 +25,9 @@ const (
 	// wornFrom is from how few further uses on a tool is as good as worn out.
 	wornFrom = 6
 )
+
+// boxes hold something, and are opened in the hands.
+var boxes = []string{treasure, seaChest, "curio.crate"}
 
 // wants says what an old thing still takes, in the words of its marks.
 func wants(stacks []Stack) string {
@@ -180,7 +183,7 @@ func (m *Mind) upkeep(o contracts.Observation) []string {
 			out = append(out, fmt.Sprintf("you carry %d fresh things that will go off, and things that are dried, salted or boiled down keep", n))
 		}
 	}
-	for _, box := range []string{treasure, seaChest, "curio.crate"} {
+	for _, box := range boxes {
 		if held(o, box) > 0 {
 			out = append(out, "you carry a "+plain(box)+" that nobody has opened yet")
 		}

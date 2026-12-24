@@ -20,11 +20,11 @@ type restorationStage struct{ rule, stage int }
 func (b *Bundle) compileRestorations() error {
 	b.restorations = map[c.Slug]restorationStage{}
 	for i, r := range b.manifest.Restorations {
-		first := b.assets[r.Stages[0].AssetID]
+		first, last := b.assets[r.Stages[0].AssetID], b.assets[r.Stages[len(r.Stages)-1].AssetID]
 		for n, st := range r.Stages {
 			a, ok := b.assets[st.AssetID]
-			if _, dup := b.restorations[st.AssetID]; dup || !ok || a.size != first.size || a.blocks != first.blocks {
-				return fmt.Errorf("world: stage %s of the %s needs a model of its own that covers the same ground", st.AssetID, r.Label)
+			if _, dup := b.restorations[st.AssetID]; dup || !ok || a.size != first.size || a.blocks != first.blocks || a.top > last.top {
+				return fmt.Errorf("world: stage %s of the %s needs a model of its own that covers the same ground and is no higher than the last", st.AssetID, r.Label)
 			}
 			if (n == len(r.Stages)-1) != (len(st.Wants) == 0) || !withinUnitLimit(st.Wants) {
 				return fmt.Errorf("world: every stage of the %s but the last wants something", r.Label)

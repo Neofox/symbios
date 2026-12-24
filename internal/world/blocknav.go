@@ -106,7 +106,14 @@ func (b *Bundle) entityBox(e c.Entity) (blockBox, error) {
 		}
 		turns = c.QuarterTurns((int(nearest)%4 + 4) % 4)
 	}
-	return b.assetBox(e.AssetID, e.Transform.Position, turns, e.Construction)
+	asset := e.AssetID
+	if at, ok := b.restorations[asset]; ok {
+		// What can be built up again has the room of the finished thing from the
+		// start. Otherwise it could grow into what somebody put above it.
+		stages := b.manifest.Restorations[at.rule].Stages
+		asset = stages[len(stages)-1].AssetID
+	}
+	return b.assetBox(asset, e.Transform.Position, turns, e.Construction)
 }
 func (box blockBox) each(fn func(Cell)) {
 	box.every(func(p Cell) bool { fn(p); return true })

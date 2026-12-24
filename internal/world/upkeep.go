@@ -91,6 +91,15 @@ func (s *State) morning() bool {
 	return s.Tick > 0 && int64(s.Tick)%day == 0
 }
 
+// anybodyAwake reports whether any creature has its mind. While none has,
+// nothing goes off, in no pack and in no chest.
+func (s *State) anybodyAwake() bool {
+	return slices.ContainsFunc(s.order, func(id c.EntityID) bool {
+		b := s.entities[id].Creature
+		return b != nil && b.DozingSince == nil
+	})
+}
+
 // goesOff lets one part in keepsDays of all fresh food go off, in every pack
 // and in everything that holds things, where it keeps twice as long. What
 // does not come out even is drawn from the day, the holder and the item.

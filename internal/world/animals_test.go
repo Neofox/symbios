@@ -122,7 +122,7 @@ func keepToGoodGround(t *testing.T, s *State) {
 		}
 	}
 	// Nobody picks the eggs up, so the hens stop when enough of them lie about.
-	if eggs < 2 || eggs > 6 {
+	if eggs < 2 || eggs > 4 {
 		t.Errorf("%d eggs in a day", eggs)
 	}
 	// Sheep are out all day; rabbits lie down for the middle of it.

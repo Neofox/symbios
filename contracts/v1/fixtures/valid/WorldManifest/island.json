@@ -4436,6 +4436,18 @@
       "durationMillis": 2000
     },
     {
+      "recipeId": "recipe.mortar_grey",
+      "inputs": [{"itemType": "block.sand", "quantity": 1}, {"itemType": "block.grey_clay", "quantity": 1}, {"itemType": "material.water", "quantity": 1}],
+      "outputs": [{"itemType": "material.mortar", "quantity": 1}],
+      "durationMillis": 2000
+    },
+    {
+      "recipeId": "recipe.mortar_red",
+      "inputs": [{"itemType": "block.sand", "quantity": 1}, {"itemType": "block.red_clay", "quantity": 1}, {"itemType": "material.water", "quantity": 1}],
+      "outputs": [{"itemType": "material.mortar", "quantity": 1}],
+      "durationMillis": 2000
+    },
+    {
       "recipeId": "recipe.brick_wall",
       "inputs": [{"itemType": "block.brick", "quantity": 4}, {"itemType": "material.mortar", "quantity": 1}],
       "outputs": [{"itemType": "block.brick_wall", "quantity": 1}],

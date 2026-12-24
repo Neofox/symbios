@@ -325,9 +325,6 @@ func (k *Known) keep(seen []glimpse, saved contracts.Tick) []glimpse {
 				k.watchReturn(&now, g.Tick)
 			} else {
 				now.Shows = len(now.Had) > 0
-				if (now.Kind == treasure || now.Kind == seaChest) && len(k.Charts) > 0 {
-					k.Charts = slices.Clone(k.Charts[1:]) // one of its maps led here, and it cannot know which
-				}
 			}
 			if id == g.Beside && !now.Moves && (!strings.HasPrefix(now.Kind, "water.") || distance(g.At, now.At) <= 2*near) {
 				now.Stood = &g.At

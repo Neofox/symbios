@@ -40,7 +40,8 @@ with ivy. Four parts follow each other, and each takes what the one before does 
 - `put_in` brings it there, in any amounts and over any number of days. It takes no more than it
   wants, and nothing else (`not_wanted`). Nothing can be taken out again.
 - When a part is complete it stands at once (`restoration`), and the tower grows. It stands on the
-  same ground from the first part to the last, so no way is ever cut off.
+  same ground from the first part to the last, so no way is ever cut off, and from the start nothing can be put
+  where the whole tower will be.
 - When all of it stands, it shines by night. And then crates wash ashore, because ships can find the
   island again.
 
@@ -50,7 +51,7 @@ map: a treasure box or a sea chest, which is picked up and opened in the hands. 
 found once.
 
 **Hens live by the cottage.** Four of them scratch about west of it. Each leaves an egg now and then,
-never more than six lie about, and an egg makes a fried egg, an omelette or a cake.
+never more than four lie about, and an egg makes a fried egg, an omelette or a cake.
 
 **The mind** gets one new deed, `restore`: its hands get what the next part takes, as far as they know
 how, bring it there, and say what is missing. It hears of a worn tool, of food that went off and of

@@ -62,6 +62,8 @@ func islandPrices() []c.Recipe {
 	add("wet_clay", "", one("material.wet_clay"), clay, water)
 	add("brick_wall", "", one("block.brick_wall"), stack("block.brick", 4), mortar)
 	add("mortar", "", mortar, sand, clay, water)
+	add("mortar_grey", "", mortar, sand, one("block.grey_clay"), water)
+	add("mortar_red", "", mortar, sand, one("block.red_clay"), water)
 	add("cobble", "", one("block.cobble"), stone)
 	add("stone_wall", "", one("block.stone_wall"), cobble, mortar)
 	add("glued_stone_wall", "", one("block.stone_wall"), cobble, glue)

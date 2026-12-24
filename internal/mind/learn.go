@@ -3,6 +3,7 @@ package mind
 import (
 	"maps"
 	"slices"
+	"strings"
 
 	"symbios/generated/go/contracts"
 )
@@ -382,7 +383,10 @@ func (m *Mind) together(o contracts.Observation, seen []thing, p *Plan) (outcome
 		return stop("gave_up")
 	}
 	if short != "" && !knew {
-		return stop("scarce:" + short[min(len("lacks:"), len(short)):]) // it may take more of them
+		if item, ok := strings.CutPrefix(string(short), "lacks:"); ok {
+			short = Result("scarce:" + item) // it may take more of them
+		}
+		return stop(short)
 	}
 	if knew {
 		// Neither right nor wrong: it is nothing new.

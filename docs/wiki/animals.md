@@ -34,7 +34,7 @@ Pressed by hand, a piece of wool becomes a block of [felt](/materials#felt), sof
 
 ## Hens and eggs
 
-Four hens live just west of the cottage. They stay up from sunrise to sunset, scratch and peck, and let the creature come close before they flutter off. Now and then one of them leaves an [egg](/recipes#fried-egg) in the grass, until six lie about. The creature picks them up. Over a fire an egg becomes a [fried egg](/recipes#fried-egg), an [omelette](/recipes#omelette) or a [cake](/recipes#cake).
+Four hens live just west of the cottage. They stay up from sunrise to sunset, scratch and peck, and let the creature come close before they flutter off. Now and then one of them leaves an [egg](/recipes#fried-egg) in the grass, until four lie about. The creature picks them up. Over a fire an egg becomes a [fried egg](/recipes#fried-egg), an [omelette](/recipes#omelette) or a [cake](/recipes#cake).
 
 ## The dog
 

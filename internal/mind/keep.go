@@ -355,6 +355,12 @@ func (m *Mind) makesRoom(o contracts.Observation, s *Step) bool {
 		needs[on] = true
 		m.Known.wants(on, needs, 0)
 	}
+	if p := m.Known.Places[s.Thing]; p != nil && s.Do == DoRestore {
+		for _, w := range p.Wants { // it has fetched that for it, and what makes it
+			needs[w.Item] = true
+			m.Known.wants(w.Item, needs, 0)
+		}
+	}
 	if s.Do == DoFire {
 		for _, f := range fuels {
 			needs[f.Item] = true

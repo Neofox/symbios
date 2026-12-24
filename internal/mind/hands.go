@@ -97,6 +97,8 @@ const (
 	// stepWalks is how many places in a row it goes back to for an item without
 	// finding any.
 	stepWalks = 6
+	// roundMillis is how long it takes to go round something that hides a station.
+	roundMillis = 60_000
 )
 
 const (
@@ -730,7 +732,11 @@ func (m *Mind) obtain(o contracts.Observation, seen []thing, s *Step, item strin
 		return acting, ""
 	}
 	for _, r := range offers(o) {
-		if string(r.Outputs[0].ItemType) == item { // it holds all that it takes, and sees what would come of it
+		// It holds all that it takes, and sees what would come of it. What it found
+		// and liked it does not break up for that. Boxes are there to be opened.
+		if string(r.Outputs[0].ItemType) == item && !slices.ContainsFunc(r.Inputs, func(i contracts.ItemStack) bool {
+			return strings.HasPrefix(string(i.ItemType), curio) && !slices.Contains(boxes, string(i.ItemType))
+		}) {
 			m.craft(o, s, r, m.wants(item, s))
 			return acting, ""
 		}
@@ -1200,8 +1206,8 @@ func (m *Mind) toStation(o contracts.Observation, seen []thing, s *Step, kind st
 		return stuck, Result(contracts.ActionReasonCodeInUse)
 	}
 	for i := range seen {
-		if t := &seen[i]; t.kind == kind && m.Known.Avoid[t.id] <= m.Tick {
-			if s.Spot == t.id && s.Came == Good {
+		if t := &seen[i]; t.kind == kind && m.Known.Avoid[t.id] <= m.Tick+m.ticks(roundMillis) {
+			if s.Spot == t.id && s.Came == Good && s.Last == GoTo {
 				m.Known.Avoid[t.id] = m.Tick + m.ticks(5*60_000) // it cannot get close enough
 				continue
 			}
@@ -1217,11 +1223,16 @@ func (m *Mind) toStation(o contracts.Observation, seen []thing, s *Step, kind st
 			// It is there and does not see it: something stands before it now. It goes
 			// round to the other side once.
 			to, within = contracts.Vec3{X: 2*place.At.X - here.X, Y: place.At.Y, Z: 2*place.At.Z - here.Z}, 0.8
-			m.Known.Avoid[id] = m.Tick + m.ticks(60_000) // unless it sees it from there
+			m.Known.Avoid[id] = m.Tick + m.ticks(roundMillis) // unless it sees it from there
 		} else if place.Stood != nil && s.Tries == 0 {
 			to, within = *place.Stood, 0.3
 		}
 		return m.act(s, Idea{Verb: Return, Thing: id, Kind: place.Kind, Layer: Experience, Why: need}, contracts.ActionParams{MoveToParams: &contracts.MoveToParams{Position: &to, ArriveWithinMeters: &within}}, o), ""
+	}
+	for id, p := range m.Known.Places { // in any order: one is enough
+		if p.Kind == kind && m.Known.Avoid[id] > m.Tick && !slices.ContainsFunc(seen, func(t thing) bool { return t.id == id }) {
+			return stuck, "getting_nowhere" // it has one, and cannot get to it just now
+		}
 	}
 	item := "station." + strings.TrimPrefix(kind, "station.")
 	if held(o, item) == 0 && (m.Known.maker(item) == nil || depth >= 3) {

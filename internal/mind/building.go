@@ -430,6 +430,31 @@ func (m *Mind) build(o contracts.Observation, seen []thing, s *Step, last Verb, 
 // nowhere level. On a slope a door leads against a bank, or into the air.
 const mostSites = 16
 
+// otherSite gives a site up and goes to look for another one.
+func (m *Mind) otherSite(o contracts.Observation, s *Step, b *Building) outcome {
+	m.Known.Avoid[cellName(*b.Site)] = m.Tick + m.ticks(dayMillis)
+	b.Site, s.Tries = nil, 0
+	if b.Sites++; b.Sites >= mostSites {
+		b.Sites = 0
+		return stuck
+	}
+	how, _ := m.aside(o, s, 5+float64(b.Sites))
+	return how
+}
+
+// occupied says that something stands where it wants to build, such as its own
+// kiln. A plant it can fell, and a block it can work round.
+func (m *Mind) occupied(o contracts.Observation, b *Building) bool {
+	across, deep := b.size()
+	lo, hi := middle(o, *b.Site), middle(o, contracts.BlockPos{X: b.Site.X + across - 1, Y: b.Site.Y, Z: b.Site.Z + deep - 1})
+	for _, p := range m.Known.Places { // in any order: one is enough
+		if p.Is == "thing" && p.At.X > lo.X-0.6 && p.At.X < hi.X+0.6 && p.At.Z > lo.Z-0.6 && p.At.Z < hi.Z+0.6 && p.At.Y > lo.Y-1.5 && p.At.Y < lo.Y+3 {
+			return true
+		}
+	}
+	return false
+}
+
 // pace finds a site and walks round it before the first block is laid: from
 // where it stands it cannot see whether the ground goes on level, and a house on
 // a slope has a door that leads nowhere.
@@ -438,18 +463,14 @@ func (m *Mind) pace(o contracts.Observation, s *Step, b *Building, last Verb, ca
 	if b.Site != nil && last == GoTo {
 		b.Low, b.High = min(b.Low, level), max(b.High, level)
 		if b.Paced++; came != Good || b.High != b.Low || !b.level(o) {
-			m.Known.Avoid[cellName(*b.Site)] = m.Tick + m.ticks(dayMillis)
-			b.Site, s.Tries = nil, 0
-			if b.Sites++; b.Sites >= mostSites {
-				b.Sites = 0
-				return stuck
-			}
-			how, _ := m.aside(o, s, 5+float64(b.Sites))
-			return how
+			return m.otherSite(o, s, b)
 		}
 	}
 	if b.Site == nil {
 		b.Site, b.Paced, b.Low, b.High = m.site(o, b), 0, level, level
+	}
+	if m.occupied(o, b) {
+		return m.otherSite(o, s, b)
 	}
 	across, deep := b.size()
 	// Two blocks off, where it will stand to lay the highest ones.

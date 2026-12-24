@@ -426,7 +426,7 @@ func (m *Mind) about(t thing, add adder) {
 		}
 		return
 	}
-	if t.kind == egg && m.View != nil && (spare(*m.View) > 0 || held(*m.View, egg) > 0) {
+	if t.kind == egg && kind.Times[SetDown] == 0 && m.View != nil && (spare(*m.View) > 0 || held(*m.View, egg) > 0) {
 		add(460, Idea{Verb: PickUp, Thing: t.id, Kind: t.kind, Why: "An egg lies there, and it takes it along."},
 			contracts.ActionParams{PickUpParams: &contracts.PickUpParams{TargetEntityID: t.entity.EntityID}})
 	}

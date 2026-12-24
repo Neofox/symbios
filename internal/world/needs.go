@@ -61,7 +61,7 @@ func (n NeedsSystem) Step(s *State, out *StepOutput) {
 	if int64(s.Tick)%int64(n.Cadence(s)) != 0 {
 		return
 	}
-	morning := s.morning()
+	morning := s.morning() && s.anybodyAwake()
 	for _, id := range s.order {
 		e := s.entities[id]
 		if morning {

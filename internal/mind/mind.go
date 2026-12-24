@@ -338,6 +338,10 @@ func (m *Mind) finish(status contracts.ActionStatus, reason *contracts.ActionRea
 		if came == Good {
 			m.Known.own(idea.Thing)
 		}
+	case PickUp:
+		if p := m.Known.Places[idea.Thing]; came == Good && (idea.Kind == treasure || idea.Kind == seaChest) && (p == nil || !p.Own) && len(m.Known.Charts) > 0 {
+			m.Known.Charts = slices.Clone(m.Known.Charts[1:]) // one of its maps led here, and it cannot know which
+		}
 	case Rise, Sink:
 		m.Known.piled(idea, came)
 	case Inscribe, Play, Post:

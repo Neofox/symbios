@@ -505,7 +505,7 @@ func TestW3FieldSocketInstalledNatural(t *testing.T) {
 	}
 	a := openFields(t, server, start)
 	f, s, _ := a.batch(0)
-	if f.Probe.LabProbeReading == nil || f.Probe.LabProbeReading.Sample.Support != start.DefaultSupport || len(s.Entities) != 13 {
+	if f.Probe.LabProbeReading == nil || f.Probe.LabProbeReading.Sample.Support != start.DefaultSupport || len(s.Entities) != 14 {
 		t.Fatal("missing installed probe or seed entities", start.DefaultSupport, len(s.Entities))
 	}
 	for _, e := range s.Entities {
