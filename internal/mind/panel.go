@@ -468,6 +468,8 @@ func (r Result) words() string {
 		return "it does not care"
 	case "nothing_to_feed":
 		return "it has nothing good to eat with it"
+	case "out_of_sight":
+		return "it was nowhere to be seen"
 	case "out_of_earshot":
 		return "it is too far away to hear that"
 	case "nothing_hard":

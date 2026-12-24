@@ -116,7 +116,12 @@ func (m *Mind) deals(o contracts.Observation, seen []thing, s *Step, last Verb, 
 	p := &contracts.HandleAnimalParams{TargetEntityID: contracts.EntityID(s.Thing), How: how}
 	t := find(seen, s)
 	if t == nil && s.Do != DoCall {
-		return stuck, Gone
+		// It is behind something. It goes and looks where it saw it last.
+		at := m.Known.Places[s.Thing]
+		if s.Walks++; at == nil || s.Walks > 3 {
+			return stuck, "out_of_sight"
+		}
+		return m.act(s, Idea{Verb: GoTo, Thing: s.Thing, Kind: s.Kind}, contracts.ActionParams{MoveToParams: &contracts.MoveToParams{Position: &at.At, ArriveWithinMeters: new(6.0 - 1.5*float64(s.Walks))}}, o), ""
 	}
 	if s.Do == DoFeed && len(s.Items) == 0 {
 		if item := m.meal(o); item != "" {
