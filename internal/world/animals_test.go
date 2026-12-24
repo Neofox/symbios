@@ -166,7 +166,8 @@ func TestAnimalsChangeNothingElse(t *testing.T) {
 		if group[0] != nil || group[1] != nil {
 			t.Fatal(group)
 		}
-		if mustHash(t, withoutAnimals(full)) != mustHash(t, bare) {
+		// The dog comes ashore on both.
+		if mustHash(t, withoutAnimals(full)) != mustHash(t, withoutAnimals(bare)) {
 			t.Fatalf("animals changed the island by quarter day %d", n)
 		}
 	}

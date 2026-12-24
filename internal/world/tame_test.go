@@ -141,7 +141,9 @@ func TestAStrangeDogKeepsItsDistance(t *testing.T) {
 	// Somebody walks up to it.
 	before := m.Tame.Trust
 	placeBeside(t, s, e, 4)
-	s.entities[pickUpActor].Activity = &c.Activity{Kind: c.ActionKindMoveTo}
+	who = s.entities[pickUpActor]
+	who.Activity = &c.Activity{Kind: c.ActionKindMoveTo}
+	who.Transform.Yaw = math.Atan2(e.Transform.Position.X-who.Transform.Position.X, e.Transform.Position.Z-who.Transform.Position.Z)
 	liveOn(t, s, 60, nil)
 	if apart(s.entities[pickUpActor], e) < 6 || m.Tame.Trust >= before {
 		t.Errorf("it stayed at %.1f m, with trust %d after %d", apart(s.entities[pickUpActor], e), m.Tame.Trust, before)
