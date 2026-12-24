@@ -84,7 +84,8 @@ export function weatherWords(env: Environment | undefined, timeOfDay: number): {
   const up = timeOfDay > 0.25 && timeOfDay < 0.75 ? "sun" : "moon";
   if (falls > 0) {
     const what = precipitationLabel(env).toLowerCase() as "rain" | "snow";
-    return { text: `${falls < 1 ? "light " : falls > 4 ? "heavy " : ""}${what}${windy}`, picture: what };
+    const heavy = what === "rain" ? 8 : 4;
+    return { text: `${falls < 1 ? "light " : falls >= heavy ? "heavy " : ""}${what}${windy}`, picture: what };
   }
   if (!env?.region) return { text: "", picture: up };
   return { text: `${cloud < 0.25 ? "clear sky" : cloud < 0.65 ? "some clouds" : "overcast"}${windy}`, picture: cloud < 0.65 ? up : "cloud" };
