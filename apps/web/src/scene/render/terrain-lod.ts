@@ -157,6 +157,8 @@ export class BlockTerrain {
   #triangles = 0;
   #uploadMillis = 0;
   readonly #box = new Box3();
+  /** Another material for the regions that touch a box (`cut`). */
+  #cut: { material: Material; box: Box3 } | undefined;
 
   constructor(looks: BlockLooks, material: Material, options?: BlockRegionsOptions) {
     this.group.name = "blocks";
@@ -232,6 +234,16 @@ export class BlockTerrain {
     }
   }
 
+  /** Draws the regions that touch `box` with `material` from now on, and all others as usual. Shadows stay as they are. */
+  cut(material?: Material, box?: Box3): void {
+    this.#cut = material && box && { material, box: box.clone() };
+    for (const r of this.#shown.values()) r.fine.material = r.coarse.material = this.#materialFor(r.box);
+  }
+
+  #materialFor(box: Box3): Material {
+    return this.#cut?.box.intersectsBox(box) ? this.#cut.material : this.#material;
+  }
+
   stats(): BlockTerrainStats {
     return {
       ...this.#regions.stats,
@@ -297,11 +309,12 @@ export class BlockTerrain {
   /** The two meshes of a region batch, not yet drawn; undefined when it has no faces. */
   #region(b: RegionBatch): Region | undefined {
     if (b.fine.quadCount === 0) return undefined;
-    const fine = new Mesh(blockGeometry(b.fine), this.#material);
+    const geometry = blockGeometry(b.fine), box = geometry.boundingBox!.clone(), material = this.#materialFor(box);
+    const fine = new Mesh(geometry, material);
     fine.name = `blocks_${b.rx}_${b.rz}`;
     fine.receiveShadow = true;
     fine.matrixAutoUpdate = false;
-    const coarse = new Mesh(blockGeometry(b.coarse), this.#material);
+    const coarse = new Mesh(blockGeometry(b.coarse), material);
     coarse.name = `blocks_${b.rx}_${b.rz}_coarse`;
     coarse.castShadow = true;
     coarse.receiveShadow = true;
@@ -311,7 +324,7 @@ export class BlockTerrain {
     // Until a view chooses, the cheaper level.
     fine.visible = false;
     coarse.layers.enable(0);
-    return { rx: b.rx, rz: b.rz, box: fine.geometry.boundingBox!.clone(), fine, coarse };
+    return { rx: b.rx, rz: b.rz, box, fine, coarse };
   }
 
   /** Pending-work order for the last view: chunks in view first, then by distance. */
