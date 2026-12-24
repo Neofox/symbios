@@ -1,4 +1,4 @@
-import type { Work } from "@symbios/contracts";
+import type { ItemStack, Work } from "@symbios/contracts";
 import { kindOf } from "../render/works.ts";
 import { upper } from "./ui.ts";
 
@@ -13,12 +13,45 @@ export function itemLabel(slug: string): string {
 }
 
 export const article = (word: string): string => (/^[aeiou]/i.test(word) ? "an" : "a");
-/** Things that one cannot count, or not so. */
-const UNCOUNTED: Readonly<Record<string, string>> = {
-  "food.bread": "bread", "food.fish_soup": "fish soup", "food.mushroom_soup": "mushroom soup", "curio.driftwood": "a piece of driftwood", "curio.sea_glass": "a piece of sea glass",
-};
+/** What one has a piece of. */
+const PIECES: ReadonlySet<string> = new Set(["curio.driftwood", "curio.sea_glass"]);
+/** Stuff that one cannot count, by the last word of its name: cut stone, fish soup, red clay. */
+const STUFF: ReadonlySet<string> = new Set((
+  "bark bread charcoal clay cloth coal cobble compost daub dirt driftwood dye felt fibre flour glass glue granite gravel honey jam juice " +
+  "limestone loam mortar mud ore paper peat resin salad salt sand sandstone sap scraps soup stone sulfur tea thatch thread water wheat wool"
+).split(" "));
+const ODD: Readonly<Record<string, string>> = { knife: "knives", shelf: "shelves" };
+
+const isStuff = (slug: string): boolean => !slug.startsWith("seed.") && STUFF.has(itemLabel(slug).toLowerCase().split(" ").at(-1)!);
+
+function plural(name: string): string {
+  const at = name.lastIndexOf(" ") + 1, last = name.slice(at);
+  // Three fish, and three starfish.
+  if (last.endsWith("fish")) return name;
+  return name.slice(0, at) + (ODD[last] ?? (/[^aeiou]y$/.test(last) ? `${last.slice(0, -1)}ies` : `${last}${/(s|x|ch|sh)$/.test(last) ? "es" : "s"}`));
+}
+
 /** "a pine cone", "an apple", "bread" */
-export const some = (slug: string): string => UNCOUNTED[slug] ?? `${article(itemLabel(slug))} ${itemLabel(slug).toLowerCase()}`;
+export function some(slug: string): string {
+  const name = itemLabel(slug).toLowerCase();
+  return PIECES.has(slug) ? `a piece of ${name}` : isStuff(slug) ? name : `${article(name)} ${name}`;
+}
+
+/** "1 egg", "24 planks", "3 mortar", "2 fish" */
+export function count(slug: string, n: number): string {
+  const name = itemLabel(slug).toLowerCase();
+  return `${n} ${n === 1 || isStuff(slug) ? name : plural(name)}`;
+}
+
+/** "24 cobble and 3 mortar", "2 fish, 1 egg and 4 berries" */
+export function listed(things: readonly ItemStack[]): string {
+  const all = things.map((t) => count(t.itemType, t.quantity));
+  return all.length < 2 ? all.join("") : `${all.slice(0, -1).join(", ")} and ${all.at(-1)}`;
+}
+
+const PLACES = ["zeroth", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"] as const;
+/** "second", and "11th" from there on. */
+export const ordinal = (n: number): string => PLACES[n] ?? `${n}th`;
 
 export const FLAG = "furniture.flag";
 /** "a carving". `on` is the item that bears it. */
