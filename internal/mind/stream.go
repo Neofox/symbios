@@ -56,7 +56,11 @@ type Inner struct {
 	Idled   Deed           `json:"idled,omitzero"`
 	IdledAt contracts.Tick `json:"idledAt,omitzero"`
 	Feels   string         `json:"feels,omitzero"` // the warmth, at its last look
-	Wants   Wants          `json:"wants,omitzero"` // what its body misses (needs.go)
+	// Dreamt is when it last thought up a project with all its might, and Woke
+	// when it last got up in the morning.
+	Dreamt contracts.Tick `json:"dreamt,omitzero"`
+	Woke   contracts.Tick `json:"woke,omitzero"`
+	Wants  Wants          `json:"wants,omitzero"` // what its body misses (needs.go)
 	// Sky is when it last saw each thing that is worth looking up at, and Gazed
 	// since when it has stood out in the night for one (sky.go).
 	Sky   map[contracts.Phenomenon]contracts.Tick `json:"sky,omitzero"`
