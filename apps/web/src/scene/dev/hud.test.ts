@@ -1,7 +1,8 @@
 import type { Entity, StationJob, WorldEvent } from "@symbios/contracts";
 import { EnvironmentFixtures } from "@symbios/contracts/fixtures";
 import { expect, it } from "vitest";
-import { animalWords, pickedBlocks, worldBlocks, type HudState } from "./hud.ts";
+import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
+import { animalWords, describe, pickedBlocks, wearWords, worldBlocks, type HudState } from "./hud.ts";
 import { meter, picture } from "./ui.ts";
 
 const needs = { satiety: 0.62, hydration: 0.31, energy: 0.05 };
@@ -39,7 +40,7 @@ it("has a word for each need when it is fine, low below 0.3 and very low below 0
 it("shows what was clicked, and keeps ids and assets for its details", () => {
   const [facts, raw] = pickedBlocks(creature, state);
   expect(facts!.html).toContain("Moss");
-  expect(facts!.html).toContain("Carries 4 berry, 1 apple seed");
+  expect(facts!.html).toContain("Carries 4 berries, 1 apple seed");
   expect(facts!.html).not.toContain("ent_000001");
   expect(raw!.html).toContain("ent_000001");
 });
@@ -59,7 +60,7 @@ it("tells what lies in a chest, that a book is blank and a bottle empty, and tha
   const objects = [["furniture.chest", {}], ["furniture.book", { bears: ["pages"] }], ["curio.bottle", { bears: ["words"] }]].map(([item, more]) => ({ itemType: item, assetId: item, kind: "furniture", affordances: ["inspect"], ...(more as object) }));
   const said = (item: string, more: Partial<Entity> = {}) => pickedBlocks({ id: "ent_000071", kind: "furniture", assetId: item, placedItemType: item, construction: { state: "complete" }, ...more } as Entity,
     { ...state, workshop: { stations: [], objects } } as unknown as HudState)[0]!.html;
-  expect(said("furniture.chest", { inventory: { capacity: 24, items: [{ itemType: "block.red_tile", quantity: 7 }] } })).toContain("In it: 7 red tile");
+  expect(said("furniture.chest", { inventory: { capacity: 24, items: [{ itemType: "block.red_tile", quantity: 7 }] } })).toContain("In it: 7 red tiles");
   expect(said("furniture.chest", { inventory: { capacity: 24, items: [] } })).toContain("There is nothing in it");
   expect(said("furniture.book")).toContain("All its pages are blank");
   expect(said("furniture.book", { work: { pages: ["One"] } })).not.toContain("blank");
@@ -150,4 +151,42 @@ it("tells what the creature does with an animal, and with which", () => {
   expect(said("stroke", dog("Biscuit"))).toBe("Stroking Biscuit");
   expect(said("throw", dog("Biscuit"), "curio.pine_cone")).toBe("Throwing a pine cone for Biscuit");
   expect(said("stroke", undefined)).toBe("Busy with an animal");
+});
+
+it("tells how much of the old lighthouse stands and what it still wants", () => {
+  const stages = islandManifest.restorations[0]!.stages;
+  const card = (stage: number, wants = stages[stage]!.wants) => pickedBlocks({ id: "ent_lighthouse", kind: "structure", assetId: stages[stage]!.assetId, label: "old lighthouse", transform: creature.transform, restoration: { stage, stages: 4, wants } } as Entity,
+    { ...state, restorations: islandManifest.restorations } as HudState)[0]!.html;
+  expect(card(0)).toContain("<h1>Old lighthouse</h1><p>0 of 4 rebuilt</p><p>Still wants 24 cobble and 3 mortar</p>");
+  expect(card(1, [{ itemType: "material.mortar", quantity: 1 }])).toContain("<p>1 of 4 rebuilt</p><p>Still wants 1 mortar</p>");
+  expect(card(2)).toContain("Still wants 24 planks, 6 ladders and 4 ropes");
+  expect(card(4)).toContain("<p>All of it is rebuilt</p><p>Its lamp burns from dusk to dawn</p>");
+  expect(card(4)).not.toContain("wants");
+  const brings = { ...creature, activity: { ...creature.activity!, kind: "put_in", phase: "perform", targetEntityId: "ent_lighthouse" } } as Entity;
+  expect(html({ ...state, creature: brings, at: { id: "ent_lighthouse", label: "old lighthouse", restoration: { stage: 0, stages: 4, wants: [] } } as unknown as Entity })).toContain("Working on the old lighthouse");
+  expect(html({ ...state, creature: brings })).toContain("Putting something away");
+});
+
+it("tells which of its tools are worn, and warns of the one in its paw", () => {
+  const wear = [{ itemType: "tool.axe", used: 20, lasts: 40 }, { itemType: "tool.knife", used: 28, lasts: 30 }, { itemType: "tool.pick", used: 1, lasts: 80 }, { itemType: "tool.spade", used: 56, lasts: 80 }];
+  expect(wearWords(wear)).toEqual(["Knife, nearly worn out", "Spade, well worn", "Axe, a little worn"]);
+  expect(wearWords(undefined)).toEqual([]);
+  const with_ = (heldItem: string) => ({ ...creature, creature: { ...creature.creature!, wear, heldItem } }) as Entity;
+  expect(pickedBlocks(with_("tool.axe"), state)[0]!.html).toContain("<p>Knife, nearly worn out</p>");
+  expect(html({ ...state, creature: with_("tool.knife") })).toContain("Holding: knife, nearly worn out");
+  expect(html({ ...state, creature: with_("tool.axe") })).toMatch(/Holding: axe</);
+});
+
+it("tells of a hen what it is doing", () => {
+  const says = (mode: string) => animalWords({ species: "animal.hen", mode } as NonNullable<Entity["animal"]>, "Pip");
+  expect(["graze", "walk", "watch", "sleep", "flee", "rest"].map((mode) => says(mode).join())).toEqual(["Pecking at the ground", "Strutting about", "Watching Pip", "Asleep", "Running away with a flutter", "Resting"]);
+  expect(pickedBlocks({ id: "ent_000121", kind: "animal", assetId: "animal.hen", label: "hen", transform: creature.transform, animal: { species: "animal.hen", mode: "graze" } }, state)[0]!.html).toContain("<h1>Hen</h1><p>Pecking at the ground</p>");
+});
+
+it("has words for what is new in the record", () => {
+  const said = (payload: object) => describe({ payload } as WorldEvent);
+  expect(said({ type: "tool_worn_out", creatureId: creature.id, itemType: "tool.knife" })).toBe("knife wore out");
+  expect(said({ type: "food_spoiled", holderId: creature.id, spoiled: [{ itemType: "food.fish", quantity: 2 }, { itemType: "food.berry", quantity: 1 }] })).toBe("went off: 2 fish and 1 berry");
+  const restored = (stage: number, done: boolean) => said({ type: "restoration", entityId: "ent_lighthouse", assetId: "x", done, restoration: { stage, stages: 4, wants: [] } });
+  expect([restored(1, false), restored(2, true), restored(4, true)]).toEqual(["something was brought, ent_lighthouse", "second stage done, ent_lighthouse", "all rebuilt, ent_lighthouse"]);
 });

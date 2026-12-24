@@ -1,10 +1,11 @@
-import type { ActionKind, AnimalBody, AnimalHandling, AnimalMode, AnimalTrust, Entity, Environment, FishedEvent, LabExperiment, LabFrame, ObjectRule, StationRule, WaterBody, WorkKind, WorkshopRules, WorldEvent } from "@symbios/contracts";
+import type { ActionKind, AnimalBody, AnimalHandling, AnimalMode, AnimalTrust, Entity, Environment, FishedEvent, LabExperiment, LabFrame, ObjectRule, Restoration, RestorationEvent, RestorationRule, StationRule, ToolWear, WaterBody, WorkKind, WorkshopRules, WorldEvent } from "@symbios/contracts";
 import { stationVariant } from "../render/entities.ts";
 import type { MetricsSnapshot } from "../render/metrics.ts";
 import { BOTTLE } from "../render/works.ts";
 import type { ConnectionInfo } from "../stream/driver.ts";
+import { isBeacon, isRestored } from "../restoring.ts";
 import { DRUM } from "../tune.ts";
-import { article, itemLabel, some } from "./names.ts";
+import { article, count, itemLabel, listed, ordinal, some } from "./names.ts";
 import { fieldReadings, partOfDay, readings, weatherWords } from "./readings.ts";
 import { esc, meter, PHONE, picture, put, upper, type Block, type Picture } from "./ui.ts";
 import type { Rect } from "./voice.ts";
@@ -50,6 +51,7 @@ export interface HudState {
   warnings: string[];
   selected: Entity | undefined;
   workshop: WorkshopRules;
+  restorations?: readonly RestorationRule[] | undefined;
   streamName: string;
   labState: "running" | "paused" | "stopped" | undefined;
   experiment?: LabExperiment;
@@ -260,6 +262,8 @@ function activityWords(c: Entity, { events, tick, at }: Pick<HudState, "events" 
     // Whatever is long and made of wood is a stick to a dog.
     return HANDLING[c.activity.how](at.animal.name ?? `the ${kind}`, kind, !held || held === "material.twig" || held === "curio.driftwood" ? "a stick" : some(held));
   }
+  // What one puts into an old thing makes it whole again.
+  if (c.activity?.kind === "put_in" && at?.restoration) return `Working on the ${at.label ?? "old thing"}`;
   if (c.activity?.kind === "rest" && at?.placedItemType === "furniture.terminal") return "Sitting at its machine";
   if (c.activity?.kind === "play" && !c.activity.tune?.title && c.creature?.heldItem === DRUM) return "Drumming";
   if (c.activity?.tune?.title) return `Playing “${c.activity.tune.title}”`;
@@ -288,14 +292,24 @@ export function worldBlocks(s: HudState): Block[] {
       const word = { good: fine, low, bad }[state];
       return `<li class="${state}">${picture(pic)}<span>${word}</span>${meter(fine, n[key], `${Math.round(n[key] * 100)}%, ${word}`, state)}</li>`;
     }).join("");
-    const held = c.creature?.heldItem;
+    const held = c.creature?.heldItem, worn = c.creature?.wear?.find((w) => w.itemType === held);
     // With its mind's card open, that one tells what it is doing.
     blocks.push({
       key: "body",
-      html: `${s.minding ? "" : `<p class="title">${esc(activityWords(c, s))}</p>`}<ul class="needs">${needs}</ul>${held ? `<p class="soft held">Holding: ${esc(itemLabel(held).toLowerCase())}</p>` : ""}`,
+      html: `${s.minding ? "" : `<p class="title">${esc(activityWords(c, s))}</p>`}<ul class="needs">${needs}</ul>${held ? `<p class="soft held">Holding: ${esc(itemLabel(held).toLowerCase())}${worn && wearShare(worn) >= NEARLY ? ", nearly worn out" : ""}</p>` : ""}`,
     });
   }
   return [...blocks, ...warningBlocks(s)];
+}
+
+/** The shares of its uses after which a tool looks used, and after which it will not last much longer. */
+const USED = 1 / 3, NEARLY = 0.8;
+const wearShare = ({ used, lasts }: ToolWear): number => used / lasts;
+
+/** "Knife, nearly worn out", for each tool that one can see it on, the most worn first. */
+export function wearWords(wear: readonly ToolWear[] = []): string[] {
+  return wear.filter((w) => wearShare(w) >= USED).sort((a, b) => wearShare(b) - wearShare(a) || (a.itemType < b.itemType ? -1 : 1))
+    .map((w) => `${itemLabel(w.itemType)}, ${wearShare(w) >= NEARLY ? "nearly worn out" : wearShare(w) >= 0.6 ? "well worn" : "a little worn"}`);
 }
 
 function warningBlocks({ warnings }: HudState): Block[] {
@@ -322,6 +336,8 @@ function fireWords(cold: string, { job }: Entity): string {
 const DOING: Record<AnimalMode, string> = {
   graze: "Grazing", walk: "Wandering", rest: "Resting", sleep: "Asleep", watch: "Watching", flee: "Running away", sit: "Sitting", eat: "Eating", run: "Running",
 };
+/** A hen does it another way than a sheep. */
+const PECKING: Partial<Record<AnimalMode, string>> = { graze: "Pecking at the ground", walk: "Strutting about", flee: "Running away with a flutter" };
 /** How an animal that can be won over stands with the creature. */
 const TRUST: Record<AnimalTrust, (its: string) => string> = {
   strange: () => "Keeps its distance", used_to_it: (its) => `Is used to ${its}`, friend: (its) => `A friend of ${its}`,
@@ -334,7 +350,7 @@ export function animalWords(animal: AnimalBody, name: string): string[] {
     : mode === "eat" && after ? `Eating ${some(after.itemType)}`
     : mode === "run" && after ? `Running after ${some(after.itemType)}`
     : mode === "walk" && trust ? "Walking"
-    : DOING[mode];
+    : (animal.species === "animal.hen" && PECKING[mode]) || DOING[mode];
   return [
     ...(animal.name ? [upper(`${article(kindOf(animal))} ${kindOf(animal)}`)] : []),
     does,
@@ -343,7 +359,13 @@ export function animalWords(animal: AnimalBody, name: string): string[] {
   ];
 }
 
-export function pickedBlocks(e: Entity, s: Pick<HudState, "workshop" | "name" | "events" | "tick" | "at">): Block[] {
+/** What there is to say about an old thing that can be built up again. */
+export function restorationWords(r: Restoration): string[] {
+  if (isRestored({ restoration: r })) return ["All of it is rebuilt"];
+  return [`${r.stage} of ${r.stages} rebuilt`, ...(r.wants.length ? [`Still wants ${listed(r.wants)}`] : [])];
+}
+
+export function pickedBlocks(e: Entity, s: Pick<HudState, "workshop" | "restorations" | "name" | "events" | "tick" | "at">): Block[] {
   const title = e.creature ? s.name : e.animal ? e.animal.name ?? itemLabel(e.animal.species) : upper(e.label ?? itemLabel(e.placedItemType ?? e.assetId));
   const facts: string[] = [];
   const raw: [string, string][] = [["Id", e.id], ["Kind", e.kind.replaceAll("_", " ")], ["Asset", e.assetId]];
@@ -360,12 +382,17 @@ export function pickedBlocks(e: Entity, s: Pick<HudState, "workshop" | "name" | 
     if (object?.lightPermille && object.lightRadiusMm) raw.push(["Work light", `${object.lightPermille}‰, ${object.lightRadiusMm / 1000} m`]);
     if (object?.transmissionPermille) raw.push(["Daylight let through", `${object.transmissionPermille / 10}%`]);
   }
+  if (e.restoration) {
+    facts.push(...restorationWords(e.restoration));
+    if (isBeacon(e, s.restorations)) facts.push("Its lamp burns from dusk to dawn");
+  }
   if (e.growth) facts.push(`${upper(e.growth.stage)}, ${Math.round(e.growth.progress * 100)}% of the way to the next stage`);
   if (e.resource) facts.push(`${itemLabel(e.resource.resourceType)}: ${e.resource.quantity} of ${e.resource.maxQuantity}`);
   if (e.inventory) {
-    const things = e.inventory.items.map((i) => `${i.quantity} ${itemLabel(i.itemType).toLowerCase()}`).join(", ");
+    const things = e.inventory.items.map((i) => count(i.itemType, i.quantity)).join(", ");
     facts.push(e.creature ? things ? `Carries ${things}` : "Carries nothing" : things ? `In it: ${things}` : "There is nothing in it");
   }
+  facts.push(...wearWords(e.creature?.wear));
   if (e.affordances?.length) raw.push(["Can be used to", e.affordances.map((a) => a.replaceAll("_", " ")).join(", ")]);
   return [
     { key: `facts ${e.id}`, html: `<h1>${esc(title)}</h1>${facts.map((f) => `<p>${esc(f)}</p>`).join("")}` },
@@ -451,7 +478,11 @@ function fieldList(rows: readonly (readonly [string, string])[]): string {
   return rows.length ? `<dl>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : "";
 }
 
-function describe(e: WorldEvent): string {
+function restoredWords({ entityId, restoration: r, done }: RestorationEvent): string {
+  return !done ? `something was brought, ${entityId}` : isRestored({ restoration: r }) ? `all rebuilt, ${entityId}` : `${ordinal(r.stage)} stage done, ${entityId}`;
+}
+
+export function describe(e: WorldEvent): string {
   const p = e.payload;
   switch (p.type) {
     case "blocks_changed":
@@ -476,6 +507,12 @@ function describe(e: WorldEvent): string {
       return catchWords(p).toLowerCase();
     case "animal_deed":
       return `${p.deed.replaceAll("_", " ")}${p.itemType ? ` ${some(p.itemType)}` : ""}, ${p.animalId}`;
+    case "tool_worn_out":
+      return `${itemLabel(p.itemType).toLowerCase()} wore out`;
+    case "food_spoiled":
+      return `went off: ${listed(p.spoiled)}`;
+    case "restoration":
+      return restoredWords(p);
     default:
       return p.type.replaceAll("_", " ");
   }

@@ -752,6 +752,7 @@ async function main(): Promise<void> {
         clip: scene.entities.creature(CREATURE)?.current,
         warnings: [...scene.lib.warnings, ...scene.entities.warnings],
         workshop: world.workshop,
+        restorations: world.restorations,
         selected: scene.selected ? store.entities.get(scene.selected) : undefined,
         streamName,
       });
