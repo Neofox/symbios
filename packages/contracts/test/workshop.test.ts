@@ -9,8 +9,8 @@ it("requires protocol 9 and an explicit workshop even in a barren world", () => 
   const { workshop, ...rest } = parse("WorldManifest", island);
   expect(validate("WorldManifest", rest).ok).toBe(false);
   expect(validate("WorkshopRules", { items: [], tools: [], stations: [], objects: [] }).ok).toBe(true);
-  // Only fishing may be left out: a world needs no rods.
-  for (const field of Object.keys(workshop).filter((k) => k !== "fishing")) {
+  // Only fishing and what food becomes may be left out: a world needs no rods, and in some nothing goes off.
+  for (const field of Object.keys(workshop).filter((k) => k !== "fishing" && k !== "spoiled")) {
     expect(validate("WorkshopRules", { ...workshop, [field]: undefined }).ok).toBe(false);
   }
 });
@@ -71,7 +71,7 @@ it("bounds recipe sides, work time, processing time and the number of recipes", 
 it("bounds each catalog and the corresponding lists in local offers", () => {
   const rules = fixtures.WorkshopRules.kiln!;
   const view = fixtures.WorkshopView.local!;
-  for (const [field, limit] of [["items", 256], ["tools", 16], ["stations", 32], ["objects", 64]] as const) {
+  for (const [field, limit] of [["items", 256], ["tools", 16], ["stations", 32], ["objects", 96]] as const) {
     const accepts = (n: number) => validate("WorkshopRules", { ...rules, [field]: Array(n).fill(rules[field][0]) }).ok;
     expect(accepts(limit)).toBe(true);
     expect(accepts(limit + 1)).toBe(false);
