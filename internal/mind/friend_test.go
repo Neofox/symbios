@@ -60,7 +60,10 @@ func TestItWinsTheDogOver(t *testing.T) {
 		return mind.Answer{Inwards: mind.Inwards{Steps: all}}
 	})
 	s.l.where = withDog(0)
-	s.l.over = func() bool { s.l.mind.Inner.Break = 1 << 40; return strings.Contains(strings.Join(news, " "), "is your friend now") }
+	s.l.over = func() bool {
+		s.l.mind.Inner.Break = 1 << 40
+		return strings.Contains(strings.Join(news, " "), "is your friend now")
+	}
 	s.l.run(t, 280_000)
 	all := strings.Join(news, "\n")
 	t.Logf("after %.1f hours: %v\nfirst %q\nnow %v", float64(s.l.mind.Tick)/36_000, s.l.came, first, last.Scene.Sees)
