@@ -308,7 +308,7 @@ describe("authoritative workshop models", () => {
     expect(pick(1.1, 2.75)).toBeUndefined();
   });
 
-  it.each(["material.torch", "material.candle"])("keeps the placed %s lamp on under the roof by day, outshone by the sun", async assetId => {
+  it.each(["material.torch", "material.candle", "furniture.paper_lantern"])("keeps the placed %s lamp on under the roof by day, outshone by the sun", async assetId => {
     const { lib, registry, draw } = await viewer();
     const e: Entity = { ...placed, assetId, placedItemType: assetId,
       construction: { ...placed.construction!, footprint: { width: 1, depth: 1 } },
@@ -1414,4 +1414,91 @@ describe("what a creature made", () => {
     expect(root.getObjectByName("grip_r")!.getObjectByName("flute")).toBeDefined();
     expect(root.getObjectByName("muzzle")!.getObjectByName("flute")).toBeUndefined();
   });
+});
+
+describe("a little boat", () => {
+  const { assetId, label, orders } = world.finds!.trade!;
+  const { words, wants, gives } = orders[0]!;
+  const boat: Entity = { id: "ent_boat", kind: "structure", assetId, label, trade: { words, wants, gives },
+    transform: { position: { x: -107.5, y: 0.5, z: 39.25 }, yaw: 0 } };
+
+  async function shore() {
+    const v = await viewer();
+    const ink = { fillText: vi.fn(), fillRect: vi.fn(), measureText: () => ({ width: 48 }) };
+    vi.stubGlobal("document", { createElement: () => ({ getContext: () => ink }) });
+    const clock = vi.spyOn(v.interp, "renderTime", "get");
+    function show(at: number, there: boolean) {
+      clock.mockReturnValue(at);
+      v.store.simMillis = at;
+      if (there) v.store.entities.set(boat.id, boat);
+      else v.store.entities.delete(boat.id);
+      v.registry.sync(v.store, v.interp, 1 / 60, 0);
+      return v.registry.object(boat.id);
+    }
+    await v.lib.get(assetId);
+    return { ...v, show, ink };
+  }
+
+  it("glides in from the stern without moving the entity, puts the order on the board, and leaves picking immediately", async () => {
+    const { registry, show, store, ink } = await shore();
+    store.entities.set(placed.id, placed);
+    show(0, false);
+    const pivot = show(1000, true)!;
+    await Promise.resolve();
+    show(2000, true);
+    const hull = pivot.children[0]!;
+    expect(ink.fillText).toHaveBeenCalled();
+    expect(hull.getObjectByName("words")).toBeDefined();
+    expect(hull.position.x).toBeLessThan(-3);
+    expect(Math.abs(hull.rotation.x)).toBeGreaterThan(0.01);
+    expect(pivot.position.toArray()).toEqual([-107.5, 0.5, 39.25]);
+    expect(store.entities.get(boat.id)!.transform.position.x).toBe(-107.5);
+    show(6000, true);
+    expect(hull.position.length()).toBe(0);
+    expect(show(6500, false)).toBeUndefined();
+    expect(pivot.userData.entityId).toBeUndefined();
+    show(8500, false);
+    expect(hull.position.x).toBeLessThan(-1);
+    expect(pivot.parent).toBe(registry.group);
+    show(11_000, false);
+    expect(pivot.parent).toBeNull();
+  });
+
+  it("comes straight to rest on a first snapshot or seek and never replays a departure", async () => {
+    const { registry, show } = await shore();
+    const pivot = show(2000, true)!;
+    await Promise.resolve();
+    show(2500, true);
+    expect(pivot.children[0]!.position.length()).toBe(0);
+    show(3000, false);
+    registry.settle();
+    expect(pivot.parent).toBeNull();
+    const here = show(8000, true)!;
+    await Promise.resolve();
+    show(8300, true);
+    expect(here.children[0]!.position.length()).toBe(0);
+    registry.settle();
+    show(9000, false);
+    expect(here.parent).toBeNull();
+  });
+});
+
+it("lets a placed kite ride the wind, with its tail hanging still in a calm", async () => {
+  const { lib, store, draw, interp } = await viewer();
+  const assetId = "furniture.kite";
+  const e: Entity = { id: "ent_kite", kind: "prop", assetId, placedItemType: assetId, transform: placed.transform };
+  const root = draw(e);
+  await lib.get(assetId);
+  const look = (t: number, speed: number) => {
+    vi.spyOn(interp, "renderTime", "get").mockReturnValue(t);
+    store.simMillis = t;
+    store.environment = { variables: [{ variable: "wind_speed", value: speed }] } as unknown as typeof store.environment;
+    draw(e);
+    return ["swing_1", "swing_2"].map((name) => root.getObjectByName(name)!.rotation.x);
+  };
+  const calm = look(120, 0);
+  expect(look(670, 0)).toEqual(calm);
+  expect(calm[0]! + calm[1]!).toBeCloseTo(0);
+  expect(look(120, 8)).not.toEqual(look(670, 8));
+  expect(look(120, 8)).not.toEqual(calm);
 });

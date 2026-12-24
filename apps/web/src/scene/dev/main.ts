@@ -31,6 +31,7 @@ import { PHONE, upper } from "./ui.ts";
 import { Voice } from "./voice.ts";
 import { pretendSky } from "./pretend-sky.ts";
 import { WeatherSound } from "./weather-sound.ts";
+import { beach, pretendBoat } from "./pretend-boat.ts";
 import { pretendBeacon } from "./pretend-beacon.ts";
 import { pretendDog } from "./pretend-dog.ts";
 import "./ui.css";
@@ -48,6 +49,7 @@ import "./ui.css";
  *   inspection=0 (Lab only, hide field markers and use normal lighting)
  *   mind=demo|<state> (dev server only, a made-up mind to look at the interface with: mind-demo.ts)
  *   sky=thunder,fog,rainbow,shooting_stars,northern_lights|none (dev server only, a made-up sky: pretend-sky.ts)
+ *   boat=landed|visit (dev server only, a boat on the west coast: pretend-boat.ts)
  *   beacon=ruin|base|tower|room|lit|build (dev server only, a made-up lighthouse and hens: pretend-beacon.ts)
  *   dog=play|poses|finds|moods|fire|run|walk|door  spot=<x>,<z>  dogfrom=<seconds> (dev server only, a made-up dog: pretend-dog.ts)
  */
@@ -191,6 +193,7 @@ async function main(): Promise<void> {
   if (transport instanceof WsTransport) transport.start();
   const [spotX = -4, spotZ = 2, spotY = 60] = (params.get("spot") ?? "").split(",").filter(Boolean).map(Number);
   const madeUpDog = import.meta.env.DEV && !live ? pretendDog(params.get("dog"), [spotX, spotZ], Number(params.get("dogfrom") ?? "0")) : undefined;
+  const madeUpBoat = import.meta.env.DEV && replay ? pretendBoat(params.get("boat"), world.finds?.trade) : undefined;
   const madeUpBeacon = import.meta.env.DEV && !live ? pretendBeacon(params.get("beacon"), params.has("spot") ? [spotX, spotZ] : [-16.5, 11], world.restorations?.[0]) : undefined;
   const { origin: corner, blockMeters: block } = world.blocks.volume;
   const place = {
@@ -201,7 +204,7 @@ async function main(): Promise<void> {
   // ---- camera
   const requested = params.get("view");
   const initialView = requested ?? "island";
-  const view = start ? sampleView(start) : Object.hasOwn(BOOKMARKS, initialView) ? BOOKMARKS[initialView]! : BOOKMARKS.island!;
+  const view = start ? sampleView(start) : madeUpBoat && !requested ? beach : Object.hasOwn(BOOKMARKS, initialView) ? BOOKMARKS[initialView]! : BOOKMARKS.island!;
   scene.rig.go(restoredView ?? view, true);
   const seen = new Vector3();
   const follow = (id: string) => {
@@ -383,8 +386,25 @@ async function main(): Promise<void> {
     views.add(new Option(`${name === "creature" ? "The creature" : name === "island" ? "The whole island" : upper(name)}${i < 9 ? ` (${i + 1})` : ""}`, name, false, BOOKMARKS[name] === view));
   }
   if (!lab) views.add(new Option("The sky (U)", SKY));
+  // Unlike the lighthouse, this place moves. Offer a visit only while the boat is actually here.
+  const boatView = new Option("The little boat", "boat");
+  let boatId: string | undefined;
+  const findBoat = () => {
+    if (lab || !world.finds?.trade || (boatId && driver.store.entities.get(boatId)?.trade)) return;
+    if (boatId) {
+      boatView.remove();
+      if (scene.selected === boatId) scene.selected = undefined;
+      boatId = undefined;
+    }
+    for (const e of driver.store.entities.values()) if (e.trade) {
+      boatId = e.id;
+      views.add(boatView, 1);
+      break;
+    }
+  };
   const lookUp = () => scene.rig.lookUp(scene.phenomena.toward);
   const go = (name: string) => {
+    if (name === "boat" && boatId) return lookAt(boatId);
     if (name === SKY) return lookUp();
     // A lab has its own ground, so only its creature has a place there.
     if (!Object.hasOwn(BOOKMARKS, name) || (lab && !(name === "creature" && scene.entities.object(CREATURE)))) return;
@@ -570,7 +590,7 @@ async function main(): Promise<void> {
     const { position: { x, y, z }, yaw } = e.transform;
     scene.selected = e.work ? undefined : id;
     scene.rig.follow = undefined;
-    scene.rig.go({ ...BOOKMARKS.creature!, target: [x, y + 0.6, z], yaw: yaw + 0.35 });
+    scene.rig.go({ ...BOOKMARKS.creature!, target: [x, y + (e.trade ? 1.25 : 0.6), z], yaw: yaw + 0.35 });
     if (e.animal) follow(id);
     // Under a roof one would see only the roof.
     if (e.work && (scene.ground?.exterior(x, z)?.topY ?? y) > y + 1) work.show(e, itsName());
@@ -665,7 +685,7 @@ async function main(): Promise<void> {
   let statusTimer = 0;
   const loop = (now: number) => {
     for (const m of transport.pump(now)) driver.receive(m, now);
-    if (scene.ready) for (const pretend of [madeUpBeacon, madeUpDog]) if (pretend) document.body.dataset.pretended = pretend(driver.store, place, (upserts, speed) => {
+    if (scene.ready) for (const pretend of [madeUpBeacon, madeUpDog, madeUpBoat]) if (pretend) document.body.dataset.pretended = pretend(driver.store, place, (upserts, speed) => {
       // Where the recording has them meanwhile is another place.
       for (const { id, transform: { position: at } } of upserts) {
         const samples = scene.interp.tracks.get(id)?.samples;
@@ -738,6 +758,7 @@ async function main(): Promise<void> {
       hudTimer = now;
       const store = driver.store;
       updateLabControls?.();
+      findBoat();
       hud.update({
         info: driver.info,
         tick: store.tick,

@@ -6,18 +6,18 @@ import { pictureGrid, PIGMENTS } from "./works.ts";
 
 /**
  * What the wind moves on a placed object: the cloth of a flag, with the picture that a creature painted on
- * it, and the threads of a wind chime. All of it is a pure function of the world's time and its wind, so it
+ * it, and the threads of a wind chime, a lantern and a kite. All of it is a pure function of the world's time and its wind, so it
  * stands still with a paused lab, and a late viewer sees what everybody sees.
  */
 
-const TAU = Math.PI * 2;
+const TAU = Math.PI * 2, CALM = 0.34;
 /** The three waves that run over a cloth: turns a second, and radians a metre away from its pole. */
 const WAVES = [[0.55, 8.6], [0.93, 14.2], [0.21, 3.1]] as const;
 
 /** Sets the waves of every flag to the moment, and tells how strong the wind is: from a third in a calm to 1. */
 export function setWind(simMillis: number, env: Environment | undefined): number {
   const speed = env?.variables.find((v) => v.variable === "wind_speed")?.value ?? 3;
-  const strength = Math.min(1, 0.34 + speed / 12);
+  const strength = Math.min(1, CALM + speed / 12);
   // The turns are counted here, where a day of seconds does not wear out the numbers as on the graphics card.
   WAVES.forEach(([turns, metres], i) => clothWave.uWaves.value[i]!.set((((simMillis / 1000) * turns) % 1) * TAU, metres));
   clothWave.uStrength.value = strength;
@@ -40,10 +40,13 @@ export function threadsOf(model: Object3D): Object3D[] {
   return threads;
 }
 
-export function swing(threads: readonly Object3D[], simMillis: number, strength: number): void {
+export function swing(threads: readonly Object3D[], simMillis: number, strength: number, kite = false): void {
+  // A kite needs wind to rise. Its sail leans down in a calm, with its tail hanging straight beneath.
+  const gust = kite ? Math.max(0, (strength - CALM) / (1 - CALM)) : strength;
+  const lean = kite ? 0.35 * (1 - gust) : 0;
   threads.forEach((t, i) => {
-    const [x, z] = swayAt(simMillis, i, strength);
-    t.rotation.set(x, 0, z);
+    const [x, z] = swayAt(simMillis, i, gust);
+    t.rotation.set(x + (i === 0 ? -lean : lean), 0, z);
   });
 }
 

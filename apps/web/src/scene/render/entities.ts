@@ -6,6 +6,7 @@ import type { Ground } from "../blocks/ground.ts";
 import { type Cast, castAt, drawsIn, lastDrawnIn, lingers } from "../cast.ts";
 import { type Done, deedsAt, lastDeed } from "../deeds.ts";
 import { type Brought, broughtAt, isBeacon } from "../restoring.ts";
+import { Passage } from "./boat.ts";
 import { AssetLibrary, type AssetTemplate } from "./assets.ts";
 import { type DrawnWork, drawWork, PLACE } from "./works.ts";
 import { approachCoverage, canopyMaterial, type FollowSightline, isCanopy } from "./follow-occlusion.ts";
@@ -91,6 +92,8 @@ interface Visual {
   plantParts?: { node: Object3D; roll: number; height: number }[];
   /** Held item slug and its visual, parented to the right paw, or to the mouth or the belly while it plays on it. */
   held: { slug: string; playing: boolean; obj: Object3D | undefined } | undefined;
+  /** A boat on its way in or out, in the model's frame alone. */
+  passage?: Passage;
   /** The placed thing that it is picking up, and then what it was, for as long as it looks at it. */
   picks?: { id: string; found?: { slug: string; until: number } };
   /** What was written, painted or carved on it: as last seen, and as drawn. */
@@ -172,6 +175,10 @@ function footing(ground: Ground | undefined, x: number, y: number, z: number): n
 export class EntityRegistry {
   readonly group = new Group();
   readonly #visuals = new Map<string, Visual>();
+  /** Departed boats leave the registry and picking at once. Their models linger for one glide. */
+  readonly #departed = new Set<Visual>();
+  readonly #motion = !globalThis.matchMedia?.("(prefers-reduced-motion:reduce)").matches;
+  #first = true;
   readonly #lib: AssetLibrary;
   /** The verified block world's queries, for cosmetic foot placement; set by the scene. */
   ground: Ground | undefined;
@@ -362,6 +369,7 @@ export class EntityRegistry {
     if (!open && !this.#veiled) return;
     this.#veiled = 0;
     for (const v of this.#visuals.values()) {
+      if (v.passage) continue;
       const c = v.entity.construction, gone = open !== undefined && c !== undefined && v.model !== undefined && standsIn(c, open);
       if (!gone && !v.veil) continue;
       this.#veiled++;
@@ -390,11 +398,19 @@ export class EntityRegistry {
   /** After a seek or on a new stream: draw every creature and door in place, with no ease onto a bed, a seat, a ladder or a step and no swing. */
   settle(): void {
     this.#sought = true;
+    for (const v of this.#departed) this.#remove(v);
     for (const v of this.#visuals.values()) {
       v.creature?.settle();
       v.animal?.settle();
       v.feet?.settle();
       v.thrown?.settle();
+      if (v.passage) {
+        this.#unveil(v);
+        v.model?.position.set(0, 0, 0);
+        v.model?.rotation.set(0, 0, 0);
+        delete v.passage;
+        this.shadowRevision++;
+      }
       delete v.bodies;
       delete v.picks;
       if (v.next) v.next.at = -Infinity;
@@ -437,6 +453,7 @@ export class EntityRegistry {
           v = next === "new" ? undefined : this.#create(e, next);
         }
       }
+      const landing = !v && e.trade && !this.#first && !this.#sought && this.#motion;
       if (!v) v = this.#create(e);
       v.entity = e;
       v.pose = interp.visuals.get(id);
@@ -445,12 +462,14 @@ export class EntityRegistry {
       const { x, y, z } = v.root.position;
       const yaw = v.root.rotation.y;
       this.#place(v, e, around, interp, played);
+      if (landing) v.passage = new Passage(v.root, this.ground, store.simMillis, false);
       if (!v.feet && (x !== v.root.position.x || y !== v.root.position.y || z !== v.root.position.z || yaw !== v.root.rotation.y)) this.shadowRevision++;
       this.#float(v);
       v.fire?.update(now);
-      if (v.threads) swing(v.threads, now, wind);
+      if (v.threads) swing(v.threads, now, wind, e.placedItemType === "furniture.kite");
       this.#applyAppearance(v);
       this.#applyWork(v);
+      if (v.passage) this.#glide(v, now);
       this.#raiseFlag(v, dt);
       if (v.creature) {
         if (v.pose) {
@@ -473,11 +492,31 @@ export class EntityRegistry {
       if (e.animal) this.#drawAnimal(v, e.animal, store.simMillis, now, dt, played);
     }
     for (const v of [...this.#visuals.values()]) {
-      if (!seen.has(v.id)) this.#remove(v);
-      else if (v.desk?.update(typing.get(v.id), now, dt, lamplight, this.#sought)) this.shadowRevision++;
+      if (!seen.has(v.id)) {
+        if (v.entity.trade && v.model && this.#motion && !this.#sought) {
+          this.#visuals.delete(v.id);
+          delete v.root.userData.entityId;
+          v.passage = new Passage(v.root, this.ground, store.simMillis, true);
+          this.#departed.add(v);
+        } else this.#remove(v);
+      } else if (v.desk?.update(typing.get(v.id), now, dt, lamplight, this.#sought)) this.shadowRevision++;
       else if (v.lid?.update(opened.has(v.id), !!v.entity.inventory?.items.length, played, this.#sought)) this.shadowRevision++;
     }
+    for (const v of this.#departed) {
+      if (v.passage!.finished(now)) this.#remove(v);
+      else this.#glide(v, now);
+    }
+    if (seen.size) this.#first = false;
     this.#swingDoors(interp, dt, played, lab?.playing === true);
+  }
+
+  #glide(v: Visual, now: number): void {
+    if (!v.model || !v.passage) return;
+    const left = v.passage.draw(v.model, now);
+    if (left < 1) (v.veil ??= veil(v.model)).left.value = left;
+    else if (v.veil) this.#unveil(v);
+    if (v.passage.finished(now)) delete v.passage;
+    this.shadowRevision++;
   }
 
   #layRugs(): void {
@@ -893,7 +932,10 @@ export class EntityRegistry {
 
   /** Draws what is written, painted or carved on the object, once that changed. */
   #applyWork(v: Visual): void {
-    const { work } = v.entity;
+    // The order board has a sign's face. A delivery changes the remaining stacks, not its lettering.
+    const words = v.entity.trade?.words;
+    if (words && v.work?.seen?.words === words) return;
+    const work = words ? { words } : v.entity.work;
     if (!v.model || (v.work ? v.work.seen === work : !work)) return;
     // A snapshot brings the same work as a new object.
     const key = work && JSON.stringify(work);
@@ -1005,7 +1047,7 @@ export class EntityRegistry {
     v.desk?.dispose();
     v.creature?.mixer.stopAllAction();
     v.animal?.mixer.stopAllAction();
-    this.#visuals.delete(v.id);
+    if (!this.#departed.delete(v)) this.#visuals.delete(v.id);
   }
 }
 
