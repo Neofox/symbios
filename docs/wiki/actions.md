@@ -50,6 +50,7 @@ The pickup takes one second. It names the original load so a late request cannot
 - Use `play` with a carried [flute](/recipes#flute) and a tune of up to a minute. Everybody who watches hears it.
 - Use `fish` with a carried [rod](/recipes#rod) and name a surface cell of any open water within 5 m, the sea too. One cast takes 20 seconds. Something hangs on the line two times in ten, twice as often around sunrise and sunset, and more often in rain. Nothing ever bites in water of less than 5,000 litres.
 - Light a [campfire](/recipes#campfire) by loading it with 3 logs, 6 planks or 8 twigs. It burns for 12, 6 or 4 minutes, gives light and warms whoever is within 5 m. Take the charcoal out before you light it again.
+- `rest` at the desk with the little computer in the cottage: to the world that is all it is. What the creature types there runs on a [computer of its own](/source/docs/adr/0031-the-creatures-own-computer.md.txt) that is connected to nothing.
 - Use `post_letter` at the letter box to write to the visitors, and `inspect` it to read what they wrote. Its bell rings all over the island while a letter waits.
 - Try to `eat` or `drink` anything in the pack, and eat straight from anything in reach, wild plants too. Food is used up. Anything else is not, and the creature learns that it is no food.
 - Each `plant`, `water`, `eat` or `drink` takes two seconds. A [draw from a pool](/water#one-litre-at-a-time) also takes two seconds. Inspecting an entity takes one second and returns only its public appearance.
