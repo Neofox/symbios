@@ -243,7 +243,8 @@ export const BLOCK_LOOKS: Readonly<Record<string, BlockLookSource>> = {
   loam: { top: ["#a56240", "#b5754e"], side: ["#965637", "#744332"], patchSeed: 55 },
   peat: { top: ["#574136", "#644d3a"], side: ["#49382f", "#352d29"], patchSeed: 56 },
   gravel: { top: ["#aba799", "#bcb9a8"], side: ["#8f8e87", "#777b7b"], patchSeed: 57 },
-  compost: { top: ["#72504e", "#81574e"], side: ["#5e4040", "#483337"], patchSeed: 58 },
+  // Dark earth, with a row of old straw over every other one, so that even a heap of four blocks shows both.
+  compost: { top: ["#3f3026", "#6a5231"], side: ["#4a3826", "#33271f"], patchSeed: 58, pattern: "rows", farTop: "#4b3927" },
   sand: { top: ["sand.mid", "sand.light"], side: ["sand.dark", "sand.mid"], patchSeed: 42 },
   dune_sand: { top: ["dune.light", "sand.light"], side: ["sand.mid", "sand.dark"], patchSeed: 53 },
   clay: { top: ["clay.mid", "clay.light"], side: ["clay.mid", "clay.dark"], patchSeed: 50 },

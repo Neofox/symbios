@@ -1,4 +1,4 @@
-// What several kinds of food have in common: a bowl with something in it, and a cup.
+// What several kinds of food have in common: a bowl with something in it, a cup, and an egg.
 import type { Vol } from "./kit.ts";
 
 type Colour = (name: string) => number;
@@ -24,4 +24,12 @@ export function cup(v: Vol, c: Colour, fill: number): Vol {
   v.box(-1, 1, -1, 0, 1, 0, fill).box(-2, 1, -1, -2, 1, 0, c("clay.light"));
   v.box(2, -1, -1, 2, 0, 0, c("clay.dark"));
   return v;
+}
+
+/** An egg that stands on row `y`, four cells across and four high. */
+export function egg(v: Vol, c: Colour, y: number): Vol {
+  const shell = c("fur.belly"), shade = c("fur.mid"), light = c("cloth.cream");
+  v.box(-2, y, -1, 1, y + 2, 0, shell).box(-1, y, -2, 0, y + 2, 1, shell);
+  v.box(-2, y, -1, 1, y, 0, shade).box(-1, y, -2, 0, y, 1, shade);
+  return v.box(-1, y + 3, -1, 0, y + 3, 0, light).box(-1, y + 2, 1, 0, y + 2, 1, light);
 }

@@ -131,7 +131,7 @@ describe("things to live with, and finds", () => {
   });
 
   it("lays the finds on one block, small, and larger than life all the same", () => {
-    expect(FINDS).toHaveLength(9);
+    expect(FINDS).toHaveLength(16);
     for (const id of FINDS) {
       const a = asset(id);
       expect([a.footprint, a.blocksNavigation], id).toEqual([{ width: 1, depth: 1 }, false]);

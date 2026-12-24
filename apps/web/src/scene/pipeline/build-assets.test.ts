@@ -55,8 +55,8 @@ it("keeps every workshop mesh inside its rotated footprint and exports the stati
   const finds = placed.filter(id => id.startsWith("curio."));
   const walkThrough = new Set(["furniture.door", "furniture.rug", "furniture.book", ...climbable, ...finds]);
   expect(stations.size).toBe(7);
-  expect(finds).toHaveLength(9);
-  expect(placed).toHaveLength(47);
+  expect(finds).toHaveLength(16);
+  expect(placed).toHaveLength(55);
   expect([...climbable]).toEqual(["furniture.ladder"]);
   expect(held).toHaveLength(4);
   for (const assetId of [...placed, ...held]) {

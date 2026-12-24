@@ -1,18 +1,4 @@
-// Stand-in, until it is modelled.
-import type { AssetSource } from "../../../apps/web/src/scene/voxel/asset.ts";
-import { Vol } from "../lib/kit.ts";
+// The old lighthouse, fourth stage: a wooden gallery and the empty frame of the lamp room.
+import { lighthouseSource } from "../lib/lighthouse.ts";
 
-export default {
-  assetId: "landmark.lighthouse_room",
-  version: 1,
-  category: "structure",
-  footprint: { width: 6, depth: 6 },
-  blocksNavigation: true,
-  provenance: { author: "symbios", tool: "symbios-voxel-pipeline" },
-  build(ctx) {
-    const c = ctx.c;
-    const v = new Vol(ctx, [-24, 0, -24], [23, 149, 23]);
-    v.box(-22, 0, -22, 21, 149, 21, c("ruin.light"));
-    return { parts: [v.part("body")] };
-  },
-} satisfies AssetSource;
+export default lighthouseSource("landmark.lighthouse_room", "room", "Old lighthouse, fourth of five stages: the gallery and the frame of the lamp room.");
