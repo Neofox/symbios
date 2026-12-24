@@ -1,4 +1,4 @@
-import type { CreaturePanel, MindPanel, PanelThought } from "@symbios/contracts";
+import type { CreaturePanel, MindPanel, PanelDesk, PanelThought } from "@symbios/contracts";
 import { CreaturePanelFixtures, MindPanelFixtures } from "@symbios/contracts/fixtures";
 
 /**
@@ -55,6 +55,28 @@ const rich: MindPanel = {
     { tick: 900, text: "It tasted berry, and it was good." },
   ],
 };
+const typing: PanelDesk = {
+  there: true, strokes: 312, making: "A little program that counts the sheep for me, so that I can fall asleep before it is done.",
+  lines: [
+    { tick: NOW - 60, do: "run", typed: "python3 sheep.py", shown: "baa 1\nbaa 2\nbaa 3\n(nobody is asleep yet)\n", exit: 0 },
+    { tick: NOW - 260, do: "write", typed: "sheep.py\nimport time\n\nfor n in range(1, 4):\n\tprint('baa', n)\n\ttime.sleep(1)\nprint('(nobody is asleep yet)')\n", shown: "" },
+    { tick: NOW - 420, do: "run", typed: "python3 sheep.py", shown: "Traceback (most recent call last):\n  File \"/home/pip/sheep.py\", line 3, in <module>\n    prnt('baa', n)\n    ^^^^\nNameError: name 'prnt' is not defined. Did you mean: 'print'?\n", exit: 1 },
+    { tick: NOW - 700, do: "run", typed: "curl https://example.org", shown: "", refused: "unusable" },
+    { tick: NOW - 900, do: "read", typed: "stories/the-pond.txt", shown: "The pond does not know that it is a pond. I told it. It rippled a little.\n" },
+    { tick: NOW - 430_000, do: "run", typed: "while true; do echo hello; done", shown: "hello\n".repeat(120), refused: "late" },
+  ],
+  files: [{ path: "sheep.py", bytes: 118 }, { path: "stories/the-pond.txt", bytes: 2_412 }, { path: "stories/what-the-rabbit-thinks-of-me-and-why-it-is-wrong.txt", bytes: 18_090 }, { path: "drawings/hut.svg", bytes: 1_204_811 }],
+};
+/** What a program or a page could write to trouble a viewer. */
+const hostile: PanelDesk = {
+  there: false, strokes: 1, making: "<b>bold</b> <img src=x onerror=alert(1)>",
+  lines: [
+    { tick: NOW - 60, do: "run", typed: "echo '</pre><script>alert(1)</script>'", shown: "</pre><script>alert(1)</script><img src=x onerror=alert(1)>\n<a href=\"https://example.org\">https://example.org</a>\n", exit: 0 },
+    { tick: NOW - 90, do: "run", typed: "x".repeat(600), shown: "-".repeat(1200), exit: 137 },
+    { tick: NOW - 120, do: "run", typed: "printf '\u001b[2J\u0007'", shown: "\u001b[31mred\u001b[0m \u202Eolleh\u202C \u0000\u007f\u009b end\n\ttab", exit: 0 },
+  ],
+  files: [{ path: "<img src=x onerror=alert(1)>.html", bytes: 12 }, { path: "a/".repeat(99) + "b", bytes: 1 }],
+};
 const connected = (panel: MindPanel): CreaturePanel => ({ ...base, panel });
 const long = "I keep walking past that stone and every time it looks a little more like it wants to be moved, which is a silly thing to think about a stone. ".repeat(3).trim();
 
@@ -70,6 +92,8 @@ export const STATES: Readonly<Record<string, CreaturePanel | undefined>> = {
   }),
   asleep: connected({ ...rich, asleep: true, doing: { tick: NOW - 900, what: "sleeps", why: "It is tired, and it is dark.", layer: "rules" } }),
   quiet: connected({ ...rich, quiet: true, feels: "cool by the water, 11 °C", doing: { tick: NOW - 1_300, what: "fishes in the pond", why: "It likes to sit by the water and think of nothing.", layer: "rules" } }),
+  machine: connected({ ...rich, desk: typing, doing: { tick: NOW - 1_300, what: "sits at its machine", why: "It wants to see whether the sheep can be counted.", layer: "small_thought" } }),
+  hostile: connected({ ...rich, desk: hostile }),
   away: { ...base, presence: "away", panel: rich },
   newborn: connected(MindPanelFixtures.newborn!),
   nobody: CreaturePanelFixtures["nobody-yet"]!,
@@ -94,6 +118,7 @@ export function demoMind(name: string): () => Promise<CreaturePanel | undefined>
     return connected({
       ...rich, tick: NOW + Math.floor(seconds * 10), thoughts, doing: { ...doing!, what: ["gathers reeds by the pond", "walks to the oak", "builds on the hut by the pond"][Math.floor(seconds / 7) % 3]! },
       project: { ...rich.project!, blocks: { placed: Math.min(46, placed), all: 46 } },
+      desk: { ...typing, lines: typing.lines.slice(Math.max(0, 2 - round)), strokes: typing.strokes + round },
       ...(seconds % 25 > 20 ? { asking: STATES.thinking!.panel!.asking! } : {}),
     });
   };

@@ -1,4 +1,5 @@
 import type { ClockRules, CreaturePanel, MindLayer, MindPanel, PanelDeed, PanelProject } from "@symbios/contracts";
+import { DeskPage } from "./desk-view.ts";
 import { esc, meter, picture, put, upper, type Block } from "./ui.ts";
 
 /**
@@ -28,6 +29,12 @@ function onIsland(tick: number, clock: Clock): { day: number; time: string } {
 export function islandTime(tick: number, clock: Clock): string {
   const { day, time } = onIsland(tick, clock);
   return `day ${day}, ${time}`;
+}
+
+/** The time of day of `tick`, and its day unless that is today. */
+function whenIn(tick: number, now: number, clock: Clock): string {
+  const at = onIsland(tick, clock);
+  return at.day === onIsland(now, clock).day ? at.time : upper(islandTime(tick, clock));
 }
 
 /** Millionths of a dollar as a price. Small ones keep the digits that say something. */
@@ -229,10 +236,10 @@ export function watchMind(read: () => Promise<CreaturePanel | undefined>, tell: 
   void look();
 }
 
-const TABS = ["Now", "Story", "Knows", "Memory", "Cost"] as const;
+const TABS = ["Now", "Story", "Knows", "Memory", "Machine", "Cost"] as const;
 type Tab = (typeof TABS)[number];
 
-/** The card: who it is on top, always there, and five ways to look closer. */
+/** The card: who it is on top, always there, and the ways to look closer. The machine is one once it has sat down at it. */
 export class MindCard {
   readonly el = document.createElement("section");
   readonly #clock: Clock;
@@ -241,6 +248,7 @@ export class MindCard {
   readonly #sealed = document.createElement("footer");
   readonly #tablist = document.createElement("div");
   readonly #tabs = new Map<Tab, { tab: HTMLButtonElement; panel: HTMLElement }>();
+  readonly #desk: DeskPage;
   readonly #changed: () => void;
   readonly #parts = { who: "", state: "" };
 
@@ -263,11 +271,12 @@ export class MindCard {
     this.#tablist.setAttribute("role", "tablist");
     this.#tablist.setAttribute("aria-label", "Its mind");
     this.#tablist.onkeydown = (e) => {
-      const at = TABS.findIndex((t) => this.#tabs.get(t)!.tab === document.activeElement);
-      const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: TABS.length - 1 }[e.key];
+      const there = TABS.filter((t) => !this.#tabs.get(t)!.tab.hidden);
+      const at = there.findIndex((t) => this.#tabs.get(t)!.tab === document.activeElement);
+      const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: there.length - 1 }[e.key];
       if (to === undefined) return;
       e.preventDefault();
-      this.#select(TABS.at(to % TABS.length)!, true);
+      this.#select(there.at(to % there.length)!, true);
     };
     this.#sealed.textContent = "Its character is sealed. Watch, and learn who it is.";
     this.#empty.className = "page empty";
@@ -288,6 +297,8 @@ export class MindCard {
       this.#tablist.append(tab);
       this.el.append(panel);
     }
+    this.#desk = new DeskPage(this.#tabs.get("Machine")!.panel);
+    this.#offer(false);
     this.el.append(this.#sealed);
     this.el.addEventListener("click", (e) => {
       if ((e.target as Element).closest("[data-again]")) on.again();
@@ -296,6 +307,13 @@ export class MindCard {
     tall(false);
     this.#select("Now");
     this.open = localStorage.getItem("symbios.mind") !== "closed";
+  }
+
+  /** Shows the machine's tab, or takes it away and whoever reads there back to the first one. */
+  #offer(machine: boolean): void {
+    const { tab, panel } = this.#tabs.get("Machine")!;
+    tab.hidden = !machine;
+    if (!machine && !panel.hidden) this.#select("Now", document.activeElement === tab);
   }
 
   #select(name: Tab, focus = false): void {
@@ -337,14 +355,16 @@ export class MindCard {
     const panel = p?.panel;
     if (!panel) return this.#bare(emptyHtml(p));
     this.el.dataset.mind = "shown";
-    const pages: Record<Tab, Block[]> = {
+    this.#offer(!!panel.desk);
+    if (panel.desk) this.#desk.show(panel.desk, (tick) => whenIn(tick, panel.tick, this.#clock));
+    const pages: Record<Exclude<Tab, "Machine">, Block[]> = {
       Now: nowBlocks({ ...p, panel }, this.#clock),
       Story: storyBlocks(panel, this.#clock),
       Knows: knowsBlocks(panel),
       Memory: memoryBlocks(panel, this.#clock),
       Cost: costBlocks(panel),
     };
-    for (const name of TABS) put(this.#tabs.get(name)!.panel, pages[name]);
+    for (const [name, blocks] of Object.entries(pages)) put(this.#tabs.get(name as Tab)!.panel, blocks);
   }
 
   /** Only a sentence, with nothing to look closer at. */

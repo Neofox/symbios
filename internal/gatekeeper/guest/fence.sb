@@ -1,0 +1,12 @@
+; The fence round the program that runs the creature's computer (ADR 0031). Everything
+; that the machine sends into its network ends in this program. It may open no
+; connection, so nothing gets any farther: not to this Mac, not to the home network, not
+; to the internet, and no name is looked up. It reads none of its owner's files either.
+(version 1)
+(allow default)
+(deny network-outbound)
+(allow network-outbound (remote unix-socket (subpath (param "LIMA"))))
+(allow network-outbound (remote ip "localhost:60122"))
+(deny file-read* file-write* (subpath (param "HOME")))
+(allow file-read-metadata (subpath (param "HOME")))
+(allow file-read* file-write* (subpath (param "LIMA")))

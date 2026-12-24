@@ -4,7 +4,7 @@
 package contracts
 
 // CurrentProtocolVersion is the contract set version (contracts/v1/VERSION).
-const CurrentProtocolVersion ProtocolVersion = "9.8.0"
+const CurrentProtocolVersion ProtocolVersion = "9.9.0"
 
 // SchemaBaseURI is the $id prefix of the v1 wire protocol.
 const SchemaBaseURI = "https://symbios.invalid/contracts/v1/"
@@ -22,6 +22,9 @@ var schemaFiles = []struct{ name, uri string }{
 	{"client-message.schema.json", "https://symbios.invalid/contracts/v1/client-message.schema.json"},
 	{"common.schema.json", "https://symbios.invalid/contracts/v1/common.schema.json"},
 	{"creature-body.schema.json", "https://symbios.invalid/contracts/v1/creature-body.schema.json"},
+	{"desk-draft.schema.json", "https://symbios.invalid/contracts/v1/desk-draft.schema.json"},
+	{"desk-reply.schema.json", "https://symbios.invalid/contracts/v1/desk-reply.schema.json"},
+	{"desk-request.schema.json", "https://symbios.invalid/contracts/v1/desk-request.schema.json"},
 	{"device-status.schema.json", "https://symbios.invalid/contracts/v1/device-status.schema.json"},
 	{"entity-delta.schema.json", "https://symbios.invalid/contracts/v1/entity-delta.schema.json"},
 	{"entity.schema.json", "https://symbios.invalid/contracts/v1/entity.schema.json"},
@@ -161,6 +164,15 @@ var schemaLocations = map[string]string{
 	"Needs":                         "https://symbios.invalid/contracts/v1/creature-body.schema.json#/$defs/Needs",
 	"NeedKind":                      "https://symbios.invalid/contracts/v1/creature-body.schema.json#/$defs/NeedKind",
 	"NeedBand":                      "https://symbios.invalid/contracts/v1/creature-body.schema.json#/$defs/NeedBand",
+	"DeskDraft":                     "https://symbios.invalid/contracts/v1/desk-draft.schema.json",
+	"DeskDeed":                      "https://symbios.invalid/contracts/v1/desk-draft.schema.json#/$defs/DeskDeed",
+	"DeskReply":                     "https://symbios.invalid/contracts/v1/desk-reply.schema.json",
+	"DeskFile":                      "https://symbios.invalid/contracts/v1/desk-reply.schema.json#/$defs/DeskFile",
+	"DeskRefusal":                   "https://symbios.invalid/contracts/v1/desk-reply.schema.json#/$defs/DeskRefusal",
+	"DeskRequest":                   "https://symbios.invalid/contracts/v1/desk-request.schema.json",
+	"DeskRequestId":                 "https://symbios.invalid/contracts/v1/desk-request.schema.json#/$defs/DeskRequestId",
+	"DeskTask":                      "https://symbios.invalid/contracts/v1/desk-request.schema.json#/$defs/DeskTask",
+	"DeskPath":                      "https://symbios.invalid/contracts/v1/desk-request.schema.json#/$defs/DeskPath",
 	"DeviceStatus":                  "https://symbios.invalid/contracts/v1/device-status.schema.json",
 	"DeviceKind":                    "https://symbios.invalid/contracts/v1/device-status.schema.json#/$defs/DeviceKind",
 	"DeviceState":                   "https://symbios.invalid/contracts/v1/device-status.schema.json#/$defs/DeviceState",
@@ -268,6 +280,8 @@ var schemaLocations = map[string]string{
 	"LetterPage":                    "https://symbios.invalid/contracts/v1/letter.schema.json#/$defs/LetterPage",
 	"MindPanel":                     "https://symbios.invalid/contracts/v1/mind-panel.schema.json",
 	"PanelText":                     "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelText",
+	"PanelDesk":                     "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelDesk",
+	"PanelDeskLine":                 "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelDeskLine",
 	"PanelCharacter":                "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelCharacter",
 	"MindLayer":                     "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/MindLayer",
 	"PanelDeed":                     "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelDeed",
@@ -502,6 +516,10 @@ var factories = map[string]func() Contract{
 	"ItemStack":                     func() Contract { return new(ItemStack) },
 	"CreatureBody":                  func() Contract { return new(CreatureBody) },
 	"Needs":                         func() Contract { return new(Needs) },
+	"DeskDraft":                     func() Contract { return new(DeskDraft) },
+	"DeskReply":                     func() Contract { return new(DeskReply) },
+	"DeskFile":                      func() Contract { return new(DeskFile) },
+	"DeskRequest":                   func() Contract { return new(DeskRequest) },
 	"DeviceStatus":                  func() Contract { return new(DeviceStatus) },
 	"SensorDescriptor":              func() Contract { return new(SensorDescriptor) },
 	"EntityDelta":                   func() Contract { return new(EntityDelta) },
@@ -587,6 +605,8 @@ var factories = map[string]func() Contract{
 	"NewLetter":                     func() Contract { return new(NewLetter) },
 	"LetterPage":                    func() Contract { return new(LetterPage) },
 	"MindPanel":                     func() Contract { return new(MindPanel) },
+	"PanelDesk":                     func() Contract { return new(PanelDesk) },
+	"PanelDeskLine":                 func() Contract { return new(PanelDeskLine) },
 	"PanelDeed":                     func() Contract { return new(PanelDeed) },
 	"PanelQuestion":                 func() Contract { return new(PanelQuestion) },
 	"PanelThought":                  func() Contract { return new(PanelThought) },

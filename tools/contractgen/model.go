@@ -23,6 +23,7 @@ const (
 // mode). They may use nullable types and must list every property in
 // "required". All other contracts express optionality by omission only.
 var strictOutputFiles = map[string]bool{
+	"desk-draft.schema.json":    true,
 	"thought-draft.schema.json": true,
 }
 

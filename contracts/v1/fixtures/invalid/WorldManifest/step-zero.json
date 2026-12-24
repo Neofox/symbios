@@ -2,7 +2,7 @@
   "description": "stepMillis must be at least 10 ms",
   "expectPath": "/clock/stepMillis",
   "data": {
-    "protocolVersion": "9.8.0",
+    "protocolVersion": "9.9.0",
     "worldId": "wld_island",
     "name": "Genesis Island",
     "seed": 20261207,

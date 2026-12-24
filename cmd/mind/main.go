@@ -25,6 +25,7 @@ import (
 	"symbios/internal/mind"
 	"symbios/internal/mind/budget"
 	"symbios/internal/mind/db"
+	"symbios/internal/mind/desk"
 	"symbios/internal/mind/live"
 	"symbios/internal/mind/models"
 )
@@ -84,6 +85,13 @@ func run(log *slog.Logger) (err error) {
 	defer func() { err = errors.Join(err, j.Close()) }()
 	log.Info("mind: awake", "inputs", m.Inputs, "tick", m.Tick)
 	l := live.Life{Mind: m, Journal: j, URL: env("SYMBIOS_RUNTIME_URL", "http://127.0.0.1:8080"), Key: key, Log: log, Move: *move}
+	if at := os.Getenv("SYMBIOS_DESK_URL"); at != "" {
+		machine, err := desk.New(at, os.Getenv("SYMBIOS_DESK_KEY"), log)
+		if err != nil {
+			return err
+		}
+		l.Desk = machine.Do
+	}
 	if thinker != nil {
 		l.Think, l.Spending, l.Models = thinker.Think, thinker.Ledger.Status, contracts.PanelModels{On: true}
 		log.Info("mind: it can ask models", "judgements", thinker.Quick.ID, "small", thinker.Small.ID, "deep", thinker.Deep.ID)

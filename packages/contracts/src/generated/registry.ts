@@ -3,7 +3,7 @@
 
 import type * as T from "./types.ts";
 
-export const CURRENT_PROTOCOL_VERSION = "9.8.0";
+export const CURRENT_PROTOCOL_VERSION = "9.9.0";
 export const SCHEMA_BASE_URI = "https://symbios.invalid/contracts/v1/";
 
 /** Absolute schema location of every contract. */
@@ -113,6 +113,15 @@ export const schemaLocations = {
   Needs: "https://symbios.invalid/contracts/v1/creature-body.schema.json#/$defs/Needs",
   NeedKind: "https://symbios.invalid/contracts/v1/creature-body.schema.json#/$defs/NeedKind",
   NeedBand: "https://symbios.invalid/contracts/v1/creature-body.schema.json#/$defs/NeedBand",
+  DeskDraft: "https://symbios.invalid/contracts/v1/desk-draft.schema.json",
+  DeskDeed: "https://symbios.invalid/contracts/v1/desk-draft.schema.json#/$defs/DeskDeed",
+  DeskReply: "https://symbios.invalid/contracts/v1/desk-reply.schema.json",
+  DeskFile: "https://symbios.invalid/contracts/v1/desk-reply.schema.json#/$defs/DeskFile",
+  DeskRefusal: "https://symbios.invalid/contracts/v1/desk-reply.schema.json#/$defs/DeskRefusal",
+  DeskRequest: "https://symbios.invalid/contracts/v1/desk-request.schema.json",
+  DeskRequestId: "https://symbios.invalid/contracts/v1/desk-request.schema.json#/$defs/DeskRequestId",
+  DeskTask: "https://symbios.invalid/contracts/v1/desk-request.schema.json#/$defs/DeskTask",
+  DeskPath: "https://symbios.invalid/contracts/v1/desk-request.schema.json#/$defs/DeskPath",
   DeviceStatus: "https://symbios.invalid/contracts/v1/device-status.schema.json",
   DeviceKind: "https://symbios.invalid/contracts/v1/device-status.schema.json#/$defs/DeviceKind",
   DeviceState: "https://symbios.invalid/contracts/v1/device-status.schema.json#/$defs/DeviceState",
@@ -220,6 +229,8 @@ export const schemaLocations = {
   LetterPage: "https://symbios.invalid/contracts/v1/letter.schema.json#/$defs/LetterPage",
   MindPanel: "https://symbios.invalid/contracts/v1/mind-panel.schema.json",
   PanelText: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelText",
+  PanelDesk: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelDesk",
+  PanelDeskLine: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelDeskLine",
   PanelCharacter: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelCharacter",
   MindLayer: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/MindLayer",
   PanelDeed: "https://symbios.invalid/contracts/v1/mind-panel.schema.json#/$defs/PanelDeed",
@@ -499,6 +510,15 @@ export interface ContractTypes {
   Needs: T.Needs;
   NeedKind: T.NeedKind;
   NeedBand: T.NeedBand;
+  DeskDraft: T.DeskDraft;
+  DeskDeed: T.DeskDeed;
+  DeskReply: T.DeskReply;
+  DeskFile: T.DeskFile;
+  DeskRefusal: T.DeskRefusal;
+  DeskRequest: T.DeskRequest;
+  DeskRequestId: T.DeskRequestId;
+  DeskTask: T.DeskTask;
+  DeskPath: T.DeskPath;
   DeviceStatus: T.DeviceStatus;
   DeviceKind: T.DeviceKind;
   DeviceState: T.DeviceState;
@@ -606,6 +626,8 @@ export interface ContractTypes {
   LetterPage: T.LetterPage;
   MindPanel: T.MindPanel;
   PanelText: T.PanelText;
+  PanelDesk: T.PanelDesk;
+  PanelDeskLine: T.PanelDeskLine;
   PanelCharacter: T.PanelCharacter;
   MindLayer: T.MindLayer;
   PanelDeed: T.PanelDeed;

@@ -589,6 +589,12 @@ func (m *Mind) itches(o contracts.Observation, seen []thing) []string {
 	if chilly(o) && m.canLight(o, seen) {
 		out = append(out, "you are cold, and have all that a fire takes")
 	}
+	switch d := m.Desk; {
+	case d == nil && m.Known.knowsA(machine):
+		out = append(out, "there is a machine with a screen and keys, and you have never found out what it does")
+	case d != nil && d.Making != "" && m.Tick-d.At > m.ticks(2*3_600_000):
+		out = append(out, "on your machine something waits for you: "+short(d.Making, 160))
+	}
 	if held(o, flute) > 0 && !slices.ContainsFunc(in.Works, func(w Opus) bool {
 		return strings.HasPrefix(w.Text, "played") && m.Tick-w.Tick < m.ticks(90*60_000)
 	}) {

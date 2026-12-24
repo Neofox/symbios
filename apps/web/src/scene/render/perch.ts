@@ -1,11 +1,12 @@
 import type { BlockVolumeSpec, Construction, Entity, ObjectRule, Vec3 } from "@symbios/contracts";
 import { type VisualPose, wrapAngle } from "../stream/interpolation.ts";
 import { liesDown, onStep } from "./creature.ts";
+import { SEAT_TOP, SITS_OUT } from "./desk.ts";
 
 /**
- * Where a creature's model is drawn when that is not its own position: in a bed, on a seat or against a
- * ladder's rungs. The kernel's walk ends beside a bed or a seat and climbs up the middle of a ladder's
- * cell; the entity, its picking and everything that follows it stay there. Pure and cosmetic.
+ * Where a creature's model is drawn when that is not its own position: in a bed, on a seat, at a machine or
+ * against a ladder's rungs. The kernel's walk ends beside a bed, a seat or a desk and climbs up the middle
+ * of a ladder's cell, and the entity stays there. Pure and cosmetic.
  */
 
 export interface Stance extends Vec3 {
@@ -13,8 +14,8 @@ export interface Stance extends Vec3 {
 }
 
 export interface Perch extends Stance {
-  readonly kind: "bed" | "seat" | "ladder";
-  /** The same while the creature stays on the same bed, on the same seat or in the same column of rungs. */
+  readonly kind: "bed" | "seat" | "desk" | "ladder";
+  /** The same while the creature stays on the same bed, on the same seat, at the same desk or in the same column of rungs. */
   readonly id: string;
   /** On a ladder: how far up its block the creature is, from 0 to 1. The rungs repeat with each block. */
   readonly rung?: number;
@@ -31,6 +32,8 @@ export interface Surroundings {
 }
 
 const VOXEL = 1 / 16;
+/** The desk with the machine. To the world it is one more thing to rest at. */
+const MACHINE = "furniture.terminal";
 /** furniture.bed: the turned-down blanket's top, under a sleeper's back and a sitter's seat. */
 const BED_TOP = 7 * VOXEL;
 /** How far toward its foot the bed holds the sleeper: the crown clears the wall behind the headboard. */
@@ -109,6 +112,8 @@ function seatPerch(pose: Vec3 & Pick<VisualPose, "yaw" | "activity">, { entities
   const seat = entities.get(pose.activity?.targetEntityId ?? "");
   if (seat?.construction === undefined || !seat.affordances?.includes("rest")) return undefined;
   const at = objectStance(seat.construction, volume);
+  // On the stool before the screen, and turned to it.
+  if (seat.placedItemType === MACHINE) return { kind: "desk", id: `desk ${seat.id}`, ...from(at, 0, SITS_OUT), y: at.y + SEAT_TOP, yaw: wrapAngle(at.yaw + Math.PI) };
   const id = `seat ${seat.id}`;
   if (isBed(seat)) {
     // On the long edge the creature came to, its back to the other one.

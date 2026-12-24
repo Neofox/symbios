@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/desk-draft.schema.json",
+  "title": "DeskDraft",
+  "description": "What a language model answers while the creature sits at its machine (ADR 0031). Sent as a strict output schema, so every property is required and what does not apply is null. What it types reaches a computer of its own that is connected to nothing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "thought",
+    "say",
+    "do",
+    "command",
+    "path",
+    "text",
+    "page",
+    "note",
+    "making"
+  ],
+  "properties": {
+    "thought": {
+      "description": "What goes through its head: one or two sentences in the first person.",
+      "type": "string"
+    },
+    "say": {
+      "description": "What it says aloud, or null.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "do": {
+      "$ref": "#/$defs/DeskDeed"
+    },
+    "command": {
+      "description": "With run: what it types, one or more lines of shell. Otherwise null.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "path": {
+      "description": "With write and read: the name of the file. Otherwise null.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "text": {
+      "description": "With write: everything that the file is to hold. Otherwise null.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "page": {
+      "description": "With open: the address of a page. Otherwise null.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "note": {
+      "description": "With publish: a line about what is new. Otherwise null.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "making": {
+      "description": "What it is making here, in one sentence, or null if that did not change.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "$defs": {
+    "DeskDeed": {
+      "title": "DeskDeed",
+      "type": "string",
+      "enum": [
+        "run",
+        "write",
+        "read",
+        "open",
+        "publish",
+        "leave"
+      ]
+    }
+  }
+}

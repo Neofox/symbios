@@ -1,0 +1,10 @@
+{
+  "description": "a refusal gives one of the known reasons",
+  "expectPath": "/refused",
+  "data": {
+    "id": "desk_07fffb000005",
+    "shown": "",
+    "files": [],
+    "refused": "because"
+  }
+}

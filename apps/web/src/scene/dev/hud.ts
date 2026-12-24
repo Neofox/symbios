@@ -33,6 +33,8 @@ export interface HudState {
   tick: number;
   timeOfDay: number;
   creature: Entity | undefined;
+  /** The thing that it does something with, if there is one. */
+  at?: Entity | undefined;
   /** What the creature calls itself, or "The creature". */
   name: string;
   /** Its mind's card is open, and tells what it is doing. */
@@ -224,9 +226,10 @@ function catchWords({ itemType }: FishedEvent): string {
   return itemType.startsWith("food.") ? `Caught a ${itemLabel(itemType).toLowerCase()}` : `Pulled out a ${itemLabel(itemType).toLowerCase()}`;
 }
 
-function activityWords(c: Entity, { events, tick }: Pick<HudState, "events" | "tick">): string {
+function activityWords(c: Entity, { events, tick, at }: Pick<HudState, "events" | "tick" | "at">): string {
   if (c.creature?.dozingSince !== undefined) return "Dozing, its mind is away";
   if (c.creature?.asleep) return "Sleeping";
+  if (c.activity?.kind === "rest" && at?.placedItemType === "furniture.terminal") return "Sitting at its machine";
   if (c.activity?.tune?.title) return `Playing “${c.activity.tune.title}”`;
   if (!c.activity || c.activity.kind === "fish") {
     const last = events.findLast((e) => e.actorId === c.id && e.payload.type === "fished");
@@ -285,7 +288,7 @@ const DOING: Record<AnimalMode, string> = {
   graze: "Grazing", walk: "Wandering", rest: "Resting", sleep: "Asleep", watch: "Watching the creature", flee: "Running away",
 };
 
-export function pickedBlocks(e: Entity, s: Pick<HudState, "workshop" | "name" | "events" | "tick">): Block[] {
+export function pickedBlocks(e: Entity, s: Pick<HudState, "workshop" | "name" | "events" | "tick" | "at">): Block[] {
   const title = e.creature ? s.name : e.animal ? itemLabel(e.animal.species) : upper(e.label ?? itemLabel(e.placedItemType ?? e.assetId));
   const facts: string[] = [];
   const raw: [string, string][] = [["Id", e.id], ["Kind", e.kind.replaceAll("_", " ")], ["Asset", e.assetId]];

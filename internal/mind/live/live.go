@@ -34,6 +34,9 @@ type Life struct {
 	Log     *slog.Logger
 	// Think asks a model. Nil is a mind without models.
 	Think func(context.Context, mind.Question) mind.Answer
+	// Desk speaks to the creature's own computer (ADR 0031). Nil is a machine
+	// that stays dark.
+	Desk func(context.Context, contracts.DeskRequest) contracts.DeskReply
 	// Models says for the panel whether it can ask one, and Spending what that
 	// cost. Spending may be nil.
 	Models   contracts.PanelModels
@@ -47,6 +50,7 @@ type Life struct {
 	// answers wait here for the mind. A thought goes on when the connection
 	// ends, for it is paid for.
 	answers chan mind.Answer
+	screens chan contracts.DeskReply // and so does what its machine shows
 
 	// The tests of a crash end the program at a chosen point, and do not wait
 	// long for the world to come back.
@@ -60,6 +64,7 @@ var errHalted = errors.New("halted")
 // is tried again.
 func (l *Life) Run(ctx context.Context) error {
 	l.answers = make(chan mind.Answer, 4) // it asks one thing at a time
+	l.screens = make(chan contracts.DeskReply, 4)
 	if l.Spending != nil {
 		go l.count(ctx)
 	}
@@ -152,6 +157,9 @@ func (l *Life) visit(ctx context.Context) error {
 		if want.Ask != nil {
 			l.think(life, *want.Ask)
 		}
+		if want.Type != nil {
+			l.types(life, *want.Type)
+		}
 		var reply contracts.MindReply
 		select {
 		case <-ctx.Done():
@@ -160,6 +168,9 @@ func (l *Life) visit(ctx context.Context) error {
 		case reply = <-replies:
 		case a := <-l.answers:
 			want, err = l.take(mind.Input{Answer: &a})
+			continue
+		case s := <-l.screens:
+			want, err = l.take(mind.Input{Screen: &s})
 			continue
 		case h, ok := <-door.Heard():
 			if !ok {
@@ -276,6 +287,21 @@ func (l *Life) think(ctx context.Context, q mind.Question) {
 		}
 		select {
 		case l.answers <- a:
+		case <-ctx.Done():
+		}
+	}()
+}
+
+// types does something on the creature's machine, without holding anything up.
+// What a crash cut off is not done again. The mind stops waiting by itself.
+func (l *Life) types(ctx context.Context, r contracts.DeskRequest) {
+	go func() {
+		s := contracts.DeskReply{ID: r.ID, Files: []contracts.DeskFile{}, Refused: new(contracts.DeskRefusalOff)}
+		if l.Desk != nil {
+			s = l.Desk(ctx, r)
+		}
+		select {
+		case l.screens <- s:
 		case <-ctx.Done():
 		}
 	}()

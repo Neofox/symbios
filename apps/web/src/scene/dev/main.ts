@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import { parse, validate, type CreaturePanel, type LabFrame, type LabStart } from "@symbios/contracts";
+import { Vector3 } from "three";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import { ObserverClient } from "../../observer.ts";
 import type { BlockSync } from "../blocks/sync.ts";
@@ -178,14 +179,9 @@ async function main(): Promise<void> {
   const initialView = requested ?? "island";
   const view = start ? sampleView(start) : Object.hasOwn(BOOKMARKS, initialView) ? BOOKMARKS[initialView]! : BOOKMARKS.island!;
   scene.rig.go(restoredView ?? view, true);
+  const seen = new Vector3();
   const follow = (id: string) => {
-    scene.rig.follow = {
-      id,
-      get: () => {
-        const o = scene.entities.object(id);
-        return o ? [o.position.x, o.position.y, o.position.z] : undefined;
-      },
-    };
+    scene.rig.follow = { id, get: () => scene.entities.seenAt(id, seen)?.toArray() };
   };
   const followCreature = () => follow(CREATURE);
   /** The selected animal, or the creature. */
@@ -623,6 +619,7 @@ async function main(): Promise<void> {
         environment: store.environment,
         water: sync.store?.water,
         creature: store.entities.get(CREATURE),
+        at: store.entities.get(store.entities.get(CREATURE)?.activity?.targetEntityId ?? ""),
         name: nameOf(heard),
         minding: !!mind?.open && !!heard?.panel,
         events: store.recentEvents,

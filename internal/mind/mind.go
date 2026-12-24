@@ -31,6 +31,8 @@ type Input struct {
 	Lost  bool                 `json:"lost,omitzero"`  // the connection ended
 	// Answer is what a model said, or that it said nothing.
 	Answer *Answer `json:"answer,omitzero"`
+	// Screen is what its machine showed (desk.go).
+	Screen *contracts.DeskReply `json:"screen,omitzero"`
 	// Move says that its world is no more, and that it goes on in another one.
 	Move bool `json:"move,omitzero"`
 }
@@ -51,6 +53,7 @@ type Want struct {
 	Look bool
 	Act  *contracts.ActionCommand
 	Ask  *Question
+	Type *contracts.DeskRequest // on its machine
 }
 
 // Mind is one creature's mind. Its exported fields are what is saved.
@@ -98,11 +101,13 @@ type Mind struct {
 	Known    Known    `json:"known"`
 	Thinking Thinking `json:"thinking"`
 	Inner    Inner    `json:"inner"`
+	Desk     *Desk    `json:"desk,omitzero"` // since it first sat down at its machine
 
 	whim *rand.PCG
 	// question goes out with the next Want. A crash before that loses it, and
 	// then it waits for an answer in vain, as for any that never comes.
 	question *Question
+	stroke   *contracts.DeskRequest // and so does this
 }
 
 // Doing is the action it is about, from the moment it wants it.
@@ -157,6 +162,8 @@ func (m *Mind) Take(in Input) (Want, error) {
 		}
 	case in.Answer != nil:
 		m.answered(*in.Answer)
+	case in.Screen != nil:
+		m.showed(*in.Screen)
 	default:
 		return Want{}, errors.New("mind: an empty input")
 	}
@@ -251,6 +258,8 @@ func (m *Mind) see(o contracts.Observation) {
 		m.compare(o)
 		m.wonder(o)
 		m.decide(o)
+	} else if m.Doing.Idea.Verb == Type && m.atDesk() {
+		m.wonder(o)
 	}
 }
 
@@ -412,8 +421,8 @@ func (m *Mind) tell(d *Doing, came Result) {
 
 // want is what it needs next: to ask for its action, or to look around.
 func (m *Mind) want() Want {
-	w := Want{Ask: m.question}
-	m.question = nil
+	w := Want{Ask: m.question, Type: m.stroke}
+	m.question, m.stroke = nil, nil
 	if !m.Connected {
 		return w
 	}

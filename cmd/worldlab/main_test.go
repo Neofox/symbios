@@ -84,7 +84,7 @@ func TestWeatherCLI(t *testing.T) {
 	trace := newWeatherTrace(t, data)
 	trace.advance(t, 3100)
 	budget := trace.state.WaterBudget()
-	if report.Ticks != 3100 || report.Seed != 20261207 || report.InitialEntities != 12 || report.InitialFiniteLiters <= 0 ||
+	if report.Ticks != 3100 || report.Seed != 20261207 || report.InitialEntities != 13 || report.InitialFiniteLiters <= 0 ||
 		report.InitialFiniteLiters*1000 != budget.OpeningFiniteML || report.FinalFiniteLiters*1000 != budget.FiniteML || budget.FieldOutML <= 0 ||
 		report.WaterResidualMl == nil || *report.WaterResidualMl != 0 || report.WaterResidualUl == nil || *report.WaterResidualUl != 0 ||
 		report.Events != int64(trace.state.DurableCursor()) || report.FinalHash != trace.hash(t) || report.Bundle != data.Bundle.ID() ||

@@ -122,6 +122,7 @@ place("ent_000031", plan.carrot[0], plan.carrot[1], ground(...plan.carrot));
   objects.sort((a, b) => rank.indexOf(a.itemType) - rank.indexOf(b.itemType) || a.x - b.x || a.z - b.z);
   const lines = objects.map((o, i) => JSON.stringify({ entityId: `ent_${String(32 + i).padStart(6, "0")}`, itemType: o.itemType, cell: { x: o.x, y: o.y, z: o.z }, rotation: o.rotation }));
   lines.push(JSON.stringify({ entityId: "ent_letterbox", itemType: "furniture.letter_box", cell: { x: 232, y: 29, z: 269 }, rotation: 2 }));
+  lines.push(JSON.stringify({ entityId: "ent_terminal", itemType: "furniture.terminal", cell: { x: 238, y: 30, z: 274 }, rotation: 3 }));
   const out = execFileSync("go", ["run", "./cmd/islandobjects", "-manifest", manifestPath, "-catalog", `${repo}assets/runtime/manifest.json`], { cwd: repo, input: `${lines.join("\n")}\n`, encoding: "utf8" });
   const placed = out.trim().split("\n").map((l) => `    ${JSON.stringify(JSON.parse(l), null, 2).replaceAll("\n", "\n    ")}`);
   const first = entities.search(/,\n    \{\n      "id": "ent_0000(3[2-9]|[4-9]\d)"/);

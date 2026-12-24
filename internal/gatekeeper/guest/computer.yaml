@@ -1,0 +1,39 @@
+# The creature's own computer (ADR 0031): a small Debian for Lima. No folder of this
+# Mac is shared with it, none of its ports is forwarded but the one that the gatekeeper
+# speaks through, and once it is set up it runs behind a fence that opens no connection.
+minimumLimaVersion: 2.3.0
+base:
+- template:_images/debian-13
+vmType: vz
+cpus: 1
+memory: 1GiB
+disk: 5GiB
+plain: true
+mounts: []
+containerd: { system: false, user: false }
+user: { name: keeper, comment: keeper, home: /home/keeper }
+ssh: { localPort: 60122, loadDotSSHPubKeys: false, forwardAgent: false, overVsock: true }
+hostResolver: { enabled: false }
+networkOpts: { hostLoopback: false }
+propagateProxyEnv: false
+audio: { device: none }
+video: { display: none }
+provision:
+- mode: system
+  script: |
+    #!/bin/bash
+    # Once, with a network. After that there is none.
+    set -eu
+    [ -e /etc/symbios-ready ] && exit 0
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update -q
+    apt-get install -yq --no-install-recommends python3 python3-numpy python3-pil bc jq tree figlet less file
+    # Its home is a disk of its own, so that it cannot fill the other one.
+    truncate -s 1G /var/lib/islander.img
+    mkfs.ext4 -q -m 0 /var/lib/islander.img
+    echo '/var/lib/islander.img /home/islander ext4 loop,nosuid,nodev 0 2' >> /etc/fstab
+    useradd --no-create-home --shell /bin/bash --comment "" islander
+    mkdir -p /home/islander && mount /home/islander
+    rmdir /home/islander/lost+found
+    chown islander:islander /home/islander && chmod 700 /home/islander
+    touch /etc/symbios-ready

@@ -92,6 +92,9 @@ func tell(out io.Writer, a mind.Answer) {
 	if t := in.Tune; t != nil {
 		fmt.Fprintf(out, "    a tune: %s, %d a minute: %s\n", t.Title, t.Beat, strings.Join(t.Notes, " "))
 	}
+	if s := a.Stroke; s != nil {
+		fmt.Fprintf(out, "    types: %s %s (making: %s)\n%s%s\n", s.Do, s.Path, s.Making, s.Command, s.Text)
+	}
 	if in.Letter != "" {
 		fmt.Fprintf(out, "    a letter: %s\n", in.Letter)
 	}

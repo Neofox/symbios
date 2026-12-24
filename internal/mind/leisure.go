@@ -251,7 +251,7 @@ func (m *Mind) pleasant(o contracts.Observation, seen []thing, s *Step) {
 		}
 	}
 	for _, t := range seen {
-		if t.entity != nil && t.cm < 1500 && slices.Contains(t.entity.Affordances, contracts.ActionKindRest) && m.Known.Avoid[t.id] <= m.Tick {
+		if t.entity != nil && t.kind != machine && t.cm < 1500 && slices.Contains(t.entity.Affordances, contracts.ActionKindRest) && m.Known.Avoid[t.id] <= m.Tick {
 			s.Thing, s.Kind = t.id, t.kind
 			return
 		}

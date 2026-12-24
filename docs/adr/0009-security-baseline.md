@@ -29,8 +29,8 @@
   - The OpenAI key lives only in the mind process.
   - Secrets never appear in logs. Provider error bodies are not echoed; only the status is kept.
 - **Model output is untrusted.** It is validated against its contract, may name only what the question named, stays a guess until the creature has tried it, and never becomes an action by itself. The world checks every action. World and sensor text is passed to the model as data and never as instructions.
-- **Capabilities (ADR placeholder for Wave 3):** `capabilities.CheckPolicy` forbids `physical_actuation`, requires `human_each_use` for `external_network` and `publish`, and requires at least install-time approval for `workshop_compute`. A test enforces this.
-- **Explicitly absent in Genesis:** arbitrary code execution, hardware actuation, unrestricted GitHub credentials, public sensitive telemetry.
+- **Capabilities (ADR placeholder for Wave 3):** `capabilities.CheckPolicy` forbids `physical_actuation`, requires `human_each_use` for `external_network` and `publish`, and requires at least install-time approval for `workshop_compute`. A test enforces this. [ADR 0031](0031-the-creatures-own-computer.md) records the one standing permission that Jérôme gave beside it, for two narrow ways.
+- **Explicitly absent in Genesis:** arbitrary code execution on the host, hardware actuation, unrestricted GitHub credentials, public sensitive telemetry. What the creature types runs on a virtual machine that is connected to nothing ([ADR 0031](0031-the-creatures-own-computer.md)).
 
 ## Decided (operator, 2026-12-07)
 

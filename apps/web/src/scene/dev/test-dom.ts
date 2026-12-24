@@ -45,7 +45,12 @@ export class FakeElement {
       else names.delete(name);
       this.className = [...names].join(" ");
     },
+    contains: (name: string) => this.className.split(" ").includes(name),
   };
+  get childElementCount(): number {
+    return this.children.length;
+  }
+  addEventListener(): void {}
 
   append(...children: FakeElement[]): void {
     for (const c of children) this.insertBefore(c, null);
