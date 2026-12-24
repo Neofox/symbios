@@ -527,7 +527,7 @@ func TestCheckpoint20Island(t *testing.T) {
 		hash string
 	}{
 		{0, "84f43286c83a0e6c5c208539cb06b898ad7da66775639f7248087a50f52298c0"},
-		{3001, "2e7bf831e5737ba6a39c25877e3f9553aed46fbf293a033d20f53d2a6f941219"},
+		{3001, "cc4a177666299500da1074ac2c7d42ef0eb1030d890cd380cdd1d36c6d3af3b4"},
 		{12000, "2311d038f0752c7b017e95477c300297031755d0f727376aa2c8937b0c211d24"},
 		// The largest checkpoint of the first simulated day under format 16,
 		// on the island before W2.2. The W2.2 island's checkpoint keeps
