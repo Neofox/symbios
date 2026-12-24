@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 import { pickedBlocks, worldBlocks, type HudState } from "./hud.ts";
 import { meter, picture } from "./ui.ts";
 
-const needs = { satiety: 0.62, hydration: 0.31, energy: 0.1, health: 0.98 };
+const needs = { satiety: 0.62, hydration: 0.31, energy: 0.05 };
 const creature = {
   id: "ent_000001", kind: "creature", assetId: "creature.prototype", transform: { position: { x: 0, y: 0, z: 0 }, yaw: 0 },
   creature: { species: "creature.prototype", needs, maxSpeedMetersPerSecond: 1.4, carryCapacity: 16, asleep: false },
@@ -17,13 +17,23 @@ const state = {
 } as unknown as HudState;
 const html = (s: HudState) => worldBlocks(s).map((b) => b.html).join("\n");
 
-it("tells the hour, the sky and what it does in words, without raw numbers", () => {
+it("tells the hour, the sky, what it does and what it needs in words, without raw numbers", () => {
   const all = html(state);
-  for (const words of ["06:11", "Dawn", "Spring, day 1", "Live", "Walking"]) expect(all).toContain(words);
+  for (const words of ["06:11", "Dawn", "Spring, day 1", "Live", "Walking", "Food", "Water", "Very tired"]) expect(all).toContain(words);
   for (const raw of ["3398", "3,398", "move to", "approach"]) expect(all).not.toContain(raw);
   expect(html({ ...state, minding: true })).not.toContain("Walking");
-  // The world does not change what its body needs, so nothing is said of it.
-  for (const need of ["Food", "Thirsty", "Energy", "Health", "meter"]) expect(all).not.toContain(need);
+});
+
+it("has a word for each need when it is fine, low below 0.3 and very low below 0.1", () => {
+  const said = (level: number) => {
+    const at = { ...creature, creature: { ...creature.creature!, needs: { satiety: level, hydration: level, energy: level } } };
+    return [...html({ ...state, creature: at }).matchAll(/<li class="(\w+)">.*?<span>([^<]*)<\/span>/g)].map((m) => `${m[1]}: ${m[2]}`);
+  };
+  expect(said(0.3)).toEqual(["good: Food", "good: Water", "good: Energy"]);
+  for (const low of [0.299, 0.1]) expect(said(low)).toEqual(["low: Hungry", "low: Thirsty", "low: Tired"]);
+  for (const low of [0.099, 0]) expect(said(low)).toEqual(["bad: Very hungry", "bad: Very thirsty", "bad: Very tired"]);
+  // Its mind's card tells what it is doing, not how its body is.
+  expect(html({ ...state, minding: true })).toContain("Very tired");
 });
 
 it("shows what was clicked, and keeps ids and assets for its details", () => {

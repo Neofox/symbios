@@ -277,7 +277,7 @@ export class Script {
     for (const e of base.entities) this.#ents.set(e.id, structuredClone(e));
     const c = this.#creature();
     c.creature!.asleep = true;
-    c.creature!.needs = { satiety: 0.62, hydration: 0.31, energy: 0.55, health: 0.98 };
+    c.creature!.needs = { satiety: 0.62, hydration: 0.31, energy: 0.55 };
     this.#place(c, BED, Math.PI);
     const snapshot: WorldSnapshot = {
       blocks: { ...base.blocks },
@@ -386,7 +386,7 @@ export class Script {
     this.#dirty.add(id);
   }
 
-  need(k: "satiety" | "hydration" | "energy" | "health", delta: number): void {
+  need(k: "satiety" | "hydration" | "energy", delta: number): void {
     const c = this.#creature();
     const before = c.creature!.needs[k];
     const after = Math.min(1, Math.max(0, Math.round((before + delta) * 1000) / 1000));
