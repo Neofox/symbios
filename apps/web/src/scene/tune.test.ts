@@ -1,6 +1,6 @@
 import type { Activity } from "@symbios/contracts";
 import { expect, it } from "vitest";
-import { playingAt, soundsOf, tuneMillis } from "./tune.ts";
+import { pawsAt, playingAt, soundsOf, tuneMillis } from "./tune.ts";
 
 const tune = { eighthMillis: 200, notes: [{ pitch: 72, eighths: 2 }, { eighths: 1 }, { pitch: 74, eighths: 1 }, { pitch: 74, eighths: 4 }] };
 const play: Activity = { commandId: "cmd_00000000000000000000000001", kind: "play", phase: "perform", progress: 0, startedTick: 50, tune };
@@ -22,4 +22,19 @@ it("tells whoever comes late how far the tune is, from its first tick to its las
 it("hears nothing from another action, or before the playing begins", () => {
   const { tune: _, ...bare } = play;
   for (const other of [undefined, bare, { ...play, phase: "approach" }, { ...play, kind: "wait" }] as (Activity | undefined)[]) expect(playingAt(other, 5000, 100)).toBeUndefined();
+});
+
+it("brings the paws down by turns, each on its beat, and raises it before", () => {
+  const sounds = soundsOf({ eighthMillis: 200, notes: Array(6).fill({ pitch: 60, eighths: 2 }) });
+  sounds.forEach(({ from }, i) => {
+    const { right, left } = pawsAt(sounds, from);
+    expect(i % 2 ? left : right, `${i}`).toBe(0);
+    expect(i % 2 ? right : left, `${i}`).toBe(1);
+    if (i) expect(Math.max(...Object.values(pawsAt(sounds, from - 90))), `${i}`).toBeGreaterThan(2.5);
+  });
+  // Before the tune and after it they wait.
+  expect([pawsAt(sounds, -500), pawsAt(sounds, 9000)]).toEqual([{ right: 1, left: 1 }, { right: 1, left: 1 }]);
+  // No jump from one frame to the next, not even in a quick tune.
+  const quick = soundsOf({ eighthMillis: 100, notes: Array(40).fill({ pitch: 60, eighths: 1 }) });
+  for (let at = 0; at < 4000; at += 4) expect(Math.abs(pawsAt(quick, at + 4).right - pawsAt(quick, at).right), `${at}`).toBeLessThan(0.45);
 });

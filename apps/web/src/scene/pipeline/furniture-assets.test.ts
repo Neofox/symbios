@@ -108,6 +108,53 @@ describe("plan 6 furniture", () => {
     // appended after the version 4 colours so no existing index moves. Later colours, the flames', follow them.
     expect(paletteSource.colors.filter(c => c.name.startsWith("study_"))).toEqual(expected);
     expect(paletteSource.colors.slice(189, 189 + expected.length)).toEqual(expected);
-    expect(paletteSource.version).toBe(6);
+    expect(paletteSource.version).toBe(7);
+  });
+});
+
+describe("things to live with, and finds", () => {
+  const { objects } = JSON.parse(readFileSync(new URL("worlds/island/manifest.json", repo), "utf8")).workshop as { objects: { assetId: string; itemType: string; slots?: number; bears?: string[]; lightPermille?: number }[] };
+  const FURNITURE = ["chest", "chair", "shelf", "rug", "vase", "flower_pot", "flag", "scarecrow", "birdhouse", "wind_chime", "sundial", "bell", "book", "telescope", "glass_lamp"].map((n) => `furniture.${n}`);
+  const FINDS = objects.map((o) => o.assetId).filter((id) => id.startsWith("curio."));
+  const parts = async (id: string) => {
+    const mod = (await import(new URL(asset(id).source.path, repo).href)) as { default: AssetSource };
+    return mod.default.build(buildContext(islandPalette)).parts.map((p) => p.name);
+  };
+
+  it("fits each piece into the least room it needs, within a creature's reach", () => {
+    for (const id of FURNITURE) {
+      const a = asset(id);
+      expect(a.footprint, id).toEqual({ width: Math.ceil(extentX(a) / BLOCK), depth: Math.ceil(extentZ(a) / BLOCK) });
+      // It is placed from the ground, two metres around: no block of its box is farther up.
+      expect(height(a), id).toBeLessThanOrEqual(4 * BLOCK);
+    }
+  });
+
+  it("lays the finds on one block, small, and larger than life all the same", () => {
+    expect(FINDS).toHaveLength(9);
+    for (const id of FINDS) {
+      const a = asset(id);
+      expect([a.footprint, a.blocksNavigation], id).toEqual([{ width: 1, depth: 1 }, false]);
+      expect(height(a), id).toBeLessThanOrEqual(0.65);
+      expect(Math.max(extentX(a), extentZ(a)), id).toBeGreaterThanOrEqual(0.3);
+    }
+  });
+
+  it("has the parts and places that the viewer moves and fills", async () => {
+    expect(await parts("furniture.chest")).toEqual(["chest", "contents", "lid"]);
+    expect(await parts("furniture.flag")).toEqual(["pole", "cloth"]);
+    expect(await parts("furniture.book")).toEqual(["shut", "open"]);
+    expect((await parts("furniture.wind_chime")).filter((n) => n.startsWith("swing_"))).toHaveLength(4);
+    expect((await parts("furniture.glass_lamp")).at(-1)).toBe("flame");
+    // One sits on the chair as high as on the stool.
+    expect(asset("furniture.chair").attachmentPoints).toEqual([expect.objectContaining({ name: "seat", position: expect.objectContaining({ y: height(asset("furniture.stool")) }) })]);
+    expect(asset("item.tool.drum").attachmentPoints.map((p) => p.name)).toEqual(["grip", "skin"]);
+  });
+
+  it("shines only where the workshop gives light", async () => {
+    for (const id of [...FURNITURE, ...FINDS]) {
+      const glows = (await colourNames(id)).filter((n) => islandPalette.get(islandPalette.index(n)).emissive > 0);
+      expect(glows.length > 0, id).toBe(objects.some((o) => o.assetId === id && o.lightPermille !== undefined));
+    }
   });
 });
