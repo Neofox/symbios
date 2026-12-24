@@ -5429,8 +5429,8 @@
       },
       "runtime": {
         "path": "assets/runtime/props/station.stove.glb",
-        "sizeBytes": 108428,
-        "triangles": 2208
+        "sizeBytes": 109904,
+        "triangles": 2240
       },
       "dimensionsVoxels": {
         "x": 16,

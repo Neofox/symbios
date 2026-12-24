@@ -17,11 +17,12 @@ export default {
     const v = new Vol(ctx, [-8, 0, -8], [7, 31, 7]);
     const stones = ["fieldstone.face", "rock.mid", "fieldstone.edge", "fieldstone.face", "rock.dark"].map(c);
     const clay = c("clay.mid");
-    /** Courses of stones, three high with their joint, each course set off from the one below. */
+    /** Courses of stones, three high with their joint, each course set off from the one below. They run around the body. */
     const wall = (x: number, y: number, z: number) => {
-      const course = Math.floor(y / 3), along = x + z + 40 + (course % 2) * 2 + (z > 3 ? 1 : 0);
+      const course = Math.floor(y / 3), turn = Math.atan2(x + 2.5, z + 0.5) / (2 * Math.PI) + 0.5;
+      const along = Math.floor(turn * 40) + (course % 2) * 2;
       if (y % 3 === 2 || along % 4 === 3) return clay;
-      return stones[Math.floor(ctx.hash3(course, Math.floor(along / 4), z > 3 ? 1 : x > 0 ? 2 : 3, 77) * stones.length)]!;
+      return stones[Math.floor(ctx.hash3(course, Math.floor(along / 4) % 10, 0, 81) * stones.length)]!;
     };
     // The body stands left of the middle, x -7 to 3, on a slab. Its corners and shoulders are round.
     v.box(-8, 0, -7, 4, 1, 6, c("rock.dark")).box(-8, 1, 6, 4, 1, 6, c("fieldstone.face"));
