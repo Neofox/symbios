@@ -15,7 +15,9 @@ import { labSession, LabTransport } from "../stream/lab.ts";
 import { loadLabStart, resumeLab } from "../stream/field-session.ts";
 import { sampleView } from "../render/field-overlay.ts";
 import type { mountComparison } from "./comparison-panel.ts";
-import { Hud } from "./hud.ts";
+import { Hud, type Control } from "./hud.ts";
+import { AwayCard, spanWords } from "./away-card.ts";
+import { type Goal, newsLines, Visits } from "./away.ts";
 import { MindCard, nameOf, watchMind } from "./mind-panel.ts";
 import { hasVegetationSamples, loadCharts } from "./vegetation-charts.ts";
 import { calendarLabel, seasonLabel } from "./readings.ts";
@@ -420,6 +422,8 @@ async function main(): Promise<void> {
   let voice: Voice | undefined;
   let again: (() => void) | undefined;
   let letters: LetterCard | undefined;
+  let away: AwayCard | undefined;
+  let visits: Visits | undefined;
   /** What the page calls it in the middle of a sentence. */
   const itsName = () => heard?.panel?.name ?? "the creature";
   const madeUp = import.meta.env.DEV ? params.get("mind") : null;
@@ -431,7 +435,7 @@ async function main(): Promise<void> {
     const words = voice = new Voice(document.body);
     // Its words keep clear of the cards, and so does what the camera looks at.
     const clear = () => {
-      const { left, top, right, bottom } = words.free = hud.free(mind?.el, letters?.el);
+      const { left, top, right, bottom } = words.free = hud.free(mind?.el, ...[letters?.el, away?.el].filter((el) => el !== undefined));
       // On a phone it stands lower, so that there is room for its words above it.
       const down = matchMedia(PHONE).matches ? 0.7 : 0.5;
       scene.rig.offset = { x: (left + right) / 2 / innerWidth - 0.5, y: (top + (bottom - top) * down) / innerHeight - 0.5 };
@@ -463,8 +467,36 @@ async function main(): Promise<void> {
         eventBaseline: (_, reason) => { if (reason !== "start") void box.load(reason === "reset"); },
       });
       void box.load();
+
+      const lead = (goal: Goal) => {
+        if (goal.to === "letters") {
+          shown.open = true;
+          return;
+        }
+        if (goal.to === "story") card.turnTo("Story");
+        else lookAt(goal.id);
+        // On a phone it covers what it leads to.
+        if (matchMedia(PHONE).matches) news.open = false;
+      };
+      const news = away = new AwayCard({ go: lead, changed: () => {
+        clear();
+        hud.refreshButtons();
+      } });
+      hud.addNews(news.el);
+      visits = new Visits(LIVE_WORLD, world.clock.stepMillis, {
+        store: localStorage,
+        page: (after, limit) => observer.eventPage(LIVE_WORLD, after, limit),
+        tell: async (visit, gone, since, first) => {
+          if (box.state !== "ready") throw new Error("the letters are not there yet");
+          const lines = newsLines({
+            since, now: driver.store.tick, creatureId: CREATURE, panel: await read(), letters: box.letters, unopened: box.unopened, visitor: box.visitor,
+            things: driver.store.entities, finds: world.finds, clock: world.clock,
+          });
+          if (lines.length) news.show(spanWords(visit, gone, since, Date.now(), world.clock), lines, first);
+        },
+      });
     }
-    hud.onResize(clear, card.el, ...(letters ? [letters.el] : []));
+    hud.onResize(clear, card.el, ...[letters?.el, away?.el].filter((el) => el !== undefined));
     watchMind(read, (p) => {
       if (!(p instanceof Error)) words.hear(heard = p);
       card.show(p);
@@ -475,6 +507,20 @@ async function main(): Promise<void> {
     hud.toggleTools();
     if (hud.toolsOpen && letters) letters.open = false;
   }, active: () => hud.toolsOpen });
+  if (away) {
+    const card = away;
+    const button: Control = { label: "While you were away", hint: "What happened while you were away", there: () => card.tells, active: () => card.seen, onClick: () => {
+      if (card.seen) {
+        card.open = false;
+        return;
+      }
+      if (letters) letters.open = false;
+      if (hud.toolsOpen) hud.toggleTools();
+      card.open = true;
+    } };
+    hud.addButton({ ...button, picture: "away", small: true, phone: "never" });
+    hud.addButton({ ...button, phone: "only" }, true);
+  }
 
   // ---- its flute, its drum, its float, its fires, the dog and the weather. A recording that plays faster or stands still would only squeak.
   const audible = localStorage.getItem(SOUND) !== "off";
@@ -499,6 +545,18 @@ async function main(): Promise<void> {
   }
 
   const work = new WorkView(document.body);
+  /** Goes to something on the island, and stands before its face. */
+  const lookAt = (id: string) => {
+    const e = driver.store.entities.get(id);
+    if (!e) return;
+    const { position: { x, y, z }, yaw } = e.transform;
+    scene.selected = e.work ? undefined : id;
+    scene.rig.follow = undefined;
+    scene.rig.go({ ...BOOKMARKS.creature!, target: [x, y + 0.6, z], yaw: yaw + 0.35 });
+    if (e.animal) follow(id);
+    // Under a roof one would see only the roof.
+    if (e.work && (scene.ground?.exterior(x, z)?.topY ?? y) > y + 1) work.show(e, itsName());
+  };
 
   bindCameraInput(canvas, scene.rig, (x, y) => {
     if (lab) {
@@ -545,6 +603,7 @@ async function main(): Promise<void> {
       letters.open = !letters.open;
     } else if (k === "escape") {
       if (letters?.open) letters.open = false;
+      else if (away?.seen) away.open = false;
       else scene.selected = undefined;
     } else if (k === "tab") {
       e.preventDefault();
@@ -653,6 +712,10 @@ async function main(): Promise<void> {
       banner(...describe());
       if (!lab) dressFor(driver.store.environment?.daylight);
       work.update(driver.store.entities, itsName());
+      if (scene.ready && hud.visible && driver.info.phase === "live") {
+        const { tick, recentEvents } = driver.store;
+        void visits?.look(Date.now(), { tick, cursor: driver.info.eventCursor, last: recentEvents.at(-1), deep: sync.store?.snowColumns.some((s) => s.level === 2) ?? false });
+      }
     }
     if (hud.visible && (now - hudTimer > 250 || scene.fieldFrame !== hudFrame)) {
       hudFrame = scene.fieldFrame;

@@ -3,7 +3,7 @@
 SHELL := /bin/bash
 GO_FILES := $(shell git ls-files -co --exclude-standard '*.go')
 
-.PHONY: setup gen check-gen fmt fmt-check vet build test test-go test-lab test-ts typecheck db-test race smoke ci
+.PHONY: setup gen check-gen fmt fmt-check vet build test test-go test-lab test-mind test-ts typecheck db-test race smoke ci
 
 setup:            ## install JS dependencies from the lockfile
 	pnpm install --frozen-lockfile
@@ -39,6 +39,9 @@ test-go:          ## Go unit + contract tests (Postgres tests skip without SYMBI
 
 test-lab:         ## the World Lab's tests alone
 	go test -timeout 20m ./cmd/worldlab
+
+test-mind:        ## the tests of the creature's mind alone
+	go test -timeout 20m ./internal/mind
 
 typecheck:
 	pnpm -r run typecheck
