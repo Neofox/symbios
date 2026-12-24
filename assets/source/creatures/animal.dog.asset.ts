@@ -125,12 +125,13 @@ function build(ctx: BuildContext): BuildResult {
               { name: "mouth", at: [0, 0.7, 8.4] },
             ],
           }),
-          fore.part("fore_r", { at: [-2, -1, 4] }),
-          fore.part("fore_l", { at: [3, -1, 4] }),
+          // A little off the flanks, so that no two faces lie in one plane.
+          fore.part("fore_r", { at: [-2.85, -1, 4] }),
+          fore.part("fore_l", { at: [2.85, -1, 4] }),
           hips.part("hips", {
             children: [
-              hind.part("hind_r", { at: [-3, -1, -4] }),
-              hind.part("hind_l", { at: [4, -1, -4] }),
+              hind.part("hind_r", { at: [-3.1, -1, -4] }),
+              hind.part("hind_l", { at: [3.1, -1, -4] }),
               tail.part("tail", { at: [0, 1, -6], children: [tip.part("tail_tip", { at: [0, 0, -3] })] }),
             ],
           }),
