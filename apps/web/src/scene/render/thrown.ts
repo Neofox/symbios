@@ -28,7 +28,7 @@ export function flightAt(from: Vec3, to: Vec3, seconds: number, out: Vector3): {
 }
 
 /** Metres of a mouth: nothing in it is longer or thicker, but for a stick, which stands out at both sides. */
-const LONG = 0.72, THICK = 0.22;
+const LONG = 0.72, THICK = 0.29;
 /** A twig is drawn larger than in a paw, or nobody would see it from afar. */
 const LARGER = 1.2;
 

@@ -34,7 +34,7 @@ it("holds a stick across its mouth and makes a pine cone small enough for it", (
   expect(inMouth(box(0.1875, 0.125, 0.5625))).toMatchObject({ turn: "y" });
   expect(inMouth(box(0.4375, 0.625, 0.0625)).turn).toBe("z");
   expect(inMouth(box(0.5, 0.375, 0.25)).turn).toBe("none");
-  expect(inMouth(box(0.375, 0.375, 0.375)).scale).toBeLessThan(0.65);
+  expect(inMouth(box(0.375, 0.375, 0.375)).scale).toBeLessThan(0.8);
   for (const size of [box(2, 0.1, 0.1), box(0.1875, 0.125, 0.5625)]) {
     const { scale } = inMouth(size);
     expect(Math.max(size.max.x - size.min.x, size.max.z - size.min.z) * scale).toBeLessThan(0.75);

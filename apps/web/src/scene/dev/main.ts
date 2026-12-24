@@ -44,7 +44,7 @@ import "./ui.css";
  *   inspection=0 (Lab only, hide field markers and use normal lighting)
  *   mind=demo|<state> (dev server only, a made-up mind to look at the interface with: mind-demo.ts)
  *   sky=thunder,fog,rainbow,shooting_stars,northern_lights|none (dev server only, a made-up sky: pretend-sky.ts)
- *   dog=play|poses|moods|fire|run|walk|door  spot=<x>,<z>  dogfrom=<seconds> (dev server only, a made-up dog: pretend-dog.ts)
+ *   dog=play|poses|finds|moods|fire|run|walk|door  spot=<x>,<z>  dogfrom=<seconds> (dev server only, a made-up dog: pretend-dog.ts)
  */
 
 const params = new URLSearchParams(location.search);

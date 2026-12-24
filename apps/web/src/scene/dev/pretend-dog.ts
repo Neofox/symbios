@@ -6,8 +6,9 @@ import type { WorldStore } from "../stream/world-store.ts";
  * one yet. It is put into the page's own copy of the world after every message, so nothing of it reaches
  * the world. `spot=x,z` is where it happens, and `dogfrom=<seconds>` where in it to begin.
  *
- *   play    called, fed, stroked, sent after a stick and named, in half a minute, and then over again
+ *   play    it shakes itself, barks, is called, fed, stroked, sent after a stick and named, and then over again
  *   poses   one dog for each thing that a dog does, in a row
+ *   finds   one dog for each thing that a dog brings
  *   moods   three dogs: a strange one, one that is used to the creature, and a friend
  *   fire    a friend that lies by a campfire beside the creature
  *   run     a dog that gallops round in a ring with a stick in its mouth
@@ -15,8 +16,8 @@ import type { WorldStore } from "../stream/world-store.ts";
  *   door    a dog that comes in through a door and goes out again: `spot=-10,8.25,7` is the cottage's, with its height
  */
 
-type Scene = "play" | "poses" | "moods" | "fire" | "run" | "walk" | "door";
-const SCENES: readonly Scene[] = ["play", "poses", "moods", "fire", "run", "walk", "door"];
+type Scene = "play" | "poses" | "finds" | "moods" | "fire" | "run" | "walk" | "door";
+const SCENES: readonly Scene[] = ["play", "poses", "finds", "moods", "fire", "run", "walk", "door"];
 const CREATURE = "ent_000001", DOG = "ent_pretenddog";
 /** The ticks of the made-up world are the recording's. */
 const STEP = 100;
@@ -49,7 +50,7 @@ const BEFORE: readonly [number, number] = [0, 1.6], FAR: readonly [number, numbe
 export function playAt(seconds: number): Moment {
   const round = 36, t = seconds % round;
   const deeds: Moment["deeds"] = [
-    [0.4, { deed: "barked" }], [5.4, { deed: "came", creatureId: CREATURE }], [13.6, { deed: "ate", creatureId: CREATURE, itemType: "food.fish" }],
+    [0.2, { deed: "came_ashore" }], [1.9, { deed: "barked" }], [5.4, { deed: "came", creatureId: CREATURE }], [13.6, { deed: "ate", creatureId: CREATURE, itemType: "food.fish" }],
     [18, { deed: "enjoyed", creatureId: CREATURE }], [26.6, { deed: "fetched", creatureId: CREATURE, itemType: "material.twig" }],
     [30, { deed: "named", creatureId: CREATURE, name: "Biscuit" }], [30.2, { deed: "grew_closer", creatureId: CREATURE, trust: "friend" }],
   ];
@@ -90,11 +91,13 @@ function sceneAt(scene: Scene, t: number): Moment {
     case "play":
       return playAt(t);
     case "poses":
-      return { dogs: POSES.map(([mode, trust, carries], i) => ({ id: `${DOG}${i}`, x: (i % 4) * 2 - 3, z: Math.floor(i / 4) * 2.6, yaw: 0.5, mode, trust, ...(carries ? { carries } : {}), ...(mode === "eat" ? { after: { itemType: "food.berry", x: (i % 4) * 2 - 3, z: Math.floor(i / 4) * 2.6 } } : {}) })), creature: { x: -5, z: 0, yaw: 0.5 } };
+      return { dogs: POSES.map(([mode, trust, carries], i) => ({ id: `${DOG}${i}`, x: (i % 4) * 2 - 3, z: Math.floor(i / 4) * 2.4 - 1.1, yaw: 0.5, mode, trust, ...(carries ? { carries } : {}), ...(mode === "eat" ? { after: { itemType: "food.berry", x: (i % 4) * 2 - 3, z: Math.floor(i / 4) * 2.4 - 1.1 } } : {}) })), creature: { x: -5, z: -1, yaw: 0.5 } };
+    case "finds":
+      return { dogs: ["material.twig", "curio.pine_cone", "curio.feather", "curio.pebble", "curio.shell", "curio.driftwood"].map((carries, i) => ({ id: `${DOG}${i}`, x: (i % 3) * 1.6 - 1.6, z: Math.floor(i / 3) * 1.8 - 0.6, yaw: 0.35, mode: "sit" as const, trust: "friend" as const, carries })) };
     case "moods":
       return { dogs: (["strange", "used_to_it", "friend"] as const).map((trust, i) => ({ id: `${DOG}${i}`, x: i * 2.3 - 2.3, z: 0, yaw: 1.05, mode: "watch" as const, trust })), creature: { x: 4.6, z: 0.6, yaw: -1.2 } };
     case "fire":
-      return { fire: true, dogs: [{ x: 1.5, z: 0.9, yaw: -2.4, mode: t % 60 < 40 ? "rest" : "sleep", trust: "friend", name: "Biscuit" }], creature: { x: -1.5, z: 0.6, yaw: 1.95, rests: true } };
+      return { fire: true, dogs: [{ x: 1.55, z: 0.25, yaw: -1.2, mode: t % 60 < 40 ? "rest" : "sleep", trust: "friend", name: "Biscuit" }], creature: { x: -1.6, z: 0.1, yaw: 1.57, rests: true } };
     case "run": {
       const r = 4, a = (t * 3.6) / r;
       return { dogs: [{ x: Math.cos(a) * r, z: -Math.sin(a) * r, yaw: Math.atan2(-Math.sin(a), -Math.cos(a)), speed: 3.6, mode: "run", trust: "friend", carries: "material.twig" }], creature: { x: 0, z: 0, yaw: 0.6 } };

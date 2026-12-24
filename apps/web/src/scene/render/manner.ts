@@ -143,7 +143,7 @@ export class Bearing {
     this.#raise("jaw", Math.max(m.jaw, m.pants * (13 + 5 * breath)));
     const tongue = this.#parts.get("tongue")?.node, body = this.#parts.get("body")?.node;
     if (tongue) {
-      tongue.position.z += (m.pants * (1.6 + 0.5 * breath)) / 16;
+      tongue.position.z += (m.pants * (2.3 + 0.5 * breath)) / 16;
       this.#raise("tongue", m.pants * 16);
     }
     if (body) body.position.y -= (m.low + m.pants * 0.12 * breath) / 16;

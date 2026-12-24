@@ -69,8 +69,9 @@ function build(ctx: BuildContext): BuildResult {
 
   const jaw = new Vol(ctx, [-2, -1, 0], [1, 0, 3]);
   jaw.box(-2, -1, 0, 1, -1, 2, pale);
-  const tongue = new Vol(ctx, [-1, 0, 0], [0, 0, 2]);
-  tongue.box(-1, 0, 0, 0, 0, 2, c("cheek.blush"));
+  // Shut away behind the teeth, until it hangs out.
+  const tongue = new Vol(ctx, [-1, 0, 0], [0, 0, 1]);
+  tongue.box(-1, 0, 0, 0, 0, 1, c("cheek.blush"));
 
   const earUp = new Vol(ctx, [-1, 0, -1], [1, 5, 0]);
   earUp.box(-1, 0, -1, 1, 1, 0, ginger);
@@ -121,7 +122,7 @@ function build(ctx: BuildContext): BuildResult {
               earOver.part("ear_l", { at: [3, 6, 2] }),
               jaw.part("jaw", { at: [0, 1, 6], children: [tongue.part("tongue")] }),
               // What it carries hangs here, between its teeth.
-              { name: "mouth", at: [0, 1, 7.5] },
+              { name: "mouth", at: [0, 0.7, 8.4] },
             ],
           }),
           fore.part("fore_r", { at: [-2, -1, 4] }),
