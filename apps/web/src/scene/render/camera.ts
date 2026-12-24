@@ -155,7 +155,7 @@ export class CameraRig {
     const t = new Vector3(...this.cur.target);
     const dir = new Vector3(Math.sin(this.cur.yaw) * Math.cos(this.cur.pitch), Math.sin(this.cur.pitch), Math.cos(this.cur.yaw) * Math.cos(this.cur.pitch));
     // Orthographic.
-    const h = this.viewportHeight(this.cur.height);
+    const h = this.tall;
     this.ortho.left = (-h * this.#aspect) / 2;
     this.ortho.right = (h * this.#aspect) / 2;
     this.ortho.top = h / 2;
@@ -163,7 +163,7 @@ export class CameraRig {
     this.ortho.position.copy(t).addScaledVector(dir, ORTHO_DIST);
     this.ortho.lookAt(t);
     // Perspective framed to show the same height at the target.
-    const dist = h / (2 * Math.tan(MathUtils.degToRad(this.persp.fov / 2)));
+    const dist = this.distance;
     this.persp.position.copy(t).addScaledVector(dir, dist);
     this.persp.near = Math.max(0.05, dist * 0.02);
     this.persp.far = dist + 1400;
@@ -179,8 +179,18 @@ export class CameraRig {
     return bookmarkSize / Math.min(1, this.#aspect);
   }
 
+  /** World metres visible at the target from the top to the bottom of the picture. */
+  get tall(): number {
+    return this.viewportHeight(this.cur.height);
+  }
+
+  /** Metres from the perspective eye to the target. */
+  get distance(): number {
+    return this.tall / (2 * Math.tan(MathUtils.degToRad(this.persp.fov / 2)));
+  }
+
   /** Metres per screen pixel at the target (for level-of-detail and voxel density checks). */
   metresPerPixel(viewportHeightPx: number): number {
-    return this.viewportHeight(this.cur.height) / viewportHeightPx;
+    return this.tall / viewportHeightPx;
   }
 }
