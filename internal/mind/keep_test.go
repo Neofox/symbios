@@ -207,3 +207,45 @@ func TestItMakesAChestWithAFullPack(t *testing.T) {
 		t.Errorf("%s: %v\n%s", verbs(s.l), s.l.came, strings.Join(news, "\n"))
 	}
 }
+
+// With a full pack its own will does not ask for the same thing over and over:
+// neither for more of what it has a full pile of, nor for practice.
+func TestAFullPackDoesNotSetItSpinning(t *testing.T) {
+	t.Parallel()
+	piles := []contracts.ItemStack{stack("block.log", 5), stack("block.plank", 32)}
+	for _, i := range []string{"material.bark", "material.charcoal", "material.cloth", "material.daub", "material.dye", "material.dye_black", "material.dye_blue", "material.dye_green", "material.dye_red", "material.dye_white", "material.dye_yellow", "material.flax_fibre", "material.flour", "material.glass"} {
+		piles = append(piles, stack(i, 9))
+	}
+	tools := []contracts.ItemStack{stack("tool.knife", 1), stack("tool.rod", 1)}
+	for _, i := range []string{"material.bark", "material.charcoal", "material.flour", "material.glass", "material.glue", "material.herb", "material.iron_ingot", "material.mortar", "material.reed", "material.rope", "material.sap", "material.thread", "material.wheat", "material.wool"} {
+		tools = append(tools, stack(i, 9))
+	}
+	for _, carries := range [][]contracts.ItemStack{piles, tools} {
+		slices.SortFunc(carries, func(a, b contracts.ItemStack) int { return strings.Compare(string(a.ItemType), string(b.ItemType)) })
+		for _, seed := range []uint64{3, 5} {
+			l := newLife(t, mind.Birth{Seed: seed}, true, nil)
+			l.carries = carries
+			l.mind.Known.Skills["recipe.thatch"] = &mind.Skill{Recipe: "recipe.thatch", Makes: "block.thatch", Needs: []mind.Need{{Item: "material.reed", Count: 2}}, Worked: 2, Last: -100_000}
+			l.run(t, 6000)
+			if n := l.came["craft rejected inventory_full"]; n > 12 {
+				t.Errorf("in ten minutes it asked %d times for something that has no room: %v", n, l.came)
+			}
+		}
+	}
+}
+
+// To dig a block of dirt it does not lay down its gemstones, which it would
+// never dig up again.
+func TestItKeepsWhatIsRare(t *testing.T) {
+	t.Parallel()
+	all := []contracts.ItemStack{stack("block.gemstone", 1), stack("block.coal", 2), stack("block.loam", 3)}
+	for _, i := range []string{"material.sap", "block.peat", "block.gravel", "block.granite", "block.sandstone", "block.salt", "block.sulfur", "block.red_clay", "block.grey_clay", "material.bark", "food.nut", "material.wool", "material.reed"} {
+		all = append(all, stack(i, 9))
+	}
+	s := script(t, all, steps(mind.Wish{Do: mind.DoDig, What: "meadow_grass", Count: 1}, mind.Wish{Do: mind.DoDig, What: "grass", Count: 1}, mind.Wish{Do: mind.DoExplore, Count: 1}))
+	s.l.over = func() bool { return s.n >= 2 }
+	s.l.run(t, 9000)
+	if has(s.l, "block.gemstone") != 1 || has(s.l, "block.coal") != 2 || s.l.came["dig completed"] == 0 {
+		t.Errorf("%s: %v, and %d gemstones and %d coal are left", verbs(s.l), s.l.came, has(s.l, "block.gemstone"), has(s.l, "block.coal"))
+	}
+}

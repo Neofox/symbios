@@ -314,6 +314,14 @@ func spare(o contracts.Observation) int {
 // place in its pack is free only once the last of a kind is out of it.
 const asideAtMost = 4
 
+// rare says that a block is worth keeping: a ground that is not found just
+// anywhere. What it lays down of a ground it never digs up again.
+func rare(item string) bool {
+	ground, ok := strings.CutPrefix(item, "block.")
+	return ok && natural[ground] && !slices.Contains([]string{"grass", "meadow_grass", "forest_floor", "autumn_floor", "glade_moss", "marsh", "dirt", "sand", "dune_sand", "stone", "rock", "path",
+		"tilled_soil", "pond_bed", "loam", "gravel", "peat", "clay", "grey_clay", "red_clay"}, ground)
+}
+
 // makesRoom frees a place in a full pack, so that what it wants to do does not
 // fail for that. A chest that it carries it sets down first: there is room in
 // it for the rest. Then goes what it has only a few of and does not need now.
@@ -330,6 +338,15 @@ func (m *Mind) makesRoom(o contracts.Observation, s *Step) bool {
 			needs[item] = true
 		}
 	}
+	if on := surfaces[s.Do].item; on != "" {
+		needs[on] = true
+		m.Known.wants(on, needs, 0)
+	}
+	if s.Do == DoFire {
+		for _, f := range fuels {
+			needs[f.Item] = true
+		}
+	}
 	m.Known.wants(s.Kind, needs, 0)
 	if p := m.Inner.Project; p != nil && p.Building != nil {
 		for _, b := range p.Building.drawn() {
@@ -344,7 +361,7 @@ func (m *Mind) makesRoom(o contracts.Observation, s *Step) bool {
 		}
 	}
 	for few := 1; few <= asideAtMost-s.Aside+1; few++ {
-		if m.unload(o, s, func(item string) bool { return needs[item] || held(o, item) != int64(few) }) {
+		if m.unload(o, s, func(item string) bool { return needs[item] || rare(item) || held(o, item) != int64(few) }) {
 			return true
 		}
 	}

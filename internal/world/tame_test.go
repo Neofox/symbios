@@ -450,9 +450,14 @@ func TestWalkingAwayIsNoChase(t *testing.T) {
 	m.Tame.Errand, m.Tame.Path, e.Transform.Position = eating, []c.Vec3{}, m.Tame.Spot
 	m.Until = s.Tick + 5
 	who.Transform.Position.X += 60
-	for _, d := range liveOn(t, s, 10, nil) {
-		if d.Deed == c.AnimalDeedAte && d.CreatureID != nil {
-			t.Error("a creature learns of a meal sixty metres away")
+	m.Tame.Trust, m.Tame.Best = 299, 299 // the meal makes it get used to the creature
+	deeds := liveOn(t, s, 10, nil)
+	for _, d := range deeds {
+		if d.CreatureID != nil {
+			t.Errorf("sixty metres away a creature learns that it %s", d.Deed)
 		}
+	}
+	if did(deeds, c.AnimalDeedAte) != 1 || did(deeds, c.AnimalDeedGrewCloser) != 1 {
+		t.Errorf("it did %v", deeds)
 	}
 }

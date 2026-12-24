@@ -132,3 +132,42 @@ func TestItReadsABottleFirst(t *testing.T) {
 		t.Errorf("only %d of 60 came to it", read)
 	}
 }
+
+// It never lays aside what the very step needs.
+func TestItKeepsWhatTheStepNeeds(t *testing.T) {
+	for _, tc := range []struct {
+		s     Step
+		holds []contracts.ItemStack
+	}{
+		{Step{Do: DoPaint, By: SmallThought}, []contracts.ItemStack{{ItemType: "block.plank", Quantity: 2}, {ItemType: "block.felt", Quantity: 1}}},
+		{Step{Do: DoWrite, By: SmallThought}, []contracts.ItemStack{{ItemType: "block.plank", Quantity: 2}}},
+		{Step{Do: DoFire, Kind: campfire, By: SmallThought}, []contracts.ItemStack{{ItemType: "block.log", Quantity: 3}}},
+	} {
+		m := newborn(t, 3, 1000)
+		m.Known.Skills["recipe.easel"] = &Skill{Recipe: "recipe.easel", Makes: "furniture.easel", Needs: []Need{{"block.felt", 1}, {"block.plank", 2}}, Worked: 3}
+		m.Known.Skills["recipe.sign"] = &Skill{Recipe: "recipe.sign", Makes: "furniture.sign", Needs: []Need{{"block.plank", 2}}, Worked: 3}
+		o := contracts.Observation{Tick: m.Tick, Workshop: &contracts.WorkshopView{}}
+		o.Blocks.BlockMeters, o.Blocks.Cell = 0.5, contracts.BlockPos{X: 10, Y: 5, Z: 10}
+		o.Self.Transform.Position = contracts.Vec3{X: 5.25, Y: 2.5, Z: 5.25}
+		for x := range int64(20) {
+			for z := range int64(20) {
+				o.Blocks.Nearby = append(o.Blocks.Nearby, contracts.ObservedBlock{B: contracts.BlockPos{X: x, Y: 4, Z: z}, Material: "grass"})
+			}
+		}
+		pack := &contracts.Inventory{Capacity: int64(len(tc.holds)), Items: tc.holds}
+		for _, h := range tc.holds {
+			o.Blocks.Placeable = append(o.Blocks.Placeable, h.ItemType)
+		}
+		o.Self.Inventory = pack
+		if s := tc.s; m.makesRoom(o, &s) {
+			t.Errorf("to %s it lays aside %s", tc.s.words(), m.Doing.Idea.Kind)
+		}
+		// With something else in its pack that goes instead.
+		pack.Capacity++
+		pack.Items = append(pack.Items, contracts.ItemStack{ItemType: "block.sand", Quantity: 4})
+		o.Blocks.Placeable = append(o.Blocks.Placeable, "block.sand")
+		if s := tc.s; !m.makesRoom(o, &s) || m.Doing.Idea.Kind != "block.sand" {
+			t.Errorf("to %s it does not lay aside the sand", tc.s.words())
+		}
+	}
+}

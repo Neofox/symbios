@@ -358,7 +358,8 @@ func (k *Known) learn(i Idea, came Result, got []Stack, now, wait contracts.Tick
 	// Whatever did not work it leaves alone for a while, or it would try the
 	// same for ever.
 	if !answered {
-		if i.Verb != Make || came != Result(contracts.ActionReasonCodeInventoryFull) { // that says nothing about the recipe
+		// Under a plan it makes room and tries again at once.
+		if i.Verb != Make || came != Result(contracts.ActionReasonCodeInventoryFull) || k.Plan == nil {
 			k.Avoid[i.about()] = now + wait
 		}
 		if i.Verb == Dig && came == Result(contracts.ActionReasonCodeInventoryFull) {

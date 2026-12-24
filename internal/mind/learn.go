@@ -250,7 +250,10 @@ func (m *Mind) pursue(o contracts.Observation, seen []thing) bool {
 	}
 	giveUp := func(why Result) bool {
 		if why == Result(contracts.ActionReasonCodeInventoryFull) {
-			m.Known.Avoid[p.Skill] = m.Tick + m.ticks(10*60_000) // that is no fault of its skill
+			// That is no fault of its skill. It practises something else for a while.
+			if s := m.Known.Skills[p.Skill]; s != nil {
+				m.Known.Avoid[Idea{Verb: Practise, Kind: s.Makes}.about()] = m.Tick + m.ticks(10*60_000)
+			}
 		} else {
 			m.Known.failed(p, why, m.Tick)
 		}
@@ -338,6 +341,9 @@ func (m *Mind) together(o contracts.Observation, seen []thing, p *Plan) (outcome
 	}
 	// First one of each, then many of the first, and then many of the next. Most
 	// things are made of a lot of one and a little of another.
+	if p.Each > len(h.Guess.Items) {
+		p.Each = 0
+	}
 	short := Result("") // of something it could not get as many as it takes to be sure
 	for ; p.Each <= len(h.Guess.Items); p.Each++ {
 		short = ""

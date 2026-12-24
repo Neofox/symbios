@@ -35,7 +35,7 @@ const (
 	touchWithin  = 1.8
 	thrownMeters = 7.0
 	eatsAlone    = 3.5 // no nearer may one stand while it is strange and eats
-	noticesMeal  = 25  // from farther off a creature does not learn that it ate
+	noticesDeed  = 25  // from farther off a creature does not learn what it did
 
 	callMillis   = 1000
 	feedMillis   = 1500
@@ -152,8 +152,17 @@ func (s *State) trusts(m *animalMind, e *c.Entity, by int64, who c.EntityID, out
 	now := t.stage()
 	e.Animal.Trust = &now
 	if by > 0 && now != was {
-		s.deed(out, nil, c.AnimalDeedEvent{AnimalID: m.ID, Deed: c.AnimalDeedGrewCloser, CreatureID: &who, Trust: &now})
+		s.deed(out, nil, c.AnimalDeedEvent{AnimalID: m.ID, Deed: c.AnimalDeedGrewCloser, CreatureID: s.noticedBy(who, e), Trust: &now})
 	}
+}
+
+// noticedBy is a creature that is near enough to see what an animal does, or
+// nobody.
+func (s *State) noticedBy(who c.EntityID, e *c.Entity) *c.EntityID {
+	if at := s.entities[who]; at == nil || dist2(e.Transform.Position, at.Transform.Position) > noticesDeed*noticesDeed {
+		return nil
+	}
+	return &who
 }
 
 // lateBy reports whether at least so many milliseconds have passed since a tick.
@@ -448,11 +457,7 @@ func (h *herd) runsErrand(m *animalMind, e *c.Entity, sp c.AnimalSpecies, near *
 		}
 		t.Fed = max(1, s.Tick)
 		item, whom := t.Item, t.Who
-		ate := c.AnimalDeedEvent{AnimalID: m.ID, Deed: c.AnimalDeedAte, ItemType: &item}
-		if dist2(e.Transform.Position, who.Transform.Position) <= noticesMeal*noticesMeal {
-			ate.CreatureID = &whom // from farther off it does not learn of it
-		}
-		s.deed(out, nil, ate)
+		s.deed(out, nil, c.AnimalDeedEvent{AnimalID: m.ID, Deed: c.AnimalDeedAte, CreatureID: s.noticedBy(whom, e), ItemType: &item})
 		s.trusts(m, e, by, whom, out)
 		end()
 	case toStick, seeking:
