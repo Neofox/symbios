@@ -338,7 +338,9 @@ func (m *Mind) together(o contracts.Observation, seen []thing, p *Plan) (outcome
 	}
 	// First one of each, then many of the first, and then many of the next. Most
 	// things are made of a lot of one and a little of another.
+	short := Result("") // of something it could not get as many as it takes to be sure
 	for ; p.Each <= len(h.Guess.Items); p.Each++ {
+		short = ""
 		for i, item := range h.Guess.Items {
 			want := int64(1)
 			if i < p.Each {
@@ -349,6 +351,8 @@ func (m *Mind) together(o contracts.Observation, seen []thing, p *Plan) (outcome
 				return acting, ""
 			case how == stuck && held(o, item) == 0:
 				return stop(why)
+			case how == stuck:
+				short = why
 			}
 		}
 		where := h.Guess.Kind
@@ -370,6 +374,9 @@ func (m *Mind) together(o contracts.Observation, seen []thing, p *Plan) (outcome
 	}
 	if later {
 		return stop("gave_up")
+	}
+	if short != "" && !knew {
+		return stop(short) // it may take more of them
 	}
 	if knew {
 		// Neither right nor wrong: it is nothing new.

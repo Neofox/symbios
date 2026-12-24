@@ -44,11 +44,16 @@ or evening comes. Without a project for 25 minutes it asks the best model for on
 hour and a half. From 5 °C on it is told that the air is fresh. The test
 `TestItDoesNotSitAboutAllDay` has a model that wants nothing but rest: it sits for 29% of the time.
 
-The same evening three creatures lived a morning in the lab, with the real models and these
-changes. Each thought up a project within an hour, and finished it: a wall with a window so low
-that one has to put the chin in the grass to see the rabbits, a stone wall by the pool with two
-openings that show the pine upside down in the water, and a birdhouse by the old oak. 88% of
-all they wanted worked.
+The same evening three creatures lived a morning of five and a half hours in the lab, with the
+real models and these changes, for $0.32 in all. Each had a project within an hour of waking: a
+wall with a window so low that one has to put the chin in the grass to see the rabbits, a stone
+wall by the pool with two openings that show the pine upside down in the water, and a tune for
+the flute that goes quiet in the middle to hear what is there. They made 13 works and rested for
+26 to 29% of the time. 83% of all they wanted worked. Most of the rest failed because their packs
+were full, and one gave up a chest for that. Their hands make room by themselves now.
+
+One of them met the dog. It gave it a berry on its third try, let it keep its distance, and said:
+"Easy, little dog. I won't come closer."
 
 ## What this proves, and what not
 

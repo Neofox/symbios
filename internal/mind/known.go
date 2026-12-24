@@ -426,7 +426,11 @@ func (k *Known) learn(i Idea, came Result, got []Stack, now, wait contracts.Tick
 		return
 	}
 	if i.Verb == Watch && place != nil && place.Moves {
-		k.Avoid[watching(i.Thing)] = now + wait/2 // it has seen enough of it for now
+		// It has seen enough of it for now, and for the longer the better it knows
+		// what that looks like.
+		kind := k.kind(i.Kind, now)
+		k.Avoid[watching(i.Thing)] = now + wait/2*contracts.Tick(min(6, 1+kind.Times[Watch]/5))
+		kind.Times[Watch]++
 	}
 	if i.Verb == Stay && i.Kind != "" {
 		k.kind(i.Kind, now).Stays++
