@@ -285,7 +285,7 @@ export const BLOCK_LOOKS: Readonly<Record<string, BlockLookSource>> = {
   blue_plank: painted("#30568c", "#2b3f74"),
   blue_felt: dyed("#4166a8", "#34407f"),
   blue_tile: tile("#204ea2", "#232f70", "#7fb4ea"),
-  yellow_plank: painted("#e4b645", "#b97a30"),
+  yellow_plank: painted("#e4b645", "#c08338"),
   yellow_felt: dyed("#ecc968", "#b98443"),
   green_plank: painted("#5a9652", "#3b7252"),
   green_felt: dyed("#78b069", "#3f7a62"),

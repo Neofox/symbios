@@ -199,7 +199,7 @@ class Leaves {
     const open = spreadAt(this.place, count, this.#wide);
     this.place = open[0]!;
     this.#book.replaceChildren(...open.map((i) => {
-      const text = this.#pages[i] ?? "", page = el("p", "own page", text);
+      const text = this.#pages[i] ?? "", page = el("p", "own leaf", text);
       page.style.setProperty("--long", String(text.length));
       if (i < count) page.dataset.number = String(i + 1);
       return page;

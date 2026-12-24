@@ -150,7 +150,7 @@ function beat(ctx: AudioContext, way: Way, pitch: number, from: number): Tone {
   out.connect(way.into);
   const sources: AudioScheduledSourceNode[] = [];
   // A skin's own overtones. They also carry the beat on a loudspeaker that is too small for its depth.
-  for (const [times, share, lasts] of [[1, 1.5, 1], [1.59, 0.5, 0.55], [2.14, 0.3, 0.36], [2.92, 0.12, 0.22]] as const) {
+  for (const [times, share, lasts] of [[1, 1.25, 1], [1.59, 0.45, 0.55], [2.14, 0.3, 0.36], [2.92, 0.12, 0.22]] as const) {
     const osc = ctx.createOscillator(), part = ctx.createGain();
     osc.frequency.setValueAtTime(f * times * 1.35, from);
     osc.frequency.setTargetAtTime(f * times, from, 0.022);
