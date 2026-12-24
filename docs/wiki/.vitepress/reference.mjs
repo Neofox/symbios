@@ -112,7 +112,7 @@ const sources = [
   'internal/world/workshop.go', 'internal/world/workshop_observe.go', 'internal/world/craft_offer.go',
   'internal/world/work_light.go', 'internal/world/garden.go', 'internal/world/water_action.go',
   'cmd/worldlab/workshop.go', 'cmd/worldlab/home.go', 'internal/world/ladder.go', 'internal/world/pick_up.go', 'internal/world/works.go', 'internal/world/letters.go', 'internal/world/edit.go',
-  'internal/world/animals.go', 'internal/world/tame.go', 'internal/world/finds.go', 'internal/world/containers.go', 'internal/world/animals_test.go', 'worlds/island/entities.json',
+  'internal/world/animals.go', 'internal/world/tame.go', 'internal/world/finds.go', 'internal/world/containers.go', 'internal/world/upkeep.go', 'internal/world/restore_old.go', 'internal/world/animals_test.go', 'worlds/island/entities.json',
   'scripts/examples/workshop.json', 'docs/superpowers/plans/2026-12-08-block-world-roadmap.md',
   'docs/reviews/2026-12-13-repository-review.md', 'docs/reviews/2026-12-13-benchmarks.csv',
   'docs/superpowers/evidence/2026-12-13-w4-basins.csv', 'cmd/worldlab/vegetation_verify_gates.go',

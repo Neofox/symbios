@@ -1,6 +1,6 @@
-# Sheep, rabbits and a dog
+# Sheep, rabbits, hens and a dog
 
-<p class="lede">The creature is not alone. A flock of five sheep grazes on the meadow west of its cottage, and six rabbits live by the terraces and beyond the pond. They follow the sun, notice the creature, and mind their own business. And one morning a dog stands on the beach.</p>
+<p class="lede">The creature is not alone. A flock of five sheep grazes on the meadow west of its cottage, six rabbits live by the terraces and beyond the pond, and four hens scratch about beside the cottage. They follow the sun, notice the creature, and mind their own business. And one morning a dog stands on the beach.</p>
 
 <figure><img src="../superpowers/evidence/2026-12-23-animals/flock.jpg" alt="Sheep with dark faces graze on a stepped green meadow between trees." loading="lazy" /><figcaption>The flock on the west meadow, a few minutes' walk from the cottage door.</figcaption></figure>
 
@@ -32,6 +32,10 @@ A [loom](/recipes#loom) spins one piece of wool into [two threads](/recipes#yarn
 
 Pressed by hand, a piece of wool becomes a block of [felt](/materials#felt), soft and quick to take up again. With [dye](/recipes#dye) at the workbench it turns [blue](/materials#dyed-felt): a wall hanging you can build, or a rug.
 
+## Hens and eggs
+
+Four hens live just west of the cottage. They stay up from sunrise to sunset, scratch and peck, and let the creature come close before they flutter off. Now and then one of them leaves an [egg](/recipes#fried-egg) in the grass, until six lie about. The creature picks them up. Over a fire an egg becomes a [fried egg](/recipes#fried-egg), an [omelette](/recipes#omelette) or a [cake](/recipes#cake).
+
 ## The dog
 
 It comes ashore by itself, on a morning, where nobody is. It is wild at first. It is the one animal that remembers something: how it was treated.
@@ -52,6 +56,6 @@ They look as if they eat, but no grass is lost. They trample nothing and drink n
 
 Their number is fixed. No animal is born, dies or is hunted yet. Those need food, breeding and death in balance, which is a plan of its own.
 
-[ADR 0027](/source/docs/adr/0027-animals.md.txt) has the rules, and [ADR 0035](/source/docs/adr/0035-a-dog-and-a-stove.md.txt) those of the dog.
+[ADR 0027](/source/docs/adr/0027-animals.md.txt) has the rules, [ADR 0035](/source/docs/adr/0035-a-dog-and-a-stove.md.txt) those of the dog and [ADR 0036](/source/docs/adr/0036-things-that-want-looking-after.md.txt) those of the hens.
 
 <!-- sources:worlds/island/manifest.json worlds/island/entities.json internal/world/animals.go internal/world/tame.go internal/world/animals_test.go -->

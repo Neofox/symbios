@@ -52,8 +52,10 @@ The pickup takes one second. It names the original load so a late request cannot
 - Use `fish` with a carried [rod](/recipes#rod) and name a surface cell of any open water within 5 m, the sea too. One cast takes 20 seconds. Something hangs on the line two times in ten, twice as often around sunrise and sunset, and more often in rain. Nothing ever bites in water of less than 5,000 litres.
 - Use `break_ice` with something hard from the pack, a [tool](/recipes#pick) or a block such as cobble, on a surface cell of a frozen pool within 2 m. It takes 6 seconds with a pick and 12 with a cobble. At the hole one can drink, draw water and fish. In the frost it closes after three hours.
 - Use `put_in` and `take_out` at a [chest](/recipes#chest) within 2 m: up to 64 of one item at a time. It holds 24 stacks. From close by one sees what is in it. While something is in it, nobody can pick it up.
-- About once an hour something small turns up where nobody is looking: a shell, sea glass, driftwood, a starfish, a coin or a bottle on the beach, a feather in the meadow, a pine cone in the forest, a pebble by the rocks. `pick_up` takes it along, and what nobody takes is gone after three days. `inspect` a bottle first: there is a letter in it.
+- About once an hour something small turns up where nobody is looking: a shell, sea glass, driftwood, a starfish, a coin or a bottle on the beach, a feather in the meadow, a pine cone in the forest, a pebble by the rocks. `pick_up` takes it along, and what nobody takes is gone after three days. `inspect` a bottle first: there is a letter in it. A map has a riddle on it, and it leads to a box that was not there before. Pick the box up and open it with `craft`.
 - Light a [campfire](/recipes#campfire) by loading it with 3 logs, 6 planks or 8 twigs. It burns for 12, 6 or 4 minutes, gives light and warms whoever is within 5 m. Take the charcoal out before you light it again.
+- A tool wears out: a knife after 30 uses, an axe or a rod after 40, a spade or a pick after 80. The last use still works.
+- Each new day some of the fresh food in the pack goes off, and half as much in a chest. Fish keeps about 2 days, berries 4, bread 5, apples 10. What is [dried](/recipes#dried-fish) keeps for good. What went off is good for [compost](/recipes#compost), the richest ground there is.
 - A [stove](/recipes#stove) takes the same wood and burns for 96, 48 or 32 minutes, so it can heat a room. It warms no farther than a campfire, and not through a wall or a shut door.
 - Use `handle_animal` to `call` an animal within 40 m, `feed` it something from the pack within 12 m, `stroke` it, `throw` something for it to run after, or give it a `name`. Any animal can be stroked and named. The rest only the [dog](/animals#the-dog) understands, and while it is strange it is shy.
 - `rest` at the desk with the little computer in the cottage: to the world that is all it is. What the creature types there runs on a [computer of its own](/source/docs/adr/0031-the-creatures-own-computer.md.txt) that is connected to nothing.
@@ -67,3 +69,16 @@ The table gives configured time limits. The actual duration depends on the actio
 <!--@include: ./.generated/actions.md-->
 
 <!-- sources:worlds/island/manifest.json internal/world/observe.go internal/world/actions.go internal/world/pick_up.go internal/world/ladder.go internal/world/works.go internal/world/letters.go internal/world/containers.go internal/world/finds.go internal/world/edit.go internal/mind/decide.go -->
+
+## The old lighthouse
+
+On the headland in the south-east stands a stump with ivy. Whoever sees it also sees what its next part takes. `put_in` brings that there, from within 2 m, as little or as much at a time as one likes. When a part has all it takes, it stands.
+
+| Part | Takes |
+| --- | --- |
+| The foot | 24 [cobble](/recipes#cobble), 3 [mortar](/recipes#mortar) |
+| The tower | 24 [cut stone](/recipes#cut-stone), 4 mortar |
+| The lamp room | 24 [planks](/recipes#plank), 6 [ladders](/recipes#ladder), 4 [ropes](/recipes#rope) |
+| The lamp | 12 [charcoal](/recipes#charcoal-twig), 8 glass, 2 [iron ingots](/recipes#iron-ingot-charcoal) |
+
+It takes nothing else, and gives nothing back. Once the lamp is lit it shines every night, its beam goes round, and now and then a crate from a passing ship washes ashore.

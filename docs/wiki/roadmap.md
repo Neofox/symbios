@@ -30,6 +30,8 @@ import { withBase } from 'vitepress'
 
 **There is more to find, to keep and to look at.** Something small lies about most mornings, and now and then a bottle with a letter in it. The creature can keep things in a [chest](/recipes#chest), write a [book](/recipes#book) page by page and build in [six colours](/recipes#colours). The [sky](/weather#things-to-see-in-the-sky) has rainbows, fog, thunder, shooting stars and northern lights, and a house opens when you follow the creature into it. [Record](/source/docs/adr/0034-chests-finds-books-and-the-sky.md.txt)
 
+**Things want looking after.** Tools wear out, and fresh food goes off unless it is dried or salted. On the headland stands the stump of an old lighthouse, which the creature can [build up again](/actions#the-old-lighthouse) over many days, until it shines by night. Riddles on maps lead to hidden boxes, and four [hens](/animals#hens-and-eggs) lay eggs. [Record](/source/docs/adr/0036-things-that-want-looking-after.md.txt)
+
 **A dog may turn up.** It comes ashore one morning, keeps its distance, and can be won over with patience, food and play. A friend follows, sleeps beside the bed and brings things. And the creature can build a [stove](/recipes#stove) for its room, as it asked for in a letter. [Record](/source/docs/adr/0035-a-dog-and-a-stove.md.txt)
 
 **It really gets hungry, thirsty and tired.** Its hands see to that in passing, and nothing bad ever comes of it. The whole island has [one weather](/weather), and in winter it breaks a hole in the ice to drink. [Record](/source/docs/adr/0032-needs-and-one-weather.md.txt)
