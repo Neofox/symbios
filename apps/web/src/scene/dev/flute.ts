@@ -307,7 +307,8 @@ export class Flute {
   #at = 0;
   /** When the tune began, on the ear's clock. */
   #began = 0;
-  #tone: Tone | undefined;
+  /** A seek or pause must stop every tone already scheduled, including the ones still ahead. */
+  readonly #tones: Tone[] = [];
   #quietSince: number | undefined;
   /** The splash that was heard last. */
   #splashed: string | undefined;
@@ -392,19 +393,19 @@ export class Flute {
       const from = Math.max(now, this.#began + s.from / 1000), until = this.#began + s.until / 1000;
       if (heard.drum) {
         // One that was missed is not made up for, and each rings on under the next.
-        if (from - this.#began - s.from / 1000 < SHORTEST) this.#tone = beat(ctx, way, s.pitch, from);
+        if (from - this.#began - s.from / 1000 < SHORTEST) this.#tones.push(beat(ctx, way, s.pitch, from));
         continue;
       }
       if (until - from < SHORTEST) continue;
       // It has one voice.
-      this.#tone?.end(from);
-      this.#tone = blow(ctx, way, s.pitch, from, until);
+      this.#tones.at(-1)?.end(from);
+      this.#tones.push(blow(ctx, way, s.pitch, from, until));
     }
   }
 
   #hush(): void {
-    if (this.#ctx) this.#tone?.end(this.#ctx.currentTime);
-    this.#tone = undefined;
+    if (this.#ctx) for (const tone of this.#tones) tone.end(this.#ctx.currentTime);
+    this.#tones.length = 0;
     this.#key = undefined;
     this.#next = 0;
   }

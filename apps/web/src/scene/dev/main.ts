@@ -34,7 +34,9 @@ import { WeatherSound } from "./weather-sound.ts";
 import { beach, pretendBoat } from "./pretend-boat.ts";
 import { pretendBeacon } from "./pretend-beacon.ts";
 import { pretendDog } from "./pretend-dog.ts";
+import { Songbook } from "./songbook.ts";
 import "./ui.css";
+import "./songbook.css";
 
 /**
  * 0B harness. By default it observes the live runtime for wld_island over its WebSocket stream (hello,
@@ -428,7 +430,7 @@ async function main(): Promise<void> {
     hud.addButton({ label: "Full screen", hint: "G", onClick: toggleFullscreen, active: () => !!document.fullscreenElement }, true);
     const help = document.createElement("details");
     help.innerHTML = `<summary>Keys and mouse</summary><dl>${[
-      ["F", "Follow the creature"], ["M", "Its mind"], ...(live ? [["L", "Letters"]] : []), ["R", "Its last words again"], ["1 to 9", "Places"], ["W A S D", "Move"], ["Q E", "Turn"], ["U", "Look up at the sky, and down again"], ["P", "Perspective or map"],
+      ["F", "Follow the creature"], ["M", "Its mind"], ...(live ? [["L", "Letters"], ["B", "Songbook"]] : []), ["R", "Its last words again"], ["1 to 9", "Places"], ["W A S D", "Move"], ["Q E", "Turn"], ["U", "Look up at the sky, and down again"], ["P", "Perspective or map"],
       ["Tab", "Cinematic"], ["G", "Full screen"], ["H", "Hide or show the cards"], ["Esc", "Close what you clicked"], ["Drag", "Move, or turn with the right button"], ["Wheel", "Nearer or farther"],
     ].map(([k, v]) => `<div><dt>${v}</dt><dd>${k}</dd></div>`).join("")}</dl>`;
     hud.addNote(help);
@@ -446,6 +448,7 @@ async function main(): Promise<void> {
   let voice: Voice | undefined;
   let again: (() => void) | undefined;
   let letters: LetterCard | undefined;
+  let songbook: Songbook | undefined;
   let away: AwayCard | undefined;
   let visits: Visits | undefined;
   /** What the page calls it in the middle of a sentence. */
@@ -493,6 +496,7 @@ async function main(): Promise<void> {
       void box.load();
 
       const lead = (goal: Goal) => {
+        if (goal.to === "song") return songbook?.show(goal.id);
         if (goal.to === "letters") {
           shown.open = true;
           return;
@@ -566,11 +570,24 @@ async function main(): Promise<void> {
   };
   const weather = live || (replay && (scene.pretend || madeUpDog || madeUpBeacon)) ? new WeatherSound(audible) : undefined;
   if (weather) {
-    const sound = { label: "Sound", hint: "Rain and thunder, its flute and its drum, the water when it fishes, a fire near by, the dog and the hens", active: () => weather.on, onClick: () => {
+    const toggleSound = () => {
       weather.on = !weather.on;
       if (flute) flute.on = weather.on;
       localStorage.setItem(SOUND, weather.on ? "on" : "off");
-    } };
+      hud.refreshButtons();
+    };
+    if (live && flute) {
+      const book = songbook = new Songbook(document.body, LIVE_WORLD, world.clock, flute, toggleSound);
+      hud.addButton({ label: "Songbook", picture: "song", phone: "picture", hint: "Hear past performances and save the scores (B)",
+        onClick: () => book.show(), news: () => ({ count: book.fresh, what: "new performances" }) });
+      driver.addListener({
+        event: (e) => book.hear(e),
+        eventBaseline: (_, reason) => { if (reason === "reset" && book.open) book.show(); },
+      });
+      const linked = params.get("song");
+      if (linked !== null) book.show(linked);
+    }
+    const sound = { label: "Sound", hint: "Rain and thunder, its flute and its drum, the water when it fishes, a fire near by, the dog and the hens", active: () => weather.on, onClick: toggleSound };
     // A phone's bar has no room for it, so there it is one of the tools.
     hud.addButton({ ...sound, picture: "sound", off: "silence", small: true, phone: "never" });
     hud.addButton({ ...sound, phone: "only" }, true);
@@ -619,7 +636,7 @@ async function main(): Promise<void> {
     }
   });
   addEventListener("keydown", (e) => {
-    if (work.open || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (work.open || songbook?.open || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement || e.metaKey || e.ctrlKey || e.altKey) return;
     // Inside a card, Tab moves the focus, and the arrows move through its tabs or scroll its text.
     const inCard = e.target instanceof Element && e.target.closest(".card");
     if (e.key === "Tab" && (comparison || inCard || e.shiftKey)) return;
@@ -632,6 +649,7 @@ async function main(): Promise<void> {
     else if (k === "u") lookUp();
     else if (k === "h") hud.visible = !hud.visible;
     else if (k === "m") mind?.toggle();
+    else if (k === "b") songbook?.show();
     else if (k === "r") again?.();
     else if (k === "g") toggleFullscreen();
     else if (k === "l" && letters) {
@@ -727,7 +745,8 @@ async function main(): Promise<void> {
       const shown = scene.ready && (hud.visible || (scene.rig.cinematic && params.get("hud") !== "0"));
       voice.frame(now, shown ? scene.spotOf(CREATURE, lying ? LYING_METERS : HAT_METERS) : undefined);
     }
-    if (flute) {
+    if (flute && songbook?.open) flute.frame(songbook.frame(now));
+    else if (flute) {
       const { playing } = scene, ear = playing && scene.hear(playing.id);
       // Between a throw and a catch there is nothing to hear from the float.
       const cast = scene.entities.cast(CREATURE), bank = cast && (cast.afloat ?? 0) < 1 && scene.hear(CREATURE);
