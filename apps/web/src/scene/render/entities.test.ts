@@ -88,6 +88,99 @@ describe("animals", () => {
   });
 });
 
+describe("a dog", () => {
+  const dog = (animal: Partial<NonNullable<Entity["animal"]>> = {}, z = 0): Entity =>
+    ({ id: "ent_stray000001", kind: "animal", assetId: "animal.dog", transform: { position: { x: 0, y: 0, z }, yaw: 0 }, animal: { species: "animal.dog", mode: "watch", trust: "friend", ...animal } });
+  const twig = { itemType: "material.twig", position: { x: 5, y: 0, z: 3 } };
+
+  /** The dog, and a creature that is about to let go of a stick for it, at so many milliseconds of the world. */
+  async function play() {
+    const v = await viewer();
+    const actor = structuredClone(EntityFixtures["creature-with-inventory"]!);
+    actor.transform = { position: { x: 0, y: 0, z: 1.6 }, yaw: Math.PI };
+    const show = (now: number, animal: Partial<NonNullable<Entity["animal"]>>, throws = false, seconds = 1 / 60) => {
+      const { activity: _, ...still } = actor;
+      const e: Entity = throws ? { ...still, activity: { commandId: "cmd_throw0001", kind: "handle_animal", how: "throw", phase: "perform", progress: 0.9, startedTick: 0, targetEntityId: "ent_stray000001" } } : still;
+      v.store.simMillis = now;
+      v.store.entities.set(e.id, e);
+      v.store.entities.set("ent_stray000001", dog(animal));
+      v.interp.onSnapshot({ ...WorldSnapshotFixtures["island-midmorning"]!, simMillis: now, entities: [e, dog(animal)] }, now);
+      v.interp.visuals.set(e.id, { ...e.transform.position, yaw: Math.PI, speed: 0, visualSpeed: 0, catchingUp: false, heldItem: throws ? "material.twig" : undefined, activity: e.activity });
+      v.registry.sync(v.store, v.interp, seconds, 0);
+    };
+    show(0, {});
+    await Promise.all(["animal.dog", actor.assetId, "item.material.twig", "curio.shell"].map((id) => v.lib.get(id)));
+    show(0, {});
+    const thrown = () => v.registry.group.getObjectByName("thrown")?.children.filter((o) => o.visible) ?? [];
+    const loaded = () => new Promise((done) => setTimeout(done));
+    return { ...v, actor, show, thrown, loaded, mouth: () => v.registry.object("ent_stray000001")!.getObjectByName("mouth")! };
+  }
+
+  it("holds what it carries between its teeth, and lets go of it", async () => {
+    const { show, mouth, loaded, registry } = await play();
+    show(100, { carries: "material.twig" });
+    await loaded();
+    expect(mouth().children).toHaveLength(1);
+    registry.object("ent_stray000001")!.updateWorldMatrix(true, true);
+    const size = new Box3().setFromObject(mouth()).getSize(new Vector3());
+    // Across the mouth, wider than the muzzle.
+    expect(size.x).toBeGreaterThan(size.z);
+    expect(size.x).toBeGreaterThan(0.5);
+    show(200, { carries: "curio.shell" });
+    await loaded();
+    expect(mouth().children).toHaveLength(1);
+    show(300, {});
+    expect(mouth().children).toHaveLength(0);
+  });
+
+  it("sees a stick leave the creature's paw and lie where the world says, until it is in its mouth", async () => {
+    const { show, thrown, loaded } = await play();
+    show(1000, {}, true);
+    show(1100, { after: twig });
+    await loaded();
+    show(1100, { after: twig });
+    const [stick] = thrown();
+    // It begins where the paw is.
+    expect(stick!.position.z).toBeGreaterThan(0.6);
+    expect(Math.abs(stick!.position.x)).toBeLessThan(0.8);
+    show(1400, { after: twig, mode: "run" });
+    expect(stick!.position.y).toBeGreaterThan(0.6);
+    show(3000, { after: twig, mode: "run" });
+    expect(stick!.position.toArray()).toEqual([5, 0, 3]);
+    show(3100, { carries: "material.twig", mode: "run" });
+    expect(thrown()).toEqual([]);
+  });
+
+  it("finds it on the ground already when the page opens late", async () => {
+    const { show, thrown, loaded, registry } = await play();
+    registry.settle();
+    show(5000, { after: twig });
+    await loaded();
+    show(5000, { after: twig });
+    expect(thrown()[0]!.position.toArray()).toEqual([5, 0, 3]);
+  });
+
+  it("shows nothing of an animal before its moment is drawn", async () => {
+    const { registry, store, show, mouth, interp } = await play();
+    show(1000, {});
+    // The stream is ahead of the picture.
+    store.simMillis = 1200;
+    store.entities.set("ent_stray000001", dog({ carries: "curio.shell", mode: "sleep" }));
+    registry.sync(store, interp, 1 / 60, 0);
+    expect(interp.renderTime).toBeLessThan(1200);
+    expect(registry.animal("ent_stray000001")!.current).toBe("watch");
+    expect(mouth().children).toHaveLength(0);
+  });
+
+  it("knows the place over its head, for hearts", async () => {
+    const { registry } = await play();
+    const over = registry.overHead("ent_stray000001", new Vector3())!;
+    expect(over.y).toBeGreaterThan(0.8);
+    expect(over.z).toBeGreaterThan(0.2);
+    expect(registry.overHead("ent_none", new Vector3())).toBeUndefined();
+  });
+});
+
 describe("authoritative workshop models", () => {
   it("uses only the job, never the deadline, to select a variant", () => {
     expect(stationVariant(placed)).toBe("ready");
@@ -443,6 +536,24 @@ describe("a door", () => {
       for (let i = 0; i < 5; i++) frame();
       expect(registry.shadowRevision).toBe(still);
     }
+  });
+
+  it.each([["animal.dog", "friend", true], ["animal.sheep", undefined, false]] as const)("opens for a dog that goes through and for no sheep: %s", async (species, trust, opens) => {
+    const { store, interp, frame, node, door, at, place } = await doorway(0);
+    place(0.25, 8, 0);
+    let most = 0;
+    for (let i = 0; i < 40; i++) {
+      const position = { x: at.x, y: at.y, z: at.z - 1.5 + i * 0.04 };
+      const animal: Entity = { id: "ent_000210", kind: "animal", assetId: species, transform: { position, yaw: 0 }, animal: { species, mode: "walk", ...(trust ? { trust } : {}) } };
+      store.entities.set(animal.id, animal);
+      interp.onSnapshot({ ...WorldSnapshotFixtures["island-midmorning"]!, simMillis: 0, entities: [door, animal] }, 0);
+      interp.visuals.set(animal.id, { ...position, yaw: 0, speed: 1.1, visualSpeed: 1.1, catchingUp: false, heldItem: undefined, activity: undefined });
+      frame();
+      most = Math.max(most, Math.abs(node.rotation.y));
+    }
+    if (opens) expect(most).toBeGreaterThan(1.2);
+    // It stands in the doorway all the same, in this test, but no sheep ever goes in.
+    else expect(most).toBe(0);
   });
 
   it("stays as authored until it is built", async () => {

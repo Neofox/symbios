@@ -20,6 +20,7 @@ import { MindCard, nameOf, watchMind } from "./mind-panel.ts";
 import { hasVegetationSamples, loadCharts } from "./vegetation-charts.ts";
 import { calendarLabel, seasonLabel } from "./readings.ts";
 import { bindCameraInput } from "./input.ts";
+import { Calls } from "./dog-voice.ts";
 import { type Burning, crackling, Flute, hearing } from "./flute.ts";
 import { LetterCard, Mailbox } from "./letters.ts";
 import { WorkView } from "./work-view.ts";
@@ -43,7 +44,7 @@ import "./ui.css";
  *   inspection=0 (Lab only, hide field markers and use normal lighting)
  *   mind=demo|<state> (dev server only, a made-up mind to look at the interface with: mind-demo.ts)
  *   sky=thunder,fog,rainbow,shooting_stars,northern_lights|none (dev server only, a made-up sky: pretend-sky.ts)
- *   dog=play|poses|moods|fire|run|walk  spot=<x>,<z>  dogfrom=<seconds> (dev server only, a made-up dog: pretend-dog.ts)
+ *   dog=play|poses|finds|moods|fire|run|walk|door  spot=<x>,<z>  dogfrom=<seconds> (dev server only, a made-up dog: pretend-dog.ts)
  */
 
 const params = new URLSearchParams(location.search);
@@ -183,11 +184,11 @@ async function main(): Promise<void> {
   }
   scene.attach(driver, sync);
   if (transport instanceof WsTransport) transport.start();
-  const [spotX = -4, spotZ = 2] = (params.get("spot") ?? "").split(",").filter(Boolean).map(Number);
+  const [spotX = -4, spotZ = 2, spotY = 60] = (params.get("spot") ?? "").split(",").filter(Boolean).map(Number);
   const madeUpDog = import.meta.env.DEV && !live ? pretendDog(params.get("dog"), [spotX, spotZ], Number(params.get("dogfrom") ?? "0")) : undefined;
   const { origin: corner, blockMeters: block } = world.blocks.volume;
   const place = {
-    floor: (x: number, z: number) => scene.ground?.supportBelow(x, 60, z)?.topY ?? 0,
+    floor: (x: number, z: number) => scene.ground?.supportBelow(x, spotY + 0.6, z)?.topY ?? 0,
     anchor: ({ x, y, z }: { x: number; y: number; z: number }) => ({ x: Math.round((x - corner.x) / block) - 1, y: Math.round((y - corner.y) / block), z: Math.round((z - corner.z) / block) - 1 }),
   };
 
@@ -475,12 +476,13 @@ async function main(): Promise<void> {
     if (hud.toolsOpen && letters) letters.open = false;
   }, active: () => hud.toolsOpen });
 
-  // ---- its flute, its drum, its float, its fires and the weather. A recording that plays faster or stands still would only squeak.
+  // ---- its flute, its drum, its float, its fires, the dog and the weather. A recording that plays faster or stands still would only squeak.
   const audible = localStorage.getItem(SOUND) !== "off";
-  const flute = live ? new Flute(audible) : undefined;
-  const weather = live || (replay && scene.pretend) ? new WeatherSound(audible) : undefined;
+  const calls = new Calls();
+  const flute = live || madeUpDog ? new Flute(audible) : undefined;
+  const weather = live || (replay && (scene.pretend || madeUpDog)) ? new WeatherSound(audible) : undefined;
   if (weather) {
-    const sound = { label: "Sound", hint: "Rain and thunder, its flute and its drum, the water when it fishes, and a fire near by", active: () => weather.on, onClick: () => {
+    const sound = { label: "Sound", hint: "Rain and thunder, its flute and its drum, the water when it fishes, a fire near by, and the dog", active: () => weather.on, onClick: () => {
       weather.on = !weather.on;
       if (flute) flute.on = weather.on;
       localStorage.setItem(SOUND, weather.on ? "on" : "off");
@@ -586,10 +588,17 @@ async function main(): Promise<void> {
   let statusTimer = 0;
   const loop = (now: number) => {
     for (const m of transport.pump(now)) driver.receive(m, now);
-    if (scene.ground && madeUpDog) document.body.dataset.pretended = madeUpDog(driver.store, place, (upserts, speed) => scene.interp.onDelta({
-      upserts, poses: upserts.map((e) => ({ entityId: e.id, transform: e.transform, speedMetersPerSecond: e.animal ? speed : 0, ...(e.activity ? { activity: e.activity } : {}) })),
-      simMillis: driver.store.simMillis,
-    } as EntityDelta, now))?.toFixed(1);
+    if (scene.ready && madeUpDog) document.body.dataset.pretended = madeUpDog(driver.store, place, (upserts, speed) => {
+      // Where the recording has them meanwhile is another place.
+      for (const { id, transform: { position: at } } of upserts) {
+        const samples = scene.interp.tracks.get(id)?.samples;
+        samples?.splice(0, samples.length, ...samples.filter((s) => Math.hypot(s.x - at.x, s.z - at.z) < 3));
+      }
+      scene.interp.onDelta({
+        upserts, poses: upserts.map((e) => ({ entityId: e.id, transform: e.transform, speedMetersPerSecond: e.animal ? speed : 0, ...(e.activity ? { activity: e.activity } : {}) })),
+        simMillis: driver.store.simMillis,
+      } as EntityDelta, now);
+    })?.toFixed(1);
     if (lab) {
       const state = sync.status.state;
       if (driver.info.phase === "fatal" || state === "fatal" || state === "stale" || state === "resyncing" || scene.error) {
@@ -625,13 +634,15 @@ async function main(): Promise<void> {
       const { playing } = scene, ear = playing && scene.hear(playing.id);
       // Between a throw and a catch there is nothing to hear from the float.
       const cast = scene.entities.cast(CREATURE), bank = cast && (cast.afloat ?? 0) < 1 && scene.hear(CREATURE);
+      const call = calls.next(scene.entities.deeds, scene.interp.renderTime / 1000), by = call && scene.hear(call.animalId);
       // Of several fires one hears the one that is loudest here.
       let fire: Burning | undefined;
       for (const { id, closed } of scene.entities.fires()) {
         const from = scene.hear(id), here = from && { ...from, closed };
         if (here && crackling(here) > (fire ? crackling(fire) : 0)) fire = here;
       }
-      flute.frame(ear && hearing(ear.distance) > 0 ? { ...playing, ...ear } : undefined, bank && hearing(bank.distance) > 0 ? { ...bank, splash: cast.splash } : undefined, fire);
+      flute.frame(ear && hearing(ear.distance) > 0 ? { ...playing, ...ear } : undefined, bank && hearing(bank.distance) > 0 ? { ...bank, splash: cast.splash } : undefined, fire,
+        by && hearing(by.distance) > 0 ? { ...call, ...by } : undefined);
     }
     if (weather) {
       weather.frame({ rain: scene.rain.rain.shown, distance: scene.rig.distance });

@@ -8,8 +8,9 @@ import type { AnimalClip } from "./animal.ts";
  * hardly lifts them, and a friend wags. It comes on top of whatever clip plays. Cosmetic only.
  */
 export interface Manner {
-  /** Degrees that the tail is raised over the place where the clip holds it. */
+  /** Degrees that the tail is raised over the place where the clip holds it, and its end beside that. */
   readonly tail: number;
+  readonly tip: number;
   /** Degrees that it wags to each side, and how often a second. */
   readonly wag: number;
   readonly beats: number;
@@ -24,16 +25,16 @@ export interface Manner {
   readonly pants: number;
 }
 
-const NOTHING: Manner = { tail: 0, wag: 0, beats: 0, ears: 0, head: 0, low: 0, jaw: 0, pants: 0 };
+const NOTHING: Manner = { tail: 0, tip: 0, wag: 0, beats: 0, ears: 0, head: 0, low: 0, jaw: 0, pants: 0 };
 
 /** On its feet, and seated or lying, where the tail is on the ground and can only sweep over it. */
 const MOODS: Record<AnimalTrust, { readonly up: Partial<Manner>; readonly down: Partial<Manner> }> = {
-  strange: { up: { tail: -70, ears: -56, head: 9, low: 0.5 }, down: { ears: -46, head: 5 } },
-  used_to_it: { up: { tail: -20, wag: 7, beats: 1.1, ears: -12 }, down: { wag: 6, beats: 0.8, ears: -8 } },
-  friend: { up: { tail: 26, wag: 22, beats: 2.3, ears: 5 }, down: { wag: 20, beats: 1.5, ears: 5 } },
+  strange: { up: { tail: -80, tip: -26, ears: -56, head: 9, low: 0.8 }, down: { ears: -46, head: 5 } },
+  used_to_it: { up: { tail: -20, tip: -8, wag: 7, beats: 1.1, ears: -12 }, down: { wag: 6, beats: 0.8, ears: -8 } },
+  friend: { up: { tail: 26, tip: 18, wag: 22, beats: 2.3, ears: 5 }, down: { wag: 20, beats: 1.5, ears: 5 } },
 };
 /** Running away: the tail between its legs. */
-const AFRAID: Partial<Manner> = { tail: -92, ears: -70, head: 4, low: 0.4 };
+const AFRAID: Partial<Manner> = { tail: -78, tip: -40, ears: -70, head: 4, low: 0.3 };
 /** Something good just happened to it. The whole rear goes with the tail. */
 const GLAD: Partial<Manner> = { wag: 36, beats: 3.8, ears: -14 };
 const DOWN: ReadonlySet<AnimalClip> = new Set(["sit", "stroked", "rest"]);
@@ -56,11 +57,11 @@ export function mannerOf(clip: AnimalClip, { trust, flees = false, glad = false,
   const jaw = carries ? HOLDS : 0;
   if (flees) return { ...NOTHING, ...AFRAID, jaw };
   const down = DOWN.has(clip), mood = MOODS[trust][down ? "down" : "up"];
-  const calm: Manner = { ...NOTHING, ...mood, jaw };
-  // In a gallop the tail flies behind it, and its mouth is open anyhow.
-  if (clip === "run") return { ...calm, wag: 0 };
-  if (clip === "bark") return { ...calm, wag: 0, tail: Math.max(calm.tail, 0), ears: 8, head: 0, low: 0 };
-  const happy = glad ? { ...calm, ...GLAD, tail: down ? calm.tail : Math.max(calm.tail, 8), head: 0, low: 0 } : calm;
+  const calm: Manner = { ...NOTHING, ...mood, jaw, ...(clip === "eat" ? { head: 0 } : {}) };
+  // In a gallop the tail flies behind it, even a low one.
+  if (clip === "run") return { ...calm, wag: 0, tail: Math.max(calm.tail, -50) };
+  if (clip === "bark") return { ...calm, wag: 0, tail: Math.max(calm.tail, 0), tip: Math.max(calm.tip, 0), ears: 8, head: 0, low: 0 };
+  const happy = glad ? { ...calm, ...GLAD, tail: down ? calm.tail : Math.max(calm.tail, 8), tip: Math.max(calm.tip, 0), head: 0, low: 0 } : calm;
   const still = clip === "sit" || clip === "rest" || clip === "watch" || clip === "idle";
   return { ...happy, pants: trust !== "strange" && ran && still && !carries ? 1 : 0 };
 }
@@ -74,7 +75,8 @@ const EASE = 6;
 /** Breaths a second while it pants. */
 const BREATHS = 3.4;
 
-type Part = "tail" | "tail_tip" | "hips" | "ear_l" | "ear_r" | "head" | "jaw" | "tongue" | "body";
+const LEGS = ["fore_l", "fore_r", "hind_l", "hind_r"] as const;
+type Part = "tail" | "tail_tip" | "hips" | "ear_l" | "ear_r" | "head" | "jaw" | "tongue" | "body" | (typeof LEGS)[number];
 
 /** Puts a manner on the parts of a model, on top of where its clips left them. */
 export class Bearing {
@@ -90,7 +92,7 @@ export class Bearing {
   }
 
   private constructor(model: Object3D) {
-    for (const name of ["tail", "tail_tip", "hips", "ear_l", "ear_r", "head", "jaw", "tongue", "body"] as const) {
+    for (const name of ["tail", "tail_tip", "hips", "ear_l", "ear_r", "head", "jaw", "tongue", "body", ...LEGS] as const) {
       const node = model.getObjectByName(name);
       if (node) this.#parts.set(name, { node, turned: new Quaternion(), y: 0, z: 0 });
     }
@@ -125,14 +127,13 @@ export class Bearing {
     const share = this.#settled ? 1 - Math.exp(-dt * EASE) : 1, was = this.#now;
     this.#settled = true;
     const to = (key: keyof Manner) => MathUtils.lerp(was[key], want[key], share);
-    const m = this.#now = { tail: to("tail"), wag: to("wag"), beats: to("beats"), ears: to("ears"), head: to("head"), low: to("low"), jaw: to("jaw"), pants: to("pants") };
+    const m = this.#now = { tail: to("tail"), tip: to("tip"), wag: to("wag"), beats: to("beats"), ears: to("ears"), head: to("head"), low: to("low"), jaw: to("jaw"), pants: to("pants") };
     this.#wagged = (this.#wagged + dt * m.beats * TAU) % TAU;
     this.#breathed = (this.#breathed + dt * BREATHS * TAU) % TAU;
     const side = Math.sin(this.#wagged), breath = 0.5 + 0.5 * Math.sin(this.#breathed);
     this.#raise("tail", m.tail);
     this.#aside("tail", m.wag * side);
-    // A tail that hangs is straight, and one that is carried high curls over the back.
-    this.#raise("tail_tip", m.tail * (m.tail < 0 ? 0.12 : 0.7));
+    this.#raise("tail_tip", m.tip);
     this.#aside("tail_tip", m.wag * TIP * Math.sin(this.#wagged - LATER));
     this.#aside("hips", -m.wag * REAR * side);
     this.#raise("ear_r", m.ears);
@@ -142,10 +143,15 @@ export class Bearing {
     this.#raise("jaw", Math.max(m.jaw, m.pants * (13 + 5 * breath)));
     const tongue = this.#parts.get("tongue")?.node, body = this.#parts.get("body")?.node;
     if (tongue) {
-      tongue.position.z += (m.pants * (1.6 + 0.5 * breath)) / 16;
+      tongue.position.z += (m.pants * (2.3 + 0.5 * breath)) / 16;
       this.#raise("tongue", m.pants * 16);
     }
     if (body) body.position.y -= (m.low + m.pants * 0.12 * breath) / 16;
+    // It crouches with bent legs. Its paws stay where they are.
+    for (const leg of LEGS) {
+      const node = this.#parts.get(leg)?.node;
+      if (node) node.position.y += m.low / 16;
+    }
   }
 
   /** Turns a part about its own cross axis: up behind, down in front. */

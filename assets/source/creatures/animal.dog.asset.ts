@@ -16,7 +16,7 @@ function build(ctx: BuildContext): BuildResult {
   const coat = (light: number, low: number) => (x: number, y: number, z: number) => (y >= light ? sunny : y <= low ? shade : lock(x, y, z));
 
   // Two halves, so that it can curl up and sit down: the chest with the neck, and the hips.
-  const chest = new Vol(ctx, [-5, -4, -1], [4, 4, 8]);
+  const chest = new Vol(ctx, [-5, -3, -1], [4, 4, 8]);
   chest.box(-3, -2, 0, 2, 2, 5, coat(2, -1));
   chest.box(-2, 3, 1, 1, 3, 5, sunny);
   chest.box(-2, -3, 1, 1, -3, 5, pale);
@@ -28,7 +28,6 @@ function build(ctx: BuildContext): BuildResult {
   chest.box(3, 1, 1, 3, 1, 2, lock);
   chest.set(-2, -3, 6, cream);
   chest.set(1, -3, 6, cream);
-  chest.set(0, -4, 5, pale);
 
   const hips = new Vol(ctx, [-4, -4, -8], [3, 4, 1]);
   hips.box(-3, -2, -6, 2, 2, 0, coat(2, -1));
@@ -70,8 +69,9 @@ function build(ctx: BuildContext): BuildResult {
 
   const jaw = new Vol(ctx, [-2, -1, 0], [1, 0, 3]);
   jaw.box(-2, -1, 0, 1, -1, 2, pale);
-  const tongue = new Vol(ctx, [-1, 0, 0], [0, 0, 2]);
-  tongue.box(-1, 0, 0, 0, 0, 2, c("cheek.blush"));
+  // Shut away behind the teeth, until it hangs out.
+  const tongue = new Vol(ctx, [-1, 0, 0], [0, 0, 1]);
+  tongue.box(-1, 0, 0, 0, 0, 1, c("cheek.blush"));
 
   const earUp = new Vol(ctx, [-1, 0, -1], [1, 5, 0]);
   earUp.box(-1, 0, -1, 1, 1, 0, ginger);
@@ -122,15 +122,16 @@ function build(ctx: BuildContext): BuildResult {
               earOver.part("ear_l", { at: [3, 6, 2] }),
               jaw.part("jaw", { at: [0, 1, 6], children: [tongue.part("tongue")] }),
               // What it carries hangs here, between its teeth.
-              { name: "mouth", at: [0, 1, 7.5] },
+              { name: "mouth", at: [0, 0.7, 8.4] },
             ],
           }),
-          fore.part("fore_r", { at: [-2, -1, 4] }),
-          fore.part("fore_l", { at: [3, -1, 4] }),
+          // A little off the flanks, so that no two faces lie in one plane.
+          fore.part("fore_r", { at: [-2.85, -1, 4] }),
+          fore.part("fore_l", { at: [2.85, -1, 4] }),
           hips.part("hips", {
             children: [
-              hind.part("hind_r", { at: [-3, -1, -4] }),
-              hind.part("hind_l", { at: [4, -1, -4] }),
+              hind.part("hind_r", { at: [-3.1, -1, -4] }),
+              hind.part("hind_l", { at: [3.1, -1, -4] }),
               tail.part("tail", { at: [0, 1, -6], children: [tip.part("tail_tip", { at: [0, 0, -3] })] }),
             ],
           }),
@@ -155,10 +156,10 @@ const straight = turn("hips", [0, 0, 0]);
 
 /** On its rump: the chest up, the fore legs straight under it and the hind paws out before it. */
 const seated = [
-  pos("body", hold([0, -0.7, 0])),
+  pos("body", hold([0, -0.4, 0])),
   turn("hips", [-19, 0, 0]),
   ...legs([26, 0, 0], [-40, 0, 0]),
-  pos("fore_r", hold([0, -1.2, 0])), pos("fore_l", hold([0, -1.2, 0])),
+  pos("fore_r", hold([0, -1.5, 0])), pos("fore_l", hold([0, -1.5, 0])),
   turn("tail", [46, -14, 0], [46, 14, 0]), turn("tail_tip", [14, 0, 0]),
 ];
 /** On its belly, the fore legs out before it and the hind ones drawn up beside it. */
@@ -186,7 +187,7 @@ function clips(): ClipDef[] {
       loop: true,
       durationMillis: 5200,
       tracks: [
-        pos("body", [[0, [0, 0.1, 0]], [0.5, [0, 0, 0]]]),
+        pos("body", [[0, [0, 0.45, 0]], [0.5, [0, 0.35, 0]]]),
         turn("body", [-3, 0, 0]),
         pos("head", hold([0, 0.6, 0])),
         rot("head", [[0, [-2, 0, 0]], [0.38, [-2, 0, 0]], [0.44, [2, 4, 20]], [0.68, [2, 4, 20]], [0.74, [-2, 0, 0]]]),
@@ -201,7 +202,7 @@ function clips(): ClipDef[] {
       loop: true,
       durationMillis: 540,
       tracks: [
-        pos("body", [[0, [0, -0.2, 0]], [0.25, [0, 0.25, 0]], [0.5, [0, -0.2, 0]], [0.75, [0, 0.25, 0]]]),
+        pos("body", [[0, [0, 0.1, 0]], [0.25, [0, 0.5, 0]], [0.5, [0, 0.1, 0]], [0.75, [0, 0.5, 0]]]),
         turn("body", [0, 2, -1.5], [0, 0, 0], [0, -2, 1.5], [0, 0, 0]),
         turn("hips", [0, -5, 3], [0, 0, 0], [0, 5, -3], [0, 0, 0]),
         turn("head", [3, -2, 1], [6, 0, 0], [3, 2, -1], [6, 0, 0]),
@@ -221,7 +222,7 @@ function clips(): ClipDef[] {
       loop: true,
       durationMillis: 420,
       tracks: [
-        pos("body", [[0, [0, 2.2, 0]], [0.2, [0, 0.6, 0]], [0.35, [0, -0.4, 0]], [0.55, [0, 0.8, 0]], [0.72, [0, -0.3, 0]]]),
+        pos("body", [[0, [0, 2.6, 0]], [0.2, [0, 1.3, 0]], [0.35, [0, 0.5, 0]], [0.55, [0, 1.5, 0]], [0.72, [0, 0.7, 0]]]),
         turn("body", [-2, 0, 0], [7, 0, 0], [3, 0, 0], [-9, 0, 0]),
         turn("hips", [8, 0, 0], [-4, 0, 0], [-26, 0, 0], [-6, 0, 0]),
         turn("head", [2, 0, 0], [-6, 0, 0], [-4, 0, 0], [7, 0, 0]),
@@ -282,14 +283,14 @@ function clips(): ClipDef[] {
       loop: true,
       durationMillis: 1900,
       tracks: [
-        pos("body", hold([0, -0.8, -0.5])),
+        pos("body", hold([0, 0, -0.5])),
         turn("body", [13, 0, 0]),
         turn("hips", [-10, 0, 0]),
-        pos("head", hold([0, -2.4, 0])),
+        pos("head", hold([0, 0.4, 0])),
         rot("head", [[0, [36, 0, 0]], [0.1, [42, 2, 0]], [0.2, [36, 0, 0]], [0.3, [42, -3, 0]], [0.4, [36, 0, 0]], [0.5, [42, 0, 4]], [0.62, [24, 0, 0]], [0.74, [22, 0, 0]], [0.86, [40, 0, 0]]]),
         rot("jaw", [[0, [18, 0, 0]], [0.1, [0, 0, 0]], [0.2, [18, 0, 0]], [0.3, [0, 0, 0]], [0.4, [18, 0, 0]], [0.5, [0, 0, 0]], [0.6, [10, 0, 0]], [0.66, [0, 0, 0]], [0.72, [10, 0, 0]], [0.8, [2, 0, 0]]]),
         turn("ear_r", [-14, 0, 0]), turn("ear_l", [0, 0, 0]),
-        turn("fore_r", [-26, 0, 5]), turn("fore_l", [-26, 0, -5]), turn("hind_r", [-2, 0, 0]), turn("hind_l", [-2, 0, 0]),
+        turn("fore_r", [-26, 0, 5]), turn("fore_l", [-26, 0, -5]), pos("fore_r", hold([0, 1, 0])), pos("fore_l", hold([0, 1, 0])), turn("hind_r", [-2, 0, 0]), turn("hind_l", [-2, 0, 0]),
         turn("tail", [20, -10, 0], [20, 10, 0]), turn("tail_tip", [20, 0, 0]),
       ],
     },
@@ -316,8 +317,10 @@ function clips(): ClipDef[] {
       durationMillis: 1500,
       tracks: [
         ...seated,
-        turn("body", [-26, 0, 5], [-24, 0, 7]),
-        rot("head", [[0, [10, 6, 10]], [0.3, [2, 0, 14]], [0.6, [14, -4, 6]]]),
+        turn("body", [-26, 0, 3], [-24, 0, 5]),
+        // Its head sinks between its shoulders under the paw, and comes up again to meet it.
+        pos("head", [[0, [0, -2, 0]], [0.3, [0, -1.4, 0]], [0.65, [0, -2.3, 0]]]),
+        rot("head", [[0, [18, 3, 5]], [0.3, [12, 0, 9]], [0.65, [22, -3, 3]]]),
         turn("ear_r", [-42, 0, 0], [-30, 0, 0]), turn("ear_l", [-16, 0, 0]), turn("jaw", [4, 0, 0]),
       ],
     },
@@ -327,12 +330,12 @@ function clips(): ClipDef[] {
       loop: false,
       durationMillis: 1500,
       tracks: [
-        pos("body", [[0, [0, 0, 0]], [0.16, [0, -2, -0.5]], [0.5, [0, -2, -0.5]], [0.62, [0, 1.2, 0]], [0.74, [0, 0, 0]], [1, [0, 0, 0]]]),
+        pos("body", [[0, [0, 0, 0]], [0.16, [0, -0.8, -0.5]], [0.5, [0, -0.9, -0.5]], [0.62, [0, 1.2, 0]], [0.74, [0, 0, 0]], [1, [0, 0, 0]]]),
         rot("body", [[0, [0, 0, 0]], [0.16, [24, 0, 0]], [0.5, [22, 0, 0]], [0.62, [-6, 8, 0]], [0.74, [0, 0, 0]], [1, [0, 0, 0]]]),
         rot("head", [[0, [0, 0, 0]], [0.16, [-24, 0, 0]], [0.3, [-24, 10, 0]], [0.5, [-22, -8, 0]], [0.62, [0, 0, 0]], [1, [0, 0, 0]]]),
         turn("hips", [0, 0, 0]),
-        rot("fore_r", [[0, [0, 0, 0]], [0.16, [-74, 0, 0]], [0.5, [-72, 0, 0]], [0.62, [-20, 0, 0]], [0.74, [0, 0, 0]], [1, [0, 0, 0]]]),
-        rot("fore_l", [[0, [0, 0, 0]], [0.16, [-74, 0, 0]], [0.5, [-72, 0, 0]], [0.62, [-20, 0, 0]], [0.74, [0, 0, 0]], [1, [0, 0, 0]]]),
+        rot("fore_r", [[0, [0, 0, 0]], [0.1, [-70, 0, 0]], [0.16, [-90, 0, 0]], [0.5, [-88, 0, 0]], [0.62, [-20, 0, 0]], [0.74, [0, 0, 0]], [1, [0, 0, 0]]]),
+        rot("fore_l", [[0, [0, 0, 0]], [0.1, [-70, 0, 0]], [0.16, [-90, 0, 0]], [0.5, [-88, 0, 0]], [0.62, [-20, 0, 0]], [0.74, [0, 0, 0]], [1, [0, 0, 0]]]),
         rot("hind_r", [[0, [0, 0, 0]], [0.16, [-24, 0, 0]], [0.5, [-22, 0, 0]], [0.62, [14, 0, 0]], [0.74, [0, 0, 0]], [1, [0, 0, 0]]]),
         rot("hind_l", [[0, [0, 0, 0]], [0.16, [-24, 0, 0]], [0.5, [-22, 0, 0]], [0.62, [14, 0, 0]], [0.74, [0, 0, 0]], [1, [0, 0, 0]]]),
         rot("jaw", [[0, [0, 0, 0]], [0.2, [14, 0, 0]], [0.5, [14, 0, 0]], [0.74, [0, 0, 0]], [1, [0, 0, 0]]]),
