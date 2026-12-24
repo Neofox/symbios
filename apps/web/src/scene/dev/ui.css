@@ -124,7 +124,7 @@
 .hud .badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;margin-right:-3px;font-size:13px;line-height:1;font-variant-numeric:tabular-nums;background:var(--bad);color:var(--slab);border-radius:3px;corner-shape:notch}
 
 /* ---- below the island: what one missed. A line that leads somewhere is a block to press. */
-.hud .away{position:relative;flex:0 1 auto;width:340px;max-width:100%;min-height:120px}
+.hud .card.away{position:relative;flex:0 1 auto;width:340px;max-width:100%;min-height:120px}
 .hud .away h1{padding-right:34px}
 .hud .away ul{display:grid;gap:6px;margin-top:10px}
 .hud .away li>*{width:100%;padding:7px 12px;font-weight:500;line-height:1.4}
@@ -266,7 +266,7 @@
 .hud .carved:active{cursor:grabbing}
 :root[data-light=night] .hud :is(.board,.cloth,.carved,.sheet,.book){filter:brightness(.86)}
 @media(prefers-reduced-motion:no-preference){
-  .hud .work[open],.hud .away{animation:come .18s ease-out}
+  .hud .work[open],.hud .card.away{animation:come .18s ease-out}
 }
 @keyframes come{from{opacity:0;translate:0 8px}}
 
