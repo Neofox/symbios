@@ -21,10 +21,13 @@ import { REGION_CHUNKS } from "../blocks/mesher.ts";
 import { sameSurface } from "../blocks/store.ts";
 import type { BlockPublication } from "../blocks/sync.ts";
 import { covered, layerTopMm, levelLayer } from "./action-contact.ts";
+import { AIR_PARS, airUniforms } from "./air.ts";
+import { auroraUniforms, LIGHTS_PARS } from "./aurora.ts";
 import { CLOUD_PARS, cloudUniforms, SKY_CLOUDS } from "./clouds.ts";
 import type { LightingState } from "./daylight.ts";
 import { liquidLook, type LiquidLook } from "./liquid-looks.ts";
 import { sceneUniforms } from "./materials.ts";
+import { stormUniforms } from "./phenomena.ts";
 
 /**
  * Flat liquid from verified bodies, and the sky dome. Water is cosmetic: a body's surface is a flat
@@ -337,11 +340,19 @@ uniform vec3 uSeaFar;
 varying vec3 vAt;
 #include <common>
 ${CLOUD_PARS}
+${AIR_PARS}
+${LIGHTS_PARS}
 #include <fog_pars_fragment>
 #include <logdepthbuf_pars_fragment>
 void main() {
   #include <logdepthbuf_fragment>
   gl_FragColor = vec4(uColor * uLight * mix(1.0, cloudLight(vAt.xz), 0.5), uOpacity);
+  // The one thing that water mirrors, drawn out toward the eye as on a surface that is never quite still.
+  if (uLights > 0.0 && !isOrthographic) {
+    vec3 up = normalize(vAt - cameraPosition) * vec3(1.0, -1.0, 1.0);
+    vec3 lights = 0.4 * northernLights(up) + 0.35 * northernLights(up + vec3(0.0, 0.07, 0.0)) + 0.25 * northernLights(up - vec3(0.0, 0.06, 0.0));
+    gl_FragColor.rgb += lights * (0.26 + 0.5 * pow(1.0 - clamp(up.y, 0.0, 1.0), 4.0));
+  }
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -358,6 +369,7 @@ void main() {
     float a = gl_FragColor.a, covers = 1.0 - (1.0 - a) * (1.0 - hides);
     gl_FragColor = vec4((gl_FragColor.rgb * a + horizon * (1.0 - a) * hides) / covers, covers);
   }
+  gl_FragColor.rgb = airOver(gl_FragColor.rgb, vAt);
 }`;
 
 const SKY_VERT = /* glsl */ `
@@ -377,8 +389,13 @@ uniform float uNight;
 uniform vec3 uCloudLit;
 uniform vec3 uCloudShade;
 uniform float uOvercast;
+uniform vec4 uFlash;
+uniform float uStorm;
+uniform vec2 uCloudDrift[3];
 varying vec3 vDir;
 ${SKY_CLOUDS}
+${AIR_PARS}
+${LIGHTS_PARS}
 float hash3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 void main() {
   vec3 d = normalize(vDir);
@@ -389,13 +406,26 @@ void main() {
   vec3 g = floor(d * 220.0);
   float star = step(0.9965, hash3(g)) * smoothstep(0.05, 0.4, d.y) * uNight * (1.0 - uOvercast);
   c += vec3(star) * (0.6 + 0.4 * hash3(g + 1.0));
+  if (uLights > 0.0) c += northernLights(d);
   vec2 cloud = skyClouds(d);
   c = mix(c, mix(uCloudShade, uCloudLit, cloud.x), cloud.y);
+  // The underside of a thunderstorm: heavy folds, which a flash lights from within.
+  if (uStorm > 0.0) {
+    vec2 over = d.xz / (max(d.y, 0.0) + 0.16);
+    float folds = 0.6 * texture2D(uCloudMap, over * 0.045 + uCloudDrift[1]).g + 0.4 * texture2D(uCloudMap, over * 0.13 + uCloudDrift[1] * 2.0).r;
+    float rises = smoothstep(0.0, 0.16, d.y);
+    c *= 1.0 + uStorm * (0.52 * (folds - 0.62)) * (0.35 + 0.65 * rises);
+    if (uFlash.w > 0.0) {
+      float near = max(dot(d, uFlash.xyz), 0.0);
+      float light = 0.05 + 0.16 * pow(near, 5.0) + 0.42 * pow(near, 40.0);
+      c += vec3(0.6, 0.66, 1.0) * uFlash.w * light * mix(0.3, 1.5, smoothstep(0.32, 0.78, folds)) * (1.0 - 0.45 * uNight);
+    }
+  }
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  gl_FragColor.rgb = airSky(gl_FragColor.rgb, d);
 }`;
-
 
 export interface WaterStats {
   /** Render regions rebuilt in the last apply. */
@@ -455,6 +485,8 @@ function liquidMaterial(look: LiquidLook): ShaderMaterial {
       uLight: { value: new Color(0, 0, 0) },
       ...openSea,
       ...cloudUniforms,
+      ...airUniforms,
+      ...auroraUniforms,
     },
     vertexShader: WATER_VERT,
     fragmentShader: WATER_FRAG,
@@ -559,6 +591,9 @@ export function createWater(): WaterRig {
       uCloudLit: { value: new Color() },
       uCloudShade: { value: new Color() },
       ...cloudUniforms,
+      ...airUniforms,
+      ...auroraUniforms,
+      ...stormUniforms,
     },
     vertexShader: SKY_VERT,
     fragmentShader: SKY_FRAG,

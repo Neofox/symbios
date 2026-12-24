@@ -1,5 +1,6 @@
 import { BufferAttribute, type BufferGeometry, MeshStandardMaterial, ShaderChunk, type Texture, type WebGLProgramParametersWithUniforms } from "three";
 import { hexToLinear } from "../voxel/palette.ts";
+import { AIR_PARS, airUniforms } from "./air.ts";
 import { CLOUD_PARS, cloudUniforms, shadeSunlight } from "./clouds.ts";
 import { patchOnce } from "./shader-patch.ts";
 
@@ -11,7 +12,7 @@ import { patchOnce } from "./shader-patch.ts";
  * Voxel material: matte vertex colours with flat shading (GLBs carry no
  * normals), plus two optional vertex effects read from the `_fx` attribute:
  * x = wind sway weight, y = emissive (windows, lanterns) scaled by night.
- * Clouds pass over the key light (clouds.ts). Lamps (lamp-rig.ts) light a voxel in its own colour, at
+ * Clouds pass over the key light (clouds.ts), and mist and rainbows lie before it all (air.ts). Lamps (lamp-rig.ts) light a voxel in its own colour, at
  * night too: the moonlit grade is the sky's and the moon's alone.
  */
 
@@ -100,16 +101,18 @@ export function voxelMaterial(opts: VoxelMaterialOptions): MeshStandardMaterial 
     shader.uniforms.uTime = sceneUniforms.uTime;
     shader.uniforms.uWind = sceneUniforms.uWind;
     shader.uniforms.uNight = sceneUniforms.uNight;
-    Object.assign(shader.uniforms, cloudUniforms);
-    shader.vertexShader = patchOnce(patchOnce(shader.vertexShader, "#include <common>", "#include <common>\nvarying vec2 vCloudAt;"),
+    Object.assign(shader.uniforms, cloudUniforms, airUniforms);
+    shader.vertexShader = patchOnce(patchOnce(shader.vertexShader, "#include <common>", "#include <common>\nvarying vec2 vCloudAt;\nvarying float vCloudUnder;"),
       "#include <project_vertex>", `#include <project_vertex>
 vec4 cloudAt = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
 cloudAt = instanceMatrix * cloudAt;
 #endif
-vCloudAt = (modelMatrix * cloudAt).xz;`);
+vCloudAt = (modelMatrix * cloudAt).xz;
+vCloudUnder = (modelMatrix * cloudAt).y;`);
     shader.fragmentShader = patchOnce(patchOnce(shadeSunlight(shader.fragmentShader), "#include <lights_fragment_begin>", LAMP_LIGHTS),
       "#include <shadowmap_pars_fragment>", `#include <shadowmap_pars_fragment>\n${LAMP_SHADOW}`);
+    shader.fragmentShader = patchOnce(shader.fragmentShader, "#include <fog_fragment>", "#include <fog_fragment>\ngl_FragColor.rgb = airOver(gl_FragColor.rgb, vec3(vCloudAt.x, vCloudUnder, vCloudAt.y));");
     if (fx)
       shader.vertexShader = shader.vertexShader
         .replace(
@@ -142,7 +145,9 @@ if (_fx.x > 0.0) {
         `#include <common>
 uniform float uNight;
 varying vec2 vCloudAt;
+varying float vCloudUnder;
 ${CLOUD_PARS}
+${AIR_PARS}
 ${fx ? "varying float vEmissive;" : "const float vEmissive = 0.0;"}`,
       )
       .replace(
@@ -161,7 +166,7 @@ diffuseColor.rgb *= mix(1.0, 0.62 + 0.38 * uNight, vEmissive);`,
 totalEmissiveRadiance += diffuseColor.rgb * vEmissive * (0.12 + 2.6 * uNight);`,
       );
   };
-  m.customProgramCacheKey = () => `voxel_${key}_v6`;
+  m.customProgramCacheKey = () => `voxel_${key}_v7`;
   cache.set(key, m);
   return m;
 }
