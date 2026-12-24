@@ -36,6 +36,7 @@ type Known struct {
 	Ground  map[string]Ground         `json:"ground"`          // where it last saw each kind of ground
 	Built   map[string]bool           `json:"built,omitzero"`  // the cells of the blocks it laid itself
 	Caught  map[string]int            `json:"caught,omitzero"` // what hung on its line, and how often
+	Charts  []string                  `json:"charts,omitzero"` // what stands on the maps that it has not followed
 	// Scaffold is the pile of blocks that it put under its feet, from the ground up.
 	Scaffold []contracts.BlockPos      `json:"scaffold,omitzero"`
 	Stranded int                       `json:"stranded,omitzero"` // how often in a row it could not come down from it
@@ -88,6 +89,8 @@ type Kind struct {
 	// What sort of thing it is by its looks, and what it has seen on one.
 	Is  string   `json:"is,omitzero"`
 	Has []string `json:"has,omitzero"`
+	// Fades says that it has seen one go off in its pack.
+	Fades bool `json:"fades,omitzero"`
 }
 
 // Place is one thing, where it is, and how it was when last seen.
@@ -139,6 +142,11 @@ type Place struct {
 	// Named is what an animal is called, and Trust how it is towards it.
 	Named string                `json:"named,omitzero"`
 	Trust contracts.AnimalTrust `json:"trust,omitzero"`
+	// Of something old: how many of its parts are built up again, of how many,
+	// and what the next one takes.
+	Stage  int64   `json:"stage,omitzero"`
+	Stages int64   `json:"stages,omitzero"`
+	Wants  []Stack `json:"wants,omitzero"`
 }
 
 // Ground is a spot of some kind of ground.
@@ -252,6 +260,9 @@ func (k *Known) glimpse(o contracts.Observation, saved contracts.Tick) {
 				p.Named = *t.entity.Animal.Name
 			}
 			p.Bed = slices.Contains(t.entity.Affordances, contracts.ActionKindSleep)
+			if r := t.entity.Restoration; r != nil {
+				p.Stage, p.Stages, p.Wants = r.Stage, r.Stages, stacksOf(r.Wants)
+			}
 			if p.Box = t.box(); t.entity.FreeSlots != nil {
 				p.Inside, p.Room = true, int(*t.entity.FreeSlots)
 				for _, i := range t.entity.Holds {
@@ -307,6 +318,9 @@ func (k *Known) keep(seen []glimpse, saved contracts.Tick) []glimpse {
 				k.watchReturn(&now, g.Tick)
 			} else {
 				now.Shows = len(now.Had) > 0
+				if (now.Kind == treasure || now.Kind == seaChest) && len(k.Charts) > 0 {
+					k.Charts = slices.Clone(k.Charts[1:]) // one of its maps led here, and it cannot know which
+				}
 			}
 			if id == g.Beside && !now.Moves && (!strings.HasPrefix(now.Kind, "water.") || distance(g.At, now.At) <= 2*near) {
 				now.Stood = &g.At
@@ -577,11 +591,13 @@ func (k *Known) dream(now contracts.Tick, stepMS int64) {
 			p.Had = nil
 		}
 	}
-	maps.DeleteFunc(k.Places, func(_ string, p *Place) bool { return !p.Own && !p.Box && p.Named == "" && k.sure(p, now, stepMS) == 0 })
+	maps.DeleteFunc(k.Places, func(_ string, p *Place) bool {
+		return !p.Own && !p.Box && p.Stages == 0 && p.Named == "" && k.sure(p, now, stepMS) == 0
+	})
 	maps.DeleteFunc(k.Ground, func(_ string, g Ground) bool { return int64(now-g.Seen)*stepMS > sureOfThing })
 	shrink(k.Places, roomPlaces, func(p *Place) int64 {
 		worth := int64(k.sure(p, now, stepMS)) + 400*int64(min(p.Good, 5))
-		if p.Bed || p.Own || p.Box || p.Named != "" {
+		if p.Bed || p.Own || p.Box || p.Stages > 0 || p.Named != "" {
 			worth += 5000
 		}
 		if p.Went > 0 {

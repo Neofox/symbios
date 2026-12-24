@@ -69,6 +69,7 @@ const (
 	ThoughtDeedNap         ThoughtDeed = "nap"
 	ThoughtDeedFish        ThoughtDeed = "fish"
 	ThoughtDeedBreakIce    ThoughtDeed = "break_ice"
+	ThoughtDeedRestore     ThoughtDeed = "restore"
 	ThoughtDeedPutIn       ThoughtDeed = "put_in"
 	ThoughtDeedTakeOut     ThoughtDeed = "take_out"
 	ThoughtDeedCall        ThoughtDeed = "call"
@@ -87,12 +88,12 @@ const (
 )
 
 // ThoughtDeedValues lists every ThoughtDeed in schema order.
-var ThoughtDeedValues = []ThoughtDeed{ThoughtDeedGoTo, ThoughtDeedExplore, ThoughtDeedLookAt, ThoughtDeedWatch, ThoughtDeedFollow, ThoughtDeedEat, ThoughtDeedDrink, ThoughtDeedGet, ThoughtDeedDig, ThoughtDeedFell, ThoughtDeedBuild, ThoughtDeedSetDown, ThoughtDeedPickUp, ThoughtDeedPlant, ThoughtDeedWater, ThoughtDeedMake, ThoughtDeedTryTogether, ThoughtDeedRest, ThoughtDeedNap, ThoughtDeedFish, ThoughtDeedBreakIce, ThoughtDeedPutIn, ThoughtDeedTakeOut, ThoughtDeedCall, ThoughtDeedFeed, ThoughtDeedStroke, ThoughtDeedThrow, ThoughtDeedNameAnimal, ThoughtDeedLightFire, ThoughtDeedUseMachine, ThoughtDeedWrite, ThoughtDeedPaint, ThoughtDeedCarve, ThoughtDeedPlay, ThoughtDeedSendLetter, ThoughtDeedReadLetters}
+var ThoughtDeedValues = []ThoughtDeed{ThoughtDeedGoTo, ThoughtDeedExplore, ThoughtDeedLookAt, ThoughtDeedWatch, ThoughtDeedFollow, ThoughtDeedEat, ThoughtDeedDrink, ThoughtDeedGet, ThoughtDeedDig, ThoughtDeedFell, ThoughtDeedBuild, ThoughtDeedSetDown, ThoughtDeedPickUp, ThoughtDeedPlant, ThoughtDeedWater, ThoughtDeedMake, ThoughtDeedTryTogether, ThoughtDeedRest, ThoughtDeedNap, ThoughtDeedFish, ThoughtDeedBreakIce, ThoughtDeedRestore, ThoughtDeedPutIn, ThoughtDeedTakeOut, ThoughtDeedCall, ThoughtDeedFeed, ThoughtDeedStroke, ThoughtDeedThrow, ThoughtDeedNameAnimal, ThoughtDeedLightFire, ThoughtDeedUseMachine, ThoughtDeedWrite, ThoughtDeedPaint, ThoughtDeedCarve, ThoughtDeedPlay, ThoughtDeedSendLetter, ThoughtDeedReadLetters}
 
 // Valid reports whether v is a declared ThoughtDeed.
 func (v ThoughtDeed) Valid() bool {
 	switch v {
-	case ThoughtDeedGoTo, ThoughtDeedExplore, ThoughtDeedLookAt, ThoughtDeedWatch, ThoughtDeedFollow, ThoughtDeedEat, ThoughtDeedDrink, ThoughtDeedGet, ThoughtDeedDig, ThoughtDeedFell, ThoughtDeedBuild, ThoughtDeedSetDown, ThoughtDeedPickUp, ThoughtDeedPlant, ThoughtDeedWater, ThoughtDeedMake, ThoughtDeedTryTogether, ThoughtDeedRest, ThoughtDeedNap, ThoughtDeedFish, ThoughtDeedBreakIce, ThoughtDeedPutIn, ThoughtDeedTakeOut, ThoughtDeedCall, ThoughtDeedFeed, ThoughtDeedStroke, ThoughtDeedThrow, ThoughtDeedNameAnimal, ThoughtDeedLightFire, ThoughtDeedUseMachine, ThoughtDeedWrite, ThoughtDeedPaint, ThoughtDeedCarve, ThoughtDeedPlay, ThoughtDeedSendLetter, ThoughtDeedReadLetters:
+	case ThoughtDeedGoTo, ThoughtDeedExplore, ThoughtDeedLookAt, ThoughtDeedWatch, ThoughtDeedFollow, ThoughtDeedEat, ThoughtDeedDrink, ThoughtDeedGet, ThoughtDeedDig, ThoughtDeedFell, ThoughtDeedBuild, ThoughtDeedSetDown, ThoughtDeedPickUp, ThoughtDeedPlant, ThoughtDeedWater, ThoughtDeedMake, ThoughtDeedTryTogether, ThoughtDeedRest, ThoughtDeedNap, ThoughtDeedFish, ThoughtDeedBreakIce, ThoughtDeedRestore, ThoughtDeedPutIn, ThoughtDeedTakeOut, ThoughtDeedCall, ThoughtDeedFeed, ThoughtDeedStroke, ThoughtDeedThrow, ThoughtDeedNameAnimal, ThoughtDeedLightFire, ThoughtDeedUseMachine, ThoughtDeedWrite, ThoughtDeedPaint, ThoughtDeedCarve, ThoughtDeedPlay, ThoughtDeedSendLetter, ThoughtDeedReadLetters:
 		return true
 	}
 	return false

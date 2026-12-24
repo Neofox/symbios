@@ -134,7 +134,7 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 	}
 	wantJSON := []map[string]any{
 		{"name": "liquids", "version": 10.0, "cadence": 5.0, "phase": 0.0},
-		{"name": "actions", "version": 17.0, "cadence": 1.0, "phase": 0.0},
+		{"name": "actions", "version": 18.0, "cadence": 1.0, "phase": 0.0},
 	}
 	if !reflect.DeepEqual(schedule, wantJSON) {
 		t.Fatalf("saved schedule %v, want %v", schedule, wantJSON)
@@ -143,7 +143,7 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := r.schedule, []ScheduleEntry{{"liquids", 10, 5, 0}, {"actions", 17, 1, 0}}; !reflect.DeepEqual(got, want) {
+	if got, want := r.schedule, []ScheduleEntry{{"liquids", 10, 5, 0}, {"actions", 18, 1, 0}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("restored schedule %v, want %v", got, want)
 	}
 	if r.DurableCursor() != 42 {
@@ -307,7 +307,7 @@ func TestKernelRefusesAChangedSchedule(t *testing.T) {
 					t.Errorf("error %q does not name %s", err, w)
 				}
 			}
-			if want := []ScheduleEntry{{"liquids", 10, 5, 0}, {"actions", 17, 1, 0}}; !reflect.DeepEqual(r.schedule, want) {
+			if want := []ScheduleEntry{{"liquids", 10, 5, 0}, {"actions", 18, 1, 0}}; !reflect.DeepEqual(r.schedule, want) {
 				t.Errorf("a refused kernel rewrote the schedule: %v", r.schedule)
 			}
 		})
@@ -526,13 +526,13 @@ func TestCheckpoint20Island(t *testing.T) {
 		tick contracts.Tick
 		hash string
 	}{
-		{0, "84f43286c83a0e6c5c208539cb06b898ad7da66775639f7248087a50f52298c0"},
-		{3001, "d7779b4a31887b57d120b70752e8775d8a2255179958bba529191855e03b134d"},
-		{12000, "e9b1c2910fbbee73c10772582331b7bd5a1d2bbe3f65cfa96cedefd595161652"},
+		{0, "b01d0bc67e196bda2f4a52feb8f6d8827652e880039d5898c1f3c8bb2fbb5859"},
+		{3001, "65727157c52c7a2b7302bd8d70205e34d723bc6bf5f5898b276c203ab0cb1a08"},
+		{12000, "38c5822189a71360cca7d6e2bd62de53f211ab953818cc8a5dcf2c3c154b100a"},
 		// The largest checkpoint of the first simulated day under format 16,
 		// on the island before W2.2. The W2.2 island's checkpoint keeps
 		// growing through the day.
-		{51000, "ced28f9e0be5a1ee0208588ab4155ccc2f9761112f50776ea0314ffaacfb5a9f"},
+		{51000, "8b2a3213e15d7dd838c12b93bf46fb6f2cdfdf40638ee4d48939c5624b972427"},
 	} {
 		for s.Tick < tc.tick {
 			out, err := k.Step(s)
@@ -606,7 +606,7 @@ func TestCheckpoint20Island(t *testing.T) {
 func withoutAnimals(s *State) *State {
 	out := s.Clone()
 	for _, id := range s.order {
-		if s.entities[id].Kind == contracts.EntityKindAnimal || s.letterBox(s.entities[id]) {
+		if s.entities[id].Kind == contracts.EntityKindAnimal || strings.HasPrefix(string(id), "ent_egg") || s.letterBox(s.entities[id]) {
 			out.Remove(id)
 		}
 	}

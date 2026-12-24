@@ -242,7 +242,6 @@ export const BLOCK_LOOKS: Readonly<Record<string, BlockLookSource>> = {
   dirt: { top: ["dirt.mid", "dirt.light"], side: SOIL, patchSeed: 43 },
   loam: { top: ["#a56240", "#b5754e"], side: ["#965637", "#744332"], patchSeed: 55 },
   peat: { top: ["#574136", "#644d3a"], side: ["#49382f", "#352d29"], patchSeed: 56 },
-  compost: { top: ["#3f3026", "#5a4630"], side: ["#392b23", "#2a211c"], patchSeed: 57 },
   gravel: { top: ["#aba799", "#bcb9a8"], side: ["#8f8e87", "#777b7b"], patchSeed: 57 },
   compost: { top: ["#72504e", "#81574e"], side: ["#5e4040", "#483337"], patchSeed: 58 },
   sand: { top: ["sand.mid", "sand.light"], side: ["sand.dark", "sand.mid"], patchSeed: 42 },

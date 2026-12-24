@@ -290,6 +290,12 @@ func (m *Mind) hear(e contracts.WorldEvent) {
 		m.fished(*p.FishedEvent)
 	case p.AnimalDeedEvent != nil:
 		m.sensed(*p.AnimalDeedEvent)
+	case p.RestorationEvent != nil:
+		m.brought(*p.RestorationEvent)
+	case p.ToolWornOutEvent != nil:
+		m.wornOut(string(p.ToolWornOutEvent.ItemType))
+	case p.FoodSpoiledEvent != nil:
+		m.spoiled(p.FoodSpoiledEvent.Spoiled)
 	case p.DozeChangedEvent != nil && !p.DozeChangedEvent.Dozing:
 		m.Known.Dozed += e.Tick - p.DozeChangedEvent.Since
 	}
@@ -471,7 +477,7 @@ func (m *Mind) mark() string {
 // do turns an idea into a command of its own name.
 func (m *Mind) do(idea Idea, action contracts.ActionParams, o contracts.Observation) {
 	m.Commands++
-	if idea.Verb == Inspect && idea.Kind == bottle {
+	if idea.Verb == Inspect && (idea.Kind == bottle || idea.Kind == chart) {
 		m.Known.Avoid["read "+idea.Thing] = m.Tick + m.ticks(10*60_000) // only now does it open it
 	}
 	m.Doing = &Doing{Idea: idea, At: o.Self.Transform.Position, Command: contracts.ActionCommand{

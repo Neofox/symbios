@@ -2985,8 +2985,8 @@ export interface ThoughtDraft {
   guesses: ThoughtGuess[];
 }
 
-export type ThoughtDeed = "go_to" | "explore" | "look_at" | "watch" | "follow" | "eat" | "drink" | "get" | "dig" | "fell" | "build" | "set_down" | "pick_up" | "plant" | "water" | "make" | "try_together" | "rest" | "nap" | "fish" | "break_ice" | "put_in" | "take_out" | "call" | "feed" | "stroke" | "throw" | "name_animal" | "light_fire" | "use_machine" | "write" | "paint" | "carve" | "play" | "send_letter" | "read_letters";
-export const ThoughtDeedValues = ["go_to", "explore", "look_at", "watch", "follow", "eat", "drink", "get", "dig", "fell", "build", "set_down", "pick_up", "plant", "water", "make", "try_together", "rest", "nap", "fish", "break_ice", "put_in", "take_out", "call", "feed", "stroke", "throw", "name_animal", "light_fire", "use_machine", "write", "paint", "carve", "play", "send_letter", "read_letters"] as const satisfies readonly ThoughtDeed[];
+export type ThoughtDeed = "go_to" | "explore" | "look_at" | "watch" | "follow" | "eat" | "drink" | "get" | "dig" | "fell" | "build" | "set_down" | "pick_up" | "plant" | "water" | "make" | "try_together" | "rest" | "nap" | "fish" | "break_ice" | "restore" | "put_in" | "take_out" | "call" | "feed" | "stroke" | "throw" | "name_animal" | "light_fire" | "use_machine" | "write" | "paint" | "carve" | "play" | "send_letter" | "read_letters";
+export const ThoughtDeedValues = ["go_to", "explore", "look_at", "watch", "follow", "eat", "drink", "get", "dig", "fell", "build", "set_down", "pick_up", "plant", "water", "make", "try_together", "rest", "nap", "fish", "break_ice", "restore", "put_in", "take_out", "call", "feed", "stroke", "throw", "name_animal", "light_fire", "use_machine", "write", "paint", "carve", "play", "send_letter", "read_letters"] as const satisfies readonly ThoughtDeed[];
 
 export interface ThoughtStep {
   do: ThoughtDeed;

@@ -9232,6 +9232,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "nap",
           "fish",
           "break_ice",
+          "restore",
           "put_in",
           "take_out",
           "call",

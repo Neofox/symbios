@@ -51,6 +51,7 @@ func (k *Known) leave() {
 	for _, p := range k.Places { // in any order: each is changed by itself
 		p.Before, p.Picked, p.PickedItem, p.Bared, p.Failed = true, 0, "", false, false
 		p.Box, p.Inside, p.Store, p.Room, p.Read = false, false, nil, 0, false
+		p.Stage, p.Stages, p.Wants = 0, 0, nil
 	}
 	for _, r := range k.Rules {
 		r.Right = min(r.Right, 2) // it holds again after it was right once more
@@ -59,7 +60,7 @@ func (k *Known) leave() {
 		s.Worked = min(s.Worked, 1)
 	}
 	k.Jobs, k.Been, k.Avoid = map[string]*Job{}, map[string]contracts.Tick{}, map[string]contracts.Tick{}
-	k.Built, k.Scaffold, k.Plan, k.Beside, k.Hoped, k.Walled = nil, nil, nil, "", false, 0
+	k.Built, k.Scaffold, k.Plan, k.Beside, k.Hoped, k.Walled, k.Charts = nil, nil, nil, "", false, 0, nil
 	k.Unsaved, k.Doubted = []glimpse{}, []glimpse{}
 }
 

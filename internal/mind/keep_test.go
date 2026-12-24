@@ -96,6 +96,23 @@ func TestAFullPack(t *testing.T) {
 
 // strewn is the island on which something new turns up every minute.
 var strewn = sync.OnceValues(func() (runtime.WorldData, error) {
+	return relaid(func(m *contracts.WorldManifest) {
+		f := *m.Finds
+		f.EveryMillis, f.Most = 60_000, 60
+		f.Kinds = slices.Clone(f.Kinds)
+		for i := range f.Kinds { // anywhere on the ground, and a bottle oftener
+			f.Kinds[i].ByTheSea = nil
+			f.Kinds[i].Where = []contracts.BlockMaterialSlug{"grass", "meadow_grass", "forest_floor", "autumn_floor", "sand", "dune_sand", "path", "glade_moss"}
+			if f.Kinds[i].ItemType == "curio.bottle" {
+				f.Kinds[i].Weight = 60
+			}
+		}
+		m.Finds = &f
+	})
+})
+
+// relaid is the island with something changed in its rules.
+func relaid(change func(*contracts.WorldManifest)) (runtime.WorldData, error) {
 	data, err := installed()
 	if err != nil {
 		return data, err
@@ -109,19 +126,9 @@ var strewn = sync.OnceValues(func() (runtime.WorldData, error) {
 		return data, err
 	}
 	start.Epoch, start.EventCursor = nil, 0
-	f := *data.Manifest.Finds
-	f.EveryMillis, f.Most = 60_000, 60
-	f.Kinds = slices.Clone(f.Kinds)
-	for i := range f.Kinds { // anywhere on the ground, and a bottle oftener
-		f.Kinds[i].ByTheSea = nil
-		f.Kinds[i].Where = []contracts.BlockMaterialSlug{"grass", "meadow_grass", "forest_floor", "autumn_floor", "sand", "dune_sand", "path", "glade_moss"}
-		if f.Kinds[i].ItemType == "curio.bottle" {
-			f.Kinds[i].Weight = 60
-		}
-	}
-	data.Manifest.Finds = &f
+	change(&data.Manifest)
 	return runtime.NewLabWorld(data.Manifest, data.Entities, start, "../../assets/runtime")
-})
+}
 
 // By itself it takes along what lies about, and reads the letter in a bottle
 // before it does.

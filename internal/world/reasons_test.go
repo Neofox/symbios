@@ -168,6 +168,12 @@ var reasonScenarios = map[contracts.ActionReasonCode]reasonScenario{
 		giveItem(t, s, pickUpActor, "material.twig", 1)
 		return s.SubmitAction(workCommand(s, "cmd_reason001", handle(m.ID, contracts.AnimalHandlingThrow, "material.twig", "")), &StepOutput{})
 	}},
+	contracts.ActionReasonCodeNotWanted: {"put_in/wood for the walls of the lighthouse", func(t *testing.T) contracts.ActionOutcome {
+		s := islandState(t)
+		placeBeside(t, s, s.entities[lighthouse], 2.2)
+		giveItem(t, s, pickUpActor, "block.plank", 1)
+		return s.SubmitAction(workCommand(s, "cmd_reason001", putIn(lighthouse, "block.plank", 1)), &StepOutput{})
+	}},
 	contracts.ActionReasonCodeNotAContainer: islandScenario("put_in/a stool", func(stool contracts.EntityID) contracts.ActionParams {
 		return putIn(stool, "furniture.stool", 1)
 	}),

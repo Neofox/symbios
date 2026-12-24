@@ -633,6 +633,7 @@ func (m *Mind) itches(o contracts.Observation, seen []thing) []string {
 	if full := m.packed(o); full != "" {
 		out = append(out, full)
 	}
+	out = append(out, m.upkeep(o)...)
 	if j := in.Project; j == nil {
 		out = append(out, "you have no project of your own just now")
 	} else if since := int64(m.Tick-j.Touched) * m.StepMS / 60_000; since >= 60 {

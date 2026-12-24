@@ -250,6 +250,9 @@ func (i Idea) now() string {
 	case Name:
 		return "gives " + what + " a name"
 	case PutIn:
+		if i.Kind == lighthouse {
+			return "builds up " + what + " again"
+		}
 		return "puts something into " + what
 	case TakeOut:
 		return "takes something out of " + what
@@ -344,8 +347,17 @@ func (e Moment) words() string {
 		return upper(what) + " does not run from it any more."
 	case "friend":
 		return upper(what) + " became its friend."
+	case "restored":
+		return "It built up a part of " + what + " again."
+	case "worn_out":
+		return "Its " + plain(e.Kind) + " wore out."
+	case "map":
+		return "It found a map: " + strconv.Quote(e.Kind)
 	case PutIn:
 		did = "It put something into " + what
+		if e.Kind == lighthouse {
+			did = "It brought something to build up " + what
+		}
 	case TakeOut:
 		did = "It took something out of " + what
 	case "sky":
@@ -418,6 +430,9 @@ func (r Result) words() string {
 	if item, ok := strings.CutPrefix(string(r), "needs:"); ok {
 		return "it has no " + plain(item) + ", and does not know yet how to make one"
 	}
+	if n, ok := strings.CutPrefix(string(r), "part:"); ok {
+		return "another part of it stands, " + strings.Replace(n, "/", " of ", 1)
+	}
 	if n, ok := strings.CutPrefix(string(r), "caught:"); ok {
 		switch n {
 		case "0":
@@ -460,6 +475,10 @@ func (r Result) words() string {
 		return "all pages of the book are full"
 	case Result(contracts.ActionReasonCodeNotEmpty):
 		return "there is still something in it"
+	case "nothing_to_restore":
+		return "it knows of nothing old that waits to be built up"
+	case Result(contracts.ActionReasonCodeNotWanted):
+		return "that is not what it takes next"
 	case Result(contracts.ActionReasonCodeNotAContainer):
 		return "one cannot put anything into that"
 	case Result(contracts.ActionReasonCodeShy):

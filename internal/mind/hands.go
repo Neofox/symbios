@@ -131,6 +131,8 @@ func (m *Mind) carry(o contracts.Observation, seen []thing) bool {
 		most := stepActs + 4*int(s.Count)
 		if s.Do == DoBuild {
 			most = 60 * stepActs
+		} else if s.Do == DoRestore {
+			most = restoreActs
 		}
 		if s.Acts < most && s.Tries < stepTries && (s.Do == DoBuild || m.Tick-s.Began < m.ticks(stepMillis)) {
 			how, why = m.perform(o, seen, s)
@@ -275,6 +277,11 @@ func (s Step) words() string {
 		return "throw " + and(s.Items) + " for " + what
 	case DoNameThing:
 		return "call " + what + " " + s.Words + " from now on"
+	case DoRestore:
+		if s.Kind == "" {
+			return "build up something old again"
+		}
+		return "build up " + the(s.Kind)
 	case DoPutIn, DoTakeOut:
 		n := ""
 		if s.Count > 0 {
@@ -487,6 +494,8 @@ func (m *Mind) perform(o contracts.Observation, seen []thing, s *Step) (outcome,
 		return m.lights(o, seen, s, last, came)
 	case DoDesk:
 		return m.sits(o, seen, s, last, came)
+	case DoRestore:
+		return m.restores(o, seen, s, last, came)
 	case DoPutIn, DoTakeOut:
 		return m.stows(o, seen, s, last, came)
 	case DoCall, DoFeed, DoStroke, DoThrow, DoNameThing:
@@ -1210,7 +1219,7 @@ var sizes = map[string][3]int64{"furniture.bed": {2, 3, 2}, "furniture.table": {
 	"station.workbench": {3, 2, 3}, "station.loom": {3, 1, 3}, "station.kiln": {2, 2, 3}, "station.mill": {2, 2, 3}, "station.still": {2, 2, 3}, campfire: {2, 2, 3}, stove: {2, 2, 4}, "furniture.terminal": {2, 1, 3},
 	"furniture.chest": {2, 1, 2}, "furniture.chair": {1, 1, 3}, "furniture.shelf": {2, 1, 3}, "furniture.rug": {3, 2, 1}, "furniture.vase": {1, 1, 2}, "furniture.flower_pot": {1, 1, 3},
 	"furniture.flag": {2, 1, 4}, "furniture.scarecrow": {2, 1, 4}, "furniture.birdhouse": {1, 1, 4}, "furniture.wind_chime": {2, 1, 4}, "furniture.sundial": {2, 2, 3}, "furniture.bell": {2, 1, 4},
-	"furniture.telescope": {2, 2, 4}, "furniture.glass_lamp": {1, 1, 2}, "curio.feather": {1, 1, 2}}
+	"furniture.fence": {2, 1, 2}, "furniture.telescope": {2, 2, 4}, "furniture.glass_lamp": {1, 1, 2}, "curio.feather": {1, 1, 2}}
 
 // setReach is how far off it can set something down, in centimetres.
 const setReach = 199

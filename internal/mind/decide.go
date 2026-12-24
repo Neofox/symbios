@@ -426,6 +426,10 @@ func (m *Mind) about(t thing, add adder) {
 		}
 		return
 	}
+	if t.kind == egg && m.View != nil && (spare(*m.View) > 0 || held(*m.View, egg) > 0) {
+		add(460, Idea{Verb: PickUp, Thing: t.id, Kind: t.kind, Why: "An egg lies there, and it takes it along."},
+			contracts.ActionParams{PickUpParams: &contracts.PickUpParams{TargetEntityID: t.entity.EntityID}})
+	}
 	if strings.HasPrefix(t.kind, curio) {
 		if idea, p, ok := m.opens(&t); ok {
 			add(900, idea, p)

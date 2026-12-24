@@ -31,7 +31,7 @@ const (
 
 // box says whether one can put things into it.
 func (t thing) box() bool {
-	return t.entity != nil && slices.Contains(t.entity.Affordances, contracts.ActionKindPutIn)
+	return t.entity != nil && t.entity.Restoration == nil && slices.Contains(t.entity.Affordances, contracts.ActionKindPutIn)
 }
 
 // inside is how many of an item it saw in a box.
@@ -49,6 +49,10 @@ func (p *Place) inside(item string) int64 {
 
 // boxes is what a wish about a chest means: which one, and what goes in or out.
 func (m *Mind) boxes(s Step, w Wish, q Asking) (Step, string) {
+	if p := m.Known.Places[s.Thing]; p != nil && p.Stages > 0 && s.Do == DoPutIn {
+		s.Do, s.Count = DoRestore, 1 // what it takes its hands know
+		return s, ""
+	}
 	var unknown []string
 	for _, item := range first(w.Items, 8) {
 		name := q.named(item, DoGet)
@@ -213,7 +217,7 @@ func (m *Mind) fetch(o contracts.Observation, seen []thing, s *Step, item string
 // lift picks up something small that lies about, when that is what it wants. A
 // bottle it opens first.
 func (m *Mind) lift(o contracts.Observation, seen []thing, s *Step, item string) bool {
-	if !strings.HasPrefix(item, curio) {
+	if !strings.HasPrefix(item, curio) && item != egg {
 		return false
 	}
 	var best *thing
@@ -250,13 +254,13 @@ func (m *Mind) lift(o contracts.Observation, seen []thing, s *Step, item string)
 // opens is to read what is in a bottle, as long as it has not. What is in it is
 // gone once it takes the bottle along.
 func (m *Mind) opens(t *thing) (Idea, contracts.ActionParams, bool) {
-	if t.kind != bottle || t.entity == nil || t.entity.WorkTitle == nil {
+	if t.kind != bottle && t.kind != chart || t.entity == nil || t.entity.WorkTitle == nil {
 		return Idea{}, contracts.ActionParams{}, false
 	}
 	if p := m.Known.Places[t.id]; p != nil && p.Read || m.Known.Avoid["read "+t.id] > m.Tick {
 		return Idea{}, contracts.ActionParams{}, false
 	}
-	return Idea{Verb: Inspect, Thing: t.id, Kind: t.kind, Why: "There is something in the bottle."}, contracts.ActionParams{InspectParams: &contracts.InspectParams{TargetEntityID: t.entity.EntityID}}, true
+	return Idea{Verb: Inspect, Thing: t.id, Kind: t.kind, Why: "There is something written there."}, contracts.ActionParams{InspectParams: &contracts.InspectParams{TargetEntityID: t.entity.EntityID}}, true
 }
 
 // reads takes in what stands on a thing that it looked at. Like a letter it is
@@ -278,6 +282,15 @@ func (m *Mind) reads(e contracts.InspectedEvent) {
 	case e.Entity.Label == bottle && w.Words != nil:
 		m.heard("There was a letter in the bottle, from nobody you know: %q", line(*w.Words))
 		m.Known.remember(Moment{Tick: m.Tick, Verb: "bottle", Kind: short(line(*w.Words), 120), Came: Good, Weight: 850})
+		m.Inner.Urged = true
+	case e.Entity.Label == chart && w.Words != nil:
+		m.heard("It is a map, drawn by nobody you know, and on it stands: %q", line(*w.Words))
+		m.Known.remember(Moment{Tick: m.Tick, Verb: "map", Kind: short(line(*w.Words), 160), Came: Good, Weight: 950})
+		m.Known.Charts = append(m.Known.Charts, short(line(*w.Words), 200))
+		if note := m.unsaid("I found a map. On it stands: " + short(line(*w.Words), 180)); note != "" {
+			m.Inner.Memos = append(m.Inner.Memos, Memo{m.Tick, note})
+			m.Inner.Memos = m.Inner.Memos[max(0, len(m.Inner.Memos)-roomMemos):]
+		}
 		m.Inner.Urged = true
 	case w.Words != nil && !mine(*w.Words):
 		m.heard("On %s stands: %q", what, line(*w.Words))

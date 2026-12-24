@@ -611,8 +611,11 @@ func (m *Mind) hints(t thing) string {
 		if slices.Contains(t.entity.Affordances, contracts.ActionKindSleep) {
 			out += ", one can sleep in it"
 		}
-		if strings.HasPrefix(t.kind, curio) {
+		if strings.HasPrefix(t.kind, curio) || t.kind == egg {
 			out += ", small enough to take along"
+		}
+		if t.entity.Restoration != nil {
+			out += ruin(*t.entity.Restoration)
 		}
 		if p := m.Known.Places[t.id]; t.box() && t.entity.FreeSlots == nil && p != nil && p.Inside {
 			out += ", " + stored(p.Store, p.Room) + " when you last looked"
@@ -630,6 +633,10 @@ func (m *Mind) hints(t thing) string {
 			out += fmt.Sprintf(", %d letters for you in it", *e.UnreadLetters)
 		case e.UnreadLetters != nil:
 			out += ", empty"
+		case e.WorkTitle != nil && t.kind == chart:
+			if p := m.Known.Places[t.id]; p == nil || !p.Read {
+				out += ", and you have not read it"
+			}
 		case e.WorkTitle != nil && t.kind == bottle:
 			if p := m.Known.Places[t.id]; p != nil && p.Read {
 				out += ", with the letter that you have read"
@@ -700,7 +707,7 @@ func (m *Mind) worthKnowing(from contracts.Vec3, inSight map[string]bool) []stri
 			w = 700
 		case p.Bed:
 			w = 800
-		case isStation(p.Kind), p.Box:
+		case isStation(p.Kind), p.Box, p.Stages > 0:
 			w = 850
 		case strings.HasPrefix(p.Kind, curio):
 			w = 420 * k.sure(p, m.Tick, m.StepMS) / 1000
@@ -1112,6 +1119,12 @@ func (m *Mind) means(w Wish, q Asking) (Step, string) {
 		if s.Thing != "" {
 			s.Items = w.Items
 		}
+	case DoRestore:
+		s.Count, s.Way, s.Items = 1, "", nil
+		if p := m.Known.Places[s.Thing]; p == nil || p.Stages == 0 {
+			s.Thing, s.Kind = "", "" // then its hands know which
+		}
+		return s, ""
 	case DoPutIn, DoTakeOut:
 		return m.boxes(s, w, q)
 	case DoCall, DoFeed, DoStroke, DoThrow, DoNameThing:
