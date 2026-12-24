@@ -43,7 +43,39 @@ one on an island full of maps. Together they cost 18 cents.
 - With hens to look at, two of nine creatures stood by things for more than a quarter of their time.
   They linger a little less by each thing now, and the limit is the old one.
 
-@REVIEW@
+- It drew its new house right over its own kiln, and then tried 244 times to lay a block into it.
+  Now it does not build where something stands.
+
+## Two more mornings, with the hint
+
+One creature beside the lighthouse and one with maps, 16 cents together.
+
+- By the hint the first one worked out at once that mortar is sand and clay with water. Then it took
+  red clay, and only common clay counted. Now any clay does. It has not made mortar yet: after
+  fifty minutes of the island's time it built a window for a small pine instead.
+- The second one read the riddle of the seven stones, set out for the stone circle and made "Between the
+  Fallen Stones" its project for the rest of the morning. It had not found the box when the
+  morning was over.
+
+## The independent review
+
+It found nine faults, each shown by a small test, and all are fixed. The first one was grave:
+
+1. The tower grew without looking up. With a lantern on a block above the stump the world would
+   have run on and never started again. Now the whole height is kept free from the beginning.
+2. The mind was told that "food" had gone off, before it had ever tasted it.
+3. It could not set an egg down. The easy repair alone would have made it put eggs down and pick
+   them up all day, so both were done.
+4. With a full pack it laid aside what it had just fetched for the lighthouse.
+5. When something hid its kiln it could build a second one.
+6. Food in a chest went off while the mind was away.
+7. A box that it set down itself made it forget a map.
+8. For twigs it broke up the driftwood that it had collected.
+9. Three wrong words: "nowhere to get more e_to_find", a lighthouse into which it "puts something",
+   and six eggs where there are four.
+
+The reviewer also loaded sixteen lives that had been saved by the build before this one. All of them
+lived on.
 
 ## Not checked
 
