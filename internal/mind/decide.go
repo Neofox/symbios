@@ -382,7 +382,7 @@ func (m *Mind) about(t thing, add adder) {
 	fresh := 1000 / (1 + 2*kind.Met + len(kind.Tried))
 	name := plain(t.kind)
 	// The patient stay a while with what they came to see for the first time.
-	if t.id == m.Known.Beside && m.Known.Places[t.id] != nil && kind.Stays*8000 < 40*c.Patient {
+	if t.id == m.Known.Beside && m.Known.Places[t.id] != nil && kind.Stays*8000 < 28*c.Patient {
 		add(150+c.Patient/2, Idea{Verb: Stay, Thing: t.id, Kind: t.kind, Why: "It stays with the " + name + " for a while."},
 			contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: 8000}})
 	}
