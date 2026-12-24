@@ -17,11 +17,13 @@ const state = {
 } as unknown as HudState;
 const html = (s: HudState) => worldBlocks(s).map((b) => b.html).join("\n");
 
-it("tells the hour, the sky and the body in words, without raw numbers", () => {
+it("tells the hour, the sky and what it does in words, without raw numbers", () => {
   const all = html(state);
-  for (const words of ["06:11", "Dawn", "Spring, day 1", "Live", "Food", "Thirsty", "Worn out", "Health", "Walking"]) expect(all).toContain(words);
+  for (const words of ["06:11", "Dawn", "Spring, day 1", "Live", "Walking"]) expect(all).toContain(words);
   for (const raw of ["3398", "3,398", "move to", "approach"]) expect(all).not.toContain(raw);
   expect(html({ ...state, minding: true })).not.toContain("Walking");
+  // The world does not change what its body needs, so nothing is said of it.
+  for (const need of ["Food", "Thirsty", "Energy", "Health", "meter"]) expect(all).not.toContain(need);
 });
 
 it("shows what was clicked, and keeps ids and assets for its details", () => {

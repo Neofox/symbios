@@ -209,14 +209,6 @@ const ACTS: Record<ActionKind, string> = {
   build_block: "Building", clear: "Clearing", pick_up: "Picking something up", inscribe: "Making a work", play: "Playing a tune", post_letter: "Posting a letter", fish: "Fishing",
 };
 
-/** Each need, its picture, and what it is called when it is fine, low and very low. */
-const NEEDS = [
-  ["satiety", "food", "Food", "Hungry", "Starving"],
-  ["hydration", "water", "Water", "Thirsty", "Parched"],
-  ["energy", "energy", "Energy", "Tired", "Worn out"],
-  ["health", "health", "Health", "Hurt", "In danger"],
-] as const;
-
 /** Ticks for which the end of a cast is told, in place of the gap before the next one: four seconds. */
 const TOLD_TICKS = 40;
 
@@ -249,20 +241,12 @@ export function worldBlocks(s: HudState): Block[] {
 <p>${partOfDay(s.timeOfDay)}${sky.text ? `, ${sky.text}` : ""}</p><p class="soft season">${esc(s.season ?? (s.streamName === "live" ? "Genesis Island" : `Recording: ${s.streamName}`))}${stateMark(s)}</p>`,
   }];
   const c = s.creature;
-  const n = c?.creature?.needs;
-  if (c && n) {
-    const needs = NEEDS.map(([key, pic, fine, low, bad]) => {
-      const state = n[key] < 0.25 ? "bad" : n[key] < 0.5 ? "low" : "good";
-      const word = { good: fine, low, bad }[state];
-      return `<li class="${state}">${picture(pic)}<span>${word}</span>${meter(fine, n[key], `${Math.round(n[key] * 100)}%, ${word}`, state)}</li>`;
-    }).join("");
-    const held = c.creature?.heldItem;
-    // With its mind's card open, that one tells what it is doing.
-    blocks.push({
-      key: "body",
-      html: `${s.minding ? "" : `<p class="title">${esc(activityWords(c, s))}</p>`}<ul class="needs">${needs}</ul>${held ? `<p class="soft held">Holding: ${esc(itemLabel(held).toLowerCase())}</p>` : ""}`,
-    });
-  }
+  const held = c?.creature?.heldItem;
+  // With its mind's card open, that one tells what it is doing. What its body needs is not shown: the
+  // world does not change it yet.
+  const doing = c && !s.minding ? `<p class="title">${esc(activityWords(c, s))}</p>` : "";
+  const holds = held ? `<p class="soft held">Holding: ${esc(itemLabel(held).toLowerCase())}</p>` : "";
+  if (doing || holds) blocks.push({ key: "body", html: doing + holds });
   return [...blocks, ...warningBlocks(s)];
 }
 
@@ -335,7 +319,6 @@ function numberBlocks(s: HudState): Block[] {
   const r = readings(s.environment, s.water);
   const c = s.creature;
   const a = c?.activity;
-  const n = c?.creature?.needs;
   const world = ([
     ["Tick", s.tick.toLocaleString("en-US")], ["Date", s.calendar], ["Region", r.region], ["Season so far", r.condition], ["Air", r.temp],
     [r.precipitation, r.rain], ["Cloud", r.cloud], ["Light", r.light], ["Wind", r.wind], ["Humidity", r.humidity],
@@ -343,7 +326,6 @@ function numberBlocks(s: HudState): Block[] {
   ] as [string, string | undefined][]).filter((row): row is [string, string] => row[1] !== undefined);
   const body: [string, string][] = [
     ["Action", a ? `${a.kind.replaceAll("_", " ")}, ${a.phase}, ${Math.round(a.progress * 100)}%` : "none"], ["Animation", s.clip ?? "–"],
-    ...(n ? NEEDS.map(([key]): [string, string] => [upper(key), `${Math.round(n[key] * 100)}%`]) : []),
   ];
   const events = s.events.filter(({ payload }) => payload.type !== "blocks_changed" || payload.cause !== "flow").slice(-5).reverse();
   return [
