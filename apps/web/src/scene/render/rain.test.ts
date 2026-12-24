@@ -64,10 +64,17 @@ describe("rain", () => {
 
   it("has drops of a few pixels at every distance", () => {
     for (const height of [2.2, 4.2, 12, 46, 110, 235, 320]) {
-      const pixel = height / 900;
-      const wide = pieces(shown({ ...BOOKMARKS.map!, height }, weather(7), 100).rain.mesh).filter((d) => d.high > 4 * d.wide).map((d) => d.wide / pixel).sort((a, b) => a - b);
-      expect(wide[Math.floor(wide.length / 2)], `${height} m`).toBeGreaterThan(1.2);
-      expect(wide.at(-1), `${height} m`).toBeLessThan(6);
+      for (const perspective of [true, false]) {
+        const view = { ...BOOKMARKS.home!, height, perspective }, { eye, distance } = { eye: looking(view).persp.position, distance: looking(view).distance };
+        const pixels = (metres: number, d: { x: number; y: number; z: number }) =>
+          (metres / (height / 900)) * (perspective ? distance / Math.hypot(d.x - eye.x, d.y - eye.y, d.z - eye.z) : 1);
+        const drops = pieces(shown(view, weather(20)).rain.mesh).filter((d) => d.high > 4 * d.wide);
+        const wide = drops.map((d) => pixels(d.wide, d)).sort((a, b) => a - b), high = drops.map((d) => pixels(d.high, d));
+        expect(wide[Math.floor(wide.length / 2)], `${height} m`).toBeGreaterThan(1.2);
+        expect(wide.at(-1), `${height} m`).toBeLessThan(8);
+        // No beams either: less than a quarter of the picture, in a downpour and from close by.
+        expect(Math.max(...high), `${height} m`).toBeLessThan(200);
+      }
     }
   });
 

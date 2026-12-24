@@ -29,8 +29,8 @@ const HARDEST = 40;
 const WEATHER_RATE = 2.2;
 /** The box around the target, in heights of the view. */
 const WIDE = 2.6, HIGH = 0.75;
-/** Nearer to the eye than this share of the way to the target a drop shrinks, and at a third of that it is gone. */
-const NEAR = 0.4;
+/** In shares of the way from the eye to the target: nearer than the first a drop grows no more on the screen, and nearer than the second it is gone. */
+const NEAR = 0.7, GONE = 0.2;
 /** A wide view is given more, by this share for each doubling, for each piece looks smaller there. */
 const MORE = 0.13, MOST_MORE = 1 + 6 * MORE;
 /** The greatest view, as a power of two, in which a splash is worth drawing. */
@@ -203,7 +203,7 @@ class Falling {
     const stale = moved || this.#caught !== caught;
     this.#caught = caught;
     const { target, perspective } = rig.cur, eye = rig.persp.position;
-    const near = perspective ? NEAR * rig.distance : 0;
+    const { distance } = rig;
     const zoom = Math.max(1, Math.log2(rig.tall)), low = Math.floor(zoom), pieces = kind.most * this.shown;
     let n = 0;
     for (let level = low; level <= low + 1; level++) {
@@ -246,10 +246,10 @@ class Falling {
           if (roofs.top(x, z) > y) continue;
           scale = Math.min(1, (10 * (high - up)) / high);
         }
-        if (near > 0) {
-          const ex = x - eye.x, ey = y - eye.y, ez = z - eye.z, away = Math.sqrt(ex * ex + ey * ey + ez * ez);
-          if (away < near) scale *= (1.5 * away) / near - 0.5;
-          if (scale <= 0) continue;
+        if (perspective) {
+          const ex = x - eye.x, ey = y - eye.y, ez = z - eye.z, away = Math.sqrt(ex * ex + ey * ey + ez * ez) / distance;
+          if (away <= GONE) continue;
+          if (away < NEAR) scale *= Math.min(away / NEAR, 4 * (away - GONE));
         }
         if (n + 3 > this.mesh.instanceMatrix.count) break;
         if (snow) {
