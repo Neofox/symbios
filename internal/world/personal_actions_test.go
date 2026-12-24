@@ -2,6 +2,7 @@ package world
 
 import (
 	"fmt"
+	"math"
 	"reflect"
 	"slices"
 	"testing"
@@ -41,11 +42,43 @@ func personalWorld(t *testing.T) *State {
 	return s
 }
 
+// servedTo is what the needs should be after a meal or a drink.
+func (s *State) servedTo(cmd c.ActionCommand, n c.Needs) c.Needs {
+	item, drinks := c.Slug(""), false
+	if e := cmd.Action.EatParams; e != nil {
+		id := e.TargetEntityID
+		if id == nil {
+			id = (*c.EntityID)(e.SceneryID)
+		}
+		if e.ItemType != nil {
+			item = *e.ItemType
+		} else if p, ok := s.plant(c.PlantKey(*id)); ok {
+			item = s.bundle.mealOf(s.bundle.species[p.Species])
+		}
+	} else if d := cmd.Action.DrinkParams; d != nil {
+		if drinks = true; d.ItemType != nil {
+			item = *d.ItemType
+		}
+	}
+	if i, ok := s.bundle.itemRule(item); ok {
+		n.Satiety = min(1, math.Round((n.Satiety+float64(i.Nutrition)/1000)*1e6)/1e6)
+	}
+	if drinks {
+		n.Hydration = min(1, math.Round((n.Hydration+0.25)*1e6)/1e6)
+	}
+	return n
+}
+
 func personalCheck(t *testing.T, s *State, cmd c.ActionCommand, opening c.Needs, out StepOutput, want c.ActionStatus) {
 	t.Helper()
 	actor := s.Entity(cmd.CreatureID)
-	if actor.Creature.Needs != opening || actor.Creature.Asleep {
-		t.Fatal(actor.Creature)
+	if want == c.ActionStatusCompleted {
+		opening = s.servedTo(cmd, opening)
+	}
+	// Some minutes may have gone by, and a little of each need with them.
+	n := actor.Creature.Needs
+	if !near(n.Satiety, opening.Satiety) || !near(n.Hydration, opening.Hydration) || !near(n.Energy, opening.Energy) || actor.Creature.Asleep {
+		t.Fatalf("%+v, want the needs %+v", actor.Creature, opening)
 	}
 	terminal := 0
 	for _, d := range out.Events {
@@ -455,13 +488,13 @@ func TestW6Personal(t *testing.T) {
 		if !offers(r, "drink") {
 			t.Fatal("need another reachable surface")
 		}
-		next := jobClockStep(t, r)
+		next, opening := jobClockStep(t, r), actor.Creature.Needs
 		var done, failed StepOutput
 		for range 19 {
 			done, failed = step(), next()
 		}
-		personalCheck(t, r, cmd, actor.Creature.Needs, failed, "failed")
-		personalCheck(t, s, cmd, actor.Creature.Needs, done, "completed")
+		personalCheck(t, r, cmd, opening, failed, "failed")
+		personalCheck(t, s, cmd, opening, done, "completed")
 		if r.fields.ConsumedML != 0 || s.fields.ConsumedML != 1000 {
 			t.Fatal("wrong withdrawal")
 		}

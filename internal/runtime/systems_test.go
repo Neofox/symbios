@@ -158,7 +158,7 @@ func TestW4Schedule(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []world.ScheduleEntry{
-		{Name: "weather", Version: 2, Cadence: 3000},
+		{Name: "weather", Version: 3, Cadence: 3000},
 		{Name: "rain", Version: 3, Cadence: 5},
 		{Name: "soil", Version: 6, Cadence: 3000},
 		{Name: "liquids", Version: 10, Cadence: 5},
@@ -167,7 +167,8 @@ func TestW4Schedule(t *testing.T) {
 		{Name: "workshop", Version: 1, Cadence: 1},
 		{Name: "animals", Version: 1, Cadence: 1},
 		{Name: "minds", Version: 1, Cadence: 1},
-		{Name: "actions", Version: 13, Cadence: 1},
+		{Name: "needs", Version: 1, Cadence: 600},
+		{Name: "actions", Version: 14, Cadence: 1},
 	}
 	if !slices.Equal(got, want) || world.CheckpointVersion != 22 {
 		t.Fatalf("production schedule %v, checkpoint %d, want %v, checkpoint 21", got, world.CheckpointVersion, want)

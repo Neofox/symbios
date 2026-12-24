@@ -3,8 +3,7 @@
   "needs": {
     "satiety": 0.62,
     "hydration": 0.31,
-    "energy": 0.12,
-    "health": 0.98
+    "energy": 0.12
   },
   "maxSpeedMetersPerSecond": 1.4,
   "carryCapacity": 16,

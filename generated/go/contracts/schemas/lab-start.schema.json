@@ -8,7 +8,7 @@
   "required": ["type", "protocolVersion", "bundleId", "experiment", "defaultSupport", "manifest", "assetManifest", "blocks"],
   "properties": {
     "type": { "const": "lab_start" },
-    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion", "pattern": "^9\\.9\\.0$" },
+    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion", "pattern": "^10\\.0\\.0$" },
     "bundleId": { "$ref": "#/$defs/LabDigest" },
     "runDigest": { "$ref": "#/$defs/LabDigest" },
     "inputDigest": { "$ref": "#/$defs/LabDigest" },

@@ -2360,14 +2360,13 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "$defs": {
       "Needs": {
         "title": "Needs",
-        "description": "Reserves in [0, 1]; 1 is fully satisfied, 0 is depleted.",
+        "description": "Reserves in [0, 1]; 1 is fully satisfied, 0 is depleted. They fall slowly and are filled by eating, drinking and sleep (ADR 0032). An empty one does the body no harm.",
         "type": "object",
         "additionalProperties": false,
         "required": [
           "satiety",
           "hydration",
-          "energy",
-          "health"
+          "energy"
         ],
         "properties": {
           "satiety": {
@@ -2378,9 +2377,6 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "energy": {
             "$ref": "common.schema.json#/$defs/UnitInterval"
-          },
-          "health": {
-            "$ref": "common.schema.json#/$defs/UnitInterval"
           }
         }
       },
@@ -2390,8 +2386,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "enum": [
           "satiety",
           "hydration",
-          "energy",
-          "health"
+          "energy"
         ]
       },
       "NeedBand": {
@@ -4668,7 +4663,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.9\\.0$"
+        "pattern": "^10\\.0\\.0$"
       },
       "bundleId": {
         "$ref": "lab-start.schema.json#/$defs/LabDigest"
@@ -6090,7 +6085,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.9\\.0$"
+        "pattern": "^10\\.0\\.0$"
       },
       "checkpointVersion": {
         "type": "integer",
@@ -6409,7 +6404,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.9\\.0$"
+        "pattern": "^10\\.0\\.0$"
       },
       "bundleId": {
         "$ref": "#/$defs/LabDigest"
@@ -6586,7 +6581,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.9\\.0$"
+        "pattern": "^10\\.0\\.0$"
       },
       "profile": {
         "$ref": "#/$defs/LabProfile"
@@ -11336,7 +11331,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.9\\.0$"
+        "pattern": "^10\\.0\\.0$"
       },
       "worldId": {
         "$ref": "common.schema.json#/$defs/WorldId"

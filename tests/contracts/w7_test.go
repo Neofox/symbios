@@ -36,7 +36,7 @@ func TestW7Contracts(t *testing.T) {
 		return out
 	}
 
-	if c.CurrentProtocolVersion != "9.9.0" {
+	if c.CurrentProtocolVersion != "10.0.0" {
 		t.Errorf("wire version = %s", c.CurrentProtocolVersion)
 	}
 	run := load("LabRun", "fork")

@@ -2,7 +2,7 @@
   "description": "A block summary is required",
   "expectPath": "",
   "data": {
-    "protocolVersion": "9.9.0",
+    "protocolVersion": "10.0.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "revision": 100,
@@ -28,8 +28,7 @@
           "needs": {
             "satiety": 0.62,
             "hydration": 0.31,
-            "energy": 0.74,
-            "health": 0.98
+            "energy": 0.74
           },
           "maxSpeedMetersPerSecond": 1.4,
           "carryCapacity": 16,

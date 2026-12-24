@@ -2,7 +2,7 @@
   "description": "A fork must attest to its parent's ordered events through the cut.",
   "expectPath": "/fork",
   "data": {
-    "protocolVersion": "9.9.0",
+    "protocolVersion": "10.0.0",
     "checkpointVersion": 22,
     "key": {
       "family": "hydrology",

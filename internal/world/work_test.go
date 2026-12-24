@@ -188,7 +188,7 @@ func workCrate() contracts.Entity {
 func workCreature(id contracts.EntityID, x, z int) contracts.Entity {
 	return contracts.Entity{ID: id, Kind: contracts.EntityKindCreature, AssetID: "creature.test",
 		Transform: contracts.Transform{Position: contracts.Vec3{X: (float64(x) + 0.5) * 0.5, Y: 1.5, Z: (float64(z) + 0.5) * 0.5}},
-		Creature: &contracts.CreatureBody{Species: "creature.test", Needs: contracts.Needs{Satiety: 1, Hydration: 1, Energy: 1, Health: 1},
+		Creature: &contracts.CreatureBody{Species: "creature.test", Needs: contracts.Needs{Satiety: 1, Hydration: 1, Energy: 1},
 			MaxSpeedMetersPerSecond: 1.4, CarryCapacity: 16},
 		Inventory: &contracts.Inventory{Capacity: 16, Items: []contracts.ItemStack{}},
 	}

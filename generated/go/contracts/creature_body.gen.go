@@ -23,12 +23,13 @@ type CreatureBody struct {
 // SchemaName returns the contract name used for validation.
 func (CreatureBody) SchemaName() string { return "CreatureBody" }
 
-// Needs: Reserves in [0, 1]; 1 is fully satisfied, 0 is depleted.
+// Needs: Reserves in [0, 1]; 1 is fully satisfied, 0 is depleted. They fall
+// slowly and are filled by eating, drinking and sleep (ADR 0032). An empty one
+// does the body no harm.
 type Needs struct {
 	Satiety   UnitInterval `json:"satiety"`
 	Hydration UnitInterval `json:"hydration"`
 	Energy    UnitInterval `json:"energy"`
-	Health    UnitInterval `json:"health"`
 }
 
 // SchemaName returns the contract name used for validation.
@@ -40,16 +41,15 @@ const (
 	NeedKindSatiety   NeedKind = "satiety"
 	NeedKindHydration NeedKind = "hydration"
 	NeedKindEnergy    NeedKind = "energy"
-	NeedKindHealth    NeedKind = "health"
 )
 
 // NeedKindValues lists every NeedKind in schema order.
-var NeedKindValues = []NeedKind{NeedKindSatiety, NeedKindHydration, NeedKindEnergy, NeedKindHealth}
+var NeedKindValues = []NeedKind{NeedKindSatiety, NeedKindHydration, NeedKindEnergy}
 
 // Valid reports whether v is a declared NeedKind.
 func (v NeedKind) Valid() bool {
 	switch v {
-	case NeedKindSatiety, NeedKindHydration, NeedKindEnergy, NeedKindHealth:
+	case NeedKindSatiety, NeedKindHydration, NeedKindEnergy:
 		return true
 	}
 	return false

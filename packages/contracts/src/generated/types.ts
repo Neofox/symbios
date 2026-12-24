@@ -866,16 +866,18 @@ export interface CreatureBody {
   gazeTargetId?: EntityId;
 }
 
-/** Reserves in [0, 1]; 1 is fully satisfied, 0 is depleted. */
+/**
+ * Reserves in [0, 1]; 1 is fully satisfied, 0 is depleted. They fall slowly and are filled
+ * by eating, drinking and sleep (ADR 0032). An empty one does the body no harm.
+ */
 export interface Needs {
   satiety: UnitInterval;
   hydration: UnitInterval;
   energy: UnitInterval;
-  health: UnitInterval;
 }
 
-export type NeedKind = "satiety" | "hydration" | "energy" | "health";
-export const NeedKindValues = ["satiety", "hydration", "energy", "health"] as const satisfies readonly NeedKind[];
+export type NeedKind = "satiety" | "hydration" | "energy";
+export const NeedKindValues = ["satiety", "hydration", "energy"] as const satisfies readonly NeedKind[];
 
 export type NeedBand = "satisfied" | "low" | "critical";
 export const NeedBandValues = ["satisfied", "low", "critical"] as const satisfies readonly NeedBand[];
