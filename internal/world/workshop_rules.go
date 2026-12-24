@@ -247,13 +247,14 @@ func (b *Bundle) compileObjects(rules c.WorkshopRules) error {
 		}
 		for _, kind := range obj.Affordances {
 			switch kind {
-			case c.ActionKindInspect, c.ActionKindCraft, c.ActionKindRest, c.ActionKindSleep, c.ActionKindInscribe, c.ActionKindPostLetter:
+			case c.ActionKindInspect, c.ActionKindCraft, c.ActionKindRest, c.ActionKindSleep, c.ActionKindInscribe, c.ActionKindPostLetter, c.ActionKindPutIn, c.ActionKindTakeOut:
 			default:
 				return fmt.Errorf("world: placed object %s cannot offer %s", obj.ItemType, kind)
 			}
 		}
 		if slices.Contains(obj.Affordances, c.ActionKindInscribe) != (len(obj.Bears) > 0) ||
-			slices.Contains(obj.Affordances, c.ActionKindPostLetter) != (obj.LetterBox != nil && *obj.LetterBox) {
+			slices.Contains(obj.Affordances, c.ActionKindPostLetter) != (obj.LetterBox != nil && *obj.LetterBox) ||
+			slices.Contains(obj.Affordances, c.ActionKindPutIn) != (obj.Slots != nil) || slices.Contains(obj.Affordances, c.ActionKindTakeOut) != (obj.Slots != nil) {
 			return fmt.Errorf("world: object %s offers what it cannot bear or take in", obj.ItemType)
 		}
 		if (obj.LightPermille == nil) != (obj.LightRadiusMm == nil) {

@@ -3775,7 +3775,7 @@
       {"itemType": "curio.driftwood", "assetId": "curio.driftwood", "kind": "prop", "affordances": ["inspect"]},
       {"itemType": "curio.starfish", "assetId": "curio.starfish", "kind": "prop", "affordances": ["inspect"]},
       {"itemType": "curio.old_coin", "assetId": "curio.old_coin", "kind": "prop", "affordances": ["inspect"]},
-      {"itemType": "curio.bottle", "assetId": "curio.bottle", "kind": "prop", "affordances": ["inspect"]},
+      {"itemType": "curio.bottle", "assetId": "curio.bottle", "kind": "prop", "affordances": ["inspect", "inscribe"], "bears": ["words"]},
       {"itemType": "curio.feather", "assetId": "curio.feather", "kind": "prop", "affordances": ["inspect"]},
       {"itemType": "curio.pine_cone", "assetId": "curio.pine_cone", "kind": "prop", "affordances": ["inspect"]},
       {"itemType": "curio.pebble", "assetId": "curio.pebble", "kind": "prop", "affordances": ["inspect"]}

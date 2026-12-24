@@ -15181,7 +15181,11 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "assetId": "curio.bottle",
           "kind": "prop",
           "affordances": [
-            "inspect"
+            "inspect",
+            "inscribe"
+          ],
+          "bears": [
+            "words"
           ]
         },
         {
