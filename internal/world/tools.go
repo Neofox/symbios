@@ -39,6 +39,10 @@ func inHand(p c.ActionParams) *c.Slug {
 // objectTarget is the placed object that an action names.
 func objectTarget(p c.ActionParams) *c.EntityID {
 	switch {
+	case p.PutInParams != nil:
+		return &p.PutInParams.TargetEntityID
+	case p.TakeOutParams != nil:
+		return &p.TakeOutParams.TargetEntityID
 	case p.PickUpParams != nil:
 		return &p.PickUpParams.TargetEntityID
 	case p.InscribeParams != nil:
@@ -154,6 +158,8 @@ func (s *State) validateTiming(a activeAction, cmd c.ActionCommand) error {
 		if b.rod(p.FishParams.ItemType) && b.inVolume(p.FishParams.Source.Cell) {
 			base = b.manifest.Workshop.Fishing.CastMillis
 		}
+	case c.ActionKindPutIn, c.ActionKindTakeOut:
+		base = storeMillis
 	case c.ActionKindBreakIce:
 		if b.inVolume(p.BreakIceParams.Source.Cell) {
 			base = b.iceMillis(p.BreakIceParams.ItemType)

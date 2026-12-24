@@ -30,6 +30,7 @@ type State struct {
 	door           bool         // minds can connect (OpenDoor)
 	minds          []mindLink   // behind a door one per creature, in ID order
 	letters        savedLetters
+	finds          *findState // nil in a world without rules for them
 	dueJobs        []jobDeadline  // derived from running entity jobs, by due tick then station ID
 	actions        []activeAction // sorted by creature ID, including actors removed before their next tick
 	bundle         *Bundle
@@ -103,6 +104,7 @@ func NewState(bundle *Bundle, initial []contracts.Entity) (*State, error) {
 		Commands: NewCommandBook(DefaultCommandRetentionTicks),
 	}
 	s.initWeather()
+	s.initFinds()
 	// A water marker names a body of the starting export. Restores insert
 	// entities against edited volumes, so only this opening load checks.
 	startBodies := map[contracts.WaterBodyID]bool{}
@@ -407,6 +409,7 @@ type hashDoc struct {
 	Animals    []animalMind         `json:"animals,omitempty"`
 	Minds      *savedMinds          `json:"minds,omitempty"`
 	Letters    *savedLetters        `json:"letters,omitempty"`
+	Finds      *findState           `json:"finds,omitempty"`
 	Actions    []activeAction       `json:"actions,omitempty"`
 	Scenery    []sceneryState       `json:"scenery,omitempty"`
 	WorldID    contracts.WorldID    `json:"worldId"`
@@ -439,6 +442,9 @@ func (s *State) Hash() (string, error) {
 	}
 	if s.letters.Next > 1 {
 		doc.Letters = &s.letters
+	}
+	if s.finds != nil && s.finds.Next > 0 {
+		doc.Finds = s.finds
 	}
 	doc.Bundle = s.bundle.ID()
 	doc.Blocks = blockHash{Fingerprint: s.BlocksFingerprint(), Revision: s.BlocksRevision()}

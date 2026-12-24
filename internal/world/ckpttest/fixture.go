@@ -17,7 +17,7 @@ import (
 var tags = [...]string{
 	"", "worldId", "seed", "clock", "rng", "nextEntity", "entities", "commands",
 	"actions", "scenery", "resourceCarries", "blocks", "liquids", "inputs",
-	"nextBody", "weather", "animals", "minds", "letters", "fields", "plants",
+	"nextBody", "weather", "animals", "minds", "letters", "finds", "fields", "plants",
 }
 
 var header = [...]string{"version", "protocol", "bundle", "tick", "eventCursor", "schedule"}
