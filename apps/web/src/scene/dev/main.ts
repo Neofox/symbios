@@ -20,6 +20,7 @@ import { MindCard, nameOf, watchMind } from "./mind-panel.ts";
 import { hasVegetationSamples, loadCharts } from "./vegetation-charts.ts";
 import { calendarLabel, seasonLabel } from "./readings.ts";
 import { bindCameraInput } from "./input.ts";
+import { Calls } from "./dog-voice.ts";
 import { Flute, hearing } from "./flute.ts";
 import { LetterCard, Mailbox } from "./letters.ts";
 import { WorkView } from "./work-view.ts";
@@ -466,10 +467,11 @@ async function main(): Promise<void> {
     if (hud.toolsOpen && letters) letters.open = false;
   }, active: () => hud.toolsOpen });
 
-  // ---- its flute, its drum and its float. A recording that plays faster or stands still would only squeak.
-  const flute = live ? new Flute(localStorage.getItem(SOUND) !== "off") : undefined;
+  // ---- its flute, its drum, its float and the dog. A recording that plays faster or stands still would only squeak.
+  const calls = new Calls();
+  const flute = live || madeUpDog ? new Flute(localStorage.getItem(SOUND) !== "off") : undefined;
   if (flute) {
-    const sound = { label: "Sound", hint: "The sound of its flute and its drum, and of the water when it fishes", active: () => flute.on, onClick: () => {
+    const sound = { label: "Sound", hint: "The sound of its flute and its drum, of the water when it fishes, and of the dog", active: () => flute.on, onClick: () => {
       flute.on = !flute.on;
       localStorage.setItem(SOUND, flute.on ? "on" : "off");
     } };
@@ -614,8 +616,9 @@ async function main(): Promise<void> {
     if (flute) {
       const { playing } = scene, ear = playing && scene.hear(playing.id);
       // Between a throw and a catch there is nothing to hear from the float.
+      const call = calls.next(scene.entities.deeds, scene.interp.renderTime / 1000), by = call && scene.hear(call.animalId);
       const cast = scene.entities.cast(CREATURE), bank = cast && (cast.afloat ?? 0) < 1 && scene.hear(CREATURE);
-      flute.frame(ear && hearing(ear.distance) > 0 ? { ...playing, ...ear } : undefined, bank && hearing(bank.distance) > 0 ? { ...bank, splash: cast.splash } : undefined);
+      flute.frame(ear && hearing(ear.distance) > 0 ? { ...playing, ...ear } : undefined, bank && hearing(bank.distance) > 0 ? { ...bank, splash: cast.splash } : undefined, by && hearing(by.distance) > 0 ? { ...call, ...by } : undefined);
     }
     if (now - statusTimer > 250 || (lab && scene.fieldFrame !== hudFrame)) {
       statusTimer = now;
