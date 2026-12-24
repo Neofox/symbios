@@ -17,7 +17,7 @@ func TestNeedsFallSlowly(t *testing.T) {
 		body func(*c.Entity)
 		want c.Needs
 	}{
-		"awake":  {func(*c.Entity) {}, c.Needs{Satiety: 0.4, Hydration: 0.36, Energy: 0.34}},
+		"awake":  {func(*c.Entity) {}, c.Needs{Satiety: 0.4, Hydration: 0.36, Energy: 0.38}},
 		"rests":  {func(e *c.Entity) { e.Activity = &c.Activity{Kind: c.ActionKindRest} }, c.Needs{Satiety: 0.4, Hydration: 0.36, Energy: 0.53}},
 		"asleep": {func(e *c.Entity) { e.Creature.Asleep = true }, c.Needs{Satiety: 0.46, Hydration: 0.45, Energy: 0.7}},
 		"dozes":  {func(e *c.Entity) { e.Creature.DozingSince = new(c.Tick(0)) }, c.Needs{Satiety: 0.5, Hydration: 0.5, Energy: 0.5}},

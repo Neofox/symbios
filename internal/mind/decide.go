@@ -168,7 +168,7 @@ func (m *Mind) decide(o contracts.Observation) {
 		m.do(idea, contracts.ActionParams{SleepParams: p}, o)
 		return
 	}
-	if evening(o) && !m.atDesk() && m.goHome(o) {
+	if (evening(o) || m.tired() && dusky(o)) && !m.atDesk() && m.goHome(o) {
 		m.homeward()
 		return
 	}
@@ -186,6 +186,7 @@ func (m *Mind) decide(o contracts.Observation) {
 	// nothing, or when no thought comes.
 	m.answersBell(o)
 	m.takesABreak(o, seen)
+	m.tends(o, seen)
 	if m.wayOut(o) || m.carry(o, seen) {
 		return
 	}

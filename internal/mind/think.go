@@ -259,6 +259,9 @@ func (m *Mind) wonder(o contracts.Observation) {
 		}
 	case Musing:
 		t.Breath = max(t.Breath, m.Tick) + m.ticks(breathMillis)
+		if q.Scene.Body != "" {
+			m.Inner.Wants.Told = m.Tick
+		}
 	case Pondering:
 		m.Inner.Ponder = ""
 	case Drawing:

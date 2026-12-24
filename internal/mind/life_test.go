@@ -56,6 +56,8 @@ type life struct {
 	events  []contracts.WorldEvent
 	// visits are the letters that a visitor writes, by when they arrive.
 	visits map[contracts.Tick][]contracts.NewLetter
+	// needs are what its body missed, once a minute.
+	needs []contracts.Needs
 }
 
 var errOver = errors.New("over")
@@ -148,6 +150,9 @@ func (l *life) run(t testing.TB, ticks contracts.Tick) {
 					l.ended[a.CommandID] = name
 				}
 			}
+		}
+		if s.Tick%600 == 0 {
+			l.needs = append(l.needs, s.Entity("ent_000001").Creature.Needs)
 		}
 		at := s.Entity("ent_000001").Transform.Position
 		if s.Tick > 0 {

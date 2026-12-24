@@ -1,6 +1,7 @@
 # What its body needs
 
-A proposal of 24 December 2026. Nothing here is built. It needs Jérôme's yes first.
+Proposed and approved by Jérôme on 24 December 2026 ("Ok that's good").
+Decision: [ADR 0032](../../adr/0032-needs-and-one-weather.md).
 
 > "Btw are it's need being updated? I feel like I always see him thirsty I wondered" ·
 > "Make them real, gently"
@@ -25,7 +26,7 @@ body stays in the background, and there is no death.
    | - | -: | -: | - |
    | Food | −10% | −4% | an apple 16%, bread 35%, a grilled fish or a pie 50% |
    | Water | −14% | −5% | a drink 25% |
-   | Energy | −16% | +20% | sleep; sitting down gives 3% an hour |
+   | Energy | −12% | +20% | sleep; sitting down gives 3% an hour |
 
    That is some five apples or two cooked meals a day, and five or six drinks.
 3. **Nothing bad ever comes of it.** At zero it stays at zero. It does not get slower or ill,
@@ -49,7 +50,9 @@ drank 3 times, both for fun.
 
 - **Food:** never below 60%. It would hardly have noticed.
 - **Water:** below 30% for almost eight of eleven hours. It would have to drink twice as often.
-- **Energy:** down to about half in the evening, and full again in the night.
+- **Energy:** down to about half in the evening, and full again in the night. (That was with
+  −16% an hour. Creatures that are busier than it was were tired for four hours of the day
+  then, so it became −12%.)
 
 All of it takes a few minutes of a day of twelve hours. The numbers can be changed at any
 time, and a day in the lab comes before it goes live.

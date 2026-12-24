@@ -248,6 +248,7 @@ func (m *Mind) see(o contracts.Observation) {
 	m.Tick, m.LookedAt, m.View = max(m.Tick, o.Tick), o.Tick, &o
 	m.Known.glimpse(o, m.SavedTick)
 	m.Inner.Feels = feels(o)
+	m.feelsBody(o)
 	if m.outrun(o) {
 		left := m.Doing.Command.CommandID
 		m.finish(contracts.ActionStatusCancelled, new(contracts.ActionReasonCode(GotAway)))

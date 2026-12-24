@@ -64,7 +64,11 @@ func (m *Mind) calls() {
 func (m *Mind) takesABreak(o contracts.Observation, seen []thing) {
 	in := &m.Inner
 	if in.Break == 0 {
-		in.Break = m.Tick + m.ticks(busyMillis+60_000*int64(m.chance(9)))
+		busy := busyMillis + 60_000*int64(m.chance(9))
+		if m.tired() {
+			busy /= 2
+		}
+		in.Break = m.Tick + m.ticks(busy)
 	}
 	between := len(in.Steps) == 0 || in.Steps[0].Began == 0 || in.Steps[0].Do == DoBuild && len(m.Known.Scaffold) == 0
 	if m.Tick < in.Break || !between || !m.led() || in.Urged || evening(o) || slices.ContainsFunc(in.Steps, Step.leisure) {
@@ -79,8 +83,8 @@ func (m *Mind) takesABreak(o contracts.Observation, seen []thing) {
 		all = append(all, choice{Step{Do: DoFish}, 6})
 	}
 	cold := chilly(o)
-	if t := o.Environment.TimeOfDay; t > 0.46 && t < 0.68 && m.Tick-m.Known.Rested > m.ticks(sleepAgain) && !cold {
-		all = append(all, choice{Step{Do: DoNap}, 3})
+	if t := o.Environment.TimeOfDay; (t > 0.46 || m.tired()) && t < 0.68 && m.Tick-m.Known.Rested > m.ticks(sleepAgain) && !cold {
+		all = append(all, choice{Step{Do: DoNap}, 3 + 6*m.Inner.Wants.Energy})
 	}
 	sum := 0
 	for i := range all {

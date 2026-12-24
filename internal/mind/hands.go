@@ -51,8 +51,9 @@ type Step struct {
 	By    Layer    `json:"by"`
 
 	Began contracts.Tick `json:"began,omitzero"`
-	Had   int64          `json:"had,omitzero"` // how many of the item it had at the start
-	Got   int64          `json:"got,omitzero"` // how often it did what the step is for
+	Care  bool           `json:"care,omitzero"` // its hands see to its body in passing
+	Had   int64          `json:"had,omitzero"`  // how many of the item it had at the start
+	Got   int64          `json:"got,omitzero"`  // how often it did what the step is for
 	Acts  int            `json:"acts,omitzero"`
 	Tries int            `json:"tries,omitzero"` // actions that failed
 	Walks int            `json:"walks,omitzero"` // places it went back to in vain
@@ -517,7 +518,7 @@ func (m *Mind) taking(o contracts.Observation, seen []thing, s *Step, last Verb,
 	if last == verb {
 		if s.Got++; came != Good {
 			return stuck, came
-		} else if s.Got >= s.Count {
+		} else if s.Got >= s.Count || s.Care && enough(o, s.Do) {
 			return done, "it_was_good"
 		}
 	}

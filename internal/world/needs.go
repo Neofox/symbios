@@ -24,7 +24,7 @@ const (
 type drift struct{ satiety, hydration, energy int64 }
 
 var (
-	awakeDrift  = drift{-1667, -2333, -2667} // some 10, 14 and 16 percent an hour
+	awakeDrift  = drift{-1667, -2333, -2000} // some 10, 14 and 12 percent an hour
 	restDrift   = drift{-1667, -2333, 500}
 	asleepDrift = drift{-667, -833, 3333}
 )

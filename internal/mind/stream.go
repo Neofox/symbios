@@ -56,6 +56,7 @@ type Inner struct {
 	Idled   Deed           `json:"idled,omitzero"`
 	IdledAt contracts.Tick `json:"idledAt,omitzero"`
 	Feels   string         `json:"feels,omitzero"` // the warmth, at its last look
+	Wants   Wants          `json:"wants,omitzero"` // what its body misses (needs.go)
 }
 
 // Memo is a note to itself.
@@ -170,6 +171,7 @@ type Scene struct {
 	Thoughts  []string `json:"yourLastThoughts"`
 	Silent    int      `json:"thoughtsSinceYouSpoke"`
 	Time      string   `json:"now"`
+	Body      string   `json:"yourBodySays,omitzero"`
 	Holds     []string `json:"inYourPack"`
 	Offers    []string `json:"couldBeMadeRightHere"`
 	Making    []string `json:"atWorkInYourStations,omitzero"`
@@ -428,6 +430,7 @@ func (m *Mind) scene(o contracts.Observation, p *pending) (Scene, map[string]Ref
 		}
 	}
 	s.Time = m.moment(m.Tick) + ", " + weather(o)
+	s.Body = m.bodySays()
 	if o.Self.Inventory != nil {
 		for _, i := range o.Self.Inventory.Items {
 			s.Holds = append(s.Holds, fmt.Sprintf("%d %s", i.Quantity, i.ItemType))
