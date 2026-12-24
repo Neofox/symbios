@@ -1,6 +1,7 @@
 package world
 
 import (
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -54,6 +55,9 @@ func TestABoatTrades(t *testing.T) {
 	}
 	if s.creatureWithin(boat.Transform.Position, findsUnseen) || s.CelestialAt(s.Tick).SunElevationMilliDegrees < boatSun || s.Tick < s.ticksFor(rules.FirstMillis) {
 		t.Fatalf("it landed before its eyes, by night or too early: %+v", boat)
+	}
+	if !s.hiddenPlacement(who, &boat.ID) {
+		t.Error("a guessed ID reveals a boat beyond sight")
 	}
 	requireRestores(t, s, "a boat on the beach")
 	order := rules.Orders[s.finds.Boat.Order-1]
@@ -146,8 +150,12 @@ func TestABoatRemembers(t *testing.T) {
 		t.Fatalf("it came back with %q and wants %+v", boat.Trade.Words, boat.Trade.Wants)
 	}
 	asked := map[string]bool{words: true}
-	for range 12 {
-		asked[next().Trade.Words] = true
+	for visit := 1; visit <= 12; visit++ {
+		w := next().Trade.Words
+		if visit == boatVisits && w == words {
+			t.Error("it asked for the same again after three empty visits")
+		}
+		asked[w] = true
 	}
 	if len(asked) < 3 {
 		t.Errorf("in twelve visits it asked for %d things", len(asked))
@@ -186,6 +194,9 @@ func TestAnImpossibleBoat(t *testing.T) {
 		t.Error(err)
 	}
 	for name, change := range map[string]func(*c.TradeRules){
+		"same board twice":       func(r *c.TradeRules) { r.Orders[1].Words = r.Orders[0].Words },
+		"reuses a ruin":          func(r *c.TradeRules) { r.AssetID = s.bundle.manifest.Restorations[0].Stages[0].AssetID },
+		"reward never fits":      func(r *c.TradeRules) { r.Orders[0].Gives = []c.ItemStack{stack("block.log", 10000)} },
 		"it gives what it wants": func(r *c.TradeRules) { r.Orders[0].Gives = r.Orders[0].Wants },
 		"an unknown thing":       func(r *c.TradeRules) { r.Orders[0].Wants = []c.ItemStack{stack("block.cheese", 1)} },
 		"an unknown ground":      func(r *c.TradeRules) { r.Where = []c.BlockMaterialSlug{"cheese"} },
@@ -203,5 +214,128 @@ func TestAnImpossibleBoat(t *testing.T) {
 		if err := b.compileTrade(&finds); err == nil || !strings.Contains(err.Error(), "boat") {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+// The stern is the -X end of the unrotated model. A boat must be able
+// to slide straight back into the sea, whatever the turn or the shore.
+func TestABoatFacesInland(t *testing.T) {
+	s := islandState(t)
+	s.entities[pickUpActor].Transform.Position = c.Vec3{X: 0, Y: 60, Z: -110}
+	for range 12 {
+		minutes(t, s, 6000, func() bool { return theBoat(s) != nil })
+		e := theBoat(s)
+		if e == nil {
+			t.Fatal("no boat")
+		}
+		// Work from the published transform, independently of the placement code.
+		spec := s.volume.Spec()
+		p, yaw := e.Transform.Position, e.Transform.Yaw
+		sea := false
+		for d := 3.5; d <= 8.5; d++ {
+			x := int((p.X-spec.Origin.X)/spec.BlockMeters - d*math.Cos(yaw))
+			z := int((p.Z-spec.Origin.Z)/spec.BlockMeters + d*math.Sin(yaw))
+			if _, b := s.liquids.index.top(x, z); b != 0 && s.liquids.index.kindOf(b) == c.WaterBodyKindSea {
+				sea = true
+				break
+			}
+		}
+		if !sea {
+			t.Fatalf("no sea behind the stern at %+v", e.Transform)
+		}
+		minutes(t, s, 3000, func() bool { return theBoat(s) == nil })
+	}
+}
+
+func TestABoatRefusesImpossibleSaves(t *testing.T) {
+	s := islandState(t)
+	minutes(t, s, 3000, func() bool { return theBoat(s) != nil })
+	if theBoat(s) == nil {
+		t.Fatal("no boat")
+	}
+	for _, tc := range []struct {
+		name   string
+		change func(*boatState)
+	}{
+		{"wrong entity", func(b *boatState) { b.ID = pickUpActor }},
+		{"missing boat", func(b *boatState) { b.ID = "" }},
+		{"other board", func(b *boatState) { b.Wants = []c.ItemStack{} }},
+		{"order both current and kept", func(b *boatState) { b.Kept = []keptOrder{{b.Order, b.Wants}} }},
+		{"order already paid", func(b *boatState) { b.Done = []int{b.Order - 1} }},
+		{"no order left to draw", func(b *boatState) {
+			for i := range s.bundle.manifest.Finds.Trade.Orders {
+				b.Done = append(b.Done, i)
+			}
+		}},
+		{"bad delivery count", func(b *boatState) { b.Had = 0 }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := s.finds.clone()
+			tc.change(f.Boat)
+			if err := s.Clone().restoreFinds(savedFinds{Finds: []*findState{f}}); err == nil {
+				t.Fatal("accepted damaged boat")
+			}
+		})
+	}
+}
+
+// A full pack must not lose the final payment. Making room and retrying
+// settles the order once, including after a restart between deliveries.
+func TestABoatWaitsForRoom(t *testing.T) {
+	s := islandState(t)
+	minutes(t, s, 3000, func() bool { return theBoat(s) != nil })
+	boat := theBoat(s)
+	if boat == nil {
+		t.Fatal("no boat")
+	}
+	placeBeside(t, s, boat, 2.6)
+	who := s.entities[pickUpActor]
+	who.Inventory.Items = nil
+	for i, w := range slices.Clone(boat.Trade.Wants) {
+		giveItem(t, s, who.ID, w.ItemType, w.Quantity+1)
+		n := w.Quantity
+		if len(boat.Trade.Wants) == 1 {
+			n--
+		}
+		if n > 0 {
+			o, _ := act(t, s, "cmd_part0000"+itoa(i), putIn(boat.ID, w.ItemType, n))
+			requireOutcome(t, o, c.ActionStatusCompleted, "")
+		}
+	}
+	w := boat.Trade.Wants[0]
+	if len(boat.Trade.Wants) != 1 || w.Quantity != 1 {
+		t.Fatal("expected one final delivery")
+	}
+	free := who.Inventory.Capacity - int64(len(who.Inventory.Items))
+	giveItem(t, s, who.ID, "block.gravel", free*s.bundle.manifest.Inventory.MaxStack)
+	before := slices.Clone(who.Inventory.Items)
+	o, _ := act(t, s, "cmd_full00001", putIn(boat.ID, w.ItemType, 1))
+	if o.ReasonCode == nil || *o.ReasonCode != c.ActionReasonCodeInventoryFull ||
+		!slices.Equal(who.Inventory.Items, before) || !slices.Equal(boat.Trade.Wants, []c.ItemStack{w}) {
+		t.Fatalf("failed payment changed the pack or board: %+v", o)
+	}
+	r := requireRestores(t, s, "one more thing to bring")
+	for _, state := range []*State{s, r} {
+		actor := state.entities[pickUpActor]
+		if _, ok := state.transferItems(actor, []c.ItemStack{stack("block.gravel", state.bundle.manifest.Inventory.MaxStack)}, nil); !ok {
+			t.Fatal("cannot make room")
+		}
+		o, _ := act(t, state, "cmd_retry0001", putIn(boat.ID, w.ItemType, 1))
+		requireOutcome(t, o, c.ActionStatusCompleted, "")
+		o, _ = act(t, state, "cmd_again0001", putIn(boat.ID, w.ItemType, 1))
+		if o.ReasonCode == nil || *o.ReasonCode != c.ActionReasonCodeNotWanted {
+			t.Fatalf("paid twice: %+v", o)
+		}
+		for _, g := range boat.Trade.Gives {
+			if itemCount(actor.Inventory, g.ItemType) != g.Quantity {
+				t.Fatalf("wrong reward for %s", g.ItemType)
+			}
+		}
+		actor.Transform.Position = c.Vec3{X: 0, Y: 60, Z: -110}
+		minutes(t, state, 6000, func() bool { return theBoat(state) == nil })
+		minutes(t, state, 6000, func() bool { return theBoat(state) != nil })
+	}
+	if theBoat(s) == nil || hash(t, s) != hash(t, r) {
+		t.Error("replaying the final payment changed the next visit")
 	}
 }

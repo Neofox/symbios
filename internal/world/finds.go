@@ -11,7 +11,7 @@ import (
 	c "symbios/generated/go/contracts"
 )
 
-// Finds law 2 (ADR 0034): about once in a while something small turns up where
+// Finds law 1 (ADR 0034): about once in a while something small turns up where
 // no creature is near: a shell on the beach, a feather in the meadow. It lies
 // there as if somebody had put it down, so it is picked up as any object is.
 // What nobody takes is gone after some days, when nobody is near.
@@ -20,6 +20,7 @@ import (
 // it leads. What is buried stays until somebody takes it. And some things come
 // ashore only while a restored light burns.
 //
+// Law 3 (ADR 0037): a trading boat visits the beach.
 // Every choice is drawn from a stream of its own.
 
 const (
@@ -133,7 +134,7 @@ func (s *State) restoreFinds(all savedFinds) error {
 	}
 	seen := map[c.EntityID]bool{}
 	for _, l := range saved.Lying {
-		if seen[l.ID] || l.Until <= 0 {
+		if seen[l.ID] || l.Until <= 0 || saved.Boat != nil && l.ID == saved.Boat.ID {
 			return fmt.Errorf("world: invalid find %s in the checkpoint", l.ID)
 		}
 		seen[l.ID] = true

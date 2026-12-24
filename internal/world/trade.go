@@ -61,7 +61,8 @@ func (b *Bundle) compileTrade(rules *c.FindRules) error {
 		return nil
 	}
 	asset, ok := b.assets[t.AssetID]
-	if !ok || !asset.blocks || b.restorations[t.AssetID] != (restorationStage{}) || slices.ContainsFunc(b.manifest.Workshop.Objects, func(o c.ObjectRule) bool { return o.AssetID == t.AssetID }) {
+	_, ruin := b.restorations[t.AssetID]
+	if !ok || !asset.blocks || ruin || slices.ContainsFunc(b.manifest.Workshop.Objects, func(o c.ObjectRule) bool { return o.AssetID == t.AssetID }) {
 		return fmt.Errorf("world: the boat needs a model of its own that stands in the way")
 	}
 	for _, ground := range t.Where {
@@ -70,7 +71,10 @@ func (b *Bundle) compileTrade(rules *c.FindRules) error {
 		}
 	}
 	lasting := false
-	for _, o := range t.Orders {
+	for i, o := range t.Orders {
+		if slices.ContainsFunc(t.Orders[:i], func(prev c.TradeOrder) bool { return prev.Words == o.Words }) {
+			return errors.New("world: each order of the boat needs distinct words")
+		}
 		for _, side := range [][]c.ItemStack{o.Wants, o.Gives} {
 			if len(side) == 0 || !withinUnitLimit(side) {
 				return fmt.Errorf("world: an order of the boat wants or gives nothing")
@@ -83,6 +87,9 @@ func (b *Bundle) compileTrade(rules *c.FindRules) error {
 		}
 		if slices.ContainsFunc(o.Wants, func(w c.ItemStack) bool { return itemsOf(o.Gives, w.ItemType) > 0 }) {
 			return fmt.Errorf("world: the boat gives what it wants")
+		}
+		if !b.canCollectBatch(o.Gives) {
+			return errors.New("world: the boat promises more than any pack can hold")
 		}
 		lasting = lasting || o.Once == nil || !*o.Once
 	}
@@ -104,7 +111,7 @@ func (b *Bundle) checkTrade(e *c.Entity) error {
 		return nil
 	}
 	i := slices.IndexFunc(rules.Orders, func(o c.TradeOrder) bool { return o.Words == e.Trade.Words })
-	if i < 0 || !slices.Equal(rules.Orders[i].Gives, e.Trade.Gives) || e.PlacedItemType != nil || e.Inventory != nil {
+	if i < 0 || e.Kind != c.EntityKindStructure || e.Construction == nil || !slices.Equal(rules.Orders[i].Gives, e.Trade.Gives) || e.PlacedItemType != nil || e.Inventory != nil {
 		return fmt.Errorf("world: %s offers what no order says", e.ID)
 	}
 	return checkWants(e.Trade.Wants, rules.Orders[i].Wants)
@@ -132,29 +139,83 @@ func unitsOf(stacks []c.ItemStack) int64 {
 
 func (s *State) checkBoat(b *boatState) error {
 	rules := s.bundle.manifest.Finds.Trade
+	// Every boat on the beach has exactly one account in the finds.
+	for _, id := range s.order {
+		if s.entities[id].Trade != nil && (b == nil || b.ID != id) {
+			return errors.New("world: unrecorded boat in the checkpoint")
+		}
+	}
 	if b == nil {
 		return nil
 	}
-	if rules == nil || b.Next < 0 || b.Order < 0 || b.Order > len(rules.Orders) || b.Visits < 0 || b.Visits > boatVisits || (b.ID != "") && b.Order == 0 || (b.Order == 0) != (b.Wants == nil) {
+	if rules == nil || b.Next <= 0 || b.Order < 0 || b.Order > len(rules.Orders) || b.Visits < 0 || b.Visits >= boatVisits {
 		return errors.New("world: an impossible boat in the checkpoint")
 	}
 	for i, n := range b.Done {
-		if n < 0 || n >= len(rules.Orders) || i > 0 && b.Done[i-1] >= n {
-			return errors.New("world: impossible orders of the boat in the checkpoint")
+		if n < 0 || n >= len(rules.Orders) || i > 0 && b.Done[i-1] >= n || rules.Orders[n].Once == nil || !*rules.Orders[n].Once {
+			return errors.New("world: impossible completed orders of the boat in the checkpoint")
 		}
 	}
 	for i, k := range b.Kept {
-		if k.Order < 1 || k.Order > len(rules.Orders) || len(k.Wants) == 0 || slices.ContainsFunc(b.Kept[:i], func(o keptOrder) bool { return o.Order == k.Order }) {
+		if k.Order < 1 || k.Order > len(rules.Orders) || k.Order == b.Order || slices.Contains(b.Done, k.Order-1) ||
+			len(k.Wants) == 0 || slices.Equal(k.Wants, rules.Orders[k.Order-1].Wants) ||
+			slices.ContainsFunc(b.Kept[:i], func(o keptOrder) bool { return o.Order == k.Order }) {
 			return errors.New("world: impossible orders kept by the boat in the checkpoint")
 		}
 		if err := checkWants(k.Wants, rules.Orders[k.Order-1].Wants); err != nil {
 			return err
 		}
 	}
-	if b.Order > 0 {
-		return checkWants(b.Wants, rules.Orders[b.Order-1].Wants)
+	if b.Order == 0 {
+		if b.ID != "" || b.Wants != nil || b.Had != 0 || b.Visits != 0 {
+			return errors.New("world: boat has deliveries but no order")
+		}
+		return nil
+	}
+	order := rules.Orders[b.Order-1]
+	if err := checkWants(b.Wants, order.Wants); err != nil {
+		return err
+	}
+	if slices.Contains(b.Done, b.Order-1) || b.Had <= 0 || b.Had > unitsOf(order.Wants) || b.Had < unitsOf(b.Wants) {
+		return errors.New("world: impossible delivery count for the boat")
+	}
+	if b.ID == "" {
+		if b.Had != unitsOf(b.Wants) {
+			return errors.New("world: boat took a delivery at sea")
+		}
+		return nil
+	}
+	e := s.entities[b.ID]
+	if e == nil || e.Trade == nil || e.Trade.Words != order.Words || !slices.Equal(e.Trade.Wants, b.Wants) {
+		return errors.New("world: the boat and its board disagree in the checkpoint")
 	}
 	return nil
+}
+
+// Draw from the orders still open. After three fruitless visits, ask for
+// something else if there is a choice. A partial payment survives the turn.
+func (f *findState) chooseOrder(rules *c.TradeRules, skip int) {
+	b := f.Boat
+	var open []int
+	for i := range rules.Orders {
+		if i+1 != skip && !slices.Contains(b.Done, i) {
+			open = append(open, i+1)
+		}
+	}
+	b.Order = skip
+	if len(open) > 0 {
+		b.Order = open[f.RNG.IntN(len(open))]
+	}
+	b.Visits = 0
+	b.Wants = slices.Clone(rules.Orders[b.Order-1].Wants)
+	if i := slices.IndexFunc(b.Kept, func(k keptOrder) bool { return k.Order == b.Order }); i >= 0 {
+		b.Wants = slices.Clone(b.Kept[i].Wants)
+		b.Kept = slices.Delete(b.Kept, i, i+1)
+		if len(b.Kept) == 0 {
+			b.Kept = nil
+		}
+	}
+	b.Had = unitsOf(b.Wants)
 }
 
 // trades lets the boat come and go, once a minute.
@@ -173,21 +234,7 @@ func (s *State) trades(rules *c.TradeRules, out *StepOutput) {
 		return
 	}
 	if b.Order == 0 {
-		var open []int
-		for i := range rules.Orders {
-			if !slices.Contains(b.Done, i) {
-				open = append(open, i)
-			}
-		}
-		b.Order = open[f.RNG.IntN(len(open))] + 1
-		b.Wants, b.Visits, b.Had = slices.Clone(rules.Orders[b.Order-1].Wants), 0, 0
-		if i := slices.IndexFunc(b.Kept, func(k keptOrder) bool { return k.Order == b.Order }); i >= 0 {
-			b.Wants, b.Kept = b.Kept[i].Wants, slices.Delete(slices.Clone(b.Kept), i, i+1)
-		}
-		if len(b.Kept) == 0 {
-			b.Kept = nil
-		}
-		b.Had = unitsOf(b.Wants)
+		f.chooseOrder(rules, 0)
 	}
 	s.boatLands(rules, b, out)
 }
@@ -217,7 +264,7 @@ func (s *State) boatLeaves(rules *c.TradeRules, b *boatState, out *StepOutput) {
 			if !slices.Equal(b.Wants, order.Wants) {
 				b.Kept = append(slices.Clone(b.Kept), keptOrder{b.Order, b.Wants})
 			}
-			b.Order, b.Wants, b.Visits, b.Had = 0, nil, 0, 0
+			s.finds.chooseOrder(rules, b.Order)
 		}
 	}
 	every := rules.EveryMillis
@@ -243,7 +290,7 @@ func (s *State) boatLands(rules *c.TradeRules, b *boatState, out *StepOutput) {
 			continue
 		}
 		bed := col[len(col)-1].bed
-		if !slices.Contains(rules.Where, materials[s.volume.At(bed.X, bed.Y, bed.Z)]) || !s.nearSea(bed) {
+		if !slices.Contains(rules.Where, materials[s.volume.At(bed.X, bed.Y, bed.Z)]) {
 			continue
 		}
 		con := &c.Construction{Anchor: posOf(Cell{bed.X, bed.Y + 1, bed.Z}), Footprint: size, Rotation: c.QuarterTurns(turn), State: c.ConstructionStateComplete, Progress: 1}
@@ -251,7 +298,7 @@ func (s *State) boatLands(rules *c.TradeRules, b *boatState, out *StepOutput) {
 			Affordances: []c.ActionKind{c.ActionKindInspect, c.ActionKindPutIn}, Trade: &c.Trade{Words: order.Words, Wants: slices.Clone(b.Wants), Gives: slices.Clone(order.Gives)}}
 		box, err := s.bundle.entityBox(e)
 		allowed := s.bundle.placementBounds()
-		if err != nil || !allowed.contains(box.min) || !allowed.contains(box.max) || s.creatureWithin(e.Transform.Position, findsUnseen) || !s.level(box, rules.Where) || s.checkObstacles(box, "", false, false) != "" {
+		if err != nil || !allowed.contains(box.min) || !allowed.contains(box.max) || s.creatureWithin(e.Transform.Position, findsUnseen) || !s.seaBehind(box, turn) || !s.level(box, rules.Where) || s.checkObstacles(box, "", false, false) != "" {
 			continue
 		}
 		e.ID = s.findID()
@@ -263,6 +310,31 @@ func (s *State) boatLands(rules *c.TradeRules, b *boatState, out *StepOutput) {
 		out.Emit(EventDraft{SubjectIDs: []c.EntityID{e.ID}, Payload: c.WorldEventPayload{EntityCreatedEvent: &c.EntityCreatedEvent{EntityID: e.ID, Kind: e.Kind, AssetID: e.AssetID, Transform: e.Transform}}})
 		return
 	}
+}
+
+// The bow points along local +X. Look straight out from the stern,
+// at most one hull length, so the boat can sail back the way it came.
+func (s *State) seaBehind(box blockBox, turn int) bool {
+	dir := [4]Cell{{X: -1}, {Z: 1}, {X: 1}, {Z: -1}}[turn]
+	x, z := (box.min.X+box.max.X)/2, (box.min.Z+box.max.Z)/2
+	switch turn {
+	case 0:
+		x = box.min.X
+	case 1:
+		z = box.max.Z
+	case 2:
+		x = box.max.X
+	case 3:
+		z = box.min.Z
+	}
+	length := max(box.max.X-box.min.X, box.max.Z-box.min.Z) + 1
+	for d := 1; d <= length; d++ {
+		cx, cz := x+dir.X*d, z+dir.Z*d
+		if _, body := s.liquids.index.top(cx, cz); body != 0 {
+			return s.liquids.index.kindOf(body) == c.WaterBodyKindSea
+		}
+	}
+	return false
 }
 
 // level reports whether a box stands free on level ground of these materials.

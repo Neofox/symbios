@@ -441,7 +441,7 @@ func observedResource(r *contracts.ResourceNode) *contracts.ObservedResource {
 	return &contracts.ObservedResource{ResourceType: r.ResourceType, Fill: fill}
 }
 
-// A newly placed object is not a known landmark. Require a sighting
+// A new placement or a visiting boat must be discovered. Require a sighting
 // before resolving a guessed ID, including the observation's rank limit.
 // This only gates new commands. A walk may temporarily lose its target.
 func (s *State) hiddenPlacement(actor *contracts.Entity, id *contracts.EntityID) bool {
@@ -449,7 +449,7 @@ func (s *State) hiddenPlacement(actor *contracts.Entity, id *contracts.EntityID)
 		return false
 	}
 	e := s.Entity(*id)
-	return e != nil && e.PlacedItemType != nil && !slices.ContainsFunc(s.visibleEntities(*actor), func(v contracts.ObservedEntity) bool { return v.EntityID == *id })
+	return e != nil && (e.PlacedItemType != nil || e.Trade != nil) && !slices.ContainsFunc(s.visibleEntities(*actor), func(v contracts.ObservedEntity) bool { return v.EntityID == *id })
 }
 
 // visibleEntities lists every other entity within vision of self, nearest
