@@ -600,51 +600,8 @@
       },
       "runtime": {
         "path": "assets/runtime/curios/curio.compass.glb",
-        "sizeBytes": 5100,
-        "triangles": 12
-      },
-      "dimensionsVoxels": {
-        "x": 6,
-        "y": 2,
-        "z": 6
-      },
-      "boundsMeters": {
-        "min": {
-          "x": -0.1875,
-          "y": 0,
-          "z": -0.1875
-        },
-        "max": {
-          "x": 0.1875,
-          "y": 0.125,
-          "z": 0.1875
-        }
-      },
-      "footprint": {
-        "width": 1,
-        "depth": 1
-      },
-      "blocksNavigation": false,
-      "animationClips": [],
-      "attachmentPoints": [],
-      "provenance": {
-        "author": "symbios",
-        "tool": "symbios-voxel-pipeline",
-        "license": "LicenseRef-Symbios-Original"
-      }
-    },
-    {
-      "assetId": "curio.crate",
-      "version": 1,
-      "category": "prop",
-      "source": {
-        "path": "assets/source/curios/curio.crate.asset.ts",
-        "format": "procedural"
-      },
-      "runtime": {
-        "path": "assets/runtime/curios/curio.crate.glb",
-        "sizeBytes": 4728,
-        "triangles": 12
+        "sizeBytes": 16192,
+        "triangles": 322
       },
       "dimensionsVoxels": {
         "x": 8,
@@ -671,7 +628,50 @@
       "animationClips": [],
       "attachmentPoints": [],
       "provenance": {
-        "author": "symbios",
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "curio.crate",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/curios/curio.crate.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/curios/curio.crate.glb",
+        "sizeBytes": 19868,
+        "triangles": 402
+      },
+      "dimensionsVoxels": {
+        "x": 8,
+        "y": 8,
+        "z": 8
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.25,
+          "y": 0,
+          "z": -0.25
+        },
+        "max": {
+          "x": 0.25,
+          "y": 0.5,
+          "z": 0.25
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
         "tool": "symbios-voxel-pipeline",
         "license": "LicenseRef-Symbios-Original"
       }
@@ -729,24 +729,24 @@
       },
       "runtime": {
         "path": "assets/runtime/curios/curio.egg.glb",
-        "sizeBytes": 4724,
-        "triangles": 12
+        "sizeBytes": 22256,
+        "triangles": 454
       },
       "dimensionsVoxels": {
-        "x": 4,
-        "y": 4,
-        "z": 4
+        "x": 8,
+        "y": 5,
+        "z": 8
       },
       "boundsMeters": {
         "min": {
-          "x": -0.125,
+          "x": -0.25,
           "y": 0,
-          "z": -0.125
+          "z": -0.25
         },
         "max": {
-          "x": 0.125,
-          "y": 0.25,
-          "z": 0.125
+          "x": 0.25,
+          "y": 0.3125,
+          "z": 0.25
         }
       },
       "footprint": {
@@ -757,7 +757,7 @@
       "animationClips": [],
       "attachmentPoints": [],
       "provenance": {
-        "author": "symbios",
+        "author": "symbios-3d-lead",
         "tool": "symbios-voxel-pipeline",
         "license": "LicenseRef-Symbios-Original"
       }
@@ -815,24 +815,24 @@
       },
       "runtime": {
         "path": "assets/runtime/curios/curio.figurine.glb",
-        "sizeBytes": 4732,
-        "triangles": 12
+        "sizeBytes": 17392,
+        "triangles": 348
       },
       "dimensionsVoxels": {
-        "x": 4,
-        "y": 7,
-        "z": 4
+        "x": 8,
+        "y": 10,
+        "z": 6
       },
       "boundsMeters": {
         "min": {
-          "x": -0.125,
+          "x": -0.25,
           "y": 0,
-          "z": -0.125
+          "z": -0.1875
         },
         "max": {
-          "x": 0.125,
-          "y": 0.4375,
-          "z": 0.125
+          "x": 0.25,
+          "y": 0.625,
+          "z": 0.1875
         }
       },
       "footprint": {
@@ -843,7 +843,7 @@
       "animationClips": [],
       "attachmentPoints": [],
       "provenance": {
-        "author": "symbios",
+        "author": "symbios-3d-lead",
         "tool": "symbios-voxel-pipeline",
         "license": "LicenseRef-Symbios-Original"
       }
@@ -858,24 +858,24 @@
       },
       "runtime": {
         "path": "assets/runtime/curios/curio.map.glb",
-        "sizeBytes": 4724,
-        "triangles": 12
+        "sizeBytes": 14064,
+        "triangles": 276
       },
       "dimensionsVoxels": {
-        "x": 6,
-        "y": 3,
-        "z": 6
+        "x": 8,
+        "y": 5,
+        "z": 8
       },
       "boundsMeters": {
         "min": {
-          "x": -0.1875,
+          "x": -0.25,
           "y": 0,
-          "z": -0.1875
+          "z": -0.25
         },
         "max": {
-          "x": 0.1875,
-          "y": 0.1875,
-          "z": 0.1875
+          "x": 0.25,
+          "y": 0.3125,
+          "z": 0.25
         }
       },
       "footprint": {
@@ -886,7 +886,7 @@
       "animationClips": [],
       "attachmentPoints": [],
       "provenance": {
-        "author": "symbios",
+        "author": "symbios-3d-lead",
         "tool": "symbios-voxel-pipeline",
         "license": "LicenseRef-Symbios-Original"
       }
@@ -1030,12 +1030,12 @@
       },
       "runtime": {
         "path": "assets/runtime/curios/curio.sea_chest.glb",
-        "sizeBytes": 4732,
-        "triangles": 12
+        "sizeBytes": 24568,
+        "triangles": 504
       },
       "dimensionsVoxels": {
         "x": 8,
-        "y": 6,
+        "y": 10,
         "z": 8
       },
       "boundsMeters": {
@@ -1046,7 +1046,7 @@
         },
         "max": {
           "x": 0.25,
-          "y": 0.375,
+          "y": 0.625,
           "z": 0.25
         }
       },
@@ -1058,7 +1058,7 @@
       "animationClips": [],
       "attachmentPoints": [],
       "provenance": {
-        "author": "symbios",
+        "author": "symbios-3d-lead",
         "tool": "symbios-voxel-pipeline",
         "license": "LicenseRef-Symbios-Original"
       }
@@ -1202,12 +1202,12 @@
       },
       "runtime": {
         "path": "assets/runtime/curios/curio.treasure_box.glb",
-        "sizeBytes": 4736,
-        "triangles": 12
+        "sizeBytes": 18584,
+        "triangles": 374
       },
       "dimensionsVoxels": {
         "x": 8,
-        "y": 6,
+        "y": 8,
         "z": 8
       },
       "boundsMeters": {
@@ -1218,7 +1218,7 @@
         },
         "max": {
           "x": 0.25,
-          "y": 0.375,
+          "y": 0.5,
           "z": 0.25
         }
       },
@@ -1230,7 +1230,7 @@
       "animationClips": [],
       "attachmentPoints": [],
       "provenance": {
-        "author": "symbios",
+        "author": "symbios-3d-lead",
         "tool": "symbios-voxel-pipeline",
         "license": "LicenseRef-Symbios-Original"
       }
@@ -3274,13 +3274,13 @@
       },
       "runtime": {
         "path": "assets/runtime/props/furniture.fence.glb",
-        "sizeBytes": 1912,
-        "triangles": 12
+        "sizeBytes": 26224,
+        "triangles": 540
       },
       "dimensionsVoxels": {
         "x": 16,
-        "y": 14,
-        "z": 2
+        "y": 16,
+        "z": 3
       },
       "boundsMeters": {
         "min": {
@@ -3290,8 +3290,8 @@
         },
         "max": {
           "x": 0.5,
-          "y": 0.875,
-          "z": 0.0625
+          "y": 1,
+          "z": 0.125
         }
       },
       "footprint": {
@@ -3302,7 +3302,7 @@
       "animationClips": [],
       "attachmentPoints": [],
       "provenance": {
-        "author": "symbios",
+        "author": "symbios-3d-lead",
         "tool": "symbios-voxel-pipeline",
         "license": "LicenseRef-Symbios-Original"
       }
@@ -4350,6 +4350,178 @@
       }
     },
     {
+      "assetId": "item.food.cake",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.food.cake.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.food.cake.glb",
+        "sizeBytes": 16004,
+        "triangles": 318
+      },
+      "dimensionsVoxels": {
+        "x": 8,
+        "y": 7,
+        "z": 8
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.25,
+          "y": -0.1875,
+          "z": -0.25
+        },
+        "max": {
+          "x": 0.25,
+          "y": 0.25,
+          "z": 0.25
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "item.food.dried_berry",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.food.dried_berry.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.food.dried_berry.glb",
+        "sizeBytes": 9312,
+        "triangles": 172
+      },
+      "dimensionsVoxels": {
+        "x": 10,
+        "y": 3,
+        "z": 3
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.3125,
+          "y": -0.125,
+          "z": -0.0625
+        },
+        "max": {
+          "x": 0.3125,
+          "y": 0.0625,
+          "z": 0.125
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "item.food.dried_fish",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.food.dried_fish.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.food.dried_fish.glb",
+        "sizeBytes": 11144,
+        "triangles": 212
+      },
+      "dimensionsVoxels": {
+        "x": 12,
+        "y": 3,
+        "z": 6
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.375,
+          "y": -0.0625,
+          "z": -0.1875
+        },
+        "max": {
+          "x": 0.375,
+          "y": 0.125,
+          "z": 0.1875
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "item.food.egg",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.food.egg.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.food.egg.glb",
+        "sizeBytes": 6244,
+        "triangles": 106
+      },
+      "dimensionsVoxels": {
+        "x": 4,
+        "y": 4,
+        "z": 4
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.125,
+          "y": -0.125,
+          "z": -0.125
+        },
+        "max": {
+          "x": 0.125,
+          "y": 0.125,
+          "z": 0.125
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
       "assetId": "item.food.fermented_drink",
       "version": 1,
       "category": "item",
@@ -4474,6 +4646,49 @@
       "attachmentPoints": [],
       "provenance": {
         "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "item.food.fried_egg",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.food.fried_egg.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.food.fried_egg.glb",
+        "sizeBytes": 9208,
+        "triangles": 170
+      },
+      "dimensionsVoxels": {
+        "x": 7,
+        "y": 3,
+        "z": 6
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.1875,
+          "y": -0.0625,
+          "z": -0.1875
+        },
+        "max": {
+          "x": 0.25,
+          "y": 0.125,
+          "z": 0.1875
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
         "tool": "symbios-voxel-pipeline",
         "license": "LicenseRef-Symbios-Original"
       }
@@ -4732,6 +4947,49 @@
       "attachmentPoints": [],
       "provenance": {
         "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "item.food.omelette",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.food.omelette.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.food.omelette.glb",
+        "sizeBytes": 8284,
+        "triangles": 150
+      },
+      "dimensionsVoxels": {
+        "x": 8,
+        "y": 4,
+        "z": 5
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.25,
+          "y": -0.125,
+          "z": -0.125
+        },
+        "max": {
+          "x": 0.25,
+          "y": 0.125,
+          "z": 0.1875
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
         "tool": "symbios-voxel-pipeline",
         "license": "LicenseRef-Symbios-Original"
       }

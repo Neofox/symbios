@@ -28,9 +28,10 @@ export class Vol {
     return this.grid.get(x - this.min[0], y - this.min[1], z - this.min[2]);
   }
 
-  set(x: number, y: number, z: number, p: LPaint): void {
+  set(x: number, y: number, z: number, p: LPaint): this {
     const c = typeof p === "number" ? p : p(x, y, z);
     if (c >= 0) this.grid.set(x - this.min[0], y - this.min[1], z - this.min[2], c);
+    return this;
   }
 
   box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, p: LPaint): this {
