@@ -227,7 +227,7 @@ func TestKernelSchedule(t *testing.T) {
 		t.Fatalf("needs spec %+v, want %+v", got, needs)
 	}
 	finds := SystemSpec{Version: 1, After: []string{"liquids", "vegetation", "needs"}, Reads: []Facet{FacetEntities, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation},
-		Writes: []Facet{FacetEntities}, Emits: []string{"entity_created", "entity_removed"}}
+		Writes: []Facet{FacetEntities}, Emits: []string{"entity_created", "entity_removed", "work_changed"}}
 	if got := (FindSystem{}).Spec(); !reflect.DeepEqual(got, finds) {
 		t.Fatalf("finds spec %+v, want %+v", got, finds)
 	}

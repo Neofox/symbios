@@ -404,7 +404,7 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("restore: %v, want %s", err, tc.want)
 			}
-			if (tc.format != cp.Format || strings.Contains(tc.want, "version")) && !strings.Contains(err.Error(), "22") {
+			if (tc.format != cp.Format || strings.Contains(tc.want, "version")) && !strings.Contains(err.Error(), "23") {
 				t.Fatalf("restore: %v, want current format 23", err)
 			}
 			kept, ok, err := store.LatestCheckpoint(t.Context(), worldID)

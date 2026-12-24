@@ -224,6 +224,28 @@ func TestThingsTurnUp(t *testing.T) {
 	}
 }
 
+// The kernel accepts all that the finds do, bottles too.
+func TestTheKernelTakesFinds(t *testing.T) {
+	s := islandState(t)
+	b := *s.bundle
+	f := *b.manifest.Finds
+	f.EveryMillis = 60_000
+	f.Kinds = slices.DeleteFunc(slices.Clone(f.Kinds), func(k c.FindKind) bool { return k.ItemType != "curio.bottle" })
+	b.manifest.Finds, s.bundle = &f, &b
+	k, err := NewKernel(s, []System{FindSystem{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for s.Tick < 6000 {
+		if _, err := k.Step(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(s.finds.Lying) == 0 {
+		t.Error("no bottle in ten minutes")
+	}
+}
+
 // What it finds it picks up, and what it puts down again nobody takes away.
 func TestAFindIsPickedUpLikeAnything(t *testing.T) {
 	s := islandState(t)

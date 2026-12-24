@@ -124,7 +124,7 @@ func (FindSystem) Dirty(*State) []int   { return nil }
 func (FindSystem) Spec() SystemSpec {
 	return SystemSpec{Version: 1, After: []string{"liquids", "vegetation", "needs"},
 		Reads:  []Facet{FacetEntities, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation},
-		Writes: []Facet{FacetEntities}, Emits: []string{"entity_created", "entity_removed"}}
+		Writes: []Facet{FacetEntities}, Emits: []string{"entity_created", "entity_removed", "work_changed"}}
 }
 
 func (f FindSystem) Step(s *State, out *StepOutput) {

@@ -129,6 +129,13 @@ type Place struct {
 	// when it saw it frozen, if it was at its last look.
 	Wide int            `json:"wide,omitzero"`
 	Ice  contracts.Tick `json:"ice,omitzero"`
+	// Box is that one can put things in it. Inside says that it has looked, and
+	// Store and Room are what it saw: what was in it, and how many places were free.
+	Box    bool    `json:"box,omitzero"`
+	Inside bool    `json:"inside,omitzero"`
+	Store  []Stack `json:"store,omitzero"`
+	Room   int     `json:"room,omitzero"`
+	Read   bool    `json:"read,omitzero"` // it has read what stands on it
 }
 
 // Ground is a spot of some kind of ground.
@@ -240,6 +247,12 @@ func (k *Known) glimpse(o contracts.Observation, saved contracts.Tick) {
 		if t.entity != nil {
 			p.Moves = t.entity.Animal != nil
 			p.Bed = slices.Contains(t.entity.Affordances, contracts.ActionKindSleep)
+			if p.Box = t.box(); t.entity.FreeSlots != nil {
+				p.Inside, p.Room = true, int(*t.entity.FreeSlots)
+				for _, i := range t.entity.Holds {
+					p.Store = append(p.Store, Stack{string(i.ItemType), i.Quantity})
+				}
+			}
 		}
 		g.Saw[t.id] = p
 	}
@@ -281,7 +294,10 @@ func (k *Known) keep(seen []glimpse, saved contracts.Tick) []glimpse {
 			if was := k.Places[id]; was != nil {
 				now.Went, now.Good, now.Stood = was.Went, was.Good, was.Stood
 				now.Casts, now.Bites, now.Wide = was.Casts, was.Bites, max(now.Wide, was.Wide)
-				now.Shows = was.Shows || len(now.Had) > 0
+				now.Shows, now.Read = was.Shows || len(now.Had) > 0, was.Read
+				if !now.Inside { // from afar it sees a chest and not what is in it
+					now.Inside, now.Store, now.Room = was.Inside, was.Store, was.Room
+				}
 				now.Picked, now.PickedItem, now.Bared, now.BareFor, now.Failed = was.Picked, was.PickedItem, was.Bared, was.BareFor, was.Failed
 				k.watchReturn(&now, g.Tick)
 			} else {
@@ -545,11 +561,11 @@ func (k *Known) dream(now contracts.Tick, stepMS int64) {
 			p.Had = nil
 		}
 	}
-	maps.DeleteFunc(k.Places, func(_ string, p *Place) bool { return !p.Own && k.sure(p, now, stepMS) == 0 })
+	maps.DeleteFunc(k.Places, func(_ string, p *Place) bool { return !p.Own && !p.Box && k.sure(p, now, stepMS) == 0 })
 	maps.DeleteFunc(k.Ground, func(_ string, g Ground) bool { return int64(now-g.Seen)*stepMS > sureOfThing })
 	shrink(k.Places, roomPlaces, func(p *Place) int64 {
 		worth := int64(k.sure(p, now, stepMS)) + 400*int64(min(p.Good, 5))
-		if p.Bed || p.Own {
+		if p.Bed || p.Own || p.Box {
 			worth += 5000
 		}
 		if p.Went > 0 {

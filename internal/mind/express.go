@@ -28,6 +28,9 @@ const (
 
 	letterBox = "furniture.letter_box"
 	flute     = "tool.flute"
+	drum      = "tool.drum"
+	book      = "furniture.book"
+	flag      = "furniture.flag"
 )
 
 // surfaces are the things that take words, a picture or a shape.
@@ -79,7 +82,11 @@ func (m *Mind) bring(s *Step, w Inwards, by Layer) string {
 			if words == "" {
 				return "there are no words"
 			}
-			made.Words = &words
+			if s.Kind == book {
+				made.Pages = []string{words}
+			} else {
+				made.Words = &words
+			}
 		default:
 			sketch := *w.Work
 			sketch.Title, sketch.Words = short(m.unsaid(w.Work.Title), 60), short(m.unsaid(w.Work.Words), 300)
@@ -329,6 +336,14 @@ func (m *Mind) express(o contracts.Observation, seen []thing, s *Step, last Verb
 		return done, ""
 	}
 	want := surfaces[s.Do]
+	paged := s.Work != nil && s.Work.Pages != nil
+	if paged {
+		if want.item, want.bears = book, contracts.WorkKindPages; last == Inscribe && came == Result(contracts.ActionReasonCodePreconditionFailed) {
+			return stuck, "book_full"
+		}
+	} else if s.Do == DoPaint && s.Kind == flag {
+		want.item = flag
+	}
 	bears := func(t *thing) bool { return t.entity != nil && slices.Contains(t.entity.Bears, want.bears) }
 	var on *thing
 	for i := range seen {
@@ -340,7 +355,7 @@ func (m *Mind) express(o contracts.Observation, seen []thing, s *Step, last Verb
 			on = t
 			break
 		}
-		if t.entity.WorkTitle == nil && (on == nil || t.cm < on.cm) {
+		if t.kind != bottle && (t.entity.WorkTitle == nil || paged) && (on == nil || t.cm < on.cm) {
 			on = t
 		}
 	}
@@ -380,13 +395,18 @@ func (m *Mind) plays(o contracts.Observation, seen []thing, s *Step, last Verb, 
 	if last == Play && came == Good {
 		return done, ""
 	}
-	if held(o, flute) == 0 {
-		if how, _ := m.obtain(o, seen, s, flute, 1, 1); how == acting {
+	if s.Kind != drum && (s.Kind == flute || held(o, flute) > 0 || held(o, drum) == 0) {
+		s.Kind = flute
+	} else {
+		s.Kind = drum
+	}
+	if held(o, s.Kind) == 0 {
+		if how, _ := m.obtain(o, seen, s, s.Kind, 1, 1); how == acting {
 			return how, ""
 		}
-		return stuck, Result("needs:" + flute)
+		return stuck, Result("needs:" + s.Kind)
 	}
-	return m.act(s, Idea{Verb: Play, Kind: flute}, contracts.ActionParams{PlayParams: &contracts.PlayParams{ItemType: flute, Tune: *s.Tune}}, o), ""
+	return m.act(s, Idea{Verb: Play, Kind: s.Kind}, contracts.ActionParams{PlayParams: &contracts.PlayParams{ItemType: contracts.Slug(s.Kind), Tune: *s.Tune}}, o), ""
 }
 
 // mail goes to the letter box, to post a letter or to read what lies in it.
@@ -473,13 +493,15 @@ func (m *Mind) expressed(d *Doing) {
 		switch w := a.InscribeParams.Work; {
 		case w.Words != nil:
 			text = "wrote on a sign: " + strconv.Quote(*w.Words)
+		case w.Pages != nil:
+			text = named("wrote a page in a book", w.Title) + ": " + strconv.Quote(w.Pages[0])
 		case w.Picture != nil:
 			text = named("painted a picture", w.Title)
 		default:
 			text = named("carved a stone", w.Title)
 		}
 	case a.PlayParams != nil:
-		text = named("played a tune on the flute", a.PlayParams.Tune.Title)
+		text = named("played a tune on "+the(string(a.PlayParams.ItemType)), a.PlayParams.Tune.Title)
 	case a.PostLetterParams != nil:
 		m.keepMail(Mail{Tick: m.Tick, Mine: true, Words: a.PostLetterParams.Words})
 		return
@@ -540,6 +562,8 @@ func (s Step) subject() string {
 		return " " + strconv.Quote(*s.Work.Title)
 	case s.Work != nil && s.Work.Words != nil:
 		return " " + strconv.Quote(short(*s.Work.Words, 60))
+	case s.Work != nil && s.Work.Pages != nil:
+		return " " + strconv.Quote(short(s.Work.Pages[0], 60))
 	case s.Tune != nil && s.Tune.Title != nil:
 		return " " + strconv.Quote(*s.Tune.Title)
 	}
@@ -575,10 +599,16 @@ func (m *Mind) itches(o contracts.Observation, seen []thing) []string {
 		if held(o, want.item) > 0 {
 			out = append(out, "you carry "+what)
 		} else if slices.ContainsFunc(seen, func(t thing) bool {
-			return t.entity != nil && t.entity.WorkTitle == nil && slices.Contains(t.entity.Bears, want.bears)
+			return t.entity != nil && t.entity.WorkTitle == nil && t.kind != bottle && slices.Contains(t.entity.Bears, want.bears)
 		}) {
 			out = append(out, "here stands "+what)
 		}
+	}
+	if slices.ContainsFunc(seen, func(t thing) bool { return t.kind == book }) || held(o, book) > 0 {
+		out = append(out, "you have a book, and a story could go on from page to page in it")
+	}
+	if full := m.packed(o); full != "" {
+		out = append(out, full)
 	}
 	if since := int64(m.Tick-m.idleSince()) * m.StepMS / 60_000; since >= 12 {
 		out = append(out, fmt.Sprintf("you have been busy for %d minutes without a rest", since))
@@ -595,10 +625,10 @@ func (m *Mind) itches(o contracts.Observation, seen []thing) []string {
 	case d != nil && d.Making != "" && m.Tick-d.At > m.ticks(2*3_600_000):
 		out = append(out, "on your machine something waits for you: "+short(d.Making, 160))
 	}
-	if held(o, flute) > 0 && !slices.ContainsFunc(in.Works, func(w Opus) bool {
+	if (held(o, flute) > 0 || held(o, drum) > 0) && !slices.ContainsFunc(in.Works, func(w Opus) bool {
 		return strings.HasPrefix(w.Text, "played") && m.Tick-w.Tick < m.ticks(90*60_000)
 	}) {
-		out = append(out, "you have a flute, and have not played for a while")
+		out = append(out, "you have something to make music with, and have not played for a while")
 	}
 	if o.Self.Inventory != nil && (in.Project == nil || in.Project.Building == nil) {
 		most, item := int64(0), ""

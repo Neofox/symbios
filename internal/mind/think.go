@@ -38,6 +38,7 @@ const (
 	Pondering Occasion = "pondering" // a thought found something worth a longer one
 	Drawing   Occasion = "drawing"   // it begins to paint, carve or build, and works out what that looks like
 	DayOver   Occasion = "day"       // it goes to sleep on a day with something in it
+	Gazing    Occasion = "gazing"    // it stands in the night and looks up at the sky
 )
 
 // Question is what it asks, with all that it knows and that bears on it: Facts
@@ -277,6 +278,9 @@ func (m *Mind) wonder(o contracts.Observation) {
 func (m *Mind) occasion(o contracts.Observation) *pending {
 	k, t := &m.Known, &m.Thinking
 	if night(o) {
+		if m.Inner.Urged && m.Doing == nil && m.Inner.Gazed != 0 && m.Tick-m.Inner.Gazed < m.ticks(gazeMillis) && m.may(SmallThought) {
+			return &pending{Layer: SmallThought, About: Gazing, Ask: "It is night. You got up for what is going on in the sky, and you stand there and look. What goes through your head? Give no steps."}
+		}
 		firsts := 0
 		for _, e := range k.Moments {
 			if e.Tick > t.DayAt && e.Weight >= 300 {
