@@ -6,7 +6,7 @@
 import type { AssetSource, BuildContext, BuildResult, ClipDef } from "../../../apps/web/src/scene/voxel/asset.ts";
 import { hold, type K, pos, rot, type V3, Vol } from "../lib/kit.ts";
 
-/** The middle of the voxel at 0. */
+/** The middle of the voxel at 0. The joints are set so that the whole hen measures whole voxels, as the catalog wants it. */
 const MID: V3 = [0.5, 0, 0.5];
 
 function build(ctx: BuildContext): BuildResult {
@@ -17,10 +17,10 @@ function build(ctx: BuildContext): BuildResult {
   const body = new Vol(ctx, [-2, 0, -4], [2, 4, 3]);
   body.box(-1, 0, -2, 1, 0, 2, c("sand.light"));
   body.box(-2, 1, -3, 2, 2, 2, russet).box(-1, 1, 3, 1, 2, 3, cream);
-  body.box(-2, 3, -3, 2, 3, 1, russet).box(-1, 3, -4, 1, 3, 2, russet);
+  body.box(-2, 3, -3, 2, 3, 1, russet).box(-1, 3, -4, 1, 3, -4, russet);
   body.box(-1, 4, -3, 1, 4, 0, sunny);
   // The cream runs down over the breast in tufts, and the fluff behind is light as well.
-  body.box(-2, 1, 2, 2, 2, 2, cream).box(-1, 3, 2, 1, 3, 2, cream).box(-2, 1, 1, -2, 1, 1, cream).box(2, 1, 1, 2, 1, 1, cream);
+  body.box(-2, 1, 2, 2, 2, 2, cream).box(-2, 1, 1, -2, 1, 1, cream).box(2, 1, 1, 2, 1, 1, cream);
   body.box(-1, 1, -3, 1, 1, -3, c("sand.light"));
 
   const tail = new Vol(ctx, [-1, 0, -2], [1, 3, 0]);
@@ -47,23 +47,23 @@ function build(ctx: BuildContext): BuildResult {
   return {
     parts: [
       body.part("body", {
-        at: [0, 1.6, 0],
+        at: [0, 1.5, 0],
         children: [
           // The viewer darkens the ground under this.
-          { name: "sole_l", at: [0, -1.6, 0] },
-          tail.part("tail", { at: [0, 3, -3.4] }, MID),
+          { name: "sole_l", at: [0, -1.5, 0] },
+          tail.part("tail", { at: [0, 3, -3.5] }, MID),
           head.part("head", {
-            at: [0, 3, 1.4],
+            at: [0, 2.5, 1.4],
             children: [
               // Out over both corners by a little.
               eye.part("eye_r", { at: [-1.12, 2.5, 1.12] }, [0.5, 0.5, 0.5]),
               eye.part("eye_l", { at: [1.12, 2.5, 1.12] }, [0.5, 0.5, 0.5]),
             ],
           }, MID),
-          wing.part("wing_r", { at: [-2.45, 3.4, 1] }, MID),
-          wing.part("wing_l", { at: [2.45, 3.4, 1] }, MID),
-          leg.part("leg_r", { at: [-1, 0.4, -0.2] }, MID),
-          leg.part("leg_l", { at: [1, 0.4, -0.2] }, MID),
+          wing.part("wing_r", { at: [-2.5, 3.4, 1] }, MID),
+          wing.part("wing_l", { at: [2.5, 3.4, 1] }, MID),
+          leg.part("leg_r", { at: [-1, 0.5, -0.2] }, MID),
+          leg.part("leg_l", { at: [1, 0.5, -0.2] }, MID),
         ],
       }, [0.5, 0, 0]),
     ],
@@ -171,7 +171,7 @@ function clips(): ClipDef[] {
       durationMillis: 5200,
       tracks: [
         ...fluffed, ...wings([0, 15], [0.5, 19]),
-        pos("body", [[0, [0, -1.6, 0]], [0.5, [0, -1.45, 0]]]),
+        pos("body", [[0, [0, -1.5, 0]], [0.5, [0, -1.35, 0]]]),
         pos("head", hold([0, -0.9, -0.2])),
         rot("head", [[0, [-4, 0, 0]], [0.3, [-4, 0, 0]], [0.33, [-4, 30, 0]], [0.55, [-4, 30, 0]], [0.58, [0, -18, 8]], [0.85, [0, -18, 8]], [0.88, [-4, 0, 0]]]),
       ],
@@ -183,7 +183,7 @@ function clips(): ClipDef[] {
       durationMillis: 4400,
       tracks: [
         ...fluffed, ...wings([0, 19], [0.45, 25]),
-        pos("body", [[0, [0, -1.6, 0]], [0.45, [0, -1.4, 0]]]),
+        pos("body", [[0, [0, -1.5, 0]], [0.45, [0, -1.3, 0]]]),
         pos("head", hold([0, -1.3, -0.7])),
         rot("head", [[0, [12, 148, 0]], [0.45, [9, 148, 0]]]),
       ],
