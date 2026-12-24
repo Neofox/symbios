@@ -1,3 +1,4 @@
+import { type Phenomenon, PhenomenonValues } from "@symbios/contracts";
 import { describe, expect, it } from "vitest";
 import { EnvironmentFixtures, LabFrameFixtures } from "@symbios/contracts/fixtures";
 import { calendarLabel, fieldReadings, partOfDay, precipitationLabel, readings, seasonLabel, weatherWords } from "./readings.ts";
@@ -130,5 +131,20 @@ describe("plain words", () => {
     expect(sky({ precipitation_rate: 8, air_temperature: 4 }).text).toBe("heavy rain");
     expect(sky({ precipitation_rate: 4, air_temperature: -2 }).text).toBe("heavy snow");
     expect(sky({ precipitation_rate: 0.4, air_temperature: -2 })).toEqual({ text: "light snow", picture: "snow" });
+  });
+
+  it("tells what there is to look up at", () => {
+    const e = EnvironmentFixtures["regional-weather"]!;
+    const sky = (phenomena: Phenomenon[], changes: Record<string, number> = {}) =>
+      weatherWords({ ...e, phenomena, variables: e.variables.map((v) => ({ ...v, value: changes[v.variable] ?? (v.variable === "air_temperature" ? 12 : 0) })) }, 0.5);
+    expect(sky(["thunder"], { precipitation_rate: 14 })).toEqual({ text: "thunderstorm", picture: "storm" });
+    expect(sky(["thunder"], { precipitation_rate: 14, wind_speed: 9 }).text).toBe("thunderstorm");
+    expect(sky(["fog"])).toEqual({ text: "fog", picture: "fog" });
+    expect(sky(["rainbow"], { precipitation_rate: 0.5 })).toEqual({ text: "rain, a rainbow", picture: "rainbow" });
+    expect(sky(["rainbow"]).text).toBe("a rainbow");
+    expect(sky(["shooting_stars"])).toEqual({ text: "shooting stars", picture: "star" });
+    expect(sky(["shooting_stars", "northern_lights"])).toEqual({ text: "northern lights, shooting stars", picture: "lights" });
+    // One word for each that the world can name.
+    for (const p of PhenomenonValues) expect(sky([p]).text).not.toBe("clear sky");
   });
 });
