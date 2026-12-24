@@ -71,7 +71,7 @@ func TestW5IslandMaterials(t *testing.T) {
 				t.Fatal("missing profile")
 			}
 			p := &m.Soil.Profiles[j]
-			if p.MudEligible || p.CompostDose != 0 || (p.CapacityMm > 0) != (i < 5) {
+			if p.MudEligible || p.CompostDose != 0 || (p.CapacityMm > 0) != (i < 5 || slug == "compost") {
 				t.Fatalf("invalid field profile: %+v", p)
 			}
 			item := c.Slug("block." + slug)

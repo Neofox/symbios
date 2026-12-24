@@ -231,8 +231,6 @@ func islandPrices() []c.Recipe {
 	open("open_treasure_box", "curio.treasure_box", one("block.gemstone"), one("curio.figurine"), stack(coin, 4))
 	open("open_sea_chest", "curio.sea_chest", one("curio.compass"), stack(coin, 6), stack("material.glass", 2))
 	open("open_crate", "curio.crate", planks, stack("material.glass", 2), one("material.iron_ingot"), rope)
-	add("driftwood_twigs", "", stack("material.twig", 3), one("curio.driftwood"))
-	add("pine_nuts", "", one("food.nut"), stack("curio.pine_cone", 2))
 	return prices
 }
 
@@ -499,6 +497,8 @@ func auditIslandUses(t *testing.T, m c.WorldManifest, opening c.BlockWorld) {
 	}
 	missing := maps.Clone(raw)
 	delete(missing, "block.stone")
+	delete(missing, "curio.sea_chest") // what somebody else once made is no way round it
+	delete(missing, "curio.crate")
 	broken := closure(missing)
 	if broken["tool.knife"] || broken["station.workbench"] || broken["material.sap"] || broken["material.glass"] {
 		t.Error("missing bootstrap stone was not detected")
