@@ -3754,6 +3754,92 @@
       }
     },
     {
+      "assetId": "item.food.apple",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.food.apple.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.food.apple.glb",
+        "sizeBytes": 7264,
+        "triangles": 128
+      },
+      "dimensionsVoxels": {
+        "x": 4,
+        "y": 6,
+        "z": 4
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.125,
+          "y": -0.125,
+          "z": -0.125
+        },
+        "max": {
+          "x": 0.125,
+          "y": 0.25,
+          "z": 0.125
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "item.food.baked_apple",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.food.baked_apple.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.food.baked_apple.glb",
+        "sizeBytes": 7280,
+        "triangles": 128
+      },
+      "dimensionsVoxels": {
+        "x": 4,
+        "y": 5,
+        "z": 4
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.125,
+          "y": -0.125,
+          "z": -0.125
+        },
+        "max": {
+          "x": 0.125,
+          "y": 0.1875,
+          "z": 0.125
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
       "assetId": "item.food.berry",
       "version": 2,
       "category": "item",
@@ -3792,6 +3878,92 @@
       "attachmentPoints": [],
       "provenance": {
         "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "item.food.bread",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.food.bread.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.food.bread.glb",
+        "sizeBytes": 7356,
+        "triangles": 130
+      },
+      "dimensionsVoxels": {
+        "x": 8,
+        "y": 4,
+        "z": 4
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.25,
+          "y": -0.125,
+          "z": -0.125
+        },
+        "max": {
+          "x": 0.25,
+          "y": 0.125,
+          "z": 0.125
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "item.food.fermented_drink",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.food.fermented_drink.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.food.fermented_drink.glb",
+        "sizeBytes": 6096,
+        "triangles": 102
+      },
+      "dimensionsVoxels": {
+        "x": 5,
+        "y": 5,
+        "z": 4
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.125,
+          "y": -0.125,
+          "z": -0.125
+        },
+        "max": {
+          "x": 0.1875,
+          "y": 0.1875,
+          "z": 0.125
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
         "tool": "symbios-voxel-pipeline",
         "license": "LicenseRef-Symbios-Original"
       }
@@ -3840,6 +4012,49 @@
       }
     },
     {
+      "assetId": "item.food.fish_soup",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.food.fish_soup.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.food.fish_soup.glb",
+        "sizeBytes": 6720,
+        "triangles": 116
+      },
+      "dimensionsVoxels": {
+        "x": 6,
+        "y": 3,
+        "z": 6
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.1875,
+          "y": -0.125,
+          "z": -0.1875
+        },
+        "max": {
+          "x": 0.1875,
+          "y": 0.0625,
+          "z": 0.1875
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
       "assetId": "item.food.grilled_fish",
       "version": 1,
       "category": "item",
@@ -3867,6 +4082,436 @@
           "x": 0.4375,
           "y": 0.1875,
           "z": 0.125
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "item.food.herb_tea",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.food.herb_tea.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.food.herb_tea.glb",
+        "sizeBytes": 5524,
+        "triangles": 90
+      },
+      "dimensionsVoxels": {
+        "x": 5,
+        "y": 4,
+        "z": 4
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.125,
+          "y": -0.125,
+          "z": -0.125
+        },
+        "max": {
+          "x": 0.1875,
+          "y": 0.125,
+          "z": 0.125
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "item.food.jam",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.food.jam.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.food.jam.glb",
+        "sizeBytes": 5324,
+        "triangles": 86
+      },
+      "dimensionsVoxels": {
+        "x": 4,
+        "y": 6,
+        "z": 4
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.125,
+          "y": -0.1875,
+          "z": -0.125
+        },
+        "max": {
+          "x": 0.125,
+          "y": 0.1875,
+          "z": 0.125
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "item.food.juice",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.food.juice.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.food.juice.glb",
+        "sizeBytes": 5328,
+        "triangles": 86
+      },
+      "dimensionsVoxels": {
+        "x": 5,
+        "y": 4,
+        "z": 4
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.125,
+          "y": -0.125,
+          "z": -0.125
+        },
+        "max": {
+          "x": 0.1875,
+          "y": 0.125,
+          "z": 0.125
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "item.food.mushroom_soup",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.food.mushroom_soup.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.food.mushroom_soup.glb",
+        "sizeBytes": 6916,
+        "triangles": 120
+      },
+      "dimensionsVoxels": {
+        "x": 6,
+        "y": 3,
+        "z": 6
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.1875,
+          "y": -0.125,
+          "z": -0.1875
+        },
+        "max": {
+          "x": 0.1875,
+          "y": 0.0625,
+          "z": 0.1875
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "item.food.nut",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.food.nut.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.food.nut.glb",
+        "sizeBytes": 4680,
+        "triangles": 72
+      },
+      "dimensionsVoxels": {
+        "x": 6,
+        "y": 4,
+        "z": 3
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.1875,
+          "y": -0.0625,
+          "z": -0.0625
+        },
+        "max": {
+          "x": 0.1875,
+          "y": 0.1875,
+          "z": 0.125
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "item.food.pancake",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.food.pancake.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.food.pancake.glb",
+        "sizeBytes": 7820,
+        "triangles": 140
+      },
+      "dimensionsVoxels": {
+        "x": 6,
+        "y": 5,
+        "z": 6
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.1875,
+          "y": -0.125,
+          "z": -0.1875
+        },
+        "max": {
+          "x": 0.1875,
+          "y": 0.1875,
+          "z": 0.1875
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "item.food.pie",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.food.pie.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.food.pie.glb",
+        "sizeBytes": 12688,
+        "triangles": 246
+      },
+      "dimensionsVoxels": {
+        "x": 8,
+        "y": 4,
+        "z": 8
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.25,
+          "y": -0.125,
+          "z": -0.25
+        },
+        "max": {
+          "x": 0.25,
+          "y": 0.125,
+          "z": 0.25
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "item.food.plum",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.food.plum.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.food.plum.glb",
+        "sizeBytes": 5972,
+        "triangles": 100
+      },
+      "dimensionsVoxels": {
+        "x": 4,
+        "y": 5,
+        "z": 3
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.125,
+          "y": -0.125,
+          "z": -0.0625
+        },
+        "max": {
+          "x": 0.125,
+          "y": 0.1875,
+          "z": 0.125
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "item.food.salad",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.food.salad.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.food.salad.glb",
+        "sizeBytes": 9288,
+        "triangles": 172
+      },
+      "dimensionsVoxels": {
+        "x": 6,
+        "y": 5,
+        "z": 6
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.1875,
+          "y": -0.125,
+          "z": -0.1875
+        },
+        "max": {
+          "x": 0.1875,
+          "y": 0.1875,
+          "z": 0.1875
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "item.food.salted_nut",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.food.salted_nut.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.food.salted_nut.glb",
+        "sizeBytes": 6724,
+        "triangles": 116
+      },
+      "dimensionsVoxels": {
+        "x": 6,
+        "y": 3,
+        "z": 4
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.1875,
+          "y": -0.0625,
+          "z": -0.0625
+        },
+        "max": {
+          "x": 0.1875,
+          "y": 0.125,
+          "z": 0.1875
         }
       },
       "footprint": {
