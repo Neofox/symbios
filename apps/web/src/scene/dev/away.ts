@@ -209,7 +209,7 @@ export class Visits {
 export type Words = string | { readonly own: string } | { readonly signed: string };
 
 /** Where a line leads. */
-export type Goal = { readonly to: "letters" } | { readonly to: "story" } | { readonly to: "thing"; readonly id: string };
+export type Goal = { readonly to: "song"; readonly id: string } | { readonly to: "letters" } | { readonly to: "story" } | { readonly to: "thing"; readonly id: string };
 
 export interface Line {
   readonly words: readonly Words[];
@@ -352,6 +352,10 @@ export function newsLines(f: Facts): Line[] {
   const picked = new Set(heard("entity_removed").filter((e) => e.payload.reason === "picked_up" && !placed.has(e.payload.entityId)).map((e) => e.correlationId));
   const dug = heard("inventory_changed").filter((e) => e.payload.entityId === creatureId && e.correlationId !== undefined && picked.has(e.correlationId)), treasure = dug.at(-1)?.payload.itemType;
   if (treasure) tell([Its, dug.length === 1 ? ` dug up ${some(treasure)}` : ` dug up ${dug.length} treasures, the last ${some(treasure)}`]);
+
+  const played = heard("action_status_changed").filter(e => e.actorId === creatureId && e.payload.kind === "play" && e.payload.status === "completed");
+  const latest = played.at(-1);
+  if (latest) tell([Its, played.length === 1 ? " played a tune" : ` played ${played.length} tunes`], { to: "song", id: latest.payload.commandId });
 
   const works = lastOf(heard("work_changed").filter((e) => e.actorId === creatureId), (e) => e.payload.entityId);
   const last = works.at(-1)?.payload;

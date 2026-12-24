@@ -51,6 +51,14 @@ it("tells nothing when nothing happened, or only what it did all day", () => {
   ]))).toEqual([]);
 });
 
+it("counts only finished tunes, and leads to the latest performance", () => {
+  const played = (commandId: string, status: "completed" | "running", actor = PIP) =>
+    event(1, { type: "action_status_changed", commandId, kind: "play", status, issuer: "mind" } as Payload, actor);
+  const lines = newsLines(facts([played("cmd_a", "completed"), played("cmd_b", "completed"), played("cmd_c", "running"), played("cmd_d", "completed", DOG)]));
+  expect(lines.map(say)).toEqual(["Pip played 2 tunes."]);
+  expect(lines[0]?.goal).toEqual({ to: "song", id: "cmd_b" });
+});
+
 it("has a line for each kind of news, with the place that it leads to", () => {
   const one = (events: WorldEvent[], more?: Parameters<typeof facts>[1]) => newsLines(facts(events, more)).map((l) => [say(l), l.goal && ("id" in l.goal ? l.goal.id : l.goal.to)]);
   expect(one([posted(letter(4, "creature"))])).toEqual([["A letter from Pip is waiting.", "letters"]]);

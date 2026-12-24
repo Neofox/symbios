@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { crackling, Flute, hearing, hertz, skinHertz } from "./flute.ts";
 import { KNOCKS } from "./hen-voice.ts";
+import { tune } from "./test-tune.ts";
 
-const tune = { eighthMillis: 200, notes: [{ pitch: 69, eighths: 2 }, { eighths: 1 }, { pitch: 72, eighths: 1 }, { pitch: 76, eighths: 4 }] };
 const near = { distance: 5, pan: 0 };
 
 interface Source { frequency: { value: number }; from: number; until: number }
@@ -93,6 +93,16 @@ describe("Flute", () => {
     flute.on = true;
     d.run(flute, 900, 1600);
     expect(d.heard().map(([hz]) => hz)).toEqual([440, 659]);
+  });
+
+  it("stops both a sounding tone and the next one already queued, on a pause", async () => {
+    const d = device(), flute = await woken(d);
+    d.run(flute, 0, 650);
+    expect(d.tones).toHaveLength(3);
+    const ends = d.tones.map(t => t.until);
+    flute.frame(undefined);
+    expect(d.tones[1]!.until).toBeLessThan(ends[1]!);
+    expect(d.tones[2]!.until).toBeLessThan(ends[2]!);
   });
 
   it("gives the device back after a while without a tune, and takes it again", async () => {

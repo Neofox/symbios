@@ -1,0 +1,44 @@
+/* Past performances. The paper and its ruled lines keep the creature's colours, even at night. */
+.hud .songbook{width:min(750px,100vw - 32px);max-height:calc(100dvh - 36px);border:0;inset:0;margin:auto;
+  padding:18px 20px 22px;font:inherit;color:var(--ink)}
+.songbook::backdrop{background:#10211db3}
+.songbook header,.songbook h1,.songbook .controls{display:flex;align-items:center;gap:8px}
+.songbook header>:first-child{margin-right:auto}
+.songbook h1 .pic{color:var(--good)}
+.songbook .spread{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:22px;margin-top:16px}
+.songbook .paper{background:var(--say);color:var(--say-ink);box-shadow:0 4px 0 var(--say-side);
+  padding:15px 18px 18px;border-radius:6px;corner-shape:notch}
+.songbook .paper p{font-size:14px;font-weight:600}
+.hud .songbook .paper h2{color:inherit;font-size:22px;line-height:1.3;margin-top:5px;overflow-wrap:anywhere;text-wrap:balance}
+.songbook .roll{position:relative;margin-top:14px;isolation:isolate}
+.songbook .notes{height:120px;background:repeating-linear-gradient(0deg,color-mix(in srgb,var(--say-ink),transparent 87%) 0 1px,transparent 1px 15px);
+  border-top:1px solid color-mix(in srgb,var(--say-ink),transparent 87%)}
+.songbook .notes i{position:absolute;height:8px;transform:translateY(-50%);background:#36785b;box-shadow:0 2px #225444;
+  border-right:1px solid var(--say);min-width:2px}
+.songbook .roll::before,.songbook .roll::after{content:"";position:absolute;inset:0 auto 0 0;background:var(--glow);pointer-events:none}
+.songbook .roll::before{width:var(--at);opacity:.28;z-index:-1}
+.songbook .roll::after{left:var(--at);width:3px;translate:-1px}
+.hud .songbook .roll input{position:absolute;inset:0;padding:0;margin:0;width:100%;height:100%;opacity:0;cursor:ew-resize}
+.songbook .roll:has(:focus-visible){outline:3px solid var(--say-ink);outline-offset:4px}
+.songbook .controls{margin-top:10px;flex-wrap:wrap}
+.songbook .paper+.controls{margin-top:18px}
+.hud .songbook .play{min-width:76px;background:var(--glow);color:var(--on-glow)}
+.hud .songbook .play:not(:disabled):hover{background:color-mix(in srgb,var(--glow),white 25%)}
+.hud .songbook time{margin-left:auto;font:13px var(--code);font-variant-numeric:tabular-nums}
+.hud .songbook input[readonly]{margin-top:10px;width:100%}
+.hud .songbook .soft:not(:empty){margin-top:10px}
+.songbook .tunes{display:grid;gap:5px;max-height:min(336px,53dvh);overflow:auto;scrollbar-width:thin}
+.songbook .tunes:not(:empty){margin:9px 0}
+.hud .songbook .tunes button{display:grid;gap:4px;justify-content:initial;padding:10px 12px;white-space:normal;text-align:left;overflow-wrap:anywhere}
+.hud .songbook .tunes [aria-current=true]{background:var(--say);color:var(--say-ink);box-shadow:inset 5px 0 var(--glow)}
+.songbook .tunes small{font:500 13px var(--plain)}
+@media(max-width:640px){
+  .hud .songbook{width:calc(100vw - 16px);max-width:100%;padding:12px;max-height:calc(100dvh - 24px)}
+  .songbook .spread{grid-template-columns:minmax(0,1fr);gap:16px;margin-top:12px}
+  .songbook .paper{padding:12px 14px 14px}
+  .songbook .notes{height:90px}
+  .songbook .tunes{max-height:32dvh}
+  .hud .songbook button{padding:0 9px}
+  .hud .songbook .play{min-width:62px}
+  .hud .songbook time{font-size:12px}
+}
