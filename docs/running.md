@@ -35,7 +35,7 @@ Genesis Island (`worlds/island`) has 512 × 80 × 512 half-metre blocks and 46 m
 
 ## Storage
 
-**Use a fresh store** after a change to the bundle, schedule, protocol or checkpoint format. Keep old saves with their matching runtime and bundle. The current build uses [checkpoint 23](adr/0034-chests-finds-books-and-the-sky.md), block format 3 and protocol 10.4.0, with weather law 3, rain law 3, soil law 6, liquids law 10, vegetation law 5, animals law 3, minds law 1, needs law 2, finds law 2, actions law 18 and navigation rules v3. The checkpoint changed last with [chests, finds and the sky](adr/0034-chests-finds-books-and-the-sky.md), the protocol, the animals, the needs, the finds and the actions with [things that want looking after](adr/0036-things-that-want-looking-after.md). See the [compatibility policy](../contracts/README.md#compatibility-policy).
+**Use a fresh store** after a change to the bundle, schedule, protocol or checkpoint format. Keep old saves with their matching runtime and bundle. The current build uses [checkpoint 23](adr/0034-chests-finds-books-and-the-sky.md), block format 3 and protocol 10.5.0, with weather law 3, rain law 3, soil law 6, liquids law 10, vegetation law 5, animals law 3, minds law 1, needs law 2, finds law 3, actions law 19 and navigation rules v3. The checkpoint changed last with [chests, finds and the sky](adr/0034-chests-finds-books-and-the-sky.md), the animals and the needs with [things that want looking after](adr/0036-things-that-want-looking-after.md), the protocol, the finds and the actions with [a boat that trades](adr/0037-a-boat-that-trades.md). See the [compatibility policy](../contracts/README.md#compatibility-policy).
 
 To use local PostgreSQL, copy `.env.example` to a new `.env` if needed, configure the local password and start the database with `docker compose -f infra/compose.yaml --env-file .env up -d`. Set `SYMBIOS_DATABASE_URL` in the runtime shell to a fresh database before launching Go. Each running world uses one dedicated PostgreSQL writer connection in addition to the read pool. Keep credentials out of Git.
 
@@ -282,7 +282,7 @@ After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh 
 | `cmd/mind`, `internal/mind` | The creature's mind: its core, its journal, its models, its database and its ledger |
 | `internal/pg` | Opens and migrates a PostgreSQL database |
 | `apps/web` | Observer client: protocol client and Three.js voxel renderer |
-| `contracts/v1` | Versioned JSON Schemas, the single source of truth (protocol 10.0.0) |
+| `contracts/v1` | Versioned JSON Schemas, the single source of truth (protocol 10.5.0) |
 | `generated`, `packages/contracts` | Generated Go and TypeScript bindings, never hand-written |
 | `worlds/island`, `worlds/fieldlab`, `worlds/seasonlab` | Island, field experiment and four-season lab inputs |
 | `cmd/worldlab` | Private viewer, weather diagnostics, hydrology, vegetation, workshop and home trials |

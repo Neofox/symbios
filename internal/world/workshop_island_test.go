@@ -441,7 +441,7 @@ func auditIslandUses(t *testing.T, m c.WorldManifest, opening c.BlockWorld) {
 	}
 	// Forward closure includes the item consumed to place each station
 	// and the tool needed to obtain an otherwise inaccessible raw product.
-	closure := func(sources map[c.Slug]bool) map[c.Slug]bool {
+	closure := func(sources map[c.Slug]bool, orders []c.TradeOrder) map[c.Slug]bool {
 		have := map[c.Slug]bool{}
 		for {
 			n := len(have)
@@ -461,6 +461,13 @@ func auditIslandUses(t *testing.T, m c.WorldManifest, opening c.BlockWorld) {
 					have[out.ItemType] = true
 				}
 			}
+			for _, order := range orders {
+				if !slices.ContainsFunc(order.Wants, func(x c.ItemStack) bool { return !have[x.ItemType] }) {
+					for _, g := range order.Gives {
+						have[g.ItemType] = true
+					}
+				}
+			}
 			if f := m.Workshop.Fishing; f != nil && have["tool.rod"] {
 				for _, catch := range f.Catches {
 					have[catch.ItemType] = true
@@ -471,7 +478,16 @@ func auditIslandUses(t *testing.T, m c.WorldManifest, opening c.BlockWorld) {
 			}
 		}
 	}
-	have := closure(raw)
+	orders := m.Finds.Trade.Orders
+	local := closure(raw, nil)
+	for _, order := range orders {
+		for _, w := range order.Wants {
+			if !local[w.ItemType] {
+				t.Errorf("boat asks for %s which the island cannot supply", w.ItemType)
+			}
+		}
+	}
+	have := closure(raw, orders)
 	// Follow each intermediate to a real sink. An ingredient in a chain
 	// ending in an unused result is itself a dead end.
 	for {
@@ -501,7 +517,11 @@ func auditIslandUses(t *testing.T, m c.WorldManifest, opening c.BlockWorld) {
 	delete(missing, "block.stone")
 	delete(missing, "curio.sea_chest") // what somebody else once made is no way round it
 	delete(missing, "curio.crate")
-	broken := closure(missing)
+	// Without a boat, the workshop must still need its bootstrap stone.
+	broken := closure(missing, nil)
+	if !closure(missing, orders)["material.glass"] {
+		t.Error("the boat did not supply glass for apples")
+	}
 	if broken["tool.knife"] || broken["station.workbench"] || broken["material.sap"] || broken["material.glass"] {
 		t.Error("missing bootstrap stone was not detected")
 	}

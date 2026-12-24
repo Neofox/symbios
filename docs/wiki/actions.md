@@ -68,7 +68,11 @@ The table gives configured time limits. The actual duration depends on the actio
 
 <!--@include: ./.generated/actions.md-->
 
-<!-- sources:worlds/island/manifest.json internal/world/observe.go internal/world/actions.go internal/world/pick_up.go internal/world/ladder.go internal/world/works.go internal/world/letters.go internal/world/containers.go internal/world/finds.go internal/world/edit.go internal/mind/decide.go -->
+<!-- sources:worlds/island/manifest.json internal/world/observe.go internal/world/actions.go internal/world/pick_up.go internal/world/ladder.go internal/world/works.go internal/world/letters.go internal/world/containers.go internal/world/finds.go internal/world/trade.go internal/world/edit.go internal/mind/decide.go -->
+
+## The little boat
+
+Now and then a little boat lies on the beach for one day. On its board stands what it wants and what it gives for that: six loaves of bread for a gramophone, say, or a dozen apples for glass. `put_in` brings it what it wants, from within 2 m, all at once or bit by bit. With the last thing you get what it promised, if there is room in the pack. What it has got it remembers, and it comes back for the rest. It comes more often once [the lighthouse](#the-old-lighthouse) shines. [Record](/source/docs/adr/0037-a-boat-that-trades.md.txt)
 
 ## The old lighthouse
 

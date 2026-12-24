@@ -5095,7 +5095,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^10\\.4\\.0$"
+        "pattern": "^10\\.5\\.0$"
       },
       "bundleId": {
         "$ref": "lab-start.schema.json#/$defs/LabDigest"
@@ -6517,7 +6517,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^10\\.4\\.0$"
+        "pattern": "^10\\.5\\.0$"
       },
       "checkpointVersion": {
         "type": "integer",
@@ -6836,7 +6836,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^10\\.4\\.0$"
+        "pattern": "^10\\.5\\.0$"
       },
       "bundleId": {
         "$ref": "#/$defs/LabDigest"
@@ -7013,7 +7013,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^10\\.4\\.0$"
+        "pattern": "^10\\.5\\.0$"
       },
       "profile": {
         "$ref": "#/$defs/LabProfile"
@@ -12022,7 +12022,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^10\\.4\\.0$"
+        "pattern": "^10\\.5\\.0$"
       },
       "worldId": {
         "$ref": "common.schema.json#/$defs/WorldId"

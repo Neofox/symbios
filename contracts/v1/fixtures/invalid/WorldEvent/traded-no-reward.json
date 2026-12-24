@@ -1,0 +1,27 @@
+{
+  "description": "A paid trade must name at least one reward.",
+  "expectPath": "/payload/trade/gives",
+  "data": {
+    "seq": 320,
+    "worldId": "wld_island",
+    "tick": 120015,
+    "simMillis": 12001500,
+    "wallUnixMillis": 1796649601500,
+    "subjectIds": [
+      "ent_find000018"
+    ],
+    "actorId": "ent_000001",
+    "correlationId": "cmd_trade00001",
+    "payload": {
+      "type": "traded",
+      "entityId": "ent_find000018",
+      "creatureId": "ent_000001",
+      "trade": {
+        "words": "Nineteen days of ship's biscuit! For six loaves of bread we leave you a machine that sings.",
+        "wants": [],
+        "gives": []
+      },
+      "done": true
+    }
+  }
+}

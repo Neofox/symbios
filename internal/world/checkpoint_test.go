@@ -134,7 +134,7 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 	}
 	wantJSON := []map[string]any{
 		{"name": "liquids", "version": 10.0, "cadence": 5.0, "phase": 0.0},
-		{"name": "actions", "version": 18.0, "cadence": 1.0, "phase": 0.0},
+		{"name": "actions", "version": 19.0, "cadence": 1.0, "phase": 0.0},
 	}
 	if !reflect.DeepEqual(schedule, wantJSON) {
 		t.Fatalf("saved schedule %v, want %v", schedule, wantJSON)
@@ -143,7 +143,7 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := r.schedule, []ScheduleEntry{{"liquids", 10, 5, 0}, {"actions", 18, 1, 0}}; !reflect.DeepEqual(got, want) {
+	if got, want := r.schedule, []ScheduleEntry{{"liquids", 10, 5, 0}, {"actions", 19, 1, 0}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("restored schedule %v, want %v", got, want)
 	}
 	if r.DurableCursor() != 42 {
@@ -307,7 +307,7 @@ func TestKernelRefusesAChangedSchedule(t *testing.T) {
 					t.Errorf("error %q does not name %s", err, w)
 				}
 			}
-			if want := []ScheduleEntry{{"liquids", 10, 5, 0}, {"actions", 18, 1, 0}}; !reflect.DeepEqual(r.schedule, want) {
+			if want := []ScheduleEntry{{"liquids", 10, 5, 0}, {"actions", 19, 1, 0}}; !reflect.DeepEqual(r.schedule, want) {
 				t.Errorf("a refused kernel rewrote the schedule: %v", r.schedule)
 			}
 		})
@@ -527,12 +527,12 @@ func TestCheckpoint20Island(t *testing.T) {
 		hash string
 	}{
 		{0, "26b30cea3921d981b710138a146a5767978b39a9c3dceba4e249e55e2fb30328"},
-		{3001, "5793b2e6d946917c4802b091daba5ec25328911cb0aefed48fbfef5d3ccf7eba"},
-		{12000, "9d135df920a0f445ba1a54f374d029afd0212a798087614f53ca5cbc898f34dd"},
+		{3001, "81ce578f6509a5e9f57f419a9108abdaa03f0cec249f81821281ff61d830c161"},
+		{12000, "b8694fba8c205cf9fa012458716d9a118762beea202313e9a038d7e1ca3a972b"},
 		// The largest checkpoint of the first simulated day under format 16,
 		// on the island before W2.2. The W2.2 island's checkpoint keeps
 		// growing through the day.
-		{51000, "d23c9cd36dbe245efd9c0c11e0d2a4abca4d3d621fa8443d02e90c78f359a5ba"},
+		{51000, "e857b37c08859fc03f6c1d641c8d25e81e1c23f33aae660842f69a7228d60719"},
 	} {
 		for s.Tick < tc.tick {
 			out, err := k.Step(s)

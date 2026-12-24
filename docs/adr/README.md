@@ -38,5 +38,6 @@
 | [0034](0034-chests-finds-books-and-the-sky.md) | A chest, things that wash ashore, books, six colours, 50 recipes and what the sky shows; protocol 10.2.0, checkpoint 23 and actions law 16 | Built 2026-12-24 |
 | [0035](0035-a-dog-and-a-stove.md) | A stray dog that can be won over, and a stove for a warm room; protocol 10.3.0, animals law 2 and actions law 17 | Built 2026-12-24 |
 | [0036](0036-things-that-want-looking-after.md) | Tools wear out, food goes off, a lighthouse to build up again, maps, hens and eggs; protocol 10.4.0, animals law 3, needs law 2, finds law 2 and actions law 18 | Built 2026-12-24 |
+| [0037](0037-a-boat-that-trades.md) | A little boat that wants things and gives rare ones for them; protocol 10.5.0, finds law 3 and actions law 19 | Built 2026-12-25 |
 
 New ADRs: copy the structure of an existing one (Context, Decision, Consequences, Alternatives, Open). Number sequentially. Never rewrite an accepted decision; supersede it with a new ADR. Resolving one of an ADR's open items is the exception: append a dated `Decided` section to that ADR.

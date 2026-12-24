@@ -279,9 +279,10 @@ func (ActionSystem) Dirty(*State) []int { return nil }
 // a container and takes them out, and a book grows page by page. Law 17: it calls,
 // feeds, strokes and names animals, and throws them something to run after. Law
 // 18: tools wear out, and it brings an old thing what it takes to be restored.
+// 19: a delivery can pay for an order on the boat.
 func (ActionSystem) Spec() SystemSpec {
 	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation}
-	return SystemSpec{Version: 18, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop", "animals", "minds", "needs", "finds"}, Reads: append(all, FacetWeather), Writes: all,
+	return SystemSpec{Version: 19, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop", "animals", "minds", "needs", "finds"}, Reads: append(all, FacetWeather), Writes: all,
 		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "entity_removed", "station_job_changed", "water_transferred", "inspected", "snow_cover_changed", "work_changed", "letter_posted", "letters_read", "fished", "animal_deed", "tool_worn_out", "restoration", "traded"}}
 }
 

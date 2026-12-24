@@ -1,6 +1,6 @@
 {
   "type": "welcome",
-  "protocolVersion": "10.4.0",
+  "protocolVersion": "10.5.0",
   "worldId": "wld_island",
   "creatureId": "ent_000001",
   "beginning": "ep_njk6yfewt8gav9j9h05k",

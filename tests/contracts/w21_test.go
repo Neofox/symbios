@@ -9,7 +9,7 @@ import (
 	c "symbios/generated/go/contracts"
 )
 
-// TestW21Contracts pins the protocol 10.4.0 surface: climate curves, winter rules, species
+// TestW21Contracts pins the protocol 10.5.0 surface: climate curves, winter rules, species
 // dormancy traits, snow cover and ice.
 func TestW21Contracts(t *testing.T) {
 	type object = map[string]any
@@ -43,11 +43,11 @@ func TestW21Contracts(t *testing.T) {
 	}
 
 	t.Run("protocol", func(t *testing.T) {
-		if c.CurrentProtocolVersion != "10.4.0" {
+		if c.CurrentProtocolVersion != "10.5.0" {
 			t.Fatalf("protocol = %s", c.CurrentProtocolVersion)
 		}
 		island := load("valid", "WorldManifest", "island")
-		if island["protocolVersion"] != "10.4.0" {
+		if island["protocolVersion"] != "10.5.0" {
 			t.Fatal(island["protocolVersion"])
 		}
 		check("WorldManifest", island, true)
