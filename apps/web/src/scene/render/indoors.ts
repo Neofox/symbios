@@ -287,8 +287,8 @@ class Survey {
         const at = [p.x + dx, p.y + dy, p.z + dz] as const, next = c.key(...at);
         if (free.has(next) || Math.abs(at[0] - x) > FAR || Math.abs(at[2] - z) > FAR || at[1] < y - BODY || at[1] >= y + HIGHEST) continue;
         if (c.solid(...at) || c.top(at[0], at[2]) < at[1] || !this.#inside(at[0], at[2]) || this.#opening(...at)) continue;
-        // A lower part of the floor belongs to the room, and what is under the floor does not.
-        if (at[1] < y && dy === 0) continue;
+        // A lower part of the floor belongs to the room. What is under the floor does not, nor a shaft.
+        if (at[1] < y && (dy === 0 || ![1, 2, 3].some((down) => c.solid(at[0], y - down, at[2])))) continue;
         free.add(next);
       }
     }
@@ -614,7 +614,7 @@ export class Indoors {
   }
 
   #openRooms(c: Cells, first: Room, eye: Point, chest: Point, open: Set<number>, seconds: number): void {
-    const far = Math.max(1, Math.hypot(eye.x - chest.x, eye.y - chest.y, eye.z - chest.z)), crossed = line(c, chest, eye);
+    const far = Math.max(1, Math.hypot(eye.x - chest.x, eye.y - chest.y, eye.z - chest.z)), crossed = [...new Set([chest, { ...chest, y: chest.y - 1.2 }].flatMap((from) => line(c, from, eye)))];
     for (const [room, since] of this.#between) if (since + seconds >= LEAVES || room === first) this.#between.delete(room);
       else this.#between.set(room, since + seconds);
     for (const key of crossed) {

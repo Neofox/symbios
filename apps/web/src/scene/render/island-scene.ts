@@ -522,7 +522,7 @@ export class IslandScene {
     if (this.#spare) return this.#spare;
     const spare = new Group(), block = painted(new BoxGeometry().deleteAttribute("normal").deleteAttribute("uv"), "#ffffff");
     spare.add(...this.cutaway.materials.map((material) => new Mesh(block, material)));
-    for (const id of FIXTURES) spare.add(AssetLibrary.instantiate(await this.lib.get(id)));
+    for (const id of FIXTURES) if (this.lib.definition(id)) spare.add(AssetLibrary.instantiate(await this.lib.get(id)));
     spare.traverse((part) => {
       if (part instanceof Mesh && part.geometry !== block) part.material = veiled(part.material as Material, { value: 1 });
     });

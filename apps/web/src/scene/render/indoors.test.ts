@@ -218,8 +218,8 @@ describe("houses of any shape", () => {
     const w = new Watch(world((set) => {
       hut(set, "stone_wall", [10, 10], [17, 17], 11, 0);
       box(set, "plank", [11, Y + 5, 11], [16, Y + 5, 16]);
-      // A hatch for the ladder.
-      set(11, Y + 5, 11, "air");
+      // A hatch for the ladder, on the side of the eye.
+      set(16, Y + 5, 16, "air");
     }));
     w.see([14.5, Y, 14.5], 45);
     expect(w.opened().every(([, y]) => y! >= Y)).toBe(true);
@@ -228,6 +228,18 @@ describe("houses of any shape", () => {
     w.see([14.5, Y + 6, 14.5], 45, { seconds: LONG });
     expect(w.opened().every(([, y]) => y! >= Y + 6)).toBe(true);
     expect(w.plan(Y + 6, [10, 10], [17, 17])).toEqual(["########", ...Array(6).fill("#......o"), "#ooooooo"]);
+  });
+
+  it("counts a lower part of the floor as part of the room", () => {
+    const w = new Watch(world((set) => {
+      box(set, "stone", [4, Y, 4], [24, Y + 1, 24]);
+      hut(set, "plank", [10, 10], [17, 17], 7);
+      box(set, "stone", [11, Y, 11], [16, Y, 16]);
+      box(set, "stone", [11, Y + 1, 11], [13, Y + 1, 16]);
+    }));
+    w.see([12.5, Y + 2, 14.5], 45);
+    expect(w.plan(Y + 2, [10, 10], [17, 17])[1]).toBe("#......o");
+    expect(w.plan(Y + 1, [10, 10], [17, 17])[1]).toBe("####...o");
   });
 
   it("opens a hut of earth like any other", () => {
