@@ -38,6 +38,7 @@ const PROOFS = [
   [21, "It finds, keeps, writes and looks up", [["internal/world", "TestAChest.*|TestABookGrowsPageByPage|TestThingsTurnUp|TestTheKernelTakesFinds|TestWhatTheSkyShows"], ["internal/mind", "TestItKeepsThingsInAChest|TestFoodInAChest|TestItFindsWhatLiesAbout|TestItWritesABook|TestItLooksUp|TestItGetsUpForTheNightSky"]]],
   [22, "It has drive", [["internal/mind", "TestItDoesNotSitAboutAllDay|TestItThinksUpAProject|TestItGetsOutOfItsFurniture"]]],
   [23, "A dog can be won over, and a room can be warm", [["internal/world", "TestADog.*|TestAStrangeDogKeepsItsDistance|TestWhatAFriendDoes|TestDealingWithAnimals|TestAStoveKeepsARoomWarm"], ["internal/mind", "TestItWinsTheDogOver|TestItLeavesAShyDogInPeace|TestItLightsTheStove"]]],
+  [24, "Things want looking after, and an old light can shine again", [["internal/world", "TestAToolWearsOut|TestDiggingWearsTheSpade|TestFoodGoesOff|TestNothingGoesOffWhileItDozes|TestHensLayEggs|TestTheLighthouseIsRestored|TestAnImpossibleRestoration|TestMapsLeadToSomething"], ["internal/mind", "TestItBuildsUpTheLighthouse|TestItHearsThatAToolIsWornOut|TestItLearnsThatFoodGoesOff|TestItReadsAMap|TestItTakesAnEgg"]]],
 ];
 const TRIPS = [
   ["home", "docs/superpowers/evidence/2026-12-21-plan6/home-commands.jsonl"],
