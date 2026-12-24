@@ -63,9 +63,9 @@ machine itself has no part in either: the gatekeeper does them.
   stays. 20 times a day at most.
 - **Reading** (`internal/gatekeeper/reading.go`). `open` fetches one page of the list: the
   Wikipedias and their sisters, Wikimedia Commons, Project Gutenberg, and the documentation
-  of Python and of the web at MDN. Only `https`, only `GET`, no query but Wikipedia's own
-  search, no cookie, no redirect off the list, and no address inside the house, whatever a
-  name says. It becomes plain text, is shown as what strangers wrote, and lands as a file in
+  of Python and of the web at MDN. Only `https`, only `GET`, no query, no cookie, no redirect off the list, and no address inside the house, whatever a
+  name says. A search of a wiki goes to the interface that Wikimedia has for programs, with
+  the words searched for and nothing else. It becomes plain text, is shown as what strangers wrote, and lands as a file in
   its home. 40 pages a day at most.
 
 The search for keys is a net below, and no wall: a key written in another way would pass
