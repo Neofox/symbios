@@ -1,4 +1,4 @@
-import type { ClockRules, Environment, LabFrame, WaterBody } from "@symbios/contracts";
+import type { ClockRules, Environment, LabFrame, Phenomenon, WaterBody } from "@symbios/contracts";
 import type { Picture } from "./ui.ts";
 import { sameSupport } from "../stream/field-session.ts";
 
@@ -75,6 +75,12 @@ export function partOfDay(timeOfDay: number): string {
   return parts.find(([until]) => hour < until)?.[1] ?? "Night";
 }
 
+/** What there is to look up at, in the order it is told, with its words and its picture. */
+const SIGHTS: readonly (readonly [Phenomenon, string, Picture])[] = [
+  ["thunder", "thunderstorm", "storm"], ["fog", "fog", "fog"], ["rainbow", "a rainbow", "rainbow"],
+  ["northern_lights", "northern lights", "lights"], ["shooting_stars", "shooting stars", "star"],
+];
+
 /** The weather over the creature in a few words, and the picture that goes with it. */
 export function weatherWords(env: Environment | undefined, timeOfDay: number): { text: string; picture: Picture } {
   const values = new Map(env?.variables.map((v) => [v.variable, v.value]));
@@ -82,6 +88,10 @@ export function weatherWords(env: Environment | undefined, timeOfDay: number): {
   const falls = values.get("precipitation_rate") ?? 0;
   const windy = (values.get("wind_speed") ?? 0) >= 8 ? ", windy" : "";
   const up = timeOfDay > 0.25 && timeOfDay < 0.75 ? "sun" : "moon";
+  const seen = SIGHTS.filter(([p]) => env?.phenomena?.includes(p));
+  const sights = seen.map(([, words]) => words).join(", "), picture = seen[0]?.[2];
+  // What one looks up at says enough of the sky around it, and only a rainbow leaves the rain in doubt.
+  if (picture) return { text: falls > 0 && picture === "rainbow" ? `${precipitationLabel(env).toLowerCase()}, ${sights}` : sights, picture };
   if (falls > 0) {
     const what = precipitationLabel(env).toLowerCase() as "rain" | "snow";
     const heavy = what === "rain" ? 8 : 4;

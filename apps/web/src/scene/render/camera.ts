@@ -52,6 +52,11 @@ const MAX_H = 320;
 const ORTHO_DIST = 320;
 /** Half-extent of the world the camera may pan over (the 256 m island plus sea). */
 const PAN_LIMIT = 135;
+/** The lowest that the camera stands over its target. Turned further down, it stays there and raises its eyes to the sky. */
+const LOWEST = 0.18;
+/** How far it raises them, and by how much its view widens then, in degrees. */
+const RAISED = 0.36, WIDER = 18;
+const FOV = 32;
 
 export class CameraRig {
   readonly ortho: OrthographicCamera;
@@ -70,10 +75,12 @@ export class CameraRig {
   #blend = 0; // 0 ortho → 1 perspective
   readonly #shift = { x: 0, y: 0 };
   #t = 0;
+  /** The pitch from before it looked up. */
+  #lookedDown = 0.48;
 
   constructor() {
     this.ortho = new OrthographicCamera(-1, 1, 1, -1, 1, 900);
-    this.persp = new PerspectiveCamera(32, 16 / 9, 0.1, 900);
+    this.persp = new PerspectiveCamera(FOV, 16 / 9, 0.1, 900);
     this.goal = structuredClone(BOOKMARKS.island!);
     this.cur = structuredClone(BOOKMARKS.island!);
     this.#blend = 0;
@@ -103,7 +110,24 @@ export class CameraRig {
 
   orbit(dYaw: number, dPitch: number): void {
     this.goal.yaw += dYaw;
-    this.goal.pitch = MathUtils.clamp(this.goal.pitch + dPitch, 0.18, this.maxPitch);
+    this.goal.pitch = MathUtils.clamp(this.goal.pitch + dPitch, LOWEST - RAISED, this.maxPitch);
+  }
+
+  /**
+   * Raises the eyes to the sky, and turns to `azimuth` if it is given: radians from north toward the east.
+   * Asked once more, it looks down again.
+   */
+  lookUp(azimuth?: number): void {
+    const { goal } = this;
+    if (goal.pitch < LOWEST) {
+      goal.pitch = this.#lookedDown;
+      return;
+    }
+    this.#lookedDown = goal.pitch;
+    goal.pitch = LOWEST - 0.8 * RAISED;
+    goal.height = MathUtils.clamp(goal.height, 8, 60);
+    goal.perspective = true;
+    if (azimuth !== undefined) goal.yaw += MathUtils.euclideanModulo(-azimuth - goal.yaw + Math.PI, 2 * Math.PI) - Math.PI;
   }
 
   zoom(factor: number): void {
@@ -153,7 +177,14 @@ export class CameraRig {
     this.cur.perspective = this.#blend > 0.5;
 
     const t = new Vector3(...this.cur.target);
-    const dir = new Vector3(Math.sin(this.cur.yaw) * Math.cos(this.cur.pitch), Math.sin(this.cur.pitch), Math.cos(this.cur.yaw) * Math.cos(this.cur.pitch));
+    // The map has no sky.
+    const pitch = Math.max(LOWEST, this.cur.pitch), raised = this.cur.perspective ? pitch - this.cur.pitch : 0;
+    const fov = FOV + WIDER * MathUtils.smoothstep(raised, 0, RAISED);
+    if (fov !== this.persp.fov) {
+      this.persp.fov = fov;
+      this.persp.updateProjectionMatrix();
+    }
+    const dir = new Vector3(Math.sin(this.cur.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(this.cur.yaw) * Math.cos(pitch));
     // Orthographic.
     const h = this.tall;
     this.ortho.left = (-h * this.#aspect) / 2;
@@ -168,6 +199,7 @@ export class CameraRig {
     this.persp.near = Math.max(0.05, dist * 0.02);
     this.persp.far = dist + 1400;
     this.persp.lookAt(t);
+    if (raised > 0) this.persp.rotateX(raised);
     for (const axis of ["x", "y"] as const) this.#shift[axis] += (this.offset[axis] - this.#shift[axis]) * k;
     const { x, y } = this.#shift;
     // Shown through a window on the same view that lies the other way.
