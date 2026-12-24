@@ -1,4 +1,4 @@
-import type { ClockRules, Letter, LetterFrom, NewLetter, WorldEvent } from "@symbios/contracts";
+import { validate, type ClockRules, type CommandId, type Letter, type LetterFrom, type NewLetter, type WorldEvent } from "@symbios/contracts";
 import { ObserverHttpError } from "../../observer.ts";
 import { islandTime } from "./mind-panel.ts";
 import { el, picture, upper } from "./ui.ts";
@@ -179,13 +179,34 @@ export class Mailbox {
 
 type Clock = Pick<ClockRules, "dayLengthMillis" | "startTimeOfDay" | "stepMillis">;
 
+type OpenSong = (id: CommandId) => void;
+
+/** Only a creature can attach a single performance to a letter. Never interpret a URL or any markup. */
+function invitation(l: Letter) {
+  if (l.from !== "creature") return;
+  const [body, id, another] = l.words.split("\n\n?song=");
+  if (!body?.trim() || id === undefined || another !== undefined) return;
+  const command = validate("CommandId", id);
+  if (command.ok) return { body, id: command.value };
+}
+
 /** One letter as a sheet of paper: the creature's in its own hand, and a visitor's with what became of it. */
-export function sheet(l: Letter, name: string, clock: Clock): HTMLElement {
+export function sheet(l: Letter, name: string, clock: Clock, openSong: OpenSong): HTMLElement {
   const item = el("li", `letter ${l.from satisfies LetterFrom}`);
   const own = l.from === "creature";
   const head = el("p", "who");
   head.append(el("span", own ? "own" : "", own ? name : l.name ?? "You"), el("time", "", upper(islandTime(l.writtenTick, clock))));
-  item.append(head, el("p", own ? "own words" : "words", l.words));
+  const song = invitation(l);
+  item.append(head, el("p", own ? "own words" : "words", song?.body ?? l.words));
+  if (song) {
+    const foot = el("p", "fate"), hear = el("button");
+    hear.type = "button";
+    hear.innerHTML = picture("song");
+    hear.append(el("span", "", "Hear this tune"));
+    hear.onclick = () => openSong(song.id);
+    foot.append(hear);
+    item.append(foot);
+  }
   if (!own) item.append(l.readTick === undefined ? el("p", "fate state waiting", "Waiting to be read") : el("p", "fate state read", `Read on ${islandTime(l.readTick, clock)}`));
   return item;
 }
@@ -194,6 +215,7 @@ export class LetterCard {
   readonly el = el("section", "card letters");
   readonly #box: Mailbox;
   readonly #clock: Clock;
+  readonly #openSong: OpenSong;
   readonly #changed: () => void;
   readonly #log = el("div", "page");
   readonly #list = el("ol");
@@ -213,7 +235,8 @@ export class LetterCard {
   /** What had the focus before the card took it. */
   #before: Element | null = null;
 
-  constructor(box: Mailbox, clock: Clock, changed: () => void) {
+  constructor(box: Mailbox, clock: Clock, changed: () => void, openSong: OpenSong) {
+    this.#openSong = openSong;
     this.#box = box;
     this.#clock = clock;
     this.#changed = changed;
@@ -325,7 +348,7 @@ export class LetterCard {
     for (const letter of letters) {
       let s = this.#sheets.get(letter.id);
       if (s?.letter !== letter || s.name !== this.#creature) {
-        const item = sheet(letter, this.#creature, this.#clock);
+        const item = sheet(letter, this.#creature, this.#clock, this.#openSong);
         if (s) {
           if (s.item === before) before = item;
           s.item.replaceWith(item);

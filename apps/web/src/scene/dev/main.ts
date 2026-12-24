@@ -485,7 +485,7 @@ async function main(): Promise<void> {
         if (shown.open && hud.toolsOpen) hud.toggleTools();
         clear();
         hud.refreshButtons();
-      });
+      }, id => songbook?.show(id));
       hud.addCard(shown.el);
       hud.addButton({ label: "Letters", picture: "letter", phone: "picture", hint: "Write to it, and read what it writes (L)", onClick: () => { shown.open = !shown.open; }, active: () => shown.open,
         news: () => ({ count: box.unopened, what: `new from ${itsName()}` }) });
