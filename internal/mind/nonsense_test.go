@@ -541,3 +541,29 @@ func TestWhateverAModelSays(t *testing.T) {
 		})
 	}
 }
+
+// It can shut itself in with furniture as well as with walls. Then it picks up
+// what is in its way.
+func TestItGetsOutOfItsFurniture(t *testing.T) {
+	t.Parallel()
+	all := []string{"furniture.table", "furniture.shelf", "furniture.sundial", "furniture.telescope", "furniture.bell", "furniture.scarecrow", "furniture.flag", "furniture.birdhouse", "furniture.chair", "furniture.vase", "furniture.wind_chime"}
+	var carries []contracts.ItemStack
+	var down []mind.Wish
+	for _, f := range all {
+		carries = append(carries, stack(f, 1))
+	}
+	for range 3 {
+		for _, f := range all {
+			down = append(down, mind.Wish{Do: mind.DoSetDown, What: f})
+		}
+	}
+	for _, seed := range []uint64{3, 5, 8} {
+		s := script(t, carries, steps(down[:12]...), steps(append(down[:0:0], mind.Wish{Do: mind.DoExplore, What: "south", Count: 3})...), goOn)
+		s.l = newLife(t, mind.Birth{Seed: seed}, true, s.think)
+		s.l.carries = carries
+		s.l.run(t, 30_000)
+		if s.l.path < 60 {
+			t.Errorf("creature %d went only %.0f m in fifty minutes: %s", seed, s.l.path, verbs(s.l))
+		}
+	}
+}
