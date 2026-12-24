@@ -47,10 +47,11 @@ meal 85 m away, a second chest was never set down when the first was full, the c
 outside when the northern lights ended before it had looked up, and four statements in the
 documents were wrong.
 
-A second look at the fixes found four more, all fixed with tests: with a full pack its own will
+A second look at the fixes found four more, all fixed, the first three with tests: with a full pack its own will
 asked for the same refused craft up to fifteen times a second, it learned from afar that the dog had
 grown closer, and to make room it laid down gemstones, the plank for its easel and the logs for
-its fire.
+its fire. The fourth could happen only once, at the switch from the old build: an attempt under
+way in the old save would have ended in a false lesson.
 
 ## Not checked
 
