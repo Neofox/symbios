@@ -159,6 +159,15 @@ var reasonScenarios = map[contracts.ActionReasonCode]reasonScenario{
 	contracts.ActionReasonCodeNotARod: islandScenario("fish/a stool", func(contracts.EntityID) contracts.ActionParams {
 		return contracts.ActionParams{FishParams: &contracts.FishParams{ItemType: "furniture.stool", Source: contracts.WaterSource{BodyID: "wb_pond"}}}
 	}),
+	contracts.ActionReasonCodeNotTame: {"handle_animal/calling a sheep", func(t *testing.T) contracts.ActionOutcome {
+		s := islandState(t)
+		return s.SubmitAction(workCommand(s, "cmd_reason001", handle("ent_000101", contracts.AnimalHandlingCall, "", "")), &StepOutput{})
+	}},
+	contracts.ActionReasonCodeShy: {"handle_animal/throwing a stick for a strange dog", func(t *testing.T) contracts.ActionOutcome {
+		s, m, _ := dogState(t, 9)
+		giveItem(t, s, pickUpActor, "material.twig", 1)
+		return s.SubmitAction(workCommand(s, "cmd_reason001", handle(m.ID, contracts.AnimalHandlingThrow, "material.twig", "")), &StepOutput{})
+	}},
 	contracts.ActionReasonCodeNotAContainer: islandScenario("put_in/a stool", func(stool contracts.EntityID) contracts.ActionParams {
 		return putIn(stool, "furniture.stool", 1)
 	}),

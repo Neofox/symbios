@@ -22,11 +22,11 @@ const (
 	usedToAt     = 300 // from here on it is used to a creature
 	friendAt     = 650
 	calmAlone    = 350 // and so far calm alone leads
-	trustOfMeal  = 60  // the first in twenty minutes
-	trustOfMore  = 10
-	trustOfTouch = 30 // the first in ten minutes
-	trustOfPlay  = 20 // the first in five minutes
-	trustOfCalm  = 3  // a minute
+	trustOfMeal  = 35  // the first in twenty minutes
+	trustOfMore  = 6
+	trustOfTouch = 20 // the first in ten minutes
+	trustOfPlay  = 12 // the first in five minutes
+	trustOfCalm  = 2  // a minute
 	fearOfChase  = 15 // at most every ten seconds
 
 	callWithin   = 40.0 // metres
@@ -65,9 +65,10 @@ type tameMind struct {
 	Who    c.EntityID `json:"who"`
 	Item   c.Slug     `json:"item"`
 	Spot   c.Vec3     `json:"spot"`
-	By     c.Tick     `json:"by"`   // when it gives the errand up
-	Path   []c.Vec3   `json:"path"` // where it goes, point by point
-	Next   c.Tick     `json:"next"` // when it may look for a way again
+	By     c.Tick     `json:"by"`    // when it gives the errand up
+	Path   []c.Vec3   `json:"path"`  // where it goes, point by point
+	Along  bool       `json:"along"` // it goes there to be with a creature
+	Next   c.Tick     `json:"next"`  // when it may look for a way again
 	// When it last ate, was stroked, played, was frightened, barked and brought
 	// something, and since when it counts the calm.
 	Fed     c.Tick `json:"fed"`
@@ -218,11 +219,20 @@ func (h *herd) tame(m *animalMind, e *c.Entity, sp c.AnimalSpecies, out *StepOut
 	switch {
 	case len(t.Path) > 0:
 		speed := sp.WalkMetersPerSecond
-		if away > high+6 || e.Animal.Mode == c.AnimalModeRun {
+		if t.Along && (away > high+6 || e.Animal.Mode == c.AnimalModeRun) {
 			speed = sp.Tame.RunMetersPerSecond
 		}
+		if t.Along && away > high && s.Tick >= t.Next { // the creature has gone on
+			if h.route(m, e, near.Transform.Position, (low+high)/2) {
+				t.Along = true
+			}
+			t.Next = s.Tick + s.ticksFor(1500)
+			if away > 40 {
+				t.Next = s.Tick + s.ticksFor(6000) // a long way is dear to look for
+			}
+		}
 		// It stops as soon as it is near enough.
-		if away <= (low+high)/2 && away >= low {
+		if t.Along && away <= (low+high)/2 {
 			t.Path = []c.Vec3{}
 			h.stay(m, e, c.AnimalModeWatch, 10)
 			return
@@ -234,7 +244,7 @@ func (h *herd) tame(m *animalMind, e *c.Entity, sp c.AnimalSpecies, out *StepOut
 			h.stay(m, e, c.AnimalModeWatch, 50)
 			return
 		}
-		t.Next = s.Tick + s.ticksFor(1500)
+		t.Along, t.Next = true, s.Tick+s.ticksFor(1500)
 	case s.Tick >= m.Until:
 		h.idles(m, e, sp, near, away, out)
 	}
@@ -354,7 +364,7 @@ func (h *herd) route(m *animalMind, e *c.Entity, to c.Vec3, within float64) bool
 	if why != "" || len(path) == 0 || slices.ContainsFunc(path, func(p c.Vec3) bool { q, ok := n.CellAt(p); return !ok || n.Ladder(q) }) {
 		return false
 	}
-	m.Tame.Path = path
+	m.Tame.Path, m.Tame.Along = path, false
 	return true
 }
 
