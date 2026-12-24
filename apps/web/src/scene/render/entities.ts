@@ -117,7 +117,7 @@ const AT_BELLY: [number, number, number] = [0, -2.4 / 16, 8 / 16];
 /** Milliseconds for which a creature looks at a small thing that it has picked up. */
 const LOOKS = 1900;
 /** A placed thing that fits a paw is no higher than this, in metres. There it is drawn at this much of its size, which is larger than life. */
-const IN_PAW = 0.6, HELD = 0.72;
+const IN_PAW = 0.65, HELD = 0.72;
 
 /** Seconds for a letter box's flag to go up or down. */
 const FLAG_SECONDS = 0.6;
@@ -809,7 +809,12 @@ export class EntityRegistry {
         const p = socket.position;
         o.position.set(-p.x, -p.y, -p.z).applyQuaternion(o.quaternion);
       }
-      if (assetId === slug) o.scale.setScalar(HELD);
+      // A find lies on the tip of its paw, where one sees it too when the paw is before its face.
+      if (assetId === slug) {
+        o.scale.setScalar(HELD);
+        o.position.set(0, -2.5 / 16, 0);
+        o.rotation.x = Math.PI / 2;
+      }
       if (!grip) {
         o.position.x += HAND_OFFSET[0];
         o.position.y += HAND_OFFSET[1];

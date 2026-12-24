@@ -1104,8 +1104,8 @@ describe("what a creature made", () => {
     expect(lid.rotation.x).toBeCloseTo(0);
   });
 
-  it("looks for a moment at a shell that it picked up, and not at a chest", async () => {
-    for (const [item, found] of [["curio.shell", true], ["furniture.chest", false]] as const) {
+  it("looks for a moment at a find that it picked up, and not at a chest", async () => {
+    for (const [item, found] of [["curio.shell", true], ["curio.feather", true], ["furniture.chest", false]] as const) {
       const { lib, registry, store, draw, interp } = await viewer();
       const thing = object(item, { construction: { anchor: { x: 40, y: 40, z: 40 }, footprint: lib.definition(item)!.footprint, rotation: 0, state: "complete", progress: 1 } });
       const actor = structuredClone(EntityFixtures["creature-with-inventory"]!);
