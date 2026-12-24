@@ -257,7 +257,7 @@ class Hearth {
   /** Call it every frame, with the fire that is heard then or nothing. */
   burn(fire: Burning | undefined): void {
     const now = this.#ctx.currentTime;
-    this.#level.gain.setTargetAtTime(fire ? 0.17 * crackling(fire) : 0, now, 0.25);
+    this.#level.gain.setTargetAtTime(fire ? 0.5 * crackling(fire) : 0, now, 0.25);
     if (!fire) return;
     this.#pan.pan.setTargetAtTime(fire.pan * 0.7, now, 0.1);
     this.#door.frequency.setTargetAtTime(fire.closed ? 1100 : 9000, now, 0.1);
