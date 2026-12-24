@@ -22,7 +22,7 @@ help keep my little room warm? I'm still cold inside."
 model is asked for it.
 
 - **It comes ashore by itself**, once: `finds.strays` names the species and the beach. It appears
-  on the first morning at least six hours after the world has heard of it, 24 m or more from any
+  on the first morning at least one hour after the world has heard of it, 24 m or more from any
   creature. Nobody is told.
 - **It remembers one thing: how it was treated.** Trust runs from 0 to 1,000. It grows with food
   (35, at most every twenty minutes), touch (20), play (12) and calm (2 a minute, up to 350), and

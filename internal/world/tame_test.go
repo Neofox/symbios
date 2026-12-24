@@ -114,7 +114,8 @@ func TestADogComesAshore(t *testing.T) {
 		t.Fatalf("it came %d times: %v", len(came), came)
 	}
 	e := s.Entity(id)
-	if f := float64(int64(came[0])%day)/float64(day) + 0.25; e.Animal.Species != "animal.dog" || came[0] < 216_000 || f > 1.4 && f < 1.26 || s.creatureWithin(e.Transform.Position, findsUnseen) {
+	// The world begins at six in the morning. By ten the morning is over.
+	if hour := math.Mod(6+24*float64(int64(came[0])%day)/float64(day), 24); e.Animal.Species != "animal.dog" || came[0] < 36_000 || hour < 5 || hour > 10 || s.creatureWithin(e.Transform.Position, findsUnseen) {
 		t.Errorf("it came at %d as %+v at %v", came[0], e.Animal, e.Transform.Position)
 	}
 	if *e.Animal.Trust != c.AnimalTrustStrange || *e.Label != "dog" {

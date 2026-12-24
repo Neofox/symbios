@@ -918,6 +918,12 @@
     {
       "kind": "clear",
       "targetEntityIds": []
+    },
+    {
+      "kind": "handle_animal",
+      "targetEntityIds": [
+        "ent_000115"
+      ]
     }
   ]
 }

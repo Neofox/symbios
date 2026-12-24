@@ -567,3 +567,42 @@ func TestItGetsOutOfItsFurniture(t *testing.T) {
 		}
 	}
 }
+
+// It can mean something that it has seen and that is not in sight now.
+func TestItMeansWhatItRemembers(t *testing.T) {
+	t.Parallel()
+	kind, news := "", ""
+	s := script(t, nil, steps(mind.Wish{Do: mind.DoExplore, What: "east", Count: 4}), steps(mind.Wish{Do: mind.DoExplore, What: "south", Count: 3}),
+		func(q mind.Question) mind.Answer {
+			return mind.Answer{Inwards: mind.Inwards{Steps: []mind.Wish{{Do: mind.DoLook, What: kind}, {Do: mind.DoLook, What: "the unicorns"}}}}
+		},
+		func(q mind.Question) mind.Answer { news += strings.Join(q.Scene.News, "\n"); return goOn(q) })
+	s.l.over = func() bool {
+		if s.n == 2 && s.l.mind.View != nil {
+			// Something that it has seen standing, and does not see now.
+			sight := map[string]bool{}
+			for _, o := range s.l.mind.View.Scenery {
+				sight[string(o.Kind)] = true
+				if o.Looks != nil {
+					_, name, _ := strings.Cut(string(*o.Looks), ".")
+					sight["scenery."+name] = true
+				}
+			}
+			kind = ""
+			for _, p := range s.l.mind.Known.Places {
+				name, ok := strings.CutPrefix(p.Kind, "scenery.")
+				if ok && !sight[p.Kind] && !strings.ContainsAny(name, "_.") && !slices.Contains([]string{"round", "apple", "plum"}, name) && (kind == "" || name < kind) {
+					kind = name
+				}
+			}
+		}
+		return s.n >= 6
+	}
+	s.l.run(t, 30_000)
+	if kind == "" {
+		t.Skip("it saw all that it knows")
+	}
+	if strings.Contains(news, "look at "+kind+", but you do not know") || !strings.Contains(news, "look at the unicorns, but you do not know what that is") {
+		t.Errorf("it wanted to look at %q and heard %s", kind, news)
+	}
+}

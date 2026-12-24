@@ -2186,7 +2186,7 @@ export const LabRequestFixtures: Readonly<Record<string, T.LabRequest>> = {
 export const LabRunFixtures: Readonly<Record<string, T.LabRun>> = {
   "fork": {
     "protocolVersion": "10.3.0",
-    "checkpointVersion": 22,
+    "checkpointVersion": 23,
     "key": {
       "family": "hydrology",
       "caseId": "irrigation",
@@ -3804,6 +3804,12 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
       {
         "kind": "clear",
         "targetEntityIds": []
+      },
+      {
+        "kind": "handle_animal",
+        "targetEntityIds": [
+          "ent_000115"
+        ]
       }
     ]
   },
@@ -5057,6 +5063,12 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
       {
         "kind": "clear",
         "targetEntityIds": []
+      },
+      {
+        "kind": "handle_animal",
+        "targetEntityIds": [
+          "ent_000115"
+        ]
       }
     ]
   },
@@ -6770,7 +6782,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
       "strays": [
         {
           "species": "animal.dog",
-          "afterMillis": 21600000,
+          "afterMillis": 3600000,
           "where": [
             "sand",
             "dune_sand"

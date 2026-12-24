@@ -1024,6 +1024,9 @@ func (m *Mind) means(w Wish, q Asking) (Step, string) {
 		if s.Kind = q.named(what, w.Do); s.Kind == "" || s.Kind == "material.water" {
 			s.Kind = cmp.Or(m.Known.waters(what, w.Do), s.Kind)
 		}
+		if s.Kind == "" {
+			s.Kind = m.Known.recalls(what)
+		}
 	}
 	const unknown = "you do not know what that is"
 	switch w.Do {
@@ -1167,6 +1170,23 @@ func isStation(kind string) bool {
 		return true
 	}
 	return false
+}
+
+// recalls is the kind of thing that a word means, among all that it has ever
+// seen. A thought speaks of the flax also when none is in sight.
+func (k *Known) recalls(what string) string {
+	word := strings.ToLower(strings.TrimPrefix(what, "the "))
+	best := ""
+	for _, kind := range slices.Sorted(maps.Keys(k.Kinds)) {
+		if name := strings.ToLower(plain(kind)); kind != what && name != word && name+"s" != word {
+			continue
+		}
+		// Rather one of which it knows where it stands.
+		if best == "" || k.knowsA(kind) && !k.knowsA(best) {
+			best = kind
+		}
+	}
+	return best
 }
 
 // named finds the thing a model means by a word: its exact name, or the name
