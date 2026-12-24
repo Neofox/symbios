@@ -1,0 +1,21 @@
+{
+  "commandId": "cmd_draw0007",
+  "worldId": "wld_island",
+  "creatureId": "ent_000001",
+  "issuer": "test_script",
+  "observedTick": 40,
+  "expiresAtTick": 340,
+  "issuedAtUnixMillis": 1796637604000,
+  "action": {
+    "kind": "break_ice",
+    "itemType": "block.stone",
+    "source": {
+      "bodyId": "wb_pond",
+      "cell": {
+        "x": 273,
+        "y": 18,
+        "z": 237
+      }
+    }
+  }
+}

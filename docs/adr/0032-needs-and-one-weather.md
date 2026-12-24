@@ -47,9 +47,9 @@ the viewer, which samples the southeast, drew rain where the creature does not l
 - The seasons keep the climate that they were judged by: one of the four series that passed.
   What is new is that it rains on all of the island at once. Three years in five climates
   test that. [Record](../superpowers/evidence/2026-12-24-needs/needs.md)
-- In winter ponds freeze, and nobody can drink from ice. A creature is thirsty then unless it
-  has something else to drink. Nothing comes of it, and it is worth a thought before the
-  first winter.
+- In winter ponds freeze. This record first said that nobody can drink from ice. In truth the
+  world let everybody drink straight through it, and only the mind left it alone.
+  [ADR 0033](0033-holes-in-the-ice.md) closes the ice and lets a creature break a hole.
 
 ## Alternatives
 

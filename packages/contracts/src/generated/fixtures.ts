@@ -4,6 +4,27 @@
 import type * as T from "./types.ts";
 
 export const ActionCommandFixtures: Readonly<Record<string, T.ActionCommand>> = {
+  "break-ice": {
+    "commandId": "cmd_draw0007",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 40,
+    "expiresAtTick": 340,
+    "issuedAtUnixMillis": 1796637604000,
+    "action": {
+      "kind": "break_ice",
+      "itemType": "block.stone",
+      "source": {
+        "bodyId": "wb_pond",
+        "cell": {
+          "x": 273,
+          "y": 18,
+          "z": 237
+        }
+      }
+    }
+  },
   "build-block": {
     "commandId": "cmd_01jf8z7a0000000000000000b1",
     "worldId": "wld_island",
@@ -5631,6 +5652,55 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
         "removed": []
       }
     }
+  },
+  "blocks-changed-ice-hole": {
+    "seq": 12,
+    "worldId": "wld_island",
+    "tick": 135,
+    "simMillis": 13500,
+    "wallUnixMillis": 1796637601500,
+    "subjectIds": [
+      "ent_000001"
+    ],
+    "payload": {
+      "type": "blocks_changed",
+      "cause": "ice",
+      "changes": [],
+      "chunks": [],
+      "scenery": [],
+      "water": {
+        "bodies": [
+          {
+            "id": "wb_pond",
+            "kind": "pool",
+            "anchor": {
+              "x": 273,
+              "y": 18,
+              "z": 237
+            },
+            "levelMm": 9000,
+            "volumeLiters": 125000,
+            "falls": [],
+            "frozen": true,
+            "holes": [
+              {
+                "x": 273,
+                "y": 18,
+                "z": 237
+              },
+              {
+                "x": 275,
+                "y": 18,
+                "z": 237
+              }
+            ]
+          }
+        ],
+        "removed": []
+      }
+    },
+    "actorId": "ent_000001",
+    "correlationId": "cmd_draw0007"
   },
   "blocks-changed-ice": {
     "seq": 12,

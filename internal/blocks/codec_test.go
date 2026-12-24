@@ -593,7 +593,7 @@ func TestNumbersPrintAsJavaScriptDoes(t *testing.T) {
 // vectors.
 func TestFingerprintSnowParity(t *testing.T) {
 	v := loadVectors(t)
-	var snowy, bare, thawed *fingerprintCase
+	var snowy, bare, thawed, holed *fingerprintCase
 	for i, c := range v.FingerprintCases {
 		switch {
 		case strings.HasPrefix(c.Name, "snow patches and a frozen body"):
@@ -602,9 +602,11 @@ func TestFingerprintSnowParity(t *testing.T) {
 			bare = &v.FingerprintCases[i]
 		case strings.HasPrefix(c.Name, "the same chunks, snow and bodies with the pool thawed"):
 			thawed = &v.FingerprintCases[i]
+		case strings.HasPrefix(c.Name, "the same chunks, snow and bodies with two holes in the ice"):
+			holed = &v.FingerprintCases[i]
 		}
 	}
-	if snowy == nil || bare == nil || thawed == nil || len(snowy.Snow) != 4 {
+	if snowy == nil || bare == nil || thawed == nil || holed == nil || len(snowy.Snow) != 4 {
 		t.Fatal("the vectors lack the snow fingerprint cases")
 	}
 	frozen := 0
@@ -621,6 +623,7 @@ func TestFingerprintSnowParity(t *testing.T) {
 		t.Fatalf("snowy world fingerprint %s, want %s", got, snowy.WorldFingerprint)
 	}
 	if WorldFingerprint(bare.ChunkFingerprints, bare.Water, nil, nil, nil) != bare.WorldFingerprint ||
+		WorldFingerprint(holed.ChunkFingerprints, holed.Water, nil, nil, holed.Snow) != holed.WorldFingerprint ||
 		WorldFingerprint(thawed.ChunkFingerprints, thawed.Water, nil, nil, thawed.Snow) != thawed.WorldFingerprint {
 		t.Fatal("a derived fingerprint differs from the vector")
 	}
