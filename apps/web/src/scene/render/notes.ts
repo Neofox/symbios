@@ -5,7 +5,7 @@ import { meshVoxels } from "../voxel/mesher.ts";
 import { buildPalette } from "../voxel/palette.ts";
 
 /**
- * The notes that float up from a flute, small voxel ones, each as its tone begins. So the melody can
+ * The notes that float up from a flute or a drum, small voxel ones, each as its tone begins. So the melody can
  * be seen with the sound off too. Each tone has its own colour. They are no part of the island, so its
  * light does not touch them: they are as clear in the shade and at night.
  */
@@ -78,7 +78,7 @@ export class FloatingNotes {
     return this.#flying.reduce((n, f) => n + f.length, 0);
   }
 
-  /** Lets go of a note at the flute's `end` for each tone of `id`'s tune that began since the last look. */
+  /** Lets go of a note at the instrument's `end` for each tone of `id`'s tune that began since the last look. */
   follow(id: string, playing: Playing | undefined, end: Vector3 | undefined): void {
     if (!playing) {
       this.#tunes.delete(id);

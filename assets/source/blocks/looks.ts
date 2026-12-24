@@ -9,7 +9,9 @@
  *   layers anchored to block y, so strata line up across columns, chunks and regions;
  * - grass-type top blocks carry a lip of LIP_VOXELS art voxels on their exposed sides, drawn as
  *   face colour only (it never adds geometry, so it cannot move feet or collision);
- * - inlaid masonry repeats a flush diamond on near tops and sides, keeping the plain far tones;
+ * - a motif divides each near top and side of its material in art voxels, the same on every block: the
+ *   flush diamond of inlaid masonry, the boards of painted wood and the joints of glazed tiles. The far
+ *   level keeps the plain tones;
  * - no per-block noise; lighting detail is baked corner AO only.
  *
  * Building brushes and nine-grid edges (Plan 6), for the building materials of the island's templates
@@ -26,7 +28,7 @@
  * - a floor material (plank) lays its brush flat on near top faces, rows along z (rows[bz mod h][bx mod w])
  *   and over the top edge: a floor is one layer with nothing built above it, so by its layer or its edge
  *   it would be one flat colour;
- * - the brush is near-level detail, like the diamond: the far level draws the brush's first tone, the
+ * - the brush is near-level detail, like a motif: the far level draws the brush's first tone, the
  *   material's `top` and `side`, and the edges at both levels;
  * - every tone is a ramp tone of the study (study_<ramp>_<n>, assets/source/blocks/study-ramps.json),
  *   and `ramp` holds the lightest and darkest tones drawn, which differ in hue as well as value.
@@ -51,6 +53,12 @@ export interface BlockEdges {
   readonly ridge?: string;
 }
 
+/** A picture of VOXELS_PER_BLOCK x VOXELS_PER_BLOCK tone-index digits, the top row first, as one sees a wall. */
+export interface BlockMotif {
+  readonly tones: readonly string[];
+  readonly rows: readonly string[];
+}
+
 export interface BlockLookSource {
   /** Top-face tones: a base and an optional alternate. */
   readonly top: readonly [string] | readonly [string, string];
@@ -66,8 +74,8 @@ export interface BlockLookSource {
   readonly farTop?: string;
   /** A building material's ramp ends, light then dark; the hue test reads these. */
   readonly ramp?: readonly [string, string];
-  /** Near-level diamond, inlay then backing. */
-  readonly diamond?: readonly [string, string];
+  /** Near-level picture on each top and side. */
+  readonly motif?: BlockMotif;
   /** Near-level tile pattern of a building material, on every face. */
   readonly brush?: BlockBrush;
   /** Edge tones of a building material, at both levels. */
@@ -98,13 +106,29 @@ const RAMPS = {
   brick_wall: ["#dc8758", "#873b3c"], // coral firebrick to plum clay
   thatch_roof: ["#efce74", "#926344"], // new straw to russet reeds
   dyed_plank: ["#58a4a1", "#395077"], // lagoon green to indigo
-  yellow_tile: ["#ffdc64", "#b25b32"], // saffron glaze to copper
   felt: ["#f6eedd", "#b3968a"], // cream fleece to warm taupe
   dyed_felt: ["#7fa6d0", "#44558c"], // cornflower to indigo
   thatch: ["#d2bc72", "#7f6a4a"], // straw to weathered brown
 } as const satisfies Record<string, readonly [string, string]>;
 
 const built = (r: readonly [string, string]): BlockLookSource => ({ top: [r[0]], side: [r[0], r[1]], ramp: r });
+
+/** An inlay flush with its backing. */
+const DIAMOND = ["11100111", "11000011", "10011001", "00100100", "00100100", "10011001", "11000011", "11100111"];
+/** Two boards, with a groove under each. */
+const BOARDS = ["00000000", "00000000", "00000000", "11111111", "00000000", "00000000", "00000000", "11111111"];
+/** One tile with a joint around it on two sides, which its neighbours complete, and a glint of its glaze. */
+const TILE = ["10000000", "10220000", "10200000", "10000000", "10000000", "10000000", "10000000", "11111111"];
+
+/**
+ * The six colours of the dye pots, on wood, felt and tile. Somebody paints pictures with these blocks. So
+ * each is one plain colour on every side, with no bands, and a block of one colour stands off a block of any
+ * other in lightness as well as in hue, which is what is left of a colour in the evening. The wood shows its
+ * boards, the tile its joints and its shine, and the felt nothing at all.
+ */
+const painted = (paint: string, groove: string): BlockLookSource => ({ top: [paint], side: [paint], ramp: [paint, groove], motif: { tones: [paint, groove], rows: BOARDS } });
+const dyed = (wool: string, fold: string): BlockLookSource => ({ top: [wool], side: [wool], ramp: [wool, fold] });
+const tile = (glaze: string, joint: string, glint: string): BlockLookSource => ({ top: [glaze], side: [glaze], ramp: [glaze, joint], motif: { tones: [glaze, joint, glint], rows: TILE } });
 
 /**
  * A brushed building material: the brush near, its first tone far (top and side), the edges at both
@@ -235,7 +259,7 @@ export const BLOCK_LOOKS: Readonly<Record<string, BlockLookSource>> = {
   coal: { top: ["#363945"], side: ["#252836", "#161a26"] },
   iron_ore: { top: ["#ed9055"], side: ["#da7038", "#ba492d"] },
   gemstone: { top: ["#57f4d6"], side: ["#24c6b6", "#12849b"] },
-  iron_mosaic: { ...built(RAMPS.iron_mosaic), diamond: RAMPS.iron_mosaic },
+  iron_mosaic: { ...built(RAMPS.iron_mosaic), motif: { tones: RAMPS.iron_mosaic, rows: DIAMOND } },
   ore: { top: ["ore.iron"], side: ["ore.iron", "ore.iron_dark"] },
   path: { top: ["path.mid"], side: SOIL },
   tilled_soil: { top: ["soil.tilled", "soil.wet"], side: SOIL, pattern: "rows", farTop: "soil.tilled_dark" },
@@ -252,7 +276,24 @@ export const BLOCK_LOOKS: Readonly<Record<string, BlockLookSource>> = {
   thatch_roof: built(RAMPS.thatch_roof),
   wattle_wall: WATTLE_WALL,
   dyed_plank: built(RAMPS.dyed_plank),
-  yellow_tile: { ...built(RAMPS.yellow_tile), diamond: RAMPS.yellow_tile },
+  yellow_tile: tile("#f5c945", "#c98a2f", "#ffe9a0"),
   felt: built(RAMPS.felt),
   dyed_felt: built(RAMPS.dyed_felt),
+  red_plank: painted("#bd463b", "#8d3339"),
+  red_felt: dyed("#c55a5c", "#7f3350"),
+  red_tile: tile("#d63a30", "#8f2642", "#f7a184"),
+  blue_plank: painted("#30568c", "#2b3f74"),
+  blue_felt: dyed("#4166a8", "#34407f"),
+  blue_tile: tile("#204ea2", "#232f70", "#7fb4ea"),
+  yellow_plank: painted("#e4b645", "#c08338"),
+  yellow_felt: dyed("#ecc968", "#b98443"),
+  green_plank: painted("#5a9652", "#3b7252"),
+  green_felt: dyed("#78b069", "#3f7a62"),
+  green_tile: tile("#2f9a62", "#1c6460", "#a0e6b0"),
+  black_plank: painted("#3a363f", "#26262f"),
+  black_felt: dyed("#403d49", "#23283a"),
+  black_tile: { ...tile("#25252e", "#524e5c", "#7d86a0"), ramp: ["#524e5c", "#25252e"] },
+  white_plank: painted("#ece7dc", "#c4bebf"),
+  white_felt: dyed("#f1f0ee", "#b4bacb"),
+  white_tile: tile("#f8f8f4", "#b9c6d2", "#ffffff"),
 };

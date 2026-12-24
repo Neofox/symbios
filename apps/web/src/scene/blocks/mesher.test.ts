@@ -1492,6 +1492,68 @@ it("keeps dyed plank and yellow tile distinct from plain building blocks at both
   }
 });
 
+describe("motifs", () => {
+  const COLOURS = ["black", "blue", "red", "green", "yellow", "white"] as const;
+  const KINDS = ["plank", "felt", "tile"] as const;
+
+  /** The tone names of one face of a lone block, the top row first, as one sees it from outside. */
+  function seen(slug: string, face: number, beside: readonly (readonly [number, number, number])[] = []): string[][] {
+    const at = [5, 5, 5] as const, d = new Dense({ x: 16, y: 16, z: 16 }).set(...at, slug);
+    for (const [x, y, z] of beside) d.set(at[0] + x, at[1] + y, at[2] + z, "stone");
+    const out = Array.from({ length: 8 }, () => Array<string>(8).fill(""));
+    for (const quad of quads([meshChunk(d.store(), 0, LOOKS).fine], d.origin)) {
+      const { axis, lo, hi } = extent(quad);
+      if (quad.face !== face || lo.some((v, k) => [0, 1, 2].filter((i) => i !== axis)[k] === undefined || v < 0)) continue;
+      const [a, b] = [0, 1, 2].filter((i) => i !== axis) as [number, number];
+      const corners = quad.corners.map((c) => [(c[a]! - at[a]!) * 8, (c[b]! - at[b]!) * 8] as const);
+      if (corners.some(([u, v]) => u < 0 || v < 0 || u > 8 || v > 8)) continue;
+      const us = corners.map(([u]) => u), vs = corners.map(([, v]) => v);
+      for (let v = Math.min(...vs); v < Math.max(...vs); v++) for (let u = Math.min(...us); u < Math.max(...us); u++) {
+        // Sides: the height, and to the right as one faces them. Tops: along x, with z toward the eye.
+        const [across, down] = axis === 0 ? [face === 0 ? 7 - v : v, 7 - u] : axis === 1 ? [u, v] : [face === 5 ? 7 - u : u, 7 - v];
+        expect(out[down]![across]).toBe("");
+        out[down]![across] = LOOKS.tones[quad.tone]!;
+      }
+    }
+    return out;
+  }
+
+  it("shows the boards, the joints and the glint the right way up on every side, also in a corner", () => {
+    for (const slug of ["red_plank", "blue_tile", "yellow_tile"]) {
+      const { tones, rows } = BLOCK_LOOKS[slug]!.motif!;
+      const want = rows.map((r) => [...r].map((c) => tones[Number(c)]!));
+      for (const face of [0, 1, 2, 4, 5]) {
+        expect(seen(slug, face), `${slug} ${face}`).toEqual(want);
+        // Uneven contact shade cuts the pieces along the diagonal, one way or the other, and moves none.
+        for (const beside of [[[1, 1, 1]], [[-1, 1, 1]], [[1, 1, -1], [1, -1, 1]], [[-1, -1, -1]]] as const) expect(seen(slug, face, beside), `${slug} ${face} ${beside}`).toEqual(want);
+      }
+    }
+  });
+
+  it("gives each colour one tone from afar and on every side, and tells it from the others by lightness alone", () => {
+    for (const kind of KINDS) {
+      const light = COLOURS.map((colour) => {
+        const { top, side } = BLOCK_LOOKS[`${colour}_${kind}`]!;
+        expect([top, side], `${colour} ${kind}`).toEqual([[top[0]], [top[0]]]);
+        return lum(hexOf(top[0]));
+      });
+      light.slice(1).forEach((l, i) => expect(l - light[i]!, `${COLOURS[i]} and ${COLOURS[i + 1]} ${kind}`).toBeGreaterThan(12));
+    }
+  });
+
+  it("tells wood, felt and tile of one colour apart", () => {
+    for (const colour of COLOURS) {
+      const [plank, felt, tile] = KINDS.map((kind) => new Set(seen(`${colour}_${kind}`, 4).flat()));
+      expect([plank!.size, felt!.size, tile!.size], colour).toEqual([2, 1, 3]);
+    }
+  });
+
+  it("refuses a motif that is not eight by eight", () => {
+    const red_plank = { ...BLOCK_LOOKS.red_plank!, motif: { tones: ["#ffffff"], rows: ["0000"] } };
+    expect(() => compileLooks(islandRules().materials, { ...BLOCK_LOOKS, red_plank })).toThrow(/red_plank.*motif/);
+  });
+});
+
 // ---- snow cover ----
 
 describe("snow tint", () => {

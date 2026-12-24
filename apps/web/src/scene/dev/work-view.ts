@@ -1,16 +1,18 @@
 import type { Entity, PaintRow, Work, WorkKind } from "@symbios/contracts";
-import { kindOf, PIGMENTS, shapeGrid, pictureGrid } from "../render/works.ts";
+import { BOTTLE, kindOf, PIGMENTS, shapeGrid, pictureGrid } from "../render/works.ts";
 import type { VoxelGrid } from "../voxel/grid.ts";
-import { el, picture } from "./ui.ts";
+import { el, PHONE, picture } from "./ui.ts";
 
-/** What the creature made, seen large: the words on their board, the picture on its cloth, and a carving to turn around. */
+/** What the creature made, seen large: the words on their board, the picture on its cloth, a carving to turn around and a book to leaf through. */
 
-const WHAT: Record<WorkKind, string> = { words: "A sign", picture: "A picture", shape: "A carving" };
+const WHAT: Record<WorkKind, string> = { words: "A sign", picture: "A picture", shape: "A carving", pages: "A book" };
+const FLAG = "furniture.flag";
 
-/** The heading and the line under it. A title is somebody's text, like the words. */
-export function caption(work: Work, maker: string): { title: string; by: string } {
+/** The heading and the line under it. A title is somebody's text, like the words. `on` is the item that bears it. */
+export function caption(work: Work, maker: string, on?: string): { title: string; by: string } {
+  if (on === BOTTLE) return { title: work.title ?? "A letter in a bottle", by: "Nobody knows who wrote it" };
   const kind = kindOf(work);
-  const what = kind ? WHAT[kind] : "A work";
+  const what = on === FLAG ? "A flag" : kind ? WHAT[kind] : "A work";
   return work.title ? { title: work.title, by: `${what} by ${maker}` } : { title: what, by: `by ${maker}` };
 }
 
@@ -159,6 +161,57 @@ class Turntable {
   }
 }
 
+/** The pages that lie open together, by their places in the book: a spread, or a single one on a narrow screen. */
+export function spreadAt(place: number, count: number, wide: boolean): number[] {
+  const first = Math.max(0, Math.min(wide ? place - (place % 2) : place, count - 1));
+  return wide ? [first, first + 1] : [first];
+}
+
+/** A book, open at some of its pages. One turns them with the buttons or the arrow keys. */
+class Leaves {
+  readonly el = el("div", "leaves");
+  readonly #book = el("div", "book");
+  readonly #told = el("p", "soft");
+  readonly #back = el("button", "", "Back");
+  readonly #on = el("button", "", "Next page");
+  readonly #wide = !matchMedia(PHONE).matches;
+  readonly #pages: readonly string[];
+  /** The first page that lies open, counted from 0. */
+  place: number;
+
+  constructor(pages: readonly string[], place: number) {
+    this.#pages = pages;
+    this.place = place;
+    this.#back.type = this.#on.type = "button";
+    this.#back.onclick = () => this.turn(-1);
+    this.#on.onclick = () => this.turn(1);
+    this.#told.setAttribute("aria-live", "polite");
+    const bar = el("div", "bar");
+    bar.append(this.#back, this.#told, this.#on);
+    this.el.append(this.#book, bar);
+    this.turn(0);
+  }
+
+  turn(by: number): void {
+    const step = this.#wide ? 2 : 1, count = this.#pages.length;
+    const goal = this.place + by * step;
+    if (goal >= 0 && goal < count) this.place = goal;
+    const open = spreadAt(this.place, count, this.#wide);
+    this.place = open[0]!;
+    this.#book.replaceChildren(...open.map((i) => {
+      const text = this.#pages[i] ?? "", page = el("p", "own leaf", text);
+      page.style.setProperty("--long", String(text.length));
+      if (i < count) page.dataset.number = String(i + 1);
+      return page;
+    }));
+    const there = open.filter((i) => i < count).map((i) => i + 1);
+    this.#told.textContent = `${there.length > 1 ? `Pages ${there.join(" and ")}` : `Page ${there[0]}`} of ${count}`;
+    this.#back.disabled = this.place === 0;
+    this.#on.disabled = this.place + step >= count;
+    this.el.dataset.single = String(count <= step);
+  }
+}
+
 export class WorkView {
   /** It hangs beside the cards, so that it can be seen while they are hidden. */
   readonly #root = el("div", "hud");
@@ -170,6 +223,7 @@ export class WorkView {
   #work: Work | undefined;
   #key = "";
   #table: Turntable | undefined;
+  #leaves: Leaves | undefined;
 
   constructor(parent: HTMLElement) {
     const d = this.#dialog;
@@ -195,9 +249,13 @@ export class WorkView {
     }
     d.addEventListener("close", () => {
       this.#table?.stop();
-      this.#table = this.#id = this.#work = undefined;
+      this.#table = this.#leaves = this.#id = this.#work = undefined;
       this.#key = "";
       this.#shown.replaceChildren();
+    });
+    d.addEventListener("keydown", (e) => {
+      const way = { ArrowLeft: -1, ArrowRight: 1 }[(e as KeyboardEvent).key];
+      if (way) this.#leaves?.turn(way);
     });
     this.#root.append(d);
     parent.append(this.#root);
@@ -213,20 +271,20 @@ export class WorkView {
     if (work) setTimeout(() => {
       this.#id = e.id;
       if (!this.open) this.#dialog.showModal();
-      this.#fill(work, maker);
+      this.#fill(work, maker, e.placedItemType);
     });
   }
 
   /** Follows the work while it is looked at. When it is gone, so is the view. */
   update(entities: ReadonlyMap<string, Entity>, maker: string): void {
     if (!this.open || !this.#id) return;
-    const work = entities.get(this.#id)?.work;
-    if (work) this.#fill(work, maker);
+    const e = entities.get(this.#id), work = e?.work;
+    if (work) this.#fill(work, maker, e.placedItemType);
     else this.#dialog.close();
   }
 
-  #fill(work: Work, maker: string): void {
-    const { title, by } = caption(work, maker);
+  #fill(work: Work, maker: string, on: string | undefined): void {
+    const { title, by } = caption(work, maker, on);
     this.#title.textContent = title;
     this.#by.textContent = by;
     if (work === this.#work) return;
@@ -236,10 +294,13 @@ export class WorkView {
     this.#key = key;
     this.#table?.stop();
     this.#table = undefined;
-    this.#dialog.dataset.kind = kindOf(work) ?? "";
+    // Whoever reads while a page is added stays where it is.
+    const place = this.#leaves?.place ?? 0;
+    this.#leaves = undefined;
+    this.#dialog.dataset.kind = on === FLAG ? "flag" : kindOf(work) ?? "";
     this.#shown.replaceChildren();
     if (work.words) {
-      const board = el("p", "own board", work.words);
+      const board = el("p", on === BOTTLE ? "own sheet" : "own board", work.words);
       board.style.setProperty("--long", String(work.words.length));
       this.#shown.append(board);
     }
@@ -250,6 +311,10 @@ export class WorkView {
       const cloth = el("div", "cloth");
       cloth.append(canvas);
       this.#shown.append(cloth);
+    }
+    if (work.pages) {
+      this.#leaves = new Leaves(work.pages, place);
+      this.#shown.append(this.#leaves.el);
     }
     if (work.shape) {
       this.#table = new Turntable(work.shape);

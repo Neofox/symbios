@@ -127,11 +127,30 @@ describe("resting", () => {
     expect(perchFor({ ...pose, activity: doing("inspect", d.id) }, false, tall)).toBeUndefined();
   });
 
+  it.each(TURNS)("sits on a chair with its back to the chair's, turned %i quarters, wherever it came from", (rotation) => {
+    const c = { ...stool(rotation), id: "ent_chair", assetId: "furniture.chair", placedItemType: "furniture.chair" };
+    const at = objectStance(c.construction!, volume), room = around([c], { height: () => 22 * V, seat: (id) => (id === "furniture.chair" ? { x: 0, y: 9 * V, z: V } : undefined) });
+    for (const [x, z] of [[0, 0.8], [0.7, 0], [0, -0.8]] as const) {
+      const p = perchFor({ ...beside(c, x, z), activity: doing("rest", c.id) }, false, room)!;
+      expect(p).toMatchObject({ kind: "seat", y: at.y + 9 * V, yaw: at.yaw });
+      expect(p.x - at.x).toBeCloseTo(V * Math.sin(at.yaw), 9);
+      expect(p.z - at.z).toBeCloseTo(V * Math.cos(at.yaw), 9);
+    }
+  });
+
+  it("sits down in the middle of a rug, turned to where it came from", () => {
+    const r = turned({ ...bed, id: "ent_rug", assetId: "furniture.rug", placedItemType: "furniture.rug", affordances: ["inspect", "rest"] }, 1, { width: 3, depth: 2 });
+    const at = objectStance(r.construction!, volume), pose = beside(r, 0.9, 0.4);
+    const p = perchFor({ ...pose, activity: doing("rest", r.id) }, false, around([r], { height: () => V }))!;
+    expect(p).toMatchObject({ kind: "rug", x: at.x, y: at.y + V, z: at.z });
+    expect(p.yaw).toBeCloseTo(Math.atan2(pose.x - at.x, pose.z - at.z), 9);
+  });
+
   it("rests on the ground without a seat of sitting height", () => {
     const s = stool(0);
     const pose = beside(s, 0, 0.7);
     expect(perchFor({ ...pose, activity: doing("rest") }, false, around([s]))).toBeUndefined();
-    for (const height of [undefined, 0.1, 1.4]) expect(perchFor({ ...pose, activity: doing("rest", s.id) }, false, around([s], { height: () => height })), String(height)).toBeUndefined();
+    for (const height of [undefined, 0.15, 1.4]) expect(perchFor({ ...pose, activity: doing("rest", s.id) }, false, around([s], { height: () => height })), String(height)).toBeUndefined();
     const { construction: _, ...log } = s;
     expect(perchFor({ ...pose, activity: doing("rest", s.id) }, false, around([log]))).toBeUndefined();
     expect(perchFor({ ...pose, activity: { ...doing("rest", s.id), phase: "approach" } }, false, around([s]))).toBeUndefined();
