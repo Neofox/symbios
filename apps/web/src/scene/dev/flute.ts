@@ -1,11 +1,13 @@
 import type { Splash } from "../cast.ts";
 import { type Playing, type Sound, soundsOf } from "../tune.ts";
+import { chance } from "../typing.ts";
 
 /**
  * The voice of the creature's flute and of its drum, made from oscillators and a little breath, without a recording.
  * It keeps time with the world: each frame says how far the tune is, and the tones of the next moment
  * are laid out from there. So whoever comes late, or turns the sound on, hears it from the right place.
- * The plop of a fishing float and of a catch that leaves the water come from the same device.
+ * The plop of a fishing float and of a catch that leaves the water come from the same device, and so does
+ * the crackle of a fire near by.
  *
  * A browser lets a page sound only once somebody clicked or pressed a key: `wake` is for that moment.
  */
@@ -40,6 +42,18 @@ export interface Heard extends Playing, From {}
 /** A line that is on its way through the air or out of the water, and what it stirred last. */
 export interface Fishing extends From {
   readonly splash: Splash | undefined;
+}
+
+/** A fire that burns. */
+export interface Burning extends From {
+  /** In a stove, so that one hears it through the door. */
+  readonly closed: boolean;
+}
+
+/** How loud a fire is over a distance in metres: whole beside it, faint across the yard, and nothing from farther off. A stove's is softer. */
+export function crackling({ distance, closed }: Pick<Burning, "distance" | "closed">): number {
+  const loud = (closed ? 0.4 : 1) / (1 + (distance / 5) ** 2);
+  return loud < 0.03 ? 0 : loud;
 }
 /** A splash that is older than this, in seconds, is over. */
 const FRESH = 0.25;
@@ -209,11 +223,70 @@ function plop(ctx: AudioContext, { breath }: Way, size: number, { distance, pan 
   drops.stop(now + 0.8);
 }
 
+/** Seconds in which a fire cracks once, or not at all, and how often it does. */
+const SNAP = 0.085, SNAPS = 0.2;
+
+/** A fire: a low breath that never stops, and now and then a piece of wood that cracks. */
+class Hearth {
+  readonly #ctx: AudioContext;
+  readonly #breath: AudioBuffer;
+  readonly #level: GainNode;
+  readonly #door: BiquadFilterNode;
+  readonly #pan: StereoPannerNode;
+  #next = 0;
+
+  constructor(ctx: AudioContext, { breath }: Way) {
+    this.#ctx = ctx;
+    this.#breath = breath;
+    this.#level = ctx.createGain();
+    this.#level.gain.value = 0;
+    this.#door = ctx.createBiquadFilter();
+    this.#door.type = "lowpass";
+    this.#pan = ctx.createStereoPanner();
+    this.#door.connect(this.#level).connect(this.#pan).connect(ctx.destination);
+    const draught = ctx.createBufferSource(), low = ctx.createBiquadFilter(), soft = ctx.createGain();
+    draught.buffer = breath;
+    draught.loop = true;
+    low.type = "lowpass";
+    low.frequency.value = 210;
+    soft.gain.value = 0.22;
+    draught.connect(low).connect(soft).connect(this.#door);
+    draught.start(ctx.currentTime);
+  }
+
+  /** Call it every frame, with the fire that is heard then or nothing. */
+  burn(fire: Burning | undefined): void {
+    const now = this.#ctx.currentTime;
+    this.#level.gain.setTargetAtTime(fire ? 0.17 * crackling(fire) : 0, now, 0.25);
+    if (!fire) return;
+    this.#pan.pan.setTargetAtTime(fire.pan * 0.7, now, 0.1);
+    this.#door.frequency.setTargetAtTime(fire.closed ? 1100 : 9000, now, 0.1);
+    for (this.#next = Math.max(this.#next, Math.ceil(now / SNAP)); this.#next * SNAP < now + AHEAD; this.#next++) {
+      if (chance(this.#next, 1) < SNAPS) this.#crack(this.#next * SNAP + SNAP * chance(this.#next, 2), chance(this.#next, 3));
+    }
+  }
+
+  #crack(at: number, how: number): void {
+    const snap = this.#ctx.createBufferSource(), wood = this.#ctx.createBiquadFilter(), gone = this.#ctx.createGain();
+    snap.buffer = this.#breath;
+    wood.type = "bandpass";
+    // Small ones are high and short. Few are loud.
+    wood.frequency.value = 900 + 3200 * (1 - how) ** 2;
+    wood.Q.value = 1.6;
+    gone.gain.setValueAtTime(0.35 + 2.1 * how ** 4, at);
+    gone.gain.setTargetAtTime(0, at + 0.001, 0.004 + 0.016 * how);
+    snap.connect(wood).connect(gone).connect(this.#door);
+    snap.start(at, how * 0.8);
+    snap.stop(at + 0.16);
+  }
+}
+
 export class Flute {
   readonly #make: () => AudioContext;
   #on: boolean;
   #ctx: AudioContext | undefined;
   #way: Way | undefined;
+  #hearth: Hearth | undefined;
   #waking = false;
   /** The browser has let it sound once, so it can take the device again by itself. */
   #allowed = false;
@@ -261,12 +334,13 @@ export class Flute {
   }
 
   /** Call it every frame, with what is heard then or nothing. */
-  frame(heard: Heard | undefined, fishing?: Fishing): void {
+  frame(heard: Heard | undefined, fishing?: Fishing, fire?: Burning): void {
     const ctx = this.#ctx, way = this.#way;
-    this.#heard = (heard ?? fishing) !== undefined && this.#on;
+    this.#heard = (heard ?? fishing ?? fire) !== undefined && this.#on;
     if (!ctx || !way) return;
     if (!this.#heard) {
       this.#hush();
+      this.#hearth?.burn(undefined);
       if (ctx.state !== "running") return;
       this.#quietSince ??= ctx.currentTime;
       if (ctx.currentTime - this.#quietSince > IDLE) void ctx.suspend();
@@ -274,6 +348,8 @@ export class Flute {
     }
     this.#quietSince = undefined;
     if (ctx.state !== "running") return this.#resume(ctx);
+    if (fire) this.#hearth ??= new Hearth(ctx, way);
+    this.#hearth?.burn(fire);
     const splash = fishing?.splash;
     if (splash && splash.key !== this.#splashed) {
       this.#splashed = splash.key;

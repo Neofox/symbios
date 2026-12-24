@@ -20,7 +20,7 @@ import { MindCard, nameOf, watchMind } from "./mind-panel.ts";
 import { hasVegetationSamples, loadCharts } from "./vegetation-charts.ts";
 import { calendarLabel, seasonLabel } from "./readings.ts";
 import { bindCameraInput } from "./input.ts";
-import { Flute, hearing } from "./flute.ts";
+import { type Burning, crackling, Flute, hearing } from "./flute.ts";
 import { LetterCard, Mailbox } from "./letters.ts";
 import { WorkView } from "./work-view.ts";
 import { PHONE, upper } from "./ui.ts";
@@ -460,7 +460,7 @@ async function main(): Promise<void> {
   // ---- its flute, its drum and its float. A recording that plays faster or stands still would only squeak.
   const flute = live ? new Flute(localStorage.getItem(SOUND) !== "off") : undefined;
   if (flute) {
-    const sound = { label: "Sound", hint: "The sound of its flute and its drum, and of the water when it fishes", active: () => flute.on, onClick: () => {
+    const sound = { label: "Sound", hint: "The sound of its flute and its drum, of the water when it fishes, and of a fire near by", active: () => flute.on, onClick: () => {
       flute.on = !flute.on;
       localStorage.setItem(SOUND, flute.on ? "on" : "off");
     } };
@@ -595,7 +595,13 @@ async function main(): Promise<void> {
       const { playing } = scene, ear = playing && scene.hear(playing.id);
       // Between a throw and a catch there is nothing to hear from the float.
       const cast = scene.entities.cast(CREATURE), bank = cast && (cast.afloat ?? 0) < 1 && scene.hear(CREATURE);
-      flute.frame(ear && hearing(ear.distance) > 0 ? { ...playing, ...ear } : undefined, bank && hearing(bank.distance) > 0 ? { ...bank, splash: cast.splash } : undefined);
+      // Of several fires one hears the one that is loudest here.
+      let fire: Burning | undefined;
+      for (const { id, closed } of scene.entities.fires()) {
+        const from = scene.hear(id), here = from && { ...from, closed };
+        if (here && crackling(here) > (fire ? crackling(fire) : 0)) fire = here;
+      }
+      flute.frame(ear && hearing(ear.distance) > 0 ? { ...playing, ...ear } : undefined, bank && hearing(bank.distance) > 0 ? { ...bank, splash: cast.splash } : undefined, fire);
     }
     if (now - statusTimer > 250 || (lab && scene.fieldFrame !== hudFrame)) {
       statusTimer = now;
