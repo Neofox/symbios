@@ -37,7 +37,7 @@ export function burning(sunElevation: number, rain: number): number {
 /** Which way the first beam looks at a moment of the world, in radians from +x toward +z. The other one looks the other way. */
 export const bearingAt = (simMillis: number): number => (MathUtils.euclideanModulo(simMillis, TURN_MILLIS) / TURN_MILLIS) * TAU;
 
-/** What every lit material and the sea know of it. */
+/** What every lit material and exposed water know of it. */
 export const beaconUniforms = {
   /** The lamp's x and z, and the unit vector along the beams. */
   uBeacon: { value: new Vector4(0, 0, 1, 0) },

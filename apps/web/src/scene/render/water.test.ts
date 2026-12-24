@@ -20,7 +20,9 @@ interface Quad {
   readonly normal: readonly [number, number, number];
 }
 
-function quads(m: WaterMeshData): Quad[] {
+type SurfaceGeometry = Pick<WaterMeshData, "positions" | "normals" | "indices">;
+
+function quads(m: SurfaceGeometry): Quad[] {
   const out: Quad[] = [];
   for (let t = 0; t < m.indices.length; t += 3) {
     const ids = [m.indices[t]!, m.indices[t + 1]!, m.indices[t + 2]!];
@@ -40,7 +42,7 @@ function quads(m: WaterMeshData): Quad[] {
  * included. Positions are float32, so y is compared as float32: -0.3 m, a level a one-cell pool
  * reaches (plan 5, W1), is not exact.
  */
-function topCells(meshes: Iterable<WaterMeshData>, y: number): Set<string> {
+function topCells(meshes: Iterable<SurfaceGeometry>, y: number): Set<string> {
   const cells = new Set<string>();
   const f32 = Math.fround(y);
   for (const m of meshes) {
@@ -747,4 +749,24 @@ describe("lighting", () => {
     expect(l.waterLight[0]).toBeGreaterThan(1.5 * l.waterLight[2]);
     rig.dispose();
   });
+});
+
+it("lets a lighthouse beam cross a pond but stops it at the edge of a bridge over that same water", () => {
+  const water = [body("p1", { x: 4, y: 3, z: 4 }, -300)];
+  const pond = (covered: boolean) => fixture((set) => {
+    floor(set);
+    carve(set, 3, [[4, 4], [5, 4]]);
+    if (covered) set(5, 6, 4, "plank");
+  }, water);
+  const rig = createWater();
+  const exposure = () => Array.from((rig.group.children[0] as Mesh).geometry.getAttribute("exposure").array);
+  const a = pond(true);
+  rig.apply(a.ground);
+  expect(exposure()).toEqual([1, 1, 1, 1, 0, 0, 0, 0]);
+  expect(rig.material.fragmentShader).toContain("uBeaconLight.r > 0.0 && vExposure > 0.5");
+  const b = pond(false);
+  const { ground, pub } = editBetween(a, b);
+  rig.apply(ground, pub);
+  expect(exposure()).toEqual([1, 1, 1, 1]);
+  rig.dispose();
 });
