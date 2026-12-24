@@ -330,7 +330,9 @@ func (m *Mind) perform(o contracts.Observation, seen []thing, s *Step) (outcome,
 			return m.head(o, s)
 		}
 		if ground, ok := strings.CutPrefix(s.Kind, groundGroup); ok {
-			if !m.toGround(o, s, ground) {
+			if standsBy(o, ground) {
+				return done, ""
+			} else if !m.toGround(o, s, ground) {
 				return stuck, "nowhere_to_find"
 			}
 			return acting, ""
@@ -360,7 +362,7 @@ func (m *Mind) perform(o contracts.Observation, seen []thing, s *Step) (outcome,
 			switch {
 			case did(Stay):
 				return done, ""
-			case did(GoTo):
+			case did(GoTo) || standsBy(o, ground):
 				return m.act(s, Idea{Verb: Stay, Kind: s.Kind, Why: "It has a look at the " + plain(ground) + "."}, contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: 4000}}, o), ""
 			case last != "" || !m.toGround(o, s, ground):
 				return stuck, "nowhere_to_find"
@@ -951,6 +953,13 @@ func (m *Mind) dig(o contracts.Observation, s *Step, kind string) (outcome, Resu
 		return done, "there_was_no_more"
 	}
 	return stuck, "nowhere_to_find"
+}
+
+// standsBy says whether there is some of a ground right beside it.
+func standsBy(o contracts.Observation, ground string) bool {
+	return slices.ContainsFunc(o.Blocks.Nearby, func(b contracts.ObservedBlock) bool {
+		return string(b.Material) == ground && distance(o.Self.Transform.Position, middle(o, b.B)) <= digReach
+	})
 }
 
 // toGround walks to the nearest block of a ground that it sees or remembers.

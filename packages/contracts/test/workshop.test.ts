@@ -63,8 +63,8 @@ it("bounds recipe sides, work time, processing time and the number of recipes", 
   expect(accepts({ durationMillis: 0 })).toBe(false);
   expect(accepts({ durationMillis: 1, processMillis: 43200000 })).toBe(true);
   for (const processMillis of [0, 43200001]) expect(accepts({ processMillis })).toBe(false);
-  for (const n of [128, 129]) {
-    expect(validate("WorldManifest", { ...island, recipes: Array(n).fill(recipe) }).ok).toBe(n === 128);
+  for (const n of [256, 257]) {
+    expect(validate("WorldManifest", { ...island, recipes: Array(n).fill(recipe) }).ok).toBe(n === 256);
   }
 });
 

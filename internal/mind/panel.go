@@ -128,7 +128,7 @@ func (m *Mind) inside(p *contracts.MindPanel) {
 	}
 	p.Next = first(p.Next, 12)
 	if j := in.Project; j != nil {
-		p.Project = &contracts.PanelProject{Title: text(j.Title), Why: text(j.Why), Since: j.Since, Steps: []contracts.PanelStep{}}
+		p.Project = &contracts.PanelProject{Title: text(j.Title), Why: text(j.Why), Since: m.yonder(j.Since), Steps: []contracts.PanelStep{}}
 		for _, s := range j.Steps {
 			p.Project.Steps = append(p.Project.Steps, contracts.PanelStep{Text: text(s.Text), Done: s.Done})
 		}
@@ -482,6 +482,8 @@ func (r Result) words() string {
 		return "it knows no water near by to fish in"
 	case Result(contracts.ActionReasonCodeNotARod):
 		return "one cannot fish with that"
+	case "drawn_out":
+		return "it has drawn and carved so much today that nothing comes to its mind any more, and tomorrow is another day"
 	case "no_picture":
 		return "it could not think of what it should look like"
 	case "no_letters":
