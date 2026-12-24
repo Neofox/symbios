@@ -84,6 +84,12 @@ func islandPrices() []c.Recipe {
 	fired("fire_twig", one("material.charcoal"), "material.twig", 4, stack("material.twig", 8))
 	fired("fire_plank", one("material.charcoal"), "block.plank", 6, stack("block.plank", 6))
 	fired("fire_log", one("material.charcoal"), "block.log", 12, stack("block.log", 3))
+	add("stove", "", one("station.stove"), stack("block.cobble", 6), stack("material.wet_clay", 2)).DurationMillis = 5000
+	for i, fuel := range []c.ItemStack{stack("material.twig", 8), stack("block.plank", 6), stack("block.log", 3)} {
+		// The same wood as in a campfire, and it burns eight times longer.
+		fired([]c.Slug{"stove_twig", "stove_plank", "stove_log"}[i], one("material.charcoal"), fuel.ItemType, []int64{32, 48, 96}[i], fuel)
+		prices[len(prices)-1].StationAssetID = ptr(c.Slug("station.stove"))
+	}
 	fired("campfire_soup", one("food.mushroom_soup"), "material.twig", 1, stack("material.mushroom", 2), one("material.herb"), water, twigs)
 	fired("campfire_tea", one("food.herb_tea"), "material.twig", 1, one("material.herb"), water, twigs)
 	for _, fuel := range []c.ItemStack{twigs, plank} {
@@ -454,7 +460,7 @@ func auditIslandUses(t *testing.T, m c.WorldManifest, opening c.BlockWorld) {
 		}
 	}
 	stations, tools := len(m.Workshop.Stations), len(m.Workshop.Tools)
-	if stations != 6 || tools != 4 || len(deadEnds) != 0 {
+	if stations != 7 || tools != 4 || len(deadEnds) != 0 {
 		t.Fatal(stations, tools, deadEnds)
 	}
 	missing := maps.Clone(raw)

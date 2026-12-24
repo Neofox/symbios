@@ -110,7 +110,8 @@
         "assetId": { "$ref": "common.schema.json#/$defs/Slug" },
         "mode": { "$ref": "#/$defs/StationMode" },
         "heatLimit": { "type": "integer", "minimum": 0, "maximum": 1000 },
-        "restrictedAir": { "type": "boolean" }
+        "restrictedAir": { "type": "boolean" },
+        "burnsLonger": { "type": "integer", "minimum": 2, "maximum": 16, "description": "So many times longer than in the open a fire burns in it." }
       }
     },
     "ObjectRule": {

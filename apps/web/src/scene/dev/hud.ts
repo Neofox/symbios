@@ -294,13 +294,16 @@ function warningBlocks({ warnings }: HudState): Block[] {
 
 // ---- what was clicked
 
-/** What cooks on a campfire. Every other recipe of its burns wood down to charcoal. */
+/** What cooks on a campfire. Every other recipe of its, and all of a stove's, burn wood down to charcoal. */
 const COOKS: Readonly<Record<string, string>> = {
   "recipe.grilled_fish_twig": "a fish", "recipe.grilled_fish_plank": "a fish", "recipe.campfire_soup": "a soup", "recipe.campfire_tea": "a tea",
 };
 
-function fireWords({ job }: Entity): string {
-  if (!job) return "Cold, only a ring of stones";
+/** What a fire is made in, as it is without one. */
+const HEARTHS: Readonly<Record<string, string>> = { "station.campfire": "Cold, only a ring of stones", "station.stove": "Cold" };
+
+function fireWords(cold: string, { job }: Entity): string {
+  if (!job) return cold;
   const cooks = COOKS[job.recipeId];
   return job.state === "running" ? `Burning${cooks ? `, with ${cooks} on it` : ""}` : cooks ? `Burnt out, ${cooks} is ready on it` : "Burnt out, charcoal in it";
 }
@@ -339,7 +342,8 @@ export function pickedBlocks(e: Entity, s: Pick<HudState, "workshop" | "name" | 
   if (e.placedItemType && e.construction?.state === "complete") {
     const isPlaced = (rule: ObjectRule | StationRule) => rule.itemType === e.placedItemType && rule.assetId === e.assetId;
     const station = s.workshop.stations.find(isPlaced);
-    if (station?.itemType === "station.campfire") facts.push(fireWords(e));
+    const cold = station && HEARTHS[station.itemType];
+    if (cold) facts.push(fireWords(cold, e));
     else if (station?.mode === "processing") facts.push({ idle: "Empty and ready for work", working: "Working", ready: "Done, ready to collect" }[stationVariant(e)]);
     const object = s.workshop.objects.find(isPlaced);
     if (object?.bears && !e.work) facts.push(...object.bears.map((kind) => (e.placedItemType === BOTTLE ? "There is no letter in it" : BARE[kind])));

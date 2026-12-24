@@ -17,20 +17,20 @@ export default {
     const v = new Vol(ctx, [-8, 0, -8], [7, 31, 7]);
     const stones = ["fieldstone.face", "rock.mid", "fieldstone.edge", "fieldstone.face", "rock.dark"].map(c);
     const clay = c("clay.mid");
-    /** Courses of stones, three high with their joint, each course set off from the one below. */
+    /** Courses of stones, three high with their joint, each course set off from the one below. They run around the body. */
     const wall = (x: number, y: number, z: number) => {
-      const course = Math.floor(y / 3), along = x + z + 40 + (course % 2) * 2 + (z > 3 ? 1 : 0);
+      const course = Math.floor(y / 3), turn = Math.atan2(x + 2.5, z + 0.5) / (2 * Math.PI) + 0.5;
+      const along = Math.floor(turn * 40) + (course % 2) * 2;
       if (y % 3 === 2 || along % 4 === 3) return clay;
-      return stones[Math.floor(ctx.hash3(course, Math.floor(along / 4), z > 3 ? 1 : x > 0 ? 2 : 3, 77) * stones.length)]!;
+      return stones[Math.floor(ctx.hash3(course, Math.floor(along / 4) % 10, 0, 81) * stones.length)]!;
     };
     // The body stands left of the middle, x -7 to 3, on a slab. Its corners and shoulders are round.
     v.box(-8, 0, -7, 4, 1, 6, c("rock.dark")).box(-8, 1, 6, 4, 1, 6, c("fieldstone.face"));
     const round = (y0: number, y1: number, less: number) => {
-      v.box(-7 + less, y0, -5 + less, 3 - less, y1, 4 - less, wall);
-      v.box(-6 + less, y0, -6 + less, 2 - less, y1, 5 - less, wall);
+      for (const [side, front] of [[0, 2], [1, 1], [2, 0]] as const) v.box(-7 + less + side, y0, -6 + less + front, 3 - less - side, y1, 5 - less - front, wall);
     };
-    round(2, 13, 0);
-    round(14, 14, 1);
+    round(2, 12, 0);
+    round(13, 14, 1);
     round(15, 15, 2);
     // The firebox, with an iron frame around its mouth and a sill for the ashes.
     v.box(-5, 3, 5, 1, 10, 5, c("iron.mid")).set(-5, 10, 5, clay);
@@ -38,13 +38,14 @@ export default {
     v.box(-4, 4, 0, 0, 9, 5, 0).box(-4, 4, 0, 0, 9, 0, c("cave.deep")).box(-4, 3, 1, 0, 3, 5, c("cave.dark"));
     for (const x of [-5, 1]) v.box(x, 4, 1, x, 9, 4, c("cave.dark"));
     v.box(-4, 10, 1, 0, 10, 4, c("cave.dark")).box(-4, 2, 6, 0, 2, 6, c("iron.light"));
-    // The hob: an iron plate let into the top, with a ring in it.
-    v.box(-5, 16, -1, 1, 16, 3, c("iron.mid")).box(-3, 16, 0, -1, 16, 2, c("rock.deep"));
+    // The hob: an iron plate let into the top. Its ring is hot or not, so it belongs to the states.
+    v.box(-5, 15, -1, 1, 16, 3, c("iron.mid")).box(-3, 16, 0, -1, 16, 2, 0);
     // The pipe goes up at the back, takes a step to the side and ends in a wide mouth.
     const pipe = (x: number, y0: number, y1: number, r = 1.6) => v.cyl(x, -3, r, y0, y1, (_x, y) => c(y % 5 === 1 ? "clay.light" : "clay.brick"));
-    pipe(-2, 15, 22);
-    v.box(-4, 21, -4, 1, 23, -3, c("clay.brick")).box(-4, 21, -4, -4, 21, -3, 0);
-    pipe(0, 23, 29);
+    pipe(-2, 15, 21);
+    v.box(-3, 22, -4, 0, 22, -3, c("clay.light"));
+    pipe(-1, 22, 23);
+    pipe(0, 24, 29);
     v.cyl(0, -3, 2.3, 30, 31, c("clay.light")).cyl(0, -3, 1.2, 30, 31, 0).cyl(0, -3, 1.2, 29, 29, c("cave.deep"));
 
     // Split logs beside it, their fresh ends to the front.
@@ -67,13 +68,15 @@ export default {
     };
     const idle = new Vol(ctx, [-8, 0, 0], [7, 16, 7]);
     door(idle);
+    idle.box(-3, 16, 0, -1, 16, 2, c("rock.deep"));
     // Kindling is laid, and waits.
     idle.box(-4, 4, 3, 0, 4, 3, c("bark.dark")).box(-3, 5, 2, -1, 5, 4, c("bark.mid"));
 
     const working = new Vol(ctx, [-8, 0, 0], [7, 16, 7]);
     door(working);
-    working.box(-4, 4, 1, 0, 9, 1, c("ember")).box(-3, 5, 1, -1, 8, 1, c("flame.deep"));
-    working.box(-4, 4, 2, 0, 4, 4, c("ember")).box(-3, 4, 4, -2, 4, 5, c("flame.deep")).set(0, 4, 5, c("flame.deep"));
+    // The fire fills the box right behind the bars, so that one sees it glow from the side too.
+    working.box(-4, 4, 1, 0, 9, 3, c("ember")).box(-4, 4, 3, 0, 7, 3, c("flame.deep")).box(-3, 4, 3, -1, 5, 3, c("flame.mid"));
+    working.box(-4, 4, 4, 0, 4, 5, (x, _y, z) => c((x + z) % 2 ? "ember" : "flame.deep"));
     // The ring of the hob is hot.
     working.box(-3, 16, 0, -1, 16, 2, c("ember")).set(-2, 16, 1, c("flame.deep"));
     const tongue = (name: string, at: V3, high: number, wide: number): PartDef => {
@@ -87,6 +90,7 @@ export default {
 
     const ready = new Vol(ctx, [-8, 0, 0], [7, 16, 7]);
     // The door stands open against the wall. In the box lies charcoal, some of it still red.
+    ready.box(-3, 16, 0, -1, 16, 2, c("rock.deep"));
     ready.box(-6, 3, 6, -6, 10, 6, c("iron.light")).box(-7, 3, 6, -7, 10, 7, c("iron.mid")).box(-7, 5, 7, -7, 8, 7, c("cave.dark")).set(-7, 7, 7, c("brass.worn"));
     ready.box(-4, 4, 1, 0, 4, 4, c("ruin.mid")).box(-4, 5, 2, -2, 6, 3, c("cave.deep")).box(-1, 5, 1, 0, 5, 3, c("rock.deep")).box(-2, 5, 4, -1, 5, 4, c("cave.deep"));
     ready.set(-3, 7, 2, c("rock.deep"));
@@ -100,9 +104,9 @@ export default {
         working.part("working", {
           hints: { variant: { station: "working" } },
           children: [
-            tongue("tongue_1", [-2, 4, 3], 5, 1.7), tongue("tongue_2", [-3, 4, 4], 4, 1.2), tongue("tongue_3", [0, 4, 3], 4, 1.2),
+            tongue("tongue_1", [-1, 5, 4.7], 4, 1.2), tongue("tongue_2", [-3, 5, 4.8], 5, 1.2), tongue("tongue_3", [0, 5, 4.6], 5, 1.2),
             { name: "pipe", at: [0, 32, -3] },
-            { name: "flame", at: [-1.5, 6, 7.5], hints: { light: { color: "#ff9c4a", intensity: 7, distance: 9 } } },
+            { name: "flame", at: [-1.5, 9, 7], hints: { light: { color: "#ff9c4a", intensity: 4.5, distance: 8, before: 0.42 } } },
           ],
         }),
         ready.part("ready", { hints: { variant: { station: "ready" } } }),

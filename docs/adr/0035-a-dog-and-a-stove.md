@@ -42,8 +42,8 @@ model is asked for it.
 - **The mind** is told how an animal behaves, never its number. What helps against shyness it finds
   out. Its own rules never run after a shy dog. It remembers a friend for good.
 
-**The stove** is a station like the campfire, of six cobble and two wet clay. A load burns for 15,
-30 or 90 minutes instead of 4, 6 or 12, so it can heat a room while one lives in it. The rules for
+**The stove** is a station like the campfire, of six cobble and two wet clay. A fire in it
+burns eight times longer (`burnsLonger`): 32, 48 or 96 minutes instead of 4, 6 or 12, so it can heat a room while one lives in it. The rules for
 warmth are the same: 5 m, and no way through a wall or a shut door.
 
 ## Consequences

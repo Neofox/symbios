@@ -39,6 +39,7 @@ const (
 	Drawing   Occasion = "drawing"   // it begins to paint, carve or build, and works out what that looks like
 	DayOver   Occasion = "day"       // it goes to sleep on a day with something in it
 	Gazing    Occasion = "gazing"    // it stands in the night and looks up at the sky
+	Dreaming  Occasion = "dreaming"  // it has had nothing of its own to do for a while, and thinks up something
 )
 
 // Question is what it asks, with all that it knows and that bears on it: Facts
@@ -265,6 +266,8 @@ func (m *Mind) wonder(o contracts.Observation) {
 		}
 	case Pondering:
 		m.Inner.Ponder = ""
+	case Dreaming:
+		m.Inner.Dreamt = m.Tick
 	case Drawing:
 		m.Inner.Steps[0].Drawn = m.Tick
 		t.Sketched++
@@ -310,6 +313,9 @@ func (m *Mind) occasion(o contracts.Observation) *pending {
 	if ask := m.sketches(); ask != "" && m.maySketch() {
 		return &pending{Layer: DeepThought, About: Drawing, Ask: ask}
 	}
+	if m.dreams() {
+		return &pending{Layer: DeepThought, About: Dreaming, Ask: "You have had no project for a while, and the days are all alike. Think up one that is yours: not a chore and nothing you have done before, but something you would love to see on this island and that nobody but you would think of. Look at what you have, what you can make, what you remember and what you like, and let it surprise you. It may take days. Start it as your project, with a title, why you want it, and its first steps, and begin with it at once."}
+	}
 	if m.Inner.Ponder != "" && m.may(DeepThought) {
 		return &pending{Layer: DeepThought, About: Pondering, Ask: m.Inner.Ponder}
 	}
@@ -328,6 +334,26 @@ func (m *Mind) occasion(o contracts.Observation) *pending {
 		}
 	}
 	return nil
+}
+
+// How long it goes without a project before it thinks up one with all its might,
+// and how long before it does so again.
+const (
+	idleMillis  = 25 * 60_000
+	dreamMillis = 3 * 3_600_000
+)
+
+// dreams says whether it is time to think up a project of its own.
+func (m *Mind) dreams() bool {
+	in := &m.Inner
+	if in.Project != nil || in.At == 0 || !m.may(DeepThought) || in.Dreamt > 0 && m.Tick-in.Dreamt < m.ticks(dreamMillis) {
+		return false
+	}
+	since := in.Woke
+	if n := len(in.Past); n > 0 {
+		since = max(since, in.Past[n-1].Tick)
+	}
+	return m.Tick-since > m.ticks(idleMillis)
 }
 
 // strange are things in its hands or close by that it never tried, and about

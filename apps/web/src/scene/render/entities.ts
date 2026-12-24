@@ -94,7 +94,7 @@ interface Visual {
   /** What a creature that fishes has on its line, and the water that it reaches: the middle of a surface block. */
   cast?: { seen: Cast; reaches: Vec3 };
   tackle?: Tackle;
-  /** The flames of a campfire. They are seen while it burns. */
+  /** The flames of a campfire or in a stove. They are seen while it burns. */
   fire?: Fire;
   /** The screen and the stool of a desk with a machine on it. */
   desk?: Desk;
@@ -633,6 +633,11 @@ export class EntityRegistry {
       if (body) return this.#surface.set(p.x, Math.min(body.levelMm / 1000, o.y + (cell.y + 1) * b), p.z);
     }
     return undefined;
+  }
+
+  /** Every fire that burns now, and whether that is behind a door. */
+  *fires(): Iterable<{ id: string; closed: boolean }> {
+    for (const { id, fire, entity } of this.#visuals.values()) if (fire && stationVariant(entity) === "working") yield { id, closed: fire.closed };
   }
 
   /** The nearest burning fire that a creature rests at. */

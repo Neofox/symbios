@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { Flute, hearing, hertz, skinHertz } from "./flute.ts";
+import { crackling, Flute, hearing, hertz, skinHertz } from "./flute.ts";
 
 const tune = { eighthMillis: 200, notes: [{ pitch: 69, eighths: 2 }, { eighths: 1 }, { pitch: 72, eighths: 1 }, { pitch: 76, eighths: 4 }] };
 const near = { distance: 5, pan: 0 };
@@ -18,7 +18,7 @@ function device() {
   let made = 0;
   const ctx = {
     currentTime: 100, state: "suspended", sampleRate: 100, destination: {},
-    createGain: node, createStereoPanner: node, createConvolver: node, createBiquadFilter: node, createBufferSource: source,
+    createGain: node, createStereoPanner: node, createConvolver: node, createBiquadFilter: node, createBufferSource: vi.fn(() => source()),
     createBuffer: (_: number, length: number) => ({ getChannelData: () => new Float32Array(length) }),
     // A tone has four: the tremble, and its first, second and third part.
     createOscillator: vi.fn(() => {
@@ -180,14 +180,50 @@ describe("the dog", () => {
   it("barks twice and once for each call, without a tune, and not with the sound off", async () => {
     const d = device();
     const flute = await woken(d);
-    for (const age of [0, 0.02, 0.04]) flute.frame(undefined, undefined, says("1 barked", "bark", age));
+    for (const age of [0, 0.02, 0.04]) flute.frame(undefined, undefined, undefined, says("1 barked", "bark", age));
     expect(throats(d)).toBe(2);
     // The first of the two is over already.
-    flute.frame(undefined, undefined, says("2 barked", "bark", 0.4));
+    flute.frame(undefined, undefined, undefined, says("2 barked", "bark", 0.4));
     expect(throats(d)).toBe(3);
     flute.on = false;
-    flute.frame(undefined, undefined, says("3 came", "yip"));
+    flute.frame(undefined, undefined, undefined, says("3 came", "yip"));
     expect(throats(d)).toBe(3);
+  });
+});
+
+describe("a fire near by", () => {
+  const fire = { ...near, closed: false };
+  /** What is played from the noise: the draught first, and then a piece for each crack. */
+  const pieces = (d: ReturnType<typeof device>) => (d.ctx.createBufferSource.mock.results.map(({ value }) => value as Source));
+
+  it("cracks now and then, each time once, and keeps the device while it burns", async () => {
+    const d = device(), flute = await woken(d);
+    for (let i = 0; i < 500; i++) {
+      flute.frame(undefined, undefined, fire);
+      d.ctx.currentTime += 0.02;
+    }
+    const [draught, ...cracks] = pieces(d), at = cracks.map((c) => c.from);
+    expect(draught!.until).toBeNaN();
+    // Two or three a second, never in a beat.
+    expect(at.length).toBeGreaterThan(12);
+    expect(at.length).toBeLessThan(40);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    expect(new Set(at).size).toBe(at.length);
+    expect(at[0]).toBeGreaterThanOrEqual(100);
+    expect(d.ctx.suspend).not.toHaveBeenCalled();
+    for (let i = 0; i < 200; i++) {
+      flute.frame(undefined);
+      d.ctx.currentTime += 0.02;
+    }
+    expect(pieces(d)).toHaveLength(at.length + 1);
+    expect(d.ctx.state).toBe("suspended");
+  });
+
+  it("is softer from a stove, and heard only near by", () => {
+    for (const distance of [0, 4, 10]) expect(crackling({ distance, closed: true })).toBeLessThan(0.5 * crackling({ distance, closed: false }));
+    expect(crackling({ distance: 0, closed: false })).toBe(1);
+    expect(crackling({ distance: 40, closed: false })).toBe(0);
+    expect(crackling({ distance: 22, closed: true })).toBe(0);
   });
 });
 

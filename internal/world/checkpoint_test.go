@@ -527,12 +527,12 @@ func TestCheckpoint20Island(t *testing.T) {
 		hash string
 	}{
 		{0, "84f43286c83a0e6c5c208539cb06b898ad7da66775639f7248087a50f52298c0"},
-		{3001, "d82a8636f0015c805904d14e6e0ce7e17494411ed0a1e4d02f03058428896802"},
-		{12000, "8763e8a8f8cdad96a681ac7ece32b8142b0be34771000f097e9c7baa1fdc3fde"},
+		{3001, "de7798b9878fcf09c5d5a1cdd745936fecb022f63f2dd40deeac7327e9b2bf2e"},
+		{12000, "49ea2167f88df66af76facaf23975a69ecec828d9a29023c72416a17b3609526"},
 		// The largest checkpoint of the first simulated day under format 16,
 		// on the island before W2.2. The W2.2 island's checkpoint keeps
 		// growing through the day.
-		{51000, "c07966ed775675546869089950be62afb62359efd9936c4456118a30eeb85ba5"},
+		{51000, "93e76e4cf46e646c50dc1b3672262497c4e2d62c337cbf0f8d3a06a2fb68027d"},
 	} {
 		for s.Tick < tc.tick {
 			out, err := k.Step(s)

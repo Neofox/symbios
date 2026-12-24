@@ -29,6 +29,7 @@ type findState struct {
 	Next  c.Tick      `json:"next"`
 	RNG   *Rand       `json:"rng"`
 	Lying []lyingFind `json:"lying"` // in the order in which they came
+	Count uint64      `json:"count"` // all that ever came
 	// Strays are the animals that come ashore by themselves, by when each may.
 	Strays []dueStray `json:"strays,omitzero"`
 }
@@ -127,7 +128,7 @@ func (f *findState) clone() *findState {
 	if f == nil {
 		return nil
 	}
-	return &findState{Next: f.Next, RNG: f.RNG.clone(), Lying: slices.Clone(f.Lying), Strays: slices.Clone(f.Strays)}
+	return &findState{Next: f.Next, RNG: f.RNG.clone(), Lying: slices.Clone(f.Lying), Count: f.Count, Strays: slices.Clone(f.Strays)}
 }
 
 // FindSystem lets things turn up and disappear, once a minute.
@@ -185,6 +186,12 @@ func (s *State) washAway(out *StepOutput) {
 	})
 }
 
+// findID is the next number of a find. They have numbers of their own: a script
+// or a recording names what it places by the next free number of the world.
+func (s *State) findID() c.EntityID {
+	return c.EntityID(fmt.Sprintf("ent_find%06d", s.finds.Count+1))
+}
+
 // washAshore puts one new thing somewhere, or finds no place for it.
 func (s *State) washAshore(rules *c.FindRules, out *StepOutput) bool {
 	rng, all := s.finds.RNG, 0
@@ -215,10 +222,7 @@ func (s *State) washAshore(rules *c.FindRules, out *StepOutput) bool {
 		if why != "" || s.creatureWithin(e.Transform.Position, findsUnseen) || s.placementSpace(p, box, "") != "" {
 			continue
 		}
-		id, next := s.freeEntityID()
-		if id == "" {
-			return false
-		}
+		id := s.findID()
 		e.ID = id
 		if len(kind.Words) > 0 {
 			e.Work = &c.Work{Words: new(kind.Words[rng.IntN(len(kind.Words))])}
@@ -226,7 +230,7 @@ func (s *State) washAshore(rules *c.FindRules, out *StepOutput) bool {
 		if s.Insert(e) != nil {
 			continue
 		}
-		s.nextEntity = next
+		s.finds.Count++
 		s.finds.Lying = append(s.finds.Lying, lyingFind{ID: id, Until: s.Tick + s.ticksFor(rules.StaysMillis)})
 		out.Emit(EventDraft{SubjectIDs: []c.EntityID{id}, Payload: c.WorldEventPayload{EntityCreatedEvent: &c.EntityCreatedEvent{
 			EntityID: id, Kind: e.Kind, AssetID: e.AssetID, Transform: e.Transform}}})
@@ -270,10 +274,7 @@ func (s *State) comesAshore(stray c.Stray, out *StepOutput) {
 			!n.Standable(at) || s.volume.At(at.X, at.Y, at.Z) != 0 || s.creatureWithin(n.Centre(at), findsUnseen) {
 			continue
 		}
-		id, next := s.freeEntityID()
-		if id == "" {
-			return
-		}
+		id := s.findID()
 		way := animalHeadings[turn]
 		strange := c.AnimalTrustStrange
 		_, name, _ := strings.Cut(string(sp.Slug), ".")
@@ -282,7 +283,7 @@ func (s *State) comesAshore(stray c.Stray, out *StepOutput) {
 		if s.Insert(e) != nil {
 			continue
 		}
-		s.nextEntity, f.Strays[i].Came = next, true
+		f.Count, f.Strays[i].Came = f.Count+1, true
 		out.Emit(EventDraft{SubjectIDs: []c.EntityID{id}, Payload: c.WorldEventPayload{EntityCreatedEvent: &c.EntityCreatedEvent{EntityID: id, Kind: e.Kind, AssetID: e.AssetID, Transform: e.Transform}}})
 		s.deed(out, nil, c.AnimalDeedEvent{AnimalID: id, Deed: c.AnimalDeedCameAshore})
 		return

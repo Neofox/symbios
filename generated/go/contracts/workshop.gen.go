@@ -112,6 +112,8 @@ type StationRule struct {
 	Mode          StationMode `json:"mode"`
 	HeatLimit     int64       `json:"heatLimit"`
 	RestrictedAir bool        `json:"restrictedAir"`
+	// BurnsLonger: So many times longer than in the open a fire burns in it.
+	BurnsLonger *int64 `json:"burnsLonger,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.

@@ -1,4 +1,4 @@
-import { parse, type AssetManifest, type BlockPos, type LabFrame, type LabLayer, type WorldManifest } from "@symbios/contracts";
+import { parse, type AssetManifest, type BlockPos, type Environment, type LabFrame, type LabLayer, type WorldManifest } from "@symbios/contracts";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import {
   AmbientLight,
@@ -47,6 +47,7 @@ import { addConstructionColumns, buildScatter, type Scatter } from "./scatter.ts
 import { createWater, type WaterRig } from "./water.ts";
 import { createFalls, type FallsRig } from "./falls.ts";
 import { Rain } from "./rain.ts";
+import { Phenomena } from "./phenomena.ts";
 import { createFireflies, type Fireflies } from "./fireflies.ts";
 import { FloatingNotes } from "./notes.ts";
 import { Hearts } from "./hearts.ts";
@@ -257,7 +258,7 @@ export class IslandScene {
     this.scene.add(this.key, this.key.target, this.hemi, this.ambient, this.#lampRig.group);
     this.scene.fog = new FogExp2(0xcfe6f5, 0.0);
     this.scene.background = this.#background;
-    this.scene.add(this.static, this.entities.group, this.#notes.group, this.#hearts.mesh, this.rain.group, this.cutaway.group);
+    this.scene.add(this.static, this.entities.group, this.#notes.group, this.#hearts.mesh, this.rain.group, this.phenomena.group, this.cutaway.group);
   }
 
   /**
@@ -567,6 +568,12 @@ export class IslandScene {
   /** The world's time at the last frame. */
   #simMillis = 0;
   readonly rain = new Rain();
+  /** Thunder, fog, rainbows, falling stars and northern lights, when the world says so. */
+  readonly phenomena = new Phenomena();
+  /** For trying out a sky that the world does not have now (dev/pretend-sky.ts): what is drawn in place of its weather. */
+  pretend: ((env: Environment) => Environment) | undefined;
+  /** The world's time that the last frame drew. */
+  drawnMillis = 0;
 
   /** A paused experiment still accepts camera input. */
   frame(now: number, lab?: "playing" | "paused"): void {
@@ -580,7 +587,8 @@ export class IslandScene {
 
     const d = this.driver;
     const probe = this.#fieldFrame?.probe;
-    const env = lab ? (probe?.status === "ok" ? probe.weather : undefined) : d?.store.environment;
+    const told = lab ? (probe?.status === "ok" ? probe.weather : undefined) : d?.store.environment;
+    const env = told && this.pretend ? this.pretend(told) : told;
     if (d) {
       // Only the regular observer expects unsolicited heartbeats. A lab socket
       // waits at the last requested tick and times out outstanding requests itself.
@@ -598,9 +606,11 @@ export class IslandScene {
     sceneUniforms.uTime.value += effectsDt;
 
     // The time drawn never runs past the world's own: a paused lab's clouds stand still.
-    const jumped = d !== undefined && this.clouds.update(Math.min(this.interp.renderTime, simMillis), env, dt, lab === "paused" ? "still" : lab === "playing" ? "free" : "live");
+    this.drawnMillis = Math.min(this.interp.renderTime, simMillis);
+    const jumped = d !== undefined && this.clouds.update(this.drawnMillis, env, dt, lab === "paused" ? "still" : lab === "playing" ? "free" : "live");
     if (env) this.clear += (clearDaylight(env.daylight, cloudCover(env)) - this.clear) * (jumped ? 1 : 1 - Math.exp(-dt * 2));
-    const l = (this.lighting = lightingFor(this.timeOfDay, this.clear, this.clouds.cover));
+    const l = (this.lighting = this.phenomena.update({ simMillis: this.drawnMillis, seconds: effectsDt, jumped, env },
+      lightingFor(this.timeOfDay, this.clear, this.clouds.cover), this.rig, this.ground, this.renderer.domElement, this.renderer));
     sceneUniforms.uNight.value = l.night;
     const lamps = lampStrength(l.sunElevation);
     for (const lamp of this.#propLamps) lamp.strength = lamps;
@@ -853,6 +863,7 @@ export class IslandScene {
     this.#lampRig.dispose();
     this.cutaway.dispose();
     this.rain.dispose();
+    this.phenomena.dispose();
     this.#fields?.dispose();
     this.renderer.dispose();
   }

@@ -3358,6 +3358,8 @@ export interface StationRule {
   mode: StationMode;
   heatLimit: number;
   restrictedAir: boolean;
+  /** So many times longer than in the open a fire burns in it. */
+  burnsLonger?: number;
 }
 
 /**

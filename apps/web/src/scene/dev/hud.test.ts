@@ -104,6 +104,11 @@ it("tells whether a campfire burns, and what is in it", () => {
   expect(words(job("recipe.grilled_fish_twig", "running"))).toContain("Burning, with a fish on it");
   expect(words(job("recipe.fire_twig", "ready"))).toContain("Burnt out, charcoal in it");
   expect(words(job("recipe.campfire_soup", "ready"))).toContain("Burnt out, a soup is ready on it");
+  const stove = { ...station, itemType: "station.stove", assetId: "station.stove" };
+  const said = (more: Partial<Entity> = {}) => pickedBlocks({ ...fire, assetId: "station.stove", placedItemType: "station.stove", ...more }, { ...state, workshop: { stations: [stove], objects: [] } } as unknown as HudState)[0]!.html;
+  expect(said()).toContain("<h1>Stove</h1><p>Cold</p>");
+  expect(said(job("recipe.stove_log", "running"))).toContain("<p>Burning</p>");
+  expect(said(job("recipe.stove_log", "ready"))).toContain("Burnt out, charcoal in it");
 });
 
 it("escapes a label that the stream sends", () => {

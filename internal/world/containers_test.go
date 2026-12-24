@@ -33,8 +33,8 @@ func put(t *testing.T, s *State, item c.Slug) c.EntityID {
 	giveItem(t, s, pickUpActor, item, 1)
 	e := s.Entity(pickUpActor)
 	feet, _ := s.feetOf(e)
-	for r := 2; r <= 3; r++ {
-		for _, d := range [][2]int{{r, 0}, {-r, 0}, {0, r}, {0, -r}, {r, 1}, {-r, 1}, {1, r}, {1, -r}} {
+	for r := 2; r <= 4; r++ {
+		for _, d := range [][2]int{{r, 0}, {-r, 0}, {0, r}, {0, -r}, {r, 1}, {-r, 1}, {1, r}, {1, -r}, {-r, -1}, {r, -1}, {-1, r}, {-1, -r}, {r, r}, {-r, -r}} {
 			p := c.PlaceParams{ItemType: item, Cell: c.BlockPos{X: int64(feet.X + d[0]), Y: int64(feet.Y), Z: int64(feet.Z + d[1])}}
 			if _, why := s.planPlacement(e, p); why == "" {
 				before := slices.Clone(s.order)
@@ -169,7 +169,7 @@ func TestThingsTurnUp(t *testing.T) {
 		s.Tick += c.Tick(FindSystem{}.Cadence(s))
 		(FindSystem{}).Step(s, out)
 		for _, d := range out.Events {
-			if e := d.Payload.EntityCreatedEvent; e != nil {
+			if e := d.Payload.EntityCreatedEvent; e != nil && e.Kind != c.EntityKindAnimal { // for the dog see tame_test.go
 				made = append(made, e.EntityID)
 			}
 			if e := d.Payload.EntityRemovedEvent; e != nil {

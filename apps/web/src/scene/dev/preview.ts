@@ -10,6 +10,7 @@ import manifest from "../../../../../worlds/island/manifest.json" with { type: "
 //     &time=0.42       time of day (0.25 sunrise, 0.5 noon, 0.75 sunset, 0.95 night)
 //     &scale=0         hide the creature
 //     &zoom=3          how many times nearer the camera stands, for small things
+//     &station=working how a station looks (idle, working or ready); without it all three are drawn at once
 //     &clips=walk:0.25,graze   each asset once per clip, held at that part of it (default its start)
 //
 // tools/preview-asset.ts screenshots this page from the command line.
@@ -74,6 +75,7 @@ const lodParam = params.get("lod") ?? "1";
 const levels = lodParam === "all" ? [1, 2, 4] : [Number(lodParam)];
 const time = Number(params.get("time") ?? "0.42");
 const showScale = params.get("scale") !== "0";
+const station = params.get("station");
 const zoom = Number(params.get("zoom") ?? "1");
 const clips = (params.get("clips") ?? "").split(",").filter(Boolean);
 const loader = new GLTFLoader();
@@ -143,6 +145,8 @@ function atLevel(scene: Group, level: number): Object3D {
   const copy = scene.clone(true);
   const empty = new BufferGeometry();
   copy.traverse((o) => {
+    const look = (o.userData.symbios as { variant?: { station?: string } } | undefined)?.variant?.station;
+    if (station && look) o.visible = look === station;
     const m = o as Mesh;
     if (!m.isMesh) return;
     if (levelOf(m) !== level) m.geometry = empty;

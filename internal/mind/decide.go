@@ -181,7 +181,7 @@ func (m *Mind) decide(o contracts.Observation) {
 		return
 	}
 	if m.Inner.Slept {
-		m.Inner.Slept, m.Inner.Break = false, 0
+		m.Inner.Slept, m.Inner.Break, m.Inner.Woke = false, 0, m.Tick
 		if m.quiet() {
 			m.Inner.Steps = m.Inner.Steps[1:] // it has rested all night
 		}
