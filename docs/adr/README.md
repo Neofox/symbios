@@ -36,5 +36,6 @@
 | [0032](0032-needs-and-one-weather.md) | Food, water and energy that fall and are filled, health gone, and one weather for the whole island; protocol 10.0.0, weather law 3, needs law 1 and actions law 14 | Built 2026-12-24 |
 | [0033](0033-holes-in-the-ice.md) | Closed ice keeps one from the water, something hard breaks a hole, and a body feels whether rain reaches it; protocol 10.1.0 and actions law 15 | Built 2026-12-24 |
 | [0034](0034-chests-finds-books-and-the-sky.md) | A chest, things that wash ashore, books, six colours, 50 recipes and what the sky shows; protocol 10.2.0, checkpoint 23 and actions law 16 | Built 2026-12-24 |
+| [0035](0035-a-dog-and-a-stove.md) | A stray dog that can be won over, and a stove for a warm room; protocol 10.3.0, animals law 2 and actions law 17 | Built 2026-12-24 |
 
 New ADRs: copy the structure of an existing one (Context, Decision, Consequences, Alternatives, Open). Number sequentially. Never rewrite an accepted decision; supersede it with a new ADR. Resolving one of an ADR's open items is the exception: append a dated `Decided` section to that ADR.
