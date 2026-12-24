@@ -12,10 +12,11 @@ import type { WorldStore } from "../stream/world-store.ts";
  *   fire    a friend that lies by a campfire beside the creature
  *   run     a dog that gallops round in a ring with a stick in its mouth
  *   walk    a dog that walks to and fro through the place, past the creature
+ *   door    a dog that comes in through a door and goes out again: `spot=-10,8.25,7` is the cottage's, with its height
  */
 
-type Scene = "play" | "poses" | "moods" | "fire" | "run" | "walk";
-const SCENES: readonly Scene[] = ["play", "poses", "moods", "fire", "run", "walk"];
+type Scene = "play" | "poses" | "moods" | "fire" | "run" | "walk" | "door";
+const SCENES: readonly Scene[] = ["play", "poses", "moods", "fire", "run", "walk", "door"];
 const CREATURE = "ent_000001", DOG = "ent_pretenddog";
 /** The ticks of the made-up world are the recording's. */
 const STEP = 100;
@@ -98,11 +99,21 @@ function sceneAt(scene: Scene, t: number): Moment {
       const r = 4, a = (t * 3.6) / r;
       return { dogs: [{ x: Math.cos(a) * r, z: -Math.sin(a) * r, yaw: Math.atan2(-Math.sin(a), -Math.cos(a)), speed: 3.6, mode: "run", trust: "friend", carries: "material.twig" }], creature: { x: 0, z: 0, yaw: 0.6 } };
     }
+    case "door":
+      return { dogs: [throughDoor(t)], creature: { x: 0.9, z: 2.6, yaw: 3.4 } };
     case "walk": {
       const lasts = 9, there = Math.floor(t / lasts) % 2 === 0, a = [-4, 1.6] as const, b = [4, 1.6] as const;
       return { dogs: [{ ...going(t % lasts, 0.5, there ? a : b, there ? b : a, 1.1), mode: "walk", trust: "friend" }], creature: { x: 0, z: 0, yaw: 0.6 } };
     }
   }
+}
+
+/** In by the door, which is at the middle of the place, a while on its rump in the room, and out again. */
+function throughDoor(t: number): Moment["dogs"][number] {
+  const way: readonly (readonly [number, number])[] = [[0.25, -3.6], [0.25, 0.6], [0.7, 1.4]];
+  const s = t % 22, out = s >= 12, [a, b, c] = out ? [way[2]!, way[1]!, way[0]!] : [way[0]!, way[1]!, way[2]!];
+  const first = going(s, out ? 12 : 1, a, b, 1.1), next = going(s, (out ? 12 : 1) + Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.1, b, c, 1.1), now = first.there ? next : first;
+  return { ...now, mode: now.speed ? "walk" : !out && s > 6 ? "sit" : "watch", trust: "friend", name: "Biscuit" };
 }
 
 export interface PretendedPlace {

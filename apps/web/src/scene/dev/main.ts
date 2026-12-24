@@ -44,7 +44,7 @@ import "./ui.css";
  *   inspection=0 (Lab only, hide field markers and use normal lighting)
  *   mind=demo|<state> (dev server only, a made-up mind to look at the interface with: mind-demo.ts)
  *   sky=thunder,fog,rainbow,shooting_stars,northern_lights|none (dev server only, a made-up sky: pretend-sky.ts)
- *   dog=play|poses|moods|fire|run|walk  spot=<x>,<z>  dogfrom=<seconds> (dev server only, a made-up dog: pretend-dog.ts)
+ *   dog=play|poses|moods|fire|run|walk|door  spot=<x>,<z>  dogfrom=<seconds> (dev server only, a made-up dog: pretend-dog.ts)
  */
 
 const params = new URLSearchParams(location.search);
@@ -184,11 +184,11 @@ async function main(): Promise<void> {
   }
   scene.attach(driver, sync);
   if (transport instanceof WsTransport) transport.start();
-  const [spotX = -4, spotZ = 2] = (params.get("spot") ?? "").split(",").filter(Boolean).map(Number);
+  const [spotX = -4, spotZ = 2, spotY = 60] = (params.get("spot") ?? "").split(",").filter(Boolean).map(Number);
   const madeUpDog = import.meta.env.DEV && !live ? pretendDog(params.get("dog"), [spotX, spotZ], Number(params.get("dogfrom") ?? "0")) : undefined;
   const { origin: corner, blockMeters: block } = world.blocks.volume;
   const place = {
-    floor: (x: number, z: number) => scene.ground?.supportBelow(x, 60, z)?.topY ?? 0,
+    floor: (x: number, z: number) => scene.ground?.supportBelow(x, spotY + 0.6, z)?.topY ?? 0,
     anchor: ({ x, y, z }: { x: number; y: number; z: number }) => ({ x: Math.round((x - corner.x) / block) - 1, y: Math.round((y - corner.y) / block), z: Math.round((z - corner.z) / block) - 1 }),
   };
 

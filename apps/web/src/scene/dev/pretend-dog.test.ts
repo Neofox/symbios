@@ -6,7 +6,7 @@ import { playAt, pretendDog } from "./pretend-dog.ts";
 
 const place = { floor: () => 6, anchor: () => ({ x: 10, y: 12, z: 10 }) };
 
-it.each(["play", "poses", "moods", "fire", "run", "walk"])("puts only what a server could send into the page's world: %s", (scene) => {
+it.each(["play", "poses", "moods", "fire", "run", "walk", "door"])("puts only what a server could send into the page's world: %s", (scene) => {
   const store = new WorldStore(), pretend = pretendDog(scene, [40, 20])!;
   store.entities.set("ent_000001", { ...structuredClone(EntityFixtures["creature-with-inventory"]!), id: "ent_000001" });
   for (let t = 0; t < 40_000; t += 100) {
