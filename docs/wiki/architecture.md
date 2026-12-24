@@ -22,7 +22,7 @@ Some of the picture is the viewer’s own. It lays the creature on its bed, sits
 
 A [kiln](/recipes) changing from firing to ready produces a durable station event and a full entity update. Placed stations sit outside the block fingerprint. After a reconnect the viewer reads the current job from the new snapshot.
 
-A creature gets a much smaller [observation](/actions): what it can see from where it stands, its own region’s weather and visible condition bands. Exact soil and plant readings stay inside World Lab.
+A creature gets a much smaller [observation](/actions): what it can see from where it stands, the weather and visible condition bands. Exact soil and plant readings stay inside World Lab.
 
 A creature cannot probe the far side of a wall by trying to build there. Go checks reach, then [sight](/source/docs/adr/0018-pre-w6.md.txt) before it checks occupancy. Hidden air and hidden stone give the same answer, `unknown_target`. The creature can see through water. Go checks again when work starts and when it finishes.
 
@@ -34,7 +34,7 @@ The [private lab](/lab#compare-two-recordings) can replay two worlds at the same
 
 ## What survives a restart
 
-The island uses [checkpoint 22](/source/docs/adr/0029-works-and-letters.md.txt), protocol 10.1.0 and block format 3. Weather runs law 3, rain law 3, soil law 6, liquids law 10 and vegetation law 5. Each tick ends with resources law 1, workshop law 1, animals law 1, minds law 1, needs law 1 and actions law 15. Navigation rules are version 3, which adds [ladders](/source/docs/adr/0025-buildings-ladders-pick-up.md.txt). Checkpoint 19 keeps snow, ice and each plant’s dormancy, as checkpoint 18 did, and adds the baseflow and transpiration totals and each plant’s transpiration carry. Checkpoint 20 adds what each [animal](/animals) keeps to itself, and checkpoint 21 whether each creature’s mind is connected. Start a fresh store after a change to the format, protocol, bundle or system schedule. Earlier saves and intermediate builds need their original runtime and data.
+The island uses [checkpoint 23](/source/docs/adr/0034-chests-finds-books-and-the-sky.md.txt), protocol 10.2.0 and block format 3. Weather runs law 3, rain law 3, soil law 6, liquids law 10 and vegetation law 5. Each tick ends with resources law 1, workshop law 1, animals law 1, minds law 1, needs law 1, finds law 1 and actions law 16. Navigation rules are version 3, which adds [ladders](/source/docs/adr/0025-buildings-ladders-pick-up.md.txt). Checkpoint 19 keeps snow, ice and each plant’s dormancy, as checkpoint 18 did, and adds the baseflow and transpiration totals and each plant’s transpiration carry. Checkpoint 20 adds what each [animal](/animals) keeps to itself, and checkpoint 21 whether each creature’s mind is connected. Start a fresh store after a change to the format, protocol, bundle or system schedule. Earlier saves and intermediate builds need their original runtime and data.
 
 The 19 checkpoint sections include the station’s batch, its load ID and its due tick. Go rebuilds the list of deadlines after a restart. A ready batch stays put. No processing time passes while the runtime is stopped.
 

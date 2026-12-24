@@ -63,6 +63,25 @@ describe("follow sightline", () => {
     expect(line.update(cam, undefined)).toBeUndefined();
   });
 
+  it("looks from more places when a room is open, each time from all of them", () => {
+    const cam = cameraAt(new Vector3(0, 6, 14), new Vector3());
+    const line = new FollowSightline(), box = new BoxGeometry(0.5, 0.5, 0.5);
+    // Half way between the eye and a place that is three metres beside the feet.
+    const tree = new Matrix4().makeTranslation(1.5, 3.5, 7);
+    line.update(cam, new Vector3());
+    expect(line.hits(box, tree)).toBe(false);
+    const { revision } = line, corner = [new Vector3(3, 1, 0)];
+    line.update(cam, new Vector3(), corner);
+    expect(line.hits(box, tree)).toBe(true);
+    expect(line.revision).toBeGreaterThan(revision);
+    const now = line.revision;
+    line.update(cam, new Vector3(), corner);
+    expect(line.revision).toBe(now);
+    line.update(cam, new Vector3());
+    expect(line.hits(box, tree)).toBe(false);
+    expect(line.revision).toBeGreaterThan(now);
+  });
+
   it("fades only the intersecting canopy instance at each LOD and restores it after follow ends", async () => {
     // Exported placements: position, Y and quarter turn, as BlockWorld.props carries them.
     const placements = [[0, 5], [6, 5], [0, -5]].map(([x, z], i) => ({ id: `scn_00000${i + 1}`, x: x!, z: z!, y: 0, rotation: 0, assetId: "flora.tree.round" }));

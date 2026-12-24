@@ -55,6 +55,20 @@ it("tells what it plays, and that a sign is still bare", () => {
   expect(picked({ ...sign, work: { words: "Hello" } })).not.toContain("Nothing");
 });
 
+it("tells what lies in a chest, that a book is blank and a bottle empty, and that it drums", () => {
+  const objects = [["furniture.chest", {}], ["furniture.book", { bears: ["pages"] }], ["curio.bottle", { bears: ["words"] }]].map(([item, more]) => ({ itemType: item, assetId: item, kind: "furniture", affordances: ["inspect"], ...(more as object) }));
+  const said = (item: string, more: Partial<Entity> = {}) => pickedBlocks({ id: "ent_000071", kind: "furniture", assetId: item, placedItemType: item, construction: { state: "complete" }, ...more } as Entity,
+    { ...state, workshop: { stations: [], objects } } as unknown as HudState)[0]!.html;
+  expect(said("furniture.chest", { inventory: { capacity: 24, items: [{ itemType: "block.red_tile", quantity: 7 }] } })).toContain("In it: 7 red tile");
+  expect(said("furniture.chest", { inventory: { capacity: 24, items: [] } })).toContain("There is nothing in it");
+  expect(said("furniture.book")).toContain("All its pages are blank");
+  expect(said("furniture.book", { work: { pages: ["One"] } })).not.toContain("blank");
+  expect(said("curio.bottle")).toContain("There is no letter in it");
+  const plays = (heldItem: string) => html({ ...state, creature: { ...creature, creature: { ...creature.creature!, heldItem }, activity: { ...creature.activity!, kind: "play", phase: "perform" } } });
+  expect(plays("tool.drum")).toContain("Drumming");
+  expect(plays("tool.flute")).toContain("Playing a tune");
+});
+
 it("tells that it fishes, what came of a cast for a moment, and nothing about the gap between two", () => {
   const casts = { ...creature, activity: { ...creature.activity!, kind: "fish", phase: "perform" } } as Entity;
   const { activity: _, ...still } = casts;

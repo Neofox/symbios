@@ -57,6 +57,10 @@ type Inner struct {
 	IdledAt contracts.Tick `json:"idledAt,omitzero"`
 	Feels   string         `json:"feels,omitzero"` // the warmth, at its last look
 	Wants   Wants          `json:"wants,omitzero"` // what its body misses (needs.go)
+	// Sky is when it last saw each thing that is worth looking up at, and Gazed
+	// since when it has stood out in the night for one (sky.go).
+	Sky   map[contracts.Phenomenon]contracts.Tick `json:"sky,omitzero"`
+	Gazed contracts.Tick                          `json:"gazed,omitzero"`
 }
 
 // Memo is a note to itself.
@@ -145,7 +149,7 @@ func (m *Mind) led() bool {
 // idles says whether something is only a way to pass the time.
 func (v Verb) idles() bool {
 	switch v {
-	case GoTo, Inspect, Watch, Stay, Follow, Wander, Rest, Return, Collect:
+	case GoTo, Inspect, Watch, Stay, Follow, Wander, Rest, Return, Collect, Gaze:
 		return true
 	}
 	return false
@@ -277,6 +281,9 @@ func weather(o contracts.Observation) string {
 	}
 	if v[contracts.EnvironmentVariableWindSpeed] > 7 {
 		air = append(air, "windy")
+	}
+	for _, p := range aloft(o) {
+		air = append(air, skies[p][0])
 	}
 	if rain <= 0 && len(o.Environment.Variables) > 0 {
 		air = append(air, "no rain")
@@ -494,6 +501,11 @@ func (m *Mind) scene(o contracts.Observation, p *pending) (Scene, map[string]Ref
 			name(string(i.ItemType))
 		}
 	}
+	for _, id := range slices.Sorted(maps.Keys(k.Places)) {
+		for _, i := range k.Places[id].Store {
+			name(i.Item)
+		}
+	}
 	for _, b := range o.Blocks.Nearest {
 		if g := string(b.Material); natural[g] {
 			s.Ground = append(s.Ground, g+", "+where(corner(o, b.B)))
@@ -524,6 +536,8 @@ func (m *Mind) scene(o contracts.Observation, p *pending) (Scene, map[string]Ref
 			what = "your building: " + what
 		case place.Bed:
 			what += " (to sleep in)"
+		case place.Box && place.Inside:
+			what += ", " + stored(place.Store, place.Room)
 		case len(place.Had) > 0:
 			what += " with " + strings.Join(place.Had, ", ")
 			name(place.Had...)
@@ -590,11 +604,31 @@ func (m *Mind) hints(t thing) string {
 		if slices.Contains(t.entity.Affordances, contracts.ActionKindSleep) {
 			out += ", one can sleep in it"
 		}
+		if strings.HasPrefix(t.kind, curio) {
+			out += ", small enough to take along"
+		}
+		if p := m.Known.Places[t.id]; t.box() && t.entity.FreeSlots == nil && p != nil && p.Inside {
+			out += ", " + stored(p.Store, p.Room) + " when you last looked"
+		} else if t.box() && t.entity.FreeSlots != nil {
+			var all []Stack
+			for _, i := range t.entity.Holds {
+				all = append(all, Stack{string(i.ItemType), i.Quantity})
+			}
+			out += ", " + stored(all, int(*t.entity.FreeSlots))
+		} else if t.box() {
+			out += ", one can keep things in it"
+		}
 		switch e := t.entity; {
 		case e.UnreadLetters != nil && *e.UnreadLetters > 0:
 			out += fmt.Sprintf(", %d letters for you in it", *e.UnreadLetters)
 		case e.UnreadLetters != nil:
 			out += ", empty"
+		case e.WorkTitle != nil && t.kind == bottle:
+			if p := m.Known.Places[t.id]; p != nil && p.Read {
+				out += ", with the letter that you have read"
+			} else {
+				out += ", with a letter in it"
+			}
 		case e.WorkTitle != nil:
 			out += ", on it: " + strconv.Quote(string(*e.WorkTitle))
 		case len(e.Bears) > 0:
@@ -657,8 +691,10 @@ func (m *Mind) worthKnowing(from contracts.Vec3, inSight map[string]bool) []stri
 			w = 900
 		case p.Bed:
 			w = 800
-		case isStation(p.Kind):
+		case isStation(p.Kind), p.Box:
 			w = 850
+		case strings.HasPrefix(p.Kind, curio):
+			w = 420 * k.sure(p, m.Tick, m.StepMS) / 1000
 		case strings.HasPrefix(p.Kind, "water."):
 			w = 500
 		case len(p.Had) > 0:
@@ -754,7 +790,7 @@ func (m *Mind) thought(q Asking, a Answer) {
 		m.change(*w.Project, q)
 	}
 	in.Ponder = short(m.unsaid(w.Ponder), 300)
-	if q.About == DayOver {
+	if q.About == DayOver || q.About == Gazing {
 		return // it sleeps, and tomorrow is another day
 	}
 	if w.KeepOn && len(w.Steps) == 0 {
@@ -1062,6 +1098,8 @@ func (m *Mind) means(w Wish, q Asking) (Step, string) {
 		if s.Thing != "" {
 			s.Items = w.Items
 		}
+	case DoPutIn, DoTakeOut:
+		return m.boxes(s, w, q)
 	case DoWrite, DoPaint, DoCarve, DoPlay, DoSend, DoRead:
 		s.Count = 1
 	case DoLook, DoWatch, DoFollow, DoEat, DoDrink, DoFell, DoSetDown, DoPickUp, DoPlant, DoWater, DoMake:
@@ -1127,10 +1165,10 @@ func (q Asking) named(what string, do Deed) string {
 	word := strings.ToLower(strings.TrimPrefix(what, "the "))
 	best := ""
 	for _, n := range q.Names { // they are in order
-		if !strings.EqualFold(plain(n), word) && n != groundGroup+word {
+		if name := strings.ToLower(plain(n)); name != word && name+"s" != word && n != groundGroup+word {
 			continue
 		}
-		item := strings.HasPrefix(n, "block.") || strings.HasPrefix(n, "material.") || strings.HasPrefix(n, "food.") || strings.HasPrefix(n, "seed.")
+		item := strings.HasPrefix(n, "block.") || strings.HasPrefix(n, "material.") || strings.HasPrefix(n, "food.") || strings.HasPrefix(n, "seed.") || strings.HasPrefix(n, curio)
 		if best == "" || (do == DoGet || do == DoMake || do == DoPlant || do == DoTry) && item || do == DoDig && strings.HasPrefix(n, groundGroup) {
 			best = n
 		}

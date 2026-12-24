@@ -13,6 +13,7 @@ const pickUpMillis = 3000
 // pickUpRefusal is the shared check on a placed object, after sight, reach
 // and room, in table order:
 //   - job_pending: a station holds a running or ready batch;
+//   - not_empty: a container holds something;
 //   - in_use: another creature's cursor holds the object, accepted or
 //     running: a rest or sleep on it, or a craft that reserves it;
 //   - for a ladder, in_use when any creature stands on it or on a ladder
@@ -24,11 +25,14 @@ const pickUpMillis = 3000
 //
 // A completing pick-up never reaches a refused State.Remove: job_pending
 // and the cursor rows cover its paid-batch and reservation refusals, and its
-// carried-water refusal cannot apply because a placed object never holds an
-// inventory (checkPlaced in place.go refuses one at insertion and restore).
+// carried-water refusal cannot apply because a container never holds raw water
+// (checkContainer).
 func (s *State) pickUpRefusal(actor c.EntityID, e *c.Entity) c.ActionReasonCode {
 	if e.Job != nil {
 		return c.ActionReasonCodeJobPending
+	}
+	if e.Inventory != nil && len(e.Inventory.Items) > 0 {
+		return c.ActionReasonCodeNotEmpty
 	}
 	for _, a := range s.actions {
 		if a.CreatureID != actor && s.cursorHolds(a, e.ID) {

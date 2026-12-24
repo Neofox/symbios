@@ -506,6 +506,7 @@ func (s *State) visibleEntities(self contracts.Entity) []contracts.ObservedEntit
 			}
 			r.entity.Bears = slices.Clone(s.bears(e))
 			r.entity.WorkTitle = workTitle(e.Work)
+			r.entity.Holds, r.entity.FreeSlots = s.looksInto(&self, e)
 			if s.letterBox(e) {
 				r.entity.UnreadLetters = new(int64(s.unread()))
 			}
@@ -569,7 +570,7 @@ func (s *State) availableActions(actor *contracts.Entity, obs *contracts.Observa
 		case contracts.ActionKindPickUp:
 			targets = s.pickUpTargets(actor, visible)
 			usable = len(targets) > 0
-		case contracts.ActionKindInscribe, contracts.ActionKindPostLetter:
+		case contracts.ActionKindInscribe, contracts.ActionKindPostLetter, contracts.ActionKindPutIn, contracts.ActionKindTakeOut:
 			for _, e := range visible {
 				if slices.Contains(e.Affordances, kind) && len(targets) < maxActionTargets {
 					if box, err := s.bundle.entityBox(*s.Entity(e.EntityID)); err == nil && s.inHarvestReach(actor.Transform.Position, kind, box) {

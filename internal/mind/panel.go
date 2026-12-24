@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"symbios/generated/go/contracts"
@@ -232,10 +233,18 @@ func (i Idea) now() string {
 			return "paints a picture"
 		case "furniture.carving":
 			return "carves a stone"
+		case book:
+			return "writes in " + what
 		}
 		return "writes on " + what
 	case Play:
-		return "plays the flute"
+		return "plays " + the(cmp.Or(i.Kind, flute))
+	case PutIn:
+		return "puts something into " + what
+	case TakeOut:
+		return "takes something out of " + what
+	case Gaze:
+		return "looks up at the night sky"
 	case Fish:
 		return "fishes in " + what
 	case BreakIce:
@@ -300,9 +309,22 @@ func (e Moment) words() string {
 			did = "It painted a picture"
 		case "furniture.carving":
 			did = "It carved a stone"
+		case book:
+			did = "It wrote in " + what
 		}
 	case Play:
-		did = "It played the flute"
+		did = "It played " + the(cmp.Or(e.Kind, flute))
+	case PutIn:
+		did = "It put something into " + what
+	case TakeOut:
+		did = "It took something out of " + what
+	case "sky":
+		if s, ok := skies[contracts.Phenomenon(e.Kind)]; ok {
+			return s[1]
+		}
+		return "Something was going on in the sky."
+	case "bottle":
+		return "It found a letter in a bottle: " + strconv.Quote(e.Kind)
 	case Type:
 		return "It sat down at the machine with the screen for the first time, and typed something."
 	case Fish:
@@ -396,6 +418,20 @@ func (r Result) words() string {
 		return "there is ice on it"
 	case Result(contracts.ActionReasonCodeTooSoft):
 		return "that is too soft for it"
+	case "chest_full":
+		return "nothing more fits into it"
+	case "no_chest":
+		return "it has no chest"
+	case "none_of_it":
+		return "it had none of that in its pack"
+	case "nothing_in_it":
+		return "there was none of that in it"
+	case "book_full":
+		return "all pages of the book are full"
+	case Result(contracts.ActionReasonCodeNotEmpty):
+		return "there is still something in it"
+	case Result(contracts.ActionReasonCodeNotAContainer):
+		return "one cannot put anything into that"
 	case "nothing_hard":
 		return "it has nothing hard to break the ice with"
 	case "there_is_a_hole":
@@ -496,7 +532,7 @@ func (r Result) words() string {
 func (g Guess) words() string {
 	whole, bears := strings.CutSuffix(g.Kind, bearing)
 	group, family := strings.CutSuffix(whole, ".*")
-	what := map[string]string{"scenery": "things that stand about", "block": "blocks", "material": "materials", "furniture": "pieces of furniture", "tool": "tools", "seed": "seeds", "station": "work benches"}[group]
+	what := map[string]string{"scenery": "things that stand about", "block": "blocks", "material": "materials", "furniture": "pieces of furniture", "tool": "tools", "seed": "seeds", "station": "work benches", "curio": "small things that lie about"}[group]
 	if what == "" {
 		what = group + " things"
 	}
@@ -541,6 +577,8 @@ func (o Occasion) words() string {
 		return "something it wanted to think over"
 	case DayOver:
 		return "the day"
+	case Gazing:
+		return "the night sky"
 	case Strange:
 		return "things it does not know"
 	case Noticed:

@@ -212,11 +212,25 @@ func itsHandsCanDoIt(t *testing.T, seed uint64) {
 			if slices.ContainsFunc(s.Offers, func(o string) bool { return strings.HasPrefix(o, "furniture.stool ") }) {
 				return []mind.Wish{{Do: mind.DoMake, What: "furniture.stool"}}
 			}
+			// Seven things come of planks and twigs, and it makes each of them once.
+			if carries(s, "material.twig") < 2 {
+				return twigs(2)(s)
+			}
 			return []mind.Wish{{Do: mind.DoTry, What: "station.workbench", Items: []string{"block.plank", "material.twig"}}}
-		}, func(l *life) bool { return has(l, "furniture.stool") > 0 }, 5},
+		}, func(l *life) bool { return has(l, "furniture.stool") > 0 }, 30},
 		{"set it down too", simply(mind.Wish{Do: mind.DoSetDown, What: "furniture.stool"}), func(l *life) bool { return did(l, mind.SetDown, "furniture.stool") > 0 }, 3},
 		{"sit on it", seeing([]string{"stool"}, func(m string) []mind.Wish { return []mind.Wish{{Do: mind.DoRest, What: m, Count: 1}} }), func(l *life) bool { return l.mind.Known.Rested > w.from }, 3},
 		{"pick it up again", seeing([]string{"stool"}, func(m string) []mind.Wish { return []mind.Wish{{Do: mind.DoPickUp, What: m}} }), func(l *life) bool { return did(l, mind.PickUp, "") > 0 }, 3},
+		{"empty its pack", func(s *mind.Scene) []mind.Wish {
+			// All that it made of planks and twigs fills it.
+			var out []mind.Wish
+			for _, h := range s.Holds {
+				if _, item, _ := strings.Cut(h, " "); strings.HasPrefix(item, "furniture.") || item == "station.loom" {
+					out = append(out, mind.Wish{Do: mind.DoSetDown, What: item})
+				}
+			}
+			return append(out, mind.Wish{Do: mind.DoExplore, Count: 1})
+		}, func(l *life) bool { return l.mind.View != nil && len(l.mind.View.Self.Inventory.Items) <= 11 }, 8},
 		{"dig clay", func(s *mind.Scene) []mind.Wish {
 			// The clay lies south of the cottage, 28 m from where it woke. This is a
 			// test of its hands, and not of whether it finds that.

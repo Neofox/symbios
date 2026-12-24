@@ -72,6 +72,10 @@ type Step struct {
 	Sketch *Piece         `json:"sketch,omitzero"`
 	Drawn  contracts.Tick `json:"drawn,omitzero"`
 	Ready  bool           `json:"ready,omitzero"` // it stands before what it is going to paint or carve
+	// Of the first of its items how many it has moved in or out of a chest, and
+	// how many it is moving (keep.go).
+	Moved int64 `json:"moved,omitzero"`
+	Lot   int64 `json:"lot,omitzero"`
 }
 
 // outcome is how a step stands.
@@ -248,14 +252,26 @@ func (s Step) words() string {
 		return "light a fire"
 	case DoDesk:
 		return "use the machine"
+	case DoPutIn, DoTakeOut:
+		n := ""
+		if s.Count > 0 {
+			n = fmt.Sprintf("%d ", s.Count)
+		}
+		if s.Do == DoPutIn {
+			return "put " + n + and(s.Items) + " into " + what
+		}
+		return "take " + n + and(s.Items) + " out of " + what
 	case DoWrite:
+		if s.Work != nil && s.Work.Pages != nil {
+			return "write a page" + s.subject() + " in a book"
+		}
 		return "write" + s.subject() + " on a sign"
 	case DoPaint:
 		return "paint" + s.subject()
 	case DoCarve:
 		return "carve" + s.subject()
 	case DoPlay:
-		return "play" + s.subject() + " on the flute"
+		return "play" + s.subject() + " on " + the(cmp.Or(s.Kind, flute))
 	case DoSend:
 		return "send a letter to the visitors"
 	case DoRead:
@@ -377,6 +393,9 @@ func (m *Mind) perform(o contracts.Observation, seen []thing, s *Step) (outcome,
 		if t.entity == nil || came == Result(contracts.ActionReasonCodeNotPickable) {
 			return stuck, Result(contracts.ActionReasonCodeNotPickable)
 		}
+		if idea, p, ok := m.opens(t); ok {
+			return m.act(s, idea, p, o), ""
+		}
 		return m.act(s, Idea{Verb: PickUp, Thing: t.id, Kind: t.kind}, contracts.ActionParams{PickUpParams: &contracts.PickUpParams{TargetEntityID: t.entity.EntityID}}, o), ""
 	case DoPlant:
 		if did(Plant) {
@@ -415,6 +434,8 @@ func (m *Mind) perform(o contracts.Observation, seen []thing, s *Step) (outcome,
 		return m.lights(o, seen, s, last, came)
 	case DoDesk:
 		return m.sits(o, seen, s, last, came)
+	case DoPutIn, DoTakeOut:
+		return m.stows(o, seen, s, last, came)
 	}
 	return stuck, "cannot"
 }
@@ -633,7 +654,7 @@ func (m *Mind) obtain(o contracts.Observation, seen []thing, s *Step, item strin
 	if m.collect(o, s, item) {
 		return acting, ""
 	}
-	if m.pluck(o, seen, s, item) || m.quarry(o, seen, s, item) {
+	if m.fetch(o, seen, s, item, want, chestNear) || m.lift(o, seen, s, item) || m.pluck(o, seen, s, item) || m.quarry(o, seen, s, item) {
 		return acting, ""
 	}
 	skill := m.Known.maker(item)
@@ -649,6 +670,9 @@ func (m *Mind) obtain(o contracts.Observation, seen []thing, s *Step, item strin
 	}
 	if s.Walks < stepWalks && m.revisit(o, seen, s, item) {
 		s.Walks++
+		return acting, ""
+	}
+	if m.fetch(o, seen, s, item, want, chestFar) {
 		return acting, ""
 	}
 	return stuck, Result("lacks:" + item)
@@ -1118,7 +1142,10 @@ func (m *Mind) toStation(o contracts.Observation, seen []thing, s *Step, kind st
 // high. It feels that when it carries one. What is not here covers one.
 var sizes = map[string][3]int64{"furniture.bed": {2, 3, 2}, "furniture.table": {3, 3, 2}, "furniture.door": {2, 1, 6}, "furniture.window": {2, 1, 3}, "furniture.print": {2, 1, 3}, "material.dyed_cloth": {2, 1, 3},
 	"furniture.sign": {2, 1, 3}, "furniture.easel": {2, 1, 3}, "furniture.carving": {2, 2, 2}, "furniture.letter_box": {1, 1, 3}, "material.torch": {1, 1, 3},
-	"station.workbench": {3, 2, 3}, "station.loom": {3, 1, 3}, "station.kiln": {2, 2, 3}, "station.mill": {2, 2, 3}, "station.still": {2, 2, 3}, campfire: {2, 2, 2}}
+	"station.workbench": {3, 2, 3}, "station.loom": {3, 1, 3}, "station.kiln": {2, 2, 3}, "station.mill": {2, 2, 3}, "station.still": {2, 2, 3}, campfire: {2, 2, 3}, "furniture.terminal": {2, 1, 3},
+	"furniture.chest": {2, 1, 2}, "furniture.chair": {1, 1, 3}, "furniture.shelf": {2, 1, 3}, "furniture.rug": {3, 2, 1}, "furniture.vase": {1, 1, 2}, "furniture.flower_pot": {1, 1, 3},
+	"furniture.flag": {2, 1, 4}, "furniture.scarecrow": {2, 1, 4}, "furniture.birdhouse": {1, 1, 4}, "furniture.wind_chime": {2, 1, 4}, "furniture.sundial": {2, 2, 3}, "furniture.bell": {2, 1, 4},
+	"furniture.telescope": {2, 2, 4}, "furniture.glass_lamp": {1, 1, 2}, "curio.feather": {1, 1, 2}}
 
 // spots are the places on the ground round it where something of that size could
 // stand, the ones with a gap to walk through first.

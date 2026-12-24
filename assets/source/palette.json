@@ -1,6 +1,6 @@
 {
   "paletteId": "palette.island_warm",
-  "version": 6,
+  "version": 7,
   "notes": "Hex values are sRGB. Index 0 is empty. sway: 0..1 wind weight for foliage. emissive: 0..1 night glow. Groups are ramps from mid to dark to light; sources pick shades deliberately (highlights on top faces, shade underneath), never per-voxel white noise.",
   "colors": [
     { "name": "grass.mid", "hex": "#8bb270" },
@@ -293,6 +293,11 @@
     { "name": "study_rock_6", "hex": "#c1c0bb" },
     { "name": "flame.mid", "hex": "#ff9d3f", "emissive": 1 },
     { "name": "flame.deep", "hex": "#ea6426", "emissive": 0.8 },
-    { "name": "ember", "hex": "#b8391f", "emissive": 0.5 }
+    { "name": "ember", "hex": "#b8391f", "emissive": 0.5 },
+    { "name": "glass.sea", "hex": "#7cc3a0" },
+    { "name": "glass.bottle", "hex": "#3f7f58" },
+    { "name": "glass.sea_glow", "hex": "#86d9a8", "emissive": 0.24 },
+    { "name": "glass.sky_glow", "hex": "#7fc6e6", "emissive": 0.24 },
+    { "name": "gold.light", "hex": "#f3d06a" }
   ]
 }

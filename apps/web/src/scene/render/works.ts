@@ -45,10 +45,17 @@ const LARGEST_LETTERS = 150;
 const SMALLEST_LETTERS = 24;
 const LEADING = 1.2;
 
-/** The part of an asset that carries each kind of work, and the point where it goes (assets/source/props). */
-export const PLACE: Readonly<Record<WorkKind, string>> = { words: "face", picture: "face", shape: "top" };
+/**
+ * The part of an asset that carries each kind of work, and the point where it goes (assets/source/props). An
+ * asset without that point shows its work in another way: the cloth of a flag (wind.ts), an open book, and a
+ * bottle, whose letter one reads only close up.
+ */
+export const PLACE: Readonly<Record<WorkKind, string>> = { words: "face", picture: "face", shape: "top", pages: "pages" };
 
-export const kindOf = (w: Work): WorkKind | undefined => (w.shape ? "shape" : w.picture ? "picture" : w.words ? "words" : undefined);
+/** What bears words that nobody signed. */
+export const BOTTLE = "curio.bottle";
+
+export const kindOf = (w: Work): WorkKind | undefined => (w.shape ? "shape" : w.picture ? "picture" : w.pages ? "pages" : w.words ? "words" : undefined);
 
 const widest = (rows: readonly PaintRow[]) => Math.max(...rows.map((r) => r.length));
 

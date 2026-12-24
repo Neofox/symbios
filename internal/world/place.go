@@ -22,6 +22,10 @@ func (b *Bundle) placementShape(p c.PlaceParams) (c.Entity, blockBox, c.ActionRe
 	}
 	con := &c.Construction{Anchor: p.Cell, Footprint: b.assets[obj.AssetID].size, Rotation: p.Rotation,
 		State: c.ConstructionStateComplete, Progress: 1}
+	var holds *c.Inventory
+	if obj.Slots != nil {
+		holds = &c.Inventory{Capacity: *obj.Slots, Items: []c.ItemStack{}}
+	}
 	transform := b.constructionTransform(con)
 	box, err := b.assetBox(obj.AssetID, transform.Position, con.Rotation, con)
 	allowed := b.placementBounds()
@@ -29,7 +33,7 @@ func (b *Bundle) placementShape(p c.PlaceParams) (c.Entity, blockBox, c.ActionRe
 		return c.Entity{}, blockBox{}, c.ActionReasonCodeOutOfBounds
 	}
 	return c.Entity{Kind: obj.Kind, AssetID: obj.AssetID, PlacedItemType: &p.ItemType,
-		Transform: transform, Construction: con, Affordances: slices.Clone(obj.Affordances)}, box, ""
+		Transform: transform, Construction: con, Affordances: slices.Clone(obj.Affordances), Inventory: holds}, box, ""
 }
 
 func (b *Bundle) placementBounds() blockBox {
@@ -220,7 +224,7 @@ func (s *State) checkPlaced(e c.Entity) error {
 	p := c.PlaceParams{ItemType: *e.PlacedItemType, Cell: e.Construction.Anchor, Rotation: e.Construction.Rotation}
 	want, box, why := s.bundle.placementShape(p)
 	if why != "" || want.AssetID != e.AssetID || want.Kind != e.Kind || !slices.Equal(want.Affordances, e.Affordances) ||
-		want.Transform != e.Transform || *want.Construction != *e.Construction || e.Creature != nil || e.Inventory != nil ||
+		want.Transform != e.Transform || *want.Construction != *e.Construction || e.Creature != nil || !s.bundle.checkContainer(&e) ||
 		e.Growth != nil || e.Resource != nil || e.WaterBodyID != nil || e.Activity != nil ||
 		e.Job != nil && s.bundle.workshop.stations[p.ItemType].Mode != c.StationModeProcessing {
 		return fmt.Errorf("world: invalid placed object %s", e.ID)

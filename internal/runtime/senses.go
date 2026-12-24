@@ -81,6 +81,9 @@ func (s senses) items(in []contracts.Slug) []contracts.Slug {
 func (s senses) entity(e contracts.ObservedEntity) contracts.ObservedEntity {
 	e.Affordances = slices.DeleteFunc(slices.Clone(e.Affordances), isMeal)
 	e.Products = s.products(e.Products)
+	if e.Holds != nil {
+		e.Holds = s.stacks(e.Holds)
+	}
 	if r := e.Resource; r != nil {
 		seen := *r
 		seen.ResourceType = s.name(r.ResourceType)
@@ -169,6 +172,11 @@ func (s senses) mean(cmd contracts.ActionCommand) (contracts.ActionCommand, bool
 			*at = &real
 		}
 	}
+	one := func(name contracts.Slug) contracts.Slug {
+		at := &name
+		item(&at)
+		return *at
+	}
 	a := &cmd.Action
 	switch {
 	case a.EatParams != nil:
@@ -183,6 +191,14 @@ func (s senses) mean(cmd contracts.ActionCommand) (contracts.ActionCommand, bool
 		p := *a.GatherParams
 		item(&p.ItemType)
 		a.GatherParams = &p
+	case a.PutInParams != nil:
+		p := *a.PutInParams
+		p.ItemType = one(p.ItemType)
+		a.PutInParams = &p
+	case a.TakeOutParams != nil:
+		p := *a.TakeOutParams
+		p.ItemType = one(p.ItemType)
+		a.TakeOutParams = &p
 	}
 	return cmd, known
 }

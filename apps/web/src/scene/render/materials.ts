@@ -1,4 +1,4 @@
-import { BufferAttribute, type BufferGeometry, MeshStandardMaterial, ShaderChunk, type Texture, type WebGLProgramParametersWithUniforms } from "three";
+import { BufferAttribute, type BufferGeometry, MeshStandardMaterial, ShaderChunk, type Texture, Vector2, type WebGLProgramParametersWithUniforms } from "three";
 import { hexToLinear } from "../voxel/palette.ts";
 import { AIR_PARS, AIR_THERE, airUniforms } from "./air.ts";
 import { CLOUD_PARS, cloudUniforms, shadeSunlight } from "./clouds.ts";
@@ -177,14 +177,54 @@ export function painted<G extends BufferGeometry>(g: G, hex: string): G {
   return g;
 }
 
-/** A window's panes: thin, a little blue, and nothing to a shadow. */
-export function glassMaterial(): MeshStandardMaterial {
-  const hit = cache.get("glass");
+/** How much of the light each kind of glass keeps: a window's panes next to nothing, and a bottle's green glass more. */
+const GLASS = { glass: 0.3, tinted: 0.55 } as const;
+export type Glass = keyof typeof GLASS;
+export const isGlass = (name: string | undefined): name is Glass => name !== undefined && Object.hasOwn(GLASS, name);
+
+/** Glass: thin, a little coloured, and nothing to a shadow. */
+export function glassMaterial(kind: Glass = "glass"): MeshStandardMaterial {
+  const hit = cache.get(kind);
   if (hit) return hit;
   const m = voxelMaterial({ fx: false }).clone();
   const { onBeforeCompile, customProgramCacheKey } = voxelMaterial({ fx: false });
-  Object.assign(m, { name: "voxel_glass", transparent: true, opacity: 0.3, depthWrite: false, onBeforeCompile, customProgramCacheKey });
-  cache.set("glass", m);
+  Object.assign(m, { name: `voxel_${kind}`, transparent: true, opacity: GLASS[kind], depthWrite: false, onBeforeCompile, customProgramCacheKey });
+  cache.set(kind, m);
+  return m;
+}
+
+/** What the wind does to every cloth now (render/wind.ts): each wave's turn and its radians a metre, and how strong it blows. */
+export const clothWave = {
+  uWaves: { value: [new Vector2(0, 8.6), new Vector2(0, 14.2), new Vector2(0, 3.1)] },
+  uStrength: { value: 0.5 },
+};
+
+/**
+ * A cloth that hangs at x = 0 of its own frame and moves the more the farther out it is. Its shadow and the
+ * shadows on it are those of the flat cloth, so that it does not darken itself between two shadow maps.
+ */
+export function clothMaterial(): MeshStandardMaterial {
+  const hit = cache.get("cloth");
+  if (hit) return hit;
+  const plain = voxelMaterial({ fx: false }), m = plain.clone();
+  m.name = "voxel_cloth";
+  m.onBeforeCompile = (shader, renderer) => {
+    plain.onBeforeCompile(shader, renderer);
+    Object.assign(shader.uniforms, clothWave);
+    let v = patchOnce(shader.vertexShader, "#include <common>", "#include <common>\nuniform vec2 uWaves[ 3 ];\nuniform float uStrength;");
+    v = patchOnce(v, "#include <begin_vertex>", `#include <begin_vertex>
+vec4 pole = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+float apart = pole.x * 0.7 + pole.z * 1.1, far = position.x;
+float wave = sin(far * uWaves[0].y - uWaves[0].x + position.y * 1.4 + apart)
+  + 0.38 * sin(far * uWaves[1].y - uWaves[1].x - position.y * 2.3 + apart * 1.7)
+  + 0.7 * sin(far * uWaves[2].y - uWaves[2].x + apart * 0.6);
+transformed.z += 0.115 * uStrength * wave * far;
+transformed.y -= (0.16 - 0.12 * uStrength) * far * far * (1.0 + 0.2 * wave);
+transformed.x -= 0.05 * far;`);
+    shader.vertexShader = patchOnce(v, "#include <shadowmap_vertex>", "#ifdef USE_SHADOWMAP\nworldPosition = modelMatrix * vec4(position, 1.0);\n#endif\n#include <shadowmap_vertex>");
+  };
+  m.customProgramCacheKey = () => "voxel_cloth_v1";
+  cache.set("cloth", m);
   return m;
 }
 

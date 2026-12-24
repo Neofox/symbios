@@ -236,6 +236,23 @@ describe("the picture", () => {
     expect(rain.amount).toBe(0);
   });
 
+  it("does not show what an open house keeps off, and shows all else as before", () => {
+    const { ground } = islandBlocks(), rig = looking(BOOKMARKS.cottage!), [x0, , z0] = BOOKMARKS.cottage!.target;
+    const over = (x: number, z: number) => Math.abs(x - x0) < 2.5 && Math.abs(z - z0) < 2.5;
+    for (const [kind, celsius] of [["rain", 12], ["snow", -4]] as const) {
+      const rain = new Rain(), all = pieces(shown(BOOKMARKS.cottage!, weather(20, celsius))[kind].mesh);
+      const asked: number[] = [];
+      rain.update(100, FRAME, rig, weather(20, celsius), ground, NOON, { covers: () => false, hides: (x, y, z) => (asked.push(y), over(x, z)) });
+      const left = pieces(rain[kind].mesh);
+      expect(asked.length).toBeGreaterThan(left.length / 3);
+      expect(left.some((d) => over(d.x, d.z)), kind).toBe(false);
+      expect(left).toEqual(all.filter((d) => !over(d.x, d.z)));
+      // With nothing that lands anywhere, nothing falls.
+      rain.update(100, FRAME, rig, weather(20, celsius), ground, NOON, { covers: () => true, hides: () => false });
+      expect(rain[kind].mesh.count).toBe(0);
+    }
+  });
+
   it("takes two draw calls at most, and has room for the hardest weather", () => {
     const rain = new Rain();
     expect(rain.group.children).toEqual([rain.rain.mesh, rain.snow.mesh]);

@@ -24,13 +24,25 @@ One island day, recorded in World Lab (`-case island`) with a frame every 15 min
   <figure v-for="[file, label] in shots" :key="file"><img :src="withBase('/media/day-' + file + '.jpg')" :alt="'The island at ' + label.toLowerCase() + '.'" loading="lazy" /><figcaption>{{ label }}</figcaption></figure>
 </div>
 
-## Four weather regions
+## One weather for the whole island
 
-The island is split into quadrants: northwest, northeast, southwest and southeast. Each draws its own weather from its own seeded random stream, so it can rain on one side and stay dry on the other. A sample holds for five simulated minutes.
+The island is small, so it has [one weather](/source/docs/adr/0032-needs-and-one-weather.md.txt): it rains, snows and freezes everywhere at once. A sample holds for five simulated minutes.
 
-Each region tracks **temperature**, **humidity**, **cloud cover**, **wind** and **rain**. Temperature and humidity drift toward targets set by the sun and season, with a memory of about half a day. Clouds gather where the air is humid. Rain needs both humid air and cloud cover, and the weaker of the two limits how hard it rains. Clouds also dim the daylight that plants receive.
+The weather is made of **temperature**, **humidity**, **cloud cover**, **wind** and **rain**. Temperature and humidity drift toward targets set by the sun and season, with a memory of about half a day. Clouds gather where the air is humid. Rain needs both humid air and cloud cover, and the weaker of the two limits how hard it rains. Clouds also dim the daylight that plants receive.
 
-A creature only feels the weather of the region it stands in. World Lab’s probe shows the exact readings for any bed.
+What a body feels is another matter. A wall keeps the wind out, a roof the rain, and a fire makes it warm. World Lab’s probe shows the exact readings for any bed.
+
+## Things to see in the sky
+
+| What | When |
+| --- | --- |
+| Thunder | in heavy rain, 10 mm/h or more, when it is 6 °C or warmer |
+| Fog | on still, damp mornings and evenings without rain |
+| A rainbow | when the sun stands low and it rains lightly, or has just stopped |
+| Shooting stars | on about three clear nights in ten |
+| Northern lights | on about every second clear night with frost |
+
+All of it follows from the weather, the sun and the island’s seed. It changes nothing, but the creature is told of it, and for lights in the night sky it gets out of bed.
 
 ## The wet half of the year, before the redesign
 

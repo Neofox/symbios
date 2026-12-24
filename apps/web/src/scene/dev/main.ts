@@ -63,6 +63,8 @@ const LYING_METERS = 1;
 const SKY = "sky";
 /** Whether its flute is heard, as this browser remembers it. */
 const SOUND = "symbios.sound";
+/** Whether a house opens for whoever is in it, as this browser remembers it. */
+const INSIDE = "symbios.inside";
 const base = "./";
 
 declare global {
@@ -396,6 +398,12 @@ async function main(): Promise<void> {
     hud.addNote(help);
   }
 
+  scene.looksInside = localStorage.getItem(INSIDE) !== "off";
+  hud.addButton({ label: "Look inside", hint: "Opens the house that the creature is in, so that you see it there", active: () => scene.looksInside, onClick: () => {
+    scene.looksInside = !scene.looksInside;
+    localStorage.setItem(INSIDE, scene.looksInside ? "on" : "off");
+  } }, true);
+
   // ---- the creature's mind and voice. Only a live world has one, or the dev server's made-up one.
   let heard: CreaturePanel | undefined;
   let mind: MindCard | undefined;
@@ -458,12 +466,12 @@ async function main(): Promise<void> {
     if (hud.toolsOpen && letters) letters.open = false;
   }, active: () => hud.toolsOpen });
 
-  // ---- its flute, its float and the weather. A recording that plays faster or stands still would only squeak.
+  // ---- its flute, its drum, its float and the weather. A recording that plays faster or stands still would only squeak.
   const audible = localStorage.getItem(SOUND) !== "off";
   const flute = live ? new Flute(audible) : undefined;
   const weather = live || (replay && scene.pretend) ? new WeatherSound(audible) : undefined;
   if (weather) {
-    const sound = { label: "Sound", hint: "Rain and thunder, its flute, and the water when it fishes", active: () => weather.on, onClick: () => {
+    const sound = { label: "Sound", hint: "Rain and thunder, its flute and its drum, and the water when it fishes", active: () => weather.on, onClick: () => {
       weather.on = !weather.on;
       if (flute) flute.on = weather.on;
       localStorage.setItem(SOUND, weather.on ? "on" : "off");

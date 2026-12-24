@@ -57,6 +57,7 @@ func script(t *testing.T, carries []contracts.ItemStack, turns ...func(q mind.Qu
 	t.Helper()
 	s := &scripted{turns: turns}
 	s.l = newLife(t, mind.Birth{Seed: 3}, true, s.think)
+	slices.SortFunc(carries, func(a, b contracts.ItemStack) int { return strings.Compare(string(a.ItemType), string(b.ItemType)) })
 	s.l.carries = carries
 	return s
 }

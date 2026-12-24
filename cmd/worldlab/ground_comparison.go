@@ -151,7 +151,7 @@ func checkGround(plans []*vegetationRun, seed uint64) error {
 	if err != nil {
 		return err
 	}
-	if sum := digest(raw); sum != "54482e540a59c70ebb87729eb47b8cba5b2af42fc1cfe66a7ba9de9e33cea813" {
+	if sum := digest(raw); sum != "6baf92baceb399c9cdc5ce0479065d5aebd969c0b0e4c9b8b6fff6300eb0a3dc" {
 		return fmt.Errorf("changed ground design: %s", sum)
 	}
 	return nil

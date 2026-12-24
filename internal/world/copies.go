@@ -52,7 +52,7 @@ func copyWork(w *contracts.Work) *contracts.Work {
 	if w = copyPtr(w); w == nil {
 		return nil
 	}
-	w.Title, w.Words, w.Picture = copyPtr(w.Title), copyPtr(w.Words), slices.Clone(w.Picture)
+	w.Title, w.Words, w.Picture, w.Pages = copyPtr(w.Title), copyPtr(w.Words), slices.Clone(w.Picture), slices.Clone(w.Pages)
 	w.Shape = slices.Clone(w.Shape)
 	for i := range w.Shape {
 		w.Shape[i] = slices.Clone(w.Shape[i])
@@ -154,6 +154,7 @@ func copyCommand(c contracts.ActionCommand) contracts.ActionCommand {
 	a.PostLetterParams = copyPtr(a.PostLetterParams)
 	a.FishParams = copyPtr(a.FishParams)
 	a.BreakIceParams = copyPtr(a.BreakIceParams)
+	a.PutInParams, a.TakeOutParams = copyPtr(a.PutInParams), copyPtr(a.TakeOutParams)
 	return c
 }
 
@@ -184,6 +185,7 @@ func (s *State) Clone() *State {
 	out.animals = slices.Clone(s.animals) // each stream is copied before a draw
 	out.minds = slices.Clone(s.minds)
 	out.letters.Letters = slices.Clone(s.letters.Letters)
+	out.finds = s.finds.clone()
 	out.dueJobs = slices.Clone(s.dueJobs)
 	out.actions = slices.Clone(s.actions)
 	out.uncovered = slices.Clone(s.uncovered)

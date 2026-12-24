@@ -169,7 +169,7 @@ func TestWeatherRejectsBadLimits(t *testing.T) {
 }
 
 func TestWeatherSamplingAndDurableStormParity(t *testing.T) {
-	data, err := runtime.LoadWorld("../../worlds/island", "../../assets/runtime")
+	data, err := runtime.LoadLabWorld("../../worlds/island", "../../assets/runtime")
 	if err != nil {
 		t.Fatal(err)
 	}

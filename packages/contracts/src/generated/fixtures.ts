@@ -605,7 +605,24 @@ export const BlockWorldFixtures: Readonly<Record<string, T.BlockWorld>> = {
       "dyed_plank",
       "yellow_tile",
       "felt",
-      "dyed_felt"
+      "dyed_felt",
+      "red_plank",
+      "red_felt",
+      "red_tile",
+      "blue_plank",
+      "blue_felt",
+      "blue_tile",
+      "yellow_plank",
+      "yellow_felt",
+      "green_plank",
+      "green_felt",
+      "green_tile",
+      "black_plank",
+      "black_felt",
+      "black_tile",
+      "white_plank",
+      "white_felt",
+      "white_tile"
     ],
     "chunks": [
       {
@@ -7281,6 +7298,176 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         },
         {
           "material": "dyed_felt",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "red_plank",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "red_felt",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "red_tile",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "blue_plank",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "blue_felt",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "blue_tile",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "yellow_plank",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "yellow_felt",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "green_plank",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "green_felt",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "green_tile",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "black_plank",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "black_felt",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "black_tile",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "white_plank",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "white_felt",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "white_tile",
           "capacityMm": 0,
           "infiltrationMmPerHour": 0,
           "drainageMmPerHour": 0,
@@ -15181,7 +15368,11 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "assetId": "curio.bottle",
           "kind": "prop",
           "affordances": [
-            "inspect"
+            "inspect",
+            "inscribe"
+          ],
+          "bears": [
+            "words"
           ]
         },
         {

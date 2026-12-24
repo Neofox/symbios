@@ -858,6 +858,176 @@
         "nutrients": 0,
         "mudEligible": false,
         "compostDose": 0
+      },
+      {
+        "material": "red_plank",
+        "capacityMm": 0,
+        "infiltrationMmPerHour": 0,
+        "drainageMmPerHour": 0,
+        "initialFillPermille": 0,
+        "nutrients": 0,
+        "mudEligible": false,
+        "compostDose": 0
+      },
+      {
+        "material": "red_felt",
+        "capacityMm": 0,
+        "infiltrationMmPerHour": 0,
+        "drainageMmPerHour": 0,
+        "initialFillPermille": 0,
+        "nutrients": 0,
+        "mudEligible": false,
+        "compostDose": 0
+      },
+      {
+        "material": "red_tile",
+        "capacityMm": 0,
+        "infiltrationMmPerHour": 0,
+        "drainageMmPerHour": 0,
+        "initialFillPermille": 0,
+        "nutrients": 0,
+        "mudEligible": false,
+        "compostDose": 0
+      },
+      {
+        "material": "blue_plank",
+        "capacityMm": 0,
+        "infiltrationMmPerHour": 0,
+        "drainageMmPerHour": 0,
+        "initialFillPermille": 0,
+        "nutrients": 0,
+        "mudEligible": false,
+        "compostDose": 0
+      },
+      {
+        "material": "blue_felt",
+        "capacityMm": 0,
+        "infiltrationMmPerHour": 0,
+        "drainageMmPerHour": 0,
+        "initialFillPermille": 0,
+        "nutrients": 0,
+        "mudEligible": false,
+        "compostDose": 0
+      },
+      {
+        "material": "blue_tile",
+        "capacityMm": 0,
+        "infiltrationMmPerHour": 0,
+        "drainageMmPerHour": 0,
+        "initialFillPermille": 0,
+        "nutrients": 0,
+        "mudEligible": false,
+        "compostDose": 0
+      },
+      {
+        "material": "yellow_plank",
+        "capacityMm": 0,
+        "infiltrationMmPerHour": 0,
+        "drainageMmPerHour": 0,
+        "initialFillPermille": 0,
+        "nutrients": 0,
+        "mudEligible": false,
+        "compostDose": 0
+      },
+      {
+        "material": "yellow_felt",
+        "capacityMm": 0,
+        "infiltrationMmPerHour": 0,
+        "drainageMmPerHour": 0,
+        "initialFillPermille": 0,
+        "nutrients": 0,
+        "mudEligible": false,
+        "compostDose": 0
+      },
+      {
+        "material": "green_plank",
+        "capacityMm": 0,
+        "infiltrationMmPerHour": 0,
+        "drainageMmPerHour": 0,
+        "initialFillPermille": 0,
+        "nutrients": 0,
+        "mudEligible": false,
+        "compostDose": 0
+      },
+      {
+        "material": "green_felt",
+        "capacityMm": 0,
+        "infiltrationMmPerHour": 0,
+        "drainageMmPerHour": 0,
+        "initialFillPermille": 0,
+        "nutrients": 0,
+        "mudEligible": false,
+        "compostDose": 0
+      },
+      {
+        "material": "green_tile",
+        "capacityMm": 0,
+        "infiltrationMmPerHour": 0,
+        "drainageMmPerHour": 0,
+        "initialFillPermille": 0,
+        "nutrients": 0,
+        "mudEligible": false,
+        "compostDose": 0
+      },
+      {
+        "material": "black_plank",
+        "capacityMm": 0,
+        "infiltrationMmPerHour": 0,
+        "drainageMmPerHour": 0,
+        "initialFillPermille": 0,
+        "nutrients": 0,
+        "mudEligible": false,
+        "compostDose": 0
+      },
+      {
+        "material": "black_felt",
+        "capacityMm": 0,
+        "infiltrationMmPerHour": 0,
+        "drainageMmPerHour": 0,
+        "initialFillPermille": 0,
+        "nutrients": 0,
+        "mudEligible": false,
+        "compostDose": 0
+      },
+      {
+        "material": "black_tile",
+        "capacityMm": 0,
+        "infiltrationMmPerHour": 0,
+        "drainageMmPerHour": 0,
+        "initialFillPermille": 0,
+        "nutrients": 0,
+        "mudEligible": false,
+        "compostDose": 0
+      },
+      {
+        "material": "white_plank",
+        "capacityMm": 0,
+        "infiltrationMmPerHour": 0,
+        "drainageMmPerHour": 0,
+        "initialFillPermille": 0,
+        "nutrients": 0,
+        "mudEligible": false,
+        "compostDose": 0
+      },
+      {
+        "material": "white_felt",
+        "capacityMm": 0,
+        "infiltrationMmPerHour": 0,
+        "drainageMmPerHour": 0,
+        "initialFillPermille": 0,
+        "nutrients": 0,
+        "mudEligible": false,
+        "compostDose": 0
+      },
+      {
+        "material": "white_tile",
+        "capacityMm": 0,
+        "infiltrationMmPerHour": 0,
+        "drainageMmPerHour": 0,
+        "initialFillPermille": 0,
+        "nutrients": 0,
+        "mudEligible": false,
+        "compostDose": 0
       }
     ],
     "groundwaterCapacityMm": 200,
@@ -3775,7 +3945,7 @@
       {"itemType": "curio.driftwood", "assetId": "curio.driftwood", "kind": "prop", "affordances": ["inspect"]},
       {"itemType": "curio.starfish", "assetId": "curio.starfish", "kind": "prop", "affordances": ["inspect"]},
       {"itemType": "curio.old_coin", "assetId": "curio.old_coin", "kind": "prop", "affordances": ["inspect"]},
-      {"itemType": "curio.bottle", "assetId": "curio.bottle", "kind": "prop", "affordances": ["inspect"]},
+      {"itemType": "curio.bottle", "assetId": "curio.bottle", "kind": "prop", "affordances": ["inspect", "inscribe"], "bears": ["words"]},
       {"itemType": "curio.feather", "assetId": "curio.feather", "kind": "prop", "affordances": ["inspect"]},
       {"itemType": "curio.pine_cone", "assetId": "curio.pine_cone", "kind": "prop", "affordances": ["inspect"]},
       {"itemType": "curio.pebble", "assetId": "curio.pebble", "kind": "prop", "affordances": ["inspect"]}

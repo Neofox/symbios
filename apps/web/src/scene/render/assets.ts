@@ -1,7 +1,7 @@
 import { type AssetDefinition, type AssetManifest, parse } from "@symbios/contracts";
 import { type AnimationClip, BoxGeometry, type BufferGeometry, Group, type Material, type Matrix4, Mesh, MeshStandardMaterial, type Object3D } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { glassMaterial, voxelMaterial } from "./materials.ts";
+import { glassMaterial, isGlass, voxelMaterial } from "./materials.ts";
 
 /**
  * Loads the AssetManifest and the runtime GLBs it lists, and hands out cheap
@@ -30,10 +30,10 @@ export interface AssetTemplate {
   levels: Map<number, AssetPiece[]>;
 }
 
-/** Gives a loaded mesh its look. Light passes through a part named `glass`, and so does the eye; its mesh hangs under its joint. */
+/** Gives a loaded mesh its look. Light passes through a part named `glass` or `tinted`, and so does the eye; its mesh hangs under its joint. */
 export function drawAsVoxels(m: Mesh): void {
-  const glass = m.parent?.name === "glass";
-  m.material = glass ? glassMaterial() : voxelMaterial({ fx: m.geometry.getAttribute("_fx") !== undefined });
+  const part = m.parent?.name, glass = isGlass(part);
+  m.material = glass ? glassMaterial(part) : voxelMaterial({ fx: m.geometry.getAttribute("_fx") !== undefined });
   m.castShadow = !glass;
   m.receiveShadow = true;
 }
