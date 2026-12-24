@@ -34,6 +34,8 @@ export const sceneUniforms: SceneUniforms = {
 export interface VoxelMaterialOptions {
   fx: boolean;
   instanced?: boolean;
+  /** The bright lantern lights a pale tower that shows even the shadow filter’s sampling noise. */
+  steadyShadow?: boolean;
 }
 
 const cache = new Map<string, MeshStandardMaterial>();
@@ -86,7 +88,7 @@ ${chunk.slice(to)}`;
 })();
 
 export function voxelMaterial(opts: VoxelMaterialOptions): MeshStandardMaterial {
-  const key = `${opts.fx ? "fx" : "plain"}`;
+  const key = `${opts.fx ? "fx" : "plain"}${opts.steadyShadow ? "_steady" : ""}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const m = new MeshStandardMaterial({
@@ -112,6 +114,13 @@ cloudAt = instanceMatrix * cloudAt;
 vCloudAt = (modelMatrix * cloudAt).xz;`);
     shader.fragmentShader = patchOnce(patchOnce(shadeSunlight(shader.fragmentShader), "#include <lights_fragment_begin>", LAMP_LIGHTS),
       "#include <shadowmap_pars_fragment>", `#include <shadowmap_pars_fragment>\n${LAMP_SHADOW}`);
+    // Three rotates its five PCF taps randomly at every pixel. On the bright white tower that
+    // stipples every shadow. Keep the same five bilinear taps, in a fixed pattern on this model.
+    if (opts.steadyShadow) {
+      const steady = patchOnce(ShaderChunk.shadowmap_pars_fragment,
+        "float theta = float( sampleIndex ) * goldenAngle + phi;", "float theta = float( sampleIndex ) * goldenAngle;");
+      shader.fragmentShader = patchOnce(shader.fragmentShader, "#include <shadowmap_pars_fragment>", steady);
+    }
     // The beams go where the moon's light goes, so its shadows keep them out of houses and caves.
     shader.fragmentShader = patchOnce(shader.fragmentShader, "* cloudLight(vCloudAt);", "* cloudLight(vCloudAt);\n if (uBeaconLight.r > 0.0) light.color += beaconOn(vCloudAt);");
     // Its place comes from the view, which every pixel has: one more varying would cost something on every day.

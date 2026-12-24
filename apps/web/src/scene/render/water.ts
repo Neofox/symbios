@@ -65,16 +65,21 @@ export interface WaterMeshData {
   readonly positions: Float32Array;
   readonly normals: Float32Array;
   readonly indices: Uint32Array;
+  /** One per vertex. The beam reaches only the water with open sky above it. */
+  readonly exposure: Float32Array;
 }
 
 class MeshBuilder {
   readonly positions: number[] = [];
   readonly normals: number[] = [];
   readonly indices: number[] = [];
+  readonly exposure: number[] = [];
 
   /** A horizontal top face at y over the rectangle [x0,x1] x [z0,z1]. */
-  top(x0: number, x1: number, y: number, z0: number, z1: number): void {
+  top(x0: number, x1: number, y: number, z0: number, z1: number, exposed = true): void {
     const b = this.positions.length / 3;
+    const sky = exposed ? 1 : 0;
+    this.exposure.push(sky, sky, sky, sky);
     this.positions.push(x0, y, z0, x0, y, z1, x1, y, z1, x1, y, z0);
     this.normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0);
     this.indices.push(b, b + 1, b + 2, b, b + 2, b + 3);
@@ -86,6 +91,7 @@ class MeshBuilder {
     corners.forEach(([ax, az], k) => {
       const [bx, bz] = corners[(k + 1) % 4]!;
       const b = this.positions.length / 3;
+      this.exposure.push(0, 0, 0, 0);
       this.positions.push(ax, y, az, ax, y - deep, az, bx, y - deep, bz, bx, y, bz);
       for (let n = 0; n < 4; n++) this.normals.push(0, 1, 0);
       this.indices.push(b, b + 2, b + 1, b, b + 3, b + 2);
@@ -97,7 +103,7 @@ class MeshBuilder {
   }
 
   build(): WaterMeshData {
-    return { positions: Float32Array.from(this.positions), normals: Float32Array.from(this.normals), indices: Uint32Array.from(this.indices) };
+    return { positions: Float32Array.from(this.positions), normals: Float32Array.from(this.normals), indices: Uint32Array.from(this.indices), exposure: Float32Array.from(this.exposure) };
   }
 }
 
@@ -123,6 +129,8 @@ const cellKey = (ground: Ground, x: number, y: number, z: number): number => {
 };
 /** Added to a body's mask key for a hole in its ice. */
 const HOLE = 1 << 24;
+/** Keep a surface under cover separate from the open water beside it when merging rectangles. */
+const ROOF = 1 << 25;
 /** How far the water in a hole stands below the ice around it, in metres. */
 const HOLE_DEEP = 0.12;
 /** The suffix of the open water in the holes of a frozen body. */
@@ -221,6 +229,7 @@ function regionSurfaces(layout: Layout, rx: number, rz: number, out: (key: numbe
         for (let cx = x0 >> 4; cx < (x0 + w) >> 4; cx++) {
           const labels = ground.waterLabels(store.chunkIndex(cx, cy, cz));
           if (labels === undefined) continue;
+          const highest = ground.exteriorColumns(cx, cz);
           const above = ly < CHUNK_SIZE - 1 ? labels : cy + 1 < g.y ? ground.waterLabels(store.chunkIndex(cx, cy + 1, cz)) : undefined;
           const aboveLayer = layerCells * ((ly + 1) & 15);
           for (let lz = 0; lz < CHUNK_SIZE; lz++) {
@@ -231,7 +240,8 @@ function regionSurfaces(layout: Layout, rx: number, rz: number, out: (key: numbe
               const key = keys[ord]!;
               const x = (cx << 4) + lx, z = (cz << 4) + lz;
               if (covered(ground, x, by, z, Math.min(bodies[key - 1]!.levelMm, topMm))) continue;
-              mask[x - x0 + w * (z - z0)] = layout.holes.size > 0 && layout.holes.has(cellKey(ground, x, by, z)) ? key + HOLE : key;
+              const hole = layout.holes.size > 0 && layout.holes.has(cellKey(ground, x, by, z));
+              mask[x - x0 + w * (z - z0)] = key | (hole ? HOLE : 0) | (highest[k]! > by ? ROOF : 0);
               any = true;
             }
           }
@@ -247,10 +257,10 @@ function regionSurfaces(layout: Layout, rx: number, rz: number, out: (key: numbe
           let ez = z + 1;
           grow: for (; ez < d; ez++) for (let i = x; i < ex; i++) if (mask[i + w * ez] !== key) break grow;
           for (let j = z; j < ez; j++) for (let i = x; i < ex; i++) mask[i + w * j] = 0;
-          const hole = key >= HOLE, body = hole ? key - HOLE : key;
+          const hole = (key & HOLE) !== 0, body = key & ~(HOLE | ROOF);
           const level = bodies[body - 1]!.levelMm, y = Math.min(level, topMm) / 1000;
           const ax = v.origin.x + (x0 + x) * bm, bx = v.origin.x + (x0 + ex) * bm, az = v.origin.z + (z0 + z) * bm, bz = v.origin.z + (z0 + ez) * bm;
-          out(body, level > topMm, hole).top(ax, bx, hole ? y - HOLE_DEEP : y, az, bz);
+          out(body, level > topMm, hole).top(ax, bx, hole ? y - HOLE_DEEP : y, az, bz, (key & ROOF) === 0);
           if (hole) out(body, level > topMm, false).sides(ax, bx, y, az, bz, HOLE_DEEP);
         }
       }
@@ -317,11 +327,14 @@ export function waterHorizon(ground: Ground): WaterMeshData | undefined {
 }
 
 const WATER_VERT = /* glsl */ `
+attribute float exposure;
 varying vec3 vAt;
+varying float vExposure;
 #include <common>
 #include <fog_pars_vertex>
 #include <logdepthbuf_pars_vertex>
 void main() {
+  vExposure = exposure;
   vAt = (modelMatrix * vec4(position, 1.0)).xyz;
   vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mvPosition;
@@ -339,6 +352,7 @@ uniform float uSeaLevel;
 uniform float uSeaFade;
 uniform vec3 uSeaFar;
 varying vec3 vAt;
+varying float vExposure;
 #include <common>
 ${CLOUD_PARS}
 ${AIR_PARS}
@@ -354,8 +368,8 @@ void main() {
     vec3 up = normalize(vAt - cameraPosition) * vec3(1.0, -1.0, 1.0);
     gl_FragColor.rgb += mirroredLights(up) * (0.3 + 0.5 * pow(1.0 - clamp(up.y, 0.0, 1.0), 4.0));
   }
-  // A lighthouse's beams pass over the sea, and over no pool that may lie under a roof.
-  if (uBeaconLight.r > 0.0 && abs(vAt.y - uSeaLevel) < 0.01) gl_FragColor.rgb += beaconOn(vAt.xz) * (0.07 * uColor + 0.022);
+  // The beam passes over every exposed surface, including the lake and the ponds.
+  if (uBeaconLight.r > 0.0 && vExposure > 0.5) gl_FragColor.rgb += beaconOn(vAt.xz) * (0.07 * uColor + 0.022);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -475,7 +489,7 @@ function sameData(a: WaterMeshData, b: WaterMeshData): boolean {
     for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) return false;
     return true;
   };
-  return eq(a.positions, b.positions) && eq(a.indices, b.indices);
+  return eq(a.positions, b.positions) && eq(a.indices, b.indices) && eq(a.exposure, b.exposure);
 }
 
 function liquidMaterial(look: LiquidLook): ShaderMaterial {
@@ -536,6 +550,7 @@ export function createWater(): WaterRig {
     const g = new BufferGeometry();
     g.setAttribute("position", new Float32BufferAttribute(data.positions, 3));
     g.setAttribute("normal", new Float32BufferAttribute(data.normals, 3));
+    g.setAttribute("exposure", new Float32BufferAttribute(data.exposure, 1));
     g.setIndex(new Uint32BufferAttribute(data.indices, 1));
     const mesh = new Mesh(g, m);
     mesh.name = name;

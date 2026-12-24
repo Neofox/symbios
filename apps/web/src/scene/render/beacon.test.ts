@@ -97,3 +97,13 @@ it("draws two meshes, before no depth of their own", () => {
   expect(drawn).toHaveLength(2);
   for (const m of drawn) expect([(m.material as ShaderMaterial).depthWrite, (m.material as ShaderMaterial).depthTest, m.castShadow]).toEqual([false, true, false]);
 });
+
+it("keeps the tower’s shadow samples fixed across neighbouring pixels without changing other voxels", () => {
+  const tower = voxelMaterial({ fx: true, steadyShadow: true });
+  expect(tower.customProgramCacheKey()).not.toBe(voxelMaterial({ fx: true }).customProgramCacheKey());
+  const shader = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader } as unknown as WebGLProgramParametersWithUniforms;
+  tower.onBeforeCompile(shader, undefined as unknown as WebGLRenderer);
+  expect(shader.fragmentShader).toContain("float theta = float( sampleIndex ) * goldenAngle;");
+  expect(shader.fragmentShader).not.toContain("goldenAngle + phi");
+  expect(shader.uniforms.uBeaconLight).toBe(beaconUniforms.uBeaconLight);
+});

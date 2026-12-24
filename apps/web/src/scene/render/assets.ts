@@ -31,9 +31,9 @@ export interface AssetTemplate {
 }
 
 /** Gives a loaded mesh its look. Light passes through a part named `glass` or `tinted`, and so does the eye; its mesh hangs under its joint. */
-export function drawAsVoxels(m: Mesh): void {
+export function drawAsVoxels(m: Mesh, steadyShadow = false): void {
   const part = m.parent?.name, glass = isGlass(part);
-  m.material = glass ? glassMaterial(part) : voxelMaterial({ fx: m.geometry.getAttribute("_fx") !== undefined });
+  m.material = glass ? glassMaterial(part) : voxelMaterial({ fx: m.geometry.getAttribute("_fx") !== undefined, steadyShadow });
   m.castShadow = !glass;
   m.receiveShadow = true;
 }
@@ -87,7 +87,7 @@ export class AssetLibrary {
       const gltf = await this.#loader.loadAsync(url);
       gltf.scene.traverse((o) => {
         if ((o as Mesh).isMesh) {
-          drawAsVoxels(o as Mesh);
+          drawAsVoxels(o as Mesh, assetId === "landmark.lighthouse");
         }
       });
       return { def, scene: gltf.scene, clips: gltf.animations, placeholder: false, levels: piecesOf(gltf.scene) };
