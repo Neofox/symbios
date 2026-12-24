@@ -1058,6 +1058,102 @@ describe("what a creature made", () => {
     expect(top()).toBeLessThan(16);
   });
 
+  it("paints a flag's own cloth, and opens a book that is written in", async () => {
+    const flag = await stands(object("furniture.flag"));
+    const root = flag.show(), cloth = root.getObjectByName("flag") as Mesh, bare = cloth.geometry;
+    const freed = vi.fn();
+    bare.addEventListener("dispose", freed);
+    flag.show({ work: { picture: ["rb"] } });
+    expect(root.getObjectByName("flag")).toBe(cloth);
+    expect(cloth.geometry).not.toBe(bare);
+    expect(freed).toHaveBeenCalledTimes(1);
+    expect(root.getObjectByName("picture")).toBeUndefined();
+    root.updateMatrixWorld(true);
+    // One can still click it, and the stiff cloth of the model is out of the way.
+    const { x, y, z } = root.position;
+    expect(flag.registry.pick(new Raycaster(new Vector3(x + 1 / 16, y + 23 / 16, z + 3), new Vector3(0, 0, -1)))).toBe("ent_000070");
+    expect(root.getObjectByName("cloth__geo")!.visible).toBe(false);
+
+    const book = await stands(object("furniture.book", { construction: { anchor: { x: 40, y: 40, z: 40 }, footprint: { width: 1, depth: 1 }, rotation: 0, state: "complete", progress: 1 } }));
+    const shown = (more: Partial<Entity> = {}) => ["shut", "open"].map((part) => book.show(more).getObjectByName(part)!.visible);
+    expect(shown()).toEqual([true, false]);
+    expect(shown({ work: { pages: ["Rain again."] } })).toEqual([false, true]);
+    expect(shown()).toEqual([true, false]);
+  });
+
+  it("opens the chest that it is at, and shuts it again", async () => {
+    const { lib, registry, store, draw, interp } = await viewer();
+    const chest = object("furniture.chest", { inventory: { capacity: 24, items: [{ itemType: "block.plank", quantity: 3 }] } });
+    const actor = structuredClone(EntityFixtures["creature-with-inventory"]!);
+    const pose = { ...actor.transform.position, yaw: 0, speed: 0, visualSpeed: 0, catchingUp: false, heldItem: undefined };
+    const activity: Entity["activity"] = { commandId: "cmd_take0001", kind: "take_out", phase: "perform", progress: 0, startedTick: 0, targetEntityId: chest.id };
+    store.entities.set(chest.id, chest);
+    interp.visuals.set(actor.id, { ...pose, activity: undefined });
+    draw(actor);
+    await Promise.all([lib.get(chest.assetId), lib.get(actor.assetId)]);
+    draw(actor);
+    const root = registry.object(chest.id)!, lid = root.getObjectByName("lid")!, contents = root.getObjectByName("contents")!;
+    expect(lid.rotation.x).toBeCloseTo(0);
+    expect(contents.visible).toBe(false);
+    interp.visuals.set(actor.id, { ...pose, activity });
+    for (let i = 0; i < 40; i++) draw(actor);
+    expect(lid.rotation.x).toBeLessThan(-1);
+    expect(contents.visible).toBe(true);
+    interp.visuals.set(actor.id, { ...pose, activity: undefined });
+    for (let i = 0; i < 120; i++) draw(actor);
+    expect(lid.rotation.x).toBeCloseTo(0);
+  });
+
+  it("looks for a moment at a shell that it picked up, and not at a chest", async () => {
+    for (const [item, found] of [["curio.shell", true], ["furniture.chest", false]] as const) {
+      const { lib, registry, store, draw, interp } = await viewer();
+      const thing = object(item, { construction: { anchor: { x: 40, y: 40, z: 40 }, footprint: lib.definition(item)!.footprint, rotation: 0, state: "complete", progress: 1 } });
+      const actor = structuredClone(EntityFixtures["creature-with-inventory"]!);
+      const pose = { ...actor.transform.position, yaw: 0, speed: 0, visualSpeed: 0, catchingUp: false, heldItem: undefined };
+      const activity: Entity["activity"] = { commandId: "cmd_pick0001", kind: "pick_up", phase: "perform", progress: 0, startedTick: 0, targetEntityId: thing.id };
+      store.entities.set(thing.id, thing);
+      interp.visuals.set(actor.id, { ...pose, activity });
+      draw(actor);
+      await Promise.all([lib.get(item), lib.get(actor.assetId)]);
+      draw(actor);
+      store.entities.delete(thing.id);
+      interp.visuals.set(actor.id, { ...pose, activity: undefined });
+      draw(actor);
+      await Promise.resolve();
+      const root = draw(actor), paw = root.getObjectByName("grip_r")!;
+      expect(paw.children.length > 0, item).toBe(found);
+      expect(registry.creature(actor.id)!.current === "inspect", item).toBe(found);
+      expect(registry.object(thing.id)).toBeUndefined();
+      vi.spyOn(interp, "renderTime", "get").mockReturnValue((store.simMillis += 5000));
+      draw(actor);
+      expect(paw.children, item).toHaveLength(0);
+    }
+  });
+
+  it("beats the drum before its belly", async () => {
+    const { lib, registry, draw, interp } = await viewer();
+    const actor = structuredClone(EntityFixtures["creature-with-inventory"]!);
+    const activity: Entity["activity"] = { commandId: "cmd_play0002", kind: "play", phase: "perform", progress: 0, startedTick: 0, tune: { eighthMillis: 250, notes: [{ pitch: 60, eighths: 8 }] } };
+    interp.visuals.set(actor.id, { ...actor.transform.position, yaw: 0, speed: 0, visualSpeed: 0, catchingUp: false, heldItem: "tool.drum", activity });
+    draw(actor);
+    await Promise.all([lib.get(actor.assetId), lib.get("item.tool.drum")]);
+    for (let i = 0; i < 90; i++) {
+      draw(actor);
+      await Promise.resolve();
+    }
+    const root = draw(actor);
+    expect(registry.creature(actor.id)!.current).toBe("drum");
+    const drum = root.getObjectByName("drum")!;
+    expect(root.getObjectByName("body")!.getObjectByName("drum")).toBe(drum);
+    root.updateMatrixWorld(true);
+    // The tune's first beat is now: the right paw is on the skin, and the left one waits over it.
+    const skin = registry.instrumentEnd(actor.id, new Vector3())!, box = (arm: string) => new Box3().setFromObject(root.getObjectByName(arm)!);
+    expect(box("arm_r").distanceToPoint(skin)).toBeLessThan(0.06);
+    expect(box("arm_l").min.y).toBeGreaterThan(box("arm_r").min.y + 0.05);
+    // It hangs over the ground.
+    expect(new Box3().setFromObject(drum).min.y - root.position.y).toBeGreaterThan(0);
+  });
+
   it("holds the flute to its mouth while it plays, and in its paw otherwise", async () => {
     const { lib, registry, draw, interp } = await viewer();
     const actor = structuredClone(EntityFixtures["creature-with-inventory"]!);
@@ -1082,7 +1178,7 @@ describe("what a creature made", () => {
     const paw = root.getObjectByName("grip_r")!.getWorldPosition(new Vector3());
     expect(box.min.x).toBeLessThan(paw.x - 0.05);
     expect(paw.distanceTo(box.clampPoint(paw, new Vector3()))).toBeLessThan(0.16);
-    expect(registry.fluteEnd(actor.id, new Vector3())!.x).toBeCloseTo(box.min.x, 1);
+    expect(registry.instrumentEnd(actor.id, new Vector3())!.x).toBeCloseTo(box.min.x, 1);
 
     interp.visuals.set(actor.id, { ...pose, activity: undefined });
     draw(actor);

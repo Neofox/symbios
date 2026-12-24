@@ -1,7 +1,9 @@
-import type { ActionKind, AnimalMode, Entity, Environment, FishedEvent, LabExperiment, LabFrame, ObjectRule, StationRule, WaterBody, WorkshopRules, WorldEvent } from "@symbios/contracts";
+import type { ActionKind, AnimalMode, Entity, Environment, FishedEvent, LabExperiment, LabFrame, ObjectRule, StationRule, WaterBody, WorkKind, WorkshopRules, WorldEvent } from "@symbios/contracts";
 import { stationVariant } from "../render/entities.ts";
 import type { MetricsSnapshot } from "../render/metrics.ts";
+import { BOTTLE } from "../render/works.ts";
 import type { ConnectionInfo } from "../stream/driver.ts";
+import { DRUM } from "../tune.ts";
 import { fieldReadings, partOfDay, readings, weatherWords } from "./readings.ts";
 import { esc, meter, PHONE, picture, put, upper, type Block, type Picture } from "./ui.ts";
 import type { Rect } from "./voice.ts";
@@ -207,6 +209,12 @@ const ACTS: Record<ActionKind, string> = {
   move_to: "Walking", inspect: "Looking closely", gather: "Gathering", eat: "Eating", drink: "Drinking", rest: "Resting", sleep: "Sleeping",
   plant: "Planting", water: "Watering", craft: "Making something", place: "Putting something down", wait: "Waiting", dig: "Digging",
   build_block: "Building", clear: "Clearing", pick_up: "Picking something up", inscribe: "Making a work", play: "Playing a tune", post_letter: "Posting a letter", fish: "Fishing", break_ice: "Breaking the ice",
+  put_in: "Putting something away", take_out: "Taking something out",
+};
+
+/** What an object that bears a work says as long as there is none on it. */
+const BARE: Record<WorkKind, string> = {
+  words: "Nothing is written on it yet", picture: "Nothing is painted on it yet", shape: "The stone is still rough", pages: "All its pages are blank",
 };
 
 /** Each need, its picture, and what it is called when it is fine, low and very low. */
@@ -231,6 +239,7 @@ function activityWords(c: Entity, { events, tick, at }: Pick<HudState, "events" 
   if (c.creature?.dozingSince !== undefined) return "Dozing, its mind is away";
   if (c.creature?.asleep) return "Sleeping";
   if (c.activity?.kind === "rest" && at?.placedItemType === "furniture.terminal") return "Sitting at its machine";
+  if (c.activity?.kind === "play" && !c.activity.tune?.title && c.creature?.heldItem === DRUM) return "Drumming";
   if (c.activity?.tune?.title) return `Playing “${c.activity.tune.title}”`;
   if (!c.activity || c.activity.kind === "fish") {
     const last = events.findLast((e) => e.actorId === c.id && e.payload.type === "fished");
@@ -301,13 +310,16 @@ export function pickedBlocks(e: Entity, s: Pick<HudState, "workshop" | "name" | 
     if (station?.itemType === "station.campfire") facts.push(fireWords(e));
     else if (station?.mode === "processing") facts.push({ idle: "Empty and ready for work", working: "Working", ready: "Done, ready to collect" }[stationVariant(e)]);
     const object = s.workshop.objects.find(isPlaced);
-    if (object?.bears && !e.work) facts.push(...object.bears.map((kind) => ({ words: "Nothing is written on it yet", picture: "Nothing is painted on it yet", shape: "The stone is still rough" })[kind]));
+    if (object?.bears && !e.work) facts.push(...object.bears.map((kind) => (e.placedItemType === BOTTLE ? "There is no letter in it" : BARE[kind])));
     if (object?.lightPermille && object.lightRadiusMm) raw.push(["Work light", `${object.lightPermille}‰, ${object.lightRadiusMm / 1000} m`]);
     if (object?.transmissionPermille) raw.push(["Daylight let through", `${object.transmissionPermille / 10}%`]);
   }
   if (e.growth) facts.push(`${upper(e.growth.stage)}, ${Math.round(e.growth.progress * 100)}% of the way to the next stage`);
   if (e.resource) facts.push(`${itemLabel(e.resource.resourceType)}: ${e.resource.quantity} of ${e.resource.maxQuantity}`);
-  if (e.inventory) facts.push(e.inventory.items.length ? `Carries ${e.inventory.items.map((i) => `${i.quantity} ${itemLabel(i.itemType).toLowerCase()}`).join(", ")}` : "Carries nothing");
+  if (e.inventory) {
+    const things = e.inventory.items.map((i) => `${i.quantity} ${itemLabel(i.itemType).toLowerCase()}`).join(", ");
+    facts.push(e.creature ? things ? `Carries ${things}` : "Carries nothing" : things ? `In it: ${things}` : "There is nothing in it");
+  }
   if (e.affordances?.length) raw.push(["Can be used to", e.affordances.map((a) => a.replaceAll("_", " ")).join(", ")]);
   return [
     { key: `facts ${e.id}`, html: `<h1>${esc(title)}</h1>${facts.map((f) => `<p>${esc(f)}</p>`).join("")}` },

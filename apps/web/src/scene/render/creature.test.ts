@@ -38,6 +38,14 @@ describe("clipForActivity", () => {
     expect(clipForActivity(performing("post_letter"), 0, false)).toBe("work");
   });
 
+  it("beats a drum, rummages in a chest and looks at what it found", () => {
+    expect(clipForActivity(performing("play"), 0, false, { drums: true })).toBe("drum");
+    for (const kind of ["put_in", "take_out"] as const) expect(clipForActivity(performing(kind), 0, false), kind).toBe("gather");
+    expect(clipForActivity(undefined, 0, false, { finds: true, tired: true })).toBe("inspect");
+    expect(clipForActivity(undefined, 1, false, { finds: true })).toBe("walk");
+    expect(clipForActivity(performing("eat"), 0, false, { finds: true })).toBe("eat");
+  });
+
   it("sits on a seat, types at a machine and rests on the ground", () => {
     expect(clipForActivity(performing("rest"), 0, false, { perch: "desk" })).toBe("type");
     expect(clipForActivity(performing("rest"), 0, true, { perch: "desk" })).toBe("sleep");

@@ -3,7 +3,7 @@ import { BURSTS, ROUND, STROKES, type Stroke } from "../typing.ts";
 
 /**
  * The clips that belong to a thing in the creature's paws as much as to the creature, and so stand here and
- * not in its asset: the flute hangs on its mouth (entities.ts), and the machine's screen shows what its
+ * not in its asset: the flute hangs on its mouth and the drum before its belly (entities.ts), and the machine's screen shows what its
  * paws strike (desk.ts).
  */
 
@@ -66,6 +66,28 @@ export function playingClip(root: Object3D): AnimationClip {
 }
 /** Eighths of a tune in one loop of that clip: two beats. */
 export const PLAYED_EIGHTHS = 8;
+
+/**
+ * Drumming: the paws wait over the skin, and each beat of the tune brings one of them down on it
+ * (creature.ts). The clip is the rest of it, in the same time as the flute's: it rocks over the drum, nods
+ * on the beat and stamps with one boot and then the other.
+ */
+export function drummingClip(root: Object3D): AnimationClip {
+  const p = new Posing(root, 2);
+  p.turn("body", [7, 4, 3], [2, 0, 0], [7, -4, -3], [2, 0, 0]);
+  p.turn("leg_l", [-7, -4, -3], [-20, 0, 0], [-7, 4, 3], [-2, 0, 0]);
+  p.turn("leg_r", [-7, -4, -3], [-2, 0, 0], [-7, 4, 3], [-20, 0, 0]);
+  p.turn("head", [9, 0, 5], [-5, 0, 0], [9, 0, -5], [-5, 0, 0]);
+  p.turn("arm_r", [-80, 0, 34]);
+  p.turn("arm_l", [-80, 0, -34]);
+  p.move("arm_r", 0, 0, 1);
+  p.move("arm_l", 0, 0, 1);
+  p.turn("tail", [0, -20, 0], [0, 0, 0], [0, 20, 0], [0, 0, 0]);
+  p.turn("sprout", [8, 0, 7], [-8, 0, 0], [8, 0, -7], [-8, 0, 0]);
+  return p.clip("drum");
+}
+/** Degrees that an arm comes down from where that clip holds it to the skin of the drum. */
+export const BEAT = 11;
 
 /** An arm over the keys, on a key, and at rest on the edge of the desk, in degrees forward from hanging down. */
 const OVER = -92, STRUCK = -82, IDLE = -84;
