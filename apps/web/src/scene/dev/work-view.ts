@@ -1,18 +1,16 @@
-import type { Entity, PaintRow, Work, WorkKind } from "@symbios/contracts";
+import type { Entity, PaintRow, Work } from "@symbios/contracts";
 import { BOTTLE, kindOf, PIGMENTS, shapeGrid, pictureGrid } from "../render/works.ts";
 import type { VoxelGrid } from "../voxel/grid.ts";
-import { el, PHONE, picture } from "./ui.ts";
+import { FLAG, workLabel } from "./names.ts";
+import { el, PHONE, picture, upper } from "./ui.ts";
 
 /** What the creature made, seen large: the words on their board, the picture on its cloth, a carving to turn around and a book to leaf through. */
 
-const WHAT: Record<WorkKind, string> = { words: "A sign", picture: "A picture", shape: "A carving", pages: "A book" };
-const FLAG = "furniture.flag";
 
 /** The heading and the line under it. A title is somebody's text, like the words. `on` is the item that bears it. */
 export function caption(work: Work, maker: string, on?: string): { title: string; by: string } {
   if (on === BOTTLE) return { title: work.title ?? "A letter in a bottle", by: "Nobody knows who wrote it" };
-  const kind = kindOf(work);
-  const what = on === FLAG ? "A flag" : kind ? WHAT[kind] : "A work";
+  const what = upper(workLabel(work, on));
   return work.title ? { title: work.title, by: `${what} by ${maker}` } : { title: what, by: `by ${maker}` };
 }
 

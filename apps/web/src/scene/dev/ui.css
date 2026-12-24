@@ -122,6 +122,17 @@
 .hud .small[aria-pressed=false]{color:var(--soft)}
 .hud .badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;margin-right:-3px;font-size:13px;line-height:1;font-variant-numeric:tabular-nums;background:var(--bad);color:var(--slab);border-radius:3px;corner-shape:notch}
 
+/* ---- below the island: what one missed. A line that leads somewhere is a block to press. */
+.hud .away{position:relative;flex:0 1 auto;width:340px;max-width:100%;min-height:120px}
+.hud .away h1{padding-right:34px}
+.hud .away ul{display:grid;gap:6px;margin-top:10px}
+.hud .away li>*{width:100%;padding:7px 12px;font-weight:500;line-height:1.4}
+.hud .away li>span{display:block}
+.hud .away button:not(.close){justify-content:space-between;white-space:normal;text-align:left;text-wrap:pretty;overflow-wrap:anywhere}
+.hud .away .own{font-weight:600}
+.hud .way{display:flex;color:var(--soft)}
+.hud .way .pic{width:12px;height:12px;rotate:90deg}
+
 /* ---- on the bar: the letters. The creature's are on its own paper, in its own hand. */
 .hud .letters{position:relative;flex:0 1 auto;width:340px;max-width:100%;min-height:250px;max-height:680px;display:flex;flex-direction:column;padding:0;overflow:hidden}
 .hud .letters>h1{padding:13px 52px 10px 16px;border-bottom:2px solid var(--well)}
@@ -254,7 +265,7 @@
 .hud .carved:active{cursor:grabbing}
 :root[data-light=night] .hud :is(.board,.cloth,.carved,.sheet,.book){filter:brightness(.86)}
 @media(prefers-reduced-motion:no-preference){
-  .hud .work[open]{animation:come .18s ease-out}
+  .hud .work[open],.hud .away{animation:come .18s ease-out}
 }
 @keyframes come{from{opacity:0;translate:0 8px}}
 
@@ -287,11 +298,12 @@
 .retry{position:fixed;left:12px;top:12px;padding:9px 14px;font:600 15px var(--plain)}
 
 /* Between the two there is no room for the words on the bar, beside its mind. */
-@media(min-width:761px) and (max-width:1080px){
+@media(min-width:761px) and (max-width:1130px){
   .hud .dock button:has(>.pic){min-width:42px;padding:0 8px}
   .hud .dock .label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
-@media(min-width:761px) and (max-width:880px){.hud .dock{gap:6px}.hud .dock select{width:104px}}
+@media(min-width:761px) and (max-width:900px){.hud .dock{gap:6px}.hud .dock select{width:104px}}
+@media(min-width:761px) and (max-width:815px){.hud .dock{gap:3px}.hud .dock select{width:72px}}
 
 /* ---- a phone: the island on top, its mind as a sheet above the bar. PHONE in ui.ts has the same width. */
 @media(max-width:760px){
@@ -311,6 +323,9 @@
   .hud .needs .meter{height:9px}
   .hud .world .title{font-size:15px}
   .hud .picked{width:100%;max-height:30dvh}
+  .hud .left>:is(.world,.picked){order:-1}
+  .hud .left>.away{width:100%;min-height:0;max-height:56dvh;margin-top:auto;z-index:2}
+  .hud .left>.away:not([hidden])~.dock{margin-top:0}
   .hud .tools{width:100%;max-height:56dvh;z-index:2}
   .hud .dock{width:100%;z-index:2}
   .hud .dock>button{flex:0 1 auto;padding:0 11px}
@@ -343,6 +358,8 @@
   /* A smaller field makes the phone zoom in. */
   .hud :is(input,textarea){font-size:16px}
 }
+/* Letters and Tools need the room for themselves here. */
+@media(max-width:760px),(max-height:960px){.hud .left:has(>:is(.letters,.tools):not([hidden]))>.away{display:none}}
 /* A phone on its side has no room for both, and a low window none for the letters below it. */
 @media(max-height:520px){
   .hud .world [data-key=body],.hud .left:has(>.letters:not([hidden]))>.world,.hud .letters form>.soft{display:none}

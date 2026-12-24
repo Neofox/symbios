@@ -334,6 +334,13 @@ export class MindCard {
     this.#changed();
   }
 
+  /** Opens the card at one of its tabs, for somebody who asked for that. */
+  turnTo(name: Exclude<Tab, "Machine">): void {
+    this.open = true;
+    this.#select(name, true);
+    this.#tabs.get(name)!.panel.scrollTop = 0;
+  }
+
   toggle(): void {
     this.open = !this.open;
     localStorage.setItem("symbios.mind", this.open ? "open" : "closed");
