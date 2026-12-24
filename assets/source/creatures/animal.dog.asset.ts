@@ -79,13 +79,12 @@ function build(ctx: BuildContext): BuildResult {
   earUp.box(-1, 4, -1, -1, 4, 0, shade);
   earUp.box(0, 0, 0, 0, 1, 0, c("cheek.blush"));
   earUp.set(-1, 2, 0, c("cheek.blush"));
-  // It goes up like the other one, and then its tip hangs down before it.
-  const earOver = new Vol(ctx, [-1, -1, -1], [2, 1, 1]);
-  earOver.box(-1, 0, -1, 1, 0, 0, dark);
+  // The other one rises a little too, and then folds over and hangs down beside its cheek.
+  const earOver = new Vol(ctx, [-2, -4, -2], [2, 1, 2]);
+  earOver.box(-2, 0, -1, 0, 0, 1, dark);
   earOver.box(-1, 1, -1, 1, 1, 1, dark);
-  earOver.box(0, 0, 1, 2, 0, 1, dark);
-  earOver.box(1, -1, 1, 2, -1, 1, dark);
-  earOver.set(2, 1, 1, dark);
+  earOver.box(1, -2, -1, 1, 0, 1, dark);
+  earOver.box(1, -3, 0, 1, -3, 1, dark);
 
   const fore = new Vol(ctx, [-1, -5, -1], [0, 1, 1]);
   fore.box(-1, -3, -1, 0, 1, 0, lock);

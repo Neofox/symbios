@@ -29,13 +29,15 @@ export function flightAt(from: Vec3, to: Vec3, seconds: number, out: Vector3): {
 
 /** Metres of a mouth: nothing in it is longer or thicker, but for a stick, which stands out at both sides. */
 const LONG = 0.72, THICK = 0.22;
+/** A twig is drawn larger than in a paw, or nobody would see it from afar. */
+const LARGER = 1.2;
 
 /** How a thing lies between the teeth: its longest side across, and small enough. */
 export function inMouth({ min, max }: Aabb): { turn: "none" | "y" | "z"; scale: number } {
   const x = max.x - min.x, y = max.y - min.y, z = max.z - min.z;
   const turn = x >= y && x >= z ? "none" : z >= y ? "y" : "z";
   const long = Math.max(x, y, z), thick = x + y + z - long - Math.min(x, y, z);
-  return { turn, scale: Math.min(1, LONG / long, Math.max(0.5, THICK / thick)) };
+  return { turn, scale: Math.min(LARGER, LONG / long, Math.max(0.5, THICK / thick)) };
 }
 
 /** Food that has no model of its own is a bite with a lighter top: what it is made of, and what is on it. */

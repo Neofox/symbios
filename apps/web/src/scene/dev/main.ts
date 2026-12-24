@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { parse, validate, type CreaturePanel, type LabFrame, type LabStart } from "@symbios/contracts";
+import { parse, validate, type CreaturePanel, type EntityDelta, type LabFrame, type LabStart } from "@symbios/contracts";
 import { Vector3 } from "three";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import { ObserverClient } from "../../observer.ts";
@@ -25,6 +25,7 @@ import { LetterCard, Mailbox } from "./letters.ts";
 import { WorkView } from "./work-view.ts";
 import { PHONE, upper } from "./ui.ts";
 import { Voice } from "./voice.ts";
+import { pretendDog } from "./pretend-dog.ts";
 import "./ui.css";
 
 /**
@@ -39,6 +40,7 @@ import "./ui.css";
  *   dpr=<fixed pixel ratio>  hud=0  follow=1  cinematic=1  bench=<seconds>
  *   inspection=0 (Lab only, hide field markers and use normal lighting)
  *   mind=demo|<state> (dev server only, a made-up mind to look at the interface with: mind-demo.ts)
+ *   dog=play|poses|moods|fire|run|walk  spot=<x>,<z>  dogfrom=<seconds> (dev server only, a made-up dog: pretend-dog.ts)
  */
 
 const params = new URLSearchParams(location.search);
@@ -175,6 +177,13 @@ async function main(): Promise<void> {
   }
   scene.attach(driver, sync);
   if (transport instanceof WsTransport) transport.start();
+  const [spotX = -4, spotZ = 2] = (params.get("spot") ?? "").split(",").filter(Boolean).map(Number);
+  const madeUpDog = import.meta.env.DEV && !live ? pretendDog(params.get("dog"), [spotX, spotZ], Number(params.get("dogfrom") ?? "0")) : undefined;
+  const { origin: corner, blockMeters: block } = world.blocks.volume;
+  const place = {
+    floor: (x: number, z: number) => scene.ground?.supportBelow(x, 60, z)?.topY ?? 0,
+    anchor: ({ x, y, z }: { x: number; y: number; z: number }) => ({ x: Math.round((x - corner.x) / block) - 1, y: Math.round((y - corner.y) / block), z: Math.round((z - corner.z) / block) - 1 }),
+  };
 
   // ---- camera
   const requested = params.get("view");
@@ -560,6 +569,10 @@ async function main(): Promise<void> {
   let statusTimer = 0;
   const loop = (now: number) => {
     for (const m of transport.pump(now)) driver.receive(m, now);
+    if (scene.ground && madeUpDog) document.body.dataset.pretended = madeUpDog(driver.store, place, (upserts, speed) => scene.interp.onDelta({
+      upserts, poses: upserts.map((e) => ({ entityId: e.id, transform: e.transform, speedMetersPerSecond: e.animal ? speed : 0, ...(e.activity ? { activity: e.activity } : {}) })),
+      simMillis: driver.store.simMillis,
+    } as EntityDelta, now))?.toFixed(1);
     if (lab) {
       const state = sync.status.state;
       if (driver.info.phase === "fatal" || state === "fatal" || state === "stale" || state === "resyncing" || scene.error) {
