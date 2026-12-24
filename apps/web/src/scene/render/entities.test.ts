@@ -139,6 +139,17 @@ describe("an old lighthouse", () => {
     expect(tall(show(90_016, 2))).toBeGreaterThan(base);
   });
 
+  it("still changes when a seek comes while the new model is on its way", async () => {
+    const { lib, registry, show, delay } = await site();
+    const loaded = delay(stages[1]!.assetId), low = tall(show(1100, 0));
+    show(2000, 1);
+    registry.settle();
+    expect(tall(show(2016, 1))).toBeCloseTo(low);
+    loaded();
+    await lib.get(stages[1]!.assetId);
+    expect(tall(show(2032, 1))).toBeGreaterThan(low + 0.5);
+  });
+
   it("has a lamp at the top once it is finished, and not a moment before one sees that", async () => {
     const { lib, registry, show } = await site();
     const at = new Vector3();

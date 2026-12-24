@@ -60,7 +60,7 @@ interface Visual {
   /** Whose model it draws. */
   readonly assetId: string;
   /** An old thing that got a stage back: what it will look like, and from which moment of the world. */
-  next?: { readonly assetId: string; readonly at: number; template?: AssetTemplate };
+  next?: { readonly assetId: string; at: number; template?: AssetTemplate };
   /** The displayed sample can lag behind the projection by several ticks. */
   pose: VisualPose | undefined;
   lampStrength: number;
@@ -397,7 +397,7 @@ export class EntityRegistry {
       v.thrown?.settle();
       delete v.bodies;
       delete v.picks;
-      if (v.next) v.next = { ...v.next, at: -Infinity };
+      if (v.next) v.next.at = -Infinity;
     }
   }
 
