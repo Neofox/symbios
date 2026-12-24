@@ -9,7 +9,7 @@ const resilience = [
   ['docs/reviews/2026-12-21-buildings.md', 'Block world plan 6 review: a home of blocks, ladders and what to watch'],
   ['docs/adr/0025-buildings-ladders-pick-up.md', 'Stamped templates, ladders, pick_up, no cutaway and known limits'],
   ['docs/adr/0026-light-and-sky.md', 'Clouds from the world’s weather, and lamps that light a room but not its walls’ far side'],
-  ['docs/adr/0027-animals.md', 'Sheep and rabbits: what they do, what they leave alone, and versions'],
+  ['docs/adr/0027-animals.md', 'Animals: what they do, what they leave alone, and versions'],
   ['docs/superpowers/evidence/2026-12-21-plan6/gate.md', 'The eight gates of plan 6 and their results'],
   ['docs/superpowers/evidence/2026-12-21-plan6/home.md', 'The home trip: eight milestones from the bed to the roof'],
   ['docs/superpowers/evidence/2026-12-21-plan6/look.md', 'The look check, the pictures and the creature’s movements'],
