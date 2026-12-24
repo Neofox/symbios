@@ -4,6 +4,111 @@
   "paletteId": "palette.island_warm",
   "assets": [
     {
+      "assetId": "animal.dog",
+      "version": 1,
+      "category": "animal",
+      "source": {
+        "path": "assets/source/creatures/animal.dog.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/creatures/animal.dog.glb",
+        "sizeBytes": 158480,
+        "triangles": 1562
+      },
+      "dimensionsVoxels": {
+        "x": 10,
+        "y": 19,
+        "z": 28
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.3125,
+          "y": 0,
+          "z": -0.8125
+        },
+        "max": {
+          "x": 0.3125,
+          "y": 1.1875,
+          "z": 0.9375
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": false,
+      "animationClips": [
+        {
+          "name": "idle",
+          "loop": true,
+          "durationMillis": 3600
+        },
+        {
+          "name": "watch",
+          "loop": true,
+          "durationMillis": 5200
+        },
+        {
+          "name": "walk",
+          "loop": true,
+          "durationMillis": 540
+        },
+        {
+          "name": "run",
+          "loop": true,
+          "durationMillis": 420
+        },
+        {
+          "name": "sit",
+          "loop": true,
+          "durationMillis": 6400
+        },
+        {
+          "name": "rest",
+          "loop": true,
+          "durationMillis": 7000
+        },
+        {
+          "name": "sleep",
+          "loop": true,
+          "durationMillis": 4600
+        },
+        {
+          "name": "eat",
+          "loop": true,
+          "durationMillis": 1900
+        },
+        {
+          "name": "bark",
+          "loop": false,
+          "durationMillis": 1100
+        },
+        {
+          "name": "stroked",
+          "loop": true,
+          "durationMillis": 1500
+        },
+        {
+          "name": "bow",
+          "loop": false,
+          "durationMillis": 1500
+        },
+        {
+          "name": "shake",
+          "loop": false,
+          "durationMillis": 1500
+        }
+      ],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Original design: a ginger stray with one ear folded."
+      }
+    },
+    {
       "assetId": "animal.rabbit",
       "version": 1,
       "category": "animal",
@@ -150,7 +255,7 @@
     },
     {
       "assetId": "creature.prototype",
-      "version": 6,
+      "version": 7,
       "category": "creature",
       "source": {
         "path": "assets/source/creatures/creature.prototype.asset.ts",
@@ -158,7 +263,7 @@
       },
       "runtime": {
         "path": "assets/runtime/creatures/creature.prototype.glb",
-        "sizeBytes": 177888,
+        "sizeBytes": 198980,
         "triangles": 1442
       },
       "dimensionsVoxels": {
@@ -293,6 +398,31 @@
           "name": "pick_up",
           "loop": true,
           "durationMillis": 3000
+        },
+        {
+          "name": "call",
+          "loop": false,
+          "durationMillis": 1000
+        },
+        {
+          "name": "feed",
+          "loop": false,
+          "durationMillis": 1500
+        },
+        {
+          "name": "throw",
+          "loop": false,
+          "durationMillis": 1500
+        },
+        {
+          "name": "stroke",
+          "loop": true,
+          "durationMillis": 3000
+        },
+        {
+          "name": "point",
+          "loop": false,
+          "durationMillis": 1000
         },
         {
           "name": "sit",

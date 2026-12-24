@@ -209,7 +209,7 @@ const ACTS: Record<ActionKind, string> = {
   move_to: "Walking", inspect: "Looking closely", gather: "Gathering", eat: "Eating", drink: "Drinking", rest: "Resting", sleep: "Sleeping",
   plant: "Planting", water: "Watering", craft: "Making something", place: "Putting something down", wait: "Waiting", dig: "Digging",
   build_block: "Building", clear: "Clearing", pick_up: "Picking something up", inscribe: "Making a work", play: "Playing a tune", post_letter: "Posting a letter", fish: "Fishing", break_ice: "Breaking the ice",
-  put_in: "Putting something away", take_out: "Taking something out",
+  put_in: "Putting something away", take_out: "Taking something out", handle_animal: "Busy with an animal",
 };
 
 /** What an object that bears a work says as long as there is none on it. */
@@ -298,7 +298,7 @@ function fireWords(cold: string, { job }: Entity): string {
 
 /** What an animal is doing, in words. */
 const DOING: Record<AnimalMode, string> = {
-  graze: "Grazing", walk: "Wandering", rest: "Resting", sleep: "Asleep", watch: "Watching the creature", flee: "Running away",
+  graze: "Grazing", walk: "Wandering", rest: "Resting", sleep: "Asleep", watch: "Watching the creature", flee: "Running away", sit: "Sitting", eat: "Eating", run: "Running",
 };
 
 export function pickedBlocks(e: Entity, s: Pick<HudState, "workshop" | "name" | "events" | "tick" | "at">): Block[] {

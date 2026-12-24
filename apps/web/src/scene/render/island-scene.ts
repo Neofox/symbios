@@ -50,6 +50,7 @@ import { Rain } from "./rain.ts";
 import { Phenomena } from "./phenomena.ts";
 import { createFireflies, type Fireflies } from "./fireflies.ts";
 import { FloatingNotes } from "./notes.ts";
+import { Hearts } from "./hearts.ts";
 import { DRUM, type Playing, playingAt } from "../tune.ts";
 import { LampRig } from "./lamp-rig.ts";
 import { type Lamp, lampStrength, staticLamps } from "./lamplight.ts";
@@ -196,6 +197,7 @@ export class IslandScene {
   /** Every creature and animal drawn. */
   readonly #movers: Object3D[] = [];
   readonly #notes = new FloatingNotes(!globalThis.matchMedia?.("(prefers-reduced-motion:reduce)").matches);
+  readonly #hearts = new Hearts(!globalThis.matchMedia?.("(prefers-reduced-motion:reduce)").matches);
   /** The creature that plays a tune now, and how far into it the drawn world is. */
   playing: (Playing & { readonly id: string }) | undefined;
   readonly #focus = new Vector3();
@@ -256,7 +258,7 @@ export class IslandScene {
     this.scene.add(this.key, this.key.target, this.hemi, this.ambient, this.#lampRig.group);
     this.scene.fog = new FogExp2(0xcfe6f5, 0.0);
     this.scene.background = this.#background;
-    this.scene.add(this.static, this.entities.group, this.#notes.group, this.rain.group, this.phenomena.group, this.cutaway.group);
+    this.scene.add(this.static, this.entities.group, this.#notes.group, this.#hearts.mesh, this.rain.group, this.phenomena.group, this.cutaway.group);
   }
 
   /**
@@ -657,6 +659,8 @@ export class IslandScene {
     const { active: open, indoors } = this.cutaway;
     this.entities.conceal(open ? (x, y, z) => indoors.covers(x, y, z) : undefined, dt);
     this.#notes.update(effectsDt, this.rig.cur.yaw);
+    this.#hearts.follow(this.entities.deeds, (id, out) => this.entities.overHead(id, out));
+    this.#hearts.update(effectsDt, this.rig.cur.yaw);
     if (lab) this.#labTime += effectsDt * 1000;
     const weather = this.ready && d?.info.phase === "live" && d.store.epoch === this.ground?.store.epoch ? env : undefined;
     this.rain.update((lab ? this.#labTime : now) / 1000, jumped ? Infinity : dt, this.rig, weather, this.ground, l, open ? this.cutaway.shelter : undefined);
@@ -852,6 +856,7 @@ export class IslandScene {
     this.#scatter?.dispose();
     this.fireflies?.dispose();
     this.#notes.dispose();
+    this.#hearts.dispose();
     this.#contacts?.dispose();
     this.water?.dispose();
     this.falls?.dispose();
