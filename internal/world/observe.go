@@ -507,6 +507,9 @@ func (s *State) visibleEntities(self contracts.Entity) []contracts.ObservedEntit
 			r.entity.Bears = slices.Clone(s.bears(e))
 			r.entity.WorkTitle = workTitle(e.Work)
 			r.entity.Holds, r.entity.FreeSlots = s.looksInto(&self, e)
+			if e.Restoration != nil {
+				r.entity.Restoration = new(copyRestoration(*e.Restoration))
+			}
 			if s.letterBox(e) {
 				r.entity.UnreadLetters = new(int64(s.unread()))
 			}

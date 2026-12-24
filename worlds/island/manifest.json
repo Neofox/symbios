@@ -397,7 +397,7 @@
         {"assetId": "landmark.lighthouse_ruin", "wants": [{"itemType": "block.cobble", "quantity": 24}, {"itemType": "material.mortar", "quantity": 3}]},
         {"assetId": "landmark.lighthouse_base", "wants": [{"itemType": "block.cut_stone", "quantity": 24}, {"itemType": "material.mortar", "quantity": 4}]},
         {"assetId": "landmark.lighthouse_tower", "wants": [{"itemType": "block.plank", "quantity": 24}, {"itemType": "furniture.ladder", "quantity": 6}, {"itemType": "material.rope", "quantity": 4}]},
-        {"assetId": "landmark.lighthouse_room", "wants": [{"itemType": "material.glass", "quantity": 8}, {"itemType": "material.iron_ingot", "quantity": 2}, {"itemType": "material.charcoal", "quantity": 12}]},
+        {"assetId": "landmark.lighthouse_room", "wants": [{"itemType": "material.charcoal", "quantity": 12}, {"itemType": "material.glass", "quantity": 8}, {"itemType": "material.iron_ingot", "quantity": 2}]},
         {"assetId": "landmark.lighthouse", "wants": []}
       ]
     }

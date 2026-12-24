@@ -277,11 +277,12 @@ func (ActionSystem) Dirty(*State) []int { return nil }
 // eats and drinks fills what its body needs. Law 15: closed ice keeps it from
 // the water, and with something hard it breaks a hole. Law 16: it puts things into
 // a container and takes them out, and a book grows page by page. Law 17: it calls,
-// feeds, strokes and names animals, and throws them something to run after.
+// feeds, strokes and names animals, and throws them something to run after. Law
+// 18: tools wear out, and it brings an old thing what it takes to be restored.
 func (ActionSystem) Spec() SystemSpec {
 	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation}
-	return SystemSpec{Version: 17, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop", "animals", "minds", "needs", "finds"}, Reads: append(all, FacetWeather), Writes: all,
-		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "entity_removed", "station_job_changed", "water_transferred", "inspected", "snow_cover_changed", "work_changed", "letter_posted", "letters_read", "fished", "animal_deed"}}
+	return SystemSpec{Version: 18, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop", "animals", "minds", "needs", "finds"}, Reads: append(all, FacetWeather), Writes: all,
+		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "entity_removed", "station_job_changed", "water_transferred", "inspected", "snow_cover_changed", "work_changed", "letter_posted", "letters_read", "fished", "animal_deed", "tool_worn_out", "restoration"}}
 }
 
 func (ActionSystem) Step(s *State, out *StepOutput) {
@@ -338,6 +339,8 @@ func (s *State) stepTimed(a *activeAction, out *StepOutput) bool {
 		status := contracts.ActionStatusCompleted
 		if reason = h.complete(s, actor, rec.Command, out); reason != "" {
 			status = contracts.ActionStatusFailed
+		} else {
+			s.wears(actor, rec.Command, out)
 		}
 		s.finishAction(a.CommandID, status, reason, out)
 		return true

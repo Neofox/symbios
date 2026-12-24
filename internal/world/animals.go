@@ -7,20 +7,21 @@ import (
 	"hash/fnv"
 	"math"
 	"slices"
+	"strings"
 
 	c "symbios/generated/go/contracts"
 )
 
-// Animals law 2. An animal belongs to a species of the manifest and lives by
+// Animals law 3. An animal belongs to a species of the manifest and lives by
 // the sun: it is awake while the sun stands between the species' two
 // elevations, sleeps below them and rests above. Awake, it grazes and walks
 // in straight lines to places near where it opened. It watches a creature
 // that walks near it and flees one that comes too near.
 //
-// It changes nothing but itself. No plant, water, block or creature gives way
+// But for its eggs it changes nothing but itself. No plant, water, block or creature gives way
 // to it, and it draws every choice from a stream of its own, so a world with
 // animals has the same weather, soil and plants as one without. Law 2 adds
-// animals that can be won over (tame.go).
+// animals that can be won over (tame.go), and law 3 some that lay eggs.
 
 const (
 	animalLegMeters   = 6.0 // the longest walk in one line
@@ -37,6 +38,9 @@ type animalMind struct {
 	Lost  c.Tick     `json:"lost"`  // when it looks for ground again, after finding none
 	RNG   *Rand      `json:"rng"`
 	Tame  *tameMind  `json:"tame,omitzero"` // of one that can be won over
+	// Lays is when it next lays an egg, and Laid how many it ever laid.
+	Lays c.Tick `json:"lays,omitzero"`
+	Laid int64  `json:"laid,omitzero"`
 }
 
 func (m *animalMind) UnmarshalJSON(data []byte) error {
@@ -77,6 +81,12 @@ func (b *Bundle) checkTame() error {
 				if _, ok := b.itemRule(item); !ok || item == waterItem {
 					return fmt.Errorf("world: animal species %s is after the unknown item %s", sp.Slug, item)
 				}
+			}
+		}
+		if l := sp.Lays; l != nil {
+			obj, ok := b.workshop.objects[l.ItemType]
+			if !ok || obj.Slots != nil || b.assets[obj.AssetID].blocks || b.assets[obj.AssetID].size != (c.GridFootprint{Width: 1, Depth: 1}) {
+				return fmt.Errorf("world: animal species %s cannot lay %s", sp.Slug, l.ItemType)
 			}
 		}
 	}
@@ -127,7 +137,7 @@ func (s *State) restoreAnimals(saved []animalMind) error {
 		if s.entities[id].Kind != c.EntityKindAnimal {
 			continue
 		}
-		if i >= len(saved) || saved[i].ID != id || saved[i].RNG == nil || saved[i].Until < 0 || saved[i].Lost < 0 {
+		if i >= len(saved) || saved[i].ID != id || saved[i].RNG == nil || saved[i].Until < 0 || saved[i].Lost < 0 || saved[i].Lays < 0 || saved[i].Laid < 0 || s.bundle.animals[s.entities[id].Animal.Species].Lays == nil && (saved[i].Lays != 0 || saved[i].Laid != 0) {
 			return fmt.Errorf("world: checkpoint requires the state of animal %s", id)
 		}
 		body, t := s.entities[id].Animal, saved[i].Tame
@@ -150,9 +160,9 @@ func (AnimalSystem) Name() string       { return "animals" }
 func (AnimalSystem) Cadence(*State) int { return 1 }
 func (AnimalSystem) Dirty(*State) []int { return nil }
 func (AnimalSystem) Spec() SystemSpec {
-	return SystemSpec{Version: 2, After: []string{"liquids", "vegetation", "resources", "workshop"},
+	return SystemSpec{Version: 3, After: []string{"liquids", "vegetation", "resources", "workshop"},
 		Reads:  []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation},
-		Writes: []Facet{FacetEntities}, Emits: []string{"animal_deed", "inventory_changed"}}
+		Writes: []Facet{FacetEntities}, Emits: []string{"animal_deed", "inventory_changed", "entity_created"}}
 }
 
 func (AnimalSystem) Step(s *State, out *StepOutput) {
@@ -226,6 +236,43 @@ func (h *herd) live(m *animalMind, out *StepOutput) {
 	case h.s.Tick >= m.Until:
 		h.choose(m, e, sp, away < sp.WatchMeters)
 	}
+	if sp.Lays != nil && e.Animal.Mode == c.AnimalModeGraze {
+		h.lay(m, e, *sp.Lays, out)
+	}
+}
+
+// lay lets it leave an egg where it stands, once in a while, unless enough of
+// them lie about.
+func (h *herd) lay(m *animalMind, e *c.Entity, l c.LayRules, out *StepOutput) {
+	s, every := h.s, int(h.s.ticksFor(l.EveryMillis))
+	if m.Lays == 0 {
+		m.Lays = s.Tick + c.Tick(1+every/2+m.draw(every))
+	}
+	if s.Tick < m.Lays {
+		return
+	}
+	m.Lays = s.Tick + s.ticksFor(60_000) // if there is no place it looks again soon
+	lying := int64(0)
+	for _, id := range s.order {
+		if o := s.entities[id]; o.PlacedItemType != nil && *o.PlacedItemType == l.ItemType {
+			lying++
+		}
+	}
+	at, ok := cellAt(s.volume, e.Transform.Position)
+	if lying >= l.Most || !ok {
+		return
+	}
+	p := c.PlaceParams{ItemType: l.ItemType, Cell: posOf(at)}
+	egg, box, why := s.bundle.placementShape(p)
+	if why != "" || s.placementSpace(p, box, "") != "" {
+		return
+	}
+	egg.ID = c.EntityID(fmt.Sprintf("ent_egg%s%05d", strings.TrimPrefix(string(m.ID), "ent_"), m.Laid+1))
+	if s.Insert(egg) != nil {
+		return
+	}
+	m.Laid, m.Lays = m.Laid+1, s.Tick+c.Tick(1+every/2+m.draw(every))
+	out.Emit(EventDraft{SubjectIDs: []c.EntityID{egg.ID, m.ID}, Payload: c.WorldEventPayload{EntityCreatedEvent: &c.EntityCreatedEvent{EntityID: egg.ID, Kind: egg.Kind, AssetID: egg.AssetID, Transform: egg.Transform}}})
 }
 
 // supported is what an animal checks of its ground on every tick: that it can

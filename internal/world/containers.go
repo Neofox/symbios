@@ -100,6 +100,16 @@ func storeOf(p c.ActionParams) (id c.EntityID, item c.Slug, quantity int64, kind
 
 func admitStore(s *State, actor *c.Entity, cmd c.ActionCommand) (int64, c.ActionReasonCode) {
 	id, item, n, kind := storeOf(cmd.Action)
+	if e := s.Entity(id); e != nil && e.Restoration != nil && kind == c.ActionKindPutIn {
+		_, why := s.objectInReach(actor, id, kind)
+		if why == "" {
+			_, _, _, why = s.planRestore(actor, e, item, n)
+		}
+		if why != "" {
+			return 0, why
+		}
+		return storeMillis, ""
+	}
 	if _, why := s.planStore(actor, id, item, n, kind); why != "" {
 		return 0, why
 	}
@@ -113,6 +123,9 @@ func storeTarget(s *State, cmd c.ActionCommand) *c.Vec3 {
 
 func completeStore(s *State, actor *c.Entity, cmd c.ActionCommand, out *StepOutput) c.ActionReasonCode {
 	id, item, n, kind := storeOf(cmd.Action)
+	if e := s.entities[id]; e != nil && e.Restoration != nil && kind == c.ActionKindPutIn {
+		return s.completeRestore(actor, e, cmd, item, n, out)
+	}
 	plan, why := s.planStore(actor, id, item, n, kind)
 	if why != "" {
 		return why

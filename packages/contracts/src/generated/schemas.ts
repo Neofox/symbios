@@ -1049,6 +1049,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "frozen",
           "too_soft",
           "not_a_container",
+          "not_wanted",
           "not_empty",
           "not_tame",
           "shy"

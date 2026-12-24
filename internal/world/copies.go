@@ -23,6 +23,7 @@ func copyEntity(e contracts.Entity) contracts.Entity {
 		c.HeldItem = copyPtr(c.HeldItem)
 		c.GazeTargetID = copyPtr(c.GazeTargetID)
 		c.DozingSince = copyPtr(c.DozingSince)
+		c.Wear = slices.Clone(c.Wear)
 	}
 	e.Animal = copyPtr(e.Animal)
 	if a := e.Animal; a != nil {
@@ -40,6 +41,9 @@ func copyEntity(e contracts.Entity) contracts.Entity {
 	e.Construction = copyPtr(e.Construction)
 	e.PlacedItemType = copyPtr(e.PlacedItemType)
 	e.Work = copyWork(e.Work)
+	if e.Restoration != nil {
+		e.Restoration = new(copyRestoration(*e.Restoration))
+	}
 	e.WaterBodyID = copyPtr(e.WaterBodyID)
 	e.Job = copyPtr(e.Job)
 	e.Activity = copyPtr(e.Activity)

@@ -43,7 +43,8 @@ func (s *State) fed(body *c.CreatureBody, item c.Slug, drinks bool) {
 	}
 }
 
-// NeedsSystem lets the needs of every creature change with time.
+// NeedsSystem lets the needs of every creature change with time. Law 2: in the
+// morning some of the fresh food has gone off (upkeep.go).
 type NeedsSystem struct{}
 
 func (NeedsSystem) Name() string { return "needs" }
@@ -53,15 +54,19 @@ func (NeedsSystem) Cadence(s *State) int { return int(s.ticksFor(needMillis)) }
 func (NeedsSystem) Dirty(*State) []int { return nil }
 
 func (NeedsSystem) Spec() SystemSpec {
-	return SystemSpec{Version: 1, After: []string{"minds"}, Reads: []Facet{FacetEntities, FacetActions}, Writes: []Facet{FacetEntities}}
+	return SystemSpec{Version: 2, After: []string{"minds"}, Reads: []Facet{FacetEntities, FacetActions}, Writes: []Facet{FacetEntities}, Emits: []string{"food_spoiled", "inventory_changed"}}
 }
 
-func (n NeedsSystem) Step(s *State, _ *StepOutput) {
+func (n NeedsSystem) Step(s *State, out *StepOutput) {
 	if int64(s.Tick)%int64(n.Cadence(s)) != 0 {
 		return
 	}
+	morning := s.morning()
 	for _, id := range s.order {
 		e := s.entities[id]
+		if morning {
+			s.goesOff(e, out)
+		}
 		body := e.Creature
 		if body == nil || body.DozingSince != nil {
 			continue

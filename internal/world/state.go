@@ -287,6 +287,12 @@ func (s *State) insertEntity(e contracts.Entity) error {
 	if err := s.bundle.checkAnimal(&e); err != nil {
 		return fmt.Errorf("world: entity %s: %w", e.ID, err)
 	}
+	if err := s.bundle.checkRestoration(&e); err != nil {
+		return err
+	}
+	if err := s.bundle.checkWear(e.Creature); err != nil {
+		return err
+	}
 	if s.bundle.slotsOf(&e) == 0 { // a container is checked with its placement
 		if err := s.bundle.checkInventory(e); err != nil {
 			return fmt.Errorf("world: entity %s: %w", e.ID, err)

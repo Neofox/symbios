@@ -11,10 +11,14 @@ import (
 	c "symbios/generated/go/contracts"
 )
 
-// Finds law 1 (ADR 0034): about once in a while something small turns up where
+// Finds law 2 (ADR 0034): about once in a while something small turns up where
 // no creature is near: a shell on the beach, a feather in the meadow. It lies
 // there as if somebody had put it down, so it is picked up as any object is.
 // What nobody takes is gone after some days, when nobody is near.
+//
+// Law 2 (ADR 0036): a map is found once, and with it something appears where
+// it leads. What is buried stays until somebody takes it. And some things come
+// ashore only while a restored light burns.
 //
 // Every choice is drawn from a stream of its own.
 
@@ -32,6 +36,8 @@ type findState struct {
 	Count uint64      `json:"count"` // all that ever came
 	// Strays are the animals that come ashore by themselves, by when each may.
 	Strays []dueStray `json:"strays,omitzero"`
+	// Maps are the maps that were found, by their place in the rules, ascending.
+	Maps []int `json:"maps,omitzero"`
 }
 
 type dueStray struct {
@@ -72,13 +78,23 @@ func (b *Bundle) compileFinds() error {
 			return fmt.Errorf("world: the stray %s needs a species of its own that can be tamed", stray.Species)
 		}
 	}
+	for _, h := range rules.Buried {
+		obj, ok := b.workshop.objects[h.ItemType]
+		if !ok || obj.Slots != nil || b.assets[obj.AssetID].blocks || b.assets[obj.AssetID].size != (c.GridFootprint{Width: 1, Depth: 1}) || workMillis(c.Work{Words: &h.Words}) == 0 {
+			return fmt.Errorf("world: %s cannot be buried", h.ItemType)
+		}
+	}
 	for _, k := range rules.Kinds {
 		obj, ok := b.workshop.objects[k.ItemType]
 		if !ok || obj.Slots != nil || b.assets[obj.AssetID].blocks || b.assets[obj.AssetID].size != (c.GridFootprint{Width: 1, Depth: 1}) {
 			return fmt.Errorf("world: a find of %s needs a small object that blocks nothing and holds nothing", k.ItemType)
 		}
-		if len(k.Words) > 0 && !slices.Contains(obj.Bears, c.WorkKindWords) {
+		maps := k.Maps != nil && *k.Maps
+		if (len(k.Words) > 0 || maps) && !slices.Contains(obj.Bears, c.WorkKindWords) {
 			return fmt.Errorf("world: %s cannot bear words", k.ItemType)
+		}
+		if maps && (len(k.Words) > 0 || len(rules.Buried) == 0) {
+			return fmt.Errorf("world: a map on %s needs something buried, and no other words", k.ItemType)
 		}
 		for _, w := range k.Words {
 			if workMillis(c.Work{Words: &w}) == 0 {
@@ -120,6 +136,11 @@ func (s *State) restoreFinds(all savedFinds) error {
 		}
 		seen[l.ID] = true
 	}
+	for i, n := range saved.Maps {
+		if n < 0 || n >= len(s.bundle.manifest.Finds.Buried) || i > 0 && saved.Maps[i-1] >= n {
+			return errors.New("world: invalid maps in the checkpoint")
+		}
+	}
 	s.finds = saved
 	return nil
 }
@@ -128,7 +149,7 @@ func (f *findState) clone() *findState {
 	if f == nil {
 		return nil
 	}
-	return &findState{Next: f.Next, RNG: f.RNG.clone(), Lying: slices.Clone(f.Lying), Count: f.Count, Strays: slices.Clone(f.Strays)}
+	return &findState{Next: f.Next, RNG: f.RNG.clone(), Lying: slices.Clone(f.Lying), Count: f.Count, Strays: slices.Clone(f.Strays), Maps: slices.Clone(f.Maps)}
 }
 
 // FindSystem lets things turn up and disappear, once a minute.
@@ -138,7 +159,7 @@ func (FindSystem) Name() string         { return "finds" }
 func (FindSystem) Cadence(s *State) int { return int(s.ticksFor(60_000)) }
 func (FindSystem) Dirty(*State) []int   { return nil }
 func (FindSystem) Spec() SystemSpec {
-	return SystemSpec{Version: 1, After: []string{"liquids", "vegetation", "needs"},
+	return SystemSpec{Version: 2, After: []string{"liquids", "vegetation", "needs"},
 		Reads:  []Facet{FacetEntities, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation},
 		Writes: []Facet{FacetEntities}, Emits: []string{"entity_created", "entity_removed", "work_changed", "animal_deed"}}
 }
@@ -194,12 +215,18 @@ func (s *State) findID() c.EntityID {
 
 // washAshore puts one new thing somewhere, or finds no place for it.
 func (s *State) washAshore(rules *c.FindRules, out *StepOutput) bool {
-	rng, all := s.finds.RNG, 0
-	for _, k := range rules.Kinds {
+	rng, all, lit := s.finds.RNG, 0, s.lit()
+	kinds := slices.DeleteFunc(slices.Clone(rules.Kinds), func(k c.FindKind) bool {
+		return k.ByLight != nil && *k.ByLight && !lit || k.Maps != nil && *k.Maps && len(s.finds.Maps) == len(rules.Buried)
+	})
+	if len(kinds) == 0 {
+		return false
+	}
+	for _, k := range kinds {
 		all += int(k.Weight)
 	}
-	n, kind := rng.IntN(all), rules.Kinds[0]
-	for _, k := range rules.Kinds {
+	n, kind := rng.IntN(all), kinds[0]
+	for _, k := range kinds {
 		if n -= int(k.Weight); n < 0 {
 			kind = k
 			break
@@ -207,6 +234,13 @@ func (s *State) washAshore(rules *c.FindRules, out *StepOutput) bool {
 	}
 	sx, _, sz := s.volume.Size()
 	materials := s.volume.Materials()
+	var hidden *c.Entity // what the map leads to
+	leads := -1
+	if kind.Maps != nil && *kind.Maps {
+		if leads, hidden = s.hides(rules.Buried); hidden == nil {
+			return false
+		}
+	}
 	for range findTries {
 		x, z, turn := rng.IntN(sx), rng.IntN(sz), rng.IntN(4)
 		_, col := s.fieldColumn(x, z)
@@ -227,6 +261,9 @@ func (s *State) washAshore(rules *c.FindRules, out *StepOutput) bool {
 		if len(kind.Words) > 0 {
 			e.Work = &c.Work{Words: new(kind.Words[rng.IntN(len(kind.Words))])}
 		}
+		if hidden != nil {
+			e.Work = &c.Work{Words: new(rules.Buried[leads].Words)}
+		}
 		if s.Insert(e) != nil {
 			continue
 		}
@@ -237,9 +274,54 @@ func (s *State) washAshore(rules *c.FindRules, out *StepOutput) bool {
 		if e.Work != nil {
 			out.Emit(EventDraft{SubjectIDs: []c.EntityID{id}, Payload: c.WorldEventPayload{WorkChangedEvent: &c.WorkChangedEvent{EntityID: id, Work: *copyWork(e.Work)}}})
 		}
+		if hidden != nil {
+			i, _ := slices.BinarySearch(s.finds.Maps, leads)
+			s.finds.Maps = slices.Insert(s.finds.Maps, i, leads)
+			if hidden.ID = s.findID(); s.Insert(*hidden) == nil {
+				s.finds.Count++
+				out.Emit(EventDraft{SubjectIDs: []c.EntityID{hidden.ID}, Payload: c.WorldEventPayload{EntityCreatedEvent: &c.EntityCreatedEvent{
+					EntityID: hidden.ID, Kind: hidden.Kind, AssetID: hidden.AssetID, Transform: hidden.Transform}}})
+			}
+		}
 		return true
 	}
 	return false
+}
+
+// hides picks a map that nobody has found, and a place on dry ground where
+// what it leads to can lie, out of sight of any creature.
+func (s *State) hides(buried []c.BuriedThing) (int, *c.Entity) {
+	rng := s.finds.RNG
+	open := []int{}
+	for i := range buried {
+		if !slices.Contains(s.finds.Maps, i) {
+			open = append(open, i)
+		}
+	}
+	n := open[rng.IntN(len(open))]
+	h, spec := buried[n], s.volume.Spec()
+	sx, _, sz := s.volume.Size()
+	reach := h.WithinMeters / spec.BlockMeters
+	cx, cz := (h.X-spec.Origin.X)/spec.BlockMeters, (h.Z-spec.Origin.Z)/spec.BlockMeters
+	for range findTries {
+		dx, dz, turn := (2*rng.Float64()-1)*reach, (2*rng.Float64()-1)*reach, rng.IntN(4)
+		x, z := int(math.Floor(cx+dx)), int(math.Floor(cz+dz))
+		if float64(dx*dx)+float64(dz*dz) > reach*reach || x < 0 || z < 0 || x >= sx || z >= sz {
+			continue
+		}
+		_, col := s.fieldColumn(x, z)
+		if len(col) == 0 {
+			continue
+		}
+		bed := col[len(col)-1].bed
+		p := c.PlaceParams{ItemType: h.ItemType, Cell: posOf(Cell{bed.X, bed.Y + 1, bed.Z}), Rotation: c.QuarterTurns(turn)}
+		e, box, why := s.bundle.placementShape(p)
+		if why != "" || s.volume.At(bed.X, bed.Y+1, bed.Z) != 0 || s.creatureWithin(e.Transform.Position, findsUnseen) || s.placementSpace(p, box, "") != "" {
+			continue
+		}
+		return n, &e
+	}
+	return n, nil
 }
 
 // comesAshore lets an animal arrive, once, on a morning.

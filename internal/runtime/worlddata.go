@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 
 	"symbios/generated/go/contracts"
@@ -60,8 +61,7 @@ func LoadWorld(worldDir, assetDir string) (WorldData, error) {
 }
 
 // LoadLabWorld is the installed world as World Lab runs it: nothing washes
-// ashore there (ADR 0034). A recorded trip names what it placed by number, and
-// a find would take one.
+// ashore there (ADR 0034), no tool wears out and no food goes off.
 func LoadLabWorld(worldDir, assetDir string) (WorldData, error) {
 	data, err := LoadWorld(worldDir, assetDir)
 	if err != nil || data.Manifest.Finds == nil {
@@ -75,8 +75,23 @@ func LoadLabWorld(worldDir, assetDir string) (WorldData, error) {
 	if err != nil {
 		return WorldData{}, err
 	}
-	data.Manifest.Finds = nil
+	withoutUpkeep(&data.Manifest)
 	return NewLabWorld(data.Manifest, data.Entities, start, assetDir)
+}
+
+// withoutUpkeep leaves out what would change a recorded trip by itself: what
+// washes ashore, tools that wear out, food that goes off and eggs (ADR 0036).
+func withoutUpkeep(m *contracts.WorldManifest) {
+	m.Finds = nil
+	m.Workshop.Items = slices.Clone(m.Workshop.Items)
+	for i := range m.Workshop.Items {
+		m.Workshop.Items[i].Lasts, m.Workshop.Items[i].KeepsDays = nil, nil
+	}
+	m.Workshop.Spoiled = nil
+	m.Animals = slices.Clone(m.Animals)
+	for i := range m.Animals {
+		m.Animals[i].Lays = nil
+	}
 }
 
 func readManifest(dir string) (contracts.WorldManifest, []byte, error) {
@@ -94,7 +109,7 @@ func LoadLabSeed(dir string) (contracts.WorldManifest, []contracts.Entity, error
 	if err != nil {
 		return m, nil, err
 	}
-	m.Finds = nil
+	withoutUpkeep(&m)
 	entities, err := readEntities(filepath.Join(dir, "entities.json"))
 	return m, entities, err
 }

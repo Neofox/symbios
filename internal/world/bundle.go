@@ -45,6 +45,8 @@ type Bundle struct {
 	assets map[contracts.Slug]assetFootprint
 	// animals holds the manifest's animal species by slug.
 	animals map[contracts.Slug]contracts.AnimalSpecies
+	// restorations says of each asset of an old thing which stage it is.
+	restorations map[contracts.Slug]restorationStage
 }
 
 func NewBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, start contracts.BlockWorld, id string) (*Bundle, error) {
@@ -156,6 +158,12 @@ func openingBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, s
 		return nil, err
 	}
 	if err := b.checkTame(); err != nil {
+		return nil, err
+	}
+	if err := b.compileRestorations(); err != nil {
+		return nil, err
+	}
+	if err := b.checkUpkeep(); err != nil {
 		return nil, err
 	}
 	if err := b.compileFinds(); err != nil {

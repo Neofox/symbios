@@ -84,6 +84,7 @@ func (s senses) entity(e contracts.ObservedEntity) contracts.ObservedEntity {
 	if e.Holds != nil {
 		e.Holds = s.stacks(e.Holds)
 	}
+	e.Label = string(s.name(contracts.Slug(e.Label))) // an egg lies there as what it is
 	if r := e.Resource; r != nil {
 		seen := *r
 		seen.ResourceType = s.name(r.ResourceType)
@@ -166,6 +167,11 @@ func (s senses) hear(e contracts.WorldEvent) contracts.WorldEvent {
 		told := *p
 		told.ItemType = new(s.name(*p.ItemType))
 		e.Payload.AnimalDeedEvent = &told
+	}
+	if p := e.Payload.FoodSpoiledEvent; p != nil {
+		told := *p
+		told.Spoiled = s.stacks(p.Spoiled)
+		e.Payload.FoodSpoiledEvent = &told
 	}
 	if p := e.Payload.FishedEvent; p != nil && p.ItemType != nil {
 		told := *p
