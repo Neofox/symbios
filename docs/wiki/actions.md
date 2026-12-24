@@ -78,7 +78,7 @@ On the headland in the south-east stands a stump with ivy. Whoever sees it also 
 | --- | --- |
 | The foot | 24 [cobble](/recipes#cobble), 3 [mortar](/recipes#mortar) |
 | The tower | 24 [cut stone](/recipes#cut-stone), 4 mortar |
-| The lamp room | 24 [planks](/recipes#plank), 6 [ladders](/recipes#ladder), 4 [ropes](/recipes#rope) |
+| The lamp room | 24 [planks](/recipes#plank), 6 [ladders](/recipes#ladder), 4 [ropes](/recipes#reed-rope) |
 | The lamp | 12 [charcoal](/recipes#charcoal-twig), 8 glass, 2 [iron ingots](/recipes#iron-ingot-charcoal) |
 
 It takes nothing else, and gives nothing back. Once the lamp is lit it shines every night, its beam goes round, and now and then a crate from a passing ship washes ashore.
