@@ -64,7 +64,24 @@
     "dyed_plank",
     "yellow_tile",
     "felt",
-    "dyed_felt"
+    "dyed_felt",
+    "red_plank",
+    "red_felt",
+    "red_tile",
+    "blue_plank",
+    "blue_felt",
+    "blue_tile",
+    "yellow_plank",
+    "yellow_felt",
+    "green_plank",
+    "green_felt",
+    "green_tile",
+    "black_plank",
+    "black_felt",
+    "black_tile",
+    "white_plank",
+    "white_felt",
+    "white_tile"
   ],
   "chunks": [
     {

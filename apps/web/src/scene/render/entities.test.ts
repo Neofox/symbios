@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { type Activity, parse, type Entity, type QuarterTurns, type StationJob, type WorldEvent } from "@symbios/contracts";
 import { EntityFixtures, WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
-import { Box3, InstancedMesh, Matrix4, type Mesh, type Object3D, Quaternion, Raycaster, Vector3 } from "three";
+import { Box3, InstancedMesh, Layers, Matrix4, type Mesh, type Object3D, Quaternion, Raycaster, Vector3 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import { body, DEFAULT_ORIGIN, DEFAULT_SIZE, fixture, floor, rulesFor } from "../blocks/test-fixture.ts";
@@ -9,8 +9,10 @@ import { PoseInterpolator } from "../stream/interpolation.ts";
 import { WorldStore } from "../stream/world-store.ts";
 import { STROKES } from "../typing.ts";
 import { AssetLibrary } from "./assets.ts";
+import { OPENING_SECONDS } from "./cutaway.ts";
 import { EntityRegistry, stationVariant } from "./entities.ts";
 import { objectStance } from "./perch.ts";
+import { SHADOW_LAYER } from "./terrain-lod.ts";
 
 const world = parse("WorldManifest", islandManifest);
 const placed = EntityFixtures["ready-kiln"]!;
@@ -566,6 +568,55 @@ function pond(levelMm: number) {
     for (let y = 4; y <= top; y++) for (const [x, z] of [[4, 4], [5, 4], [4, 5], [5, 5]] as const) set(x, y, z, "water");
   }, [body("wb_pond", { x: 4, y: 4, z: 4 }, levelMm)]).ground;
 }
+
+describe("a house that is open", () => {
+  const door: Entity = { ...EntityFixtures.bed!, id: "ent_000901", assetId: "furniture.door", placedItemType: "furniture.door",
+    construction: { ...EntityFixtures.bed!.construction!, state: "complete", anchor: { x: 40, y: 20, z: 40 }, footprint: { width: 2, depth: 1 }, rotation: 1 } };
+  const half = OPENING_SECONDS / 2;
+
+  it("takes a door with its wall out of the picture and brings it back, with its shadow there all the time", async () => {
+    const { lib, registry, draw } = await viewer();
+    draw(door);
+    await lib.get(door.assetId);
+    const root = draw(door), meshes: Mesh[] = [];
+    root.traverse((o) => { if ((o as Mesh).isMesh) meshes.push(o as Mesh); });
+    const usual = meshes.map((m) => m.material), revision = registry.shadowRevision, sun = new Layers(), eye = new Layers();
+    sun.enable(SHADOW_LAYER);
+    const seen = () => meshes.map((m) => m.layers.test(eye)), shades = () => meshes.every((m) => m.layers.test(sun));
+    registry.conceal(undefined, half);
+    expect(meshes.map((m) => m.material)).toEqual(usual);
+
+    const wall = (x: number, y: number, z: number) => x === 40 && y >= 20 && (z === 40 || z === 41);
+    registry.conceal(wall, half);
+    expect(meshes.every((m, i) => m.material !== usual[i])).toBe(true);
+    expect(seen()).not.toContain(false);
+    registry.conceal(wall, half);
+    expect(seen()).not.toContain(true);
+    expect(shades()).toBe(true);
+    const ray = new Raycaster(root.position.clone().add(new Vector3(5, 1, 0)), new Vector3(-1, 0, 0));
+    registry.group.updateMatrixWorld(true);
+    expect(registry.pick(ray)).toBeUndefined();
+
+    registry.conceal(undefined, half);
+    expect(seen()).not.toContain(false);
+    registry.conceal(undefined, half);
+    expect(meshes.map((m) => m.material)).toEqual(usual);
+    expect(registry.pick(ray)).toBe(door.id);
+    expect(registry.shadowRevision).toBe(revision);
+  });
+
+  it("knows the cells of the doors, and leaves what stands beside them", async () => {
+    const { lib, registry, draw } = await viewer();
+    draw(door);
+    const bed = draw({ ...EntityFixtures.bed!, construction: { ...EntityFixtures.bed!.construction!, anchor: { x: 41, y: 20, z: 40 } } });
+    await Promise.all([lib.get(door.assetId), lib.get(EntityFixtures.bed!.assetId)]);
+    const cells = [...registry.fixtures()];
+    expect(cells).toHaveLength(12);
+    expect(new Set(cells.map(({ x, z }) => `${x},${z}`))).toEqual(new Set(["40,40", "40,41"]));
+    registry.conceal((x) => x === 40, 1);
+    bed.traverse((o) => expect(o.layers.isEnabled(0)).toBe(true));
+  });
+});
 
 describe("fishing", () => {
   const cell = { x: 4, y: 5, z: 4 };

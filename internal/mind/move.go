@@ -50,6 +50,7 @@ func (k *Known) leave() {
 	maps.DeleteFunc(k.Places, func(_ string, p *Place) bool { return p.Own || p.Moves })
 	for _, p := range k.Places { // in any order: each is changed by itself
 		p.Before, p.Picked, p.PickedItem, p.Bared, p.Failed = true, 0, "", false, false
+		p.Box, p.Inside, p.Store, p.Room, p.Read = false, false, nil, 0, false
 	}
 	for _, r := range k.Rules {
 		r.Right = min(r.Right, 2) // it holds again after it was right once more

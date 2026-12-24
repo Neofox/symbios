@@ -154,6 +154,9 @@ func (m *Mind) decide(o contracts.Observation) {
 		return
 	}
 	if night(o) {
+		if m.gazes(o) {
+			return
+		}
 		m.Inner.Slept = true
 		p := &contracts.SleepParams{MaxDurationMillis: new(int64(20 * 60_000))}
 		why := "It is dark."
@@ -410,6 +413,15 @@ func (m *Mind) about(t thing, add adder) {
 		}
 		return
 	}
+	if strings.HasPrefix(t.kind, curio) {
+		if idea, p, ok := m.opens(&t); ok {
+			add(900, idea, p)
+		} else if kind.Times[SetDown] == 0 && m.View != nil && spare(*m.View) > 0 {
+			// Until it has set one of them down somewhere: then that is where they are.
+			add(420+c.Playful/8, Idea{Verb: PickUp, Thing: t.id, Kind: t.kind, Why: "It likes the " + name + ", and takes it along."},
+				contracts.ActionParams{PickUpParams: &contracts.PickUpParams{TargetEntityID: t.entity.EntityID}})
+		}
+	}
 	if t.entity != nil && slices.Contains(t.entity.Affordances, contracts.ActionKindInspect) && untried(Inspect) {
 		add(c.Curious+150, Idea{Verb: Inspect, Thing: t.id, Kind: t.kind, Why: "It takes a close look at the " + name + "."},
 			contracts.ActionParams{InspectParams: &contracts.InspectParams{TargetEntityID: t.entity.EntityID}})
@@ -538,7 +550,7 @@ func (t thing) tool(o contracts.Observation) *contracts.Slug {
 	}
 	var best *contracts.Slug
 	for _, s := range o.Self.Inventory.Items {
-		if name := string(s.ItemType); strings.HasPrefix(name, "tool.") && name != flute && name != rod && (best == nil || name == "tool.knife") {
+		if name := string(s.ItemType); strings.HasPrefix(name, "tool.") && name != flute && name != drum && name != rod && (best == nil || name == "tool.knife") {
 			best = &s.ItemType
 		}
 	}

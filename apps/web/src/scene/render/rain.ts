@@ -130,6 +130,12 @@ class Roofs {
   }
 }
 
+/** An open house (cutaway.ts): nothing is to be seen that lands on its roof, which is not in the picture, or that falls in front of its room. */
+export interface Shelter {
+  covers(x: number, y: number, z: number): boolean;
+  hides(x: number, y: number, z: number): boolean;
+}
+
 /** What each piece of one size is doing: its round of falling, its place in the pattern, and where it lands. */
 class Pieces {
   /** The power of two of the view that they are made for. */
@@ -189,7 +195,7 @@ class Falling {
   }
 
   /** Puts every piece where it is at `seconds`. `moved` says that the ground is another one than before. */
-  update(seconds: number, rig: CameraRig, wind: number, moved: boolean): void {
+  update(seconds: number, rig: CameraRig, wind: number, moved: boolean, open?: Shelter): void {
     if (this.shown <= 0) {
       this.#caught = NaN;
       this.mesh.count = 0;
@@ -230,7 +236,7 @@ class Falling {
         const x0 = p.px[i]! + wide * Math.ceil((left - p.px[i]!) / wide), z0 = p.pz[i]! + wide * Math.ceil((back - p.pz[i]!) / wide);
         if (again || anew || p.x[i] !== x0 || p.z[i] !== z0) this.#land(p, i, x0, z0, caught, high);
         const landY = p.landY[i]!;
-        if (landY === Infinity) continue;
+        if (landY === Infinity || open?.covers(p.landX[i]!, landY, p.landZ[i]!)) continue;
         let x = p.landX[i]!, z = p.landZ[i]!, y = landY, scale = 1;
         const up = high - pace * age;
         if (up > 0) {
@@ -252,6 +258,7 @@ class Falling {
           if (away < NEAR) scale *= Math.min(away / NEAR, 4 * (away - GONE));
         }
         if (n + 3 > this.mesh.instanceMatrix.count) break;
+        if (open?.hides(x, y, z)) continue;
         if (snow) {
           const lies = up > 0 ? 1 : 1 - (age - falls) / rests;
           const size = flake * (0.55 + 1.1 * this.#big[i]! ** 2) * scale * lies, o = n++ * 16, t = (i % TURNS) * 9;
@@ -353,7 +360,7 @@ export class Rain {
    * `seconds` is the clock that the drops fall by, and `passed` the time since the last frame, by which
    * one weather gives way to the next: Infinity shows it as it is, at once.
    */
-  update(seconds: number, passed: number, rig: CameraRig, env: Environment | undefined, ground: Ground | undefined, light: LightingState): void {
+  update(seconds: number, passed: number, rig: CameraRig, env: Environment | undefined, ground: Ground | undefined, light: LightingState, open?: Shelter): void {
     const rate = env && fresh(env, "precipitation_rate");
     if (!env || !ground || rate === undefined) {
       this.#known = false;
@@ -369,7 +376,7 @@ export class Rain {
     this.#wind = ease(this.#wind, fresh(env, "wind_speed") ?? 0);
     const moved = this.#roofs.follow(ground);
     for (const kind of [this.rain, this.snow]) {
-      kind.update(seconds, rig, this.#wind, moved);
+      kind.update(seconds, rig, this.#wind, moved, open);
       kind.light(light);
     }
   }

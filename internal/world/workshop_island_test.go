@@ -152,6 +152,56 @@ func islandPrices() []c.Recipe {
 	add("print", bench, one("furniture.print"), one("material.paper"), dye)
 	add("candle", bench, one("material.candle"), one("material.resin"), thread)
 	add("twigs", "", twigs, one("material.sapling"))
+	// Six colours from what grows and lies about, and three blocks in each.
+	colour := func(name c.Slug, n int64, from ...c.ItemStack) {
+		add(name, "", stack("material."+name, n), append(from, water)...)
+	}
+	colour("dye_red", 2, stack("food.berry", 2))
+	colour("dye_blue", 2, stack("food.plum", 2))
+	colour("dye_yellow", 2, one("material.wheat"))
+	colour("dye_green", 2, stack("material.herb", 2))
+	colour("dye_black", 3, one("material.charcoal"))
+	colour("dye_white", 3, one("block.limestone"))
+	add("dye_yellow_sulfur", "", stack("material.dye_yellow", 3), one("block.sulfur"), water)
+	add("dye_white_salt", "", stack("material.dye_white", 3), one("block.salt"), water)
+	for _, name := range []c.Slug{"red", "blue", "yellow", "green", "black", "white"} {
+		for _, block := range [][2]c.Slug{{"_plank", "block.plank"}, {"_felt", "block.felt"}, {"_tile", "block.clay_tile"}} {
+			if name != "yellow" || block[0] != "_tile" { // that one is made with sulfur
+				add(name+block[0], "", stack("block."+name+block[0], 4), stack(block[1], 4), one("material.dye_"+name))
+			}
+		}
+	}
+	// Things for a home, and for looking and listening.
+	twig, felt := one("material.twig"), one("block.felt")
+	thing := func(name, station c.Slug, inputs ...c.ItemStack) *c.Recipe {
+		return add(name, station, one("furniture."+name), inputs...)
+	}
+	thing("chest", "", stack("block.plank", 6), rope)
+	thing("chair", "", stack("block.plank", 3), twigs)
+	thing("shelf", "", stack("block.plank", 3), twig)
+	thing("rug", "", felt, rope)
+	thing("flower_pot", "", clay, one("block.loam"), one("material.herb"))
+	thing("flag", "", cloth, twigs)
+	thing("scarecrow", "", stack("block.thatch", 2), stack("material.twig", 4))
+	thing("birdhouse", "", stack("block.plank", 3), one("block.thatch"))
+	thing("wind_chime", "", stack("curio.shell", 3), rope, twig)
+	thing("sundial", "", stack("block.cut_stone", 2), twig)
+	thing("glass_lamp", "", stack("curio.sea_glass", 2), one("material.candle"), twig)
+	thing("book", "", stack("material.paper", 3), thread)
+	thing("bell", bench, stack("material.iron_ingot", 2), rope)
+	thing("telescope", bench, stack("material.glass", 2), iron, stack("block.plank", 2))
+	add("drum", "", one("tool.drum"), log, cloth, rope)
+	add("drum_felt", "", one("tool.drum"), log, felt, rope)
+	fired("vase", one("furniture.vase"), "material.twig", 1, stack("material.wet_clay", 2), twigs)
+	prices[len(prices)-1].StationAssetID = ptr(c.Slug(kiln))
+	fired("jam", one("food.jam"), "material.twig", 1, stack("food.berry", 3), twigs)
+	fired("plum_jam", one("food.jam"), "material.twig", 1, stack("food.plum", 3), twigs)
+	fired("baked_apple", one("food.baked_apple"), "material.twig", 1, one("food.apple"), twigs)
+	fired("fish_soup", one("food.fish_soup"), "material.twig", 1, one("food.fish"), one("material.herb"), water, twigs)
+	fired("pancake", one("food.pancake"), "material.twig", 1, one("material.flour"), water, twigs)
+	add("salad", "", one("food.salad"), stack("material.herb", 2), one("food.nut"))
+	add("driftwood_twigs", "", stack("material.twig", 3), one("curio.driftwood"))
+	add("pine_nuts", "", one("food.nut"), stack("curio.pine_cone", 2))
 	add("salted_nut", "", one("food.salted_nut"), one("block.salt"), one("food.nut"))
 	add("yellow_tile", "", one("block.yellow_tile"), one("block.sulfur"), one("block.clay_tile"))
 	return prices
@@ -283,6 +333,11 @@ func auditIslandUses(t *testing.T, m c.WorldManifest, opening c.BlockWorld) {
 					raw[x.ItemType] = true
 				}
 			}
+		}
+	}
+	if m.Finds != nil {
+		for _, k := range m.Finds.Kinds {
+			raw[k.ItemType] = true
 		}
 	}
 	// Do not treat a projected empty product as a prepaid harvest. Pin the

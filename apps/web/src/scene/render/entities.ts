@@ -1,4 +1,4 @@
-import type { Activity, BlockPos, BlockVolumeSpec, Entity, GrowthStage, LabPlant, Vec3, Work, WorkshopRules } from "@symbios/contracts";
+import type { Activity, BlockPos, BlockVolumeSpec, Construction, Entity, GrowthStage, LabPlant, Vec3, Work, WorkshopRules } from "@symbios/contracts";
 import { Box3, Group, type Material, MathUtils, Matrix4, Mesh, type Object3D, type Raycaster, Vector3 } from "three";
 import type { PoseInterpolator, VisualPose } from "../stream/interpolation.ts";
 import type { WorldStore } from "../stream/world-store.ts";
@@ -7,6 +7,7 @@ import { type Cast, castAt, drawsIn, lastDrawnIn, lingers } from "../cast.ts";
 import { AssetLibrary, type AssetTemplate } from "./assets.ts";
 import { type DrawnWork, drawWork, PLACE } from "./works.ts";
 import { approachCoverage, canopyMaterial, type FollowSightline, isCanopy } from "./follow-occlusion.ts";
+import { OPENING_SECONDS, veiled } from "./cutaway.ts";
 import { shadesLamps } from "./lamp-rig.ts";
 import { authoredLamp, type Lamp, type LightHint } from "./lamplight.ts";
 import { AnimalController } from "./animal.ts";
@@ -16,6 +17,7 @@ import { Door, DOOR_AHEAD, type Doorway, type Leaf, leafAt, type Solid, type Wal
 import { Feet, type Floor, LOOK_AHEAD } from "./feet.ts";
 import { Fire } from "./fire.ts";
 import { Lid } from "./lid.ts";
+import { SHADOW_LAYER } from "./terrain-lod.ts";
 import { across, ladderAt, objectStance, perchFor, RUG_METERS, type Surroundings } from "./perch.ts";
 import { Tackle } from "./tackle.ts";
 import { Flag, setWind, swing, threadsOf } from "./wind.ts";
@@ -93,7 +95,12 @@ interface Visual {
   /** The cloth of a flag, and the threads of a wind chime: what the wind moves. */
   cloth?: Flag;
   threads?: readonly Object3D[];
+  /** While it stands where a house is open: the share of it that is still seen, and what it is made of otherwise. */
+  veil?: { left: { value: number }; meshes: { mesh: Mesh; material: Material }[] };
 }
+
+/** What stands in a wall, and belongs to it. */
+export const FIXTURES: ReadonlySet<string> = new Set(["furniture.door", "furniture.window"]);
 
 /** Seconds between two seeks of a lab that plays. When it plays fast every batch of ticks is one, and a door swings as it does in play. */
 const APART = 1;
@@ -166,6 +173,8 @@ export class EntityRegistry {
   #calm = Infinity;
   #swinging = false;
   readonly warnings: string[] = [];
+  /** How many things are out of the picture, or on their way. */
+  #veiled = 0;
   /** A visitor's letter waits to be read. Every letter box opens on the same letters, so all their flags are up. */
   letterWaits = false;
 
@@ -274,6 +283,48 @@ export class EntityRegistry {
         mat.opacity = approachCoverage(mat.opacity, !!sightline && state.blocksCanopy, dt);
       }
     }
+  }
+
+  /** The cells of the doors and windows. */
+  *fixtures(): Iterable<BlockPos> {
+    for (const { entity: { assetId, construction: c } } of this.#visuals.values()) {
+      if (!c || !FIXTURES.has(assetId)) continue;
+      const { width, depth } = across(c), high = Math.ceil((this.#lib.definition(assetId)?.boundsMeters.max.y ?? 0) / this.volume.blockMeters);
+      for (let y = 0; y < high; y++) for (let z = 0; z < depth; z++) for (let x = 0; x < width; x++) yield { x: c.anchor.x + x, y: c.anchor.y + y, z: c.anchor.z + z };
+    }
+  }
+
+  /**
+   * Takes what stands in a cell that `open` names out of the picture, little by little, and brings it back. It keeps
+   * its shadow and its light.
+   */
+  conceal(open: ((x: number, y: number, z: number) => boolean) | undefined, seconds: number): void {
+    if (!open && !this.#veiled) return;
+    this.#veiled = 0;
+    for (const v of this.#visuals.values()) {
+      const c = v.entity.construction, gone = open !== undefined && c !== undefined && v.model !== undefined && standsIn(c, open);
+      if (!gone && !v.veil) continue;
+      this.#veiled++;
+      v.veil ??= veil(v.model!);
+      const { left, meshes } = v.veil, was = left.value;
+      left.value = MathUtils.clamp(was + (gone ? -seconds : seconds) / OPENING_SECONDS, 0, 1);
+      if (left.value === 1) this.#unveil(v);
+      else if ((left.value === 0) !== (was === 0)) for (const { mesh } of meshes) {
+        // The sun still sees it, and so do the lamps on their own layer.
+        mesh.layers[left.value ? "enable" : "disable"](0);
+        mesh.layers[left.value ? "disable" : "enable"](SHADOW_LAYER);
+      }
+    }
+  }
+
+  #unveil(v: Visual): void {
+    for (const { mesh, material } of v.veil?.meshes ?? []) {
+      (mesh.material as Material).dispose();
+      mesh.material = material;
+      mesh.layers.enable(0);
+      mesh.layers.disable(SHADOW_LAYER);
+    }
+    delete v.veil;
   }
 
   /** After a seek or on a new stream: draw every creature and door in place, with no ease onto a bed, a seat, a ladder or a step and no swing. */
@@ -684,6 +735,7 @@ export class EntityRegistry {
     const same = v.work?.key === key;
     v.work = { seen: work, key, drawn: v.work?.drawn };
     if (same) return;
+    this.#unveil(v);
     v.work.drawn?.dispose();
     const points = this.#lib.definition(v.entity.assetId)?.attachmentPoints ?? [];
     v.work.drawn = work && drawWork(work, (kind) => points.find((p) => p.name === PLACE[kind])?.position);
@@ -772,6 +824,7 @@ export class EntityRegistry {
 
   #remove(v: Visual): void {
     this.group.remove(v.root);
+    this.#unveil(v);
     if (v.model) this.shadowRevision++;
     v.canopy?.material.dispose();
     v.work?.drawn?.dispose();
@@ -791,6 +844,24 @@ function bear(model: Object3D, work: Work | undefined): void {
     const node = model.getObjectByName(part);
     if (node) node.visible = shown;
   }
+}
+
+function standsIn(c: Construction, open: (x: number, y: number, z: number) => boolean): boolean {
+  const { width, depth } = across(c), { x, y, z } = c.anchor;
+  for (let dz = 0; dz < depth; dz++) for (let dx = 0; dx < width; dx++) if (open(x + dx, y, z + dz)) return true;
+  return false;
+}
+
+/** Gives every part of a model a material of its own that can dissolve. */
+function veil(model: Object3D): NonNullable<Visual["veil"]> {
+  const left = { value: 1 }, meshes: { mesh: Mesh; material: Material }[] = [];
+  model.traverse((mesh) => {
+    if (!(mesh instanceof Mesh)) return;
+    const material = mesh.material as Material;
+    meshes.push({ mesh, material });
+    mesh.material = veiled(material, left);
+  });
+  return { left, meshes };
 }
 
 /** The yaw from the creature's own to its target, or undefined without one to turn to. */

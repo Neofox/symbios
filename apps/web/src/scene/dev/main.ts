@@ -58,6 +58,8 @@ const HAT_METERS = 2.1;
 const LYING_METERS = 1;
 /** Whether its flute is heard, as this browser remembers it. */
 const SOUND = "symbios.sound";
+/** Whether a house opens for whoever is in it, as this browser remembers it. */
+const INSIDE = "symbios.inside";
 const base = "./";
 
 declare global {
@@ -386,6 +388,12 @@ async function main(): Promise<void> {
     ].map(([k, v]) => `<div><dt>${v}</dt><dd>${k}</dd></div>`).join("")}</dl>`;
     hud.addNote(help);
   }
+
+  scene.looksInside = localStorage.getItem(INSIDE) !== "off";
+  hud.addButton({ label: "Look inside", hint: "Opens the house that the creature is in, so that you see it there", active: () => scene.looksInside, onClick: () => {
+    scene.looksInside = !scene.looksInside;
+    localStorage.setItem(INSIDE, scene.looksInside ? "on" : "off");
+  } }, true);
 
   // ---- the creature's mind and voice. Only a live world has one, or the dev server's made-up one.
   let heard: CreaturePanel | undefined;

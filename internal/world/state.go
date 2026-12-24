@@ -30,7 +30,7 @@ type State struct {
 	door           bool         // minds can connect (OpenDoor)
 	minds          []mindLink   // behind a door one per creature, in ID order
 	letters        savedLetters
-	finds          *findState // nil in a world without rules for them
+	finds          *findState     // nil in a world without rules for them
 	dueJobs        []jobDeadline  // derived from running entity jobs, by due tick then station ID
 	actions        []activeAction // sorted by creature ID, including actors removed before their next tick
 	bundle         *Bundle
@@ -287,8 +287,10 @@ func (s *State) insertEntity(e contracts.Entity) error {
 	if err := s.bundle.checkAnimal(&e); err != nil {
 		return fmt.Errorf("world: entity %s: %w", e.ID, err)
 	}
-	if err := s.bundle.checkInventory(e); err != nil {
-		return fmt.Errorf("world: entity %s: %w", e.ID, err)
+	if s.bundle.slotsOf(&e) == 0 { // a container is checked with its placement
+		if err := s.bundle.checkInventory(e); err != nil {
+			return fmt.Errorf("world: entity %s: %w", e.ID, err)
+		}
 	}
 	c := copyEntity(e)
 	s.entities[e.ID] = &c

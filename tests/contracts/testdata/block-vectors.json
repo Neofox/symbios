@@ -21802,7 +21802,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -21958,7 +21975,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -22131,7 +22165,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -22311,7 +22362,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -22518,7 +22586,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -22670,7 +22755,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -22826,7 +22928,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -23033,7 +23152,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -23181,14 +23317,31 @@
      "yellow_tile",
      "felt",
      "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile",
      "test_slurry"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "0b0c2574e4c29bfb",
-      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAMAAEAAMACAACAAQAMAAEAAMACAACAAQAMAAEAAMACAACAAQAMAAEAAMAhAAAAAAH",
+      "fingerprint": "c29f2822005669e9",
+      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAQQAEAAMACAACAAQAQQAEAAMACAACAAQAQQAEAAMACAACAAQAQQAEAAMAhAAAAAAH",
       "wet": "AABEBwEABAAAAAwAAQAEAAAADAABAAQAAAAMAAEABAAAALwAAQAEAAAACwABAAEAAAAPAAEAAQAAAA8AAQABAAAADwABAAEAAAAQAAEABAAAAHgH"
      },
      {
@@ -23239,7 +23392,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "288c46196e22113b"
+    "fingerprint": "8fca0c8f94d0f637"
    },
    "rulesVolume": {
     "origin": {
@@ -23256,12 +23409,12 @@
     "chunkSize": 16
    },
    "chunkFingerprints": [
-    "0b0c2574e4c29bfb",
+    "c29f2822005669e9",
     "09386faeaabe7507",
     "09386faeaabe7507",
     "09386faeaabe7507"
    ],
-   "worldFingerprint": "288c46196e22113b",
+   "worldFingerprint": "8fca0c8f94d0f637",
    "omitted": [],
    "extraMaterials": [
     {
@@ -23348,7 +23501,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -23489,7 +23659,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -23743,7 +23930,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -23927,7 +24131,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -24110,7 +24331,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -25308,7 +25546,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -25462,7 +25717,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -25621,7 +25893,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -25775,7 +26064,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -25934,7 +26240,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -26093,7 +26416,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -26252,7 +26592,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -26411,7 +26768,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -26558,7 +26932,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -26705,7 +27096,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -26852,7 +27260,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -26999,7 +27424,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -27147,7 +27589,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -27227,7 +27686,7 @@
   },
   {
    "name": "materials differ in length",
-   "want": "materials has 47 entries, the rules have 48",
+   "want": "materials has 64 entries, the rules have 65",
    "world": {
     "format": 3,
     "worldId": "wld_vectors",
@@ -27293,7 +27752,24 @@
      "wattle_wall",
      "dyed_plank",
      "yellow_tile",
-     "felt"
+     "felt",
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt"
     ],
     "chunks": [
      {
@@ -27440,7 +27916,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -27587,7 +28080,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -27734,7 +28244,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -27881,7 +28408,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -28028,7 +28572,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -28175,7 +28736,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -28322,7 +28900,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -28402,7 +28997,7 @@
   },
   {
    "name": "chunk with a material outside the table",
-   "want": "chunk 3: data: run 0: material 48 is outside the table of 48",
+   "want": "chunk 3: data: run 0: material 65 is outside the table of 65",
    "world": {
     "format": 3,
     "worldId": "wld_vectors",
@@ -28469,7 +29064,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -28490,7 +29102,7 @@
       "i": 3,
       "revision": 1,
       "fingerprint": "09386faeaabe7507",
-      "data": "MAAAEA=="
+      "data": "QQAAEA=="
      }
     ],
     "water": [
@@ -28616,7 +29228,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -28763,7 +29392,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -28910,7 +29556,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -29057,7 +29720,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -29204,7 +29884,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -29351,7 +30048,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -29499,7 +30213,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -29646,7 +30377,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -29793,7 +30541,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -29940,7 +30705,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -30102,7 +30884,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -30250,7 +31049,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -30398,7 +31214,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -30561,7 +31394,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -30722,7 +31572,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -30868,7 +31735,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -31016,7 +31900,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -31163,7 +32064,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -31310,7 +32228,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -31457,7 +32392,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -31611,7 +32563,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -31766,14 +32735,31 @@
      "yellow_tile",
      "felt",
      "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile",
      "test_slurry"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "0b0c2574e4c29bfb",
-      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAMAAEAAMACAACAAQAMAAEAAMACAACAAQAMAAEAAMACAACAAQAMAAEAAMAhAAAAAAH",
+      "fingerprint": "c29f2822005669e9",
+      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAQQAEAAMACAACAAQAQQAEAAMACAACAAQAQQAEAAMACAACAAQAQQAEAAMAhAAAAAAH",
       "wet": "AABEBwEABAAAAAwAAQAEAAAADAABAAQAAAAMAAEABAAAALwAAQAEAAAACwABAAEAAAAPAAEAAQAAAA8AAQABAAAADwABAAEAAAAQAAEABAAAAHgH"
      },
      {
@@ -31831,7 +32817,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "288c46196e22113b"
+    "fingerprint": "8fca0c8f94d0f637"
    },
    "rulesVolume": {
     "origin": {
@@ -31933,7 +32919,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -32078,7 +33081,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -32223,7 +33243,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -32370,7 +33407,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -32532,7 +33586,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -32686,7 +33757,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -32819,7 +33907,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -32966,7 +34071,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -33093,14 +34215,31 @@
      "yellow_tile",
      "felt",
      "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile",
      "test_slurry"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "0b0c2574e4c29bfb",
-      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAMAAEAAMACAACAAQAMAAEAAMACAACAAQAMAAEAAMACAACAAQAMAAEAAMAhAAAAAAH",
+      "fingerprint": "c29f2822005669e9",
+      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAQQAEAAMACAACAAQAQQAEAAMACAACAAQAQQAEAAMACAACAAQAQQAEAAMAhAAAAAAH",
       "wet": "AABEBwEABAAAAAwAAQAEAAAADAABAAQAAAAMAAEABAAAALwAAQAEAAAACwABAAEAAAAPAAEAAQAAAA8AAQABAAAADwABAAEAAAAQAAEABAAAAHgH"
      },
      {
@@ -33119,7 +34258,7 @@
       "i": 3,
       "revision": 0,
       "fingerprint": "09386faeaabe7507",
-      "data": "AQAAAQ0AAAYJAAABAwAAAQAAiAAwAAEAAAB3Bg=="
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAiABBAAEAAAB3Bg=="
      }
     ],
     "water": [
@@ -33151,7 +34290,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "288c46196e22113b"
+    "fingerprint": "8fca0c8f94d0f637"
    },
    "rulesVolume": {
     "origin": {
@@ -33253,7 +34392,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -33400,7 +34556,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -33547,7 +34720,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -33694,7 +34884,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -33842,14 +35049,31 @@
      "yellow_tile",
      "felt",
      "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile",
      "test_slurry"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "0b0c2574e4c29bfb",
-      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAMAAEAAMACAACAAQAMAAEAAMACAACAAQAMAAEAAMACAACAAQAMAAEAAMAhAAAAAAH",
+      "fingerprint": "c29f2822005669e9",
+      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAQQAEAAMACAACAAQAQQAEAAMACAACAAQAQQAEAAMACAACAAQAQQAEAAMAhAAAAAAH",
       "wet": "AABEBwEABAAAAAwAAQAEAAAADAABAAQAAAAMAAEABAAAALwAAQAEAAAACwABAAEAAAAPAAEAAQAAAA8AAQABAAAADwABAAEAAAAQAAEABAAAAHgH"
      },
      {
@@ -33909,7 +35133,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "288c46196e22113b"
+    "fingerprint": "8fca0c8f94d0f637"
    },
    "rulesVolume": {
     "origin": {
@@ -34011,7 +35235,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -34158,7 +35399,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -34305,7 +35563,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -34452,7 +35727,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -34599,7 +35891,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -34746,7 +36055,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -34893,7 +36219,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -35040,7 +36383,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -35202,7 +36562,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -35364,7 +36741,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -35526,7 +36920,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -35688,7 +37099,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -35835,7 +37263,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -35982,7 +37427,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -36129,7 +37591,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -36277,7 +37756,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -36446,7 +37942,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -36580,7 +38093,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -36715,14 +38245,31 @@
      "yellow_tile",
      "felt",
      "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile",
      "test_slurry"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "0b0c2574e4c29bfb",
-      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAMAAEAAMACAACAAQAMAAEAAMACAACAAQAMAAEAAMACAACAAQAMAAEAAMAhAAAAAAH",
+      "fingerprint": "c29f2822005669e9",
+      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAQQAEAAMACAACAAQAQQAEAAMACAACAAQAQQAEAAMACAACAAQAQQAEAAMAhAAAAAAH",
       "wet": "AABEBwEABQAAAAsAAQAEAAAADAABAAQAAAAMAAEABAAAALwAAQAEAAAACwABAAEAAAAPAAEAAQAAAA8AAQABAAAADwABAAEAAAAQAAEABAAAAHgH"
      },
      {
@@ -36773,7 +38320,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "288c46196e22113b"
+    "fingerprint": "8fca0c8f94d0f637"
    },
    "rulesVolume": {
     "origin": {
@@ -36877,7 +38424,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -37010,7 +38574,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -37143,7 +38724,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -37276,7 +38874,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -37409,7 +39024,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -37542,7 +39174,24 @@
      "dyed_plank",
      "yellow_tile",
      "felt",
-     "dyed_felt"
+     "dyed_felt",
+     "red_plank",
+     "red_felt",
+     "red_tile",
+     "blue_plank",
+     "blue_felt",
+     "blue_tile",
+     "yellow_plank",
+     "yellow_felt",
+     "green_plank",
+     "green_felt",
+     "green_tile",
+     "black_plank",
+     "black_felt",
+     "black_tile",
+     "white_plank",
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
