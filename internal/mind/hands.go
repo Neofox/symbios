@@ -1062,16 +1062,25 @@ func (m *Mind) make(o contracts.Observation, seen []thing, s *Step, item string,
 	if m.collect(o, s, item) {
 		return acting, ""
 	}
-	for _, r := range offers(o) {
-		if string(r.Outputs[0].ItemType) == item && m.Known.Avoid[string(r.RecipeID)] <= m.Tick {
-			m.craft(o, s, r, "")
-			return acting, ""
-		}
+	if r := m.recipeHere(o, item); r != nil {
+		m.craft(o, s, *r, "")
+		return acting, ""
 	}
 	if skill := m.Known.maker(item); skill != nil {
 		return m.produce(o, seen, s, skill, depth)
 	}
 	return stuck, "does_not_know_how"
+}
+
+// recipeHere finds an offer it could take up now, leaving aside recent failures.
+func (m *Mind) recipeHere(o contracts.Observation, item string) *contracts.RecipeOffer {
+	all := offers(o)
+	for i, r := range all {
+		if string(r.Outputs[0].ItemType) == item && m.Known.Avoid[string(r.RecipeID)] <= m.Tick {
+			return &all[i]
+		}
+	}
+	return nil
 }
 
 // offers are what the world says can be made here and now.

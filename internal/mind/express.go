@@ -30,6 +30,7 @@ const (
 	flute     = "tool.flute"
 	drum      = "tool.drum"
 	book      = "furniture.book"
+	easel     = "furniture.easel"
 	flag      = "furniture.flag"
 )
 
@@ -39,7 +40,7 @@ var surfaces = map[Deed]struct {
 	bears contracts.WorkKind
 }{
 	DoWrite: {"furniture.sign", contracts.WorkKindWords},
-	DoPaint: {"furniture.easel", contracts.WorkKindPicture},
+	DoPaint: {easel, contracts.WorkKindPicture},
 	DoCarve: {"furniture.carving", contracts.WorkKindShape},
 }
 
@@ -94,11 +95,10 @@ func (m *Mind) bring(s *Step, w Inwards, by Layer) string {
 				return "you did not say what is to be seen"
 			}
 			s.Sketch = &sketch
-			if by != DeepThought {
-				return "" // it works out what that looks like when it begins
-			}
-			if s.Work = sketch.drawn(s.Do); s.Work == nil {
-				return "there is nothing on it"
+			// Even a deep thought may have only the idea. It can draw the
+			// picture or shape when it stands before the thing that takes it.
+			if by == DeepThought {
+				s.Work = sketch.drawn(s.Do)
 			}
 			return ""
 		}
@@ -153,7 +153,7 @@ func (m *Mind) sketches() string {
 			what = strings.TrimSpace(strconv.Quote(s.Sketch.Title) + ". " + what)
 		}
 		if s.Do == DoPaint {
-			return "Paint the picture for your easel: " + what
+			return "Paint the picture for your " + plain(s.Kind) + ": " + what
 		}
 		return "Carve the shape out of your stone: " + what
 	case s.Do == DoBuild && in.Project != nil && in.Project.Building == nil:
@@ -351,6 +351,9 @@ func (m *Mind) express(o contracts.Observation, seen []thing, s *Step, last Verb
 		if !bears(t) || m.Known.Avoid[t.id] > m.Tick {
 			continue
 		}
+		if s.Do == DoPaint && (s.Kind == flag || s.Kind == easel) && t.kind != s.Kind {
+			continue
+		}
 		if t.id == s.Thing {
 			on = t
 			break
@@ -365,6 +368,10 @@ func (m *Mind) express(o contracts.Observation, seen []thing, s *Step, last Verb
 			return how, why
 		}
 		s.Thing = ""
+		if s.Do == DoPaint && s.Kind != flag && s.Kind != easel {
+			want.item, _ = m.paintingSurface(o)
+			s.Kind = want.item
+		}
 		if held(o, want.item) > 0 {
 			return m.setDown(o, seen, s, want.item)
 		}
@@ -614,8 +621,13 @@ func (m *Mind) itches(o contracts.Observation, seen []thing) []string {
 			out = append(out, fmt.Sprintf("you have %s %d times in a short while, and your paws would like to do something quite different", did[do], n))
 		}
 	}
-	for _, do := range []Deed{DoPaint, DoCarve, DoWrite} {
-		want, what := surfaces[do], map[Deed]string{DoPaint: "an empty easel, and nothing painted on it", DoCarve: "a stone that nobody has carved yet", DoWrite: "a sign with nothing on it"}[do]
+	if m.madeOf("painted", 90*60_000) == 0 {
+		if idea := m.paintingIdea(o, seen); idea != "" {
+			out = append(out, idea)
+		}
+	}
+	for _, do := range []Deed{DoCarve, DoWrite} {
+		want, what := surfaces[do], map[Deed]string{DoCarve: "a stone that nobody has carved yet", DoWrite: "a sign with nothing on it"}[do]
 		if m.madeOf(did[do], 90*60_000) > 0 {
 			continue // it has just done that, and other things want to be done too
 		}
@@ -670,7 +682,7 @@ func (m *Mind) itches(o contracts.Observation, seen []thing) []string {
 	}
 	switch n := len(in.Works); {
 	case n == 0:
-		out = append(out, "you have never yet made a sign, a picture, a carving or a tune, and do not know what you would need for it")
+		out = append(out, "you have never yet made a sign, a picture, a carving or a tune")
 	case m.Tick-in.Works[n-1].Tick > m.ticks(3*3_600_000):
 		out = append(out, "it is long ago that you wrote, painted, carved or played something")
 	}
