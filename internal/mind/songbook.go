@@ -14,9 +14,10 @@ import (
 // A song in memory keeps the exact performance, rests and instrument included.
 // Its number belongs to this life. Recalling a song never resubmits its command.
 type Song struct {
-	SavedAs string                  `json:"savedAs,omitzero"`
-	Number  int64                   `json:"number"`
-	Command contracts.ActionCommand `json:"command"`
+	OnIsland bool                    `json:"onIsland,omitzero"`
+	SavedAs  string                  `json:"savedAs,omitzero"`
+	Number   int64                   `json:"number"`
+	Command  contracts.ActionCommand `json:"command"`
 }
 
 const roomSongs = 8
@@ -34,19 +35,24 @@ func (m *Mind) song(mark string) *Song {
 
 // keepSong remembers a finished performance, or a score the creature has
 // explicitly read at its desk. Playing the same piece twice takes one slot.
-func (m *Mind) keepSong(cmd contracts.ActionCommand) string {
+func (m *Mind) keepSong(cmd contracts.ActionCommand, performed bool) string {
 	songs := m.Inner.Songs
 	var number int64 = 1
-	for _, s := range songs {
+	for i, s := range songs {
 		// The generated discriminator is populated on decode, so only compare
 		// what the performer chose.
 		a, b := s.Command.Action.PlayParams, cmd.Action.PlayParams
 		if a.ItemType == b.ItemType && reflect.DeepEqual(a.Tune, b.Tune) {
+			if performed && !s.OnIsland {
+				// Only an actual performance here can give a file or a
+				// memory from another island a link visitors can open.
+				songs[i].Command, songs[i].OnIsland = cmd, true
+			}
 			return s.mark()
 		}
 		number = s.Number + 1
 	}
-	song := Song{Number: number, Command: cmd}
+	song := Song{Number: number, Command: cmd, OnIsland: performed}
 	songs = append(slices.Clone(songs), song)
 	m.Inner.Songs = songs[max(0, len(songs)-roomSongs):]
 	return song.mark()
@@ -64,6 +70,9 @@ func (m *Mind) repertoire() []string {
 		}
 		ms, _ := songLength(p.Tune)
 		line := fmt.Sprintf("%s %s on %s (%d ms)", s.mark(), title, plain(string(p.ItemType)), ms)
+		if s.OnIsland {
+			line += " played here"
+		}
 		if s.SavedAs != "" {
 			line += " saved in " + s.SavedAs
 		}
@@ -134,7 +143,7 @@ func (m *Mind) readScore(path, raw string) string {
 	if err != nil || !m.ownScore(cmd) {
 		return bad
 	}
-	mark := m.keepSong(cmd)
+	mark := m.keepSong(cmd, false)
 	m.filed(path, mark)
 	// The screen is data. The only result is a memory the next thought may
 	// choose. The command id, times and any supersession never direct the body.

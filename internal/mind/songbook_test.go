@@ -203,3 +203,45 @@ func TestSongbookRefusesBadFiles(t *testing.T) {
 		}
 	}
 }
+
+func TestSongbookInvitation(t *testing.T) {
+	m := atSongbook()
+	first := perform(m, "Pond", flute, c.ActionStatusCompleted)
+	invite := func(mark string, knows bool) string {
+		q := Asking{Layer: SmallThought}
+		if knows {
+			q.Names = []string{"song1"}
+		}
+		m.thought(q, Answer{Inwards: Inwards{Steps: []Wish{{Do: DoSend, What: mark}}, Letter: strings.Repeat("빛", 600)}})
+		if len(m.Inner.Steps) == 0 {
+			return ""
+		}
+		return m.Inner.Steps[0].Words
+	}
+	if got := invite("", false); got != strings.Repeat("빛", 600) {
+		t.Fatal("changed a plain letter")
+	}
+	if got := invite("song1", false); got != "" {
+		t.Fatal("a delayed thought shared an unknown piece")
+	}
+	if got := invite("song1", true); len([]rune(got)) != 600 || !strings.HasSuffix(got, "\n\n?song="+string(first.CommandID)) {
+		t.Fatal("missing link or broken letter limit")
+	}
+	m.moves()
+	m.arrives(200)
+	if got := invite("song1", true); got != "" {
+		t.Fatal("linked to the old island")
+	}
+	raw, err := c.Encode(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.readScore("songs/pond.json", string(raw))
+	if got := invite("song1", true); got != "" {
+		t.Fatal("a private copy claimed a place in the archive")
+	}
+	again := perform(m, "Pond", flute, c.ActionStatusCompleted)
+	if got := invite("song1", true); !strings.HasSuffix(got, "\n\n?song="+string(again.CommandID)) {
+		t.Fatal("an encore is missing on this island")
+	}
+}

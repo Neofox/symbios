@@ -114,9 +114,12 @@ func (m *Mind) bring(s *Step, w Inwards, by Layer) string {
 			s.Tune.Title = &title
 		}
 	case DoSend:
-		if s.Words = short(m.unsaid(w.Letter), 600); s.Words == "" {
+		// means may already have attached an ASCII link to a performance.
+		words := short(m.unsaid(w.Letter), 600-len(s.Words))
+		if words == "" {
 			return "the letter is empty"
 		}
+		s.Words = words + s.Words
 	}
 	return ""
 }

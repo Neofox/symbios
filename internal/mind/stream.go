@@ -1050,10 +1050,17 @@ func (q Asking) knows(name string) bool { return slices.Contains(q.Names, name) 
 func (m *Mind) means(w Wish, q Asking) (Step, string) {
 	s := Step{Do: w.Do, Count: min(max(1, w.Count), 64)}
 	what := strings.TrimSpace(w.What)
-	if w.Do == DoPlay && strings.HasPrefix(what, "song") {
+	if (w.Do == DoPlay || w.Do == DoSend) && strings.HasPrefix(what, "song") {
 		song := m.song(what)
 		if !q.knows(what) || song == nil {
 			return s, "you no longer remember that piece"
+		}
+		if w.Do == DoSend {
+			if !song.OnIsland {
+				return s, "you have not played that piece on this island"
+			}
+			s.Words, s.Count = "\n\n?song="+string(song.Command.CommandID), 1
+			return s, ""
 		}
 		p := song.Command.Action.PlayParams
 		s.Kind, s.Tune, s.Count = string(p.ItemType), &p.Tune, 1

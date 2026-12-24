@@ -26,6 +26,9 @@ func (m *Mind) moves() {
 	m.Known.leave()
 
 	in := &m.Inner
+	for i := range in.Songs {
+		in.Songs[i].OnIsland = false
+	}
 	in.Steps, in.Stuck, in.Bell, in.Vain, in.Urged = []Step{}, false, false, 0, true
 	if in.Project != nil && in.Project.Building != nil {
 		// The drawing it still has in its head.

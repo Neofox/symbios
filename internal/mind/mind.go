@@ -350,7 +350,7 @@ func (m *Mind) finish(status contracts.ActionStatus, reason *contracts.ActionRea
 		if came == Good {
 			m.expressed(d)
 			if idea.Verb == Play && m.ownScore(d.Command) {
-				m.keepSong(d.Command)
+				m.keepSong(d.Command, true)
 			}
 		}
 	case Dig:
