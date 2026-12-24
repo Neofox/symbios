@@ -171,7 +171,7 @@ test("a dog keeps its feet on the ground in every clip and every mood", async ()
   }
 });
 
-test.each(["animal.sheep", "animal.rabbit"])("%s stays on the ground in every clip and turns no part inside out", async (name) => {
+test.each(["animal.sheep", "animal.rabbit", "animal.hen"])("%s stays on the ground in every clip and turns no part inside out", async (name) => {
   const animal = await load(name);
   const c = animal.controller();
   for (const [mode, speed, floats] of [["graze", 0, 0], ["watch", 0, 0], ["rest", 0, 0], ["sleep", 0, 0], ["walk", 0.75, 0.13], ["flee", 3, 0.25]] as const) {
