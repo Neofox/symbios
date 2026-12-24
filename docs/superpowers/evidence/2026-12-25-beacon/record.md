@@ -9,7 +9,9 @@ built. This is what was run on it.
 
 ## Tests, on the final state
 
-@TESTS@
+The [combined release checks](../2026-12-25-boat/record.md) cover the lighthouse, the hens,
+food, tools, maps and the boat. The model studies below were recorded during the lighthouse
+work. The combined checks used no live model calls.
 
 ## What three mornings with a real model showed
 
@@ -84,4 +86,5 @@ lived on.
   first part, and in the world's tests all four were done.
 - The light costs about 0.8 ms GPU a frame when the whole island is in sight, measured on a busy
   Mac. Phones were not measured.
-- Ponds and the lake do not catch the beam. Only the sea does.
+- The later boat update added reflections on exposed ponds and lake water. The measurement above
+  predates that change.

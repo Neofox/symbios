@@ -31,7 +31,7 @@ mise exec -- pnpm --filter @symbios/web dev
 | Web observer (Vite dev) | `127.0.0.1:5173` |
 | PostgreSQL (Docker Compose) | `127.0.0.1:5432` |
 
-Genesis Island (`worlds/island`) has 512 × 80 × 512 half-metre blocks and 46 materials. The smaller Field garden (`worlds/fieldlab`) supplies the seed data for controlled World Lab layouts. The seasons lab (`worlds/seasonlab`) is a small World Lab world with the same four seasons. Since the [island redesign](adr/0023-island-redesign.md) the installed island has them too, with winter on. The creature starts beside a [cottage built of blocks](wiki/home.md).
+Genesis Island (`worlds/island`) has 512 × 80 × 512 half-metre blocks and 66 materials. The smaller Field garden (`worlds/fieldlab`) supplies the seed data for controlled World Lab layouts. The seasons lab (`worlds/seasonlab`) is a small World Lab world with the same four seasons. Since the [island redesign](adr/0023-island-redesign.md) the installed island has them too, with winter on. The creature starts beside a [cottage built of blocks](wiki/home.md).
 
 ## Storage
 
