@@ -606,3 +606,22 @@ func TestItMeansWhatItRemembers(t *testing.T) {
 		t.Errorf("it wanted to look at %q and heard %s", kind, news)
 	}
 }
+
+// It can look at the sky, at the ground and in a direction, though none of
+// these is a thing.
+func TestItLooksAtWhatIsNoThing(t *testing.T) {
+	t.Parallel()
+	news := ""
+	s := script(t, nil, steps(mind.Wish{Do: mind.DoLook, What: "the sky"}, mind.Wish{Do: mind.DoWatch, What: "stars", Count: 2}, mind.Wish{Do: mind.DoLook, What: "north"}, mind.Wish{Do: mind.DoLook, What: "ground.grass"}, mind.Wish{Do: mind.DoLook, What: "the unicorn"}),
+		func(q mind.Question) mind.Answer { news += strings.Join(q.Scene.News, "\n"); return goOn(q) })
+	s.l.over = func() bool { return s.n >= 4 }
+	s.l.run(t, 6000)
+	for _, want := range []string{"look at the sky: done", "watch the sky: done", "explore to the north: done", "look at the grass: done", "look at the unicorn, but you do not know what that is"} {
+		if !strings.Contains(news, want) {
+			t.Errorf("it was not told %q: %s", want, news)
+		}
+	}
+	if s.l.came["wait completed"] < 4 {
+		t.Errorf("%s: %v", verbs(s.l), s.l.came)
+	}
+}

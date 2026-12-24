@@ -509,7 +509,7 @@ func (r Result) words() string {
 	case "no_station":
 		return "there is no such station that it knows of"
 	case "does_not_know_how":
-		return "it does not know how to make that"
+		return "it does not know how to make that, and would have to find out what it is made of"
 	case "only_by_felling":
 		return "there is nothing to pick, one would have to fell it"
 	case "nothing_drawn":

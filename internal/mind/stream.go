@@ -1119,7 +1119,12 @@ func (m *Mind) means(w Wish, q Asking) (Step, string) {
 	case DoWrite, DoPaint, DoCarve, DoPlay, DoSend, DoRead:
 		s.Count = 1
 	case DoLook, DoWatch, DoFollow, DoEat, DoDrink, DoFell, DoSetDown, DoPickUp, DoPlant, DoWater, DoMake:
-		if s.Kind == "" {
+		if looks := s.Do == DoLook || s.Do == DoWatch; looks && overhead(what) {
+			s.Thing, s.Kind, s.Way = "", sky, ""
+		} else if looks && s.Kind == "" && s.Way != "" {
+			s.Do = DoExplore // it wants to see what is there
+		}
+		if s.Kind == "" && s.Do != DoExplore {
 			return s, unknown
 		}
 		s.Count = min(s.Count, 32)

@@ -350,6 +350,23 @@ func (m *Mind) perform(o contracts.Observation, seen []thing, s *Step) (outcome,
 		if s.Thing == "" && held(o, s.Kind) > 0 {
 			return done, "in_its_paws"
 		}
+		if s.Kind == sky {
+			if s.Got++; s.Got > s.Count {
+				return done, ""
+			}
+			return m.act(s, Idea{Verb: Gaze, Why: "It looks up at the sky."}, contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: 8000}}, o), ""
+		}
+		if ground, ok := strings.CutPrefix(s.Kind, groundGroup); ok && s.Thing == "" {
+			switch {
+			case did(Stay):
+				return done, ""
+			case did(GoTo):
+				return m.act(s, Idea{Verb: Stay, Kind: s.Kind, Why: "It has a look at the " + plain(ground) + "."}, contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: 4000}}, o), ""
+			case last != "" || !m.toGround(o, s, ground):
+				return stuck, "nowhere_to_find"
+			}
+			return acting, ""
+		}
 		if did(Inspect) || did(Stay) || did(Watch) {
 			if s.Got++; s.Got >= s.Count {
 				return done, ""

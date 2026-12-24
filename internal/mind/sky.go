@@ -3,6 +3,7 @@ package mind
 import (
 	"math"
 	"slices"
+	"strings"
 
 	"symbios/generated/go/contracts"
 )
@@ -58,6 +59,15 @@ func (m *Mind) looksUp(o contracts.Observation) {
 		}
 		in.Sky[p] = m.Tick
 	}
+}
+
+// sky is what is overhead, as something to look at.
+const sky = "sky"
+
+// overhead says whether a word means what one sees when one looks up.
+func overhead(what string) bool {
+	words := strings.Fields(strings.ToLower(what))
+	return len(words) > 0 && len(words) < 5 && slices.Contains([]string{"sky", "stars", "clouds", "moon", "sun", "rain", "snowfall", "rainbow", "lights"}, words[len(words)-1])
 }
 
 // gazes keeps it up in the night while there is something to see up there: it
