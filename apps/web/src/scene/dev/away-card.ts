@@ -17,6 +17,7 @@ export function spanWords(visit: Visit, away: number, since: Since, now: number,
 
 export class AwayCard {
   readonly el = el("section", "card away");
+  readonly #title = el("h1");
   readonly #span = el("p", "soft");
   readonly #list = el("ul");
   readonly #go: (goal: Goal) => void;
@@ -28,9 +29,8 @@ export class AwayCard {
     this.#go = on.go;
     this.#changed = on.changed;
     this.el.hidden = true;
-    const title = el("h1", "", "While you were away");
-    title.id = "away-title";
-    this.el.setAttribute("aria-labelledby", title.id);
+    this.#title.id = "away-title";
+    this.el.setAttribute("aria-labelledby", this.#title.id);
     const close = el("button", "close");
     close.type = "button";
     close.title = "Close (Esc)";
@@ -38,7 +38,7 @@ export class AwayCard {
     close.innerHTML = picture("close");
     close.onclick = () => { this.open = false; };
     this.el.addEventListener("focusin", ({ relatedTarget }) => { if (!this.el.contains(relatedTarget as Node | null)) this.#before = relatedTarget; });
-    this.el.append(close, title, this.#span, this.#list);
+    this.el.append(close, this.#title, this.#span, this.#list);
   }
 
   /** There is something that it can tell. */
@@ -63,7 +63,9 @@ export class AwayCard {
     this.#changed();
   }
 
-  show(span: string, lines: readonly Line[]): void {
+  /** `first` is for one who was never here before. */
+  show(span: string, lines: readonly Line[], first = false): void {
+    this.#title.textContent = first ? "What happened lately" : "While you were away";
     this.#span.textContent = span;
     this.#list.textContent = "";
     for (const { words, goal } of lines) {

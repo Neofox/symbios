@@ -198,7 +198,7 @@ it("reads back only a visit that it wrote itself", () => {
 });
 
 function browser(events: () => WorldEvent[]) {
-  const kept = new Map<string, string>(), tell = vi.fn(async (_: Visit, _away: number, _since: Since) => {});
+  const kept = new Map<string, string>(), tell = vi.fn(async (_: Visit, _away: number, _since: Since, _first: boolean) => {});
   const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
   let asked = 0;
   const page = async (after: number, limit: number) => (asked++, pages(events())(after, limit));
@@ -208,14 +208,13 @@ function browser(events: () => WorldEvent[]) {
 }
 const MIN = 60_000, START = 1_798_000_000_000;
 
-it("tells nothing on the first visit, nor on a reload, and once after a long absence", async () => {
+it("tells nothing on the first visit to a new world, nor on a reload, and once after a long absence", async () => {
   const all = log(900, START);
   let shown = 300;
   const b = browser(() => all.slice(0, shown));
   let page = b.open();
   await page.look(START, b.here());
   expect(b.visit()).toEqual({ at: START, tick: 2990, seq: 300, wall: all[299]!.wallUnixMillis, deep: false });
-  expect(b.asked()).toBe(0); // the page had that event already
   shown = 310;
   for (let t = 0; t < 40 * MIN; t += 250) await page.look(START + t, b.here());
   page = b.open();
@@ -236,6 +235,24 @@ it("tells nothing on the first visit, nor on a reload, and once after a long abs
   await page.look(START + 20 * 60 * MIN, b.here());
   expect(b.tell).toHaveBeenCalledTimes(2);
   expect(b.tell.mock.calls[1]![2].events).toEqual([]);
+});
+
+it("tells one who was never here of the last day, once", async () => {
+  // An event every ten minutes for three days.
+  const HALF = 10 * MIN, all = log(432, START).map((e, i) => ({ ...e, wallUnixMillis: START + i * HALF, tick: i * 6000 })), now = START + 431 * HALF;
+  const b = browser(() => all), page = b.open();
+  await page.look(now, b.here());
+  expect(b.tell).toHaveBeenCalledOnce();
+  const [visit, away, since, first] = b.tell.mock.calls[0]!;
+  expect([visit.seq, howLong(away), first]).toEqual([288, "24 hours", true]);
+  expect(since.events.map((e) => e.seq)).toEqual(all.slice(288).map((e) => e.seq));
+  expect(b.visit()!.seq).toBe(432);
+  await b.open().look(now + MIN, b.here());
+  expect(b.tell).toHaveBeenCalledOnce();
+  // On a world that is younger than that it is told from the beginning.
+  const young = browser(() => all.slice(0, 7));
+  await young.open().look(START + 6 * HALF, young.here());
+  expect(young.tell.mock.calls[0]![0].seq).toBe(1);
 });
 
 it("keeps the visit until it was told, asks again a few times, and then lets it go", async () => {

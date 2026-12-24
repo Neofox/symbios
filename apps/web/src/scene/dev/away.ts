@@ -14,6 +14,8 @@ import { upper } from "./ui.ts";
 const MINUTE = 60_000, HOUR = 60 * MINUTE;
 /** Whoever was gone for longer than this is told what he missed. */
 const LONG = 30 * MINUTE;
+/** Whoever has never been here is told of the last day. */
+const LATELY = 24 * HOUR;
 /** Milliseconds between two notes of the visit, and until the page asks again for what did not come. */
 const NOTED = 10_000, AGAIN = 30_000;
 /** So often it asks for one absence, before it lets it go. */
@@ -107,6 +109,19 @@ export async function readSince(visit: Visit, cursor: number, page: Page, pause:
     : { events, anew: !same, tick: same ? visit.tick : 0, bare: !same || !visit.deep };
 }
 
+/** The first event of the log that is not older than a time, or its newest. */
+async function firstSince(wall: number, cursor: number, page: Page): Promise<WorldEvent | undefined> {
+  let low = 1, high = cursor, found: WorldEvent | undefined;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2), { events: [e] } = await page(middle - 1, 1);
+    if (!e) return undefined;
+    if (e.wallUnixMillis >= wall) high = middle;
+    else low = middle + 1;
+  }
+  if (cursor > 0) found = (await page(low - 1, 1)).events[0];
+  return found;
+}
+
 /** What the page knows of the world at the moment. */
 export interface Here {
   readonly tick: number;
@@ -122,7 +137,7 @@ export class Visits {
   readonly #key: string;
   readonly #page: Page;
   readonly #stepMillis: number;
-  readonly #tell: (visit: Visit, away: number, since: Since) => Promise<void>;
+  readonly #tell: (visit: Visit, away: number, since: Since, first: boolean) => Promise<void>;
   readonly #pause: () => Promise<void>;
   #busy = false;
   #next = 0;
@@ -132,7 +147,7 @@ export class Visits {
     store: Pick<Storage, "getItem" | "setItem">;
     page: Page;
     /** Shows what there is to tell. Until it is done the visit stays as it was, so a page that is closed before that loses nothing. */
-    tell: (visit: Visit, away: number, since: Since) => Promise<void>;
+    tell: (visit: Visit, away: number, since: Since, first: boolean) => Promise<void>;
     pause?: () => Promise<void>;
   }) {
     this.#key = `symbios.visit.${worldId}`;
@@ -153,9 +168,10 @@ export class Visits {
     this.#busy = true;
     this.#next = now + NOTED;
     try {
-      const visit = parseVisit(this.#store.getItem(this.#key));
+      const kept = parseVisit(this.#store.getItem(this.#key));
+      const visit = kept ?? (this.#tries < TRIES ? await this.#dayAgo(now, here.cursor) : undefined);
       const away = this.#tries < TRIES ? awayFor(visit, now, here.tick, this.#stepMillis) : undefined;
-      if (visit && away !== undefined) await this.#tell(visit, away, await readSince(visit, here.cursor, this.#page, this.#pause));
+      if (visit && away !== undefined) await this.#tell(visit, away, await readSince(visit, here.cursor, this.#page, this.#pause), !kept);
       await this.#note(now, here);
       this.#tries = 0;
     } catch (e) {
@@ -165,6 +181,12 @@ export class Visits {
     } finally {
       this.#busy = false;
     }
+  }
+
+  /** For one who was never here: as if he had looked in a day ago, or when the world began. */
+  async #dayAgo(now: number, cursor: number): Promise<Visit | undefined> {
+    const e = await firstSince(now - LATELY, cursor, this.#page);
+    return e && { at: e.wallUnixMillis, tick: e.tick, seq: e.seq, wall: e.wallUnixMillis, deep: true };
   }
 
   async #note(at: number, { tick, cursor, last, deep }: Here): Promise<void> {

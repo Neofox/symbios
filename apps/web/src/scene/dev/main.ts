@@ -486,13 +486,13 @@ async function main(): Promise<void> {
       visits = new Visits(LIVE_WORLD, world.clock.stepMillis, {
         store: localStorage,
         page: (after, limit) => observer.eventPage(LIVE_WORLD, after, limit),
-        tell: async (visit, gone, since) => {
+        tell: async (visit, gone, since, first) => {
           if (box.state !== "ready") throw new Error("the letters are not there yet");
           const lines = newsLines({
             since, now: driver.store.tick, creatureId: CREATURE, panel: await read(), letters: box.letters, unopened: box.unopened, visitor: box.visitor,
             things: driver.store.entities, finds: world.finds, clock: world.clock,
           });
-          if (lines.length) news.show(spanWords(visit, gone, since, Date.now(), world.clock), lines);
+          if (lines.length) news.show(spanWords(visit, gone, since, Date.now(), world.clock), lines, first);
         },
       });
     }
