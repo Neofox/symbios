@@ -18,6 +18,10 @@ The generator can also load a schema namespace that is not part of the wire prot
 
 The block codec's shared Go/TypeScript test vectors are [`tests/contracts/testdata/block-vectors.json`](../tests/contracts/testdata/block-vectors.json), written by [`make-block-vectors.mjs`](../tests/contracts/testdata/make-block-vectors.mjs) from the byte layouts in ADR 0012. The same generator writes `fixtures/valid/BlockWorld/tiny.json` and the invalid BlockWorld fixtures, and `make check-gen` runs it with `--check`.
 
+## Completed performances
+
+The [observer API](v1/openapi/observer.openapi.json) serves `GET /v1/worlds/{worldId}/performances` as NDJSON. Each line is the original validated [ActionCommand](v1/action-command.schema.json) for a completed `play`. Pages contain up to 32 entries in descending completion order. Pass the oldest entry’s `commandId` as `?before=` to continue or use `?commandId=` for a single performance. The viewer and the creature’s private score files use this same document. Reading it never submits a command. The projection adds no event, checkpoint section or world law.
+
 ## Layout
 
 | Path | Content |

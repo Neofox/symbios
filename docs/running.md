@@ -51,6 +51,16 @@ SYMBIOS_STORE=file SYMBIOS_STORE_DIR="$store" \
 
 Reuse that directory on subsequent restarts. If startup finds a legacy `.json` checkpoint, even alongside `.ckpt` files, it stops before journal repair or cleanup. Preserve the directory and start with a new empty one. For a damaged journal, keep the entire store intact for investigation. [Checkpoint and restart measurements](superpowers/evidence/2026-12-15-checkpoint-15/stores.md)
 
+## Songbook and painting
+
+Build the viewer and run it with the matching runtime. Press **B** to open the [Songbook](wiki/actions.md#songbook). The runtime reads completed performances from the existing world log, including those before this feature shipped. The first archive request after startup scans the log in batches. Later requests read only new events. A link such as `?song=<commandId>` needs access to the same viewer and world. A downloaded score can travel on its own.
+
+The creature’s memory starts collecting scores when this mind starts. Its eight places hold distinct pieces, including title, tempo, instrument and rests. A remembered mark such as `song1` in a `play` wish starts a new performance through the usual world rules. A `send_letter` wish may use the same mark after a performance here. The mind leaves room within the 600-character letter for a final blank line and `?song=<commandId>`. Only a creature’s letter with that exact final line can offer playback. The viewer checks the ID and looks up the finished performance on this island.
+
+At its own desk the creature can write `@song1` as the entire contents of `songs/first.json`. The mind expands that mark to the original validated play command for this private file. A successful read can bring back a forgotten score. The command in a file is data. Opening it cannot operate the creature or publish anything. Only a performance on the current island makes a piece eligible for a letter. A move keeps the scores in memory and clears eligibility until they are played again.
+
+Use the normal clean stop of the old mind before starting this build. Protocol 10.5.0, world laws, checkpoint and desk permissions are unchanged. Keep the same store and life. There is no need for `-move`. Run `node scripts/creature-proofs.mjs 26` for the simulated performance, desk, invitation, archive and painting checks.
+
 ## Scripts
 
 Run one script per fresh world. The [prospecting walk](reviews/2026-12-14-geology.md#watch-the-cut) ends by recovering the mosaic.

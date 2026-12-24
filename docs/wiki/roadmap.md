@@ -38,7 +38,7 @@ import { withBase } from 'vitepress'
 
 **It really gets hungry, thirsty and tired.** Its hands see to that in passing, and nothing bad ever comes of it. The whole island has [one weather](/weather), and in winter it breaks a hole in the ice to drink. [Record](/source/docs/adr/0032-needs-and-one-weather.md.txt)
 
-**The creature has a mind, and you can write to it.** It named itself, thinks aloud and picks its own projects. It can [write, paint, carve and play the flute](/actions), and build houses with doors and windows. When it misses something it posts a letter in the box by the cottage. Your answer rings the bell, and it reads it when it likes. A letter is never an order.
+**The creature has a mind, and you can write to it.** It named itself, thinks aloud and picks its own projects. It can [write, paint, carve and play the flute](/actions), and build houses with doors and windows. When it misses something it posts a letter in the box by the cottage. Your answer rings the bell, and it reads it when it likes. A letter is never an order. You can revisit a finished performance in the [Songbook](/actions#songbook) and keep a copy. The creature can save its own scores on its computer and send a tune in a letter.
 
 **It takes time off.** After some twenty busy minutes it sits down, takes a nap or goes [fishing](/actions), and no thought comes until that is over. It feels the cold: a house keeps the wind out, a bed is warm, and a [campfire](/recipes#campfire) is warmer.
 

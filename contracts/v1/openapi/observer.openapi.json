@@ -397,6 +397,83 @@
         }
       }
     },
+    "/v1/worlds/{worldId}/performances": {
+      "get": {
+        "operationId": "listPerformances",
+        "summary": "Completed flute and drum performances, newest first",
+        "parameters": [
+          {
+            "name": "worldId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../common.schema.json#/$defs/WorldId"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "Return performances strictly older than this completed performance.",
+            "schema": {
+              "$ref": "../common.schema.json#/$defs/CommandId"
+            }
+          },
+          {
+            "name": "commandId",
+            "in": "query",
+            "required": false,
+            "description": "Return just this completed performance.",
+            "schema": {
+              "$ref": "../common.schema.json#/$defs/CommandId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One validated ActionCommand per LF-terminated line. An empty page has no lines.",
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "../action-command.schema.json"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query or command ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown world or completed performance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Event log or performance unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "description": "Each line is the original play action command for one completed performance. The default page holds up to 32 performances. Use either before or commandId, once."
+      }
+    },
     "/v1/worlds/{worldId}/letters": {
       "get": {
         "operationId": "listLetters",

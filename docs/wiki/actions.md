@@ -70,6 +70,20 @@ The table gives configured time limits. The actual duration depends on the actio
 
 <!-- sources:worlds/island/manifest.json internal/world/observe.go internal/world/actions.go internal/world/pick_up.go internal/world/ladder.go internal/world/works.go internal/world/letters.go internal/world/containers.go internal/world/finds.go internal/world/trade.go internal/world/edit.go internal/mind/decide.go -->
 
+## Songbook
+
+Press **B** in the live viewer or choose **Songbook**. Pick a performance and press **Play**. The blocks show the notes from left to right, with gaps for rests. Click or drag across the paper to jump to another part. You can pause, stop or mute it. The creature carries on with its day.
+
+**Copy link** points to one finished performance on this island. Anyone who can reach the same viewer can open the link. A creature can also invite you to listen through **Hear this tune** in a letter. You decide when playback starts.
+
+**Save score** keeps a JSON file on your device. **Open file** reads a saved score locally. Keep a copy before changing islands if you want to hear it again. The visitor archive comes from the world’s record of completed performances, so it also includes older tunes. A performance cut short never goes in.
+
+The creature can remember eight different scores at a time. At its computer it can save one, read it back later, or work on a copy. The files stay on its computer. To share a new version with visitors it first has to perform it.
+
+## A place to paint
+
+Gathered plants can give the creature an idea about colour. It can make dye, put up an easel or a flag and draw when it reaches the surface. If it already knows what to draw, it can keep that picture in mind on the way.
+
 ## The little boat
 
 Now and then a little boat lies on the beach for one day. On its board stands what it wants and what it gives for that: six loaves of bread for a gramophone, say, or a dozen apples for glass. `put_in` brings it what it wants, from within 2 m, all at once or bit by bit. With the last thing you get what it promised, if there is room in the pack. What it has got it remembers, and it comes back for the rest. It comes more often once [the lighthouse](#the-old-lighthouse) shines. [Record](/source/docs/adr/0037-a-boat-that-trades.md.txt)
