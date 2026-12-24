@@ -158,10 +158,12 @@ func (s *Skill) Known() bool { return s.Worked >= 2 && s.Row < 3 }
 type Plan struct {
 	Skill    string         `json:"skill,omitzero"`
 	Together string         `json:"together,omitzero"` // the hunch
-	Each     int64          `json:"each,omitzero"`     // how many of each it has tried with
+	Each     int            `json:"each,omitzero"`     // of how many of the things it has brought many
 	Began    contracts.Tick `json:"began"`
 	Tries    int            `json:"tries"` // steps that failed
 	Steps    int            `json:"steps"`
+	Full     bool           `json:"full,omitzero"`  // its pack had no room for what it wanted to make or take
+	Aside    int            `json:"aside,omitzero"` // how many things it laid aside for that
 }
 
 // The limits of one attempt: it copes for a while, and then gives up.
@@ -170,9 +172,8 @@ const (
 	planSteps  = 60
 	planMillis = 2 * 3_600_000
 	// How many of each thing it brings together before it is sure that nothing
-	// comes of them, and how many when it is only one.
-	eachAtMost  = 4
-	aloneAtMost = 6
+	// comes of them.
+	eachAtMost = 6
 )
 
 // made learns from something it made: what went in, and what came out.
@@ -248,7 +249,14 @@ func (m *Mind) pursue(o contracts.Observation, seen []thing) bool {
 		return how == acting
 	}
 	giveUp := func(why Result) bool {
-		m.Known.failed(p, why, m.Tick)
+		if why == Result(contracts.ActionReasonCodeInventoryFull) {
+			// That is no fault of its skill. It practises something else for a while.
+			if s := m.Known.Skills[p.Skill]; s != nil {
+				m.Known.Avoid[Idea{Verb: Practise, Kind: s.Makes}.about()] = m.Tick + m.ticks(10*60_000)
+			}
+		} else {
+			m.Known.failed(p, why, m.Tick)
+		}
 		m.Known.Plan = nil
 		return false
 	}
@@ -257,8 +265,20 @@ func (m *Mind) pursue(o contracts.Observation, seen []thing) bool {
 		return giveUp("gave_up")
 	}
 	p.Steps++
-	how, why := m.produce(o, seen, &Step{Do: DoMake, Kind: s.Makes, Count: 1, By: Experience}, s, 0)
+	as := &Step{Do: DoMake, Kind: s.Makes, Count: 1, By: Experience, Aside: p.Aside}
+	if p.Full {
+		return m.clears(o, as, p) || giveUp(Result(contracts.ActionReasonCodeInventoryFull))
+	}
+	how, why := m.produce(o, seen, as, s, 0)
 	return how == acting || giveUp(why)
+}
+
+// clears makes room when the last action of a plan failed for want of it.
+func (m *Mind) clears(o contracts.Observation, s *Step, p *Plan) bool {
+	p.Full = false
+	made := m.makesRoom(o, s)
+	p.Aside = s.Aside
+	return made
 }
 
 // together takes the next step of trying a hunch: it gathers the things, and
@@ -283,39 +303,32 @@ func (m *Mind) together(o contracts.Observation, seen []thing, p *Plan) (outcome
 		return stuck, why
 	}
 	if h == nil || p.Tries > planTries || p.Steps > planSteps || m.Tick-p.Began > m.ticks(planMillis) {
+		if spare(o) == 0 {
+			return stop(Result(contracts.ActionReasonCodeInventoryFull))
+		}
 		return stop("gave_up")
 	}
 	p.Steps++
-	as := &Step{Do: DoTry, Items: h.Guess.Items, Count: 1, By: h.Layer}
-	for _, item := range h.Guess.Items {
-		switch how, why := m.obtain(o, seen, as, item, p.Each+1, 1); how {
-		case acting:
+	as := &Step{Do: DoTry, Items: h.Guess.Items, Count: 1, By: h.Layer, Aside: p.Aside}
+	if p.Full {
+		if m.clears(o, as, p) {
 			return acting, ""
-		case stuck:
-			return stop(why)
 		}
+		return stop(Result(contracts.ActionReasonCodeInventoryFull))
 	}
-	if where := h.Guess.Kind; where != "" {
-		// A station at work on something else shows nothing of what could come of
-		// these. It is emptied first, or waited for.
-		t := at(seen, where)
-		if t == nil || t.entity != nil && t.entity.StationState != nil && *t.entity.StationState != contracts.ObservedStationStateIdle {
-			if t != nil && m.collect(o, as, "") {
-				return acting, ""
-			}
-			how, why := m.toStation(o, seen, as, where, 1)
-			if how == acting {
-				return acting, ""
-			}
-			return stop(why)
-		}
-	}
-	knew := false // something comes of them, and it can make that already
+	// It looks after each thing that it gets, and does not gather more than it
+	// takes.
+	knew := false  // something comes of them, and it can make that already
+	later := false // something would, and lately that did not work
 	if o.Workshop != nil {
 		for _, r := range o.Workshop.Recipes {
 			// Together means together: it does not use up the one thing by itself.
-			if m.Known.Avoid[string(r.RecipeID)] > m.Tick || len(r.Inputs) < min(2, len(h.Guess.Items)) ||
+			if len(r.Inputs) < min(2, len(h.Guess.Items)) ||
 				slices.ContainsFunc(r.Inputs, func(in contracts.ItemStack) bool { return !slices.Contains(h.Guess.Items, string(in.ItemType)) }) {
+				continue
+			}
+			if m.Known.Avoid[string(r.RecipeID)] > m.Tick {
+				later = true
 				continue
 			}
 			if m.Known.Skills[string(r.RecipeID)] != nil {
@@ -326,12 +339,50 @@ func (m *Mind) together(o contracts.Observation, seen []thing, p *Plan) (outcome
 			return acting, ""
 		}
 	}
-	most := int64(eachAtMost)
-	if len(h.Guess.Items) == 1 {
-		most = aloneAtMost
+	// First one of each, then many of the first, and then many of the next. Most
+	// things are made of a lot of one and a little of another.
+	if p.Each > len(h.Guess.Items) {
+		p.Each = 0
 	}
-	if p.Each++; p.Each < most {
-		return m.together(o, seen, p) // perhaps it takes more of them
+	short := Result("") // of something it could not get as many as it takes to be sure
+	for ; p.Each <= len(h.Guess.Items); p.Each++ {
+		short = ""
+		for i, item := range h.Guess.Items {
+			want := int64(1)
+			if i < p.Each {
+				want = eachAtMost
+			}
+			switch how, why := m.obtain(o, seen, as, item, want, 1); {
+			case how == acting:
+				return acting, ""
+			case how == stuck && held(o, item) == 0:
+				return stop(why)
+			case how == stuck:
+				short = why
+			}
+		}
+		where := h.Guess.Kind
+		if where == "" {
+			continue
+		}
+		// A station at work on something else shows nothing of what could come of
+		// these. It is emptied first, or waited for.
+		if t := at(seen, where); t == nil || t.entity != nil && t.entity.StationState != nil && *t.entity.StationState != contracts.ObservedStationStateIdle {
+			if t != nil && m.collect(o, as, "") {
+				return acting, ""
+			}
+			how, why := m.toStation(o, seen, as, where, 1)
+			if how == acting {
+				return acting, ""
+			}
+			return stop(why)
+		}
+	}
+	if later {
+		return stop("gave_up")
+	}
+	if short != "" && !knew {
+		return stop(short) // it may take more of them
 	}
 	if knew {
 		// Neither right nor wrong: it is nothing new.
@@ -390,7 +441,11 @@ func (m *Mind) makings(o contracts.Observation, add adder) {
 	if o.Workshop == nil {
 		return
 	}
+	full := spare(o) <= 0
 	for _, r := range o.Workshop.Recipes {
+		if full && held(o, string(r.Outputs[0].ItemType)) == 0 && !slices.ContainsFunc(r.Inputs, func(in contracts.ItemStack) bool { return held(o, string(in.ItemType)) == in.Quantity }) {
+			continue // there would be no room for it
+		}
 		s := m.Known.Skills[string(r.RecipeID)]
 		out := string(r.Outputs[0].ItemType)
 		if m.Known.Avoid[string(r.RecipeID)] > m.Tick {

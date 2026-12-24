@@ -48,6 +48,10 @@ func (b *Bundle) recipeByID(id c.Slug) (c.Recipe, bool) {
 	return r, ok
 }
 
+// maxRecipes bounds the catalog. What one creature can make at once is far less:
+// an observation offers 128 at most.
+const maxRecipes = 256
+
 func (b *Bundle) compileWorkshop() error {
 	if def, ok := b.manifestDefinition(c.ActionKindPlant); ok && (def.Target != c.ActionTargetKindCell || def.MaxDurationMillis < gardenMillis) {
 		return fmt.Errorf("world: invalid plant target or duration")
@@ -77,8 +81,8 @@ func (b *Bundle) compileWorkshop() error {
 	if _, err := c.Encode(rules); err != nil {
 		return fmt.Errorf("world: workshop: %w", err)
 	}
-	if len(b.manifest.Recipes) > 128 {
-		return fmt.Errorf("world: at most 128 recipes")
+	if len(b.manifest.Recipes) > maxRecipes {
+		return fmt.Errorf("world: at most %d recipes", maxRecipes)
 	}
 	w := &b.workshop
 	w.items = make(map[c.Slug]c.ItemRule, len(rules.Items))
@@ -243,13 +247,14 @@ func (b *Bundle) compileObjects(rules c.WorkshopRules) error {
 		}
 		for _, kind := range obj.Affordances {
 			switch kind {
-			case c.ActionKindInspect, c.ActionKindCraft, c.ActionKindRest, c.ActionKindSleep, c.ActionKindInscribe, c.ActionKindPostLetter:
+			case c.ActionKindInspect, c.ActionKindCraft, c.ActionKindRest, c.ActionKindSleep, c.ActionKindInscribe, c.ActionKindPostLetter, c.ActionKindPutIn, c.ActionKindTakeOut:
 			default:
 				return fmt.Errorf("world: placed object %s cannot offer %s", obj.ItemType, kind)
 			}
 		}
 		if slices.Contains(obj.Affordances, c.ActionKindInscribe) != (len(obj.Bears) > 0) ||
-			slices.Contains(obj.Affordances, c.ActionKindPostLetter) != (obj.LetterBox != nil && *obj.LetterBox) {
+			slices.Contains(obj.Affordances, c.ActionKindPostLetter) != (obj.LetterBox != nil && *obj.LetterBox) ||
+			slices.Contains(obj.Affordances, c.ActionKindPutIn) != (obj.Slots != nil) || slices.Contains(obj.Affordances, c.ActionKindTakeOut) != (obj.Slots != nil) {
 			return fmt.Errorf("world: object %s offers what it cannot bear or take in", obj.ItemType)
 		}
 		if (obj.LightPermille == nil) != (obj.LightRadiusMm == nil) {
@@ -398,9 +403,13 @@ func (b *Bundle) checkRecipe(r c.Recipe) error {
 	if fuelPoints < 2*heat {
 		return fmt.Errorf("insufficient fuel for %d heat", heat)
 	}
-	// Each heat unit costs two fuel points and lasts one minute.
-	if heat > 0 && *r.ProcessMillis != fuelPoints/2*heatUnitMillis {
-		return fmt.Errorf("%d fuel points heat %d ms, not %d", fuelPoints, fuelPoints/2*heatUnitMillis, *r.ProcessMillis)
+	// Each heat unit costs two fuel points and lasts one minute, or longer in a stove.
+	burns := fuelPoints / 2 * heatUnitMillis
+	if station.BurnsLonger != nil {
+		burns *= *station.BurnsLonger
+	}
+	if heat > 0 && *r.ProcessMillis != burns {
+		return fmt.Errorf("%d fuel points heat %d ms, not %d", fuelPoints, burns, *r.ProcessMillis)
 	}
 	return nil
 }

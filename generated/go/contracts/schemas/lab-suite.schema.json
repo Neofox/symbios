@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["protocolVersion", "profile", "partial", "rows"],
   "properties": {
-    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion", "pattern": "^10\\.1\\.0$" },
+    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion", "pattern": "^10\\.3\\.0$" },
     "profile": { "$ref": "#/$defs/LabProfile" },
     "partial": { "type": "boolean" },
     "rows": { "type": "array", "minItems": 1, "maxItems": 4096, "items": { "$ref": "#/$defs/LabSuiteRow" } }

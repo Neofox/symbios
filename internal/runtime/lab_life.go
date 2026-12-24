@@ -205,6 +205,11 @@ func noticed(e contracts.WorldEvent, id contracts.EntityID) bool {
 		return p.DozeChangedEvent.CreatureID == id
 	case p.InventoryChangedEvent != nil:
 		return p.InventoryChangedEvent.EntityID == id
+	case p.AnimalDeedEvent != nil:
+		// A bark carries over the whole island. What else an animal does, only the
+		// one notices with whom it does it.
+		d := p.AnimalDeedEvent
+		return d.Deed == contracts.AnimalDeedBarked || d.CreatureID != nil && *d.CreatureID == id
 	}
 	return false
 }

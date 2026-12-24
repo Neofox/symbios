@@ -57,7 +57,10 @@
         { "$ref": "#/$defs/PlayParams" },
         { "$ref": "#/$defs/PostLetterParams" },
         { "$ref": "#/$defs/FishParams" },
-        { "$ref": "#/$defs/BreakIceParams" }
+        { "$ref": "#/$defs/BreakIceParams" },
+        { "$ref": "#/$defs/PutInParams" },
+        { "$ref": "#/$defs/TakeOutParams" },
+        { "$ref": "#/$defs/HandleAnimalParams" }
       ]
     },
     "MoveToParams": {
@@ -294,6 +297,46 @@
         "kind": { "const": "fish" },
         "itemType": { "$ref": "common.schema.json#/$defs/Slug" },
         "source": { "$ref": "#/$defs/WaterSource", "description": "Where the float is to land: a visible surface cell of any water, the sea too." }
+      }
+    },
+    "PutInParams": {
+      "title": "PutInParams",
+      "description": "Put items from the pack into something that holds things, such as a chest.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "targetEntityId", "itemType", "quantity"],
+      "properties": {
+        "kind": { "const": "put_in" },
+        "targetEntityId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "itemType": { "$ref": "common.schema.json#/$defs/Slug" },
+        "quantity": { "type": "integer", "minimum": 1, "maximum": 64 }
+      }
+    },
+    "TakeOutParams": {
+      "title": "TakeOutParams",
+      "description": "Take items out of something that holds things into the pack.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "targetEntityId", "itemType", "quantity"],
+      "properties": {
+        "kind": { "const": "take_out" },
+        "targetEntityId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "itemType": { "$ref": "common.schema.json#/$defs/Slug" },
+        "quantity": { "type": "integer", "minimum": 1, "maximum": 64 }
+      }
+    },
+    "HandleAnimalParams": {
+      "title": "HandleAnimalParams",
+      "description": "Call an animal, throw it something to eat or to run after, stroke it, or give it a name.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "targetEntityId", "how"],
+      "properties": {
+        "kind": { "const": "handle_animal" },
+        "targetEntityId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "how": { "$ref": "animal.schema.json#/$defs/AnimalHandling" },
+        "itemType": { "$ref": "common.schema.json#/$defs/Slug", "description": "What it feeds or throws. Only with these." },
+        "name": { "type": "string", "minLength": 1, "maxLength": 24, "description": "Only with name." }
       }
     },
     "BreakIceParams": {

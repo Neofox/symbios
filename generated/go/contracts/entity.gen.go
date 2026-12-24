@@ -165,6 +165,8 @@ type Activity struct {
 	TargetPosition *Vec3        `json:"targetPosition,omitzero"`
 	// Tune: The tune it plays, from its start at startedTick.
 	Tune *Tune `json:"tune,omitzero"`
+	// How: With handle_animal: what it does with the animal.
+	How *AnimalHandling `json:"how,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.

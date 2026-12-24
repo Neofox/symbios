@@ -1,14 +1,18 @@
-import { parse, type AssetManifest, type BlockPos, type LabFrame, type LabLayer, type WorldManifest } from "@symbios/contracts";
+import { parse, type AssetManifest, type BlockPos, type Environment, type LabFrame, type LabLayer, type WorldManifest } from "@symbios/contracts";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import {
   AmbientLight,
+  BoxGeometry,
   type Camera,
   Color,
   DirectionalLight,
   FogExp2,
   Group,
   HemisphereLight,
+  type Intersection,
   LinearToneMapping,
+  type Material,
+  Mesh,
   type Object3D,
   PCFShadowMap,
   Raycaster,
@@ -20,7 +24,7 @@ import {
 } from "three";
 import { FieldOverlay } from "./field-overlay.ts";
 import { Ground } from "../blocks/ground.ts";
-import { compileLooks } from "../blocks/mesher.ts";
+import { type BlockLooks, compileLooks } from "../blocks/mesher.ts";
 import type { BlockPublication, BlockSync } from "../blocks/sync.ts";
 import type { StreamDriver } from "../stream/driver.ts";
 import type { LabTransport } from "../stream/lab.ts";
@@ -30,8 +34,10 @@ import { validateBlockAssets } from "./block-assets.ts";
 import { CameraRig } from "./camera.ts";
 import { approachCyclic, clearDaylight, lightingFor, type LightingState } from "./daylight.ts";
 import { VegetationLayer } from "./vegetation.ts";
-import { EntityRegistry } from "./entities.ts";
-import { voxelMaterial, sceneUniforms } from "./materials.ts";
+import { Cutaway, veiled } from "./cutaway.ts";
+import { EntityRegistry, FIXTURES } from "./entities.ts";
+import { closeEnough, looksAt, type Sight } from "./indoors.ts";
+import { painted, voxelMaterial, sceneUniforms } from "./materials.ts";
 import { RenderMetrics } from "./metrics.ts";
 import { buildProps, type PropField } from "./props.ts";
 import { BlockTerrain, SHADOW_LAYER, underground, type BlockTerrainStats } from "./terrain-lod.ts";
@@ -41,9 +47,11 @@ import { addConstructionColumns, buildScatter, type Scatter } from "./scatter.ts
 import { createWater, type WaterRig } from "./water.ts";
 import { createFalls, type FallsRig } from "./falls.ts";
 import { Rain } from "./rain.ts";
+import { Phenomena } from "./phenomena.ts";
 import { createFireflies, type Fireflies } from "./fireflies.ts";
 import { FloatingNotes } from "./notes.ts";
-import { type Playing, playingAt } from "../tune.ts";
+import { Hearts } from "./hearts.ts";
+import { DRUM, type Playing, playingAt } from "../tune.ts";
 import { LampRig } from "./lamp-rig.ts";
 import { type Lamp, lampStrength, staticLamps } from "./lamplight.ts";
 import { cloudCover, Clouds } from "./clouds.ts";
@@ -175,6 +183,13 @@ export class IslandScene {
   readonly #shadows = new ShadowRefresh();
   #sunGround: ShadowGround | undefined;
   readonly #sightline = new FollowSightline();
+  /** Opens the house that the creature is in, so that one sees it there. */
+  readonly cutaway = new Cutaway();
+  /** Whether a house opens at all. */
+  looksInside = true;
+  /** The creature that a house is or would be open for. */
+  #watched: string | undefined;
+  #looks: BlockLooks | undefined;
   readonly #screen = new Vector3();
   readonly #seen = new Vector3();
   readonly #pageSize = new Vector2();
@@ -182,6 +197,7 @@ export class IslandScene {
   /** Every creature and animal drawn. */
   readonly #movers: Object3D[] = [];
   readonly #notes = new FloatingNotes(!globalThis.matchMedia?.("(prefers-reduced-motion:reduce)").matches);
+  readonly #hearts = new Hearts(!globalThis.matchMedia?.("(prefers-reduced-motion:reduce)").matches);
   /** The creature that plays a tune now, and how far into it the drawn world is. */
   playing: (Playing & { readonly id: string }) | undefined;
   readonly #focus = new Vector3();
@@ -242,7 +258,7 @@ export class IslandScene {
     this.scene.add(this.key, this.key.target, this.hemi, this.ambient, this.#lampRig.group);
     this.scene.fog = new FogExp2(0xcfe6f5, 0.0);
     this.scene.background = this.#background;
-    this.scene.add(this.static, this.entities.group, this.#notes.group, this.rain.group);
+    this.scene.add(this.static, this.entities.group, this.#notes.group, this.#hearts.mesh, this.rain.group, this.phenomena.group, this.cutaway.group);
   }
 
   /**
@@ -275,7 +291,8 @@ export class IslandScene {
     this.#catalog = catalog;
     lap("manifest");
     // Block regions, meshed from the verified store as it arrives, two colour levels each.
-    this.#terrain = new BlockTerrain(compileLooks(world.blocks.materials), voxelMaterial({ fx: false }));
+    this.#looks = compileLooks(world.blocks.materials);
+    this.#terrain = new BlockTerrain(this.#looks, voxelMaterial({ fx: false }));
     this.static.add(this.#terrain.group, underground(world.blocks.volume));
     this.water = createWater();
     this.scene.add(this.water.sky, this.water.group);
@@ -419,6 +436,7 @@ export class IslandScene {
     timed("falls", () => this.falls!.apply(ground, pub));
     // Only an edit is drawn per changed chunk: a reload the feed redraws whole arrives as a baseline.
     const terrainChanged = fresh || (!liquidOnly && pub.changedChunks.length > 0);
+    if (terrainChanged) this.cutaway.ground(ground, this.world.blocks.materials, this.#looks!);
     if (fresh) timed("contacts", () => this.#contacts!.setGround(ground, pub.store.props));
     else if (terrainChanged || pub.changedScenery.length) timed("contacts", () => this.#contacts!.update(ground, pub.store.props, pub.changedChunks));
     // The shadow ground keeps reading the previous Ground: its exterior columns are this one's.
@@ -464,7 +482,7 @@ export class IslandScene {
         return;
       }
       start = performance.now();
-      await this.#precompile(props.group, scatter.group);
+      await this.#precompile(props.group, scatter.group, await this.#openHouse());
       measure("precompile", start);
       if (!this.#readiness.current(generation)) {
         props.dispose();
@@ -498,6 +516,20 @@ export class IslandScene {
       if (this.#readiness.current(generation)) this.#building = false;
       if (this.vegetation !== vegetation) vegetation?.dispose();
     }
+  }
+
+  #spare: Group | undefined;
+
+  /** Something in each material that only an open house needs, so that the first one opens without a wait. */
+  async #openHouse(): Promise<Group> {
+    if (this.#spare) return this.#spare;
+    const spare = new Group(), block = painted(new BoxGeometry().deleteAttribute("normal").deleteAttribute("uv"), "#ffffff");
+    spare.add(...this.cutaway.materials.map((material) => new Mesh(block, material)));
+    for (const id of FIXTURES) if (this.lib.definition(id)) spare.add(AssetLibrary.instantiate(await this.lib.get(id)));
+    spare.traverse((part) => {
+      if (part instanceof Mesh && part.geometry !== block) part.material = veiled(part.material as Material, { value: 1 });
+    });
+    return this.#spare = spare;
   }
 
   /**
@@ -536,6 +568,12 @@ export class IslandScene {
   /** The world's time at the last frame. */
   #simMillis = 0;
   readonly rain = new Rain();
+  /** Thunder, fog, rainbows, falling stars and northern lights, when the world says so. */
+  readonly phenomena = new Phenomena();
+  /** For trying out a sky that the world does not have now (dev/pretend-sky.ts): what is drawn in place of its weather. */
+  pretend: ((env: Environment) => Environment) | undefined;
+  /** The world's time that the last frame drew. */
+  drawnMillis = 0;
 
   /** A paused experiment still accepts camera input. */
   frame(now: number, lab?: "playing" | "paused"): void {
@@ -549,7 +587,8 @@ export class IslandScene {
 
     const d = this.driver;
     const probe = this.#fieldFrame?.probe;
-    const env = lab ? (probe?.status === "ok" ? probe.weather : undefined) : d?.store.environment;
+    const told = lab ? (probe?.status === "ok" ? probe.weather : undefined) : d?.store.environment;
+    const env = told && this.pretend ? this.pretend(told) : told;
     if (d) {
       // Only the regular observer expects unsolicited heartbeats. A lab socket
       // waits at the last requested tick and times out outstanding requests itself.
@@ -567,9 +606,11 @@ export class IslandScene {
     sceneUniforms.uTime.value += effectsDt;
 
     // The time drawn never runs past the world's own: a paused lab's clouds stand still.
-    const jumped = d !== undefined && this.clouds.update(Math.min(this.interp.renderTime, simMillis), env, dt, lab === "paused" ? "still" : lab === "playing" ? "free" : "live");
+    this.drawnMillis = Math.min(this.interp.renderTime, simMillis);
+    const jumped = d !== undefined && this.clouds.update(this.drawnMillis, env, dt, lab === "paused" ? "still" : lab === "playing" ? "free" : "live");
     if (env) this.clear += (clearDaylight(env.daylight, cloudCover(env)) - this.clear) * (jumped ? 1 : 1 - Math.exp(-dt * 2));
-    const l = (this.lighting = lightingFor(this.timeOfDay, this.clear, this.clouds.cover));
+    const l = (this.lighting = this.phenomena.update({ simMillis: this.drawnMillis, seconds: effectsDt, jumped, env },
+      lightingFor(this.timeOfDay, this.clear, this.clouds.cover), this.rig, this.ground, this.renderer.domElement, this.renderer));
     sceneUniforms.uNight.value = l.night;
     const lamps = lampStrength(l.sunElevation);
     for (const lamp of this.#propLamps) lamp.strength = lamps;
@@ -588,8 +629,8 @@ export class IslandScene {
         if (root) creatures.push(root);
         const action = pose.activity;
         const playing = playingAt(action, this.interp.renderTime, this.world.clock.stepMillis);
-        this.#notes.follow(id, playing, playing && this.entities.fluteEnd(id, this.#screen));
-        if (playing) this.playing ??= { ...playing, id };
+        this.#notes.follow(id, playing, playing && this.entities.instrumentEnd(id, this.#screen));
+        if (playing) this.playing ??= { ...playing, id, ...(pose.heldItem === DRUM && { drum: true }) };
         if (action?.kind !== "drink" || action.phase !== "perform") continue;
         const marker = action.targetEntityId ? d.store.entities.get(action.targetEntityId) : undefined;
         const target = d.store.targetPosition(action);
@@ -614,10 +655,15 @@ export class IslandScene {
     this.#contacts?.trackFeet(this.#movers);
     this.fireflies?.update(effectsDt, l.night, this.renderer.domElement.height);
     this.rig.update(dt);
+    this.cutaway.update(this.#sight(), dt, this.#terrain!);
+    const { active: open, indoors } = this.cutaway;
+    this.entities.conceal(open ? (x, y, z) => indoors.covers(x, y, z) : undefined, dt);
     this.#notes.update(effectsDt, this.rig.cur.yaw);
+    this.#hearts.follow(this.entities.deeds, (id, out) => this.entities.overHead(id, out));
+    this.#hearts.update(effectsDt, this.rig.cur.yaw);
     if (lab) this.#labTime += effectsDt * 1000;
     const weather = this.ready && d?.info.phase === "live" && d.store.epoch === this.ground?.store.epoch ? env : undefined;
-    this.rain.update((lab ? this.#labTime : now) / 1000, jumped ? Infinity : dt, this.rig, weather, this.ground, l);
+    this.rain.update((lab ? this.#labTime : now) / 1000, jumped ? Infinity : dt, this.rig, weather, this.ground, l, open ? this.cutaway.shelter : undefined);
     this.falls?.update(lab ? this.#labTime : now, l);
     this.#applyLighting(l);
     // Aerial perspective: distant land and sea fade into the horizon colour.
@@ -628,7 +674,7 @@ export class IslandScene {
     // Match page extents to this frame's eased camera, including while paused.
     if (lab && this.#layerRun) this.#fields?.updateLayer(this.#layerRun, cam);
     const followed = this.rig.follow && this.entities.object(this.rig.follow.id);
-    const sightline = this.#sightline.update(cam, sightlineFocus(this.rig.cur, followed?.position, this.#focus));
+    const sightline = this.#sightline.update(cam, sightlineFocus(this.rig.cur, followed?.position, this.#focus), this.cutaway.places);
     this.entities.updateOcclusion(sightline, dt);
     this.water?.sky.position.copy(cam.position);
     this.#processTerrain();
@@ -667,6 +713,26 @@ export class IslandScene {
     const cpu = performance.now() - t0;
     this.metrics.endFrame(cpu);
     this.#adapt(dt, cpu);
+  }
+
+  /** The creature to open a house for: the one that is followed, or one that a close view looks at. */
+  #sight(): Sight | undefined {
+    if (!this.looksInside || !this.ready) return undefined;
+    const { cur, follow, persp, ortho } = this.rig, open = this.cutaway.indoors.open.size > 0;
+    if (!closeEnough(cur, follow !== undefined, open)) return undefined;
+    let id = follow?.id, nearest = Infinity;
+    if (!follow) for (const key of this.interp.visuals.keys()) {
+      const at = this.entities.creature(key) && this.entities.object(key)?.position;
+      if (!at || !looksAt(cur, at, key === this.#watched)) continue;
+      const far = Math.hypot(at.x - cur.target[0], at.y - cur.target[1], at.z - cur.target[2]);
+      if (far < nearest) [id, nearest] = [key, far];
+    }
+    this.#watched = id;
+    return {
+      feet: id === undefined ? undefined : this.entities.object(id)?.position,
+      eye: (cur.perspective ? persp : ortho).position,
+      fixtures: (cells) => new Set([...this.entities.fixtures()].map(({ x, y, z }) => cells.key(x, y, z))),
+    };
   }
 
   /** Points the sun and fits its shadow box to everything the camera sees (sun-shadow.ts). */
@@ -731,10 +797,16 @@ export class IslandScene {
     this.#ray.setFromCamera(ndc, this.rig.active);
   }
 
+  /** The nearest block that is seen under the pick ray. Where a house is open, the ray goes through what is not there. */
+  #pickBlock(): Intersection | undefined {
+    const drawn = this.#terrain!.group.children.filter(mesh => mesh.visible);
+    const hits = this.#ray.intersectObjects([...drawn, ...this.cutaway.group.children], false);
+    return this.cutaway.active ? hits.find(({ point, face }) => !face || !this.cutaway.seenThrough(point, face.normal)) : hits[0];
+  }
+
   pick(x: number, y: number): string | undefined {
     this.#setPickRay(x, y);
-    const terrain = this.#terrain?.group.children.filter(mesh => mesh.visible) ?? [];
-    const ground = this.#ray.intersectObjects(terrain, false)[0]?.distance;
+    const ground = this.#terrain && this.#pickBlock()?.distance;
     const hit = this.entities.pickHit(this.#ray, ground);
     return this.vegetation?.pick(this.#ray, hit?.distance ?? ground) ?? hit?.id;
   }
@@ -767,7 +839,7 @@ export class IslandScene {
     if (!this.#fields || !this.ready || !this.#terrain || this.#terrain.busy) return undefined;
     this.#setPickRay(x, y);
     if (this.#fields.sliceY !== undefined) return this.#fields.sliceSupport(this.#ray.ray);
-    const hit = this.#ray.intersectObjects(this.#terrain.group.children.filter(mesh => mesh.visible), false)[0];
+    const hit = this.#pickBlock();
     const owner = this.vegetation?.pick(this.#ray, hit?.distance);
     if (owner) return this.ground?.store.plant(owner)?.support;
     return hit?.face ? this.ground?.supportAtFace(hit.point, hit.face.normal) : undefined;
@@ -784,11 +856,14 @@ export class IslandScene {
     this.#scatter?.dispose();
     this.fireflies?.dispose();
     this.#notes.dispose();
+    this.#hearts.dispose();
     this.#contacts?.dispose();
     this.water?.dispose();
     this.falls?.dispose();
     this.#lampRig.dispose();
+    this.cutaway.dispose();
     this.rain.dispose();
+    this.phenomena.dispose();
     this.#fields?.dispose();
     this.renderer.dispose();
   }

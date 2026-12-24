@@ -115,7 +115,8 @@
         "startedTick": { "$ref": "common.schema.json#/$defs/Tick" },
         "targetEntityId": { "$ref": "common.schema.json#/$defs/EntityId" },
         "targetPosition": { "$ref": "common.schema.json#/$defs/Vec3" },
-        "tune": { "$ref": "work.schema.json#/$defs/Tune", "description": "The tune it plays, from its start at startedTick." }
+        "tune": { "$ref": "work.schema.json#/$defs/Tune", "description": "The tune it plays, from its start at startedTick." },
+        "how": { "$ref": "animal.schema.json#/$defs/AnimalHandling", "description": "With handle_animal: what it does with the animal." }
       }
     }
   }

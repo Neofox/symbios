@@ -1,6 +1,6 @@
 {
-  "protocolVersion": "10.1.0",
-  "checkpointVersion": 22,
+  "protocolVersion": "10.3.0",
+  "checkpointVersion": 23,
   "key": {
     "family": "hydrology",
     "caseId": "irrigation",

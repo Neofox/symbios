@@ -255,6 +255,7 @@ func (m *Mind) see(o contracts.Observation) {
 		m.Leaves, m.View, m.LookedAt = &left, &o, o.Tick
 	}
 	m.bell(o)
+	m.looksUp(o)
 	if m.Doing == nil {
 		m.compare(o)
 		m.wonder(o)
@@ -284,8 +285,11 @@ func (m *Mind) hear(e contracts.WorldEvent) {
 		}
 	case p.InspectedEvent != nil:
 		m.readMail(p.InspectedEvent.Letters)
+		m.reads(*p.InspectedEvent)
 	case p.FishedEvent != nil:
 		m.fished(*p.FishedEvent)
+	case p.AnimalDeedEvent != nil:
+		m.sensed(*p.AnimalDeedEvent)
 	case p.DozeChangedEvent != nil && !p.DozeChangedEvent.Dozing:
 		m.Known.Dozed += e.Tick - p.DozeChangedEvent.Since
 	}
@@ -415,7 +419,7 @@ func (m *Mind) tell(d *Doing, came Result) {
 		return // it is only at work there
 	}
 	switch d.Idea.Verb {
-	case Eat, Drink, Gather, Make, SetDown, Inspect, Follow, GoTo, Return, Collect:
+	case Eat, Drink, Gather, Make, SetDown, Inspect, Follow, GoTo, Return, Collect, PickUp:
 		m.heard("You %s", d.Idea.told(came))
 	}
 }
@@ -467,6 +471,9 @@ func (m *Mind) mark() string {
 // do turns an idea into a command of its own name.
 func (m *Mind) do(idea Idea, action contracts.ActionParams, o contracts.Observation) {
 	m.Commands++
+	if idea.Verb == Inspect && idea.Kind == bottle {
+		m.Known.Avoid["read "+idea.Thing] = m.Tick + m.ticks(10*60_000) // only now does it open it
+	}
 	m.Doing = &Doing{Idea: idea, At: o.Self.Transform.Position, Command: contracts.ActionCommand{
 		CommandID: contracts.CommandID(fmt.Sprintf("cmd_%s%010x", m.mark(), m.Commands)), WorldID: m.Birth.WorldID, CreatureID: m.Birth.CreatureID,
 		Issuer: contracts.CommandIssuerMind, ObservedTick: m.yonder(o.Tick), ExpiresAtTick: m.yonder(o.Tick) + m.ticks(30_000),

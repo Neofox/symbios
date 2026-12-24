@@ -28,6 +28,8 @@ import type { BlockPublication } from "./sync.ts";
 //   both levels instead. A floor material's near top faces draw the brush laid flat, over its top edge.
 //   Brushes and roles only choose the tone id in the face key's low ten bits, so
 //   they merge like any other tone and every other bit keeps its meaning.
+// - A motif (looks.ts) divides every near top and side of its material, voxel by voxel. The face key
+//   then names the material in its low ten bits, and such faces never merge.
 // - Every drawn face of a wet cell (ChunkView.wet, plan 5, V4) is WET_SHADE of its dry colour. The
 //   face key's bit 28 carries the bit, so wet and dry faces never merge; tones are unchanged.
 // - A top face is tinted by its 4 x 4 column patch's snow cover (W2.1): half way to white at level
@@ -65,7 +67,7 @@ const LIP_FROM = 1 - LIP_VOXELS / VOXELS_PER_BLOCK; // the lip's lower edge, in 
 const MAX_TONES = 1024; // tone ids fit 10 bits of a face key
 const NO_AO = 0xff; // all four corners unoccluded
 const WET_KEY = 1 << 28; // a face key's wet bit: the face's cell is wet
-const INLAY_KEY = 1 << 29; // the second tone is an inlay instead of a lip
+const MOTIF_KEY = 1 << 29; // the low ten bits name a material with a motif instead of a tone
 const SNOW_SHIFT = 30; // a top face key's bits 30 and 31: the snow cover level (0, 1 or 2)
 /** How far toward white a top face is mixed, by snow level. */
 const SNOW_TINT = [0, 0.5, 1] as const;
@@ -99,8 +101,8 @@ export interface BlockLooks {
   readonly side: Uint16Array;
   /** Lip tone id per material, 0 for none. */
   readonly lip: Uint16Array;
-  /** Near-level diamond face key per material (backing and inlay), 0 for plain. */
-  readonly diamond: Int32Array;
+  /** Near-level motif per material: the tone ids of its voxels, from the top left. */
+  readonly motif: readonly (Uint16Array | undefined)[];
   /** Far-level top tone id per material, 0 when the far level follows the near pattern. */
   readonly farTop: Uint16Array;
   /** Top pattern per material: 0 one tone, 1 broad patches, 2 rows along z. */
@@ -156,7 +158,7 @@ export function compileLooks(
   const top = new Uint16Array(n * 2);
   const side = new Uint16Array(n * 2);
   const lip = new Uint16Array(n);
-  const diamond = new Int32Array(n);
+  const motif = new Array<Uint16Array | undefined>(n);
   const farTop = new Uint16Array(n);
   const pattern = new Uint8Array(n);
   const seed = new Int32Array(n);
@@ -188,14 +190,21 @@ export function compileLooks(
     side[i * 2] = tone(look.side[0]);
     side[i * 2 + 1] = tone(look.side[1] ?? look.side[0]);
     lip[i] = look.lip === undefined ? 0 : tone(look.lip);
-    if (look.diamond) diamond[i] = INLAY_KEY | tone(look.diamond[1]) | (tone(look.diamond[0]) << 10);
+    if (look.motif) {
+      const { tones: names, rows } = look.motif;
+      if (rows.length !== VOXELS_PER_BLOCK || rows.some((r) => r.length !== VOXELS_PER_BLOCK || [...r].some((c) => !(Number(c) < names.length)))) {
+        throw new Error(`block looks: "${m.slug}" needs a motif of ${VOXELS_PER_BLOCK} rows of ${VOXELS_PER_BLOCK} tone indices`);
+      }
+      const ids = names.map(tone);
+      motif[i] = Uint16Array.from(rows.join(""), (c) => ids[Number(c)]!);
+    }
     farTop[i] = look.farTop === undefined ? 0 : tone(look.farTop);
     pattern[i] = look.top.length === 1 ? 0 : look.pattern === "rows" ? 2 : 1;
     seed[i] = look.patchSeed ?? 0;
     if (look.floor && look.brush === undefined) throw new Error(`block looks: "${m.slug}" is a floor without a brush to lay`);
     if (look.brush === undefined && look.edges === undefined) return;
-    if (m.category !== "building" || look.diamond !== undefined || look.lip !== undefined) {
-      throw new Error(`block looks: "${m.slug}" has a brush or edges, which only a building material without a diamond or a lip may have`);
+    if (m.category !== "building" || look.motif !== undefined || look.lip !== undefined) {
+      throw new Error(`block looks: "${m.slug}" has a brush or edges, which only a building material without a motif or a lip may have`);
     }
     styled[i] = 1;
     if (look.floor) floor[i] = 1;
@@ -220,7 +229,7 @@ export function compileLooks(
     if (look.edges?.eave !== undefined || look.edges?.ridge !== undefined) roof[i] = 1;
   });
   return {
-    materials: materials.map((m) => m.slug), solid, fluid, tones, toneLinear: new Float32Array(linear), top, side, lip, diamond, farTop, pattern, seed,
+    materials: materials.map((m) => m.slug), solid, fluid, tones, toneLinear: new Float32Array(linear), top, side, lip, motif, farTop, pattern, seed,
     building, roof, styled, edge, brushW, brushH, brushAt, brush: Uint16Array.from(brush), floor,
   };
 }
@@ -528,7 +537,6 @@ export function meshChunk(store: BlockStore, index: number, looks: BlockLooks): 
   fineQuads.reset();
   coarseQuads.reset();
   columnTops.fill(COLUMN_UNKNOWN);
-  const lin = looks.toneLinear;
   const styled = looks.styled;
 
   for (let f = 0; f < 6; f++) {
@@ -577,15 +585,15 @@ export function meshChunk(store: BlockStore, index: number, looks: BlockLooks): 
           // The face's own cell is in this chunk, so its wet bit is too.
           const cell = i * CS[d]! + j * CS[u]! + k * CS[w]!;
           const wetKey = wet !== null && ((wet[cell >> 3]! >> (cell & 7)) & 1) === 1 ? WET_KEY : 0;
-          const inlay = f === BOTTOM ? 0 : looks.diamond[mat]!;
+          const near = f !== BOTTOM && looks.motif[mat] ? MOTIF_KEY | mat : fineTone | (lip << 10);
           // +y: u is z, v is x, so the face's block column is (bx0 + k, bz0 + j).
           const snowKey = f === TOP ? coveredLevel(store, looks, bx0 + k, by0 + i, bz0 + j) << SNOW_SHIFT : 0;
-          fineMask[m] = (inlay || (fineTone | (lip << 10))) | (ao << 20) | wetKey | snowKey;
+          fineMask[m] = near | (ao << 20) | wetKey | snowKey;
           coarseMask[m] = coarseTone | (lip << 10) | (NO_AO << 20) | wetKey | snowKey;
         }
       if (!any) continue;
       const emit = (level: Quads) => (j: number, k: number, du: number, dv: number, key: number) =>
-        emitFace(level, f, d, u, w, i, j, k, du, dv, key, base, bm, yOnU, lin);
+        emitFace(level, f, d, u, w, i, j, k, du, dv, key, base, bm, yOnU, looks);
       greedyMerge(fineMask, N, N, faceMerge, emit(fineQuads));
       greedyMerge(coarseMask, N, N, faceMerge, emit(coarseQuads));
     }
@@ -593,30 +601,39 @@ export function meshChunk(store: BlockStore, index: number, looks: BlockLooks): 
   return { index, fine: fineQuads.take(), coarse: coarseQuads.take() };
 }
 
-// Each inlaid face has its own motif, even in a run of identical blocks.
-const faceMerge = (key: number): number => key & INLAY_KEY ? 0 : aoMerge((key >>> 20) & 0xff);
+// Each face has its own motif, even in a run of identical blocks.
+const faceMerge = (key: number): number => key & MOTIF_KEY ? 0 : aoMerge((key >>> 20) & 0xff);
 
-// Batch the eight-voxel diamond once. Keep rectangles on their side of the AO diagonal
-// so the triangles interpolate the same shades as the undivided face.
-const diamondTiles: [number, number, number, number, boolean][] = [];
-const edge = VOXELS_PER_BLOCK;
-const diamondMask = Int32Array.from([
-  "...##...",
-  "..####..",
-  ".##..##.",
-  "##.##.##",
-  "##.##.##",
-  ".##..##.",
-  "..####..",
-  "...##...",
-].join(""), (pixel, i) => {
-  const u = i % edge, v = Math.floor(i / edge);
-  return (pixel === "#" ? 1 : 2) + 2 * (1 + Math.sign(u - v));
-});
-greedyMerge(diamondMask, edge, edge, () => 3, (u, v, w, h, key) =>
-  diamondTiles.push([u / edge, v / edge, (u + w) / edge, (v + h) / edge, (key & 1) !== 0]));
+/** A piece of a motif: its corners as parts of the face, and its tone id. */
+type MotifTile = readonly [u0: number, v0: number, u1: number, v1: number, tone: number];
+const motifTiles = new WeakMap<Uint16Array, Map<number, MotifTile[]>>();
 
-/** Emits one merged face rectangle, darker when wet; a lipped face becomes its body and its lip band. */
+/**
+ * A motif in as few rectangles as it takes, once for each way that a face lies. A face whose corners
+ * are not equally bright has its rectangles cut along `diagonal` (1: from corner 0 to 2, 2: from corner
+ * 1 to 3), so that its triangles blend the same shades as the undivided face.
+ */
+function tilesOf(motif: Uint16Array, yOnU: boolean, top: boolean, diagonal: 0 | 1 | 2): readonly MotifTile[] {
+  let known = motifTiles.get(motif);
+  if (!known) motifTiles.set(motif, (known = new Map()));
+  const way = (yOnU ? 1 : 0) | (top ? 2 : 0) | (diagonal << 2);
+  let tiles = known.get(way);
+  if (tiles) return tiles;
+  tiles = [];
+  const e = VOXELS_PER_BLOCK, mask = new Int32Array(e * e);
+  for (let v = 0; v < e; v++)
+    for (let u = 0; u < e; u++) {
+      // Seen from outside: the faces with y on u have their right end at a low v, and a top is read with its rows along x.
+      const across = yOnU ? e - 1 - v : top ? v : u, down = yOnU ? e - 1 - u : top ? u : e - 1 - v;
+      const part = diagonal === 0 ? 0 : 1 + Math.sign(diagonal === 1 ? u - v : u + v - e + 1);
+      mask[u + v * e] = motif[across + down * e]! | (part << 10);
+    }
+  greedyMerge(mask, e, e, () => 3, (u, v, w, h, key) => tiles!.push([u / e, v / e, (u + w) / e, (v + h) / e, key & 1023]));
+  known.set(way, tiles);
+  return tiles;
+}
+
+/** Emits one merged face rectangle, darker when wet; a lipped face becomes its body and its lip band, and one with a motif its pieces. */
 function emitFace(
   level: Quads,
   f: number,
@@ -632,8 +649,9 @@ function emitFace(
   base: readonly number[],
   bm: number,
   yOnU: boolean,
-  lin: Float32Array,
+  looks: BlockLooks,
 ): void {
+  const lin = looks.toneLinear;
   const tone = key & 1023;
   const accent = (key >>> 10) & 1023;
   const ao = (key >>> 20) & 0xff;
@@ -658,11 +676,7 @@ function emitFace(
   shades[2] = AO[a2]! * wet;
   shades[3] = AO[a3]! * wet;
   const flip = flipsDiagonal(a0, a1, a2, a3);
-  if (accent === 0) {
-    level.push(corner, shades, flip, tone, f, lin, tint);
-    return;
-  }
-  if (key & INLAY_KEY) {
+  if (key & MOTIF_KEY) {
     const vertex = (n: number, x: number, y: number) => {
       put(split, n, u0 + x * bm, v0 + y * bm);
       // Barycentric weights on the original pair of triangles, including wet shade.
@@ -670,15 +684,18 @@ function emitFace(
       splitShades[n] = shades[0]! * (1 - x - y + w) + shades[1]! * (x - w)
         + shades[2]! * w + shades[3]! * (y - w);
     };
-    for (const [left, bottom, right, top, inlay] of diamondTiles) {
-      // Mirror the symmetric motif with the diagonal.
-      const x0 = flip ? 1 - right : left, x1 = flip ? 1 - left : right;
-      vertex(0, x0, bottom);
-      vertex(1, x1, bottom);
-      vertex(2, x1, top);
-      vertex(3, x0, top);
-      level.push(split, splitShades, flip, inlay ? accent : tone, f, lin, tint);
+    const even = a0 === a1 && a1 === a2 && a2 === a3;
+    for (const [left, bottom, right, top, piece] of tilesOf(looks.motif[tone]!, yOnU, f === TOP, even ? 0 : flip ? 2 : 1)) {
+      vertex(0, left, bottom);
+      vertex(1, right, bottom);
+      vertex(2, right, top);
+      vertex(3, left, top);
+      level.push(split, splitShades, flip, piece, f, lin, tint);
     }
+    return;
+  }
+  if (accent === 0) {
+    level.push(corner, shades, flip, tone, f, lin, tint);
     return;
   }
   const lip = accent;

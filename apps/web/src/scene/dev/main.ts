@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { parse, validate, type CreaturePanel, type LabFrame, type LabStart } from "@symbios/contracts";
+import { parse, validate, type CreaturePanel, type EntityDelta, type LabFrame, type LabStart } from "@symbios/contracts";
 import { Vector3 } from "three";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import { ObserverClient } from "../../observer.ts";
@@ -20,11 +20,15 @@ import { MindCard, nameOf, watchMind } from "./mind-panel.ts";
 import { hasVegetationSamples, loadCharts } from "./vegetation-charts.ts";
 import { calendarLabel, seasonLabel } from "./readings.ts";
 import { bindCameraInput } from "./input.ts";
-import { Flute, hearing } from "./flute.ts";
+import { Calls } from "./dog-voice.ts";
+import { type Burning, crackling, Flute, hearing } from "./flute.ts";
 import { LetterCard, Mailbox } from "./letters.ts";
 import { WorkView } from "./work-view.ts";
 import { PHONE, upper } from "./ui.ts";
 import { Voice } from "./voice.ts";
+import { pretendSky } from "./pretend-sky.ts";
+import { WeatherSound } from "./weather-sound.ts";
+import { pretendDog } from "./pretend-dog.ts";
 import "./ui.css";
 
 /**
@@ -39,6 +43,8 @@ import "./ui.css";
  *   dpr=<fixed pixel ratio>  hud=0  follow=1  cinematic=1  bench=<seconds>
  *   inspection=0 (Lab only, hide field markers and use normal lighting)
  *   mind=demo|<state> (dev server only, a made-up mind to look at the interface with: mind-demo.ts)
+ *   sky=thunder,fog,rainbow,shooting_stars,northern_lights|none (dev server only, a made-up sky: pretend-sky.ts)
+ *   dog=play|poses|finds|moods|fire|run|walk|door  spot=<x>,<z>  dogfrom=<seconds> (dev server only, a made-up dog: pretend-dog.ts)
  */
 
 const params = new URLSearchParams(location.search);
@@ -56,8 +62,12 @@ const CREATURE = "ent_000001";
 /** The heights that its words float over: just above its hat, and lower when it lies down. */
 const HAT_METERS = 2.1;
 const LYING_METERS = 1;
+/** What the menu of places calls the sky, which has no place. */
+const SKY = "sky";
 /** Whether its flute is heard, as this browser remembers it. */
 const SOUND = "symbios.sound";
+/** Whether a house opens for whoever is in it, as this browser remembers it. */
+const INSIDE = "symbios.inside";
 const base = "./";
 
 declare global {
@@ -124,6 +134,7 @@ async function main(): Promise<void> {
     quality: (params.get("quality") as Quality | null) ?? "high",
     ...(dpr ? { pixelRatio: Number(dpr) } : {}),
   });
+  scene.pretend = import.meta.env.DEV ? pretendSky(params.get("sky")) : undefined;
   await scene.init(world, start?.assetManifest, params.get("inspection") !== "0");
 
   // ---- stream and block source
@@ -173,6 +184,13 @@ async function main(): Promise<void> {
   }
   scene.attach(driver, sync);
   if (transport instanceof WsTransport) transport.start();
+  const [spotX = -4, spotZ = 2, spotY = 60] = (params.get("spot") ?? "").split(",").filter(Boolean).map(Number);
+  const madeUpDog = import.meta.env.DEV && !live ? pretendDog(params.get("dog"), [spotX, spotZ], Number(params.get("dogfrom") ?? "0")) : undefined;
+  const { origin: corner, blockMeters: block } = world.blocks.volume;
+  const place = {
+    floor: (x: number, z: number) => scene.ground?.supportBelow(x, spotY + 0.6, z)?.topY ?? 0,
+    anchor: ({ x, y, z }: { x: number; y: number; z: number }) => ({ x: Math.round((x - corner.x) / block) - 1, y: Math.round((y - corner.y) / block), z: Math.round((z - corner.z) / block) - 1 }),
+  };
 
   // ---- camera
   const requested = params.get("view");
@@ -358,7 +376,10 @@ async function main(): Promise<void> {
   if (!lab) for (const [i, name] of Object.keys(BOOKMARKS).entries()) {
     views.add(new Option(`${name === "creature" ? "The creature" : name === "island" ? "The whole island" : upper(name)}${i < 9 ? ` (${i + 1})` : ""}`, name, false, BOOKMARKS[name] === view));
   }
+  if (!lab) views.add(new Option("The sky (U)", SKY));
+  const lookUp = () => scene.rig.lookUp(scene.phenomena.toward);
   const go = (name: string) => {
+    if (name === SKY) return lookUp();
     // A lab has its own ground, so only its creature has a place there.
     if (!Object.hasOwn(BOOKMARKS, name) || (lab && !(name === "creature" && scene.entities.object(CREATURE)))) return;
     scene.rig.follow = undefined;
@@ -381,11 +402,17 @@ async function main(): Promise<void> {
     hud.addButton({ label: "Full screen", hint: "G", onClick: toggleFullscreen, active: () => !!document.fullscreenElement }, true);
     const help = document.createElement("details");
     help.innerHTML = `<summary>Keys and mouse</summary><dl>${[
-      ["F", "Follow the creature"], ["M", "Its mind"], ...(live ? [["L", "Letters"]] : []), ["R", "Its last words again"], ["1 to 9", "Places"], ["W A S D", "Move"], ["Q E", "Turn"], ["P", "Perspective or map"],
+      ["F", "Follow the creature"], ["M", "Its mind"], ...(live ? [["L", "Letters"]] : []), ["R", "Its last words again"], ["1 to 9", "Places"], ["W A S D", "Move"], ["Q E", "Turn"], ["U", "Look up at the sky, and down again"], ["P", "Perspective or map"],
       ["Tab", "Cinematic"], ["G", "Full screen"], ["H", "Hide or show the cards"], ["Esc", "Close what you clicked"], ["Drag", "Move, or turn with the right button"], ["Wheel", "Nearer or farther"],
     ].map(([k, v]) => `<div><dt>${v}</dt><dd>${k}</dd></div>`).join("")}</dl>`;
     hud.addNote(help);
   }
+
+  scene.looksInside = localStorage.getItem(INSIDE) !== "off";
+  hud.addButton({ label: "Look inside", hint: "Opens the house that the creature is in, so that you see it there", active: () => scene.looksInside, onClick: () => {
+    scene.looksInside = !scene.looksInside;
+    localStorage.setItem(INSIDE, scene.looksInside ? "on" : "off");
+  } }, true);
 
   // ---- the creature's mind and voice. Only a live world has one, or the dev server's made-up one.
   let heard: CreaturePanel | undefined;
@@ -449,18 +476,26 @@ async function main(): Promise<void> {
     if (hud.toolsOpen && letters) letters.open = false;
   }, active: () => hud.toolsOpen });
 
-  // ---- its flute and its float. A recording that plays faster or stands still would only squeak.
-  const flute = live ? new Flute(localStorage.getItem(SOUND) !== "off") : undefined;
-  if (flute) {
-    const sound = { label: "Sound", hint: "The sound of its flute, and of the water when it fishes", active: () => flute.on, onClick: () => {
-      flute.on = !flute.on;
-      localStorage.setItem(SOUND, flute.on ? "on" : "off");
+  // ---- its flute, its drum, its float, its fires, the dog and the weather. A recording that plays faster or stands still would only squeak.
+  const audible = localStorage.getItem(SOUND) !== "off";
+  const calls = new Calls();
+  const flute = live || madeUpDog ? new Flute(audible) : undefined;
+  const weather = live || (replay && (scene.pretend || madeUpDog)) ? new WeatherSound(audible) : undefined;
+  if (weather) {
+    const sound = { label: "Sound", hint: "Rain and thunder, its flute and its drum, the water when it fishes, a fire near by, and the dog", active: () => weather.on, onClick: () => {
+      weather.on = !weather.on;
+      if (flute) flute.on = weather.on;
+      localStorage.setItem(SOUND, weather.on ? "on" : "off");
     } };
     // A phone's bar has no room for it, so there it is one of the tools.
     hud.addButton({ ...sound, picture: "sound", off: "silence", small: true, phone: "never" });
     hud.addButton({ ...sound, phone: "only" }, true);
     // A browser lets a page sound once somebody touched it. A finger counts when it is lifted.
-    for (const touch of ["pointerdown", "pointerup", "keydown"]) addEventListener(touch, () => flute.wake(), { capture: true, passive: true });
+    document.addEventListener("visibilitychange", () => { if (document.hidden) weather.rest(); });
+    for (const touch of ["pointerdown", "pointerup", "keydown"]) addEventListener(touch, () => {
+      flute?.wake();
+      weather.wake();
+    }, { capture: true, passive: true });
   }
 
   const work = new WorkView(document.body);
@@ -498,6 +533,7 @@ async function main(): Promise<void> {
     else if (k === "e") scene.rig.rotate(-Math.PI / 4);
     else if (k === "f") toggleFollow();
     else if (k === "p") scene.rig.togglePerspective();
+    else if (k === "u") lookUp();
     else if (k === "h") hud.visible = !hud.visible;
     else if (k === "m") mind?.toggle();
     else if (k === "r") again?.();
@@ -552,6 +588,17 @@ async function main(): Promise<void> {
   let statusTimer = 0;
   const loop = (now: number) => {
     for (const m of transport.pump(now)) driver.receive(m, now);
+    if (scene.ready && madeUpDog) document.body.dataset.pretended = madeUpDog(driver.store, place, (upserts, speed) => {
+      // Where the recording has them meanwhile is another place.
+      for (const { id, transform: { position: at } } of upserts) {
+        const samples = scene.interp.tracks.get(id)?.samples;
+        samples?.splice(0, samples.length, ...samples.filter((s) => Math.hypot(s.x - at.x, s.z - at.z) < 3));
+      }
+      scene.interp.onDelta({
+        upserts, poses: upserts.map((e) => ({ entityId: e.id, transform: e.transform, speedMetersPerSecond: e.animal ? speed : 0, ...(e.activity ? { activity: e.activity } : {}) })),
+        simMillis: driver.store.simMillis,
+      } as EntityDelta, now);
+    })?.toFixed(1);
     if (lab) {
       const state = sync.status.state;
       if (driver.info.phase === "fatal" || state === "fatal" || state === "stale" || state === "resyncing" || scene.error) {
@@ -587,7 +634,19 @@ async function main(): Promise<void> {
       const { playing } = scene, ear = playing && scene.hear(playing.id);
       // Between a throw and a catch there is nothing to hear from the float.
       const cast = scene.entities.cast(CREATURE), bank = cast && (cast.afloat ?? 0) < 1 && scene.hear(CREATURE);
-      flute.frame(ear && hearing(ear.distance) > 0 ? { ...playing, ...ear } : undefined, bank && hearing(bank.distance) > 0 ? { ...bank, splash: cast.splash } : undefined);
+      const call = calls.next(scene.entities.deeds, scene.interp.renderTime / 1000), by = call && scene.hear(call.animalId);
+      // Of several fires one hears the one that is loudest here.
+      let fire: Burning | undefined;
+      for (const { id, closed } of scene.entities.fires()) {
+        const from = scene.hear(id), here = from && { ...from, closed };
+        if (here && crackling(here) > (fire ? crackling(fire) : 0)) fire = here;
+      }
+      flute.frame(ear && hearing(ear.distance) > 0 ? { ...playing, ...ear } : undefined, bank && hearing(bank.distance) > 0 ? { ...bank, splash: cast.splash } : undefined, fire,
+        by && hearing(by.distance) > 0 ? { ...call, ...by } : undefined);
+    }
+    if (weather) {
+      weather.frame({ rain: scene.rain.rain.shown, distance: scene.rig.distance });
+      for (const { key, distance, x, z } of scene.phenomena.rolls) weather.thunder(key, distance, Math.sin(Math.atan2(x, -z) + scene.rig.cur.yaw));
     }
     if (now - statusTimer > 250 || (lab && scene.fieldFrame !== hudFrame)) {
       statusTimer = now;
@@ -616,7 +675,7 @@ async function main(): Promise<void> {
         } : {}),
         calendar: store.environment?.region ? calendarLabel(store.simMillis, world.clock, world.climate.yearLengthDays) : undefined,
         season: store.environment?.region ? seasonLabel(store.simMillis, world.clock, world.climate.yearLengthDays) : undefined,
-        environment: store.environment,
+        environment: store.environment && scene.pretend ? scene.pretend(store.environment) : store.environment,
         water: sync.store?.water,
         creature: store.entities.get(CREATURE),
         at: store.entities.get(store.entities.get(CREATURE)?.activity?.targetEntityId ?? ""),

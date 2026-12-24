@@ -21,6 +21,7 @@ const (
 	carveMillis       = 40
 	maxInscribeMillis = 90_000
 	maxTuneMillis     = 60_000
+	maxPages          = 12
 )
 
 // Readable reports whether a text can stand in the world: letters, signs and
@@ -35,11 +36,21 @@ func Readable(texts ...*string) bool {
 	return true
 }
 
+// readable is that for all of a work.
+func readable(w c.Work) bool {
+	for i := range w.Pages {
+		if !Readable(&w.Pages[i]) {
+			return false
+		}
+	}
+	return Readable(w.Title, w.Words)
+}
+
 // ReadableAction is Readable for all that a creature says with an action.
 func ReadableAction(p c.ActionParams) bool {
 	switch {
 	case p.InscribeParams != nil:
-		return Readable(p.InscribeParams.Work.Title, p.InscribeParams.Work.Words)
+		return readable(p.InscribeParams.Work)
 	case p.PlayParams != nil:
 		return Readable(p.PlayParams.Tune.Title)
 	case p.PostLetterParams != nil:
@@ -61,7 +72,7 @@ func (s *State) bears(e *c.Entity) []c.WorkKind {
 // shape with equally large layers.
 func workMillis(w c.Work) int64 {
 	ms, some := int64(0), false
-	if !Readable(w.Title, w.Words) {
+	if !readable(w) {
 		return 0
 	}
 	if w.Words != nil {
@@ -69,6 +80,12 @@ func workMillis(w c.Work) int64 {
 			return 0
 		}
 		ms, some = letterMillis*int64(utf8.RuneCountInString(*w.Words)), true
+	}
+	for _, page := range w.Pages {
+		if strings.TrimSpace(page) == "" {
+			return 0
+		}
+		ms, some = ms+letterMillis*int64(utf8.RuneCountInString(page)), true
 	}
 	if w.Picture != nil {
 		n, ok := painted(w.Picture, len(w.Picture[0]))
@@ -111,6 +128,7 @@ func painted(rows []c.PaintRow, width int) (n int64, ok bool) {
 // fits reports whether an object that bears these kinds can hold the work.
 func fits(bears []c.WorkKind, w c.Work) bool {
 	return (w.Words == nil || slices.Contains(bears, c.WorkKindWords)) &&
+		(w.Pages == nil || slices.Contains(bears, c.WorkKindPages)) &&
 		(w.Picture == nil || slices.Contains(bears, c.WorkKindPicture)) &&
 		(w.Shape == nil || slices.Contains(bears, c.WorkKindShape))
 }
@@ -125,6 +143,8 @@ func workTitle(w *c.Work) *string {
 		title = *w.Title
 	} else if w.Words != nil {
 		title = *w.Words
+	} else if len(w.Pages) > 0 {
+		title = w.Pages[0]
 	}
 	return new(cutRunes(title, maxLabelRunes))
 }
@@ -155,6 +175,9 @@ func (s *State) planInscribe(actor *c.Entity, p *c.InscribeParams) (*c.Entity, c
 	}
 	if bears := s.bears(e); len(bears) == 0 || !fits(bears, p.Work) {
 		return nil, c.ActionReasonCodeNotASurface
+	}
+	if len(p.Work.Pages) > 0 && e.Work != nil && len(e.Work.Pages)+len(p.Work.Pages) > maxPages {
+		return nil, c.ActionReasonCodePreconditionFailed // the book is full
 	}
 	return e, ""
 }
@@ -189,10 +212,17 @@ func completeInscribe(s *State, actor *c.Entity, cmd c.ActionCommand, out *StepO
 	if why != "" {
 		return why
 	}
-	e.Work = copyWork(&p.Work)
+	work := copyWork(&p.Work)
+	if was := e.Work; was != nil && len(work.Pages) > 0 { // a book grows, page by page
+		work.Pages = append(slices.Clone(was.Pages), work.Pages...)
+		if work.Title == nil {
+			work.Title = copyPtr(was.Title)
+		}
+	}
+	e.Work = work
 	correlation := c.CorrelationID(cmd.CommandID)
 	out.Emit(EventDraft{ActorID: &cmd.CreatureID, SubjectIDs: []c.EntityID{actor.ID, e.ID}, CorrelationID: &correlation,
-		Payload: c.WorldEventPayload{WorkChangedEvent: &c.WorkChangedEvent{EntityID: e.ID, Work: p.Work}}})
+		Payload: c.WorldEventPayload{WorkChangedEvent: &c.WorkChangedEvent{EntityID: e.ID, Work: *copyWork(work)}}})
 	return ""
 }
 

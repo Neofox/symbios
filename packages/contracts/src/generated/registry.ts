@@ -3,7 +3,7 @@
 
 import type * as T from "./types.ts";
 
-export const CURRENT_PROTOCOL_VERSION = "10.1.0";
+export const CURRENT_PROTOCOL_VERSION = "10.3.0";
 export const SCHEMA_BASE_URI = "https://symbios.invalid/contracts/v1/";
 
 /** Absolute schema location of every contract. */
@@ -30,6 +30,9 @@ export const schemaLocations = {
   PickUpParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PickUpParams",
   InscribeParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/InscribeParams",
   FishParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/FishParams",
+  PutInParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PutInParams",
+  TakeOutParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/TakeOutParams",
+  HandleAnimalParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/HandleAnimalParams",
   BreakIceParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/BreakIceParams",
   PlayParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PlayParams",
   PostLetterParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PostLetterParams",
@@ -43,6 +46,11 @@ export const schemaLocations = {
   AnimalMode: "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalMode",
   AnimalBody: "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalBody",
   AnimalSpecies: "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalSpecies",
+  AnimalTrust: "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalTrust",
+  TameRules: "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/TameRules",
+  AnimalHandling: "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalHandling",
+  AnimalDeed: "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalDeed",
+  AnimalPrey: "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalPrey",
   ApiError: "https://symbios.invalid/contracts/v1/api-error.schema.json",
   ErrorCode: "https://symbios.invalid/contracts/v1/api-error.schema.json#/$defs/ErrorCode",
   ErrorDetail: "https://symbios.invalid/contracts/v1/api-error.schema.json#/$defs/ErrorDetail",
@@ -147,6 +155,7 @@ export const schemaLocations = {
   Baseline: "https://symbios.invalid/contracts/v1/environment-mapping.schema.json#/$defs/Baseline",
   FreshnessPolicy: "https://symbios.invalid/contracts/v1/environment-mapping.schema.json#/$defs/FreshnessPolicy",
   Environment: "https://symbios.invalid/contracts/v1/environment.schema.json",
+  Phenomenon: "https://symbios.invalid/contracts/v1/environment.schema.json#/$defs/Phenomenon",
   WeatherRegion: "https://symbios.invalid/contracts/v1/environment.schema.json#/$defs/WeatherRegion",
   SeasonalCondition: "https://symbios.invalid/contracts/v1/environment.schema.json#/$defs/SeasonalCondition",
   EnvironmentVariable: "https://symbios.invalid/contracts/v1/environment.schema.json#/$defs/EnvironmentVariable",
@@ -361,6 +370,7 @@ export const schemaLocations = {
   MindPresenceChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/MindPresenceChangedEvent",
   WorkChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/WorkChangedEvent",
   FishedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/FishedEvent",
+  AnimalDeedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/AnimalDeedEvent",
   LetterPostedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/LetterPostedEvent",
   LettersReadEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/LettersReadEvent",
   DozeChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/DozeChangedEvent",
@@ -374,6 +384,9 @@ export const schemaLocations = {
   SceneryChange: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/SceneryChange",
   WaterChange: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/WaterChange",
   WorldManifest: "https://symbios.invalid/contracts/v1/world-manifest.schema.json",
+  FindRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/FindRules",
+  Stray: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/Stray",
+  FindKind: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/FindKind",
   ResourceSupply: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/ResourceSupply",
   BlockRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockRules",
   BlockVolumeSpec: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockVolumeSpec",
@@ -428,6 +441,9 @@ export interface ContractTypes {
   PickUpParams: T.PickUpParams;
   InscribeParams: T.InscribeParams;
   FishParams: T.FishParams;
+  PutInParams: T.PutInParams;
+  TakeOutParams: T.TakeOutParams;
+  HandleAnimalParams: T.HandleAnimalParams;
   BreakIceParams: T.BreakIceParams;
   PlayParams: T.PlayParams;
   PostLetterParams: T.PostLetterParams;
@@ -441,6 +457,11 @@ export interface ContractTypes {
   AnimalMode: T.AnimalMode;
   AnimalBody: T.AnimalBody;
   AnimalSpecies: T.AnimalSpecies;
+  AnimalTrust: T.AnimalTrust;
+  TameRules: T.TameRules;
+  AnimalHandling: T.AnimalHandling;
+  AnimalDeed: T.AnimalDeed;
+  AnimalPrey: T.AnimalPrey;
   ApiError: T.ApiError;
   ErrorCode: T.ErrorCode;
   ErrorDetail: T.ErrorDetail;
@@ -545,6 +566,7 @@ export interface ContractTypes {
   Baseline: T.Baseline;
   FreshnessPolicy: T.FreshnessPolicy;
   Environment: T.Environment;
+  Phenomenon: T.Phenomenon;
   WeatherRegion: T.WeatherRegion;
   SeasonalCondition: T.SeasonalCondition;
   EnvironmentVariable: T.EnvironmentVariable;
@@ -759,6 +781,7 @@ export interface ContractTypes {
   MindPresenceChangedEvent: T.MindPresenceChangedEvent;
   WorkChangedEvent: T.WorkChangedEvent;
   FishedEvent: T.FishedEvent;
+  AnimalDeedEvent: T.AnimalDeedEvent;
   LetterPostedEvent: T.LetterPostedEvent;
   LettersReadEvent: T.LettersReadEvent;
   DozeChangedEvent: T.DozeChangedEvent;
@@ -772,6 +795,9 @@ export interface ContractTypes {
   SceneryChange: T.SceneryChange;
   WaterChange: T.WaterChange;
   WorldManifest: T.WorldManifest;
+  FindRules: T.FindRules;
+  Stray: T.Stray;
+  FindKind: T.FindKind;
   ResourceSupply: T.ResourceSupply;
   BlockRules: T.BlockRules;
   BlockVolumeSpec: T.BlockVolumeSpec;

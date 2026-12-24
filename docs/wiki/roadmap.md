@@ -28,6 +28,12 @@ import { withBase } from 'vitepress'
   <div class="done"><strong>Animals</strong><span>Sheep and rabbits</span></div>
 </div>
 
+**There is more to find, to keep and to look at.** Something small lies about most mornings, and now and then a bottle with a letter in it. The creature can keep things in a [chest](/recipes#chest), write a [book](/recipes#book) page by page and build in [six colours](/recipes#colours). The [sky](/weather#things-to-see-in-the-sky) has rainbows, fog, thunder, shooting stars and northern lights, and a house opens when you follow the creature into it. [Record](/source/docs/adr/0034-chests-finds-books-and-the-sky.md.txt)
+
+**A dog may turn up.** It comes ashore one morning, keeps its distance, and can be won over with patience, food and play. A friend follows, sleeps beside the bed and brings things. And the creature can build a [stove](/recipes#stove) for its room, as it asked for in a letter. [Record](/source/docs/adr/0035-a-dog-and-a-stove.md.txt)
+
+**It really gets hungry, thirsty and tired.** Its hands see to that in passing, and nothing bad ever comes of it. The whole island has [one weather](/weather), and in winter it breaks a hole in the ice to drink. [Record](/source/docs/adr/0032-needs-and-one-weather.md.txt)
+
 **The creature has a mind, and you can write to it.** It named itself, thinks aloud and picks its own projects. It can [write, paint, carve and play the flute](/actions), and build houses with doors and windows. When it misses something it posts a letter in the box by the cottage. Your answer rings the bell, and it reads it when it likes. A letter is never an order.
 
 **It takes time off.** After some twenty busy minutes it sits down, takes a nap or goes [fishing](/actions), and no thought comes until that is over. It feels the cold: a house keeps the wind out, a bed is warm, and a [campfire](/recipes#campfire) is warmer.
@@ -103,9 +109,9 @@ Draining the valleys and widening the map, in separate experiment plots, kept th
 | Ecology | Plants live on their own. On the redesigned island every species survives each year, and flooding stays under 0.01% of the ground. W4 closed on the island; the test basins [no longer count](#why-the-basins-no-longer-count). | None in the world phase. |
 | Home | A cottage of blocks, ladders, and furniture that can be picked up. The [home trip](/lab#a-trip-from-the-cottage) passes. | The remaining checks in the [gate record](/source/docs/superpowers/evidence/2026-12-21-plan6/gate.md.txt), then light and sky (block world plan 7). |
 | Crafting | All fourteen chains passed on one fresh island. [W6 review and checks](/source/docs/reviews/2026-12-15-workshop.md.txt) | In the creature phase, see whether it returns to a project of its own choosing. |
-| Persistence | PostgreSQL and the file store use [checkpoint 19](/architecture#what-survives-a-restart) to preserve pending actions and station jobs. The redesigned island's checkpoint is about 125 KB at tick 51,000 and 192 KB at tick 420,000. | A recoverable seven-day run on the host machine. |
+| Persistence | PostgreSQL and the file store use [checkpoint 23](/architecture#what-survives-a-restart) to preserve pending actions and station jobs. The redesigned island's checkpoint is about 125 KB at tick 51,000 and 192 KB at tick 420,000. | A recoverable seven-day run on the host machine. |
 | World Lab | [Compare two recordings](/lab#compare-two-recordings), edit future inputs in a fork and inspect ten map layers. All [179 W2–W6 trajectories](/lab#full-suite-results) finished. Without the basins and with the home trip, the suite now has 177 runs. | Use the suite as the regression check for the creature phase. |
-| Creature | A mind of its own leads it: thoughts, projects, skills, memories, works and letters. It keeps them through a crash and on a new island. | A day on the real models, measured. Then a computer of its own, if Jérôme decides so. |
+| Creature | A mind of its own leads it: thoughts, projects, skills, memories, works and letters. It keeps them through a crash and on a new island, and has a small computer to itself. | A day on the real models, measured. |
 | Observer | The island and creature render live from the stream. | Show what happened since a visit, and the creature’s intentions and journal. |
 | Sensors | Telemetry contracts exist. | Real sensor input with a smooth fallback when it goes stale. |
 

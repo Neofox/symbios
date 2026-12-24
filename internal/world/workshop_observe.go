@@ -70,7 +70,7 @@ func (s *State) workshopView(actor *c.Entity, visible []c.ObservedEntity) (c.Wor
 		}
 	}
 
-	// The bundle limits the catalog to 128 distinct recipe IDs. A hand
+	// The bundle limits the catalog to maxRecipes distinct recipe IDs. A hand
 	// recipe has an explicitly empty station list.
 	hand := false
 	for _, r := range s.bundle.manifest.Recipes {

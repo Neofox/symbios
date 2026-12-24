@@ -61,27 +61,30 @@ func (v CommandIssuer) Valid() bool {
 //
 // ActionParams is a discriminated union on "kind"; exactly one field must be set.
 type ActionParams struct {
-	MoveToParams     *MoveToParams
-	InspectParams    *InspectParams
-	GatherParams     *GatherParams
-	EatParams        *EatParams
-	DrinkParams      *DrinkParams
-	RestParams       *RestParams
-	SleepParams      *SleepParams
-	PlantParams      *PlantParams
-	WaterParams      *WaterParams
-	CraftParams      *CraftParams
-	PlaceParams      *PlaceParams
-	WaitParams       *WaitParams
-	DigParams        *DigParams
-	BuildBlockParams *BuildBlockParams
-	ClearParams      *ClearParams
-	PickUpParams     *PickUpParams
-	InscribeParams   *InscribeParams
-	PlayParams       *PlayParams
-	PostLetterParams *PostLetterParams
-	FishParams       *FishParams
-	BreakIceParams   *BreakIceParams
+	MoveToParams       *MoveToParams
+	InspectParams      *InspectParams
+	GatherParams       *GatherParams
+	EatParams          *EatParams
+	DrinkParams        *DrinkParams
+	RestParams         *RestParams
+	SleepParams        *SleepParams
+	PlantParams        *PlantParams
+	WaterParams        *WaterParams
+	CraftParams        *CraftParams
+	PlaceParams        *PlaceParams
+	WaitParams         *WaitParams
+	DigParams          *DigParams
+	BuildBlockParams   *BuildBlockParams
+	ClearParams        *ClearParams
+	PickUpParams       *PickUpParams
+	InscribeParams     *InscribeParams
+	PlayParams         *PlayParams
+	PostLetterParams   *PostLetterParams
+	FishParams         *FishParams
+	BreakIceParams     *BreakIceParams
+	PutInParams        *PutInParams
+	TakeOutParams      *TakeOutParams
+	HandleAnimalParams *HandleAnimalParams
 }
 
 // SchemaName returns the contract name used for validation.
@@ -132,6 +135,12 @@ func (u ActionParams) Kind() string {
 		return "fish"
 	case u.BreakIceParams != nil:
 		return "break_ice"
+	case u.PutInParams != nil:
+		return "put_in"
+	case u.TakeOutParams != nil:
+		return "take_out"
+	case u.HandleAnimalParams != nil:
+		return "handle_animal"
 	}
 	return ""
 }
@@ -202,6 +211,15 @@ func (u ActionParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 	}
 	if u.BreakIceParams != nil {
 		v, n = u.BreakIceParams, n+1
+	}
+	if u.PutInParams != nil {
+		v, n = u.PutInParams, n+1
+	}
+	if u.TakeOutParams != nil {
+		v, n = u.TakeOutParams, n+1
+	}
+	if u.HandleAnimalParams != nil {
+		v, n = u.HandleAnimalParams, n+1
 	}
 	if n != 1 {
 		return fmt.Errorf("contracts: ActionParams needs exactly one variant, got %d", n)
@@ -286,6 +304,15 @@ func (u *ActionParams) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "break_ice":
 		u.BreakIceParams = new(BreakIceParams)
 		return json.Unmarshal(raw, u.BreakIceParams, json.RejectUnknownMembers(true))
+	case "put_in":
+		u.PutInParams = new(PutInParams)
+		return json.Unmarshal(raw, u.PutInParams, json.RejectUnknownMembers(true))
+	case "take_out":
+		u.TakeOutParams = new(TakeOutParams)
+		return json.Unmarshal(raw, u.TakeOutParams, json.RejectUnknownMembers(true))
+	case "handle_animal":
+		u.HandleAnimalParams = new(HandleAnimalParams)
+		return json.Unmarshal(raw, u.HandleAnimalParams, json.RejectUnknownMembers(true))
 	}
 	return fmt.Errorf("contracts: ActionParams: unknown kind %q", probe.D)
 }
@@ -672,6 +699,68 @@ func (v FishParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain FishParams
 	p := plain(v)
 	p.Kind = "fish"
+	return json.MarshalEncode(enc, p)
+}
+
+// PutInParams: Put items from the pack into something that holds things, such
+// as a chest.
+type PutInParams struct {
+	Kind           string   `json:"kind"`
+	TargetEntityID EntityID `json:"targetEntityId"`
+	ItemType       Slug     `json:"itemType"`
+	Quantity       int64    `json:"quantity"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (PutInParams) SchemaName() string { return "PutInParams" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v PutInParams) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain PutInParams
+	p := plain(v)
+	p.Kind = "put_in"
+	return json.MarshalEncode(enc, p)
+}
+
+// TakeOutParams: Take items out of something that holds things into the pack.
+type TakeOutParams struct {
+	Kind           string   `json:"kind"`
+	TargetEntityID EntityID `json:"targetEntityId"`
+	ItemType       Slug     `json:"itemType"`
+	Quantity       int64    `json:"quantity"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (TakeOutParams) SchemaName() string { return "TakeOutParams" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v TakeOutParams) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain TakeOutParams
+	p := plain(v)
+	p.Kind = "take_out"
+	return json.MarshalEncode(enc, p)
+}
+
+// HandleAnimalParams: Call an animal, throw it something to eat or to run
+// after, stroke it, or give it a name.
+type HandleAnimalParams struct {
+	Kind           string         `json:"kind"`
+	TargetEntityID EntityID       `json:"targetEntityId"`
+	How            AnimalHandling `json:"how"`
+	// ItemType: What it feeds or throws. Only with these.
+	ItemType *Slug `json:"itemType,omitzero"`
+	// Name: Only with name.
+	Name *string `json:"name,omitzero"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (HandleAnimalParams) SchemaName() string { return "HandleAnimalParams" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v HandleAnimalParams) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain HandleAnimalParams
+	p := plain(v)
+	p.Kind = "handle_animal"
 	return json.MarshalEncode(enc, p)
 }
 

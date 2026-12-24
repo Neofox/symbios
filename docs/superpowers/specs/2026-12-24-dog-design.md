@@ -1,6 +1,7 @@
 # A dog
 
-An idea of 24 December 2026, to talk about. Nothing here is built.
+An idea of 24 December 2026, built the same day with the three proposals below as answers. What came of it stands in
+[ADR 0035](../../adr/0035-a-dog-and-a-stove.md).
 
 > "More creatures: not yet but we can imagine a simpler creature like a dog or something"
 

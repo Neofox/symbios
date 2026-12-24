@@ -12,7 +12,8 @@ import { SHADOW_LAYER } from "./terrain-lod.ts";
  *   farther ones keep their glowing glass and light nothing.
  *   Its light hangs toward the middle of the room and over the lamp (`hung`), as the light of a room
  *   does that its walls throw back. A lantern stands on the floor: from there, light would leave the
- *   windows only upward.
+ *   windows only upward. The fire in a stove is no such lamp: its light falls out of the door, on the
+ *   floor and on whoever sits before it (`before`).
  * - **In the open** a lamp burns where it is. Beside a house it gets a shadow too, if a roofed lamp
  *   does not need it, so as not to shine in through the wall. Elsewhere it needs none.
  * - A shadow is six views of the blocks and the placed objects and creatures (LAMP_LAYER), never of
@@ -140,6 +141,12 @@ export function hung(ground: Ground, at: Vector3, reach: number): Vector3 {
   return light;
 }
 
+/** The place `metres` before a lamp at `at`, or its own where a block stands there. */
+function outBefore(ground: Ground, { anchor }: Lamp, at: Vector3, metres: number): Vector3 {
+  const light = anchor.getWorldDirection(new Vector3()).multiplyScalar(metres).add(at);
+  return solidIn(ground, light) ? at : light;
+}
+
 /** Whether a lamp's model is drawn: a lamp in a hidden part, or of a hidden object, gives no light. */
 function shown(lamp: Lamp): boolean {
   for (let o: Object3D | null = lamp.anchor; o; o = o.parent) if (!o.visible) return false;
@@ -228,7 +235,7 @@ export class LampRig {
       let place = this.#places.get(lamp);
       if (!place || place.ground !== ground || !place.at.equals(this.#at)) {
         const at = this.#at.clone(), indoors = roofed(ground, at);
-        place = { ground, at, roofed: indoors, walls: indoors || besideRoom(ground, at, lamp.distance), light: indoors ? hung(ground, at, lamp.distance) : at };
+        place = { ground, at, roofed: indoors, walls: indoors || besideRoom(ground, at, lamp.distance), light: lamp.before !== undefined ? outBefore(ground, lamp, at, lamp.before) : indoors ? hung(ground, at, lamp.distance) : at };
       }
       places.set(lamp, place);
       const held = this.#slots.some((s) => s.lamp === lamp && s.wanted);

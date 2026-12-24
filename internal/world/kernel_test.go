@@ -161,7 +161,7 @@ func TestKernelStepsOnlyDueSystems(t *testing.T) {
 // the runtime. The world cannot import its caller.
 func productionTestSystems() []System {
 	return []System{WeatherSystem{}, RainSystem{}, SoilSystem{}, LiquidSystem{},
-		VegetationSystem{}, ResourceSystem{}, WorkshopSystem{}, AnimalSystem{}, MindSystem{}, NeedsSystem{}, ActionSystem{}}
+		VegetationSystem{}, ResourceSystem{}, WorkshopSystem{}, AnimalSystem{}, MindSystem{}, NeedsSystem{}, FindSystem{}, ActionSystem{}}
 }
 
 // TestKernelSchedule: the island's production schedule, in kernel order, and
@@ -172,7 +172,7 @@ func TestKernelSchedule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := k.Schedule(), []ScheduleEntry{{"weather", 3, 3000, 0}, {"rain", 3, 5, 0}, {"soil", 6, 3000, 0}, {"liquids", 10, 5, 0}, {"vegetation", 5, 3000, 0}, {"resources", 1, 1, 0}, {"workshop", 1, 1, 0}, {"animals", 1, 1, 0}, {"minds", 1, 1, 0}, {"needs", 1, 600, 0}, {"actions", 15, 1, 0}}; !reflect.DeepEqual(got, want) {
+	if got, want := k.Schedule(), []ScheduleEntry{{"weather", 3, 3000, 0}, {"rain", 3, 5, 0}, {"soil", 6, 3000, 0}, {"liquids", 10, 5, 0}, {"vegetation", 5, 3000, 0}, {"resources", 1, 1, 0}, {"workshop", 1, 1, 0}, {"animals", 2, 1, 0}, {"minds", 1, 1, 0}, {"needs", 1, 600, 0}, {"finds", 1, 600, 0}, {"actions", 17, 1, 0}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("schedule %v, want %v", got, want)
 	}
 	rain := SystemSpec{Version: 3, After: []string{"weather"},
@@ -211,9 +211,9 @@ func TestKernelSchedule(t *testing.T) {
 	if got := (WorkshopSystem{}).Spec(); !reflect.DeepEqual(got, workshop) {
 		t.Fatalf("workshop spec %+v, want %+v", got, workshop)
 	}
-	animals := SystemSpec{Version: 1, After: []string{"liquids", "vegetation", "resources", "workshop"},
+	animals := SystemSpec{Version: 2, After: []string{"liquids", "vegetation", "resources", "workshop"},
 		Reads:  []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation},
-		Writes: []Facet{FacetEntities}}
+		Writes: []Facet{FacetEntities}, Emits: []string{"animal_deed", "inventory_changed"}}
 	if got := (AnimalSystem{}).Spec(); !reflect.DeepEqual(got, animals) {
 		t.Fatalf("animals spec %+v, want %+v", got, animals)
 	}
@@ -226,9 +226,14 @@ func TestKernelSchedule(t *testing.T) {
 	if got := (NeedsSystem{}).Spec(); !reflect.DeepEqual(got, needs) {
 		t.Fatalf("needs spec %+v, want %+v", got, needs)
 	}
+	finds := SystemSpec{Version: 1, After: []string{"liquids", "vegetation", "needs"}, Reads: []Facet{FacetEntities, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation},
+		Writes: []Facet{FacetEntities}, Emits: []string{"entity_created", "entity_removed", "work_changed", "animal_deed"}}
+	if got := (FindSystem{}).Spec(); !reflect.DeepEqual(got, finds) {
+		t.Fatalf("finds spec %+v, want %+v", got, finds)
+	}
 	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation}
-	actions := SystemSpec{Version: 15, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop", "animals", "minds", "needs"}, Reads: append(all, FacetWeather), Writes: all,
-		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "entity_removed", "station_job_changed", "water_transferred", "inspected", "snow_cover_changed", "work_changed", "letter_posted", "letters_read", "fished"}}
+	actions := SystemSpec{Version: 17, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop", "animals", "minds", "needs", "finds"}, Reads: append(all, FacetWeather), Writes: all,
+		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "entity_removed", "station_job_changed", "water_transferred", "inspected", "snow_cover_changed", "work_changed", "letter_posted", "letters_read", "fished", "animal_deed"}}
 	if got := (ActionSystem{}).Spec(); !reflect.DeepEqual(got, actions) {
 		t.Fatalf("actions spec %+v, want %+v", got, actions)
 	}

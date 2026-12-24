@@ -112,6 +112,8 @@ type StationRule struct {
 	Mode          StationMode `json:"mode"`
 	HeatLimit     int64       `json:"heatLimit"`
 	RestrictedAir bool        `json:"restrictedAir"`
+	// BurnsLonger: So many times longer than in the open a fire burns in it.
+	BurnsLonger *int64 `json:"burnsLonger,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
@@ -133,6 +135,8 @@ type ObjectRule struct {
 	Climbable            *bool  `json:"climbable,omitzero"`
 	// Bears: What a creature can put on it: words, a picture, a carved shape.
 	Bears []WorkKind `json:"bears,omitzero"`
+	// Slots: It holds things: so many stacks of them.
+	Slots *int64 `json:"slots,omitzero"`
 	// LetterBox: Letters between creatures and visitors go through it.
 	LetterBox *bool `json:"letterBox,omitzero"`
 }

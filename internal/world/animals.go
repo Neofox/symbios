@@ -11,7 +11,7 @@ import (
 	c "symbios/generated/go/contracts"
 )
 
-// Animals law 1. An animal belongs to a species of the manifest and lives by
+// Animals law 2. An animal belongs to a species of the manifest and lives by
 // the sun: it is awake while the sun stands between the species' two
 // elevations, sleeps below them and rests above. Awake, it grazes and walks
 // in straight lines to places near where it opened. It watches a creature
@@ -19,7 +19,8 @@ import (
 //
 // It changes nothing but itself. No plant, water, block or creature gives way
 // to it, and it draws every choice from a stream of its own, so a world with
-// animals has the same weather, soil and plants as one without.
+// animals has the same weather, soil and plants as one without. Law 2 adds
+// animals that can be won over (tame.go).
 
 const (
 	animalLegMeters   = 6.0 // the longest walk in one line
@@ -35,6 +36,7 @@ type animalMind struct {
 	Until c.Tick     `json:"until"` // when it next chooses what to do
 	Lost  c.Tick     `json:"lost"`  // when it looks for ground again, after finding none
 	RNG   *Rand      `json:"rng"`
+	Tame  *tameMind  `json:"tame,omitzero"` // of one that can be won over
 }
 
 func (m *animalMind) UnmarshalJSON(data []byte) error {
@@ -67,6 +69,20 @@ func (b *Bundle) compileAnimals() error {
 	return nil
 }
 
+// checkTame looks up what animals like, fetch and bring, once the items are known.
+func (b *Bundle) checkTame() error {
+	for _, sp := range b.manifest.Animals {
+		if t := sp.Tame; t != nil {
+			for _, item := range slices.Concat(t.Likes, t.Fetches, t.Brings) {
+				if _, ok := b.itemRule(item); !ok || item == waterItem {
+					return fmt.Errorf("world: animal species %s is after the unknown item %s", sp.Slug, item)
+				}
+			}
+		}
+	}
+	return nil
+}
+
 // checkAnimal refuses an animal of an unknown species, and one with anything
 // that belongs to creatures, plants or objects.
 func (b *Bundle) checkAnimal(e *c.Entity) error {
@@ -80,6 +96,9 @@ func (b *Bundle) checkAnimal(e *c.Entity) error {
 	if !ok || e.AssetID != sp.AssetID || e.Creature != nil || e.Inventory != nil || e.Growth != nil || e.Construction != nil ||
 		e.WaterBodyID != nil || e.PlacedItemType != nil || e.Job != nil || e.Activity != nil {
 		return fmt.Errorf("invalid animal of species %s", e.Animal.Species)
+	}
+	if e.Animal.Name != nil && !nameable(*e.Animal.Name) || (sp.Tame != nil) != (e.Animal.Trust != nil) || sp.Tame == nil && (e.Animal.Carries != nil || e.Animal.After != nil) {
+		return fmt.Errorf("invalid name, trust or load of an animal of species %s", e.Animal.Species)
 	}
 	return nil
 }
@@ -95,7 +114,11 @@ func (s *State) addAnimal(e *c.Entity) {
 	h.Write([]byte("animals.v1/" + string(e.ID)))
 	at := e.Transform.Position
 	i, _ := s.animalIndex(e.ID)
-	s.animals = slices.Insert(s.animals, i, animalMind{ID: e.ID, Home: at, Goal: at, RNG: NewRand(s.Seed ^ h.Sum64())})
+	m := animalMind{ID: e.ID, Home: at, Goal: at, RNG: NewRand(s.Seed ^ h.Sum64())}
+	if s.bundle.animals[e.Animal.Species].Tame != nil {
+		m.Tame = newTame()
+	}
+	s.animals = slices.Insert(s.animals, i, m)
 }
 
 func (s *State) restoreAnimals(saved []animalMind) error {
@@ -106,6 +129,10 @@ func (s *State) restoreAnimals(saved []animalMind) error {
 		}
 		if i >= len(saved) || saved[i].ID != id || saved[i].RNG == nil || saved[i].Until < 0 || saved[i].Lost < 0 {
 			return fmt.Errorf("world: checkpoint requires the state of animal %s", id)
+		}
+		body, t := s.entities[id].Animal, saved[i].Tame
+		if (t != nil) != (s.bundle.animals[body.Species].Tame != nil) || t != nil && (!t.valid() || body.Trust == nil || *body.Trust != t.stage()) {
+			return fmt.Errorf("world: checkpoint has an invalid state of animal %s", id)
 		}
 		i++
 	}
@@ -123,9 +150,9 @@ func (AnimalSystem) Name() string       { return "animals" }
 func (AnimalSystem) Cadence(*State) int { return 1 }
 func (AnimalSystem) Dirty(*State) []int { return nil }
 func (AnimalSystem) Spec() SystemSpec {
-	return SystemSpec{Version: 1, After: []string{"liquids", "vegetation", "resources", "workshop"},
+	return SystemSpec{Version: 2, After: []string{"liquids", "vegetation", "resources", "workshop"},
 		Reads:  []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation},
-		Writes: []Facet{FacetEntities}}
+		Writes: []Facet{FacetEntities}, Emits: []string{"animal_deed", "inventory_changed"}}
 }
 
 func (AnimalSystem) Step(s *State, out *StepOutput) {
@@ -139,7 +166,7 @@ func (AnimalSystem) Step(s *State, out *StepOutput) {
 		}
 	}
 	for i := range s.animals {
-		h.live(&s.animals[i])
+		h.live(&s.animals[i], out)
 	}
 	if h.err != nil {
 		out.Err = fmt.Errorf("world: animals: %w", h.err)
@@ -161,11 +188,15 @@ func (h *herd) nav() *Navigation {
 	return h.ground
 }
 
-func (h *herd) live(m *animalMind) {
+func (h *herd) live(m *animalMind, out *StepOutput) {
 	e := h.s.entities[m.ID]
 	sp := h.s.bundle.animals[e.Animal.Species]
 	if !h.supported(e) {
 		h.settle(m, e)
+		return
+	}
+	if m.Tame != nil {
+		h.tame(m, e, sp, out)
 		return
 	}
 	near, away := h.nearest(e)
@@ -198,7 +229,7 @@ func (h *herd) live(m *animalMind) {
 }
 
 // supported is what an animal checks of its ground on every tick: that it can
-// stand there, and dry. The rest of Navigation.Standable, the boxes of
+// stand there, and dry, but for one that wades after a creature. The rest of Navigation.Standable, the boxes of
 // objects, cannot change under it.
 func (h *herd) supported(e *c.Entity) bool {
 	p, ok := cellAt(h.s.volume, e.Transform.Position)
@@ -207,7 +238,7 @@ func (h *herd) supported(e *c.Entity) bool {
 	}
 	i := h.s.volume.ChunkOf(p.X, p.Y, p.Z)
 	page := h.s.index[i]
-	return page != nil && page.feet.has(localCell(p)) && !h.s.plantMask().feet[i].has(localCell(p)) && h.s.volume.At(p.X, p.Y, p.Z) == 0
+	return page != nil && page.feet.has(localCell(p)) && !h.s.plantMask().feet[i].has(localCell(p)) && (e.Animal.Trust != nil || h.s.volume.At(p.X, p.Y, p.Z) == 0)
 }
 
 // nearest is the closest creature and its distance.

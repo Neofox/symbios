@@ -1,22 +1,29 @@
-import type { Activity, BlockPos, BlockVolumeSpec, Entity, GrowthStage, LabPlant, Vec3, Work, WorkshopRules } from "@symbios/contracts";
+import type { Activity, AnimalBody, BlockPos, BlockVolumeSpec, Construction, Entity, GrowthStage, LabPlant, Vec3, Work, WorkshopRules } from "@symbios/contracts";
 import { Box3, Group, type Material, MathUtils, Matrix4, Mesh, type Object3D, type Raycaster, Vector3 } from "three";
 import type { PoseInterpolator, VisualPose } from "../stream/interpolation.ts";
 import type { WorldStore } from "../stream/world-store.ts";
 import type { Ground } from "../blocks/ground.ts";
 import { type Cast, castAt, drawsIn, lastDrawnIn, lingers } from "../cast.ts";
+import { type Done, deedsAt, lastDeed } from "../deeds.ts";
 import { AssetLibrary, type AssetTemplate } from "./assets.ts";
 import { type DrawnWork, drawWork, PLACE } from "./works.ts";
 import { approachCoverage, canopyMaterial, type FollowSightline, isCanopy } from "./follow-occlusion.ts";
+import { OPENING_SECONDS, veiled } from "./cutaway.ts";
 import { shadesLamps } from "./lamp-rig.ts";
 import { authoredLamp, type Lamp, type LightHint } from "./lamplight.ts";
-import { AnimalController } from "./animal.ts";
+import { AnimalController, GLAD_SECONDS } from "./animal.ts";
 import { CreatureController } from "./creature.ts";
 import { Desk } from "./desk.ts";
 import { Door, DOOR_AHEAD, type Doorway, type Leaf, leafAt, type Solid, type Walker } from "./door.ts";
 import { Feet, type Floor, LOOK_AHEAD } from "./feet.ts";
 import { Fire } from "./fire.ts";
-import { across, ladderAt, objectStance, perchFor, type Surroundings } from "./perch.ts";
+import { Lid } from "./lid.ts";
+import { SHADOW_LAYER } from "./terrain-lod.ts";
+import { across, ladderAt, objectStance, perchFor, RUG_METERS, type Surroundings } from "./perch.ts";
 import { Tackle } from "./tackle.ts";
+import { biteOf, inMouth, Thrown } from "./thrown.ts";
+import { Flag, setWind, swing, threadsOf } from "./wind.ts";
+import { DRUM, type Paws, pawsAt, playingAt, soundsOf } from "../tune.ts";
 import { wrapAngle } from "../stream/interpolation.ts";
 
 /**
@@ -55,6 +62,12 @@ interface Visual {
   model: Object3D | undefined;
   creature: CreatureController | undefined;
   animal: AnimalController | undefined;
+  /** What the server said an animal is and does, as each moment is drawn. It knows more than that already. */
+  bodies?: { at: number; animal: AnimalBody }[];
+  /** What it has in its mouth. */
+  mouthful?: { slug: string; obj: Object3D | undefined } | undefined;
+  /** What was thrown to it or for it, and what it lays before somebody. */
+  thrown?: Thrown;
   /** A creature's or an animal's drawn height: over a step it climbs or descends, where the kernel changes it at once. */
   feet: Feet | undefined;
   variantKey: string;
@@ -70,8 +83,10 @@ interface Visual {
   /** A door's leaf, as authored and as its creatures move it, and the turn it is drawn at. */
   door?: { node: Object3D; leaf: Leaf; motion: Door; turn: number; seen: boolean };
   plantParts?: { node: Object3D; roll: number; height: number }[];
-  /** Held item slug and its visual, parented to the right paw, or to the mouth while it plays on it. */
+  /** Held item slug and its visual, parented to the right paw, or to the mouth or the belly while it plays on it. */
   held: { slug: string; playing: boolean; obj: Object3D | undefined } | undefined;
+  /** The placed thing that it is picking up, and then what it was, for as long as it looks at it. */
+  picks?: { id: string; found?: { slug: string; until: number } };
   /** What was written, painted or carved on it: as last seen, and as drawn. */
   work?: { seen: Work | undefined; key: string | undefined; drawn: DrawnWork | undefined };
   /** A letter box's flag, and how far up it is: 0 to 1. */
@@ -79,11 +94,21 @@ interface Visual {
   /** What a creature that fishes has on its line, and the water that it reaches: the middle of a surface block. */
   cast?: { seen: Cast; reaches: Vec3 };
   tackle?: Tackle;
-  /** The flames of a campfire. They are seen while it burns. */
+  /** The flames of a campfire or in a stove. They are seen while it burns. */
   fire?: Fire;
   /** The screen and the stool of a desk with a machine on it. */
   desk?: Desk;
+  /** The lid of a chest. */
+  lid?: Lid;
+  /** The cloth of a flag, and the threads of a wind chime: what the wind moves. */
+  cloth?: Flag;
+  threads?: readonly Object3D[];
+  /** While it stands where a house is open: the share of it that is still seen, and what it is made of otherwise. */
+  veil?: { left: { value: number }; meshes: { mesh: Mesh; material: Material }[] };
 }
+
+/** What stands in a wall, and belongs to it. */
+export const FIXTURES: ReadonlySet<string> = new Set(["furniture.door", "furniture.window"]);
 
 /** Seconds between two seeks of a lab that plays. When it plays fast every batch of ticks is one, and a door swings as it does in play. */
 const APART = 1;
@@ -95,12 +120,24 @@ const BLOWN = 11.5 / 16;
 const AT_MOUTH: [number, number, number] = [0, -1.4 / 16, 0.7 / 16];
 /** The flute lies across the mouth, its low end out past the right paw and a little down. */
 const ACROSS = -84 * Math.PI / 180;
+/** Where a drum's foot hangs before the belly, in the body's own frame (metres). The paws reach its skin there. */
+const AT_BELLY: [number, number, number] = [0, -2.4 / 16, 8 / 16];
+/** Milliseconds for which a creature looks at a small thing that it has picked up. */
+const LOOKS = 1900;
+/** A placed thing that fits a paw is no higher than this, in metres. There it is drawn at this much of its size, which is larger than life. */
+const IN_PAW = 0.65, HELD = 0.72;
 
 /** Seconds for a letter box's flag to go up or down. */
 const FLAG_SECONDS = 0.6;
 
 /** In its paw between two casts. */
 const ROD = "tool.rod";
+/** How far before an animal its nose is on the ground when it eats, in metres. */
+const NOSE = 0.78;
+/** Where hearts rise from: over an animal's head, and so far before its middle, in metres. */
+const OVER_HEAD = 0.95, HEAD_AHEAD = 0.4;
+/** Milliseconds after which nobody remembers who threw something. */
+const FORGOTTEN = 1500;
 /** A creature that is faster than this has got up and walks (m/s). */
 const STILL = 0.12;
 /** A creature that rests within this many metres of a burning fire turns to it, if both are about as high. */
@@ -137,14 +174,30 @@ export class EntityRegistry {
   shadowRevision = 0;
   readonly #surface = new Vector3();
   readonly #tip = new Vector3();
-  readonly #floor: Floor = (x, y, z) => footing(this.ground, x, y, z);
+  /** The rugs that lie about: their edges, and how high one stands on them. */
+  readonly #rugs: { x0: number; x1: number; z0: number; z1: number; y: number; top: number }[] = [];
+  readonly #floor: Floor = (x, y, z) => {
+    const floor = footing(this.ground, x, y, z);
+    if (floor === undefined) return undefined;
+    const rug = this.#rugs.find((r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1 && Math.abs(r.y - floor) < 0.01);
+    return rug ? rug.top : floor;
+  };
   /** A seek or a new stream since the last frame, the seconds since the one before, and whether the doors still move after it. */
   #sought = false;
   #calm = Infinity;
   #swinging = false;
   readonly warnings: string[] = [];
+  /** How many things are out of the picture, or on their way. */
+  #veiled = 0;
   /** A visitor's letter waits to be read. Every letter box opens on the same letters, so all their flags are up. */
   letterWaits = false;
+  /** What the animals did in the last seconds, as the world is drawn. */
+  deeds: readonly Done[] = [];
+  /** Who strokes an animal now, and who last threw something to it and when, by the animal's ID. */
+  readonly #strokes = new Map<string, VisualPose>();
+  readonly #throwers = new Map<string, { visual: Visual; at: number }>();
+  readonly #hand = new Vector3();
+  readonly #nose = new Vector3();
 
   constructor(lib: AssetLibrary, volume: BlockVolumeSpec) {
     this.volume = volume;
@@ -207,10 +260,14 @@ export class EntityRegistry {
     return out.setY(v.root.position.y);
   }
 
-  /** The far end of the flute that it holds to its mouth, in the world. */
-  fluteEnd(id: string, out: Vector3): Vector3 | undefined {
-    const mouth = this.#visuals.get(id)?.model?.getObjectByName("muzzle");
-    return mouth?.localToWorld(out.set(-BLOWN, 0, AT_MOUTH[2]));
+  /** Where the notes come from, in the world: the far end of the flute that it holds to its mouth, or the skin of its drum. */
+  instrumentEnd(id: string, out: Vector3): Vector3 | undefined {
+    const v = this.#visuals.get(id);
+    if (v?.held?.slug === DRUM) {
+      const skin = this.#lib.definition(`item.${DRUM}`)?.attachmentPoints.find((p) => p.name === "skin")?.position;
+      return skin && v.held.obj?.localToWorld(out.copy(skin));
+    }
+    return v?.model?.getObjectByName("muzzle")?.localToWorld(out.set(-BLOWN, 0, AT_MOUTH[2]));
   }
 
   /** What is to be seen of the creature's fishing now, if it fishes. */
@@ -220,6 +277,12 @@ export class EntityRegistry {
 
   animal(id: string): AnimalController | undefined {
     return this.#visuals.get(id)?.animal;
+  }
+
+  /** The place over an animal's head. */
+  overHead(id: string, out: Vector3): Vector3 | undefined {
+    const root = this.#visuals.get(id)?.root;
+    return root && out.set(root.position.x + Math.sin(root.rotation.y) * HEAD_AHEAD, root.position.y + OVER_HEAD, root.position.z + Math.cos(root.rotation.y) * HEAD_AHEAD);
   }
 
   /** Everything that moves by itself, creatures and animals, as drawn. */
@@ -249,6 +312,48 @@ export class EntityRegistry {
     }
   }
 
+  /** The cells of the doors and windows. */
+  *fixtures(): Iterable<BlockPos> {
+    for (const { entity: { assetId, construction: c } } of this.#visuals.values()) {
+      if (!c || !FIXTURES.has(assetId)) continue;
+      const { width, depth } = across(c), high = Math.ceil((this.#lib.definition(assetId)?.boundsMeters.max.y ?? 0) / this.volume.blockMeters);
+      for (let y = 0; y < high; y++) for (let z = 0; z < depth; z++) for (let x = 0; x < width; x++) yield { x: c.anchor.x + x, y: c.anchor.y + y, z: c.anchor.z + z };
+    }
+  }
+
+  /**
+   * Takes what stands in a cell that `open` names out of the picture, little by little, and brings it back. It keeps
+   * its shadow and its light.
+   */
+  conceal(open: ((x: number, y: number, z: number) => boolean) | undefined, seconds: number): void {
+    if (!open && !this.#veiled) return;
+    this.#veiled = 0;
+    for (const v of this.#visuals.values()) {
+      const c = v.entity.construction, gone = open !== undefined && c !== undefined && v.model !== undefined && standsIn(c, open);
+      if (!gone && !v.veil) continue;
+      this.#veiled++;
+      v.veil ??= veil(v.model!);
+      const { left, meshes } = v.veil, was = left.value;
+      left.value = MathUtils.clamp(was + (gone ? -seconds : seconds) / OPENING_SECONDS, 0, 1);
+      if (left.value === 1) this.#unveil(v);
+      else if ((left.value === 0) !== (was === 0)) for (const { mesh } of meshes) {
+        // The sun still sees it, and so do the lamps on their own layer.
+        mesh.layers[left.value ? "enable" : "disable"](0);
+        mesh.layers[left.value ? "disable" : "enable"](SHADOW_LAYER);
+      }
+    }
+  }
+
+  #unveil(v: Visual): void {
+    for (const { mesh, material } of v.veil?.meshes ?? []) {
+      (mesh.material as Material).dispose();
+      mesh.material = material;
+      mesh.layers.enable(0);
+      mesh.layers.disable(SHADOW_LAYER);
+    }
+    delete v.veil;
+  }
+
   /** After a seek or on a new stream: draw every creature and door in place, with no ease onto a bed, a seat, a ladder or a step and no swing. */
   settle(): void {
     this.#sought = true;
@@ -256,6 +361,9 @@ export class EntityRegistry {
       v.creature?.settle();
       v.animal?.settle();
       v.feet?.settle();
+      v.thrown?.settle();
+      delete v.bodies;
+      delete v.picks;
     }
   }
 
@@ -267,11 +375,18 @@ export class EntityRegistry {
     const seen = new Set<string>();
     /** Who sits at a machine now, by the desk's ID. */
     const typing = new Map<string, Object3D>();
+    /** The chests that somebody is at. */
+    const opened = new Set<string>();
+    const wind = setWind(now, store.environment);
+    this.deeds = deedsAt(store.recentEvents, now, GLAD_SECONDS);
+    this.#watchHandling(now);
+    this.#layRugs();
     const around: Surroundings = {
       volume: this.volume,
       entities: store.entities,
       objects: this.workshop?.objects ?? [],
       height: (assetId) => this.#lib.definition(assetId)?.boundsMeters.max.y,
+      seat: (assetId) => this.#lib.definition(assetId)?.attachmentPoints.find((p) => p.name === "seat")?.position,
       support: (x, y, z) => this.ground?.supportBelow(x, y + this.volume.blockMeters, z)?.topY,
     };
     for (const id of store.sortedIds()) {
@@ -295,6 +410,7 @@ export class EntityRegistry {
       if (!v.feet && (x !== v.root.position.x || y !== v.root.position.y || z !== v.root.position.z || yaw !== v.root.rotation.y)) this.shadowRevision++;
       this.#float(v);
       v.fire?.update(now);
+      if (v.threads) swing(v.threads, now, wind);
       this.#applyAppearance(v);
       this.#applyWork(v);
       this.#raiseFlag(v, dt);
@@ -305,18 +421,136 @@ export class EntityRegistry {
           if (perch?.kind === "desk") typing.set(v.pose.activity!.targetEntityId!, v.model!);
           v.creature.lift = v.cast?.seen.lift ?? 0;
           v.creature.clock = now / 1000;
+          v.creature.into = v.pose.activity ? (now - v.pose.activity.startedTick * this.stepMillis) / 1000 : 0;
+          v.creature.paws = this.#drumming(v.pose, now);
+          const { activity } = v.pose;
+          if ((activity?.kind === "put_in" || activity?.kind === "take_out") && activity.phase === "perform" && activity.targetEntityId) opened.add(activity.targetEntityId);
+          this.#picks(v, store, now);
+          v.creature.finds = v.picks?.found !== undefined;
           v.creature.update(dt, e, v.pose, targetYaw(target, v.pose), perch, target ? target.y - v.root.position.y : 0);
         }
         this.#applyHeld(v);
         this.#drawTackle(v);
       }
-      if (v.animal && e.animal) v.animal.update(dt, e.animal.mode, v.pose?.visualSpeed ?? 0);
+      if (e.animal) this.#drawAnimal(v, e.animal, store.simMillis, now, dt, played);
     }
     for (const v of [...this.#visuals.values()]) {
       if (!seen.has(v.id)) this.#remove(v);
       else if (v.desk?.update(typing.get(v.id), now, dt, lamplight, this.#sought)) this.shadowRevision++;
+      else if (v.lid?.update(opened.has(v.id), !!v.entity.inventory?.items.length, played, this.#sought)) this.shadowRevision++;
     }
     this.#swingDoors(interp, dt, played, lab?.playing === true);
+  }
+
+  #layRugs(): void {
+    this.#rugs.length = 0;
+    for (const { entity: { assetId, construction: c } } of this.#visuals.values()) {
+      const def = c && this.#lib.definition(assetId);
+      if (!def || def.blocksNavigation || def.boundsMeters.max.y > RUG_METERS) continue;
+      const { x, y, z } = objectStance(c, this.volume), { width, depth } = across(c), half = this.volume.blockMeters / 2;
+      this.#rugs.push({ x0: x - width * half, x1: x + width * half, z0: z - depth * half, z1: z + depth * half, y, top: y + def.boundsMeters.max.y });
+    }
+  }
+
+  /** The paws of a creature that plays the drum: over its skin between two tunes too. */
+  #drumming({ activity, heldItem }: VisualPose, now: number): Paws | undefined {
+    if (heldItem !== DRUM || activity?.kind !== "play" || activity.phase !== "perform") return undefined;
+    const playing = playingAt(activity, now, this.stepMillis);
+    return playing ? pawsAt(soundsOf(playing.tune), playing.at) : { right: 1, left: 1 };
+  }
+
+  /** Finds out who strokes an animal, and whose paw is about to let go of something. */
+  #watchHandling(now: number): void {
+    this.#strokes.clear();
+    for (const [id, { at }] of this.#throwers) if (Math.abs(now - at) > FORGOTTEN) this.#throwers.delete(id);
+    for (const v of this.#visuals.values()) {
+      const a = v.creature && v.pose?.activity;
+      if (a?.kind !== "handle_animal" || a.phase !== "perform" || !a.targetEntityId) continue;
+      if (a.how === "stroke") this.#strokes.set(a.targetEntityId, v.pose!);
+      if (a.how === "feed" || a.how === "throw") this.#throwers.set(a.targetEntityId, { visual: v, at: now });
+    }
+  }
+
+  /** An animal's clip and bearing, what it carries, and what lies there for it. */
+  #drawAnimal(v: Visual, newest: AnimalBody, simMillis: number, now: number, dt: number, played: number): void {
+    const bodies = v.bodies ??= [{ at: -Infinity, animal: newest }];
+    if (bodies.at(-1)!.animal !== newest) bodies.push({ at: simMillis, animal: newest });
+    const had = bodies[0]!.animal;
+    while (bodies[1] && (bodies[1].at <= now || bodies.length > 64)) bodies.shift();
+    const { mode, trust, carries, after } = bodies[0]!.animal;
+    const done = lastDeed(this.deeds, v.id), stroker = this.#strokes.get(v.id), { position: at, rotation } = v.root;
+    v.animal?.update(dt, mode, v.pose?.visualSpeed ?? 0, {
+      trust, carries: carries !== undefined, done,
+      strokedFrom: stroker && wrapAngle(Math.atan2(stroker.x - at.x, stroker.z - at.z) - rotation.y),
+    });
+    if (had.carries && !carries && v.mouthful?.obj && done?.creatureId && (done.deed === "fetched" || done.deed === "brought")) {
+      this.#thrownOf(v).give(had.carries, v.mouthful.obj.getWorldPosition(this.#hand), now);
+    }
+    this.#applyMouthful(v, carries);
+    if (!after && !v.thrown) return;
+    const thrown = this.#thrownOf(v), thrower = this.#throwers.get(v.id)?.visual;
+    const nose = mode === "eat" ? this.#nose.set(at.x + Math.sin(rotation.y) * NOSE, at.y, at.z + Math.cos(rotation.y) * NOSE) : undefined;
+    if (thrown.update(after, now, played, had.after === after ? undefined : () => thrower && this.#paw(thrower), nose)) this.shadowRevision++;
+    thrown.handOver(now, done?.creatureId === undefined ? undefined : this.#paw(this.#visuals.get(done.creatureId)));
+  }
+
+  #thrownOf(v: Visual): Thrown {
+    if (!v.thrown) {
+      v.thrown = new Thrown(async (slug) => {
+        const id = this.#inPaw(slug), t = id === undefined ? undefined : await this.#lib.get(id);
+        if (!t || t.placeholder) return biteOf(slug);
+        const o = AssetLibrary.instantiate(t);
+        if (id === slug) o.scale.setScalar(HELD);
+        return o;
+      });
+      this.group.add(v.thrown.group);
+    }
+    return v.thrown;
+  }
+
+  /** The right paw of a creature as drawn. */
+  #paw(v: Visual | undefined): Vector3 | undefined {
+    return (v?.model?.getObjectByName("grip_r") ?? v?.model?.getObjectByName("arm_r"))?.getWorldPosition(this.#hand);
+  }
+
+  /** Puts what an animal carries between its teeth. */
+  #applyMouthful(v: Visual, slug: string | undefined): void {
+    if (!v.model || v.mouthful?.slug === slug) return;
+    v.mouthful?.obj?.removeFromParent();
+    const mouthful = v.mouthful = slug === undefined ? undefined : { slug, obj: undefined as Object3D | undefined };
+    const assetId = slug && this.#inPaw(slug), mouth = v.model.getObjectByName("mouth");
+    if (!mouthful || !assetId || !mouth) return;
+    void this.#lib.get(assetId).then((t) => {
+      if (v.mouthful !== mouthful || t.placeholder || !t.def) return;
+      const { min, max } = t.def.boundsMeters, { turn, scale } = inMouth(t.def.boundsMeters);
+      const o = AssetLibrary.instantiate(t);
+      if (turn !== "none") o.rotation[turn] = Math.PI / 2;
+      o.scale.setScalar(scale);
+      o.position.set(min.x + max.x, min.y + max.y, min.z + max.z).multiplyScalar(-scale / 2).applyQuaternion(o.quaternion);
+      mouth.add(o);
+      shadesLamps(o);
+      mouthful.obj = o;
+    });
+  }
+
+  /** Remembers what it picks up. Once that is gone from the ground, it has it, and looks at it if it fits its paw. */
+  #picks(v: Visual, store: WorldStore, now: number): void {
+    const { activity } = v.pose!;
+    const id = activity?.kind === "pick_up" && activity.phase === "perform" ? activity.targetEntityId : undefined;
+    const picks = v.picks;
+    if (picks && !picks.found && !store.entities.has(picks.id)) {
+      const slug = this.#visuals.get(picks.id)?.entity.placedItemType;
+      if (slug && this.#inPaw(slug)) picks.found = { slug, until: now + LOOKS };
+      else delete v.picks;
+    } else if (id !== undefined && picks?.id !== id && store.entities.has(id)) v.picks = { id };
+    else if (picks && (picks.found ? now >= picks.found.until || now < picks.found.until - LOOKS : id === undefined && store.entities.has(picks.id))) delete v.picks;
+  }
+
+  /** The model of an item in a paw: its own, or that of a small thing which looks the same wherever it is. */
+  #inPaw(slug: string): string | undefined {
+    if (this.#lib.definition(`item.${slug}`)) return `item.${slug}`;
+    const def = this.#lib.definition(slug);
+    return def && !def.blocksNavigation && def.footprint.width === 1 && def.footprint.depth === 1 && def.boundsMeters.max.y <= IN_PAW ? slug : undefined;
   }
 
   #swingDoors(interp: PoseInterpolator, dt: number, played: number, playing: boolean): void {
@@ -334,8 +568,9 @@ export class EntityRegistry {
       if (c?.state === "complete") {
         if (!walkers) {
           walkers = [];
-          for (const { id, creature, pose, root } of this.#visuals.values()) {
-            if (creature && pose) walkers.push({ x: pose.x, y: root.position.y, z: pose.z, yaw: pose.yaw, speed: pose.visualSpeed, way: interp.way(id, DOOR_AHEAD) });
+          for (const { id, creature, entity: { animal }, pose, root } of this.#visuals.values()) {
+            // Of the animals only one that can be won over ever goes indoors.
+            if ((creature || animal?.trust) && pose) walkers.push({ x: pose.x, y: root.position.y, z: pose.z, yaw: pose.yaw, speed: pose.visualSpeed, way: interp.way(id, DOOR_AHEAD, goesOn(animal)) });
           }
         }
         const half = this.volume.blockMeters / 2;
@@ -400,6 +635,11 @@ export class EntityRegistry {
     return undefined;
   }
 
+  /** Every fire that burns now, and whether that is behind a door. */
+  *fires(): Iterable<{ id: string; closed: boolean }> {
+    for (const { id, fire, entity } of this.#visuals.values()) if (fire && stationVariant(entity) === "working") yield { id, closed: fire.closed };
+  }
+
   /** The nearest burning fire that a creature rests at. */
   #fireBy({ x, y, z, activity }: VisualPose): Vec3 | undefined {
     if (activity?.kind !== "rest" || activity.phase !== "perform") return undefined;
@@ -459,6 +699,13 @@ export class EntityRegistry {
     if (fire) v.fire = fire;
     const desk = Desk.of(model);
     if (desk) v.desk = desk;
+    const lid = Lid.of(model);
+    if (lid) v.lid = lid;
+    const cloth = Flag.of(model);
+    if (cloth) v.cloth = cloth;
+    const threads = threadsOf(model);
+    if (threads.length) v.threads = threads;
+    bear(model, undefined);
     shadesLamps(model);
     this.shadowRevision++;
     model.traverse((o) => {
@@ -518,7 +765,7 @@ export class EntityRegistry {
           if (down || Math.hypot(pose.x - v.offLadder.x, pose.z - v.offLadder.z) > this.volume.blockMeters) v.offLadder = undefined;
         }
         if (v.offLadder) v.feet.hold(pose);
-        else y = v.feet.place(pose, this.#floor, interp.way(v.id, LOOK_AHEAD), played);
+        else y = v.feet.place(pose, this.#floor, interp.way(v.id, LOOK_AHEAD, goesOn(e.animal)), played);
       }
       v.root.position.set(pose.x, y, pose.z);
       v.root.rotation.y = pose.yaw;
@@ -600,13 +847,13 @@ export class EntityRegistry {
     const same = v.work?.key === key;
     v.work = { seen: work, key, drawn: v.work?.drawn };
     if (same) return;
+    this.#unveil(v);
     v.work.drawn?.dispose();
     const points = this.#lib.definition(v.entity.assetId)?.attachmentPoints ?? [];
     v.work.drawn = work && drawWork(work, (kind) => points.find((p) => p.name === PLACE[kind])?.position);
     if (v.work.drawn) v.model.add(v.work.drawn.group);
-    // The carved shape stands in the place of the rough stone.
-    const rough = v.model.getObjectByName("rough");
-    if (rough) rough.visible = !work?.shape;
+    v.cloth?.paint(work?.picture);
+    bear(v.model, work);
     this.shadowRevision++;
   }
 
@@ -622,9 +869,9 @@ export class EntityRegistry {
     this.shadowRevision++;
   }
 
-  /** Shows the held item (asset `item.<slug>`) in the right paw, or at the mouth while it plays; nothing when the item has no asset. */
+  /** Shows the held item in the right paw, or at the mouth or before the belly while it plays; nothing when no model of it fits there. */
   #applyHeld(v: Visual): void {
-    const slug = v.pose ? v.pose.heldItem : v.entity.creature?.heldItem;
+    const slug = (v.pose ? v.pose.heldItem : v.entity.creature?.heldItem) ?? v.picks?.found?.slug;
     const playing = v.pose?.activity?.kind === "play";
     if (v.held?.slug === slug && (!v.held || v.held.playing === playing)) return;
     if (v.held?.obj) {
@@ -633,11 +880,21 @@ export class EntityRegistry {
     }
     v.held = slug ? { slug, playing, obj: undefined } : undefined;
     if (!slug) return;
-    const assetId = `item.${slug}`;
-    if (!this.#lib.definition(assetId)) return;
+    const assetId = this.#inPaw(slug);
+    if (!assetId) return;
     const held = v.held!;
     void this.#lib.get(assetId).then((t) => {
       if (this.#visuals.get(v.id) !== v || v.held !== held || t.placeholder) return;
+      const body = playing && slug === DRUM ? v.model?.getObjectByName("body") : undefined;
+      if (body) {
+        const o = AssetLibrary.instantiate(t);
+        o.position.set(...AT_BELLY);
+        body.add(o);
+        shadesLamps(o);
+        held.obj = o;
+        this.shadowRevision++;
+        return;
+      }
       const mouth = playing ? v.model?.getObjectByName("muzzle") : undefined;
       if (mouth) {
         const o = AssetLibrary.instantiate(t);
@@ -664,6 +921,12 @@ export class EntityRegistry {
         const p = socket.position;
         o.position.set(-p.x, -p.y, -p.z).applyQuaternion(o.quaternion);
       }
+      // A find lies on the tip of its paw, where one sees it too when the paw is before its face.
+      if (assetId === slug) {
+        o.scale.setScalar(HELD);
+        o.position.set(0, -2.5 / 16, 0);
+        o.rotation.x = Math.PI / 2;
+      }
       if (!grip) {
         o.position.x += HAND_OFFSET[0];
         o.position.y += HAND_OFFSET[1];
@@ -678,16 +941,48 @@ export class EntityRegistry {
 
   #remove(v: Visual): void {
     this.group.remove(v.root);
+    this.#unveil(v);
     if (v.model) this.shadowRevision++;
     v.canopy?.material.dispose();
     v.work?.drawn?.dispose();
+    v.cloth?.dispose();
     v.tackle?.dispose();
+    v.thrown?.dispose();
     v.fire?.dispose();
     v.desk?.dispose();
     v.creature?.mixer.stopAllAction();
     v.animal?.mixer.stopAllAction();
     this.#visuals.delete(v.id);
   }
+}
+
+/** Whether an animal is on its way somewhere: the stream never says where to. */
+const goesOn = (animal: AnimalBody | undefined): boolean => animal?.trust !== undefined && (animal.mode === "walk" || animal.mode === "run" || animal.mode === "flee");
+
+/** Shows the parts of a model that go with what it bears: the rough stone until a shape is carved, and a book shut until it is written in. */
+function bear(model: Object3D, work: Work | undefined): void {
+  for (const [part, shown] of [["rough", !work?.shape], ["shut", !work?.pages], ["open", !!work?.pages]] as const) {
+    const node = model.getObjectByName(part);
+    if (node) node.visible = shown;
+  }
+}
+
+function standsIn(c: Construction, open: (x: number, y: number, z: number) => boolean): boolean {
+  const { width, depth } = across(c), { x, y, z } = c.anchor;
+  for (let dz = 0; dz < depth; dz++) for (let dx = 0; dx < width; dx++) if (open(x + dx, y, z + dz)) return true;
+  return false;
+}
+
+/** Gives every part of a model a material of its own that can dissolve. */
+function veil(model: Object3D): NonNullable<Visual["veil"]> {
+  const left = { value: 1 }, meshes: { mesh: Mesh; material: Material }[] = [];
+  model.traverse((mesh) => {
+    if (!(mesh instanceof Mesh)) return;
+    const material = mesh.material as Material;
+    meshes.push({ mesh, material });
+    mesh.material = veiled(material, left);
+  });
+  return { left, meshes };
 }
 
 /** The yaw from the creature's own to its target, or undefined without one to turn to. */

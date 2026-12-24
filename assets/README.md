@@ -71,7 +71,7 @@ Determinism: colour variation comes from hashed coordinates (`ctx.hash3`, `ctx.n
 
 ## Asset catalog
 
-Version 2.0.0 contains 83 assets, 180,708 full-detail triangles across all authored parts and 13,572,012 bytes of GLB including LODs. The shipwreck has the most triangles (19,244). These are catalog totals. The viewer selects the parts and detail level for each instance.
+Version 2.0.0 contains 119 assets, 196,690 full-detail triangles across all authored parts and 14,382,508 bytes of GLB including LODs. The shipwreck has the most triangles (19,244). These are catalog totals. The viewer selects the parts and detail level for each instance.
 
 | Asset | Notes |
 | - | - |
@@ -79,6 +79,9 @@ Version 2.0.0 contains 83 assets, 180,708 full-detail triangles across all autho
 | `animal.sheep` | Dark-faced sheep, one metre long, on four legs. Its fleece has three looks by the wool left on it: grown, thin or none. Clips: `idle`, `graze`, `walk`, `rest`, `sleep`. |
 | `animal.rabbit` | Brown rabbit with long ears and a white tail. It hops. Clips: `idle`, `graze`, `walk`, `run`, `rest`, `sleep`. |
 | `furniture.door`, `furniture.bed`, `furniture.table`, `furniture.lantern`, `furniture.ladder` | Placed objects (plan 6). The cottage's door (walk-through, 2 × 1 blocks, 6 high), bed (`sleep`, `rest`), table and lantern (light 300 ‰ over 3 m) are opening entities the creature can pick up. The ladder is climbable and walk-through, and the only one with a recipe. The cottage itself is blocks: the template in `source/terrain/templates/cottage.ts`, stamped where the deleted cabin stood |
+| `furniture.chest`, `.chair`, `.shelf`, `.rug`, `.vase`, `.flower_pot`, `.flag`, `.scarecrow`, `.birdhouse`, `.wind_chime`, `.sundial`, `.bell`, `.book`, `.telescope`, `.glass_lamp` | Things to live with ([ADR 0034](../docs/adr/0034-chests-finds-books-and-the-sky.md)). None is higher than four blocks: a creature on the ground reaches no farther when it sets one down. All block a path but the rug and the book. The viewer moves the parts `lid` (chest), `cloth` (flag) and `swing_1` to `swing_4` (wind chime), shows `contents` in a chest that holds something, and `shut` or `open` of a book. `seat` on the chair is where one sits |
+| `station.stove` | A stove of stones set in clay, two by two blocks and four high with its pipe ([ADR 0035](../docs/adr/0035-a-dog-and-a-stove.md)). States `idle`, `working` and `ready` like the campfire. `pipe` is where its wisp of smoke leaves, and its light falls out of the door (`before` in the light hint) |
+| `curio.*` | Nine finds: shell, sea glass, driftwood, starfish, old coin, bottle, feather, pine cone and pebble. Each lies on one block, blocks nothing, and is larger than life so that one spots it. In a paw it is the same model, smaller |
 | `flora.oak_tree.large` | Old oak. Twig piles as `fill` variants (material.twig) |
 | `flora.berry_bush` | Berry clusters as `fill` variants (food.berry) |
 | `flora.carrot` | Seed, sprout, young, mature, fruiting and withered variants. The fruiting plant has seed heads until harvest |
@@ -93,7 +96,7 @@ Version 2.0.0 contains 83 assets, 180,708 full-detail triangles across all autho
 | `prop.ore_vein`, `prop.quarry_blocks`, `prop.crystal_cluster`, `prop.cave_mouth`, `prop.clay_mound` | Building resources: copper and iron seams, cut blocks with tools, glowing crystals, the cave facade, a clay heap with drying bricks |
 | `prop.driftwood`, `prop.bridge_span` | Beach logs and authored bridge spans. The exporter converts spans to plank blocks. The sea stacks and big boulders are block templates (`source/terrain/templates/rocks.ts`) since plan 6 |
 | `flora.birch`, `.birch.small`, `flora.maple`, `flora.apple_tree`, `flora.giant_mushroom`, `prop.beehive_tree` | Biomes: the autumn birch wood, the orchard, the mushroom glade, the wildflower meadow's hive tree |
-| `item.*` | Held items: `item.food.berry`, `item.material.twig` (shown in `hand_r` from `creature.heldItem`) |
+| `item.*` | Held items: tools, two instruments, and food and twigs (shown in `hand_r` from `creature.heldItem`). A flute goes to the mouth and `item.tool.drum` before the belly while they are played |
 
 ### Living plants and scenery
 

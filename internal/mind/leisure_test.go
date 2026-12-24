@@ -353,3 +353,20 @@ func TestItIsNotSentToFishForTwigs(t *testing.T) {
 		t.Errorf("after an answer of twelve rests its next thought came at tick %d", next)
 	}
 }
+
+// In a stove it lights its fire as in a campfire, and prefers it to one outside.
+func TestItLightsTheStove(t *testing.T) {
+	t.Parallel()
+	news, sees := "", ""
+	s := script(t, []contracts.ItemStack{stack("station.stove", 1), stack("station.campfire", 1), stack("block.log", 6)},
+		steps(mind.Wish{Do: mind.DoSetDown, What: "campfire"}, mind.Wish{Do: mind.DoSetDown, What: "stove"}, mind.Wish{Do: mind.DoFire}, mind.Wish{Do: mind.DoRest, What: "stove", Count: 2}),
+		func(q mind.Question) mind.Answer {
+			news, sees = strings.Join(q.Scene.News, "\n"), strings.Join(q.Scene.Sees, "\n")
+			return goOn(q)
+		})
+	s.l.over = func() bool { return news != "" }
+	s.l.run(t, 9000)
+	if !strings.Contains(news, "the fire burns") || !strings.Contains(sees, "stove (thing)") || strings.Count(sees, "a fire burns in it") != 1 || !strings.Contains(news, "light a fire in the stove") {
+		t.Errorf("it heard\n%s\nand saw\n%s\n%v", news, sees, s.l.came)
+	}
+}

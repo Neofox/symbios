@@ -32,6 +32,8 @@ func inHand(p c.ActionParams) *c.Slug {
 		return &p.FishParams.ItemType
 	case p.BreakIceParams != nil:
 		return &p.BreakIceParams.ItemType
+	case p.HandleAnimalParams != nil:
+		return p.HandleAnimalParams.ItemType
 	}
 	return selectedTool(p)
 }
@@ -39,6 +41,10 @@ func inHand(p c.ActionParams) *c.Slug {
 // objectTarget is the placed object that an action names.
 func objectTarget(p c.ActionParams) *c.EntityID {
 	switch {
+	case p.PutInParams != nil:
+		return &p.PutInParams.TargetEntityID
+	case p.TakeOutParams != nil:
+		return &p.TakeOutParams.TargetEntityID
 	case p.PickUpParams != nil:
 		return &p.PickUpParams.TargetEntityID
 	case p.InscribeParams != nil:
@@ -154,6 +160,10 @@ func (s *State) validateTiming(a activeAction, cmd c.ActionCommand) error {
 		if b.rod(p.FishParams.ItemType) && b.inVolume(p.FishParams.Source.Cell) {
 			base = b.manifest.Workshop.Fishing.CastMillis
 		}
+	case c.ActionKindPutIn, c.ActionKindTakeOut:
+		base = storeMillis
+	case c.ActionKindHandleAnimal:
+		base = map[c.AnimalHandling]int64{c.AnimalHandlingCall: callMillis, c.AnimalHandlingFeed: feedMillis, c.AnimalHandlingStroke: strokeMillis, c.AnimalHandlingThrow: throwMillis, c.AnimalHandlingName: nameMillis}[p.HandleAnimalParams.How]
 	case c.ActionKindBreakIce:
 		if b.inVolume(p.BreakIceParams.Source.Cell) {
 			base = b.iceMillis(p.BreakIceParams.ItemType)

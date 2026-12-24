@@ -129,6 +129,16 @@ type Place struct {
 	// when it saw it frozen, if it was at its last look.
 	Wide int            `json:"wide,omitzero"`
 	Ice  contracts.Tick `json:"ice,omitzero"`
+	// Box is that one can put things in it. Inside says that it has looked, and
+	// Store and Room are what it saw: what was in it, and how many places were free.
+	Box    bool    `json:"box,omitzero"`
+	Inside bool    `json:"inside,omitzero"`
+	Store  []Stack `json:"store,omitzero"`
+	Room   int     `json:"room,omitzero"`
+	Read   bool    `json:"read,omitzero"` // it has read what stands on it
+	// Named is what an animal is called, and Trust how it is towards it.
+	Named string                `json:"named,omitzero"`
+	Trust contracts.AnimalTrust `json:"trust,omitzero"`
 }
 
 // Ground is a spot of some kind of ground.
@@ -238,8 +248,16 @@ func (k *Known) glimpse(o contracts.Observation, saved contracts.Tick) {
 			}
 		}
 		if t.entity != nil {
-			p.Moves = t.entity.Animal != nil
+			if p.Moves, p.Trust = t.entity.Animal != nil, t.trust(); p.Moves && t.entity.Animal.Name != nil {
+				p.Named = *t.entity.Animal.Name
+			}
 			p.Bed = slices.Contains(t.entity.Affordances, contracts.ActionKindSleep)
+			if p.Box = t.box(); t.entity.FreeSlots != nil {
+				p.Inside, p.Room = true, int(*t.entity.FreeSlots)
+				for _, i := range t.entity.Holds {
+					p.Store = append(p.Store, Stack{string(i.ItemType), i.Quantity})
+				}
+			}
 		}
 		g.Saw[t.id] = p
 	}
@@ -281,7 +299,10 @@ func (k *Known) keep(seen []glimpse, saved contracts.Tick) []glimpse {
 			if was := k.Places[id]; was != nil {
 				now.Went, now.Good, now.Stood = was.Went, was.Good, was.Stood
 				now.Casts, now.Bites, now.Wide = was.Casts, was.Bites, max(now.Wide, was.Wide)
-				now.Shows = was.Shows || len(now.Had) > 0
+				now.Shows, now.Read = was.Shows || len(now.Had) > 0, was.Read
+				if !now.Inside { // from afar it sees a chest and not what is in it
+					now.Inside, now.Store, now.Room = was.Inside, was.Store, was.Room
+				}
 				now.Picked, now.PickedItem, now.Bared, now.BareFor, now.Failed = was.Picked, was.PickedItem, was.Bared, was.BareFor, was.Failed
 				k.watchReturn(&now, g.Tick)
 			} else {
@@ -328,6 +349,7 @@ func (k *Known) learn(i Idea, came Result, got []Stack, now, wait contracts.Tick
 	}
 	if k.Plan != nil && came != Good && (i.Verb == GoTo || i.Verb == Return || i.Verb == Gather || i.Verb == Make || i.Verb == Dig || i.Verb == Fell || i.Verb == Collect) {
 		k.Plan.Tries++
+		k.Plan.Full = came == Result(contracts.ActionReasonCodeInventoryFull)
 	}
 	if i.Verb == Rest || i.Verb == Sleep {
 		k.Rested = now
@@ -336,7 +358,10 @@ func (k *Known) learn(i Idea, came Result, got []Stack, now, wait contracts.Tick
 	// Whatever did not work it leaves alone for a while, or it would try the
 	// same for ever.
 	if !answered {
-		k.Avoid[i.about()] = now + wait
+		// Under a plan it makes room and tries again at once.
+		if i.Verb != Make || came != Result(contracts.ActionReasonCodeInventoryFull) || k.Plan == nil {
+			k.Avoid[i.about()] = now + wait
+		}
 		if i.Verb == Dig && came == Result(contracts.ActionReasonCodeInventoryFull) {
 			k.Avoid[i.Kind] = now + wait // no other block of it fits into its pack either
 		}
@@ -402,10 +427,17 @@ func (k *Known) learn(i Idea, came Result, got []Stack, now, wait contracts.Tick
 		return
 	}
 	if i.Verb == Watch && place != nil && place.Moves {
-		k.Avoid[watching(i.Thing)] = now + wait/2 // it has seen enough of it for now
+		// It has seen enough of it for now, and for the longer the better it knows
+		// what that looks like.
+		kind := k.kind(i.Kind, now)
+		k.Avoid[watching(i.Thing)] = now + wait/2*contracts.Tick(min(6, 1+kind.Times[Watch]/5))
+		kind.Times[Watch]++
 	}
 	if i.Verb == Stay && i.Kind != "" {
 		k.kind(i.Kind, now).Stays++
+	}
+	if i.Verb == Caress || i.Verb == Call {
+		k.Avoid["stroke "+i.Thing] = now + 4*wait
 	}
 	if i.Kind == "" || i.Verb == Watch || i.Verb == Stay || i.Verb == Think {
 		return
@@ -545,11 +577,11 @@ func (k *Known) dream(now contracts.Tick, stepMS int64) {
 			p.Had = nil
 		}
 	}
-	maps.DeleteFunc(k.Places, func(_ string, p *Place) bool { return !p.Own && k.sure(p, now, stepMS) == 0 })
+	maps.DeleteFunc(k.Places, func(_ string, p *Place) bool { return !p.Own && !p.Box && p.Named == "" && k.sure(p, now, stepMS) == 0 })
 	maps.DeleteFunc(k.Ground, func(_ string, g Ground) bool { return int64(now-g.Seen)*stepMS > sureOfThing })
 	shrink(k.Places, roomPlaces, func(p *Place) int64 {
 		worth := int64(k.sure(p, now, stepMS)) + 400*int64(min(p.Good, 5))
-		if p.Bed || p.Own {
+		if p.Bed || p.Own || p.Box || p.Named != "" {
 			worth += 5000
 		}
 		if p.Went > 0 {

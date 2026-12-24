@@ -57,6 +57,7 @@ func script(t *testing.T, carries []contracts.ItemStack, turns ...func(q mind.Qu
 	t.Helper()
 	s := &scripted{turns: turns}
 	s.l = newLife(t, mind.Birth{Seed: 3}, true, s.think)
+	slices.SortFunc(carries, func(a, b contracts.ItemStack) int { return strings.Compare(string(a.ItemType), string(b.ItemType)) })
 	s.l.carries = carries
 	return s
 }
@@ -538,5 +539,89 @@ func TestWhateverAModelSays(t *testing.T) {
 			}
 			t.Logf("%d inputs, %d panels, %v asked, walled %d, places %d squares %d, refused %v", len(l.inputs), checked, l.mind.Thinking.Asked, l.mind.Known.Walled, len(l.mind.Known.Places), len(l.been), bad)
 		})
+	}
+}
+
+// It can shut itself in with furniture as well as with walls. Then it picks up
+// what is in its way.
+func TestItGetsOutOfItsFurniture(t *testing.T) {
+	t.Parallel()
+	all := []string{"furniture.table", "furniture.shelf", "furniture.sundial", "furniture.telescope", "furniture.bell", "furniture.scarecrow", "furniture.flag", "furniture.birdhouse", "furniture.chair", "furniture.vase", "furniture.wind_chime"}
+	var carries []contracts.ItemStack
+	var down []mind.Wish
+	for _, f := range all {
+		carries = append(carries, stack(f, 1))
+	}
+	for range 3 {
+		for _, f := range all {
+			down = append(down, mind.Wish{Do: mind.DoSetDown, What: f})
+		}
+	}
+	for _, seed := range []uint64{3, 5, 8} {
+		s := script(t, carries, steps(down[:12]...), steps(append(down[:0:0], mind.Wish{Do: mind.DoExplore, What: "south", Count: 3})...), goOn)
+		s.l = newLife(t, mind.Birth{Seed: seed}, true, s.think)
+		s.l.carries = carries
+		s.l.run(t, 30_000)
+		if s.l.path < 60 {
+			t.Errorf("creature %d went only %.0f m in fifty minutes: %s", seed, s.l.path, verbs(s.l))
+		}
+	}
+}
+
+// It can mean something that it has seen and that is not in sight now.
+func TestItMeansWhatItRemembers(t *testing.T) {
+	t.Parallel()
+	kind, news := "", ""
+	s := script(t, nil, steps(mind.Wish{Do: mind.DoExplore, What: "east", Count: 4}), steps(mind.Wish{Do: mind.DoExplore, What: "south", Count: 3}),
+		func(q mind.Question) mind.Answer {
+			return mind.Answer{Inwards: mind.Inwards{Steps: []mind.Wish{{Do: mind.DoLook, What: kind}, {Do: mind.DoLook, What: "the unicorns"}}}}
+		},
+		func(q mind.Question) mind.Answer { news += strings.Join(q.Scene.News, "\n"); return goOn(q) })
+	s.l.over = func() bool {
+		if s.n == 2 && s.l.mind.View != nil {
+			// Something that it has seen standing, and does not see now.
+			sight := map[string]bool{}
+			for _, o := range s.l.mind.View.Scenery {
+				sight[string(o.Kind)] = true
+				if o.Looks != nil {
+					_, name, _ := strings.Cut(string(*o.Looks), ".")
+					sight["scenery."+name] = true
+				}
+			}
+			kind = ""
+			for _, p := range s.l.mind.Known.Places {
+				name, ok := strings.CutPrefix(p.Kind, "scenery.")
+				if ok && !sight[p.Kind] && !strings.ContainsAny(name, "_.") && !slices.Contains([]string{"round", "apple", "plum"}, name) && (kind == "" || name < kind) {
+					kind = name
+				}
+			}
+		}
+		return s.n >= 6
+	}
+	s.l.run(t, 30_000)
+	if kind == "" {
+		t.Skip("it saw all that it knows")
+	}
+	if strings.Contains(news, "look at "+kind+", but you do not know") || !strings.Contains(news, "look at the unicorns, but you do not know what that is") {
+		t.Errorf("it wanted to look at %q and heard %s", kind, news)
+	}
+}
+
+// It can look at the sky, at the ground and in a direction, though none of
+// these is a thing.
+func TestItLooksAtWhatIsNoThing(t *testing.T) {
+	t.Parallel()
+	news := ""
+	s := script(t, nil, steps(mind.Wish{Do: mind.DoLook, What: "the sky"}, mind.Wish{Do: mind.DoWatch, What: "stars", Count: 2}, mind.Wish{Do: mind.DoLook, What: "north"}, mind.Wish{Do: mind.DoLook, What: "ground.grass"}, mind.Wish{Do: mind.DoLook, What: "the unicorn"}),
+		func(q mind.Question) mind.Answer { news += strings.Join(q.Scene.News, "\n"); return goOn(q) })
+	s.l.over = func() bool { return s.n >= 4 }
+	s.l.run(t, 6000)
+	for _, want := range []string{"look at the sky: done", "watch the sky: done", "explore to the north: done", "look at the grass: done", "look at the unicorn, but you do not know what that is"} {
+		if !strings.Contains(news, want) {
+			t.Errorf("it was not told %q: %s", want, news)
+		}
+	}
+	if s.l.came["wait completed"] < 4 {
+		t.Errorf("%s: %v", verbs(s.l), s.l.came)
 	}
 }

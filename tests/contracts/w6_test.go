@@ -74,12 +74,12 @@ func TestW6Contracts(t *testing.T) {
 		}
 	}
 	manifest := fixture("WorldManifest", "island")
-	if manifest["protocolVersion"] != "10.1.0" {
+	if manifest["protocolVersion"] != "10.3.0" {
 		t.Fatal(manifest["protocolVersion"])
 	}
 	manifest["protocolVersion"] = "8.0.0"
 	check("WorldManifest", manifest, false)
-	manifest["protocolVersion"] = "10.1.0"
+	manifest["protocolVersion"] = "10.3.0"
 	rules := fixture("WorkshopRules", "kiln")
 	view := fixture("WorkshopView", "local")
 	bound := func(name string, doc object, field string, limit int) {
@@ -91,7 +91,7 @@ func TestW6Contracts(t *testing.T) {
 			check(name, candidate, n == limit)
 		}
 	}
-	bound("WorldManifest", manifest, "recipes", 128)
+	bound("WorldManifest", manifest, "recipes", 256)
 	delete(manifest, "workshop")
 	check("WorldManifest", manifest, false)
 	for field, limit := range map[string]int{"items": 256, "tools": 16, "stations": 32, "objects": 64} {

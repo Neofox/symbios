@@ -2,7 +2,7 @@
 
 At build time this guide loads the installed island and asks Go for the first creature’s observation. A creature acts by a script of commands, or by a mind that connects to the world.
 
-The creature gets weather from its own region. It can recognize visible ground and plant condition bands. The [private lab inspector](/lab) also shows exact water depth, groundwater, nutrients and the cause of plant stress. These measurements stay out of the creature’s observation.
+The creature feels the same weather as the whole island. It can recognize visible ground and plant condition bands. The [private lab inspector](/lab) also shows exact water depth, groundwater, nutrients and the cause of plant stress. These measurements stay out of the creature’s observation.
 
 ## Finding a seam
 
@@ -42,23 +42,28 @@ The pickup takes one second. It names the original load so a late request cannot
 ## Choosing a tool or a site
 
 - Select one carried `toolItemType` explicitly. The knife is required for sap and the workbench. It halves reed gathering time. The spade halves soft-ground digging, the pick halves rock and ore digging time, and the axe halves tree clearing. Tools stay in the pack.
-- Use `place` for objects and stations. Each cell of the rotated box must be visible and within 2 m. The base needs solid support, and the entire space must be clear. A [ladder](/home#ladders) needs a solid block behind it instead, and solid ground or another ladder below. Placement takes three seconds. Use `build_block` for [walls and roofing](/materials).
+- Use `place` for objects and stations. Each cell of the rotated box must be visible, and those of its base within 2 m, so a door can be set down from the ground. The base needs solid support, and the entire space must be clear. A [ladder](/home#ladders) needs a solid block behind it instead, and solid ground or another ladder below. Placement takes three seconds. Use `build_block` for [walls and roofing](/materials).
 - Use `pick_up` to return a placed object to the pack. Name a visible object within 2 m of its box. It takes three seconds and needs room for the item. A station with a running or ready batch stays put, and so does an object another creature rests or sleeps on or has reserved for a craft. A ladder stays while a creature stands on it or above it, or while another ladder rests on it. The object's entity ID is never issued again.
 - Use `move_to` to climb. Name the ladder's cell and the creature stops there, at walking speed all the way. It can then `dig`, `build_block`, `place` or `pick_up` from the rung.
 - Use `build_block` in your own feet cell to rise by one block, if there is room for your head. `dig` the block you stand on to come down again. So a creature climbs as high as it has blocks.
 - Use `inscribe` to write on a [sign](/recipes#sign), paint on an [easel](/recipes#easel) or carve a [stone](/recipes#carving) within 2 m. The more there is to it, the longer it takes, a minute and a half at most. Doing it again replaces what was there, and taking the object away loses it.
-- Use `play` with a carried [flute](/recipes#flute) and a tune of up to a minute. Everybody who watches hears it.
+- A [book](/recipes#book) takes pages instead: each `inscribe` adds one, twelve at most. A [flag](/recipes#flag) can be painted like an easel.
+- Use `play` with a carried [flute](/recipes#flute) or [drum](/recipes#drum) and a tune of up to a minute. Everybody who watches hears it.
 - Use `fish` with a carried [rod](/recipes#rod) and name a surface cell of any open water within 5 m, the sea too. One cast takes 20 seconds. Something hangs on the line two times in ten, twice as often around sunrise and sunset, and more often in rain. Nothing ever bites in water of less than 5,000 litres.
 - Use `break_ice` with something hard from the pack, a [tool](/recipes#pick) or a block such as cobble, on a surface cell of a frozen pool within 2 m. It takes 6 seconds with a pick and 12 with a cobble. At the hole one can drink, draw water and fish. In the frost it closes after three hours.
+- Use `put_in` and `take_out` at a [chest](/recipes#chest) within 2 m: up to 64 of one item at a time. It holds 24 stacks. From close by one sees what is in it. While something is in it, nobody can pick it up.
+- About once an hour something small turns up where nobody is looking: a shell, sea glass, driftwood, a starfish, a coin or a bottle on the beach, a feather in the meadow, a pine cone in the forest, a pebble by the rocks. `pick_up` takes it along, and what nobody takes is gone after three days. `inspect` a bottle first: there is a letter in it.
 - Light a [campfire](/recipes#campfire) by loading it with 3 logs, 6 planks or 8 twigs. It burns for 12, 6 or 4 minutes, gives light and warms whoever is within 5 m. Take the charcoal out before you light it again.
+- A [stove](/recipes#stove) takes the same wood and burns for 96, 48 or 32 minutes, so it can heat a room. It warms no farther than a campfire, and not through a wall or a shut door.
+- Use `handle_animal` to `call` an animal within 40 m, `feed` it something from the pack within 12 m, `stroke` it, `throw` something for it to run after, or give it a `name`. Any animal can be stroked and named. The rest only the [dog](/animals#the-dog) understands, and while it is strange it is shy.
 - `rest` at the desk with the little computer in the cottage: to the world that is all it is. What the creature types there runs on a [computer of its own](/source/docs/adr/0031-the-creatures-own-computer.md.txt) that is connected to nothing.
 - Use `post_letter` at the letter box to write to the visitors, and `inspect` it to read what they wrote. Its bell rings all over the island while a letter waits.
 - Try to `eat` or `drink` anything in the pack, and eat straight from anything in reach, wild plants too. Food is used up. Anything else is not, and the creature learns that it is no food.
 - Each `plant`, `water`, `eat` or `drink` takes two seconds. A [draw from a pool](/water#one-litre-at-a-time) also takes two seconds. Inspecting an entity takes one second and returns only its public appearance.
-- Rest for 1 second to 1 hour, sleep for 1 minute to 12 hours (default 1 hour), or wait for 0.1 to 600 seconds. World time keeps running. The four needs stay fixed.
+- Rest for 1 second to 1 hour, sleep for 1 minute to 12 hours (default 1 hour), or wait for 0.1 to 600 seconds. World time keeps running. Food and water fall while the creature is awake and more slowly in its sleep, and energy comes back with rest and sleep. At zero nothing worse happens.
 
 The table gives configured time limits. The actual duration depends on the action, selected tool and recipe. The list at spawn comes from the opening observation.
 
 <!--@include: ./.generated/actions.md-->
 
-<!-- sources:worlds/island/manifest.json internal/world/observe.go internal/world/actions.go internal/world/pick_up.go internal/world/ladder.go internal/world/works.go internal/world/letters.go internal/world/edit.go internal/mind/decide.go -->
+<!-- sources:worlds/island/manifest.json internal/world/observe.go internal/world/actions.go internal/world/pick_up.go internal/world/ladder.go internal/world/works.go internal/world/letters.go internal/world/containers.go internal/world/finds.go internal/world/edit.go internal/mind/decide.go -->

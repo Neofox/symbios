@@ -4,8 +4,8 @@ import { liesDown, onStep } from "./creature.ts";
 import { SEAT_TOP, SITS_OUT } from "./desk.ts";
 
 /**
- * Where a creature's model is drawn when that is not its own position: in a bed, on a seat, at a machine or
- * against a ladder's rungs. The kernel's walk ends beside a bed, a seat or a desk and climbs up the middle
+ * Where a creature's model is drawn when that is not its own position: in a bed, on a seat or a rug, at a
+ * machine, against a ladder's rungs or right before an animal that it strokes. The kernel's walk ends beside a bed, a seat or a desk and climbs up the middle
  * of a ladder's cell, and the entity stays there. Pure and cosmetic.
  */
 
@@ -14,7 +14,7 @@ export interface Stance extends Vec3 {
 }
 
 export interface Perch extends Stance {
-  readonly kind: "bed" | "seat" | "desk" | "ladder";
+  readonly kind: "bed" | "seat" | "rug" | "desk" | "ladder" | "beside";
   /** The same while the creature stays on the same bed, on the same seat, at the same desk or in the same column of rungs. */
   readonly id: string;
   /** On a ladder: how far up its block the creature is, from 0 to 1. The rungs repeat with each block. */
@@ -27,6 +27,8 @@ export interface Surroundings {
   readonly objects: readonly ObjectRule[];
   /** An asset's height in metres. */
   height(assetId: string): number | undefined;
+  /** Where one sits on an asset that says so, in its own frame: a chair, whose back is higher than its seat. */
+  seat?(assetId: string): Vec3 | undefined;
   /** World Y of the block that would hold a creature's feet up there, if any. */
   support?(x: number, y: number, z: number): number | undefined;
 }
@@ -44,8 +46,15 @@ const BED_EDGE = 4.5 * VOXEL;
 const LADDER_OUT = 5.5 * VOXEL;
 /** A seat no lower and no higher than this, or the creature sits on the ground. */
 const SEAT_METERS = { min: 0.2, max: 0.75 };
+/** Something no higher than this is a rug: one walks over it, and sits on it as on the ground. */
+export const RUG_METERS = 0.1;
 /** A bed this near the creature's middle, on its floor, is the one it sleeps in. */
 const BED_REACH = 0.8;
+/**
+ * From the middle of a creature to that of an animal whose head is under its right paw, ahead and aside, in
+ * metres: the muzzle goes past its flank, under the arm. And the farthest that it is moved for that.
+ */
+const STROKES = { ahead: 0.95, aside: 0.42 }, STEPS_UP = 1;
 /** Feet this far over the floor are on the rungs. */
 const OFF_FLOOR = 0.04;
 
@@ -81,7 +90,19 @@ export function perchFor(pose: Vec3 & Pick<VisualPose, "yaw" | "visualSpeed" | "
   const { activity } = pose;
   if (liesDown(asleep, activity)) return bedPerch(pose, around);
   if (activity?.kind === "rest" && activity.phase === "perform") return seatPerch(pose, around);
+  if (activity?.kind === "handle_animal" && activity.how === "stroke" && activity.phase === "perform") return strokePerch(pose, around);
   return ladderPerch(pose, around);
+}
+
+/** So near to an animal that its paw is on it, on the way between them. */
+function strokePerch(pose: Vec3 & Pick<VisualPose, "yaw" | "activity">, { entities }: Surroundings): Perch | undefined {
+  const animal = entities.get(pose.activity?.targetEntityId ?? "");
+  if (!animal) return undefined;
+  const { x, z } = animal.transform.position, dx = x - pose.x, dz = z - pose.z, far = Math.hypot(dx, dz);
+  if (far < 0.05) return undefined;
+  const yaw = Math.atan2(dx, dz), ideal = from({ x, y: pose.y, z, yaw }, STROKES.aside, -STROKES.ahead);
+  const sx = ideal.x - pose.x, sz = ideal.z - pose.z, step = Math.min(1, STEPS_UP / Math.hypot(sx, sz));
+  return { kind: "beside", id: `beside ${animal.id}`, x: pose.x + sx * step, y: pose.y, z: pose.z + sz * step, yaw };
 }
 
 /** The bed the sleep names; a sleeper whose target is not known has the bed it stands next to. */
@@ -108,7 +129,7 @@ function bedPerch(pose: Vec3 & Pick<VisualPose, "activity">, { entities, volume 
   return { kind: "bed", id: `bed ${bed.id}`, ...from(at, 0, BED_FOOTWARD), y: at.y + BED_TOP, yaw: at.yaw };
 }
 
-function seatPerch(pose: Vec3 & Pick<VisualPose, "yaw" | "activity">, { entities, volume, height }: Surroundings): Perch | undefined {
+function seatPerch(pose: Vec3 & Pick<VisualPose, "yaw" | "activity">, { entities, volume, height, seat: sits }: Surroundings): Perch | undefined {
   const seat = entities.get(pose.activity?.targetEntityId ?? "");
   if (seat?.construction === undefined || !seat.affordances?.includes("rest")) return undefined;
   const at = objectStance(seat.construction, volume);
@@ -121,11 +142,17 @@ function seatPerch(pose: Vec3 & Pick<VisualPose, "yaw" | "activity">, { entities
     const side = right < 0 ? -1 : 1;
     return { kind: "seat", id, ...from(at, side * BED_EDGE, 0), y: at.y + BED_TOP, yaw: wrapAngle(at.yaw + (side * Math.PI) / 2) };
   }
+  // With its back to the chair's.
+  const own = sits?.(seat.assetId);
+  if (own) return { kind: "seat", id, ...from(at, own.x, own.z), y: at.y + own.y, yaw: at.yaw };
   const top = height(seat.assetId);
-  if (top === undefined || top < SEAT_METERS.min || top > SEAT_METERS.max) return undefined;
-  // Square on the seat, facing the side it came from.
+  if (top === undefined || top > SEAT_METERS.max) return undefined;
   const dx = pose.x - at.x, dz = pose.z - at.z;
   const toward = Math.hypot(dx, dz) < 1e-3 ? pose.yaw : Math.atan2(dx, dz);
+  // In the middle of a rug, and turned to where it came from.
+  if (top <= RUG_METERS) return { kind: "rug", id: `rug ${seat.id}`, x: at.x, y: at.y + top, z: at.z, yaw: toward };
+  if (top < SEAT_METERS.min) return undefined;
+  // Square on the seat, facing the side it came from.
   const quarter = Math.PI / 2;
   return { kind: "seat", id, x: at.x, y: at.y + top, z: at.z, yaw: wrapAngle(at.yaw + Math.round((toward - at.yaw) / quarter) * quarter) };
 }

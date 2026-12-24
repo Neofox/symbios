@@ -202,7 +202,7 @@ func (s *State) EnvironmentForRegion(id contracts.WeatherRegion) (contracts.Envi
 	}
 	t := s.weather.UpdatedTick
 	condition := r.condition()
-	return contracts.Environment{TimeOfDay: sky.DayFraction, Daylight: light, Region: &id, SeasonalCondition: &condition, Variables: []contracts.EnvironmentValue{
+	return contracts.Environment{TimeOfDay: sky.DayFraction, Daylight: light, Region: &id, SeasonalCondition: &condition, Phenomena: s.phenomena(r, sky), Variables: []contracts.EnvironmentValue{
 		value(contracts.EnvironmentVariableDaylight, light, contracts.SensorUnitRelative, s.Tick),
 		value(contracts.EnvironmentVariableAirTemperature, float64(r.TemperatureDeciC)/10, contracts.SensorUnitCelsius, t),
 		value(contracts.EnvironmentVariableHumidity, float64(r.HumidityPermille)/10, contracts.SensorUnitPercent, t),

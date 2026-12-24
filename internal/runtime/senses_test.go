@@ -38,7 +38,7 @@ func TestAMindIsNotToldWhatIsFood(t *testing.T) {
 			foods = append(foods, item.ItemType)
 		}
 	}
-	if len(foods) != 13 || len(meals) != 14 {
+	if len(foods) != 18 || len(meals) != 19 {
 		t.Fatalf("%d foods, %d meals", len(foods), len(meals))
 	}
 	raw, err := os.ReadFile(digAndBuildObservation)
@@ -56,7 +56,7 @@ func TestAMindIsNotToldWhatIsFood(t *testing.T) {
 		o.Self.Body.HeldItem = &item
 		o.Self.Inventory = &c.Inventory{Capacity: 16, Items: stack}
 		o.VisibleEntities = []c.ObservedEntity{{EntityID: "ent_000010", Kind: c.EntityKindFlora, Label: "berry bush", Affordances: []c.ActionKind{"inspect", "eat", "drink", "gather"},
-			Products: product, Resource: &c.ObservedResource{ResourceType: item, Fill: c.ResourceFillFull}}}
+			Holds: stack, Products: product, Resource: &c.ObservedResource{ResourceType: item, Fill: c.ResourceFillFull}}}
 		o.Scenery = []c.ObservedScenery{{ID: "scn_000010", Kind: "scenery.herb", Products: product}}
 		o.Blocks.Placeable = []c.Slug{item}
 		o.Workshop = &c.WorkshopView{Recipes: []c.RecipeOffer{{RecipeID: "recipe.pie", Inputs: stack, Outputs: stack, StationEntityIDs: []c.EntityID{}}},
@@ -70,8 +70,8 @@ func TestAMindIsNotToldWhatIsFood(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if n := strings.Count(string(before), `"food.`); n != 10 {
-			t.Fatalf("the world names %s in %d places; the test covers 10", item, n)
+		if n := strings.Count(string(before), `"food.`); n != 11 {
+			t.Fatalf("the world names %s in %d places; the test covers 11", item, n)
 		}
 		if strings.Contains(string(seen), "food.") || !strings.Contains(string(seen), string(s.name(item))) {
 			t.Errorf("%s: %s", item, seen)
@@ -90,6 +90,7 @@ func TestAMindIsNotToldWhatIsFood(t *testing.T) {
 			{InventoryChangedEvent: &c.InventoryChangedEvent{EntityID: "ent_000001", ItemType: item, Delta: 1, QuantityAfter: 1}},
 			{InspectedEvent: &c.InspectedEvent{Entity: o.VisibleEntities[0]}},
 			{FishedEvent: &c.FishedEvent{BodyID: "wb_pond", ItemType: &item}},
+			{AnimalDeedEvent: &c.AnimalDeedEvent{AnimalID: "ent_000200", Deed: c.AnimalDeedAte, ItemType: &item}},
 		} {
 			told, err := c.Encode(s.hear(c.WorldEvent{Seq: 1, WorldID: "wld_island", SubjectIDs: []c.EntityID{}, Payload: e}))
 			if err != nil || strings.Contains(string(told), "food.") || strings.Contains(string(told), `"eat"`) {
@@ -113,6 +114,8 @@ func TestAMindsNamesFindTheirItems(t *testing.T) {
 		for _, a := range []c.ActionParams{
 			{EatParams: &c.EatParams{ItemType: &told}}, {DrinkParams: &c.DrinkParams{ItemType: &told}},
 			{GatherParams: &c.GatherParams{TargetEntityID: new(c.EntityID("ent_000010")), ItemType: &told}},
+			{PutInParams: &c.PutInParams{TargetEntityID: "ent_000010", ItemType: told, Quantity: 1}}, {TakeOutParams: &c.TakeOutParams{TargetEntityID: "ent_000010", ItemType: told, Quantity: 1}},
+			{HandleAnimalParams: &c.HandleAnimalParams{TargetEntityID: "ent_000010", How: c.AnimalHandlingFeed, ItemType: &told}},
 		} {
 			cmd, known := s.mean(c.ActionCommand{Action: a})
 			var got *c.Slug
@@ -123,6 +126,12 @@ func TestAMindsNamesFindTheirItems(t *testing.T) {
 				got = a.DrinkParams.ItemType
 			case a.GatherParams != nil:
 				got = a.GatherParams.ItemType
+			case a.PutInParams != nil:
+				got = &a.PutInParams.ItemType
+			case a.TakeOutParams != nil:
+				got = &a.TakeOutParams.ItemType
+			case a.HandleAnimalParams != nil:
+				got = a.HandleAnimalParams.ItemType
 			}
 			if !known || *got != item.ItemType || told != s.name(item.ItemType) {
 				t.Errorf("%s was told as %s and came back as %s", item.ItemType, told, *got)
@@ -132,5 +141,15 @@ func TestAMindsNamesFindTheirItems(t *testing.T) {
 	guess := c.Slug("food.berry")
 	if _, known := s.mean(c.ActionCommand{Action: c.ActionParams{EatParams: &c.EatParams{ItemType: &guess}}}); known {
 		t.Error("a name no mind was told works")
+	}
+}
+
+// Nor by what an animal has in its mouth, or what lies there for it.
+func TestWhatLiesForAnAnimalIsNoFoodByName(t *testing.T) {
+	s, _ := islandSenses(t)
+	body := c.AnimalBody{Species: "animal.dog", Mode: c.AnimalModeWalk, Trust: new(c.AnimalTrustStrange), After: &c.AnimalPrey{ItemType: "food.fish"}, Carries: new(c.Slug("food.apple"))}
+	seen := s.see(c.Observation{VisibleEntities: []c.ObservedEntity{{EntityID: "ent_find000001", Kind: c.EntityKindAnimal, Label: "dog", Animal: &body}}}).VisibleEntities[0].Animal
+	if seen.After.ItemType != "material.fish" || *seen.Carries != "material.apple" || body.After.ItemType != "food.fish" {
+		t.Errorf("a mind is told of %s and %s, and the world keeps %s", seen.After.ItemType, *seen.Carries, body.After.ItemType)
 	}
 }

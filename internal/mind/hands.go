@@ -72,6 +72,12 @@ type Step struct {
 	Sketch *Piece         `json:"sketch,omitzero"`
 	Drawn  contracts.Tick `json:"drawn,omitzero"`
 	Ready  bool           `json:"ready,omitzero"` // it stands before what it is going to paint or carve
+	// Of the first of its items how many it has moved in or out of a chest, and
+	// how many it is moving (keep.go).
+	Moved int64 `json:"moved,omitzero"`
+	Lot   int64 `json:"lot,omitzero"`
+	// Aside is how many things it laid aside to make room in its pack.
+	Aside int `json:"aside,omitzero"`
 }
 
 // outcome is how a step stands.
@@ -113,6 +119,11 @@ func (m *Mind) carry(o contracts.Observation, seen []thing) bool {
 	in := &m.Inner
 	for len(in.Steps) > 0 {
 		s := &in.Steps[0]
+		if s.Began == 0 && m.restless(o, *s) {
+			m.heard("You meant to %s again, and you had hardly got up. Your legs want to do something first.", s.words())
+			in.Steps, in.Free = in.Steps[1:], m.Tick
+			continue
+		}
 		if s.Began == 0 {
 			s.Began, s.Had = max(1, m.Tick), held(o, s.Kind)
 		}
@@ -245,17 +256,45 @@ func (s Step) words() string {
 	case DoIce:
 		return "break the ice"
 	case DoFire:
+		if s.Kind == stove {
+			return "light a fire in the stove"
+		}
 		return "light a fire"
 	case DoDesk:
 		return "use the machine"
+	case DoCall:
+		return "call " + what
+	case DoFeed:
+		if len(s.Items) == 0 {
+			return "feed " + what
+		}
+		return "feed " + what + " with " + plain(s.Items[0])
+	case DoStroke:
+		return "stroke " + what
+	case DoThrow:
+		return "throw " + and(s.Items) + " for " + what
+	case DoNameThing:
+		return "call " + what + " " + s.Words + " from now on"
+	case DoPutIn, DoTakeOut:
+		n := ""
+		if s.Count > 0 {
+			n = fmt.Sprintf("%d ", s.Count)
+		}
+		if s.Do == DoPutIn {
+			return "put " + n + and(s.Items) + " into " + what
+		}
+		return "take " + n + and(s.Items) + " out of " + what
 	case DoWrite:
+		if s.Work != nil && s.Work.Pages != nil {
+			return "write a page" + s.subject() + " in a book"
+		}
 		return "write" + s.subject() + " on a sign"
 	case DoPaint:
 		return "paint" + s.subject()
 	case DoCarve:
 		return "carve" + s.subject()
 	case DoPlay:
-		return "play" + s.subject() + " on the flute"
+		return "play" + s.subject() + " on " + the(cmp.Or(s.Kind, flute))
 	case DoSend:
 		return "send a letter to the visitors"
 	case DoRead:
@@ -274,6 +313,13 @@ func (m *Mind) perform(o contracts.Observation, seen []thing, s *Step) (outcome,
 	did := func(v Verb) bool { return last == v && came == Good }
 	if last != "" && came != Good {
 		s.Tries++
+	}
+	if came == Result(contracts.ActionReasonCodeInventoryFull) {
+		if m.makesRoom(o, s) {
+			return acting, ""
+		} else if last == Make {
+			return stuck, came
+		}
 	}
 	switch s.Do {
 	case DoGo:
@@ -304,17 +350,38 @@ func (m *Mind) perform(o contracts.Observation, seen []thing, s *Step) (outcome,
 		if s.Thing == "" && held(o, s.Kind) > 0 {
 			return done, "in_its_paws"
 		}
+		if s.Kind == sky {
+			if s.Got++; s.Got > s.Count {
+				return done, ""
+			}
+			return m.act(s, Idea{Verb: Gaze, Why: "It looks up at the sky."}, contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: 8000}}, o), ""
+		}
+		if ground, ok := strings.CutPrefix(s.Kind, groundGroup); ok && s.Thing == "" {
+			switch {
+			case did(Stay):
+				return done, ""
+			case did(GoTo):
+				return m.act(s, Idea{Verb: Stay, Kind: s.Kind, Why: "It has a look at the " + plain(ground) + "."}, contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: 4000}}, o), ""
+			case last != "" || !m.toGround(o, s, ground):
+				return stuck, "nowhere_to_find"
+			}
+			return acting, ""
+		}
 		if did(Inspect) || did(Stay) || did(Watch) {
 			if s.Got++; s.Got >= s.Count {
 				return done, ""
 			}
 		}
-		t, how, why := m.reach(o, seen, s, last, came)
+		// One looks at a shy animal from where one is. It would run from a closer look.
+		t, how, why := find(seen, s), acting, Result("")
+		if t == nil || t.trust() != contracts.AnimalTrustStrange {
+			t, how, why = m.reach(o, seen, s, last, came)
+		}
 		if t == nil {
 			return how, why
 		}
 		idea := Idea{Thing: t.id, Kind: t.kind}
-		if s.Do == DoLook && t.entity != nil && slices.Contains(t.entity.Affordances, contracts.ActionKindInspect) && last != Inspect {
+		if s.Do == DoLook && t.trust() != contracts.AnimalTrustStrange && t.entity != nil && slices.Contains(t.entity.Affordances, contracts.ActionKindInspect) && last != Inspect {
 			idea.Verb = Inspect
 			return m.act(s, idea, contracts.ActionParams{InspectParams: &contracts.InspectParams{TargetEntityID: t.entity.EntityID}}, o), ""
 		}
@@ -377,6 +444,9 @@ func (m *Mind) perform(o contracts.Observation, seen []thing, s *Step) (outcome,
 		if t.entity == nil || came == Result(contracts.ActionReasonCodeNotPickable) {
 			return stuck, Result(contracts.ActionReasonCodeNotPickable)
 		}
+		if idea, p, ok := m.opens(t); ok {
+			return m.act(s, idea, p, o), ""
+		}
 		return m.act(s, Idea{Verb: PickUp, Thing: t.id, Kind: t.kind}, contracts.ActionParams{PickUpParams: &contracts.PickUpParams{TargetEntityID: t.entity.EntityID}}, o), ""
 	case DoPlant:
 		if did(Plant) {
@@ -415,6 +485,10 @@ func (m *Mind) perform(o contracts.Observation, seen []thing, s *Step) (outcome,
 		return m.lights(o, seen, s, last, came)
 	case DoDesk:
 		return m.sits(o, seen, s, last, came)
+	case DoPutIn, DoTakeOut:
+		return m.stows(o, seen, s, last, came)
+	case DoCall, DoFeed, DoStroke, DoThrow, DoNameThing:
+		return m.deals(o, seen, s, last, came)
 	}
 	return stuck, "cannot"
 }
@@ -633,7 +707,7 @@ func (m *Mind) obtain(o contracts.Observation, seen []thing, s *Step, item strin
 	if m.collect(o, s, item) {
 		return acting, ""
 	}
-	if m.pluck(o, seen, s, item) || m.quarry(o, seen, s, item) {
+	if m.fetch(o, seen, s, item, want, chestNear) || m.lift(o, seen, s, item) || m.pluck(o, seen, s, item) || m.quarry(o, seen, s, item) {
 		return acting, ""
 	}
 	skill := m.Known.maker(item)
@@ -649,6 +723,9 @@ func (m *Mind) obtain(o contracts.Observation, seen []thing, s *Step, item strin
 	}
 	if s.Walks < stepWalks && m.revisit(o, seen, s, item) {
 		s.Walks++
+		return acting, ""
+	}
+	if m.fetch(o, seen, s, item, want, chestFar) {
 		return acting, ""
 	}
 	return stuck, Result("lacks:" + item)
@@ -822,7 +899,10 @@ func cellName(b contracts.BlockPos) string { return fmt.Sprintf("cell %d,%d,%d",
 // the block it stands on, digs no deep holes, and spares what it built.
 func (m *Mind) dig(o contracts.Observation, s *Step, kind string) (outcome, Result) {
 	ground := strings.TrimPrefix(kind, groundGroup)
-	if pack := o.Self.Inventory; pack != nil && int64(len(pack.Items)) >= pack.Capacity && held(o, "block."+ground) == 0 {
+	if o.Self.Inventory != nil && spare(o) <= 0 && held(o, "block."+ground) == 0 {
+		if m.makesRoom(o, s) {
+			return acting, ""
+		}
 		return stuck, Result(contracts.ActionReasonCodeInventoryFull)
 	}
 	from, here := o.Self.Transform.Position, o.Blocks.Cell
@@ -1118,7 +1198,13 @@ func (m *Mind) toStation(o contracts.Observation, seen []thing, s *Step, kind st
 // high. It feels that when it carries one. What is not here covers one.
 var sizes = map[string][3]int64{"furniture.bed": {2, 3, 2}, "furniture.table": {3, 3, 2}, "furniture.door": {2, 1, 6}, "furniture.window": {2, 1, 3}, "furniture.print": {2, 1, 3}, "material.dyed_cloth": {2, 1, 3},
 	"furniture.sign": {2, 1, 3}, "furniture.easel": {2, 1, 3}, "furniture.carving": {2, 2, 2}, "furniture.letter_box": {1, 1, 3}, "material.torch": {1, 1, 3},
-	"station.workbench": {3, 2, 3}, "station.loom": {3, 1, 3}, "station.kiln": {2, 2, 3}, "station.mill": {2, 2, 3}, "station.still": {2, 2, 3}, campfire: {2, 2, 2}}
+	"station.workbench": {3, 2, 3}, "station.loom": {3, 1, 3}, "station.kiln": {2, 2, 3}, "station.mill": {2, 2, 3}, "station.still": {2, 2, 3}, campfire: {2, 2, 3}, stove: {2, 2, 4}, "furniture.terminal": {2, 1, 3},
+	"furniture.chest": {2, 1, 2}, "furniture.chair": {1, 1, 3}, "furniture.shelf": {2, 1, 3}, "furniture.rug": {3, 2, 1}, "furniture.vase": {1, 1, 2}, "furniture.flower_pot": {1, 1, 3},
+	"furniture.flag": {2, 1, 4}, "furniture.scarecrow": {2, 1, 4}, "furniture.birdhouse": {1, 1, 4}, "furniture.wind_chime": {2, 1, 4}, "furniture.sundial": {2, 2, 3}, "furniture.bell": {2, 1, 4},
+	"furniture.telescope": {2, 2, 4}, "furniture.glass_lamp": {1, 1, 2}, "curio.feather": {1, 1, 2}}
+
+// setReach is how far off it can set something down, in centimetres.
+const setReach = 199
 
 // spots are the places on the ground round it where something of that size could
 // stand, the ones with a gap to walk through first.
@@ -1144,7 +1230,7 @@ func (m *Mind) spots(o contracts.Observation, across, deep int64) []contracts.Bl
 			for x := range across {
 				for z := range deep {
 					c := [2]int64{here.X + at[0] + x, here.Z + at[1] + z}
-					ok = ok && ground[c] && !blocked[c] && !m.Inner.Project.covers(c)
+					ok = ok && ground[c] && !blocked[c] && !m.Inner.Project.covers(c) && distance(o.Self.Transform.Position, middle(o, contracts.BlockPos{X: c[0], Y: here.Y, Z: c[1]})) <= setReach
 				}
 			}
 			if ok {
@@ -1183,11 +1269,16 @@ func (m *Mind) setDown(o contracts.Observation, seen []thing, s *Step, item stri
 // walledIn is how many walks in a row found no way before it breaks out.
 const walledIn = 8
 
-// wayOut breaks out of where there is no way from: it takes a piece out of the
-// wall, or, in a pit, digs itself a stair.
+// wayOut breaks out of where there is no way from: it picks up what it has set
+// down round itself, takes a piece out of the wall, or, in a pit, digs a stair.
 func (m *Mind) wayOut(o contracts.Observation) bool {
 	if m.Known.Walled < walledIn {
 		return false
+	}
+	if t := m.inItsWay(o); t != nil {
+		m.Known.Walled = 0
+		m.do(Idea{Verb: PickUp, Thing: t.id, Kind: t.kind, Why: "There is no way out of here, and the " + plain(t.kind) + " is in its way."}, contracts.ActionParams{PickUpParams: &contracts.PickUpParams{TargetEntityID: t.entity.EntityID}}, o)
+		return true
 	}
 	here := o.Blocks.Cell
 	solid := map[contracts.BlockPos]string{}
@@ -1244,6 +1335,25 @@ func (m *Mind) wayOut(o contracts.Observation) bool {
 		m.Known.Walled = 0
 	}
 	return true
+}
+
+// inItsWay is the nearest thing right beside it that it can pick up.
+func (m *Mind) inItsWay(o contracts.Observation) *thing {
+	if spare(o) == 0 {
+		return nil
+	}
+	var best *thing
+	for _, a := range o.AvailableActions {
+		if a.Kind != contracts.ActionKindPickUp {
+			continue
+		}
+		for _, t := range things(o) {
+			if t.entity != nil && t.cm <= 170 && !strings.HasPrefix(t.kind, curio) && slices.Contains(a.TargetEntityIDs, t.entity.EntityID) && m.Known.Avoid[t.id] <= m.Tick && (best == nil || t.cm < best.cm) {
+				best = &t
+			}
+		}
+	}
+	return best
 }
 
 // aside walks a few metres on, to where there may be room.

@@ -129,12 +129,12 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 	if err := json.Unmarshal(ckpttest.Read(t, b)["schedule"], &schedule); err != nil {
 		t.Fatal(err)
 	}
-	if head.Version != CheckpointVersion || CheckpointVersion != 22 || head.Protocol != contracts.CurrentProtocolVersion || head.EventCursor != 42 {
+	if head.Version != CheckpointVersion || CheckpointVersion != 23 || head.Protocol != contracts.CurrentProtocolVersion || head.EventCursor != 42 {
 		t.Fatalf("version %d (const %d), protocol %q, eventCursor %d", head.Version, CheckpointVersion, head.Protocol, head.EventCursor)
 	}
 	wantJSON := []map[string]any{
 		{"name": "liquids", "version": 10.0, "cadence": 5.0, "phase": 0.0},
-		{"name": "actions", "version": 15.0, "cadence": 1.0, "phase": 0.0},
+		{"name": "actions", "version": 17.0, "cadence": 1.0, "phase": 0.0},
 	}
 	if !reflect.DeepEqual(schedule, wantJSON) {
 		t.Fatalf("saved schedule %v, want %v", schedule, wantJSON)
@@ -143,7 +143,7 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := r.schedule, []ScheduleEntry{{"liquids", 10, 5, 0}, {"actions", 15, 1, 0}}; !reflect.DeepEqual(got, want) {
+	if got, want := r.schedule, []ScheduleEntry{{"liquids", 10, 5, 0}, {"actions", 17, 1, 0}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("restored schedule %v, want %v", got, want)
 	}
 	if r.DurableCursor() != 42 {
@@ -238,12 +238,12 @@ func TestRestoreRejectsPreviousCheckpoints(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, old := range []int{8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20} {
+	for _, old := range []int{8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22} {
 		_, err = RestoreCheckpoint(patchCheckpoint(t, b, "version", old), s.bundle)
 		if err == nil {
 			t.Fatalf("a version %d checkpoint restored", old)
 		}
-		for _, w := range []string{"version " + strconv.Itoa(old), "version 22"} {
+		for _, w := range []string{"version " + strconv.Itoa(old), "version 23"} {
 			if !strings.Contains(err.Error(), w) {
 				t.Errorf("error %q does not name %s", err, w)
 			}
@@ -307,7 +307,7 @@ func TestKernelRefusesAChangedSchedule(t *testing.T) {
 					t.Errorf("error %q does not name %s", err, w)
 				}
 			}
-			if want := []ScheduleEntry{{"liquids", 10, 5, 0}, {"actions", 15, 1, 0}}; !reflect.DeepEqual(r.schedule, want) {
+			if want := []ScheduleEntry{{"liquids", 10, 5, 0}, {"actions", 17, 1, 0}}; !reflect.DeepEqual(r.schedule, want) {
 				t.Errorf("a refused kernel rewrote the schedule: %v", r.schedule)
 			}
 		})
@@ -527,12 +527,12 @@ func TestCheckpoint20Island(t *testing.T) {
 		hash string
 	}{
 		{0, "84f43286c83a0e6c5c208539cb06b898ad7da66775639f7248087a50f52298c0"},
-		{3001, "cc4a177666299500da1074ac2c7d42ef0eb1030d890cd380cdd1d36c6d3af3b4"},
-		{12000, "6b2dce740c82a376a0bf5b58b64af360be6a12c8c6a89b4d5ff4c85251c0001d"},
+		{3001, "d7779b4a31887b57d120b70752e8775d8a2255179958bba529191855e03b134d"},
+		{12000, "e9b1c2910fbbee73c10772582331b7bd5a1d2bbe3f65cfa96cedefd595161652"},
 		// The largest checkpoint of the first simulated day under format 16,
 		// on the island before W2.2. The W2.2 island's checkpoint keeps
 		// growing through the day.
-		{51000, "2a011cdfdb0cc7cf3c38e9331e5ded5fbf1c2a721771914ca9256bc44d25bdab"},
+		{51000, "ced28f9e0be5a1ee0208588ab4155ccc2f9761112f50776ea0314ffaacfb5a9f"},
 	} {
 		for s.Tick < tc.tick {
 			out, err := k.Step(s)
@@ -569,8 +569,8 @@ func TestCheckpoint20Island(t *testing.T) {
 			}
 		}
 		h, sections, err := decodeEnvelopeForBundle(b, s.bundle)
-		if err != nil || h.Version != 22 {
-			t.Fatalf("expected format 22: %v", err)
+		if err != nil || h.Version != 23 {
+			t.Fatalf("expected format 23: %v", err)
 		}
 		header, err := json.Marshal(h)
 		if err != nil {

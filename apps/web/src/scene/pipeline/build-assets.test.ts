@@ -50,11 +50,13 @@ it("keeps every workshop mesh inside its rotated footprint and exports the stati
   const stations = new Set(workshop.stations.map(s => s.assetId));
   const held = workshop.tools.map(t => `item.${t.itemType}`);
   const placed = workshop.objects.map(o => o.assetId);
-  // The climbable ladder and the door are placed but walk-through; every other placed object blocks.
+  // One walks through a door and a ladder, and over a rug, a book and all that is found. Every other placed object blocks.
   const climbable = new Set(workshop.objects.filter(o => o.climbable).map(o => o.assetId));
-  const walkThrough = new Set(["furniture.door", ...climbable]);
-  expect(stations.size).toBe(6);
-  expect(placed).toHaveLength(22);
+  const finds = placed.filter(id => id.startsWith("curio."));
+  const walkThrough = new Set(["furniture.door", "furniture.rug", "furniture.book", ...climbable, ...finds]);
+  expect(stations.size).toBe(7);
+  expect(finds).toHaveLength(9);
+  expect(placed).toHaveLength(47);
   expect([...climbable]).toEqual(["furniture.ladder"]);
   expect(held).toHaveLength(4);
   for (const assetId of [...placed, ...held]) {
@@ -62,6 +64,8 @@ it("keeps every workshop mesh inside its rotated footprint and exports the stati
     if (!def?.runtime) throw new Error(`Missing runtime for ${assetId}`);
     const { footprint, blocksNavigation, boundsMeters: { min, max } } = def;
     expect(blocksNavigation, assetId).toBe(placed.includes(assetId) && !walkThrough.has(assetId));
+    const rule = workshop.objects.find(o => o.assetId === assetId);
+    if (rule) expect(def.category, assetId).toBe(rule.kind);
     expect(min.y, assetId).toBe(0);
     expect(max.y, assetId).toBeGreaterThan(0);
     for (let turn = 0; turn < 4; turn++) {

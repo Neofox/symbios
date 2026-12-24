@@ -1,7 +1,7 @@
 import type { Entity, StationJob, WorldEvent } from "@symbios/contracts";
 import { EnvironmentFixtures } from "@symbios/contracts/fixtures";
 import { expect, it } from "vitest";
-import { pickedBlocks, worldBlocks, type HudState } from "./hud.ts";
+import { animalWords, pickedBlocks, worldBlocks, type HudState } from "./hud.ts";
 import { meter, picture } from "./ui.ts";
 
 const needs = { satiety: 0.62, hydration: 0.31, energy: 0.05 };
@@ -55,6 +55,20 @@ it("tells what it plays, and that a sign is still bare", () => {
   expect(picked({ ...sign, work: { words: "Hello" } })).not.toContain("Nothing");
 });
 
+it("tells what lies in a chest, that a book is blank and a bottle empty, and that it drums", () => {
+  const objects = [["furniture.chest", {}], ["furniture.book", { bears: ["pages"] }], ["curio.bottle", { bears: ["words"] }]].map(([item, more]) => ({ itemType: item, assetId: item, kind: "furniture", affordances: ["inspect"], ...(more as object) }));
+  const said = (item: string, more: Partial<Entity> = {}) => pickedBlocks({ id: "ent_000071", kind: "furniture", assetId: item, placedItemType: item, construction: { state: "complete" }, ...more } as Entity,
+    { ...state, workshop: { stations: [], objects } } as unknown as HudState)[0]!.html;
+  expect(said("furniture.chest", { inventory: { capacity: 24, items: [{ itemType: "block.red_tile", quantity: 7 }] } })).toContain("In it: 7 red tile");
+  expect(said("furniture.chest", { inventory: { capacity: 24, items: [] } })).toContain("There is nothing in it");
+  expect(said("furniture.book")).toContain("All its pages are blank");
+  expect(said("furniture.book", { work: { pages: ["One"] } })).not.toContain("blank");
+  expect(said("curio.bottle")).toContain("There is no letter in it");
+  const plays = (heldItem: string) => html({ ...state, creature: { ...creature, creature: { ...creature.creature!, heldItem }, activity: { ...creature.activity!, kind: "play", phase: "perform" } } });
+  expect(plays("tool.drum")).toContain("Drumming");
+  expect(plays("tool.flute")).toContain("Playing a tune");
+});
+
 it("tells that it fishes, what came of a cast for a moment, and nothing about the gap between two", () => {
   const casts = { ...creature, activity: { ...creature.activity!, kind: "fish", phase: "perform" } } as Entity;
   const { activity: _, ...still } = casts;
@@ -90,6 +104,11 @@ it("tells whether a campfire burns, and what is in it", () => {
   expect(words(job("recipe.grilled_fish_twig", "running"))).toContain("Burning, with a fish on it");
   expect(words(job("recipe.fire_twig", "ready"))).toContain("Burnt out, charcoal in it");
   expect(words(job("recipe.campfire_soup", "ready"))).toContain("Burnt out, a soup is ready on it");
+  const stove = { ...station, itemType: "station.stove", assetId: "station.stove" };
+  const said = (more: Partial<Entity> = {}) => pickedBlocks({ ...fire, assetId: "station.stove", placedItemType: "station.stove", ...more }, { ...state, workshop: { stations: [stove], objects: [] } } as unknown as HudState)[0]!.html;
+  expect(said()).toContain("<h1>Stove</h1><p>Cold</p>");
+  expect(said(job("recipe.stove_log", "running"))).toContain("<p>Burning</p>");
+  expect(said(job("recipe.stove_log", "ready"))).toContain("Burnt out, charcoal in it");
 });
 
 it("escapes a label that the stream sends", () => {
@@ -100,4 +119,35 @@ it("lays a block for the smallest share, and the last one only when it is all th
   const laid = (share: number) => meter("m", share, "").match(/--full:(\d+)/)![1];
   expect([0, 0.001, 0.5, 0.999, 1].map(laid)).toEqual(["0", "1", "5", "9", "10"]);
   expect(picture("moon")).toMatch(/^<svg class="pic" viewBox="0 0 9 9" aria-hidden="true"><path d="M3 0h3v1h-3z/);
+});
+
+it("tells of a dog what it does and how it stands with the creature, in plain words", () => {
+  const says = (animal: Partial<NonNullable<Entity["animal"]>>, name = "Pip") => animalWords({ species: "animal.dog", mode: "sit", trust: "friend", ...animal }, name);
+  expect(says({})).toEqual(["Sitting", "A friend of Pip"]);
+  expect(says({ trust: "used_to_it" })).toEqual(["Sitting", "Is used to Pip"]);
+  expect(says({ trust: "strange", mode: "watch" }, "The creature")).toEqual(["Watching the creature", "Keeps its distance"]);
+  expect(says({}, "The creature").at(-1)).toBe("A friend of the creature");
+  expect(says({ mode: "eat", after: { itemType: "food.apple", position: { x: 0, y: 0, z: 0 } } })[0]).toBe("Eating an apple");
+  expect(says({ mode: "eat", after: { itemType: "food.bread", position: { x: 0, y: 0, z: 0 } } })[0]).toBe("Eating bread");
+  expect(says({ mode: "run", after: { itemType: "material.twig", position: { x: 0, y: 0, z: 0 } } })[0]).toBe("Running after a twig");
+  expect(says({ mode: "run", carries: "curio.driftwood" }).slice(0, 2)).toEqual(["Running", "Has a piece of driftwood in its mouth"]);
+  // It does not wander like a sheep: it goes somewhere.
+  expect(says({ mode: "walk" })[0]).toBe("Walking");
+  expect(animalWords({ species: "animal.sheep", mode: "walk" }, "Pip")).toEqual(["Wandering"]);
+});
+
+it("calls an animal by its name once it has one, and says what it is", () => {
+  const card = (animal: NonNullable<Entity["animal"]>) => pickedBlocks({ id: "ent_stray000001", kind: "animal", assetId: animal.species, transform: creature.transform, animal }, { ...state, name: "Pip" })[0]!.html;
+  expect(card({ species: "animal.dog", mode: "sit", trust: "friend", name: "Biscuit" })).toBe("<h1>Biscuit</h1><p>A dog</p><p>Sitting</p><p>A friend of Pip</p>");
+  expect(card({ species: "animal.dog", mode: "sit", trust: "strange" })).toContain("<h1>Dog</h1><p>Sitting</p>");
+  expect(card({ species: "animal.sheep", mode: "graze", name: "Cloud" })).toBe("<h1>Cloud</h1><p>A sheep</p><p>Grazing</p>");
+});
+
+it("tells what the creature does with an animal, and with which", () => {
+  const dog = (name?: string) => ({ id: "ent_stray000001", kind: "animal", assetId: "animal.dog", animal: { species: "animal.dog", mode: "sit", ...(name ? { name } : {}) } }) as Entity;
+  const said = (how: string, at: Entity | undefined, heldItem?: string) => html({ ...state, at, creature: { ...creature, creature: { ...creature.creature!, ...(heldItem ? { heldItem } : {}) }, activity: { ...creature.activity!, kind: "handle_animal", phase: "perform", how } } as unknown as Entity }).match(/class="title">([^<]*)/)![1];
+  expect(["call", "feed", "stroke", "throw", "name"].map((how) => said(how, dog()))).toEqual(["Calling the dog", "Feeding the dog", "Stroking the dog", "Throwing a stick for the dog", "Giving the dog a name"]);
+  expect(said("stroke", dog("Biscuit"))).toBe("Stroking Biscuit");
+  expect(said("throw", dog("Biscuit"), "curio.pine_cone")).toBe("Throwing a pine cone for Biscuit");
+  expect(said("stroke", undefined)).toBe("Busy with an animal");
 });

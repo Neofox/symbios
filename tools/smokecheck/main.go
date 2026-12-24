@@ -189,6 +189,9 @@ func checkWorkshop(base string) error {
 			if p.ActionStatusChangedEvent == nil && p.InventoryChangedEvent == nil && p.EntityCreatedEvent == nil {
 				continue
 			}
+			if c := p.EntityCreatedEvent; c != nil && strings.HasPrefix(string(c.EntityID), "ent_find") {
+				continue // something washed ashore meanwhile
+			}
 			if len(steps) == 0 || e.ActorID == nil || *e.ActorID != actor || e.CorrelationID == nil || *e.CorrelationID != contracts.CorrelationID(steps[0].id) {
 				return fmt.Errorf("unexpected workshop event at seq %d", cursor)
 			}

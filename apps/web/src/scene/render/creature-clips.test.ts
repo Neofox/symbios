@@ -247,8 +247,10 @@ it("no new clip pushes a limb further into the head or the body than the older o
 });
 
 it("loops and one-shots end where they should: a loop on its first pose, the stretch upright", () => {
+  // What it does with an animal lasts as long as the action, and what it threw leaves its paw at the end.
+  const once = new Set(["wake", "call", "feed", "throw", "point"]);
   for (const [name, clip] of clips) {
-    if (name === "wake") continue;
+    if (once.has(name)) continue;
     for (const track of clip.tracks) {
       const size = track.getValueSize(), n = track.values.length;
       for (let i = 0; i < size; i++) expect(track.values[n - size + i], `${name} ${track.name}`).toBeCloseTo(track.values[i]!, 3);

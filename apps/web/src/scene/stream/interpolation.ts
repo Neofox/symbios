@@ -371,16 +371,17 @@ export class PoseInterpolator {
 
   /**
    * Where `id` walks from its drawn pose: the points the stream has already given, then, while it is still
-   * on its way, up to `metres` more along its heading. It does not walk past the place it goes to.
+   * on its way, up to `metres` more along its heading. It does not walk past the place it goes to. An animal
+   * has no activity that says where to: `goesOn` is that it walks.
    */
-  way(id: string, metres: number): { x: number; z: number }[] {
+  way(id: string, metres: number, goesOn = false): { x: number; z: number }[] {
     const track = this.tracks.get(id);
     const last = track?.latest();
     if (!track || !last) return [];
     const points = track.samples.filter((s) => s === last || s.t > this.#renderTime).map(({ x, z }) => ({ x, z }));
-    if (last.activity?.phase !== "approach") return points;
+    if (last.activity?.phase !== "approach" && !goesOn) return points;
     const sin = Math.sin(last.yaw), cos = Math.cos(last.yaw);
-    const { targetPosition, targetEntityId } = last.activity;
+    const { targetPosition, targetEntityId }: Partial<Activity> = last.activity ?? {};
     const goal = targetPosition ?? this.tracks.get(targetEntityId ?? "")?.latest();
     const left = goal ? (goal.x - last.x) * sin + (goal.z - last.z) * cos : Infinity;
     // Heading away from its goal it is on a detour, and goes on.

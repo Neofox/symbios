@@ -3,7 +3,7 @@
 // (docs/superpowers/specs/2026-12-23-creature-foundations-design.md) and prints
 // one line for each proof. No model is ever asked.
 //
-//   node scripts/creature-proofs.mjs            every proof, some four minutes
+//   node scripts/creature-proofs.mjs            every proof, some six minutes
 //   node scripts/creature-proofs.mjs 3 16       these alone
 //   node scripts/creature-proofs.mjs --trips    also records both trips anew, for proof 1
 //
@@ -35,6 +35,9 @@ const PROOFS = [
   [18, "It is not always busy", [["internal/mind", "TestItIsNotAlwaysBusy|TestItGoesFishing|TestWhatEndsItsRest|TestItLightsAFire"], ["internal/world", "TestAHouseKeepsTheColdOut|TestACampfire|TestWhatALineBringsUp"]]],
   [19, "Its computer reaches nobody", [["internal/mind", "TestItSitsAtItsMachine|TestAMachineInABadMood|TestItsMachineKeepsTheSecret|TestPagesAndPublishing"], ["internal/gatekeeper", "TestWhoMayAsk|TestWhatCannotBe|TestTheMachineIsNotTrusted|TestReadingAPage|TestPublishing|TestOnlyOneRepository"]]],
   [20, "Its body needs little, and the island has one weather", [["internal/world", "TestNeedsFallSlowly|TestWeather.*Streams|TestOneWeather.*"], ["internal/mind", "TestItLooksAfterItself|TestItSaysSoNowAndThen|TestItsHandsFeedIt"]]],
+  [21, "It finds, keeps, writes and looks up", [["internal/world", "TestAChest.*|TestABookGrowsPageByPage|TestThingsTurnUp|TestTheKernelTakesFinds|TestWhatTheSkyShows"], ["internal/mind", "TestItKeepsThingsInAChest|TestFoodInAChest|TestItFindsWhatLiesAbout|TestItWritesABook|TestItLooksUp|TestItGetsUpForTheNightSky"]]],
+  [22, "It has drive", [["internal/mind", "TestItDoesNotSitAboutAllDay|TestItThinksUpAProject|TestItGetsOutOfItsFurniture"]]],
+  [23, "A dog can be won over, and a room can be warm", [["internal/world", "TestADog.*|TestAStrangeDogKeepsItsDistance|TestWhatAFriendDoes|TestDealingWithAnimals|TestAStoveKeepsARoomWarm"], ["internal/mind", "TestItWinsTheDogOver|TestItLeavesAShyDogInPeace|TestItLightsTheStove"]]],
 ];
 const TRIPS = [
   ["home", "docs/superpowers/evidence/2026-12-21-plan6/home-commands.jsonl"],

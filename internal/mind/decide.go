@@ -154,6 +154,9 @@ func (m *Mind) decide(o contracts.Observation) {
 		return
 	}
 	if night(o) {
+		if m.gazes(o) {
+			return
+		}
 		m.Inner.Slept = true
 		p := &contracts.SleepParams{MaxDurationMillis: new(int64(20 * 60_000))}
 		why := "It is dark."
@@ -178,7 +181,7 @@ func (m *Mind) decide(o contracts.Observation) {
 		return
 	}
 	if m.Inner.Slept {
-		m.Inner.Slept, m.Inner.Break = false, 0
+		m.Inner.Slept, m.Inner.Break, m.Inner.Woke = false, 0, m.Tick
 		if m.quiet() {
 			m.Inner.Steps = m.Inner.Steps[1:] // it has rested all night
 		}
@@ -257,8 +260,11 @@ func evening(o contracts.Observation) bool {
 	return o.Environment.TimeOfDay > 0.6 && o.Environment.Daylight < 0.12
 }
 
-// goHome sets out for a bed it remembers, while there is light to see by.
-func (m *Mind) goHome(o contracts.Observation) bool {
+// atHome is how near its bed is when it is there, in centimetres.
+const atHome = 220
+
+// bed is the nearest bed that it can go home to, and how far that is.
+func (m *Mind) bed(o contracts.Observation) (string, int) {
 	from := o.Self.Transform.Position
 	best, far := "", 25_000             // a quarter of a kilometre
 	for id, p := range m.Known.Places { // in any order: the nearest is the nearest
@@ -267,11 +273,17 @@ func (m *Mind) goHome(o contracts.Observation) bool {
 			best, far = id, cm
 		}
 	}
+	return best, far
+}
+
+// goHome sets out for a bed it remembers, while there is light to see by.
+func (m *Mind) goHome(o contracts.Observation) bool {
+	best, far := m.bed(o)
 	if best == "" {
 		return false
 	}
 	p := m.Known.Places[best]
-	if far <= 220 {
+	if far <= atHome {
 		m.do(Idea{Verb: Rest, Why: "It is home, and waits for the night."}, contracts.ActionParams{RestParams: &contracts.RestParams{DurationMillis: 60_000}}, o)
 		return true
 	}
@@ -374,6 +386,10 @@ func (m *Mind) about(t thing, add adder) {
 		add(150+c.Patient/2, Idea{Verb: Stay, Thing: t.id, Kind: t.kind, Why: "It stays with the " + name + " for a while."},
 			contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: 8000}})
 	}
+	if t.trust() != "" {
+		m.company(t, add)
+		return
+	}
 	// A big thing is beside it though its middle is far.
 	if t.cm > near && t.id != m.Known.Beside {
 		// The careful watch a strange thing before they go near it.
@@ -409,6 +425,15 @@ func (m *Mind) about(t thing, add adder) {
 			add(c.Playful*3/4/(1+kind.Times[Follow]/4)-m.effort(t.cm), Idea{Verb: Follow, Thing: t.id, Kind: t.kind, Why: "It follows the " + name + " for fun."}, t.approach(2))
 		}
 		return
+	}
+	if strings.HasPrefix(t.kind, curio) {
+		if idea, p, ok := m.opens(&t); ok {
+			add(900, idea, p)
+		} else if kind.Times[SetDown] == 0 && m.View != nil && spare(*m.View) > 0 {
+			// Until it has set one of them down somewhere: then that is where they are.
+			add(420+c.Playful/8, Idea{Verb: PickUp, Thing: t.id, Kind: t.kind, Why: "It likes the " + name + ", and takes it along."},
+				contracts.ActionParams{PickUpParams: &contracts.PickUpParams{TargetEntityID: t.entity.EntityID}})
+		}
 	}
 	if t.entity != nil && slices.Contains(t.entity.Affordances, contracts.ActionKindInspect) && untried(Inspect) {
 		add(c.Curious+150, Idea{Verb: Inspect, Thing: t.id, Kind: t.kind, Why: "It takes a close look at the " + name + "."},
@@ -538,7 +563,7 @@ func (t thing) tool(o contracts.Observation) *contracts.Slug {
 	}
 	var best *contracts.Slug
 	for _, s := range o.Self.Inventory.Items {
-		if name := string(s.ItemType); strings.HasPrefix(name, "tool.") && name != flute && name != rod && (best == nil || name == "tool.knife") {
+		if name := string(s.ItemType); strings.HasPrefix(name, "tool.") && name != flute && name != drum && name != rod && (best == nil || name == "tool.knife") {
 			best = &s.ItemType
 		}
 	}

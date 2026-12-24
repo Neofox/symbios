@@ -92,7 +92,7 @@ func fireBricks(t *testing.T, data runtime.WorldData, open func() runtime.EventL
 		committedHash := runtime.StateHash(t, r)
 		log = open()
 		cp := latestOf(t, log)
-		if cp.Tick != cpTick || cp.Format != 22 || before.Tick != tick || cp.EventCursor > before.EventCursor ||
+		if cp.Tick != cpTick || cp.Format != 23 || before.Tick != tick || cp.EventCursor > before.EventCursor ||
 			cpTick < tick && cp.EventCursor == before.EventCursor {
 			t.Fatalf("%s: tick %d, cursor %d, checkpoint %d/%d", name, before.Tick, before.EventCursor, cp.Tick, cp.EventCursor)
 		}

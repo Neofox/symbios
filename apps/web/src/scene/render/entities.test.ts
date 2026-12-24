@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { type Activity, parse, type Entity, type QuarterTurns, type StationJob, type WorldEvent } from "@symbios/contracts";
 import { EntityFixtures, WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
-import { Box3, InstancedMesh, Matrix4, type Mesh, type Object3D, Quaternion, Raycaster, Vector3 } from "three";
+import { Box3, InstancedMesh, Layers, Matrix4, type Mesh, type Object3D, Quaternion, Raycaster, Vector3 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import { body, DEFAULT_ORIGIN, DEFAULT_SIZE, fixture, floor, rulesFor } from "../blocks/test-fixture.ts";
@@ -9,8 +9,10 @@ import { PoseInterpolator } from "../stream/interpolation.ts";
 import { WorldStore } from "../stream/world-store.ts";
 import { STROKES } from "../typing.ts";
 import { AssetLibrary } from "./assets.ts";
+import { OPENING_SECONDS } from "./cutaway.ts";
 import { EntityRegistry, stationVariant } from "./entities.ts";
 import { objectStance } from "./perch.ts";
+import { SHADOW_LAYER } from "./terrain-lod.ts";
 
 const world = parse("WorldManifest", islandManifest);
 const placed = EntityFixtures["ready-kiln"]!;
@@ -83,6 +85,99 @@ describe("animals", () => {
       return ["fleece_partial", "fleece_full"].map((name) => root.getObjectByName(name)!.visible);
     };
     expect([3, 1, 0].map(fleece)).toEqual([[true, true], [true, false], [false, false]]);
+  });
+});
+
+describe("a dog", () => {
+  const dog = (animal: Partial<NonNullable<Entity["animal"]>> = {}, z = 0): Entity =>
+    ({ id: "ent_stray000001", kind: "animal", assetId: "animal.dog", transform: { position: { x: 0, y: 0, z }, yaw: 0 }, animal: { species: "animal.dog", mode: "watch", trust: "friend", ...animal } });
+  const twig = { itemType: "material.twig", position: { x: 5, y: 0, z: 3 } };
+
+  /** The dog, and a creature that is about to let go of a stick for it, at so many milliseconds of the world. */
+  async function play() {
+    const v = await viewer();
+    const actor = structuredClone(EntityFixtures["creature-with-inventory"]!);
+    actor.transform = { position: { x: 0, y: 0, z: 1.6 }, yaw: Math.PI };
+    const show = (now: number, animal: Partial<NonNullable<Entity["animal"]>>, throws = false, seconds = 1 / 60) => {
+      const { activity: _, ...still } = actor;
+      const e: Entity = throws ? { ...still, activity: { commandId: "cmd_throw0001", kind: "handle_animal", how: "throw", phase: "perform", progress: 0.9, startedTick: 0, targetEntityId: "ent_stray000001" } } : still;
+      v.store.simMillis = now;
+      v.store.entities.set(e.id, e);
+      v.store.entities.set("ent_stray000001", dog(animal));
+      v.interp.onSnapshot({ ...WorldSnapshotFixtures["island-midmorning"]!, simMillis: now, entities: [e, dog(animal)] }, now);
+      v.interp.visuals.set(e.id, { ...e.transform.position, yaw: Math.PI, speed: 0, visualSpeed: 0, catchingUp: false, heldItem: throws ? "material.twig" : undefined, activity: e.activity });
+      v.registry.sync(v.store, v.interp, seconds, 0);
+    };
+    show(0, {});
+    await Promise.all(["animal.dog", actor.assetId, "item.material.twig", "curio.shell"].map((id) => v.lib.get(id)));
+    show(0, {});
+    const thrown = () => v.registry.group.getObjectByName("thrown")?.children.filter((o) => o.visible) ?? [];
+    const loaded = () => new Promise((done) => setTimeout(done));
+    return { ...v, actor, show, thrown, loaded, mouth: () => v.registry.object("ent_stray000001")!.getObjectByName("mouth")! };
+  }
+
+  it("holds what it carries between its teeth, and lets go of it", async () => {
+    const { show, mouth, loaded, registry } = await play();
+    show(100, { carries: "material.twig" });
+    await loaded();
+    expect(mouth().children).toHaveLength(1);
+    registry.object("ent_stray000001")!.updateWorldMatrix(true, true);
+    const size = new Box3().setFromObject(mouth()).getSize(new Vector3());
+    // Across the mouth, wider than the muzzle.
+    expect(size.x).toBeGreaterThan(size.z);
+    expect(size.x).toBeGreaterThan(0.5);
+    show(200, { carries: "curio.shell" });
+    await loaded();
+    expect(mouth().children).toHaveLength(1);
+    show(300, {});
+    expect(mouth().children).toHaveLength(0);
+  });
+
+  it("sees a stick leave the creature's paw and lie where the world says, until it is in its mouth", async () => {
+    const { show, thrown, loaded } = await play();
+    show(1000, {}, true);
+    show(1100, { after: twig });
+    await loaded();
+    show(1100, { after: twig });
+    const [stick] = thrown();
+    // It begins where the paw is.
+    expect(stick!.position.z).toBeGreaterThan(0.6);
+    expect(Math.abs(stick!.position.x)).toBeLessThan(0.8);
+    show(1400, { after: twig, mode: "run" });
+    expect(stick!.position.y).toBeGreaterThan(0.6);
+    show(3000, { after: twig, mode: "run" });
+    expect(stick!.position.toArray()).toEqual([5, 0, 3]);
+    show(3100, { carries: "material.twig", mode: "run" });
+    expect(thrown()).toEqual([]);
+  });
+
+  it("finds it on the ground already when the page opens late", async () => {
+    const { show, thrown, loaded, registry } = await play();
+    registry.settle();
+    show(5000, { after: twig });
+    await loaded();
+    show(5000, { after: twig });
+    expect(thrown()[0]!.position.toArray()).toEqual([5, 0, 3]);
+  });
+
+  it("shows nothing of an animal before its moment is drawn", async () => {
+    const { registry, store, show, mouth, interp } = await play();
+    show(1000, {});
+    // The stream is ahead of the picture.
+    store.simMillis = 1200;
+    store.entities.set("ent_stray000001", dog({ carries: "curio.shell", mode: "sleep" }));
+    registry.sync(store, interp, 1 / 60, 0);
+    expect(interp.renderTime).toBeLessThan(1200);
+    expect(registry.animal("ent_stray000001")!.current).toBe("watch");
+    expect(mouth().children).toHaveLength(0);
+  });
+
+  it("knows the place over its head, for hearts", async () => {
+    const { registry } = await play();
+    const over = registry.overHead("ent_stray000001", new Vector3())!;
+    expect(over.y).toBeGreaterThan(0.8);
+    expect(over.z).toBeGreaterThan(0.2);
+    expect(registry.overHead("ent_none", new Vector3())).toBeUndefined();
   });
 });
 
@@ -443,6 +538,24 @@ describe("a door", () => {
     }
   });
 
+  it.each([["animal.dog", "friend", true], ["animal.sheep", undefined, false]] as const)("opens for a dog that goes through and for no sheep: %s", async (species, trust, opens) => {
+    const { store, interp, frame, node, door, at, place } = await doorway(0);
+    place(0.25, 8, 0);
+    let most = 0;
+    for (let i = 0; i < 40; i++) {
+      const position = { x: at.x, y: at.y, z: at.z - 1.5 + i * 0.04 };
+      const animal: Entity = { id: "ent_000210", kind: "animal", assetId: species, transform: { position, yaw: 0 }, animal: { species, mode: "walk", ...(trust ? { trust } : {}) } };
+      store.entities.set(animal.id, animal);
+      interp.onSnapshot({ ...WorldSnapshotFixtures["island-midmorning"]!, simMillis: 0, entities: [door, animal] }, 0);
+      interp.visuals.set(animal.id, { ...position, yaw: 0, speed: 1.1, visualSpeed: 1.1, catchingUp: false, heldItem: undefined, activity: undefined });
+      frame();
+      most = Math.max(most, Math.abs(node.rotation.y));
+    }
+    if (opens) expect(most).toBeGreaterThan(1.2);
+    // It stands in the doorway all the same, in this test, but no sheep ever goes in.
+    else expect(most).toBe(0);
+  });
+
   it("stays as authored until it is built", async () => {
     const { node, place, frame } = await doorway(0, "building");
     const authored = node.position.toArray();
@@ -566,6 +679,55 @@ function pond(levelMm: number) {
     for (let y = 4; y <= top; y++) for (const [x, z] of [[4, 4], [5, 4], [4, 5], [5, 5]] as const) set(x, y, z, "water");
   }, [body("wb_pond", { x: 4, y: 4, z: 4 }, levelMm)]).ground;
 }
+
+describe("a house that is open", () => {
+  const door: Entity = { ...EntityFixtures.bed!, id: "ent_000901", assetId: "furniture.door", placedItemType: "furniture.door",
+    construction: { ...EntityFixtures.bed!.construction!, state: "complete", anchor: { x: 40, y: 20, z: 40 }, footprint: { width: 2, depth: 1 }, rotation: 1 } };
+  const half = OPENING_SECONDS / 2;
+
+  it("takes a door with its wall out of the picture and brings it back, with its shadow there all the time", async () => {
+    const { lib, registry, draw } = await viewer();
+    draw(door);
+    await lib.get(door.assetId);
+    const root = draw(door), meshes: Mesh[] = [];
+    root.traverse((o) => { if ((o as Mesh).isMesh) meshes.push(o as Mesh); });
+    const usual = meshes.map((m) => m.material), revision = registry.shadowRevision, sun = new Layers(), eye = new Layers();
+    sun.enable(SHADOW_LAYER);
+    const seen = () => meshes.map((m) => m.layers.test(eye)), shades = () => meshes.every((m) => m.layers.test(sun));
+    registry.conceal(undefined, half);
+    expect(meshes.map((m) => m.material)).toEqual(usual);
+
+    const wall = (x: number, y: number, z: number) => x === 40 && y >= 20 && (z === 40 || z === 41);
+    registry.conceal(wall, half);
+    expect(meshes.every((m, i) => m.material !== usual[i])).toBe(true);
+    expect(seen()).not.toContain(false);
+    registry.conceal(wall, half);
+    expect(seen()).not.toContain(true);
+    expect(shades()).toBe(true);
+    const ray = new Raycaster(root.position.clone().add(new Vector3(5, 1, 0)), new Vector3(-1, 0, 0));
+    registry.group.updateMatrixWorld(true);
+    expect(registry.pick(ray)).toBeUndefined();
+
+    registry.conceal(undefined, half);
+    expect(seen()).not.toContain(false);
+    registry.conceal(undefined, half);
+    expect(meshes.map((m) => m.material)).toEqual(usual);
+    expect(registry.pick(ray)).toBe(door.id);
+    expect(registry.shadowRevision).toBe(revision);
+  });
+
+  it("knows the cells of the doors, and leaves what stands beside them", async () => {
+    const { lib, registry, draw } = await viewer();
+    draw(door);
+    const bed = draw({ ...EntityFixtures.bed!, construction: { ...EntityFixtures.bed!.construction!, anchor: { x: 41, y: 20, z: 40 } } });
+    await Promise.all([lib.get(door.assetId), lib.get(EntityFixtures.bed!.assetId)]);
+    const cells = [...registry.fixtures()];
+    expect(cells).toHaveLength(12);
+    expect(new Set(cells.map(({ x, z }) => `${x},${z}`))).toEqual(new Set(["40,40", "40,41"]));
+    registry.conceal((x) => x === 40, 1);
+    bed.traverse((o) => expect(o.layers.isEnabled(0)).toBe(true));
+  });
+});
 
 describe("fishing", () => {
   const cell = { x: 4, y: 5, z: 4 };
@@ -726,6 +888,44 @@ describe("a campfire", () => {
     // Flames throw no shadow, and the stones around them do.
     const casts = (name: string) => (registry.object(fire.id)!.getObjectByName(`${name}__geo`) as Mesh).castShadow;
     expect([casts("tongue_1"), casts("ring")]).toEqual([false, true]);
+  });
+
+  it("burns behind the door of a stove, with a thin wisp over the pipe that is gone below the ceiling", async () => {
+    const stove = (state?: StationJob["state"]): Entity => ({ ...burns(state), assetId: "station.stove", placedItemType: "station.stove" });
+    const { lib, registry, draw, interp, store } = await viewer();
+    draw(stove("running"));
+    await lib.get("station.stove");
+    let highest = 0, widest = 0;
+    for (let simMillis = 0; simMillis < 20_000; simMillis += 170) {
+      store.simMillis = simMillis;
+      vi.spyOn(interp, "renderTime", "get").mockReturnValue(simMillis);
+      const root = draw(stove("running"), 1);
+      root.updateMatrixWorld(true);
+      const smoke = root.getObjectByName("smoke") as InstancedMesh, m = new Matrix4(), at = new Vector3(), size = new Vector3();
+      for (let i = 0; i < smoke.count; i++) {
+        smoke.getMatrixAt(i, m);
+        m.premultiply(smoke.matrixWorld).decompose(at, new Quaternion(), size);
+        // The mouth of the pipe is two metres up.
+        expect(at.y - root.position.y).toBeGreaterThanOrEqual(2);
+        highest = Math.max(highest, at.y - root.position.y);
+        widest = Math.max(widest, size.x);
+      }
+    }
+    expect(highest).toBeLessThan(2.5);
+    expect(widest).toBeLessThan(0.08);
+    const root = draw(stove("running"), 1);
+    expect(root.getObjectByName("sparks")).toBeUndefined();
+    expect([...registry.fires()]).toEqual([{ id: fire.id, closed: true }]);
+    // The flames stay in the box behind the bars.
+    const flames = new Box3();
+    for (const n of [1, 2, 3]) flames.union(new Box3().setFromObject(root.getObjectByName(`tongue_${n}`)!));
+    expect((flames.max.z - root.position.z) * 16).toBeLessThan(7);
+    expect(shown(draw(stove("ready"), 1).getObjectByName("tongue_1")!)).toBe(false);
+    expect([...registry.fires()]).toEqual([]);
+    draw(burns("running"));
+    await lib.get(fire.assetId);
+    draw(burns("running"));
+    expect([...registry.fires()]).toEqual([{ id: fire.id, closed: false }]);
   });
 
   it("has whoever rests near it turn to it while it burns", async () => {
@@ -1007,6 +1207,102 @@ describe("what a creature made", () => {
     expect(top()).toBeLessThan(16);
   });
 
+  it("paints a flag's own cloth, and opens a book that is written in", async () => {
+    const flag = await stands(object("furniture.flag"));
+    const root = flag.show(), cloth = root.getObjectByName("flag") as Mesh, bare = cloth.geometry;
+    const freed = vi.fn();
+    bare.addEventListener("dispose", freed);
+    flag.show({ work: { picture: ["rb"] } });
+    expect(root.getObjectByName("flag")).toBe(cloth);
+    expect(cloth.geometry).not.toBe(bare);
+    expect(freed).toHaveBeenCalledTimes(1);
+    expect(root.getObjectByName("picture")).toBeUndefined();
+    root.updateMatrixWorld(true);
+    // One can still click it, and the stiff cloth of the model is out of the way.
+    const { x, y, z } = root.position;
+    expect(flag.registry.pick(new Raycaster(new Vector3(x + 1 / 16, y + 23 / 16, z + 3), new Vector3(0, 0, -1)))).toBe("ent_000070");
+    expect(root.getObjectByName("cloth__geo")!.visible).toBe(false);
+
+    const book = await stands(object("furniture.book", { construction: { anchor: { x: 40, y: 40, z: 40 }, footprint: { width: 1, depth: 1 }, rotation: 0, state: "complete", progress: 1 } }));
+    const shown = (more: Partial<Entity> = {}) => ["shut", "open"].map((part) => book.show(more).getObjectByName(part)!.visible);
+    expect(shown()).toEqual([true, false]);
+    expect(shown({ work: { pages: ["Rain again."] } })).toEqual([false, true]);
+    expect(shown()).toEqual([true, false]);
+  });
+
+  it("opens the chest that it is at, and shuts it again", async () => {
+    const { lib, registry, store, draw, interp } = await viewer();
+    const chest = object("furniture.chest", { inventory: { capacity: 24, items: [{ itemType: "block.plank", quantity: 3 }] } });
+    const actor = structuredClone(EntityFixtures["creature-with-inventory"]!);
+    const pose = { ...actor.transform.position, yaw: 0, speed: 0, visualSpeed: 0, catchingUp: false, heldItem: undefined };
+    const activity: Entity["activity"] = { commandId: "cmd_take0001", kind: "take_out", phase: "perform", progress: 0, startedTick: 0, targetEntityId: chest.id };
+    store.entities.set(chest.id, chest);
+    interp.visuals.set(actor.id, { ...pose, activity: undefined });
+    draw(actor);
+    await Promise.all([lib.get(chest.assetId), lib.get(actor.assetId)]);
+    draw(actor);
+    const root = registry.object(chest.id)!, lid = root.getObjectByName("lid")!, contents = root.getObjectByName("contents")!;
+    expect(lid.rotation.x).toBeCloseTo(0);
+    expect(contents.visible).toBe(false);
+    interp.visuals.set(actor.id, { ...pose, activity });
+    for (let i = 0; i < 40; i++) draw(actor);
+    expect(lid.rotation.x).toBeLessThan(-1);
+    expect(contents.visible).toBe(true);
+    interp.visuals.set(actor.id, { ...pose, activity: undefined });
+    for (let i = 0; i < 120; i++) draw(actor);
+    expect(lid.rotation.x).toBeCloseTo(0);
+  });
+
+  it("looks for a moment at a find that it picked up, and not at a chest", async () => {
+    for (const [item, found] of [["curio.shell", true], ["curio.feather", true], ["furniture.chest", false]] as const) {
+      const { lib, registry, store, draw, interp } = await viewer();
+      const thing = object(item, { construction: { anchor: { x: 40, y: 40, z: 40 }, footprint: lib.definition(item)!.footprint, rotation: 0, state: "complete", progress: 1 } });
+      const actor = structuredClone(EntityFixtures["creature-with-inventory"]!);
+      const pose = { ...actor.transform.position, yaw: 0, speed: 0, visualSpeed: 0, catchingUp: false, heldItem: undefined };
+      const activity: Entity["activity"] = { commandId: "cmd_pick0001", kind: "pick_up", phase: "perform", progress: 0, startedTick: 0, targetEntityId: thing.id };
+      store.entities.set(thing.id, thing);
+      interp.visuals.set(actor.id, { ...pose, activity });
+      draw(actor);
+      await Promise.all([lib.get(item), lib.get(actor.assetId)]);
+      draw(actor);
+      store.entities.delete(thing.id);
+      interp.visuals.set(actor.id, { ...pose, activity: undefined });
+      draw(actor);
+      await Promise.resolve();
+      const root = draw(actor), paw = root.getObjectByName("grip_r")!;
+      expect(paw.children.length > 0, item).toBe(found);
+      expect(registry.creature(actor.id)!.current === "inspect", item).toBe(found);
+      expect(registry.object(thing.id)).toBeUndefined();
+      vi.spyOn(interp, "renderTime", "get").mockReturnValue((store.simMillis += 5000));
+      draw(actor);
+      expect(paw.children, item).toHaveLength(0);
+    }
+  });
+
+  it("beats the drum before its belly", async () => {
+    const { lib, registry, draw, interp } = await viewer();
+    const actor = structuredClone(EntityFixtures["creature-with-inventory"]!);
+    const activity: Entity["activity"] = { commandId: "cmd_play0002", kind: "play", phase: "perform", progress: 0, startedTick: 0, tune: { eighthMillis: 250, notes: [{ pitch: 60, eighths: 8 }] } };
+    interp.visuals.set(actor.id, { ...actor.transform.position, yaw: 0, speed: 0, visualSpeed: 0, catchingUp: false, heldItem: "tool.drum", activity });
+    draw(actor);
+    await Promise.all([lib.get(actor.assetId), lib.get("item.tool.drum")]);
+    for (let i = 0; i < 90; i++) {
+      draw(actor);
+      await Promise.resolve();
+    }
+    const root = draw(actor);
+    expect(registry.creature(actor.id)!.current).toBe("drum");
+    const drum = root.getObjectByName("drum")!;
+    expect(root.getObjectByName("body")!.getObjectByName("drum")).toBe(drum);
+    root.updateMatrixWorld(true);
+    // The tune's first beat is now: the right paw is on the skin, and the left one waits over it.
+    const skin = registry.instrumentEnd(actor.id, new Vector3())!, box = (arm: string) => new Box3().setFromObject(root.getObjectByName(arm)!);
+    expect(box("arm_r").distanceToPoint(skin)).toBeLessThan(0.06);
+    expect(box("arm_l").min.y).toBeGreaterThan(box("arm_r").min.y + 0.05);
+    // It hangs over the ground.
+    expect(new Box3().setFromObject(drum).min.y - root.position.y).toBeGreaterThan(0);
+  });
+
   it("holds the flute to its mouth while it plays, and in its paw otherwise", async () => {
     const { lib, registry, draw, interp } = await viewer();
     const actor = structuredClone(EntityFixtures["creature-with-inventory"]!);
@@ -1031,7 +1327,7 @@ describe("what a creature made", () => {
     const paw = root.getObjectByName("grip_r")!.getWorldPosition(new Vector3());
     expect(box.min.x).toBeLessThan(paw.x - 0.05);
     expect(paw.distanceTo(box.clampPoint(paw, new Vector3()))).toBeLessThan(0.16);
-    expect(registry.fluteEnd(actor.id, new Vector3())!.x).toBeCloseTo(box.min.x, 1);
+    expect(registry.instrumentEnd(actor.id, new Vector3())!.x).toBeCloseTo(box.min.x, 1);
 
     interp.visuals.set(actor.id, { ...pose, activity: undefined });
     draw(actor);

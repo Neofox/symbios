@@ -59,6 +59,26 @@ func LoadWorld(worldDir, assetDir string) (WorldData, error) {
 	return bindWorld(m, entities, start, manifestBytes, raw, assetDir)
 }
 
+// LoadLabWorld is the installed world as World Lab runs it: nothing washes
+// ashore there (ADR 0034). A recorded trip names what it placed by number, and
+// a find would take one.
+func LoadLabWorld(worldDir, assetDir string) (WorldData, error) {
+	data, err := LoadWorld(worldDir, assetDir)
+	if err != nil || data.Manifest.Finds == nil {
+		return data, err
+	}
+	raw, err := readBlockExport(filepath.Join(assetDir, "world", strings.TrimPrefix(string(data.Manifest.WorldID), "wld_")+".blocks.json.gz"))
+	if err != nil {
+		return WorldData{}, err
+	}
+	start, err := contracts.Decode[contracts.BlockWorld](raw)
+	if err != nil {
+		return WorldData{}, err
+	}
+	data.Manifest.Finds = nil
+	return NewLabWorld(data.Manifest, data.Entities, start, assetDir)
+}
+
 func readManifest(dir string) (contracts.WorldManifest, []byte, error) {
 	m, raw, err := readContract[contracts.WorldManifest](filepath.Join(dir, "manifest.json"))
 	if err == nil && m.ProtocolVersion != contracts.CurrentProtocolVersion {
@@ -67,13 +87,14 @@ func readManifest(dir string) (contracts.WorldManifest, []byte, error) {
 	return m, raw, err
 }
 
-// LoadLabSeed reads the same validated seed files as LoadWorld, before
+// LoadLabSeed reads the same validated seed files as LoadLabWorld, before
 // the experiment chooses the dimensions and builds its terrain.
 func LoadLabSeed(dir string) (contracts.WorldManifest, []contracts.Entity, error) {
 	m, _, err := readManifest(dir)
 	if err != nil {
 		return m, nil, err
 	}
+	m.Finds = nil
 	entities, err := readEntities(filepath.Join(dir, "entities.json"))
 	return m, entities, err
 }
