@@ -287,10 +287,14 @@ func (s Step) words() string {
 		if s.Count > 0 {
 			n = fmt.Sprintf("%d ", s.Count)
 		}
-		if s.Do == DoPutIn {
-			return "put " + n + and(s.Items) + " into " + what
+		things := and(s.Items)
+		if things == "" {
+			things = "it all" // each went off its list when it was done
 		}
-		return "take " + n + and(s.Items) + " out of " + what
+		if s.Do == DoPutIn {
+			return "put " + n + things + " into " + what
+		}
+		return "take " + n + things + " out of " + what
 	case DoWrite:
 		if s.Work != nil && s.Work.Pages != nil {
 			return "write a page" + s.subject() + " in a book"
@@ -357,6 +361,10 @@ func (m *Mind) perform(o contracts.Observation, seen []thing, s *Step) (outcome,
 		return m.head(o, s)
 	case DoLook, DoWatch:
 		if s.Thing == "" && held(o, s.Kind) > 0 {
+			if n := len(m.Known.Charts); s.Kind == chart && n > 0 {
+				m.heard("You read the map again. On it stands: %q", m.Known.Charts[n-1])
+				return done, ""
+			}
 			return done, "in_its_paws"
 		}
 		if s.Kind == sky {
@@ -721,6 +729,12 @@ func (m *Mind) obtain(o contracts.Observation, seen []thing, s *Step, item strin
 	if m.fetch(o, seen, s, item, want, chestNear) || m.lift(o, seen, s, item) || m.pluck(o, seen, s, item) || m.quarry(o, seen, s, item) {
 		return acting, ""
 	}
+	for _, r := range offers(o) {
+		if string(r.Outputs[0].ItemType) == item { // it holds all that it takes, and sees what would come of it
+			m.craft(o, s, r, m.wants(item, s))
+			return acting, ""
+		}
+	}
 	skill := m.Known.maker(item)
 	if skill != nil && depth < 4 {
 		if how, why := m.produce(o, seen, s, skill, depth); how == acting {
@@ -890,6 +904,8 @@ func (m *Mind) fell(o contracts.Observation, seen []thing, s *Step, last Verb, c
 		return done, ""
 	case t == nil:
 		return how, why
+	case t.scenery != nil && !t.scenery.Clearable && spare(o) == 0:
+		return stuck, Result(contracts.ActionReasonCodeInventoryFull) // the world offers only what fits
 	case t.scenery == nil || !t.scenery.Clearable:
 		return stuck, Result(contracts.ActionReasonCodeNotClearable)
 	}
@@ -1193,11 +1209,16 @@ func (m *Mind) toStation(o contracts.Observation, seen []thing, s *Step, kind st
 		}
 	}
 	id, place := m.nearest(o, func(id string, p *Place) bool {
-		return p.Kind == kind && !slices.ContainsFunc(seen, func(t thing) bool { return t.id == id })
+		return p.Kind == kind && m.Known.Avoid[id] <= m.Tick && !slices.ContainsFunc(seen, func(t thing) bool { return t.id == id })
 	})
-	if place != nil {
+	if here := o.Self.Transform.Position; place != nil {
 		to, within := place.At, 1.8
-		if place.Stood != nil && s.Tries == 0 {
+		if distance(here, place.At) <= 180 {
+			// It is there and does not see it: something stands before it now. It goes
+			// round to the other side once.
+			to, within = contracts.Vec3{X: 2*place.At.X - here.X, Y: place.At.Y, Z: 2*place.At.Z - here.Z}, 0.8
+			m.Known.Avoid[id] = m.Tick + m.ticks(60_000) // unless it sees it from there
+		} else if place.Stood != nil && s.Tries == 0 {
 			to, within = *place.Stood, 0.3
 		}
 		return m.act(s, Idea{Verb: Return, Thing: id, Kind: place.Kind, Layer: Experience, Why: need}, contracts.ActionParams{MoveToParams: &contracts.MoveToParams{Position: &to, ArriveWithinMeters: &within}}, o), ""
@@ -1483,6 +1504,18 @@ func (m *Mind) irrigate(o contracts.Observation, seen []thing, s *Step, last Ver
 	return m.act(s, idea, contracts.ActionParams{WaterParams: &contracts.WaterParams{Cell: &cell}}, o), ""
 }
 
+// madeOf is what it knows to make of just these things, by hand or at a station
+// of that kind.
+func (k *Known) madeOf(items []string, station string) *Skill {
+	for _, id := range slices.Sorted(maps.Keys(k.Skills)) {
+		s := k.Skills[id]
+		if len(s.Needs) == len(items) && s.Station == station && !slices.ContainsFunc(s.Needs, func(n Need) bool { return !slices.Contains(items, n.Item) }) {
+			return s
+		}
+	}
+	return nil
+}
+
 // cameOf says whether it can make something of just these items. Then more may
 // come of them: planks and twigs are a loom, a stool and a table.
 func (k *Known) cameOf(items []string) bool {
@@ -1528,6 +1561,12 @@ func (m *Mind) tryOut(o contracts.Observation, seen []thing, s *Step) (outcome, 
 		if k.Last >= s.Began && !slices.ContainsFunc(k.Needs, func(n Need) bool { return !slices.Contains(s.Items, n.Item) }) {
 			return done, Result("came:" + k.Makes)
 		}
+	}
+	if k := m.Known.madeOf(s.Items, s.Kind); k != nil && !slices.ContainsFunc(s.Items, func(i string) bool { return held(o, i) == 0 }) {
+		// Nothing new comes of them, and so it does what it did before: it opens
+		// another box, say.
+		s.Do, s.Kind, s.Items, s.Count, s.Had, s.Got = DoMake, k.Makes, nil, 1, held(o, k.Makes), 0
+		return m.perform(o, seen, s)
 	}
 	return done, "nothing"
 }

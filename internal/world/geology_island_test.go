@@ -24,12 +24,13 @@ func TestW5IslandMaterials(t *testing.T) {
 		"felt", "dyed_felt",
 		"red_plank", "red_felt", "red_tile", "blue_plank", "blue_felt", "blue_tile", "yellow_plank", "yellow_felt",
 		"green_plank", "green_felt", "green_tile", "black_plank", "black_felt", "black_tile", "white_plank", "white_felt", "white_tile",
+		"compost",
 	}
 	if !slices.Equal(w.Materials, want) {
 		t.Fatalf("wrong opening material indices: %v", w.Materials)
 	}
 	for _, sp := range m.Vegetation.Species {
-		for extra, parent := range map[c.BlockMaterialSlug]c.BlockMaterialSlug{"loam": "dirt", "peat": "dirt", "gravel": "sand", "grey_clay": "clay", "red_clay": "clay"} {
+		for extra, parent := range map[c.BlockMaterialSlug]c.BlockMaterialSlug{"loam": "dirt", "peat": "dirt", "gravel": "sand", "grey_clay": "clay", "red_clay": "clay", "compost": "loam"} {
 			if slices.Contains(sp.AllowedSoils, parent) != slices.Contains(sp.AllowedSoils, extra) {
 				t.Fatalf("%s: %s should follow %s", sp.Slug, extra, parent)
 			}

@@ -212,12 +212,20 @@ func itsHandsCanDoIt(t *testing.T, seed uint64) {
 			if slices.ContainsFunc(s.Offers, func(o string) bool { return strings.HasPrefix(o, "furniture.stool ") }) {
 				return []mind.Wish{{Do: mind.DoMake, What: "furniture.stool"}}
 			}
-			// Seven things come of planks and twigs, and it makes each of them once.
+			// Eight things come of planks and twigs, and it makes each of them once.
+			// They fill its pack, so it sets some of them down.
+			if len(s.Holds) >= 14 {
+				for _, h := range s.Holds {
+					if _, item, _ := strings.Cut(h, " "); strings.HasPrefix(item, "furniture.") {
+						return []mind.Wish{{Do: mind.DoSetDown, What: item}}
+					}
+				}
+			}
 			if carries(s, "material.twig") < 2 {
 				return twigs(2)(s)
 			}
 			return []mind.Wish{{Do: mind.DoTry, What: "station.workbench", Items: []string{"block.plank", "material.twig"}}}
-		}, func(l *life) bool { return has(l, "furniture.stool") > 0 }, 30},
+		}, func(l *life) bool { return has(l, "furniture.stool") > 0 }, 50},
 		{"set it down too", simply(mind.Wish{Do: mind.DoSetDown, What: "furniture.stool"}), func(l *life) bool { return did(l, mind.SetDown, "furniture.stool") > 0 }, 3},
 		{"sit on it", seeing([]string{"stool"}, func(m string) []mind.Wish { return []mind.Wish{{Do: mind.DoRest, What: m, Count: 1}} }), func(l *life) bool { return l.mind.Known.Rested > w.from }, 3},
 		{"pick it up again", seeing([]string{"stool"}, func(m string) []mind.Wish { return []mind.Wish{{Do: mind.DoPickUp, What: m}} }), func(l *life) bool { return did(l, mind.PickUp, "") > 0 }, 3},

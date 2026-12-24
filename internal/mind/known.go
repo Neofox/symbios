@@ -147,6 +147,7 @@ type Place struct {
 	Stage  int64   `json:"stage,omitzero"`
 	Stages int64   `json:"stages,omitzero"`
 	Wants  []Stack `json:"wants,omitzero"`
+	Hint   string  `json:"hint,omitzero"` // what it saw there of how the next part was once made
 }
 
 // Ground is a spot of some kind of ground.
@@ -262,6 +263,9 @@ func (k *Known) glimpse(o contracts.Observation, saved contracts.Tick) {
 			p.Bed = slices.Contains(t.entity.Affordances, contracts.ActionKindSleep)
 			if r := t.entity.Restoration; r != nil {
 				p.Stage, p.Stages, p.Wants = r.Stage, r.Stages, stacksOf(r.Wants)
+				if t.entity.Hint != nil {
+					p.Hint = *t.entity.Hint
+				}
 			}
 			if p.Box = t.box(); t.entity.FreeSlots != nil {
 				p.Inside, p.Room = true, int(*t.entity.FreeSlots)
@@ -311,6 +315,9 @@ func (k *Known) keep(seen []glimpse, saved contracts.Tick) []glimpse {
 				now.Went, now.Good, now.Stood = was.Went, was.Good, was.Stood
 				now.Casts, now.Bites, now.Wide = was.Casts, was.Bites, max(now.Wide, was.Wide)
 				now.Shows, now.Read = was.Shows || len(now.Had) > 0, was.Read
+				if now.Hint == "" && now.Stage == was.Stage {
+					now.Hint = was.Hint
+				}
 				if !now.Inside { // from afar it sees a chest and not what is in it
 					now.Inside, now.Store, now.Room = was.Inside, was.Store, was.Room
 				}

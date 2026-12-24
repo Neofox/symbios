@@ -7,6 +7,9 @@ import (
 	c "symbios/generated/go/contracts"
 )
 
+// hintMeters is from how close by one sees how an old thing was once made.
+const hintMeters = 4
+
 // Restorations (ADR 0036): something old that can be built up again, one stage
 // after the other. Whoever puts in what it wants brings it on. When it is done
 // it can be a light that burns every night.

@@ -576,6 +576,8 @@ func TestW3InstalledMaterials(t *testing.T) {
 			capacity, infiltration, drainage, nutrients, fill = 20, 3250, 2500, 4, 350
 		case "peat":
 			capacity, infiltration, drainage, nutrients, fill = 180, 4500, 500, 75, 750
+		case "compost":
+			capacity, infiltration, drainage, nutrients, fill = 140, 7500, 1250, 100, 500
 		case "grey_clay":
 			capacity, infiltration, drainage, nutrients, fill = 140, 750, 250, 30, 600
 		case "red_clay":

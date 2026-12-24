@@ -616,6 +616,11 @@ func (m *Mind) hints(t thing) string {
 		}
 		if t.entity.Restoration != nil {
 			out += ruin(*t.entity.Restoration)
+			if t.entity.Hint != nil {
+				out += ". What one can still see there: " + *t.entity.Hint
+			} else if p := m.Known.Places[t.id]; p != nil && p.Hint != "" {
+				out += ". What you saw there from close by: " + p.Hint
+			}
 		}
 		if p := m.Known.Places[t.id]; t.box() && t.entity.FreeSlots == nil && p != nil && p.Inside {
 			out += ", " + stored(p.Store, p.Room) + " when you last looked"

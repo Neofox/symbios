@@ -84,7 +84,8 @@
       "black_tile",
       "white_plank",
       "white_felt",
-      "white_tile"
+      "white_tile",
+      "compost"
     ],
     "chunks": [
       {

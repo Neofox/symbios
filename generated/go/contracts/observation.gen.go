@@ -109,6 +109,9 @@ type ObservedEntity struct {
 	UnreadLetters *int64       `json:"unreadLetters,omitzero"`
 	Animal        *AnimalBody  `json:"animal,omitzero"`
 	Restoration   *Restoration `json:"restoration,omitzero"`
+	// Hint: Beside restoration, for one who stands close by: what one can still
+	// see of how the next part was once made.
+	Hint *string `json:"hint,omitzero"`
 	// Holds: What is in something that holds things, for one who stands close by.
 	Holds []ItemStack `json:"holds,omitzero"`
 	// FreeSlots: Beside holds: how many more stacks fit in.

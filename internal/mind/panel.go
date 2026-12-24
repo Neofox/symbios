@@ -427,6 +427,9 @@ func (r Result) words() string {
 	if item, ok := strings.CutPrefix(string(r), "lacks:"); ok {
 		return "there was not enough " + plain(item) + ", and it knows nowhere to get more"
 	}
+	if item, ok := strings.CutPrefix(string(r), "scarce:"); ok {
+		return "nothing came of the few it has, and it knows nowhere to get more " + plain(item) + " to try with many"
+	}
 	if item, ok := strings.CutPrefix(string(r), "needs:"); ok {
 		return "it has no " + plain(item) + ", and does not know yet how to make one"
 	}

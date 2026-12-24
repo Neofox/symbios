@@ -516,6 +516,9 @@ func (s *State) visibleEntities(self contracts.Entity) []contracts.ObservedEntit
 		}
 		if e.Restoration != nil {
 			r.entity.Restoration = new(copyRestoration(*e.Restoration))
+			if at := s.bundle.restorations[e.AssetID]; r.dist <= hintMeters*hintMeters {
+				r.entity.Hint = s.bundle.manifest.Restorations[at.rule].Stages[at.stage].Hint
+			}
 		}
 		if root, ok := s.RootAt(r.entity.EntityID); ok {
 			r.entity.PlantCondition = new(plantCondition(root.ConditionPermille))

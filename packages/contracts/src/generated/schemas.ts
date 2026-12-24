@@ -8388,6 +8388,12 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "restoration": {
             "$ref": "entity.schema.json#/$defs/Restoration"
           },
+          "hint": {
+            "description": "Beside restoration, for one who stands close by: what one can still see of how the next part was once made.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
           "holds": {
             "description": "What is in something that holds things, for one who stands close by.",
             "type": "array",
@@ -12090,6 +12096,12 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "properties": {
           "assetId": {
             "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "hint": {
+            "description": "What one can still see there of how the next part was once made.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
           },
           "wants": {
             "type": "array",

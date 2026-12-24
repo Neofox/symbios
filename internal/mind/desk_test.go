@@ -37,6 +37,7 @@ func machineTest(t *testing.T, minutes int64, strokes func(n int, s mind.Screen)
 		return steps(mind.Wish{Do: mind.DoDesk, Count: minutes})(q)
 	}
 	w.scripted = script(t, nil, sit)
+	w.l.where = placed(installed, inTheCottage, nil)
 	think := w.l.Think
 	w.l.Think = func(q mind.Question) (mind.Answer, contracts.Tick) {
 		if q.About == mind.Typing {
@@ -86,7 +87,7 @@ func TestItSitsAtItsMachine(t *testing.T) {
 		return out
 	})
 	w.l.over = func() bool { return w.afterIt != nil }
-	w.l.run(t, 18000) // it has to come upon the machine first
+	w.l.run(t, 18000)
 	if len(w.typed) != 3 || len(w.screens) != 4 {
 		t.Fatalf("it typed %d things after %d looks at the screen; actions: %v; news %v", len(w.typed), len(w.screens), w.l.came, w.l.mind.Inner.News)
 	}

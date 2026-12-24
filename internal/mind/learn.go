@@ -382,7 +382,7 @@ func (m *Mind) together(o contracts.Observation, seen []thing, p *Plan) (outcome
 		return stop("gave_up")
 	}
 	if short != "" && !knew {
-		return stop(short) // it may take more of them
+		return stop("scarce:" + short[min(len("lacks:"), len(short)):]) // it may take more of them
 	}
 	if knew {
 		// Neither right nor wrong: it is nothing new.

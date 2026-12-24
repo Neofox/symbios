@@ -67,10 +67,14 @@ func keepToGoodGround(t *testing.T, s *State) {
 	step := animalKernel(t, s)
 	creature := s.Entity("ent_000001").Transform.Position
 	was := map[c.EntityID]c.Vec3{}
-	did := map[c.Slug]map[c.AnimalMode]int{}
+	did, eggs := map[c.Slug]map[c.AnimalMode]int{}, 0
 	for range 432000 {
 		if out := step(); len(out.Events) != 0 {
-			t.Fatalf("tick %d: an animal drafted %v", s.Tick, out.Events[0].Payload.Type())
+			if p := out.Events[0].Payload.EntityCreatedEvent; p != nil && p.AssetID == "curio.egg" {
+				eggs++
+			} else {
+				t.Fatalf("tick %d: an animal drafted %v", s.Tick, out.Events[0].Payload.Type())
+			}
 		}
 		taken := map[Cell]c.EntityID{}
 		for _, m := range s.animals {
@@ -116,6 +120,10 @@ func keepToGoodGround(t *testing.T, s *State) {
 				t.Errorf("%s never %ss", species, mode)
 			}
 		}
+	}
+	// Nobody picks the eggs up, so the hens stop when enough of them lie about.
+	if eggs != 6 {
+		t.Errorf("%d eggs in a day", eggs)
 	}
 	// Sheep are out all day; rabbits lie down for the middle of it.
 	if did["animal.sheep"][c.AnimalModeRest] != 0 || did["animal.rabbit"][c.AnimalModeRest] == 0 {
@@ -572,7 +580,7 @@ func TestAnimalsAreChecked(t *testing.T) {
 		}
 	}
 	good.ID = "ent_000900"
-	if err := s.Insert(good); err != nil || len(s.animals) != 12 || s.animals[11].ID != good.ID {
+	if err := s.Insert(good); err != nil || len(s.animals) != 16 || s.animals[15].ID != good.ID {
 		t.Fatalf("a good rabbit: %v, %d animals", err, len(s.animals))
 	}
 	for name, edit := range map[string]func(*c.WorldManifest){

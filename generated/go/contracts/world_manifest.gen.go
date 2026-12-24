@@ -59,8 +59,10 @@ func (RestorationRule) SchemaName() string { return "RestorationRule" }
 // RestorationStage: How it looks, and what it takes to get to the next one.
 // The last stage wants nothing. All stages cover the same ground.
 type RestorationStage struct {
-	AssetID Slug        `json:"assetId"`
-	Wants   []ItemStack `json:"wants"`
+	AssetID Slug `json:"assetId"`
+	// Hint: What one can still see there of how the next part was once made.
+	Hint  *string     `json:"hint,omitzero"`
+	Wants []ItemStack `json:"wants"`
 }
 
 // SchemaName returns the contract name used for validation.

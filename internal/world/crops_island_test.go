@@ -35,7 +35,7 @@ func TestIslandCrops(t *testing.T) {
 		t.Run(crop.name, func(t *testing.T) {
 			slug := c.Slug("flora." + crop.name)
 			sp := s.bundle.species[slug]
-			if sp == nil || !slices.Equal(sp.AllowedSoils, m.Vegetation.Species[0].AllowedSoils) || len(sp.AllowedSoils) != 14 {
+			if sp == nil || !slices.Equal(sp.AllowedSoils, m.Vegetation.Species[0].AllowedSoils) || len(sp.AllowedSoils) != 15 {
 				t.Fatalf("missing %s with the island soil list", slug)
 			}
 			var patch []c.StaticProp

@@ -75,6 +75,7 @@
       "required": ["assetId", "wants"],
       "properties": {
         "assetId": { "$ref": "common.schema.json#/$defs/Slug" },
+        "hint": { "description": "What one can still see there of how the next part was once made.", "type": "string", "minLength": 1, "maxLength": 240 },
         "wants": { "type": "array", "maxItems": 8, "items": { "$ref": "common.schema.json#/$defs/ItemStack" } }
       }
     },

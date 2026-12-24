@@ -622,7 +622,8 @@ export const BlockWorldFixtures: Readonly<Record<string, T.BlockWorld>> = {
       "black_tile",
       "white_plank",
       "white_felt",
-      "white_tile"
+      "white_tile",
+      "compost"
     ],
     "chunks": [
       {
@@ -6773,12 +6774,155 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "curio.shell"
           ]
         }
+      },
+      {
+        "slug": "animal.hen",
+        "assetId": "animal.hen",
+        "walkMetersPerSecond": 0.5,
+        "fleeMetersPerSecond": 1.8,
+        "homeRadiusMeters": 6,
+        "watchMeters": 3,
+        "fleeMeters": 1.2,
+        "sunFromDegrees": -3,
+        "sunToDegrees": 90,
+        "lays": {
+          "itemType": "food.egg",
+          "everyMillis": 14400000,
+          "most": 4
+        }
+      }
+    ],
+    "restorations": [
+      {
+        "label": "old lighthouse",
+        "light": true,
+        "stages": [
+          {
+            "assetId": "landmark.lighthouse_ruin",
+            "hint": "The old joints crumble between the fingers: sand and clay, that somebody once stirred together with water.",
+            "wants": [
+              {
+                "itemType": "block.cobble",
+                "quantity": 24
+              },
+              {
+                "itemType": "material.mortar",
+                "quantity": 3
+              }
+            ]
+          },
+          {
+            "assetId": "landmark.lighthouse_base",
+            "hint": "The upper stones were cut square, two rough ones for each. Between them sticks the same mortar.",
+            "wants": [
+              {
+                "itemType": "block.cut_stone",
+                "quantity": 24
+              },
+              {
+                "itemType": "material.mortar",
+                "quantity": 4
+              }
+            ]
+          },
+          {
+            "assetId": "landmark.lighthouse_tower",
+            "hint": "Up in the wall are holes where beams once lay, and a rotten rung still hangs from a rope: planks and rope, and ladders made of both.",
+            "wants": [
+              {
+                "itemType": "block.plank",
+                "quantity": 24
+              },
+              {
+                "itemType": "furniture.ladder",
+                "quantity": 6
+              },
+              {
+                "itemType": "material.rope",
+                "quantity": 4
+              }
+            ]
+          },
+          {
+            "assetId": "landmark.lighthouse_room",
+            "hint": "In the last step somebody scratched: Sand turns clear in a hot kiln, and ore turns to iron. Charcoal does both.",
+            "wants": [
+              {
+                "itemType": "material.charcoal",
+                "quantity": 12
+              },
+              {
+                "itemType": "material.glass",
+                "quantity": 8
+              },
+              {
+                "itemType": "material.iron_ingot",
+                "quantity": 2
+              }
+            ]
+          },
+          {
+            "assetId": "landmark.lighthouse",
+            "wants": []
+          }
+        ]
       }
     ],
     "finds": {
       "everyMillis": 3600000,
       "staysMillis": 129600000,
       "most": 14,
+      "buried": [
+        {
+          "words": "A map, drawn in a hurry: a big old tree and a cross beside it. Below it says: Not farther than a stone's throw from the oldest oak. I was tired of carrying it.",
+          "itemType": "curio.treasure_box",
+          "x": -10,
+          "z": -10,
+          "withinMeters": 10
+        },
+        {
+          "words": "If you read this, we did not get far. What we could carry we buried on the beach, close by the ship. Take it, and think of us now and then.",
+          "itemType": "curio.sea_chest",
+          "x": -5.5,
+          "z": 92,
+          "withinMeters": 14
+        },
+        {
+          "words": "Seven stones stand in a ring and two lie down. I put it in their middle, where nobody dares to dig.",
+          "itemType": "curio.treasure_box",
+          "x": 79.5,
+          "z": -6,
+          "withinMeters": 5
+        },
+        {
+          "words": "Follow the bees home. What I hid by their tree is sweeter than honey, and much heavier.",
+          "itemType": "curio.sea_chest",
+          "x": 76,
+          "z": 42,
+          "withinMeters": 9
+        },
+        {
+          "words": "Before you go into the dark, look around you. I left it outside the cave, because I was afraid.",
+          "itemType": "curio.treasure_box",
+          "x": -29.5,
+          "z": -61,
+          "withinMeters": 9
+        },
+        {
+          "words": "The keeper of the old light had a box that he showed to nobody. He hid it from the wind, a few steps from the foot of the tower.",
+          "itemType": "curio.sea_chest",
+          "x": 91.5,
+          "z": 60.5,
+          "withinMeters": 12
+        },
+        {
+          "words": "Nobody ever looks for anything beside a signpost, because everybody looks at the sign.",
+          "itemType": "curio.treasure_box",
+          "x": 5.5,
+          "z": 0.5,
+          "withinMeters": 8
+        }
+      ],
       "strays": [
         {
           "species": "animal.dog",
@@ -6902,6 +7046,26 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "granite",
             "gravel"
           ]
+        },
+        {
+          "itemType": "curio.map",
+          "weight": 14,
+          "where": [
+            "sand",
+            "dune_sand"
+          ],
+          "byTheSea": true,
+          "maps": true
+        },
+        {
+          "itemType": "curio.crate",
+          "weight": 40,
+          "where": [
+            "sand",
+            "dune_sand"
+          ],
+          "byTheSea": true,
+          "byLight": true
         }
       ]
     },
@@ -7536,6 +7700,16 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "nutrients": 0,
           "mudEligible": false,
           "compostDose": 0
+        },
+        {
+          "material": "compost",
+          "capacityMm": 140,
+          "infiltrationMmPerHour": 30,
+          "drainageMmPerHour": 5,
+          "initialFillPermille": 500,
+          "nutrients": 100,
+          "mudEligible": false,
+          "compostDose": 0
         }
       ],
       "groundwaterCapacityMm": 200,
@@ -7557,6 +7731,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "path",
             "tilled_soil",
             "loam",
+            "compost",
             "peat",
             "grey_clay",
             "red_clay"
@@ -7743,6 +7918,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "path",
             "tilled_soil",
             "loam",
+            "compost",
             "peat",
             "grey_clay",
             "red_clay"
@@ -7954,6 +8130,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "path",
             "tilled_soil",
             "loam",
+            "compost",
             "peat",
             "grey_clay",
             "red_clay"
@@ -8229,6 +8406,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "path",
             "tilled_soil",
             "loam",
+            "compost",
             "peat",
             "grey_clay",
             "red_clay"
@@ -8445,6 +8623,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "path",
             "tilled_soil",
             "loam",
+            "compost",
             "peat",
             "grey_clay",
             "red_clay"
@@ -8721,6 +8900,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "path",
             "tilled_soil",
             "loam",
+            "compost",
             "peat",
             "grey_clay",
             "red_clay"
@@ -8980,6 +9160,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "path",
             "tilled_soil",
             "loam",
+            "compost",
             "peat",
             "grey_clay",
             "red_clay"
@@ -9239,6 +9420,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "path",
             "tilled_soil",
             "loam",
+            "compost",
             "peat",
             "grey_clay",
             "red_clay"
@@ -9480,6 +9662,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "path",
             "tilled_soil",
             "loam",
+            "compost",
             "peat",
             "grey_clay",
             "red_clay"
@@ -9741,6 +9924,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "path",
             "tilled_soil",
             "loam",
+            "compost",
             "peat",
             "grey_clay",
             "red_clay"
@@ -9957,6 +10141,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "path",
             "tilled_soil",
             "loam",
+            "compost",
             "peat",
             "grey_clay",
             "red_clay"
@@ -10173,6 +10358,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "path",
             "tilled_soil",
             "loam",
+            "compost",
             "peat",
             "grey_clay",
             "red_clay"
@@ -10388,6 +10574,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "path",
             "tilled_soil",
             "loam",
+            "compost",
             "peat",
             "grey_clay",
             "red_clay"
@@ -10603,6 +10790,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "path",
             "tilled_soil",
             "loam",
+            "compost",
             "peat",
             "grey_clay",
             "red_clay"
@@ -12709,6 +12897,15 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "yields": "block.white_tile",
           "placeable": true,
           "wettable": false
+        },
+        {
+          "slug": "compost",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 1200,
+          "yields": "block.compost",
+          "placeable": true,
+          "wettable": true
         }
       ],
       "voxelMeters": 0.0625
@@ -13568,7 +13765,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "heat": 0,
           "hardness": 0,
           "buoyancy": 0,
-          "edible": true
+          "edible": true,
+          "keepsDays": 10
         },
         {
           "itemType": "food.berry",
@@ -13577,7 +13775,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "heat": 0,
           "hardness": 0,
           "buoyancy": 0,
-          "edible": true
+          "edible": true,
+          "keepsDays": 4
         },
         {
           "itemType": "food.bread",
@@ -13586,7 +13785,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "heat": 0,
           "hardness": 0,
           "buoyancy": 0,
-          "edible": true
+          "edible": true,
+          "keepsDays": 5
         },
         {
           "itemType": "food.fermented_drink",
@@ -13608,7 +13808,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "buoyancy": 0,
           "edible": false,
           "drinkable": true,
-          "stackLimit": 4
+          "stackLimit": 4,
+          "keepsDays": 2
         },
         {
           "itemType": "food.juice",
@@ -13619,7 +13820,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "buoyancy": 0,
           "edible": false,
           "drinkable": true,
-          "stackLimit": 4
+          "stackLimit": 4,
+          "keepsDays": 4
         },
         {
           "itemType": "food.mushroom_soup",
@@ -13628,7 +13830,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "heat": 0,
           "hardness": 0,
           "buoyancy": 0,
-          "edible": true
+          "edible": true,
+          "keepsDays": 2
         },
         {
           "itemType": "food.nut",
@@ -13646,7 +13849,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "heat": 0,
           "hardness": 0,
           "buoyancy": 0,
-          "edible": true
+          "edible": true,
+          "keepsDays": 4
         },
         {
           "itemType": "food.plum",
@@ -13655,7 +13859,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "heat": 0,
           "hardness": 0,
           "buoyancy": 0,
-          "edible": true
+          "edible": true,
+          "keepsDays": 5
         },
         {
           "itemType": "food.salted_nut",
@@ -14192,7 +14397,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "heat": 0,
           "hardness": 8,
           "buoyancy": -500,
-          "edible": false
+          "edible": false,
+          "lasts": 40
         },
         {
           "itemType": "tool.flute",
@@ -14211,7 +14417,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "heat": 0,
           "hardness": 0,
           "buoyancy": 0,
-          "edible": true
+          "edible": true,
+          "keepsDays": 2
         },
         {
           "itemType": "food.grilled_fish",
@@ -14220,7 +14427,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "heat": 0,
           "hardness": 0,
           "buoyancy": 0,
-          "edible": true
+          "edible": true,
+          "keepsDays": 3
         },
         {
           "itemType": "tool.rod",
@@ -14230,7 +14438,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "hardness": 1,
           "buoyancy": 500,
           "edible": false,
-          "rod": true
+          "rod": true,
+          "lasts": 40
         },
         {
           "itemType": "tool.knife",
@@ -14239,7 +14448,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "heat": 0,
           "hardness": 6,
           "buoyancy": -500,
-          "edible": false
+          "edible": false,
+          "lasts": 30
         },
         {
           "itemType": "tool.pick",
@@ -14248,7 +14458,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "heat": 0,
           "hardness": 8,
           "buoyancy": -500,
-          "edible": false
+          "edible": false,
+          "lasts": 80
         },
         {
           "itemType": "tool.spade",
@@ -14257,7 +14468,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "heat": 0,
           "hardness": 6,
           "buoyancy": -500,
-          "edible": false
+          "edible": false,
+          "lasts": 80
         },
         {
           "itemType": "material.dye_red",
@@ -14627,7 +14839,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "heat": 0,
           "hardness": 0,
           "buoyancy": 0,
-          "edible": true
+          "edible": true,
+          "keepsDays": 3
         },
         {
           "itemType": "food.fish_soup",
@@ -14636,7 +14849,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "heat": 0,
           "hardness": 0,
           "buoyancy": 0,
-          "edible": true
+          "edible": true,
+          "keepsDays": 2
         },
         {
           "itemType": "food.pancake",
@@ -14645,7 +14859,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "heat": 0,
           "hardness": 0,
           "buoyancy": 0,
-          "edible": true
+          "edible": true,
+          "keepsDays": 2
         },
         {
           "itemType": "food.salad",
@@ -14654,7 +14869,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "heat": 0,
           "hardness": 0,
           "buoyancy": 0,
-          "edible": true
+          "edible": true,
+          "keepsDays": 1
         },
         {
           "itemType": "curio.shell",
@@ -14734,6 +14950,145 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "fuel": 0,
           "heat": 0,
           "hardness": 6,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "food.egg",
+          "nutrition": 120,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": -100,
+          "edible": true,
+          "keepsDays": 8
+        },
+        {
+          "itemType": "food.fried_egg",
+          "nutrition": 260,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": true,
+          "keepsDays": 1
+        },
+        {
+          "itemType": "food.omelette",
+          "nutrition": 420,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": true,
+          "keepsDays": 2
+        },
+        {
+          "itemType": "food.cake",
+          "nutrition": 600,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": true,
+          "keepsDays": 5
+        },
+        {
+          "itemType": "food.dried_fish",
+          "nutrition": 350,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": true
+        },
+        {
+          "itemType": "food.dried_berry",
+          "nutrition": 150,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": true
+        },
+        {
+          "itemType": "material.scraps",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "block.compost",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.fence",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 2,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "curio.map",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "curio.treasure_box",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 4,
+          "buoyancy": -200,
+          "edible": false
+        },
+        {
+          "itemType": "curio.sea_chest",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 4,
+          "buoyancy": -200,
+          "edible": false
+        },
+        {
+          "itemType": "curio.crate",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 3,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "curio.compass",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 5,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "curio.figurine",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 4,
           "buoyancy": 0,
           "edible": false
         }
@@ -15046,6 +15401,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "restrictedAir": false
         }
       ],
+      "spoiled": "material.scraps",
       "fishing": {
         "castMillis": 20000,
         "minLiters": 5000,
@@ -15493,6 +15849,74 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "itemType": "curio.pebble",
           "assetId": "curio.pebble",
+          "kind": "prop",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "food.egg",
+          "assetId": "curio.egg",
+          "kind": "prop",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "furniture.fence",
+          "assetId": "furniture.fence",
+          "kind": "furniture",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "curio.map",
+          "assetId": "curio.map",
+          "kind": "prop",
+          "affordances": [
+            "inspect",
+            "inscribe"
+          ],
+          "bears": [
+            "words"
+          ]
+        },
+        {
+          "itemType": "curio.treasure_box",
+          "assetId": "curio.treasure_box",
+          "kind": "prop",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "curio.sea_chest",
+          "assetId": "curio.sea_chest",
+          "kind": "prop",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "curio.crate",
+          "assetId": "curio.crate",
+          "kind": "prop",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "curio.compass",
+          "assetId": "curio.compass",
+          "kind": "prop",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "curio.figurine",
+          "assetId": "curio.figurine",
           "kind": "prop",
           "affordances": [
             "inspect"
@@ -18573,6 +18997,278 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           }
         ],
         "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.fried_egg",
+        "inputs": [
+          {
+            "itemType": "food.egg",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.fried_egg",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.campfire",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.omelette",
+        "inputs": [
+          {
+            "itemType": "food.egg",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.herb",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.mushroom",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.omelette",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.campfire",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.cake",
+        "inputs": [
+          {
+            "itemType": "food.berry",
+            "quantity": 2
+          },
+          {
+            "itemType": "food.egg",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.flour",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 4
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.cake",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.campfire",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "processMillis": 120000
+      },
+      {
+        "recipeId": "recipe.dried_fish",
+        "inputs": [
+          {
+            "itemType": "block.salt",
+            "quantity": 1
+          },
+          {
+            "itemType": "food.fish",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 4
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.dried_fish",
+            "quantity": 2
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.campfire",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "processMillis": 120000
+      },
+      {
+        "recipeId": "recipe.dried_berry",
+        "inputs": [
+          {
+            "itemType": "food.berry",
+            "quantity": 4
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.dried_berry",
+            "quantity": 4
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.campfire",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.compost",
+        "inputs": [
+          {
+            "itemType": "material.scraps",
+            "quantity": 4
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.compost",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.compost_plants",
+        "inputs": [
+          {
+            "itemType": "material.bark",
+            "quantity": 3
+          },
+          {
+            "itemType": "material.herb",
+            "quantity": 3
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.compost",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.fence",
+        "inputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.fence",
+            "quantity": 2
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.open_treasure_box",
+        "inputs": [
+          {
+            "itemType": "curio.treasure_box",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.gemstone",
+            "quantity": 1
+          },
+          {
+            "itemType": "curio.figurine",
+            "quantity": 1
+          },
+          {
+            "itemType": "curio.old_coin",
+            "quantity": 4
+          }
+        ],
+        "durationMillis": 3000
+      },
+      {
+        "recipeId": "recipe.open_sea_chest",
+        "inputs": [
+          {
+            "itemType": "curio.sea_chest",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "curio.compass",
+            "quantity": 1
+          },
+          {
+            "itemType": "curio.old_coin",
+            "quantity": 6
+          },
+          {
+            "itemType": "material.glass",
+            "quantity": 2
+          }
+        ],
+        "durationMillis": 3000
+      },
+      {
+        "recipeId": "recipe.open_crate",
+        "inputs": [
+          {
+            "itemType": "curio.crate",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 4
+          },
+          {
+            "itemType": "material.glass",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.iron_ingot",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.rope",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 3000
       },
       {
         "recipeId": "recipe.driftwood_twigs",

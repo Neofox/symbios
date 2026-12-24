@@ -210,6 +210,29 @@ func islandPrices() []c.Recipe {
 	add("pine_nuts", "", one("food.nut"), stack("curio.pine_cone", 2))
 	add("salted_nut", "", one("food.salted_nut"), one("block.salt"), one("food.nut"))
 	add("yellow_tile", "", one("block.yellow_tile"), one("block.sulfur"), one("block.clay_tile"))
+	// What an egg is good for, what keeps, what scraps become, and what is in a box.
+	twig, berry, egg, fish, coin := one("material.twig"), stack("food.berry", 2), stack("food.egg", 2), stack("food.fish", 2), c.Slug("curio.old_coin")
+	overFire := func(name c.Slug, millis int64, product c.ItemStack, inputs ...c.ItemStack) {
+		r := add(name, fire, product, inputs...)
+		r.FuelItemType, r.HeatRequired, r.ProcessMillis = &twig.ItemType, new(int64(1)), &millis
+	}
+	overFire("fried_egg", 60_000, one("food.fried_egg"), one("food.egg"), twigs)
+	overFire("omelette", 60_000, one("food.omelette"), egg, one("material.herb"), one("material.mushroom"), twigs)
+	overFire("cake", 120_000, one("food.cake"), berry, egg, stack("material.flour", 2), stack("material.twig", 4))
+	overFire("dried_fish", 120_000, stack("food.dried_fish", 2), one("block.salt"), fish, stack("material.twig", 4))
+	overFire("dried_berry", 60_000, stack("food.dried_berry", 4), stack("food.berry", 4), twigs)
+	add("compost", "", one("block.compost"), stack("material.scraps", 4))
+	add("compost_plants", "", one("block.compost"), stack("material.bark", 3), stack("material.herb", 3))
+	add("fence", "", stack("furniture.fence", 2), plank, twigs)
+	open := func(name, box c.Slug, holds ...c.ItemStack) {
+		r := add(name, "", holds[0], one(box))
+		r.Outputs, r.DurationMillis = holds, 3000
+	}
+	open("open_treasure_box", "curio.treasure_box", one("block.gemstone"), one("curio.figurine"), stack(coin, 4))
+	open("open_sea_chest", "curio.sea_chest", one("curio.compass"), stack(coin, 6), stack("material.glass", 2))
+	open("open_crate", "curio.crate", planks, stack("material.glass", 2), one("material.iron_ingot"), rope)
+	add("driftwood_twigs", "", stack("material.twig", 3), one("curio.driftwood"))
+	add("pine_nuts", "", one("food.nut"), stack("curio.pine_cone", 2))
 	return prices
 }
 
@@ -345,6 +368,17 @@ func auditIslandUses(t *testing.T, m c.WorldManifest, opening c.BlockWorld) {
 		for _, k := range m.Finds.Kinds {
 			raw[k.ItemType] = true
 		}
+		for _, b := range m.Finds.Buried {
+			raw[b.ItemType] = true
+		}
+	}
+	for _, a := range m.Animals {
+		if a.Lays != nil {
+			raw[a.Lays.ItemType] = true
+		}
+	}
+	if m.Workshop.Spoiled != nil {
+		raw[*m.Workshop.Spoiled] = true
 	}
 	// Do not treat a projected empty product as a prepaid harvest. Pin the
 	// four yields that require a later harvest window on the named founders.

@@ -114,6 +114,10 @@ func (m *Mind) restores(o contracts.Observation, seen []thing, s *Step, last Ver
 		return m.act(s, Idea{Verb: PutIn, Thing: t.id, Kind: t.kind, Why: "It brings " + plain(w.Item) + " for the " + plain(t.kind) + "."},
 			contracts.ActionParams{PutInParams: &contracts.PutInParams{TargetEntityID: t.entity.EntityID, ItemType: contracts.Slug(w.Item), Quantity: n}}, o), ""
 	}
+	if p.Hint != "" {
+		m.heard("What one can still see on the %s: %s", plain(p.Kind), p.Hint)
+	}
+	m.Known.Avoid["restore "+s.Thing] = m.Tick + m.ticks(2*3_600_000) // its fingers let go of it for a while
 	return stuck, Result("lacks:" + missing)
 }
 
@@ -122,6 +126,9 @@ func (m *Mind) brought(e contracts.RestorationEvent) {
 	p := m.Known.Places[string(e.EntityID)]
 	if p == nil {
 		return
+	}
+	if p.Stage != e.Restoration.Stage {
+		p.Hint = ""
 	}
 	p.Stage, p.Stages, p.Wants = e.Restoration.Stage, e.Restoration.Stages, stacksOf(e.Restoration.Wants)
 	name := plain(p.Kind)
@@ -189,7 +196,9 @@ func (m *Mind) upkeep(o contracts.Observation) []string {
 				break
 			}
 		}
-		out = append(out, "the "+plain(p.Kind)+" still waits for "+wants(p.Wants)+have)
+		if have != "" || m.Known.Avoid["restore "+id] <= m.Tick {
+			out = append(out, "the "+plain(p.Kind)+" still waits for "+wants(p.Wants)+have)
+		}
 	}
 	return out
 }

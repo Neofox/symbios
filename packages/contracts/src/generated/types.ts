@@ -2689,6 +2689,11 @@ export interface ObservedEntity {
   unreadLetters?: number;
   animal?: AnimalBody;
   restoration?: Restoration;
+  /**
+   * Beside restoration, for one who stands close by: what one can still see of how the next
+   * part was once made.
+   */
+  hint?: string;
   /** What is in something that holds things, for one who stands close by. */
   holds?: ItemStack[];
   /** Beside holds: how many more stacks fit in. */
@@ -3841,6 +3846,8 @@ export interface RestorationRule {
  */
 export interface RestorationStage {
   assetId: Slug;
+  /** What one can still see there of how the next part was once made. */
+  hint?: string;
   wants: ItemStack[];
 }
 

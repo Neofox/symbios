@@ -21819,7 +21819,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -21992,7 +21993,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -22182,7 +22184,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -22379,7 +22382,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -22603,7 +22607,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -22772,7 +22777,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -22945,7 +22951,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -23169,7 +23176,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -23334,14 +23342,15 @@
      "white_plank",
      "white_felt",
      "white_tile",
+     "compost",
      "test_slurry"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "c29f2822005669e9",
-      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAQQAEAAMACAACAAQAQQAEAAMACAACAAQAQQAEAAMACAACAAQAQQAEAAMAhAAAAAAH",
+      "fingerprint": "f3733c7887ff135d",
+      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAQgAEAAMACAACAAQAQgAEAAMACAACAAQAQgAEAAMACAACAAQAQgAEAAMAhAAAAAAH",
       "wet": "AABEBwEABAAAAAwAAQAEAAAADAABAAQAAAAMAAEABAAAALwAAQAEAAAACwABAAEAAAAPAAEAAQAAAA8AAQABAAAADwABAAEAAAAQAAEABAAAAHgH"
      },
      {
@@ -23392,7 +23401,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "8fca0c8f94d0f637"
+    "fingerprint": "09600b63500fc8d5"
    },
    "rulesVolume": {
     "origin": {
@@ -23409,12 +23418,12 @@
     "chunkSize": 16
    },
    "chunkFingerprints": [
-    "c29f2822005669e9",
+    "f3733c7887ff135d",
     "09386faeaabe7507",
     "09386faeaabe7507",
     "09386faeaabe7507"
    ],
-   "worldFingerprint": "8fca0c8f94d0f637",
+   "worldFingerprint": "09600b63500fc8d5",
    "omitted": [],
    "extraMaterials": [
     {
@@ -23518,7 +23527,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -23676,7 +23686,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -23947,7 +23958,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -24148,7 +24160,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -24348,7 +24361,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -25563,7 +25577,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -25734,7 +25749,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -25910,7 +25926,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -26081,7 +26098,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -26257,7 +26275,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -26433,7 +26452,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -26609,7 +26629,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -26785,7 +26806,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -26949,7 +26971,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -27113,7 +27136,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -27277,7 +27301,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -27441,7 +27466,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -27606,7 +27632,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -27686,7 +27713,7 @@
   },
   {
    "name": "materials differ in length",
-   "want": "materials has 64 entries, the rules have 65",
+   "want": "materials has 65 entries, the rules have 66",
    "world": {
     "format": 3,
     "worldId": "wld_vectors",
@@ -27769,7 +27796,8 @@
      "black_felt",
      "black_tile",
      "white_plank",
-     "white_felt"
+     "white_felt",
+     "white_tile"
     ],
     "chunks": [
      {
@@ -27933,7 +27961,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -28097,7 +28126,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -28261,7 +28291,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -28425,7 +28456,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -28589,7 +28621,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -28753,7 +28786,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -28917,7 +28951,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -28997,7 +29032,7 @@
   },
   {
    "name": "chunk with a material outside the table",
-   "want": "chunk 3: data: run 0: material 65 is outside the table of 65",
+   "want": "chunk 3: data: run 0: material 66 is outside the table of 66",
    "world": {
     "format": 3,
     "worldId": "wld_vectors",
@@ -29081,7 +29116,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -29102,7 +29138,7 @@
       "i": 3,
       "revision": 1,
       "fingerprint": "09386faeaabe7507",
-      "data": "QQAAEA=="
+      "data": "QgAAEA=="
      }
     ],
     "water": [
@@ -29245,7 +29281,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -29409,7 +29446,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -29573,7 +29611,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -29737,7 +29776,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -29901,7 +29941,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -30065,7 +30106,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -30230,7 +30272,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -30394,7 +30437,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -30558,7 +30602,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -30722,7 +30767,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -30901,7 +30947,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -31066,7 +31113,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -31231,7 +31279,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -31411,7 +31460,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -31589,7 +31639,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -31752,7 +31803,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -31917,7 +31969,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -32081,7 +32134,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -32245,7 +32299,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -32409,7 +32464,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -32580,7 +32636,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -32752,14 +32809,15 @@
      "white_plank",
      "white_felt",
      "white_tile",
+     "compost",
      "test_slurry"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "c29f2822005669e9",
-      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAQQAEAAMACAACAAQAQQAEAAMACAACAAQAQQAEAAMACAACAAQAQQAEAAMAhAAAAAAH",
+      "fingerprint": "f3733c7887ff135d",
+      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAQgAEAAMACAACAAQAQgAEAAMACAACAAQAQgAEAAMACAACAAQAQgAEAAMAhAAAAAAH",
       "wet": "AABEBwEABAAAAAwAAQAEAAAADAABAAQAAAAMAAEABAAAALwAAQAEAAAACwABAAEAAAAPAAEAAQAAAA8AAQABAAAADwABAAEAAAAQAAEABAAAAHgH"
      },
      {
@@ -32817,7 +32875,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "8fca0c8f94d0f637"
+    "fingerprint": "09600b63500fc8d5"
    },
    "rulesVolume": {
     "origin": {
@@ -32936,7 +32994,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -33098,7 +33157,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -33260,7 +33320,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -33424,7 +33485,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -33603,7 +33665,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -33774,7 +33837,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -33924,7 +33988,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -34088,7 +34153,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -34232,14 +34298,15 @@
      "white_plank",
      "white_felt",
      "white_tile",
+     "compost",
      "test_slurry"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "c29f2822005669e9",
-      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAQQAEAAMACAACAAQAQQAEAAMACAACAAQAQQAEAAMACAACAAQAQQAEAAMAhAAAAAAH",
+      "fingerprint": "f3733c7887ff135d",
+      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAQgAEAAMACAACAAQAQgAEAAMACAACAAQAQgAEAAMACAACAAQAQgAEAAMAhAAAAAAH",
       "wet": "AABEBwEABAAAAAwAAQAEAAAADAABAAQAAAAMAAEABAAAALwAAQAEAAAACwABAAEAAAAPAAEAAQAAAA8AAQABAAAADwABAAEAAAAQAAEABAAAAHgH"
      },
      {
@@ -34258,7 +34325,7 @@
       "i": 3,
       "revision": 0,
       "fingerprint": "09386faeaabe7507",
-      "data": "AQAAAQ0AAAYJAAABAwAAAQAAiABBAAEAAAB3Bg=="
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAiABCAAEAAAB3Bg=="
      }
     ],
     "water": [
@@ -34290,7 +34357,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "8fca0c8f94d0f637"
+    "fingerprint": "09600b63500fc8d5"
    },
    "rulesVolume": {
     "origin": {
@@ -34409,7 +34476,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -34573,7 +34641,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -34737,7 +34806,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -34901,7 +34971,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -35066,14 +35137,15 @@
      "white_plank",
      "white_felt",
      "white_tile",
+     "compost",
      "test_slurry"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "c29f2822005669e9",
-      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAQQAEAAMACAACAAQAQQAEAAMACAACAAQAQQAEAAMACAACAAQAQQAEAAMAhAAAAAAH",
+      "fingerprint": "f3733c7887ff135d",
+      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAQgAEAAMACAACAAQAQgAEAAMACAACAAQAQgAEAAMACAACAAQAQgAEAAMAhAAAAAAH",
       "wet": "AABEBwEABAAAAAwAAQAEAAAADAABAAQAAAAMAAEABAAAALwAAQAEAAAACwABAAEAAAAPAAEAAQAAAA8AAQABAAAADwABAAEAAAAQAAEABAAAAHgH"
      },
      {
@@ -35133,7 +35205,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "8fca0c8f94d0f637"
+    "fingerprint": "09600b63500fc8d5"
    },
    "rulesVolume": {
     "origin": {
@@ -35252,7 +35324,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -35416,7 +35489,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -35580,7 +35654,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -35744,7 +35819,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -35908,7 +35984,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -36072,7 +36149,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -36236,7 +36314,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -36400,7 +36479,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -36579,7 +36659,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -36758,7 +36839,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -36937,7 +37019,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -37116,7 +37199,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -37280,7 +37364,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -37444,7 +37529,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -37608,7 +37694,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -37773,7 +37860,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -37959,7 +38047,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -38110,7 +38199,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -38262,14 +38352,15 @@
      "white_plank",
      "white_felt",
      "white_tile",
+     "compost",
      "test_slurry"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "c29f2822005669e9",
-      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAQQAEAAMACAACAAQAQQAEAAMACAACAAQAQQAEAAMACAACAAQAQQAEAAMAhAAAAAAH",
+      "fingerprint": "f3733c7887ff135d",
+      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAQgAEAAMACAACAAQAQgAEAAMACAACAAQAQgAEAAMACAACAAQAQgAEAAMAhAAAAAAH",
       "wet": "AABEBwEABQAAAAsAAQAEAAAADAABAAQAAAAMAAEABAAAALwAAQAEAAAACwABAAEAAAAPAAEAAQAAAA8AAQABAAAADwABAAEAAAAQAAEABAAAAHgH"
      },
      {
@@ -38320,7 +38411,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "8fca0c8f94d0f637"
+    "fingerprint": "09600b63500fc8d5"
    },
    "rulesVolume": {
     "origin": {
@@ -38441,7 +38532,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -38591,7 +38683,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -38741,7 +38834,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -38891,7 +38985,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -39041,7 +39136,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {
@@ -39191,7 +39287,8 @@
      "black_tile",
      "white_plank",
      "white_felt",
-     "white_tile"
+     "white_tile",
+     "compost"
     ],
     "chunks": [
      {

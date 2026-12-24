@@ -189,7 +189,9 @@ func (g *geologyBuild) protect() error {
 		e := s.entities[id]
 		// The current growth stage defines the occupied footprint of flora.
 		// An animal walks off and protects nothing.
-		if e.Kind == c.EntityKindFlora || e.Kind == c.EntityKindAnimal {
+		// What can be built up again came later than the rock: it protects
+		// nothing either, so the island beneath it stays the same.
+		if e.Kind == c.EntityKindFlora || e.Kind == c.EntityKindAnimal || e.Restoration != nil {
 			continue
 		}
 		box, err := s.bundle.entityBox(*e)

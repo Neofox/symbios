@@ -38,6 +38,9 @@ func placed(from func() (runtime.WorldData, error), at *contracts.Vec3, change f
 	}
 }
 
+// inTheCottage is a place to stand from which one sees the machine.
+var inTheCottage = &contracts.Vec3{X: -10.25, Y: 7, Z: 9.25}
+
 // byTheLighthouse is a place to stand, right before its door.
 var byTheLighthouse = &contracts.Vec3{X: 89.75, Y: 5, Z: 62.25}
 
@@ -63,6 +66,9 @@ func TestItBuildsUpTheLighthouse(t *testing.T) {
 	told := strings.Join(news, "\n")
 	if !strings.Contains(strings.Join(sees, "\n"), "a ruin that somebody could build up again; for the next part it takes 24 block.cobble and 3 material.mortar") {
 		t.Errorf("it does not see what the lighthouse takes:\n%s", strings.Join(sees, "\n"))
+	}
+	if !strings.Contains(strings.Join(sees, "\n"), "sand and clay, that somebody once stirred together with water") || !strings.Contains(told, "The upper stones were cut square") {
+		t.Errorf("the old stones tell it nothing:\n%s\n%s", strings.Join(sees, "\n"), told)
 	}
 	if !strings.Contains(strings.Join(itches, "\n"), "old lighthouse still waits for") {
 		t.Errorf("its fingers do not itch for it:\n%s", strings.Join(itches, "\n"))

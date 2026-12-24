@@ -107,6 +107,7 @@ func fishFor(t *testing.T, s *State, id string, body c.WaterBodyID, at c.BlockPo
 	t.Helper()
 	caught = map[c.Slug]int{}
 	for i := range casts {
+		s.entities[pickUpActor].Creature.Wear = nil // a new rod for each cast
 		cmd := workCommand(s, fmt.Sprintf("cmd_%s%05d", id, i), cast("tool.rod", body, at))
 		if o := s.SubmitAction(cmd, &StepOutput{}); o.Status != c.ActionStatusAccepted {
 			t.Fatalf("cast %d: %+v", i, o)

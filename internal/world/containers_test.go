@@ -200,6 +200,12 @@ func TestThingsTurnUp(t *testing.T) {
 			e := a.Entity(id)
 			kinds[*e.PlacedItemType]++
 			i := slices.IndexFunc(rules.Kinds, func(k c.FindKind) bool { return k.ItemType == *e.PlacedItemType })
+			if i < 0 {
+				if !slices.ContainsFunc(rules.Buried, func(b c.BuriedThing) bool { return b.ItemType == *e.PlacedItemType }) {
+					t.Errorf("nobody expects a %s", *e.PlacedItemType)
+				}
+				continue // what a map leads to lies where the map says
+			}
 			ground := a.volume.Materials()[a.volume.At(int(e.Construction.Anchor.X), int(e.Construction.Anchor.Y)-1, int(e.Construction.Anchor.Z))]
 			if !slices.Contains(rules.Kinds[i].Where, ground) {
 				t.Errorf("a %s lies on %s", *e.PlacedItemType, ground)
@@ -207,7 +213,7 @@ func TestThingsTurnUp(t *testing.T) {
 			if a.creatureWithin(e.Transform.Position, findsUnseen) {
 				t.Errorf("%s turned up before its eyes", id)
 			}
-			if (e.Work != nil) != (len(rules.Kinds[i].Words) > 0) {
+			if k := rules.Kinds[i]; (e.Work != nil) != (len(k.Words) > 0 || k.Maps != nil && *k.Maps) {
 				t.Errorf("a %s with the work %+v", *e.PlacedItemType, e.Work)
 			} else if e.Work != nil {
 				words[*e.Work.Words] = true

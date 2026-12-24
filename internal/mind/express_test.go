@@ -93,7 +93,7 @@ func TestItNeedsSomethingToWriteOn(t *testing.T) {
 	if !strings.Contains(heardOf, "it has no sign, and does not know yet how to make one") {
 		t.Errorf("without one it heard %q", heardOf)
 	}
-	s = script(t, []contracts.ItemStack{stack("block.plank", 2), stack("material.twig", 4)}, write, goOn)
+	s = script(t, []contracts.ItemStack{stack("block.plank", 8), stack("material.twig", 12)}, write, write, write, write, write, write)
 	s.l.over = func() bool { return len(s.l.events) > 0 }
 	s.l.run(t, 3000)
 	if len(s.l.events) == 0 || s.l.events[0].Payload.WorkChangedEvent == nil || *s.l.events[0].Payload.WorkChangedEvent.Work.Words != "Home" {
