@@ -290,6 +290,9 @@ func (s *State) insertEntity(e contracts.Entity) error {
 	if err := s.bundle.checkRestoration(&e); err != nil {
 		return err
 	}
+	if err := s.bundle.checkTrade(&e); err != nil {
+		return err
+	}
 	if err := s.bundle.checkWear(e.Creature); err != nil {
 		return err
 	}

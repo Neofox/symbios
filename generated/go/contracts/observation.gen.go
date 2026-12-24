@@ -109,6 +109,7 @@ type ObservedEntity struct {
 	UnreadLetters *int64       `json:"unreadLetters,omitzero"`
 	Animal        *AnimalBody  `json:"animal,omitzero"`
 	Restoration   *Restoration `json:"restoration,omitzero"`
+	Trade         *Trade       `json:"trade,omitzero"`
 	// Hint: Beside restoration, for one who stands close by: what one can still
 	// see of how the next part was once made.
 	Hint *string `json:"hint,omitzero"`

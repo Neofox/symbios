@@ -31,7 +31,7 @@ const (
 
 // box says whether one can put things into it.
 func (t thing) box() bool {
-	return t.entity != nil && t.entity.Restoration == nil && slices.Contains(t.entity.Affordances, contracts.ActionKindPutIn)
+	return t.entity != nil && t.entity.Restoration == nil && t.entity.Trade == nil && slices.Contains(t.entity.Affordances, contracts.ActionKindPutIn)
 }
 
 // inside is how many of an item it saw in a box.
@@ -355,7 +355,7 @@ func (m *Mind) makesRoom(o contracts.Observation, s *Step) bool {
 		needs[on] = true
 		m.Known.wants(on, needs, 0)
 	}
-	if p := m.Known.Places[s.Thing]; p != nil && s.Do == DoRestore {
+	if p := m.Known.Places[s.Thing]; p != nil && (s.Do == DoRestore || s.Do == DoTrade) {
 		for _, w := range p.Wants { // it has fetched that for it, and what makes it
 			needs[w.Item] = true
 			m.Known.wants(w.Item, needs, 0)

@@ -233,7 +233,7 @@ func TestKernelSchedule(t *testing.T) {
 	}
 	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation}
 	actions := SystemSpec{Version: 18, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop", "animals", "minds", "needs", "finds"}, Reads: append(all, FacetWeather), Writes: all,
-		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "entity_removed", "station_job_changed", "water_transferred", "inspected", "snow_cover_changed", "work_changed", "letter_posted", "letters_read", "fished", "animal_deed", "tool_worn_out", "restoration"}}
+		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "entity_removed", "station_job_changed", "water_transferred", "inspected", "snow_cover_changed", "work_changed", "letter_posted", "letters_read", "fished", "animal_deed", "tool_worn_out", "restoration", "traded"}}
 	if got := (ActionSystem{}).Spec(); !reflect.DeepEqual(got, actions) {
 		t.Fatalf("actions spec %+v, want %+v", got, actions)
 	}

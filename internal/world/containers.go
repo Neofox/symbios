@@ -110,6 +110,16 @@ func admitStore(s *State, actor *c.Entity, cmd c.ActionCommand) (int64, c.Action
 		}
 		return storeMillis, ""
 	}
+	if e := s.Entity(id); e != nil && e.Trade != nil && kind == c.ActionKindPutIn {
+		_, why := s.objectInReach(actor, id, kind)
+		if why == "" {
+			_, _, _, why = s.planTrade(actor, e, item, n)
+		}
+		if why != "" {
+			return 0, why
+		}
+		return storeMillis, ""
+	}
 	if _, why := s.planStore(actor, id, item, n, kind); why != "" {
 		return 0, why
 	}
@@ -125,6 +135,9 @@ func completeStore(s *State, actor *c.Entity, cmd c.ActionCommand, out *StepOutp
 	id, item, n, kind := storeOf(cmd.Action)
 	if e := s.entities[id]; e != nil && e.Restoration != nil && kind == c.ActionKindPutIn {
 		return s.completeRestore(actor, e, cmd, item, n, out)
+	}
+	if e := s.entities[id]; e != nil && e.Trade != nil && kind == c.ActionKindPutIn {
+		return s.completeTrade(actor, e, cmd, item, n, out)
 	}
 	plan, why := s.planStore(actor, id, item, n, kind)
 	if why != "" {

@@ -93,10 +93,43 @@ type FindRules struct {
 	Kinds  []FindKind    `json:"kinds"`
 	Buried []BuriedThing `json:"buried,omitzero"`
 	Strays []Stray       `json:"strays,omitzero"`
+	Trade  *TradeRules   `json:"trade,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
 func (FindRules) SchemaName() string { return "FindRules" }
+
+// TradeRules: A boat that lands on level ground by the sea when no creature is
+// near, wants a few things and gives something for them. It comes back for
+// what is still missing.
+type TradeRules struct {
+	AssetID Slug                `json:"assetId"`
+	Label   string              `json:"label"`
+	Where   []BlockMaterialSlug `json:"where"`
+	// FirstMillis: How long after the world has heard of it it comes for the first
+	// time.
+	FirstMillis int64 `json:"firstMillis"`
+	// EveryMillis: About so long it stays away.
+	EveryMillis int64 `json:"everyMillis"`
+	// LitMillis: And so long while a restored light burns.
+	LitMillis   int64        `json:"litMillis"`
+	StaysMillis int64        `json:"staysMillis"`
+	Orders      []TradeOrder `json:"orders"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (TradeRules) SchemaName() string { return "TradeRules" }
+
+type TradeOrder struct {
+	Words string      `json:"words"`
+	Wants []ItemStack `json:"wants"`
+	Gives []ItemStack `json:"gives"`
+	// Once: It is over for good when it has been fulfilled.
+	Once *bool `json:"once,omitzero"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (TradeOrder) SchemaName() string { return "TradeOrder" }
 
 // Stray: An animal that comes ashore by itself, once: on the first morning
 // that begins afterMillis or later after the world has heard of it, where no

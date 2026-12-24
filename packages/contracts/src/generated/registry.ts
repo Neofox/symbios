@@ -141,6 +141,7 @@ export const schemaLocations = {
   PoseUpdate: "https://symbios.invalid/contracts/v1/entity-delta.schema.json#/$defs/PoseUpdate",
   Entity: "https://symbios.invalid/contracts/v1/entity.schema.json",
   EntityKind: "https://symbios.invalid/contracts/v1/entity.schema.json#/$defs/EntityKind",
+  Trade: "https://symbios.invalid/contracts/v1/entity.schema.json#/$defs/Trade",
   Restoration: "https://symbios.invalid/contracts/v1/entity.schema.json#/$defs/Restoration",
   Inventory: "https://symbios.invalid/contracts/v1/entity.schema.json#/$defs/Inventory",
   ResourceNode: "https://symbios.invalid/contracts/v1/entity.schema.json#/$defs/ResourceNode",
@@ -375,6 +376,7 @@ export const schemaLocations = {
   FishedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/FishedEvent",
   ToolWornOutEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/ToolWornOutEvent",
   FoodSpoiledEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/FoodSpoiledEvent",
+  TradedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/TradedEvent",
   RestorationEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/RestorationEvent",
   AnimalDeedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/AnimalDeedEvent",
   LetterPostedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/LetterPostedEvent",
@@ -394,6 +396,8 @@ export const schemaLocations = {
   RestorationStage: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/RestorationStage",
   BuriedThing: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BuriedThing",
   FindRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/FindRules",
+  TradeRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/TradeRules",
+  TradeOrder: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/TradeOrder",
   Stray: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/Stray",
   FindKind: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/FindKind",
   ResourceSupply: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/ResourceSupply",
@@ -561,6 +565,7 @@ export interface ContractTypes {
   PoseUpdate: T.PoseUpdate;
   Entity: T.Entity;
   EntityKind: T.EntityKind;
+  Trade: T.Trade;
   Restoration: T.Restoration;
   Inventory: T.Inventory;
   ResourceNode: T.ResourceNode;
@@ -795,6 +800,7 @@ export interface ContractTypes {
   FishedEvent: T.FishedEvent;
   ToolWornOutEvent: T.ToolWornOutEvent;
   FoodSpoiledEvent: T.FoodSpoiledEvent;
+  TradedEvent: T.TradedEvent;
   RestorationEvent: T.RestorationEvent;
   AnimalDeedEvent: T.AnimalDeedEvent;
   LetterPostedEvent: T.LetterPostedEvent;
@@ -814,6 +820,8 @@ export interface ContractTypes {
   RestorationStage: T.RestorationStage;
   BuriedThing: T.BuriedThing;
   FindRules: T.FindRules;
+  TradeRules: T.TradeRules;
+  TradeOrder: T.TradeOrder;
   Stray: T.Stray;
   FindKind: T.FindKind;
   ResourceSupply: T.ResourceSupply;

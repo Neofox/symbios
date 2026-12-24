@@ -50,7 +50,8 @@
         { "$ref": "#/$defs/AnimalDeedEvent" },
         { "$ref": "#/$defs/ToolWornOutEvent" },
         { "$ref": "#/$defs/FoodSpoiledEvent" },
-        { "$ref": "#/$defs/RestorationEvent" }
+        { "$ref": "#/$defs/RestorationEvent" },
+        { "$ref": "#/$defs/TradedEvent" }
       ]
     },
     "WorldStartMode": {
@@ -111,7 +112,7 @@
     "EntityRemovalReason": {
       "title": "EntityRemovalReason",
       "type": "string",
-      "enum": ["harvested", "consumed", "decayed", "replaced", "admin", "picked_up", "washed_away"]
+      "enum": ["harvested", "consumed", "decayed", "replaced", "admin", "picked_up", "washed_away", "sailed_away"]
     },
     "EntityRemovedEvent": {
       "title": "EntityRemovedEvent",
@@ -284,6 +285,20 @@
         "type": { "const": "food_spoiled" },
         "holderId": { "$ref": "common.schema.json#/$defs/EntityId" },
         "spoiled": { "type": "array", "minItems": 1, "maxItems": 64, "items": { "$ref": "common.schema.json#/$defs/ItemStack" } }
+      }
+    },
+    "TradedEvent": {
+      "title": "TradedEvent",
+      "description": "Somebody brought something to the boat. With done it has got everything, and has given what it promised.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "entityId", "creatureId", "trade", "done"],
+      "properties": {
+        "type": { "const": "traded" },
+        "entityId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "creatureId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "trade": { "$ref": "entity.schema.json#/$defs/Trade" },
+        "done": { "type": "boolean" }
       }
     },
     "RestorationEvent": {

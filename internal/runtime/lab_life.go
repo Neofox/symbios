@@ -210,6 +210,8 @@ func noticed(e contracts.WorldEvent, id contracts.EntityID) bool {
 	case p.FoodSpoiledEvent != nil:
 		// What went off in a chest it finds out when it looks into it.
 		return p.FoodSpoiledEvent.HolderID == id
+	case p.TradedEvent != nil:
+		return p.TradedEvent.CreatureID == id
 	case p.RestorationEvent != nil:
 		return e.ActorID != nil && *e.ActorID == id
 	case p.AnimalDeedEvent != nil:

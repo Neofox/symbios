@@ -3259,6 +3259,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "restoration": {
         "$ref": "#/$defs/Restoration"
       },
+      "trade": {
+        "$ref": "#/$defs/Trade"
+      },
       "activity": {
         "$ref": "#/$defs/Activity"
       }
@@ -3279,6 +3282,41 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "prop",
           "terrain_feature"
         ]
+      },
+      "Trade": {
+        "title": "Trade",
+        "description": "What a boat on the beach wants, and what it gives once it has all of it.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "words",
+          "wants",
+          "gives"
+        ],
+        "properties": {
+          "words": {
+            "description": "What stands on its board.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "wants": {
+            "description": "What is still missing. Empty once it has got everything.",
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "common.schema.json#/$defs/ItemStack"
+            }
+          },
+          "gives": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "$ref": "common.schema.json#/$defs/ItemStack"
+            }
+          }
+        }
       },
       "Restoration": {
         "title": "Restoration",
@@ -8388,6 +8426,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "restoration": {
             "$ref": "entity.schema.json#/$defs/Restoration"
           },
+          "trade": {
+            "$ref": "entity.schema.json#/$defs/Trade"
+          },
           "hint": {
             "description": "Beside restoration, for one who stands close by: what one can still see of how the next part was once made.",
             "type": "string",
@@ -9239,6 +9280,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "fish",
           "break_ice",
           "restore",
+          "trade",
           "put_in",
           "take_out",
           "call",
@@ -11037,6 +11079,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           {
             "$ref": "#/$defs/RestorationEvent"
+          },
+          {
+            "$ref": "#/$defs/TradedEvent"
           }
         ]
       },
@@ -11165,7 +11210,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "replaced",
           "admin",
           "picked_up",
-          "washed_away"
+          "washed_away",
+          "sailed_away"
         ]
       },
       "EntityRemovedEvent": {
@@ -11529,6 +11575,36 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "items": {
               "$ref": "common.schema.json#/$defs/ItemStack"
             }
+          }
+        }
+      },
+      "TradedEvent": {
+        "title": "TradedEvent",
+        "description": "Somebody brought something to the boat. With done it has got everything, and has given what it promised.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "entityId",
+          "creatureId",
+          "trade",
+          "done"
+        ],
+        "properties": {
+          "type": {
+            "const": "traded"
+          },
+          "entityId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "creatureId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "trade": {
+            "$ref": "entity.schema.json#/$defs/Trade"
+          },
+          "done": {
+            "type": "boolean"
           }
         }
       },
@@ -12200,6 +12276,111 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "items": {
               "$ref": "#/$defs/Stray"
             }
+          },
+          "trade": {
+            "$ref": "#/$defs/TradeRules"
+          }
+        }
+      },
+      "TradeRules": {
+        "title": "TradeRules",
+        "description": "A boat that lands on level ground by the sea when no creature is near, wants a few things and gives something for them. It comes back for what is still missing.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "assetId",
+          "label",
+          "where",
+          "firstMillis",
+          "everyMillis",
+          "litMillis",
+          "staysMillis",
+          "orders"
+        ],
+        "properties": {
+          "assetId": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "where": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/$defs/BlockMaterialSlug"
+            }
+          },
+          "firstMillis": {
+            "description": "How long after the world has heard of it it comes for the first time.",
+            "type": "integer",
+            "minimum": 60000,
+            "maximum": 864000000
+          },
+          "everyMillis": {
+            "description": "About so long it stays away.",
+            "type": "integer",
+            "minimum": 60000,
+            "maximum": 864000000
+          },
+          "litMillis": {
+            "description": "And so long while a restored light burns.",
+            "type": "integer",
+            "minimum": 60000,
+            "maximum": 864000000
+          },
+          "staysMillis": {
+            "type": "integer",
+            "minimum": 60000,
+            "maximum": 864000000
+          },
+          "orders": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "$ref": "#/$defs/TradeOrder"
+            }
+          }
+        }
+      },
+      "TradeOrder": {
+        "title": "TradeOrder",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "words",
+          "wants",
+          "gives"
+        ],
+        "properties": {
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "wants": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "$ref": "common.schema.json#/$defs/ItemStack"
+            }
+          },
+          "gives": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "$ref": "common.schema.json#/$defs/ItemStack"
+            }
+          },
+          "once": {
+            "description": "It is over for good when it has been fulfilled.",
+            "type": "boolean"
           }
         }
       },

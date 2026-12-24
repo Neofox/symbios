@@ -105,7 +105,37 @@
         "most": { "type": "integer", "minimum": 1, "maximum": 64, "description": "So many lie about at once at most." },
         "kinds": { "type": "array", "minItems": 1, "maxItems": 32, "items": { "$ref": "#/$defs/FindKind" } },
         "buried": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/BuriedThing" } },
-        "strays": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/Stray" } }
+        "strays": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/Stray" } },
+        "trade": { "$ref": "#/$defs/TradeRules" }
+      }
+    },
+    "TradeRules": {
+      "title": "TradeRules",
+      "description": "A boat that lands on level ground by the sea when no creature is near, wants a few things and gives something for them. It comes back for what is still missing.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["assetId", "label", "where", "firstMillis", "everyMillis", "litMillis", "staysMillis", "orders"],
+      "properties": {
+        "assetId": { "$ref": "common.schema.json#/$defs/Slug" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "where": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "$ref": "#/$defs/BlockMaterialSlug" } },
+        "firstMillis": { "description": "How long after the world has heard of it it comes for the first time.", "type": "integer", "minimum": 60000, "maximum": 864000000 },
+        "everyMillis": { "description": "About so long it stays away.", "type": "integer", "minimum": 60000, "maximum": 864000000 },
+        "litMillis": { "description": "And so long while a restored light burns.", "type": "integer", "minimum": 60000, "maximum": 864000000 },
+        "staysMillis": { "type": "integer", "minimum": 60000, "maximum": 864000000 },
+        "orders": { "type": "array", "minItems": 1, "maxItems": 32, "items": { "$ref": "#/$defs/TradeOrder" } }
+      }
+    },
+    "TradeOrder": {
+      "title": "TradeOrder",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["words", "wants", "gives"],
+      "properties": {
+        "words": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "wants": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "common.schema.json#/$defs/ItemStack" } },
+        "gives": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "common.schema.json#/$defs/ItemStack" } },
+        "once": { "description": "It is over for good when it has been fulfilled.", "type": "boolean" }
       }
     },
     "Stray": {

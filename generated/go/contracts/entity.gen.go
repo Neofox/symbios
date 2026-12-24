@@ -31,6 +31,7 @@ type Entity struct {
 	// Work: What a creature put on this object. Taking the object away loses it.
 	Work        *Work        `json:"work,omitzero"`
 	Restoration *Restoration `json:"restoration,omitzero"`
+	Trade       *Trade       `json:"trade,omitzero"`
 	Activity    *Activity    `json:"activity,omitzero"`
 }
 
@@ -63,6 +64,19 @@ func (v EntityKind) Valid() bool {
 	}
 	return false
 }
+
+// Trade: What a boat on the beach wants, and what it gives once it has all of
+// it.
+type Trade struct {
+	// Words: What stands on its board.
+	Words string `json:"words"`
+	// Wants: What is still missing. Empty once it has got everything.
+	Wants []ItemStack `json:"wants"`
+	Gives []ItemStack `json:"gives"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (Trade) SchemaName() string { return "Trade" }
 
 // Restoration: An old thing that can be built up again, one stage after the
 // other. Whoever puts in what it wants brings it on.

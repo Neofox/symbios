@@ -78,11 +78,19 @@ func (s senses) items(in []contracts.Slug) []contracts.Slug {
 	return out
 }
 
+func (s senses) trade(t contracts.Trade) contracts.Trade {
+	t.Wants, t.Gives = s.stacks(t.Wants), s.stacks(t.Gives)
+	return t
+}
+
 func (s senses) entity(e contracts.ObservedEntity) contracts.ObservedEntity {
 	e.Affordances = slices.DeleteFunc(slices.Clone(e.Affordances), isMeal)
 	e.Products = s.products(e.Products)
 	if e.Holds != nil {
 		e.Holds = s.stacks(e.Holds)
+	}
+	if e.Trade != nil {
+		e.Trade = new(s.trade(*e.Trade))
 	}
 	e.Label = string(s.name(contracts.Slug(e.Label))) // an egg lies there as what it is
 	if r := e.Resource; r != nil {
@@ -167,6 +175,11 @@ func (s senses) hear(e contracts.WorldEvent) contracts.WorldEvent {
 		told := *p
 		told.ItemType = new(s.name(*p.ItemType))
 		e.Payload.AnimalDeedEvent = &told
+	}
+	if p := e.Payload.TradedEvent; p != nil {
+		told := *p
+		told.Trade = s.trade(p.Trade)
+		e.Payload.TradedEvent = &told
 	}
 	if p := e.Payload.FoodSpoiledEvent; p != nil {
 		told := *p

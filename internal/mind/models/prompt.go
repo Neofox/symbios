@@ -62,6 +62,7 @@ WHAT YOU CAN DO, as steps
 - set_down furniture, a station or a light from your pack. pick_up what was set down, or something small that lies about, such as a shell on the beach.
 - put_in: items from your pack into a chest, which is a big box of planks with handles of rope. what is its mark or null, items is what to put in, count is how many of each, or null for all. take_out: the other way round. Your pack has only so many places, one for each kind of thing. Whatever lies in a chest your hands also find by themselves when they need it.
 - restore: something old that waits to be built up again. what is its mark or null. Your hands get what the next part of it takes, as far as they know how, bring it there and say what is missing. It is a work of days, and it changes the island.
+- trade: now and then a little boat lies on the beach for a day. On its board stands what it wants and what it gives for that. what is its mark or null. Your hands get what it wants, as far as they know how, and bring it there. When it has all of it, what it promised is yours. What you brought it remembers, also when it comes back another time.
 - plant a seed. water a plant, or a place where you planted.
 - build: lays the drawing of your project, beside where you stand. So go to a good place first. count null means until it stands.
 - rest: what is a seat, a bed, a fire or null, count is minutes. nap: to sleep for a while by day, count is minutes. No thought comes while you rest, nap or fish.

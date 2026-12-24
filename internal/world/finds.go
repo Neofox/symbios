@@ -38,6 +38,8 @@ type findState struct {
 	Strays []dueStray `json:"strays,omitzero"`
 	// Maps are the maps that were found, by their place in the rules, ascending.
 	Maps []int `json:"maps,omitzero"`
+	// Boat is where the boat is, and what it wants (trade.go).
+	Boat *boatState `json:"boat,omitzero"`
 }
 
 type dueStray struct {
@@ -107,7 +109,7 @@ func (b *Bundle) compileFinds() error {
 			}
 		}
 	}
-	return nil
+	return b.compileTrade(rules)
 }
 
 func (s *State) initFinds() {
@@ -141,6 +143,9 @@ func (s *State) restoreFinds(all savedFinds) error {
 			return errors.New("world: invalid maps in the checkpoint")
 		}
 	}
+	if err := s.checkBoat(saved.Boat); err != nil {
+		return err
+	}
 	s.finds = saved
 	return nil
 }
@@ -149,7 +154,7 @@ func (f *findState) clone() *findState {
 	if f == nil {
 		return nil
 	}
-	return &findState{Next: f.Next, RNG: f.RNG.clone(), Lying: slices.Clone(f.Lying), Count: f.Count, Strays: slices.Clone(f.Strays), Maps: slices.Clone(f.Maps)}
+	return &findState{Next: f.Next, RNG: f.RNG.clone(), Lying: slices.Clone(f.Lying), Count: f.Count, Strays: slices.Clone(f.Strays), Maps: slices.Clone(f.Maps), Boat: f.Boat.clone()}
 }
 
 // FindSystem lets things turn up and disappear, once a minute.
@@ -159,7 +164,7 @@ func (FindSystem) Name() string         { return "finds" }
 func (FindSystem) Cadence(s *State) int { return int(s.ticksFor(60_000)) }
 func (FindSystem) Dirty(*State) []int   { return nil }
 func (FindSystem) Spec() SystemSpec {
-	return SystemSpec{Version: 2, After: []string{"liquids", "vegetation", "needs"},
+	return SystemSpec{Version: 3, After: []string{"liquids", "vegetation", "needs"},
 		Reads:  []Facet{FacetEntities, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation},
 		Writes: []Facet{FacetEntities}, Emits: []string{"entity_created", "entity_removed", "work_changed", "animal_deed"}}
 }
@@ -173,6 +178,9 @@ func (f FindSystem) Step(s *State, out *StepOutput) {
 	s.washAway(out)
 	for _, stray := range rules.Strays {
 		s.comesAshore(stray, out)
+	}
+	if rules.Trade != nil {
+		s.trades(rules.Trade, out)
 	}
 	if s.Tick < s.finds.Next {
 		return

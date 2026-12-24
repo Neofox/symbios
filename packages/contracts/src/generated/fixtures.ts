@@ -6923,6 +6923,227 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "withinMeters": 8
         }
       ],
+      "trade": {
+        "assetId": "landmark.trade_boat",
+        "label": "little boat",
+        "where": [
+          "sand",
+          "dune_sand"
+        ],
+        "firstMillis": 7200000,
+        "everyMillis": 64800000,
+        "litMillis": 28800000,
+        "staysMillis": 43200000,
+        "orders": [
+          {
+            "words": "Nineteen days of ship's biscuit! For six loaves of bread we leave you a machine that sings.",
+            "wants": [
+              {
+                "itemType": "food.bread",
+                "quantity": 6
+              }
+            ],
+            "gives": [
+              {
+                "itemType": "furniture.gramophone",
+                "quantity": 1
+              }
+            ],
+            "once": true
+          },
+          {
+            "words": "The cook has thrown his last hook overboard. For eight dried fish the brass clock is yours. It has always been a little late.",
+            "wants": [
+              {
+                "itemType": "food.dried_fish",
+                "quantity": 8
+              }
+            ],
+            "gives": [
+              {
+                "itemType": "furniture.ship_clock",
+                "quantity": 1
+              }
+            ],
+            "once": true
+          },
+          {
+            "words": "We have run out of charts. For ten sheets of paper you may have our globe. Your island is not on it, we looked.",
+            "wants": [
+              {
+                "itemType": "material.paper",
+                "quantity": 10
+              }
+            ],
+            "gives": [
+              {
+                "itemType": "furniture.globe",
+                "quantity": 1
+              }
+            ],
+            "once": true
+          },
+          {
+            "words": "It is dark below deck, and somebody always steps on the cat. Six candles, please, and we hang a red paper lantern for you.",
+            "wants": [
+              {
+                "itemType": "material.candle",
+                "quantity": 6
+              }
+            ],
+            "gives": [
+              {
+                "itemType": "furniture.paper_lantern",
+                "quantity": 1
+              }
+            ],
+            "once": true
+          },
+          {
+            "words": "Tomorrow is a birthday on board. For two cakes you get a pot and two cups, so that you can invite somebody.",
+            "wants": [
+              {
+                "itemType": "food.cake",
+                "quantity": 2
+              }
+            ],
+            "gives": [
+              {
+                "itemType": "furniture.tea_set",
+                "quantity": 1
+              }
+            ],
+            "once": true
+          },
+          {
+            "words": "The storm has torn our smallest sail. For three pieces of cloth and two ropes we give you a kite. It needs wind, and you have plenty.",
+            "wants": [
+              {
+                "itemType": "material.cloth",
+                "quantity": 3
+              },
+              {
+                "itemType": "material.rope",
+                "quantity": 2
+              }
+            ],
+            "gives": [
+              {
+                "itemType": "furniture.kite",
+                "quantity": 1
+              }
+            ],
+            "once": true
+          },
+          {
+            "words": "Porridge every morning, and nothing on it. For four jars of jam we part with the striped parasol.",
+            "wants": [
+              {
+                "itemType": "food.jam",
+                "quantity": 4
+              }
+            ],
+            "gives": [
+              {
+                "itemType": "furniture.parasol",
+                "quantity": 1
+              }
+            ],
+            "once": true
+          },
+          {
+            "words": "The youngest of us has outgrown the horse. For eight pieces of wool it may rock on your island.",
+            "wants": [
+              {
+                "itemType": "material.wool",
+                "quantity": 8
+              }
+            ],
+            "gives": [
+              {
+                "itemType": "furniture.rocking_horse",
+                "quantity": 1
+              }
+            ],
+            "once": true
+          },
+          {
+            "words": "Fresh apples, twelve of them, before our teeth fall out. We pay in glass.",
+            "wants": [
+              {
+                "itemType": "food.apple",
+                "quantity": 12
+              }
+            ],
+            "gives": [
+              {
+                "itemType": "material.glass",
+                "quantity": 6
+              }
+            ]
+          },
+          {
+            "words": "Our stove is cold. Sixteen pieces of charcoal, and you get iron for them, ready to work.",
+            "wants": [
+              {
+                "itemType": "material.charcoal",
+                "quantity": 16
+              }
+            ],
+            "gives": [
+              {
+                "itemType": "material.iron_ingot",
+                "quantity": 4
+              }
+            ]
+          },
+          {
+            "words": "The ship lies too high in the water. Twenty-four cut stones for the hold. We pay in old coins.",
+            "wants": [
+              {
+                "itemType": "block.cut_stone",
+                "quantity": 24
+              }
+            ],
+            "gives": [
+              {
+                "itemType": "curio.old_coin",
+                "quantity": 8
+              }
+            ]
+          },
+          {
+            "words": "Everything on board hangs by a thread, and the threads are gone. Twelve ropes for a gemstone.",
+            "wants": [
+              {
+                "itemType": "material.rope",
+                "quantity": 12
+              }
+            ],
+            "gives": [
+              {
+                "itemType": "block.gemstone",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "words": "Eggs! Six of them. You will not believe what we give for eggs. Two bags full of cloth.",
+            "wants": [
+              {
+                "itemType": "food.egg",
+                "quantity": 6
+              }
+            ],
+            "gives": [
+              {
+                "itemType": "material.cloth",
+                "quantity": 4
+              }
+            ]
+          }
+        ]
+      },
       "strays": [
         {
           "species": "animal.dog",
@@ -15091,6 +15312,78 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "hardness": 4,
           "buoyancy": 0,
           "edible": false
+        },
+        {
+          "itemType": "furniture.kite",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.globe",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.ship_clock",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.paper_lantern",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.parasol",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.gramophone",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.rocking_horse",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.tea_set",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 0,
+          "edible": false
         }
       ],
       "tools": [
@@ -15917,6 +16210,72 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "itemType": "curio.figurine",
           "assetId": "curio.figurine",
+          "kind": "prop",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "furniture.kite",
+          "assetId": "furniture.kite",
+          "kind": "prop",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "furniture.globe",
+          "assetId": "furniture.globe",
+          "kind": "prop",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "furniture.ship_clock",
+          "assetId": "furniture.ship_clock",
+          "kind": "prop",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "furniture.paper_lantern",
+          "assetId": "furniture.paper_lantern",
+          "kind": "prop",
+          "affordances": [
+            "inspect"
+          ],
+          "lightPermille": 250,
+          "lightRadiusMm": 3000
+        },
+        {
+          "itemType": "furniture.parasol",
+          "assetId": "furniture.parasol",
+          "kind": "prop",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "furniture.gramophone",
+          "assetId": "furniture.gramophone",
+          "kind": "prop",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "furniture.rocking_horse",
+          "assetId": "furniture.rocking_horse",
+          "kind": "prop",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "furniture.tea_set",
+          "assetId": "furniture.tea_set",
           "kind": "prop",
           "affordances": [
             "inspect"

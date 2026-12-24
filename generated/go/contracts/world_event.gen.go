@@ -57,6 +57,7 @@ type WorldEventPayload struct {
 	ToolWornOutEvent              *ToolWornOutEvent
 	FoodSpoiledEvent              *FoodSpoiledEvent
 	RestorationEvent              *RestorationEvent
+	TradedEvent                   *TradedEvent
 }
 
 // SchemaName returns the contract name used for validation.
@@ -115,6 +116,8 @@ func (u WorldEventPayload) Type() string {
 		return "food_spoiled"
 	case u.RestorationEvent != nil:
 		return "restoration"
+	case u.TradedEvent != nil:
+		return "traded"
 	}
 	return ""
 }
@@ -197,6 +200,9 @@ func (u WorldEventPayload) MarshalJSONTo(enc *jsontext.Encoder) error {
 	}
 	if u.RestorationEvent != nil {
 		v, n = u.RestorationEvent, n+1
+	}
+	if u.TradedEvent != nil {
+		v, n = u.TradedEvent, n+1
 	}
 	if n != 1 {
 		return fmt.Errorf("contracts: WorldEventPayload needs exactly one variant, got %d", n)
@@ -293,6 +299,9 @@ func (u *WorldEventPayload) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "restoration":
 		u.RestorationEvent = new(RestorationEvent)
 		return json.Unmarshal(raw, u.RestorationEvent, json.RejectUnknownMembers(true))
+	case "traded":
+		u.TradedEvent = new(TradedEvent)
+		return json.Unmarshal(raw, u.TradedEvent, json.RejectUnknownMembers(true))
 	}
 	return fmt.Errorf("contracts: WorldEventPayload: unknown type %q", probe.D)
 }
@@ -400,15 +409,16 @@ const (
 	EntityRemovalReasonAdmin      EntityRemovalReason = "admin"
 	EntityRemovalReasonPickedUp   EntityRemovalReason = "picked_up"
 	EntityRemovalReasonWashedAway EntityRemovalReason = "washed_away"
+	EntityRemovalReasonSailedAway EntityRemovalReason = "sailed_away"
 )
 
 // EntityRemovalReasonValues lists every EntityRemovalReason in schema order.
-var EntityRemovalReasonValues = []EntityRemovalReason{EntityRemovalReasonHarvested, EntityRemovalReasonConsumed, EntityRemovalReasonDecayed, EntityRemovalReasonReplaced, EntityRemovalReasonAdmin, EntityRemovalReasonPickedUp, EntityRemovalReasonWashedAway}
+var EntityRemovalReasonValues = []EntityRemovalReason{EntityRemovalReasonHarvested, EntityRemovalReasonConsumed, EntityRemovalReasonDecayed, EntityRemovalReasonReplaced, EntityRemovalReasonAdmin, EntityRemovalReasonPickedUp, EntityRemovalReasonWashedAway, EntityRemovalReasonSailedAway}
 
 // Valid reports whether v is a declared EntityRemovalReason.
 func (v EntityRemovalReason) Valid() bool {
 	switch v {
-	case EntityRemovalReasonHarvested, EntityRemovalReasonConsumed, EntityRemovalReasonDecayed, EntityRemovalReasonReplaced, EntityRemovalReasonAdmin, EntityRemovalReasonPickedUp, EntityRemovalReasonWashedAway:
+	case EntityRemovalReasonHarvested, EntityRemovalReasonConsumed, EntityRemovalReasonDecayed, EntityRemovalReasonReplaced, EntityRemovalReasonAdmin, EntityRemovalReasonPickedUp, EntityRemovalReasonWashedAway, EntityRemovalReasonSailedAway:
 		return true
 	}
 	return false
@@ -708,6 +718,27 @@ func (v FoodSpoiledEvent) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain FoodSpoiledEvent
 	p := plain(v)
 	p.Type = "food_spoiled"
+	return json.MarshalEncode(enc, p)
+}
+
+// TradedEvent: Somebody brought something to the boat. With done it has got
+// everything, and has given what it promised.
+type TradedEvent struct {
+	Type       string   `json:"type"`
+	EntityID   EntityID `json:"entityId"`
+	CreatureID EntityID `json:"creatureId"`
+	Trade      Trade    `json:"trade"`
+	Done       bool     `json:"done"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (TradedEvent) SchemaName() string { return "TradedEvent" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v TradedEvent) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain TradedEvent
+	p := plain(v)
+	p.Type = "traded"
 	return json.MarshalEncode(enc, p)
 }
 

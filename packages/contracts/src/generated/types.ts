@@ -1189,11 +1189,21 @@ export interface Entity {
   /** What a creature put on this object. Taking the object away loses it. */
   work?: Work;
   restoration?: Restoration;
+  trade?: Trade;
   activity?: Activity;
 }
 
 export type EntityKind = "creature" | "animal" | "flora" | "water" | "resource_node" | "structure" | "furniture" | "item" | "prop" | "terrain_feature";
 export const EntityKindValues = ["creature", "animal", "flora", "water", "resource_node", "structure", "furniture", "item", "prop", "terrain_feature"] as const satisfies readonly EntityKind[];
+
+/** What a boat on the beach wants, and what it gives once it has all of it. */
+export interface Trade {
+  /** What stands on its board. */
+  words: string;
+  /** What is still missing. Empty once it has got everything. */
+  wants: ItemStack[];
+  gives: ItemStack[];
+}
 
 /**
  * An old thing that can be built up again, one stage after the other. Whoever puts in what
@@ -2689,6 +2699,7 @@ export interface ObservedEntity {
   unreadLetters?: number;
   animal?: AnimalBody;
   restoration?: Restoration;
+  trade?: Trade;
   /**
    * Beside restoration, for one who stands close by: what one can still see of how the next
    * part was once made.
@@ -2990,8 +3001,8 @@ export interface ThoughtDraft {
   guesses: ThoughtGuess[];
 }
 
-export type ThoughtDeed = "go_to" | "explore" | "look_at" | "watch" | "follow" | "eat" | "drink" | "get" | "dig" | "fell" | "build" | "set_down" | "pick_up" | "plant" | "water" | "make" | "try_together" | "rest" | "nap" | "fish" | "break_ice" | "restore" | "put_in" | "take_out" | "call" | "feed" | "stroke" | "throw" | "name_animal" | "light_fire" | "use_machine" | "write" | "paint" | "carve" | "play" | "send_letter" | "read_letters";
-export const ThoughtDeedValues = ["go_to", "explore", "look_at", "watch", "follow", "eat", "drink", "get", "dig", "fell", "build", "set_down", "pick_up", "plant", "water", "make", "try_together", "rest", "nap", "fish", "break_ice", "restore", "put_in", "take_out", "call", "feed", "stroke", "throw", "name_animal", "light_fire", "use_machine", "write", "paint", "carve", "play", "send_letter", "read_letters"] as const satisfies readonly ThoughtDeed[];
+export type ThoughtDeed = "go_to" | "explore" | "look_at" | "watch" | "follow" | "eat" | "drink" | "get" | "dig" | "fell" | "build" | "set_down" | "pick_up" | "plant" | "water" | "make" | "try_together" | "rest" | "nap" | "fish" | "break_ice" | "restore" | "trade" | "put_in" | "take_out" | "call" | "feed" | "stroke" | "throw" | "name_animal" | "light_fire" | "use_machine" | "write" | "paint" | "carve" | "play" | "send_letter" | "read_letters";
+export const ThoughtDeedValues = ["go_to", "explore", "look_at", "watch", "follow", "eat", "drink", "get", "dig", "fell", "build", "set_down", "pick_up", "plant", "water", "make", "try_together", "rest", "nap", "fish", "break_ice", "restore", "trade", "put_in", "take_out", "call", "feed", "stroke", "throw", "name_animal", "light_fire", "use_machine", "write", "paint", "carve", "play", "send_letter", "read_letters"] as const satisfies readonly ThoughtDeed[];
 
 export interface ThoughtStep {
   do: ThoughtDeed;
@@ -3499,7 +3510,7 @@ export interface WorldEvent {
  * Typed event body discriminated by type. Adding a variant is a contract change
  * (docs/adr/0002).
  */
-export type WorldEventPayload = WorldStartedEvent | SimulationStateChangedEvent | ActionStatusChangedEvent | EntityCreatedEvent | EntityRemovedEvent | InventoryChangedEvent | StationJobChangedEvent | InspectedEvent | WaterTransferredEvent | ResourceChangedEvent | NeedBandChangedEvent | GrowthStageChangedEvent | EnvironmentSourceChangedEvent | BlocksChangedEvent | SnowCoverChangedEvent | MindPresenceChangedEvent | DozeChangedEvent | WorkChangedEvent | LetterPostedEvent | LettersReadEvent | FishedEvent | AnimalDeedEvent | ToolWornOutEvent | FoodSpoiledEvent | RestorationEvent;
+export type WorldEventPayload = WorldStartedEvent | SimulationStateChangedEvent | ActionStatusChangedEvent | EntityCreatedEvent | EntityRemovedEvent | InventoryChangedEvent | StationJobChangedEvent | InspectedEvent | WaterTransferredEvent | ResourceChangedEvent | NeedBandChangedEvent | GrowthStageChangedEvent | EnvironmentSourceChangedEvent | BlocksChangedEvent | SnowCoverChangedEvent | MindPresenceChangedEvent | DozeChangedEvent | WorkChangedEvent | LetterPostedEvent | LettersReadEvent | FishedEvent | AnimalDeedEvent | ToolWornOutEvent | FoodSpoiledEvent | RestorationEvent | TradedEvent;
 export const WorldEventPayloadDiscriminator = "type";
 
 export type WorldStartMode = "cold_start" | "restored";
@@ -3535,8 +3546,8 @@ export interface EntityCreatedEvent {
   transform: Transform;
 }
 
-export type EntityRemovalReason = "harvested" | "consumed" | "decayed" | "replaced" | "admin" | "picked_up" | "washed_away";
-export const EntityRemovalReasonValues = ["harvested", "consumed", "decayed", "replaced", "admin", "picked_up", "washed_away"] as const satisfies readonly EntityRemovalReason[];
+export type EntityRemovalReason = "harvested" | "consumed" | "decayed" | "replaced" | "admin" | "picked_up" | "washed_away" | "sailed_away";
+export const EntityRemovalReasonValues = ["harvested", "consumed", "decayed", "replaced", "admin", "picked_up", "washed_away", "sailed_away"] as const satisfies readonly EntityRemovalReason[];
 
 export interface EntityRemovedEvent {
   type: "entity_removed";
@@ -3649,6 +3660,18 @@ export interface FoodSpoiledEvent {
   type: "food_spoiled";
   holderId: EntityId;
   spoiled: ItemStack[];
+}
+
+/**
+ * Somebody brought something to the boat. With done it has got everything, and has given
+ * what it promised.
+ */
+export interface TradedEvent {
+  type: "traded";
+  entityId: EntityId;
+  creatureId: EntityId;
+  trade: Trade;
+  done: boolean;
 }
 
 /**
@@ -3876,6 +3899,33 @@ export interface FindRules {
   kinds: FindKind[];
   buried?: BuriedThing[];
   strays?: Stray[];
+  trade?: TradeRules;
+}
+
+/**
+ * A boat that lands on level ground by the sea when no creature is near, wants a few things
+ * and gives something for them. It comes back for what is still missing.
+ */
+export interface TradeRules {
+  assetId: Slug;
+  label: string;
+  where: BlockMaterialSlug[];
+  /** How long after the world has heard of it it comes for the first time. */
+  firstMillis: number;
+  /** About so long it stays away. */
+  everyMillis: number;
+  /** And so long while a restored light burns. */
+  litMillis: number;
+  staysMillis: number;
+  orders: TradeOrder[];
+}
+
+export interface TradeOrder {
+  words: string;
+  wants: ItemStack[];
+  gives: ItemStack[];
+  /** It is over for good when it has been fulfilled. */
+  once?: boolean;
 }
 
 /**

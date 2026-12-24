@@ -614,6 +614,9 @@ func (m *Mind) hints(t thing) string {
 		if strings.HasPrefix(t.kind, curio) || t.kind == egg {
 			out += ", small enough to take along"
 		}
+		if t.entity.Trade != nil {
+			out += board(*t.entity.Trade)
+		}
 		if t.entity.Restoration != nil {
 			out += ruin(*t.entity.Restoration)
 			if t.entity.Hint != nil {
@@ -1124,9 +1127,9 @@ func (m *Mind) means(w Wish, q Asking) (Step, string) {
 		if s.Thing != "" {
 			s.Items = w.Items
 		}
-	case DoRestore:
+	case DoRestore, DoTrade:
 		s.Count, s.Way, s.Items = 1, "", nil
-		if p := m.Known.Places[s.Thing]; p == nil || p.Stages == 0 {
+		if p := m.Known.Places[s.Thing]; p == nil || p.Stages == 0 || p.Gives == nil && s.Do == DoTrade {
 			s.Thing, s.Kind = "", "" // then its hands know which
 		}
 		return s, ""

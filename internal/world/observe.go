@@ -520,6 +520,9 @@ func (s *State) visibleEntities(self contracts.Entity) []contracts.ObservedEntit
 				r.entity.Hint = s.bundle.manifest.Restorations[at.rule].Stages[at.stage].Hint
 			}
 		}
+		if e.Trade != nil {
+			r.entity.Trade = new(copyTrade(*e.Trade))
+		}
 		if root, ok := s.RootAt(r.entity.EntityID); ok {
 			r.entity.PlantCondition = new(plantCondition(root.ConditionPermille))
 		}

@@ -148,6 +148,7 @@
         "fish",
         "break_ice",
         "restore",
+        "trade",
         "put_in",
         "take_out",
         "call",

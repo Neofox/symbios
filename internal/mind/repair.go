@@ -13,12 +13,19 @@ import (
 
 const (
 	DoRestore Deed = "restore"
+	DoTrade   Deed = "trade"
 
 	lighthouse = "old lighthouse"
 	egg        = "material.egg"
 	chart      = "curio.map"
 	treasure   = "curio.treasure_box"
 	seaChest   = "curio.sea_chest"
+
+	boat = "little boat"
+
+	// sailedFrom is from how close by it is sure that the boat is no longer there,
+	// in centimetres.
+	sailedFrom = 1000
 
 	// restoreActs is how many actions one spell of building up takes at most.
 	restoreActs = 400
@@ -66,8 +73,12 @@ func stacksOf(all []contracts.ItemStack) []Stack {
 // it is. What it cannot get it says.
 func (m *Mind) restores(o contracts.Observation, seen []thing, s *Step, last Verb, came Result) (outcome, Result) {
 	if p := m.Known.Places[s.Thing]; p == nil || p.Stages == 0 {
-		id, p := m.nearest(o, func(_ string, p *Place) bool { return p.Stages > 0 && p.Stage < p.Stages })
-		if p == nil {
+		id, p := m.nearest(o, func(_ string, p *Place) bool {
+			return p.Stages > 0 && p.Stage < p.Stages && (p.Gives != nil) == (s.Do == DoTrade)
+		})
+		if p == nil && s.Do == DoTrade {
+			return stuck, "no_boat"
+		} else if p == nil {
 			return stuck, "nothing_to_restore"
 		}
 		s.Thing, s.Kind = id, p.Kind
@@ -81,6 +92,9 @@ func (m *Mind) restores(o contracts.Observation, seen []thing, s *Step, last Ver
 	}
 	if s.Got == 0 { // counted from one, so that stage zero is told from none
 		s.Got = p.Stage + 1
+	}
+	if p.Stage >= s.Got && p.Gives != nil {
+		return done, "it_has_all"
 	}
 	if p.Stage >= s.Got {
 		return done, Result(fmt.Sprintf("part:%d/%d", p.Stage, p.Stages))
@@ -111,7 +125,7 @@ func (m *Mind) restores(o contracts.Observation, seen []thing, s *Step, last Ver
 		if t == nil {
 			return how, why
 		}
-		if t.entity == nil || t.entity.Restoration == nil {
+		if t.entity == nil || t.entity.Restoration == nil && t.entity.Trade == nil {
 			return stuck, Gone
 		}
 		return m.act(s, Idea{Verb: PutIn, Thing: t.id, Kind: t.kind, Why: "It brings " + plain(w.Item) + " for the " + plain(t.kind) + "."},
@@ -122,6 +136,30 @@ func (m *Mind) restores(o contracts.Observation, seen []thing, s *Step, last Ver
 	}
 	m.Known.Avoid["restore "+s.Thing] = m.Tick + m.ticks(2*3_600_000) // its fingers let go of it for a while
 	return stuck, Result("lacks:" + missing)
+}
+
+// board is what stands on the board of the boat.
+func board(t contracts.Trade) string {
+	if len(t.Wants) == 0 {
+		return ", which has got all it wanted, and will be gone soon"
+	}
+	return fmt.Sprintf(", and on its board stands: %q. It still wants %s, and gives %s for that", t.Words, wants(stacksOf(t.Wants)), wants(stacksOf(t.Gives)))
+}
+
+// traded takes in what the boat has got, and what it gave.
+func (m *Mind) traded(e contracts.TradedEvent) {
+	id := string(e.EntityID)
+	if p := m.Known.Places[id]; p != nil {
+		if p.Wants = stacksOf(e.Trade.Wants); e.Done {
+			p.Stage = p.Stages
+		}
+	}
+	if e.Done {
+		gave := wants(stacksOf(e.Trade.Gives))
+		m.heard("The boat has got all it wanted. In its place lay what it had promised, and now it is yours: %s.", gave)
+		m.Known.remember(Moment{Tick: m.Tick, Verb: "traded", Kind: string(e.Trade.Gives[0].ItemType), Thing: id, Came: Good, Weight: 950})
+		m.Inner.Urged = true
+	}
 }
 
 // brought takes in how an old thing stands after it has brought something.
@@ -191,7 +229,10 @@ func (m *Mind) upkeep(o contracts.Observation) []string {
 	if n := len(m.Known.Charts); n > 0 {
 		out = append(out, "you have not followed the map yet on which stands: "+m.Known.Charts[n-1])
 	}
-	if id, p := m.nearest(o, func(_ string, p *Place) bool { return p.Stages > 0 && p.Stage < p.Stages }); p != nil && id != "" {
+	if id, p := m.nearest(o, func(_ string, p *Place) bool { return p.Gives != nil && p.Stage < p.Stages }); p != nil && m.Known.Avoid["restore "+id] <= m.Tick {
+		out = append(out, "a little boat lies on the beach and wants "+wants(p.Wants)+", and gives "+wants(p.Gives)+" for that")
+	}
+	if id, p := m.nearest(o, func(_ string, p *Place) bool { return p.Gives == nil && p.Stages > 0 && p.Stage < p.Stages }); p != nil && id != "" {
 		have := ""
 		for _, w := range p.Wants {
 			if n := held(o, w.Item); n > 0 {

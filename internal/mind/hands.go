@@ -133,7 +133,7 @@ func (m *Mind) carry(o contracts.Observation, seen []thing) bool {
 		most := stepActs + 4*int(s.Count)
 		if s.Do == DoBuild {
 			most = 60 * stepActs
-		} else if s.Do == DoRestore {
+		} else if s.Do == DoRestore || s.Do == DoTrade {
 			most = restoreActs
 		}
 		if s.Acts < most && s.Tries < stepTries && (s.Do == DoBuild || m.Tick-s.Began < m.ticks(stepMillis)) {
@@ -279,7 +279,12 @@ func (s Step) words() string {
 		return "throw " + and(s.Items) + " for " + what
 	case DoNameThing:
 		return "call " + what + " " + s.Words + " from now on"
+	case DoTrade:
+		return "bring the boat what it wants"
 	case DoRestore:
+		if s.Kind == boat {
+			return "bring the boat what it wants"
+		}
 		if s.Kind == "" {
 			return "build up something old again"
 		}
@@ -504,7 +509,7 @@ func (m *Mind) perform(o contracts.Observation, seen []thing, s *Step) (outcome,
 		return m.lights(o, seen, s, last, came)
 	case DoDesk:
 		return m.sits(o, seen, s, last, came)
-	case DoRestore:
+	case DoRestore, DoTrade:
 		return m.restores(o, seen, s, last, came)
 	case DoPutIn, DoTakeOut:
 		return m.stows(o, seen, s, last, came)

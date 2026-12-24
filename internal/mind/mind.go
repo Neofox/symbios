@@ -290,6 +290,8 @@ func (m *Mind) hear(e contracts.WorldEvent) {
 		m.fished(*p.FishedEvent)
 	case p.AnimalDeedEvent != nil:
 		m.sensed(*p.AnimalDeedEvent)
+	case p.TradedEvent != nil:
+		m.traded(*p.TradedEvent)
 	case p.RestorationEvent != nil:
 		m.brought(*p.RestorationEvent)
 	case p.ToolWornOutEvent != nil:

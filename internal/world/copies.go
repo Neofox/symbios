@@ -44,6 +44,9 @@ func copyEntity(e contracts.Entity) contracts.Entity {
 	if e.Restoration != nil {
 		e.Restoration = new(copyRestoration(*e.Restoration))
 	}
+	if e.Trade != nil {
+		e.Trade = new(copyTrade(*e.Trade))
+	}
 	e.WaterBodyID = copyPtr(e.WaterBodyID)
 	e.Job = copyPtr(e.Job)
 	e.Activity = copyPtr(e.Activity)

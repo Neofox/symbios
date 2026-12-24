@@ -250,6 +250,9 @@ func (i Idea) now() string {
 	case Name:
 		return "gives " + what + " a name"
 	case PutIn:
+		if i.Kind == boat {
+			return "brings the little boat what it wants"
+		}
 		if i.Kind == lighthouse {
 			return "builds up " + what + " again"
 		}
@@ -349,12 +352,17 @@ func (e Moment) words() string {
 		return upper(what) + " became its friend."
 	case "restored":
 		return "It built up a part of " + what + " again."
+	case "traded":
+		return "The boat gave it what it had promised: " + plain(e.Kind) + "."
 	case "worn_out":
 		return "Its " + plain(e.Kind) + " wore out."
 	case "map":
 		return "It found a map: " + strconv.Quote(e.Kind)
 	case PutIn:
 		did = "It put something into " + what
+		if e.Kind == boat {
+			did = "It brought something to the little boat"
+		}
 		if e.Kind == lighthouse {
 			did = "It brought something to build up " + what
 		}
@@ -478,6 +486,10 @@ func (r Result) words() string {
 		return "all pages of the book are full"
 	case Result(contracts.ActionReasonCodeNotEmpty):
 		return "there is still something in it"
+	case "it_has_all":
+		return "the boat has got all it wanted"
+	case "no_boat":
+		return "it knows of no boat on the beach"
 	case "nothing_to_restore":
 		return "it knows of nothing old that waits to be built up"
 	case Result(contracts.ActionReasonCodeNotWanted):

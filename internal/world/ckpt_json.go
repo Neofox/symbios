@@ -41,6 +41,7 @@ func newCheckpointJSONBudget(b *Bundle) *checkpointJSONBudget {
 			"notes":       checkpointList[contracts.Note](96),
 			"wear":        checkpointList[contracts.ToolWear](16),
 			"wants":       checkpointList[contracts.ItemStack](8),
+			"gives":       checkpointList[contracts.ItemStack](8),
 		},
 		tagCommands: {
 			"commands":  checkpointList[CommandRecordState](maxEnvelopeBytes),
@@ -82,7 +83,7 @@ func newCheckpointJSONBudget(b *Bundle) *checkpointJSONBudget {
 		tagAnimals: {"animals": checkpointList[animalMind](4096), "path": checkpointList[contracts.Vec3](cells + 2)},
 		tagMinds:   {"links": checkpointList[mindLink](4096)},
 		tagLetters: {"letters": checkpointList[contracts.Letter](maxLetters)},
-		tagFinds:   {"finds": checkpointList[*findState](1), "lying": checkpointList[lyingFind](64), "maps": checkpointList[int](32), "strays": checkpointList[dueStray](8)},
+		tagFinds:   {"finds": checkpointList[*findState](1), "lying": checkpointList[lyingFind](64), "maps": checkpointList[int](32), "strays": checkpointList[dueStray](8), "wants": checkpointList[contracts.ItemStack](8), "done": checkpointList[int](32), "kept": checkpointList[keptOrder](32)},
 	}}
 }
 

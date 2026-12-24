@@ -148,6 +148,9 @@ type Place struct {
 	Stages int64   `json:"stages,omitzero"`
 	Wants  []Stack `json:"wants,omitzero"`
 	Hint   string  `json:"hint,omitzero"` // what it saw there of how the next part was once made
+	// Of a boat that trades: what it gives for all that it wants. It counts as
+	// something with one part.
+	Gives []Stack `json:"gives,omitzero"`
 }
 
 // Ground is a spot of some kind of ground.
@@ -267,6 +270,12 @@ func (k *Known) glimpse(o contracts.Observation, saved contracts.Tick) {
 					p.Hint = *t.entity.Hint
 				}
 			}
+			if b := t.entity.Trade; b != nil {
+				p.Stages, p.Wants, p.Gives = 1, stacksOf(b.Wants), stacksOf(b.Gives)
+				if len(b.Wants) == 0 {
+					p.Stage = 1
+				}
+			}
 			if p.Box = t.box(); t.entity.FreeSlots != nil {
 				p.Inside, p.Room = true, int(*t.entity.FreeSlots)
 				for _, i := range t.entity.Holds {
@@ -301,6 +310,10 @@ func (k *Known) keep(seen []glimpse, saved contracts.Tick) []glimpse {
 			k.News = g.Tick
 		}
 		k.Been[g.Square] = g.Tick
+		maps.DeleteFunc(k.Places, func(id string, p *Place) bool {
+			_, there := g.Saw[id]
+			return p.Gives != nil && !there && distance(g.At, p.At) <= sailedFrom // the boat has gone
+		})
 		maps.Copy(k.Ground, g.Ground)
 		for _, id := range slices.Sorted(maps.Keys(g.Saw)) {
 			now := g.Saw[id]
