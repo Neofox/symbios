@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { Flute, hearing, hertz } from "./flute.ts";
+import { Flute, hearing, hertz, skinHertz } from "./flute.ts";
 
 const tune = { eighthMillis: 200, notes: [{ pitch: 69, eighths: 2 }, { eighths: 1 }, { pitch: 72, eighths: 1 }, { pitch: 76, eighths: 4 }] };
 const near = { distance: 5, pan: 0 };
@@ -118,6 +118,26 @@ describe("Flute", () => {
     const d = device();
     d.run(await woken(d), 0, 1600, "cmd_a", 4);
     expect(d.tones).toHaveLength(3);
+  });
+});
+
+describe("the drum", () => {
+  it("beats once for each note, at its time, and does not make up for a beat that it missed", async () => {
+    const d = device(), flute = await woken(d), beats = () => d.ctx.createOscillator.mock.results.filter((_, i) => i % 4 === 0).map(({ value }) => Math.round(((value as Source).from - 100) * 1000));
+    for (let at = 500; at < 1600; at += 20) {
+      flute.frame({ key: "cmd_a", tune, at, drum: true, ...near });
+      d.ctx.currentTime += 0.02;
+    }
+    // It came at 500 ms. The first beat was at 0, and the others are at 600 and 800.
+    expect(beats()).toEqual([100, 300]);
+  });
+
+  it("follows the tune's ups and downs, deep for a low note, and never out of a drum's range", () => {
+    const all = [48, 55, 60, 67, 72, 84, 96].map(skinHertz);
+    expect(all).toEqual([...all].sort((a, b) => a - b));
+    expect(all[0]).toBeGreaterThan(70);
+    expect(all.at(-1)).toBeLessThan(260);
+    expect(skinHertz(72)).toBeGreaterThan(1.4 * skinHertz(60));
   });
 });
 

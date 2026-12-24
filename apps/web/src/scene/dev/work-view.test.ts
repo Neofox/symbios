@@ -1,12 +1,21 @@
 import { expect, it } from "vitest";
 import { shapeGrid } from "../render/works.ts";
 import { countExposedFaces } from "../voxel/mesher.ts";
-import { caption, facesSeen } from "./work-view.ts";
+import { caption, facesSeen, spreadAt } from "./work-view.ts";
 
 it("says what it is and who made it", () => {
   expect(caption({ title: "The sea", picture: ["b"] }, "Pip")).toEqual({ title: "The sea", by: "A picture by Pip" });
   expect(caption({ words: "Hello" }, "Pip")).toEqual({ title: "A sign", by: "by Pip" });
   expect(caption({ shape: [["r"]] }, "the creature")).toEqual({ title: "A carving", by: "by the creature" });
+  expect(caption({ pages: ["One"], title: "Weather" }, "Pip")).toEqual({ title: "Weather", by: "A book by Pip" });
+  expect(caption({ picture: ["b"] }, "Pip", "furniture.flag")).toEqual({ title: "A flag", by: "by Pip" });
+  // Whoever threw the bottle into the sea did not say.
+  expect(caption({ words: "Hello" }, "Pip", "curio.bottle").by).not.toContain("Pip");
+});
+
+it("opens a book at whole spreads, and at single pages on a narrow screen", () => {
+  expect([0, 1, 2, 3, 4].map((at) => spreadAt(at, 5, true))).toEqual([[0, 1], [0, 1], [2, 3], [2, 3], [4, 5]]);
+  expect([0, 2, 9].map((at) => spreadAt(at, 3, false))).toEqual([[0], [2], [2]]);
 });
 
 it("shows three sides of a carving at every turn, and nothing that another cell hides", () => {
