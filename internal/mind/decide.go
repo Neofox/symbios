@@ -377,6 +377,10 @@ func (m *Mind) about(t thing, add adder) {
 		add(150+c.Patient/2, Idea{Verb: Stay, Thing: t.id, Kind: t.kind, Why: "It stays with the " + name + " for a while."},
 			contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: 8000}})
 	}
+	if t.trust() != "" {
+		m.company(t, add)
+		return
+	}
 	// A big thing is beside it though its middle is far.
 	if t.cm > near && t.id != m.Known.Beside {
 		// The careful watch a strange thing before they go near it.

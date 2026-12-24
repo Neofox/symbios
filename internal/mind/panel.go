@@ -239,6 +239,16 @@ func (i Idea) now() string {
 		return "writes on " + what
 	case Play:
 		return "plays " + the(cmp.Or(i.Kind, flute))
+	case Call:
+		return "calls " + what
+	case Feed:
+		return "throws " + what + " something to eat"
+	case Caress:
+		return "strokes " + what
+	case Throw:
+		return "plays with " + what
+	case Name:
+		return "gives " + what + " a name"
 	case PutIn:
 		return "puts something into " + what
 	case TakeOut:
@@ -314,6 +324,26 @@ func (e Moment) words() string {
 		}
 	case Play:
 		did = "It played " + the(cmp.Or(e.Kind, flute))
+	case Call:
+		did = "It called " + what
+	case Feed:
+		did = "It threw " + what + " something to eat"
+	case Caress:
+		did = "It stroked " + what
+	case Throw:
+		did = "It threw something for " + what
+	case Name:
+		did = "It gave " + what + " a name"
+	case "ate_from_it":
+		return upper(what) + " ate what it had thrown."
+	case "gift":
+		return upper(what) + " brought it something."
+	case "named":
+		return upper(what) + " has a name now."
+	case "closer":
+		return upper(what) + " does not run from it any more."
+	case "friend":
+		return upper(what) + " became its friend."
 	case PutIn:
 		did = "It put something into " + what
 	case TakeOut:
@@ -432,6 +462,14 @@ func (r Result) words() string {
 		return "there is still something in it"
 	case Result(contracts.ActionReasonCodeNotAContainer):
 		return "one cannot put anything into that"
+	case Result(contracts.ActionReasonCodeShy):
+		return "it is too shy for that"
+	case Result(contracts.ActionReasonCodeNotTame):
+		return "it does not care"
+	case "nothing_to_feed":
+		return "it has nothing good to eat with it"
+	case "out_of_earshot":
+		return "it is too far away to hear that"
 	case "nothing_hard":
 		return "it has nothing hard to break the ice with"
 	case "there_is_a_hole":

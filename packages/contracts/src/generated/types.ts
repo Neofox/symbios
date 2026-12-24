@@ -355,6 +355,11 @@ export interface AnimalBody {
   trust?: AnimalTrust;
   /** What it has in its mouth. */
   carries?: Slug;
+  /**
+   * What lies on the ground for it, and it goes for. Gone when it has eaten it or picked it
+   * up.
+   */
+  after?: AnimalPrey;
 }
 
 /**
@@ -406,6 +411,11 @@ export const AnimalHandlingValues = ["call", "feed", "stroke", "throw", "name"] 
 /** What an animal did, or what was done with it. */
 export type AnimalDeed = "came_ashore" | "barked" | "came" | "ate" | "enjoyed" | "flinched" | "fetched" | "brought" | "named" | "grew_closer";
 export const AnimalDeedValues = ["came_ashore", "barked", "came", "ate", "enjoyed", "flinched", "fetched", "brought", "named", "grew_closer"] as const satisfies readonly AnimalDeed[];
+
+export interface AnimalPrey {
+  itemType: Slug;
+  position: Vec3;
+}
 
 // ---- api-error.schema.json ----
 
@@ -1218,6 +1228,8 @@ export interface Activity {
   targetPosition?: Vec3;
   /** The tune it plays, from its start at startedTick. */
   tune?: Tune;
+  /** With handle_animal: what it does with the animal. */
+  how?: AnimalHandling;
 }
 
 // ---- environment-mapping.schema.json ----

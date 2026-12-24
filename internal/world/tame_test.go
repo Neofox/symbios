@@ -202,7 +202,17 @@ func TestADogBecomesAFriend(t *testing.T) {
 	stage, steps := *e.Animal.Trust, []string{}
 	for round := 0; *e.Animal.Trust != c.AnimalTrustFriend && round < 60; round++ {
 		giveItem(t, s, pickUpActor, "food.fish", 1)
-		o := do(handle(m.ID, c.AnimalHandlingFeed, "food.fish", ""))
+		cmd := workCommand(s, fmt.Sprintf("cmd_fed%05d", round), handle(m.ID, c.AnimalHandlingFeed, "food.fish", ""))
+		o := s.SubmitAction(cmd, &StepOutput{})
+		run(10)
+		if a := s.entities[pickUpActor].Activity; o.Status == c.ActionStatusRunning && (a == nil || a.How == nil || *a.How != c.AnimalHandlingFeed || *s.entities[pickUpActor].Creature.HeldItem != "food.fish") {
+			t.Fatalf("while it throws: %+v", a)
+		}
+		run(6)
+		o = s.Commands.record(cmd.CommandID).Outcome
+		if a := e.Animal.After; o.Status == c.ActionStatusCompleted && (a == nil || a.ItemType != "food.fish") {
+			t.Errorf("the fish does not lie there: %+v", e.Animal)
+		}
 		run(1200)
 		if *e.Animal.Trust != c.AnimalTrustStrange {
 			do(handle(m.ID, c.AnimalHandlingCall, "", ""))
@@ -224,6 +234,9 @@ func TestADogBecomesAFriend(t *testing.T) {
 		}
 	}
 	t.Log(steps, "ate", did(deeds, c.AnimalDeedAte), "came", did(deeds, c.AnimalDeedCame), "enjoyed", did(deeds, c.AnimalDeedEnjoyed), "fetched", did(deeds, c.AnimalDeedFetched), "brought", did(deeds, c.AnimalDeedBrought))
+	if e.Animal.After != nil {
+		t.Errorf("something still lies there for it: %+v", e.Animal.After)
+	}
 	if stage != c.AnimalTrustFriend || did(deeds, c.AnimalDeedAte) == 0 || did(deeds, c.AnimalDeedEnjoyed) == 0 || did(deeds, c.AnimalDeedFetched) == 0 || did(deeds, c.AnimalDeedGrewCloser) != 2 {
 		t.Fatalf("it is %s: %v", stage, deeds)
 	}

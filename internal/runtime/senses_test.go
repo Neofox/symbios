@@ -90,6 +90,7 @@ func TestAMindIsNotToldWhatIsFood(t *testing.T) {
 			{InventoryChangedEvent: &c.InventoryChangedEvent{EntityID: "ent_000001", ItemType: item, Delta: 1, QuantityAfter: 1}},
 			{InspectedEvent: &c.InspectedEvent{Entity: o.VisibleEntities[0]}},
 			{FishedEvent: &c.FishedEvent{BodyID: "wb_pond", ItemType: &item}},
+			{AnimalDeedEvent: &c.AnimalDeedEvent{AnimalID: "ent_000200", Deed: c.AnimalDeedAte, ItemType: &item}},
 		} {
 			told, err := c.Encode(s.hear(c.WorldEvent{Seq: 1, WorldID: "wld_island", SubjectIDs: []c.EntityID{}, Payload: e}))
 			if err != nil || strings.Contains(string(told), "food.") || strings.Contains(string(told), `"eat"`) {
@@ -114,6 +115,7 @@ func TestAMindsNamesFindTheirItems(t *testing.T) {
 			{EatParams: &c.EatParams{ItemType: &told}}, {DrinkParams: &c.DrinkParams{ItemType: &told}},
 			{GatherParams: &c.GatherParams{TargetEntityID: new(c.EntityID("ent_000010")), ItemType: &told}},
 			{PutInParams: &c.PutInParams{TargetEntityID: "ent_000010", ItemType: told, Quantity: 1}}, {TakeOutParams: &c.TakeOutParams{TargetEntityID: "ent_000010", ItemType: told, Quantity: 1}},
+			{HandleAnimalParams: &c.HandleAnimalParams{TargetEntityID: "ent_000010", How: c.AnimalHandlingFeed, ItemType: &told}},
 		} {
 			cmd, known := s.mean(c.ActionCommand{Action: a})
 			var got *c.Slug
@@ -128,6 +130,8 @@ func TestAMindsNamesFindTheirItems(t *testing.T) {
 				got = &a.PutInParams.ItemType
 			case a.TakeOutParams != nil:
 				got = &a.TakeOutParams.ItemType
+			case a.HandleAnimalParams != nil:
+				got = a.HandleAnimalParams.ItemType
 			}
 			if !known || *got != item.ItemType || told != s.name(item.ItemType) {
 				t.Errorf("%s was told as %s and came back as %s", item.ItemType, told, *got)

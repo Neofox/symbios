@@ -203,7 +203,7 @@ func (h *herd) tame(m *animalMind, e *c.Entity, sp c.AnimalSpecies, out *StepOut
 			s.trusts(m, e, -fearOfChase, near.ID, out)
 		}
 		t.Chased, t.Errand, t.Path = max(1, s.Tick), noErrand, []c.Vec3{}
-		e.Animal.Carries = nil
+		e.Animal.Carries, e.Animal.After = nil, nil
 		h.flee(m, e, sp, near)
 		return
 	}
@@ -397,7 +397,7 @@ func (h *herd) runsErrand(m *animalMind, e *c.Entity, sp c.AnimalSpecies, near *
 	s, t := h.s, m.Tame
 	who := s.entities[t.Who]
 	end := func() {
-		t.Errand, t.Path, t.Item, e.Animal.Carries = noErrand, []c.Vec3{}, "", nil
+		t.Errand, t.Path, t.Item, e.Animal.Carries, e.Animal.After = noErrand, []c.Vec3{}, "", nil, nil
 		h.stay(m, e, c.AnimalModeSit, 40+m.draw(40))
 	}
 	if s.Tick >= t.By || who == nil {
@@ -452,7 +452,7 @@ func (h *herd) runsErrand(m *animalMind, e *c.Entity, sp c.AnimalSpecies, near *
 		}
 		if dist2(e.Transform.Position, t.Spot) <= 1 {
 			item := t.Item
-			e.Animal.Carries = &item
+			e.Animal.Carries, e.Animal.After = &item, nil
 			back := returning
 			if t.Errand == seeking {
 				back, t.Brought = bringing, max(1, s.Tick)

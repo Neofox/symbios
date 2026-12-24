@@ -48,6 +48,10 @@
         "carries": {
           "$ref": "common.schema.json#/$defs/Slug",
           "description": "What it has in its mouth."
+        },
+        "after": {
+          "$ref": "#/$defs/AnimalPrey",
+          "description": "What lies on the ground for it, and it goes for. Gone when it has eaten it or picked it up."
         }
       }
     },
@@ -199,6 +203,23 @@
         "named",
         "grew_closer"
       ]
+    },
+    "AnimalPrey": {
+      "title": "AnimalPrey",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "itemType",
+        "position"
+      ],
+      "properties": {
+        "itemType": {
+          "$ref": "common.schema.json#/$defs/Slug"
+        },
+        "position": {
+          "$ref": "common.schema.json#/$defs/Vec3"
+        }
+      }
     }
   }
 }

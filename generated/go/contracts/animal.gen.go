@@ -42,6 +42,9 @@ type AnimalBody struct {
 	Trust *AnimalTrust `json:"trust,omitzero"`
 	// Carries: What it has in its mouth.
 	Carries *Slug `json:"carries,omitzero"`
+	// After: What lies on the ground for it, and it goes for. Gone when it has
+	// eaten it or picked it up.
+	After *AnimalPrey `json:"after,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
@@ -158,3 +161,11 @@ func (v AnimalDeed) Valid() bool {
 	}
 	return false
 }
+
+type AnimalPrey struct {
+	ItemType Slug `json:"itemType"`
+	Position Vec3 `json:"position"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (AnimalPrey) SchemaName() string { return "AnimalPrey" }

@@ -288,6 +288,8 @@ func (m *Mind) hear(e contracts.WorldEvent) {
 		m.reads(*p.InspectedEvent)
 	case p.FishedEvent != nil:
 		m.fished(*p.FishedEvent)
+	case p.AnimalDeedEvent != nil:
+		m.sensed(*p.AnimalDeedEvent)
 	case p.DozeChangedEvent != nil && !p.DozeChangedEvent.Dozing:
 		m.Known.Dozed += e.Tick - p.DozeChangedEvent.Since
 	}

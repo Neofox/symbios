@@ -496,7 +496,7 @@ func (m *Mind) scene(o contracts.Observation, p *pending) (Scene, map[string]Ref
 		mark := fmt.Sprintf("t%d", len(s.Sees)+1)
 		refs[mark] = Ref{t.id, t.kind}
 		name(t.kind)
-		s.Sees = append(s.Sees, mark+" "+plain(t.kind)+" ("+t.is()+"), "+where(t.at)+m.hints(t))
+		s.Sees = append(s.Sees, mark+" "+t.called()+" ("+t.is()+"), "+where(t.at)+t.demeanour()+m.hints(t))
 		for _, i := range t.products() {
 			name(string(i.ItemType))
 		}
@@ -526,6 +526,9 @@ func (m *Mind) scene(o contracts.Observation, p *pending) (Scene, map[string]Ref
 		mark := fmt.Sprintf("p%d", len(s.Remembers)+1)
 		refs[mark] = Ref{id, place.Kind}
 		what := plain(place.Kind)
+		if place.Moves {
+			what = place.Named + ", the " + what + ", when you last saw it"
+		}
 		switch {
 		case place.Own && place.Is == "bed":
 			what = "where you planted " + what
@@ -680,7 +683,7 @@ func (m *Mind) worthKnowing(from contracts.Vec3, inSight map[string]bool) []stri
 		}
 	}
 	for id, p := range k.Places {
-		if inSight[id] || p.Moves {
+		if inSight[id] || p.Moves && p.Named == "" {
 			continue
 		}
 		w := 0
@@ -689,6 +692,8 @@ func (m *Mind) worthKnowing(from contracts.Vec3, inSight map[string]bool) []stri
 			w = 2000
 		case p.Own:
 			w = 900
+		case p.Moves:
+			w = 700
 		case p.Bed:
 			w = 800
 		case isStation(p.Kind), p.Box:
@@ -1100,6 +1105,8 @@ func (m *Mind) means(w Wish, q Asking) (Step, string) {
 		}
 	case DoPutIn, DoTakeOut:
 		return m.boxes(s, w, q)
+	case DoCall, DoFeed, DoStroke, DoThrow, DoNameThing:
+		return m.animals(s, w, q)
 	case DoWrite, DoPaint, DoCarve, DoPlay, DoSend, DoRead:
 		s.Count = 1
 	case DoLook, DoWatch, DoFollow, DoEat, DoDrink, DoFell, DoSetDown, DoPickUp, DoPlant, DoWater, DoMake:

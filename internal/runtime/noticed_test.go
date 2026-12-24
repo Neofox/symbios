@@ -25,6 +25,10 @@ func TestABodyNoticesItsOwnDoing(t *testing.T) {
 		{"it dozes", c.WorldEvent{Payload: c.WorldEventPayload{DozeChangedEvent: &c.DozeChangedEvent{CreatureID: me}}}, true},
 		{"another dozes", c.WorldEvent{Payload: c.WorldEventPayload{DozeChangedEvent: &c.DozeChangedEvent{CreatureID: other}}}, false},
 		{"its kiln is done, far away", c.WorldEvent{ActorID: &me, SubjectIDs: []c.EntityID{me}, Payload: c.WorldEventPayload{StationJobChangedEvent: &c.StationJobChangedEvent{}}}, false},
+		{"a dog barks somewhere", c.WorldEvent{Payload: c.WorldEventPayload{AnimalDeedEvent: &c.AnimalDeedEvent{Deed: c.AnimalDeedBarked}}}, true},
+		{"a dog comes to it", c.WorldEvent{Payload: c.WorldEventPayload{AnimalDeedEvent: &c.AnimalDeedEvent{Deed: c.AnimalDeedCame, CreatureID: &me}}}, true},
+		{"a dog comes to another", c.WorldEvent{Payload: c.WorldEventPayload{AnimalDeedEvent: &c.AnimalDeedEvent{Deed: c.AnimalDeedCame, CreatureID: &other}}}, false},
+		{"a dog comes ashore", c.WorldEvent{Payload: c.WorldEventPayload{AnimalDeedEvent: &c.AnimalDeedEvent{Deed: c.AnimalDeedCameAshore}}}, false},
 		{"a tree's exact crop", c.WorldEvent{ActorID: &me, Payload: c.WorldEventPayload{ResourceChangedEvent: &c.ResourceChangedEvent{}}}, false},
 		{"the blocks it dug", c.WorldEvent{ActorID: &me, SubjectIDs: []c.EntityID{me}, Payload: c.WorldEventPayload{BlocksChangedEvent: &c.BlocksChangedEvent{}}}, false},
 	} {

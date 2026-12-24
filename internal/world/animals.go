@@ -97,7 +97,7 @@ func (b *Bundle) checkAnimal(e *c.Entity) error {
 		e.WaterBodyID != nil || e.PlacedItemType != nil || e.Job != nil || e.Activity != nil {
 		return fmt.Errorf("invalid animal of species %s", e.Animal.Species)
 	}
-	if e.Animal.Name != nil && !nameable(*e.Animal.Name) || (sp.Tame != nil) != (e.Animal.Trust != nil) || sp.Tame == nil && e.Animal.Carries != nil {
+	if e.Animal.Name != nil && !nameable(*e.Animal.Name) || (sp.Tame != nil) != (e.Animal.Trust != nil) || sp.Tame == nil && (e.Animal.Carries != nil || e.Animal.After != nil) {
 		return fmt.Errorf("invalid name, trust or load of an animal of species %s", e.Animal.Species)
 	}
 	return nil

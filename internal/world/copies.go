@@ -26,7 +26,7 @@ func copyEntity(e contracts.Entity) contracts.Entity {
 	}
 	e.Animal = copyPtr(e.Animal)
 	if a := e.Animal; a != nil {
-		a.Name, a.Trust, a.Carries = copyPtr(a.Name), copyPtr(a.Trust), copyPtr(a.Carries)
+		a.Name, a.Trust, a.Carries, a.After = copyPtr(a.Name), copyPtr(a.Trust), copyPtr(a.Carries), copyPtr(a.After)
 	}
 	e.Inventory = copyPtr(e.Inventory)
 	if i := e.Inventory; i != nil {
@@ -46,7 +46,7 @@ func copyEntity(e contracts.Entity) contracts.Entity {
 	if a := e.Activity; a != nil {
 		a.TargetEntityID = copyPtr(a.TargetEntityID)
 		a.TargetPosition = copyPtr(a.TargetPosition)
-		a.Tune = copyTune(a.Tune)
+		a.Tune, a.How = copyTune(a.Tune), copyPtr(a.How)
 	}
 	return e
 }

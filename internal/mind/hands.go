@@ -252,6 +252,19 @@ func (s Step) words() string {
 		return "light a fire"
 	case DoDesk:
 		return "use the machine"
+	case DoCall:
+		return "call " + what
+	case DoFeed:
+		if len(s.Items) == 0 {
+			return "feed " + what
+		}
+		return "feed " + what + " with " + plain(s.Items[0])
+	case DoStroke:
+		return "stroke " + what
+	case DoThrow:
+		return "throw " + and(s.Items) + " for " + what
+	case DoNameThing:
+		return "call " + what + " " + s.Words + " from now on"
 	case DoPutIn, DoTakeOut:
 		n := ""
 		if s.Count > 0 {
@@ -436,6 +449,8 @@ func (m *Mind) perform(o contracts.Observation, seen []thing, s *Step) (outcome,
 		return m.sits(o, seen, s, last, came)
 	case DoPutIn, DoTakeOut:
 		return m.stows(o, seen, s, last, came)
+	case DoCall, DoFeed, DoStroke, DoThrow, DoNameThing:
+		return m.deals(o, seen, s, last, came)
 	}
 	return stuck, "cannot"
 }

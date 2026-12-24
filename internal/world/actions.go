@@ -356,6 +356,8 @@ func (s *State) stepTimed(a *activeAction, out *StepOutput) bool {
 		actor.Activity.TargetEntityID = copyPtr(id)
 	} else if p := rec.Command.Action.PlayParams; p != nil {
 		actor.Activity.Tune = copyTune(&p.Tune)
+	} else if p := rec.Command.Action.HandleAnimalParams; p != nil {
+		actor.Activity.TargetEntityID, actor.Activity.How = copyPtr(&p.TargetEntityID), copyPtr(&p.How)
 	} else {
 		actor.Activity.TargetEntityID = copyPtr(personalTargetID(rec.Command.Action))
 	}
