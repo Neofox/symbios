@@ -242,6 +242,8 @@ func (s Step) words() string {
 		return "take a nap"
 	case DoFish:
 		return "go fishing"
+	case DoIce:
+		return "break the ice"
 	case DoFire:
 		return "light a fire"
 	case DoDesk:
@@ -407,6 +409,8 @@ func (m *Mind) perform(o contracts.Observation, seen []thing, s *Step) (outcome,
 		return m.naps(o, seen, s, last, came)
 	case DoFish:
 		return m.fishes(o, seen, s, last, came)
+	case DoIce:
+		return m.breaks(o, seen, s, last, came)
 	case DoFire:
 		return m.lights(o, seen, s, last, came)
 	case DoDesk:
@@ -550,8 +554,13 @@ func (m *Mind) taking(o contracts.Observation, seen []thing, s *Step, last Verb,
 		idea.Layer = by // whoever had the idea that it may be food
 	}
 	switch {
+	case t.iced() && verb == Drink:
+		if last == BreakIce && came != Good && s.Tries > 4 {
+			return stuck, came
+		}
+		return m.breaksOpen(o, seen, s, t)
 	case t.water != nil && verb == Drink:
-		return m.act(s, idea, contracts.ActionParams{DrinkParams: &contracts.DrinkParams{Source: &contracts.WaterSource{BodyID: t.water.BodyID, Cell: t.water.Nearest}}}, o), ""
+		return m.act(s, idea, contracts.ActionParams{DrinkParams: &contracts.DrinkParams{Source: &contracts.WaterSource{BodyID: t.water.BodyID, Cell: t.open()}}}, o), ""
 	case t.entity != nil && verb == Drink:
 		return m.act(s, idea, contracts.ActionParams{DrinkParams: &contracts.DrinkParams{TargetEntityID: &t.entity.EntityID}}, o), ""
 	case t.alive() || t.water != nil || verb == Drink || t.entity == nil && t.scenery == nil:
@@ -894,13 +903,15 @@ func (m *Mind) toGround(o contracts.Observation, s *Step, ground string) bool {
 
 // draw takes a litre of water from what is in sight or remembered.
 func (m *Mind) draw(o contracts.Observation, seen []thing, s *Step) (outcome, Result) {
-	var best *thing
-	for i := range seen {
-		if t := &seen[i]; t.water != nil && m.Known.Avoid[t.id] <= m.Tick && (best == nil || t.cm < best.cm) {
-			best = t
+	best := m.nearestDraw(seen)
+	if best != nil && best.iced() && (best.cm <= near || s.Spot == best.id && s.Came == Good) {
+		if how, _ := m.breaksOpen(o, seen, s, best); how == acting {
+			return how, ""
 		}
+		m.Known.Avoid[best.id] = m.Tick + m.ticks(60*60_000)
+		return m.draw(o, seen, s)
 	}
-	if best != nil && best.water.Source == nil && (best.cm <= 300 || s.Spot == best.id && s.Came == Good) {
+	if best != nil && !best.iced() && best.water.Source == nil && (best.cm <= 300 || s.Spot == best.id && s.Came == Good) {
 		// From this one nothing can be drawn, as from the sea.
 		m.Known.Avoid[best.id] = m.Tick + m.ticks(dayMillis)
 		return m.draw(o, seen, s)

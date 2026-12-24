@@ -262,7 +262,8 @@ func weather(o contracts.Observation) string {
 	if len(o.Environment.Variables) > 0 {
 		air = append(air, heat(v[contracts.EnvironmentVariableAirTemperature]))
 	}
-	switch rain := v[contracts.EnvironmentVariablePrecipitationRate]; {
+	rain := v[contracts.EnvironmentVariablePrecipitationRate]
+	switch {
 	case rain > 0 && v[contracts.EnvironmentVariableAirTemperature] < 0:
 		air = append(air, "it snows")
 	case rain > 3:
@@ -277,12 +278,24 @@ func weather(o contracts.Observation) string {
 	if v[contracts.EnvironmentVariableWindSpeed] > 7 {
 		air = append(air, "windy")
 	}
+	if rain <= 0 && len(o.Environment.Variables) > 0 {
+		air = append(air, "no rain")
+	}
 	line := strings.Join(air, ", ")
 	if w := o.Self.Warmth; w != nil {
 		if in := shelter(*w); in != "" {
 			line += ". You are " + in + ", and here it feels " + heat(w.FeltCelsius)
 		} else if felt := heat(w.FeltCelsius); felt != heat(v[contracts.EnvironmentVariableAirTemperature]) {
 			line += ". To you it feels " + felt
+		}
+		falls := ""
+		if rain > 0 && v[contracts.EnvironmentVariableAirTemperature] <= 0 {
+			falls = "snow"
+		} else if rain > 0 {
+			falls = "rain"
+		}
+		if on := onIt(*w, falls); on != "" {
+			line += ". " + on
 		}
 	}
 	return line
@@ -589,7 +602,9 @@ func (m *Mind) hints(t thing) string {
 		}
 	}
 	if t.water != nil {
-		if t.water.Frozen != nil {
+		if t.water.Hole != nil {
+			out += ", frozen, with a hole in the ice"
+		} else if t.water.Frozen != nil {
 			out += ", frozen"
 		}
 		if p := m.Known.Places[t.id]; p != nil && p.Bites > 0 {
@@ -982,6 +997,10 @@ func (m *Mind) means(w Wish, q Asking) (Step, string) {
 		}
 	case DoFire:
 		s = Step{Do: DoFire, Count: 1}
+	case DoIce:
+		if s.Count = 1; !strings.HasPrefix(s.Kind, "water.") {
+			s.Thing, s.Kind, s.Way = "", "", "" // then its hands find some
+		}
 	case DoDesk:
 		if s.Kind != machine {
 			s.Thing, s.Kind, s.Way = "", machine, ""
@@ -1060,7 +1079,7 @@ func (m *Mind) means(w Wish, q Asking) (Step, string) {
 // or drink from it. Of the water in its pack it says nothing.
 func (k *Known) waters(what string, do Deed) string {
 	switch do {
-	case DoGo, DoLook, DoWatch, DoDrink, DoFish:
+	case DoGo, DoLook, DoWatch, DoDrink, DoFish, DoIce:
 	default:
 		return ""
 	}

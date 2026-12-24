@@ -64,6 +64,7 @@ WHAT YOU CAN DO, as steps
 - build: lays the drawing of your project, beside where you stand. So go to a good place first. count null means until it stands.
 - rest: what is a seat, a bed, a fire or null, count is minutes. nap: to sleep for a while by day, count is minutes. No thought comes while you rest, nap or fish.
 - fish: with a rod, in any larger water. what is its mark or null, count is minutes. Your hands go there and cast again and again.
+- break_ice: in winter ice lies on still water, and one cannot drink, draw water or fish there. With something hard, such as a tool or a stone, you break a hole. what is the mark of the water or null. After some hours it has frozen over.
 - use_machine: sit down at a machine with a screen and keys. what is its mark or null, count is minutes, up to thirty. While you sit there you think of nothing but the screen, and your hands type what you want.
 - light_fire: in a campfire that stands somewhere or that you carry, with logs, planks or twigs. It burns for some minutes, warms you, gives light, and one can cook on it.
 - write on a sign, paint on an easel, carve a stone, play the flute: what you write, paint, carve or play goes into work or tune. Your hands take an empty one, or the one whose mark you name, and then do it over. You need the thing first, and nobody has shown you how it is made: a board on a post, colour from plants, stones or clay to cut, hollow reeds. So it is with a rod, which is a bent twig with a line, and with a campfire, which is a ring of stones around some wood.

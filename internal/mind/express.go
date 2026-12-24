@@ -583,7 +583,7 @@ func (m *Mind) itches(o contracts.Observation, seen []thing) []string {
 	if since := int64(m.Tick-m.idleSince()) * m.StepMS / 60_000; since >= 12 {
 		out = append(out, fmt.Sprintf("you have been busy for %d minutes without a rest", since))
 	}
-	if held(o, rod) > 0 && slices.ContainsFunc(seen, func(t thing) bool { return t.water != nil && t.water.Frozen == nil }) {
+	if held(o, rod) > 0 && slices.ContainsFunc(seen, func(t thing) bool { return t.water != nil && !t.iced() }) {
 		out = append(out, "you have a rod, and there is water")
 	}
 	if chilly(o) && m.canLight(o, seen) {

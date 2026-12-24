@@ -169,6 +169,8 @@ func shelter(w contracts.FeltWarmth) string {
 		return "in bed"
 	case yes(w.Indoors):
 		return "indoors"
+	case yes(w.Roofed) && w.OpenSides != nil:
+		return fmt.Sprintf("under a roof, open on %d of 8 sides", *w.OpenSides)
 	}
 	return ""
 }
@@ -325,6 +327,12 @@ func (m *Mind) cast(o contracts.Observation, seen []thing, s *Step) (outcome, Re
 		slug := contracts.Slug(rod)
 		return m.act(s, Idea{Verb: Fish, Thing: t.id, Kind: t.kind, Why: "It watches the float and thinks of nothing much."},
 			contracts.ActionParams{FishParams: &contracts.FishParams{ItemType: slug, Source: contracts.WaterSource{BodyID: t.water.BodyID, Cell: *t.water.Cast}}}, o), ""
+	case t != nil && t.iced() && (t.cm <= near || s.Spot == id && s.Came == Good) && s.Tries < 5:
+		if how, _ := m.breaksOpen(o, seen, s, t); how == acting {
+			return how, ""
+		}
+		m.Known.Avoid[id] = m.Tick + m.ticks(60*60_000)
+		return m.cast(o, seen, s)
 	case t != nil:
 		if s.Spot == id && s.Came == Good {
 			m.Known.Avoid[id] = m.Tick + m.ticks(20*60_000) // from there its line does not reach the water
@@ -369,15 +377,20 @@ func (m *Mind) fishingPlace(o contracts.Observation, seen []thing, s *Step) (str
 	for i := range seen {
 		if t := &seen[i]; t.water != nil {
 			sight[t.id] = true
-			if t.water.Frozen == nil {
+			if !t.iced() {
 				weigh(t.id, t.cm, t)
+			} else if breaker(o) != "" {
+				weigh(t.id, t.cm+2*icedFar, t)
 			}
 		}
 	}
 	for id, p := range k.Places { // in any order: the best is the best
-		ice := p.Ice > 0 && m.Tick-p.Ice < m.ticks(iceLasts)
-		if cm := distance(from, p.At); strings.HasPrefix(p.Kind, "water.") && !sight[id] && !ice && (cm < 15_000 || id == s.Thing) {
-			weigh(id, cm, nil)
+		if cm := distance(from, p.At); strings.HasPrefix(p.Kind, "water.") && !sight[id] && (cm < 15_000 || id == s.Thing) {
+			if !m.icedOver(p) {
+				weigh(id, cm, nil)
+			} else if breaker(o) != "" {
+				weigh(id, cm+2*icedFar, nil)
+			}
 		}
 	}
 	return best, there

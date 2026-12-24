@@ -164,7 +164,14 @@ func (m *Mind) larder(o contracts.Observation) string {
 // drinkingPlace is the nearest water of a kind that it has drunk from.
 func (m *Mind) drinkingPlace(o contracts.Observation, seen []thing) (string, string) {
 	best, kind, near := "", "", 15_000
-	weigh := func(id, of string, cm int) {
+	near += icedFar
+	weigh := func(id, of string, cm int, ice bool) {
+		if cm > 15_000 {
+			return
+		}
+		if ice { // open water farther off is less work
+			cm += icedFar
+		}
 		if m.Known.good(of, Drink) && m.Known.Avoid[id] <= m.Tick && (cm < near || cm == near && id < best) {
 			best, kind, near = id, of, cm
 		}
@@ -173,14 +180,12 @@ func (m *Mind) drinkingPlace(o contracts.Observation, seen []thing) (string, str
 	for _, t := range seen {
 		if t.water != nil {
 			sight[t.id] = true
-			if t.water.Frozen == nil {
-				weigh(t.id, t.kind, t.cm)
-			}
+			weigh(t.id, t.kind, t.cm, t.iced())
 		}
 	}
 	for id, p := range m.Known.Places { // in any order
-		if ice := p.Ice > 0 && m.Tick-p.Ice < m.ticks(iceLasts); strings.HasPrefix(p.Kind, "water.") && !sight[id] && !ice {
-			weigh(id, p.Kind, distance(o.Self.Transform.Position, p.At))
+		if strings.HasPrefix(p.Kind, "water.") && !sight[id] {
+			weigh(id, p.Kind, distance(o.Self.Transform.Position, p.At), m.icedOver(p))
 		}
 	}
 	return best, kind

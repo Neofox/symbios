@@ -109,7 +109,12 @@ func things(o contracts.Observation) []thing {
 	}
 	for i := range o.Water {
 		w := &o.Water[i]
-		out = append(out, thing{id: string(w.BodyID), kind: "water." + string(w.Kind), at: corner(o, w.Nearest), cm: int(w.DistanceMeters * 100), water: w})
+		t := thing{id: string(w.BodyID), kind: "water." + string(w.Kind), at: corner(o, w.Nearest), cm: int(w.DistanceMeters * 100), water: w}
+		if w.Hole != nil {
+			t.at = corner(o, *w.Hole)
+			t.cm = distance(from, t.at)
+		}
+		out = append(out, t)
 	}
 	return out
 }
