@@ -25,6 +25,9 @@ func copyEntity(e contracts.Entity) contracts.Entity {
 		c.DozingSince = copyPtr(c.DozingSince)
 	}
 	e.Animal = copyPtr(e.Animal)
+	if a := e.Animal; a != nil {
+		a.Name, a.Trust, a.Carries = copyPtr(a.Name), copyPtr(a.Trust), copyPtr(a.Carries)
+	}
 	e.Inventory = copyPtr(e.Inventory)
 	if i := e.Inventory; i != nil {
 		i.Items = slices.Clone(i.Items)
@@ -155,6 +158,9 @@ func copyCommand(c contracts.ActionCommand) contracts.ActionCommand {
 	a.FishParams = copyPtr(a.FishParams)
 	a.BreakIceParams = copyPtr(a.BreakIceParams)
 	a.PutInParams, a.TakeOutParams = copyPtr(a.PutInParams), copyPtr(a.TakeOutParams)
+	if a.HandleAnimalParams = copyPtr(a.HandleAnimalParams); a.HandleAnimalParams != nil {
+		a.HandleAnimalParams.ItemType, a.HandleAnimalParams.Name = copyPtr(a.HandleAnimalParams.ItemType), copyPtr(a.HandleAnimalParams.Name)
+	}
 	return c
 }
 
@@ -183,6 +189,9 @@ func (s *State) Clone() *State {
 	out.schedule = slices.Clone(s.schedule)
 	out.resources = slices.Clone(s.resources)
 	out.animals = slices.Clone(s.animals) // each stream is copied before a draw
+	for i := range out.animals {
+		out.animals[i].Tame = out.animals[i].Tame.clone()
+	}
 	out.minds = slices.Clone(s.minds)
 	out.letters.Letters = slices.Clone(s.letters.Letters)
 	out.finds = s.finds.clone()

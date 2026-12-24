@@ -4,7 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"math"
 	"slices"
+	"strings"
 
 	c "symbios/generated/go/contracts"
 )
@@ -27,6 +29,14 @@ type findState struct {
 	Next  c.Tick      `json:"next"`
 	RNG   *Rand       `json:"rng"`
 	Lying []lyingFind `json:"lying"` // in the order in which they came
+	// Strays are the animals that come ashore by themselves, by when each may.
+	Strays []dueStray `json:"strays,omitzero"`
+}
+
+type dueStray struct {
+	Species c.Slug `json:"species"`
+	At      c.Tick `json:"at"`
+	Came    bool   `json:"came"`
 }
 
 type lyingFind struct {
@@ -55,6 +65,11 @@ func (b *Bundle) compileFinds() error {
 	rules := b.manifest.Finds
 	if rules == nil {
 		return nil
+	}
+	for i, stray := range rules.Strays {
+		if sp, ok := b.animals[stray.Species]; !ok || sp.Tame == nil || slices.ContainsFunc(rules.Strays[:i], func(o c.Stray) bool { return o.Species == stray.Species }) {
+			return fmt.Errorf("world: the stray %s needs a species of its own that can be tamed", stray.Species)
+		}
 	}
 	for _, k := range rules.Kinds {
 		obj, ok := b.workshop.objects[k.ItemType]
@@ -112,7 +127,7 @@ func (f *findState) clone() *findState {
 	if f == nil {
 		return nil
 	}
-	return &findState{Next: f.Next, RNG: f.RNG.clone(), Lying: slices.Clone(f.Lying)}
+	return &findState{Next: f.Next, RNG: f.RNG.clone(), Lying: slices.Clone(f.Lying), Strays: slices.Clone(f.Strays)}
 }
 
 // FindSystem lets things turn up and disappear, once a minute.
@@ -124,7 +139,7 @@ func (FindSystem) Dirty(*State) []int   { return nil }
 func (FindSystem) Spec() SystemSpec {
 	return SystemSpec{Version: 1, After: []string{"liquids", "vegetation", "needs"},
 		Reads:  []Facet{FacetEntities, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation},
-		Writes: []Facet{FacetEntities}, Emits: []string{"entity_created", "entity_removed", "work_changed"}}
+		Writes: []Facet{FacetEntities}, Emits: []string{"entity_created", "entity_removed", "work_changed", "animal_deed"}}
 }
 
 func (f FindSystem) Step(s *State, out *StepOutput) {
@@ -134,6 +149,9 @@ func (f FindSystem) Step(s *State, out *StepOutput) {
 	}
 	s.finds = s.finds.clone()
 	s.washAway(out)
+	for _, stray := range rules.Strays {
+		s.comesAshore(stray, out)
+	}
 	if s.Tick < s.finds.Next {
 		return
 	}
@@ -218,6 +236,57 @@ func (s *State) washAshore(rules *c.FindRules, out *StepOutput) bool {
 		return true
 	}
 	return false
+}
+
+// comesAshore lets an animal arrive, once, on a morning.
+func (s *State) comesAshore(stray c.Stray, out *StepOutput) {
+	f := s.finds
+	i := slices.IndexFunc(f.Strays, func(d dueStray) bool { return d.Species == stray.Species })
+	if i < 0 {
+		f.Strays = append(f.Strays, dueStray{Species: stray.Species, At: s.Tick + s.ticksFor(stray.AfterMillis)})
+		return
+	}
+	sky := s.CelestialAt(s.Tick)
+	if d := f.Strays[i]; d.Came || s.Tick < d.At || sky.DayFraction > 0.4 || sky.SunElevationMilliDegrees < 2_000 {
+		return
+	}
+	n, err := s.Navigation()
+	if err != nil {
+		out.Err = err
+		return
+	}
+	sx, _, sz := s.volume.Size()
+	materials := s.volume.Materials()
+	sp := s.bundle.animals[stray.Species]
+	for range findTries {
+		x, z, turn := f.RNG.IntN(sx), f.RNG.IntN(sz), f.RNG.IntN(16)
+		_, col := s.fieldColumn(x, z)
+		if len(col) == 0 {
+			continue
+		}
+		bed := col[len(col)-1].bed
+		at := Cell{bed.X, bed.Y + 1, bed.Z}
+		if !slices.Contains(stray.Where, materials[s.volume.At(bed.X, bed.Y, bed.Z)]) || stray.ByTheSea != nil && *stray.ByTheSea && !s.nearSea(bed) ||
+			!n.Standable(at) || s.volume.At(at.X, at.Y, at.Z) != 0 || s.creatureWithin(n.Centre(at), findsUnseen) {
+			continue
+		}
+		id, next := s.freeEntityID()
+		if id == "" {
+			return
+		}
+		way := animalHeadings[turn]
+		strange := c.AnimalTrustStrange
+		_, name, _ := strings.Cut(string(sp.Slug), ".")
+		e := c.Entity{ID: id, Kind: c.EntityKindAnimal, AssetID: sp.AssetID, Label: &name, Transform: c.Transform{Position: n.Centre(at), Yaw: math.Atan2(way.X, way.Z)},
+			Affordances: []c.ActionKind{c.ActionKindInspect, c.ActionKindHandleAnimal}, Animal: &c.AnimalBody{Species: sp.Slug, Mode: c.AnimalModeWatch, Trust: &strange}}
+		if s.Insert(e) != nil {
+			continue
+		}
+		s.nextEntity, f.Strays[i].Came = next, true
+		out.Emit(EventDraft{SubjectIDs: []c.EntityID{id}, Payload: c.WorldEventPayload{EntityCreatedEvent: &c.EntityCreatedEvent{EntityID: id, Kind: e.Kind, AssetID: e.AssetID, Transform: e.Transform}}})
+		s.deed(out, nil, c.AnimalDeedEvent{AnimalID: id, Deed: c.AnimalDeedCameAshore})
+		return
+	}
 }
 
 // nearSea reports whether the sea is close to a bed on the ground.

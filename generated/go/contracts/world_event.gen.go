@@ -53,6 +53,7 @@ type WorldEventPayload struct {
 	LetterPostedEvent             *LetterPostedEvent
 	LettersReadEvent              *LettersReadEvent
 	FishedEvent                   *FishedEvent
+	AnimalDeedEvent               *AnimalDeedEvent
 }
 
 // SchemaName returns the contract name used for validation.
@@ -103,6 +104,8 @@ func (u WorldEventPayload) Type() string {
 		return "letters_read"
 	case u.FishedEvent != nil:
 		return "fished"
+	case u.AnimalDeedEvent != nil:
+		return "animal_deed"
 	}
 	return ""
 }
@@ -173,6 +176,9 @@ func (u WorldEventPayload) MarshalJSONTo(enc *jsontext.Encoder) error {
 	}
 	if u.FishedEvent != nil {
 		v, n = u.FishedEvent, n+1
+	}
+	if u.AnimalDeedEvent != nil {
+		v, n = u.AnimalDeedEvent, n+1
 	}
 	if n != 1 {
 		return fmt.Errorf("contracts: WorldEventPayload needs exactly one variant, got %d", n)
@@ -257,6 +263,9 @@ func (u *WorldEventPayload) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "fished":
 		u.FishedEvent = new(FishedEvent)
 		return json.Unmarshal(raw, u.FishedEvent, json.RejectUnknownMembers(true))
+	case "animal_deed":
+		u.AnimalDeedEvent = new(AnimalDeedEvent)
+		return json.Unmarshal(raw, u.AnimalDeedEvent, json.RejectUnknownMembers(true))
 	}
 	return fmt.Errorf("contracts: WorldEventPayload: unknown type %q", probe.D)
 }
@@ -635,6 +644,32 @@ func (v FishedEvent) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain FishedEvent
 	p := plain(v)
 	p.Type = "fished"
+	return json.MarshalEncode(enc, p)
+}
+
+// AnimalDeedEvent: Something between an animal and a creature, or that an
+// animal does for all to hear.
+type AnimalDeedEvent struct {
+	Type     string     `json:"type"`
+	AnimalID EntityID   `json:"animalId"`
+	Deed     AnimalDeed `json:"deed"`
+	// CreatureID: With whom.
+	CreatureID *EntityID `json:"creatureId,omitzero"`
+	// ItemType: What it ate, fetched or brought.
+	ItemType *Slug   `json:"itemType,omitzero"`
+	Name     *string `json:"name,omitzero"`
+	// Trust: With grew_closer.
+	Trust *AnimalTrust `json:"trust,omitzero"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (AnimalDeedEvent) SchemaName() string { return "AnimalDeedEvent" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v AnimalDeedEvent) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain AnimalDeedEvent
+	p := plain(v)
+	p.Type = "animal_deed"
 	return json.MarshalEncode(enc, p)
 }
 

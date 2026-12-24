@@ -155,6 +155,9 @@ func openingBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, s
 	if err := b.compileWorkshop(); err != nil {
 		return nil, err
 	}
+	if err := b.checkTame(); err != nil {
+		return nil, err
+	}
 	if err := b.compileFinds(); err != nil {
 		return nil, err
 	}

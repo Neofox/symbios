@@ -36,7 +36,7 @@
       "title": "ActionKind",
       "description": "Initial physical actions. Journal writing and memory updates are cognition proposals, not actions.",
       "type": "string",
-      "enum": ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait", "dig", "build_block", "clear", "pick_up", "inscribe", "play", "post_letter", "fish", "break_ice", "put_in", "take_out"]
+      "enum": ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait", "dig", "build_block", "clear", "pick_up", "inscribe", "play", "post_letter", "fish", "break_ice", "put_in", "take_out", "handle_animal"]
     },
     "ActionTargetKind": {
       "title": "ActionTargetKind",

@@ -70,6 +70,8 @@ func (a activeAction) handler() (actionHandler, bool) {
 		return actionHandler{admit: admitFish, complete: completeFish, target: fishTarget}, true
 	case contracts.ActionKindPutIn, contracts.ActionKindTakeOut:
 		return actionHandler{admit: admitStore, complete: completeStore, target: storeTarget}, true
+	case contracts.ActionKindHandleAnimal:
+		return actionHandler{admit: admitHandling, complete: completeHandling, target: handlingTarget}, true
 	case contracts.ActionKindBreakIce:
 		return actionHandler{admit: admitBreakIce, complete: completeBreakIce, target: breakIceTarget}, true
 	}

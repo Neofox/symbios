@@ -30,38 +30,39 @@ func (ActionDefinition) SchemaName() string { return "ActionDefinition" }
 type ActionKind string
 
 const (
-	ActionKindMoveTo     ActionKind = "move_to"
-	ActionKindInspect    ActionKind = "inspect"
-	ActionKindGather     ActionKind = "gather"
-	ActionKindEat        ActionKind = "eat"
-	ActionKindDrink      ActionKind = "drink"
-	ActionKindRest       ActionKind = "rest"
-	ActionKindSleep      ActionKind = "sleep"
-	ActionKindPlant      ActionKind = "plant"
-	ActionKindWater      ActionKind = "water"
-	ActionKindCraft      ActionKind = "craft"
-	ActionKindPlace      ActionKind = "place"
-	ActionKindWait       ActionKind = "wait"
-	ActionKindDig        ActionKind = "dig"
-	ActionKindBuildBlock ActionKind = "build_block"
-	ActionKindClear      ActionKind = "clear"
-	ActionKindPickUp     ActionKind = "pick_up"
-	ActionKindInscribe   ActionKind = "inscribe"
-	ActionKindPlay       ActionKind = "play"
-	ActionKindPostLetter ActionKind = "post_letter"
-	ActionKindFish       ActionKind = "fish"
-	ActionKindBreakIce   ActionKind = "break_ice"
-	ActionKindPutIn      ActionKind = "put_in"
-	ActionKindTakeOut    ActionKind = "take_out"
+	ActionKindMoveTo       ActionKind = "move_to"
+	ActionKindInspect      ActionKind = "inspect"
+	ActionKindGather       ActionKind = "gather"
+	ActionKindEat          ActionKind = "eat"
+	ActionKindDrink        ActionKind = "drink"
+	ActionKindRest         ActionKind = "rest"
+	ActionKindSleep        ActionKind = "sleep"
+	ActionKindPlant        ActionKind = "plant"
+	ActionKindWater        ActionKind = "water"
+	ActionKindCraft        ActionKind = "craft"
+	ActionKindPlace        ActionKind = "place"
+	ActionKindWait         ActionKind = "wait"
+	ActionKindDig          ActionKind = "dig"
+	ActionKindBuildBlock   ActionKind = "build_block"
+	ActionKindClear        ActionKind = "clear"
+	ActionKindPickUp       ActionKind = "pick_up"
+	ActionKindInscribe     ActionKind = "inscribe"
+	ActionKindPlay         ActionKind = "play"
+	ActionKindPostLetter   ActionKind = "post_letter"
+	ActionKindFish         ActionKind = "fish"
+	ActionKindBreakIce     ActionKind = "break_ice"
+	ActionKindPutIn        ActionKind = "put_in"
+	ActionKindTakeOut      ActionKind = "take_out"
+	ActionKindHandleAnimal ActionKind = "handle_animal"
 )
 
 // ActionKindValues lists every ActionKind in schema order.
-var ActionKindValues = []ActionKind{ActionKindMoveTo, ActionKindInspect, ActionKindGather, ActionKindEat, ActionKindDrink, ActionKindRest, ActionKindSleep, ActionKindPlant, ActionKindWater, ActionKindCraft, ActionKindPlace, ActionKindWait, ActionKindDig, ActionKindBuildBlock, ActionKindClear, ActionKindPickUp, ActionKindInscribe, ActionKindPlay, ActionKindPostLetter, ActionKindFish, ActionKindBreakIce, ActionKindPutIn, ActionKindTakeOut}
+var ActionKindValues = []ActionKind{ActionKindMoveTo, ActionKindInspect, ActionKindGather, ActionKindEat, ActionKindDrink, ActionKindRest, ActionKindSleep, ActionKindPlant, ActionKindWater, ActionKindCraft, ActionKindPlace, ActionKindWait, ActionKindDig, ActionKindBuildBlock, ActionKindClear, ActionKindPickUp, ActionKindInscribe, ActionKindPlay, ActionKindPostLetter, ActionKindFish, ActionKindBreakIce, ActionKindPutIn, ActionKindTakeOut, ActionKindHandleAnimal}
 
 // Valid reports whether v is a declared ActionKind.
 func (v ActionKind) Valid() bool {
 	switch v {
-	case ActionKindMoveTo, ActionKindInspect, ActionKindGather, ActionKindEat, ActionKindDrink, ActionKindRest, ActionKindSleep, ActionKindPlant, ActionKindWater, ActionKindCraft, ActionKindPlace, ActionKindWait, ActionKindDig, ActionKindBuildBlock, ActionKindClear, ActionKindPickUp, ActionKindInscribe, ActionKindPlay, ActionKindPostLetter, ActionKindFish, ActionKindBreakIce, ActionKindPutIn, ActionKindTakeOut:
+	case ActionKindMoveTo, ActionKindInspect, ActionKindGather, ActionKindEat, ActionKindDrink, ActionKindRest, ActionKindSleep, ActionKindPlant, ActionKindWater, ActionKindCraft, ActionKindPlace, ActionKindWait, ActionKindDig, ActionKindBuildBlock, ActionKindClear, ActionKindPickUp, ActionKindInscribe, ActionKindPlay, ActionKindPostLetter, ActionKindFish, ActionKindBreakIce, ActionKindPutIn, ActionKindTakeOut, ActionKindHandleAnimal:
 		return true
 	}
 	return false

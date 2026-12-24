@@ -4,7 +4,7 @@
 package contracts
 
 // CurrentProtocolVersion is the contract set version (contracts/v1/VERSION).
-const CurrentProtocolVersion ProtocolVersion = "10.2.0"
+const CurrentProtocolVersion ProtocolVersion = "10.3.0"
 
 // SchemaBaseURI is the $id prefix of the v1 wire protocol.
 const SchemaBaseURI = "https://symbios.invalid/contracts/v1/"
@@ -83,6 +83,7 @@ var schemaLocations = map[string]string{
 	"FishParams":                    "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/FishParams",
 	"PutInParams":                   "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PutInParams",
 	"TakeOutParams":                 "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/TakeOutParams",
+	"HandleAnimalParams":            "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/HandleAnimalParams",
 	"BreakIceParams":                "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/BreakIceParams",
 	"PlayParams":                    "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PlayParams",
 	"PostLetterParams":              "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PostLetterParams",
@@ -96,6 +97,10 @@ var schemaLocations = map[string]string{
 	"AnimalMode":                    "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalMode",
 	"AnimalBody":                    "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalBody",
 	"AnimalSpecies":                 "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalSpecies",
+	"AnimalTrust":                   "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalTrust",
+	"TameRules":                     "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/TameRules",
+	"AnimalHandling":                "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalHandling",
+	"AnimalDeed":                    "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalDeed",
 	"ApiError":                      "https://symbios.invalid/contracts/v1/api-error.schema.json",
 	"ErrorCode":                     "https://symbios.invalid/contracts/v1/api-error.schema.json#/$defs/ErrorCode",
 	"ErrorDetail":                   "https://symbios.invalid/contracts/v1/api-error.schema.json#/$defs/ErrorDetail",
@@ -415,6 +420,7 @@ var schemaLocations = map[string]string{
 	"MindPresenceChangedEvent":      "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/MindPresenceChangedEvent",
 	"WorkChangedEvent":              "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/WorkChangedEvent",
 	"FishedEvent":                   "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/FishedEvent",
+	"AnimalDeedEvent":               "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/AnimalDeedEvent",
 	"LetterPostedEvent":             "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/LetterPostedEvent",
 	"LettersReadEvent":              "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/LettersReadEvent",
 	"DozeChangedEvent":              "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/DozeChangedEvent",
@@ -429,6 +435,7 @@ var schemaLocations = map[string]string{
 	"WaterChange":                   "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/WaterChange",
 	"WorldManifest":                 "https://symbios.invalid/contracts/v1/world-manifest.schema.json",
 	"FindRules":                     "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/FindRules",
+	"Stray":                         "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/Stray",
 	"FindKind":                      "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/FindKind",
 	"ResourceSupply":                "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/ResourceSupply",
 	"BlockRules":                    "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockRules",
@@ -485,6 +492,7 @@ var factories = map[string]func() Contract{
 	"FishParams":                    func() Contract { return new(FishParams) },
 	"PutInParams":                   func() Contract { return new(PutInParams) },
 	"TakeOutParams":                 func() Contract { return new(TakeOutParams) },
+	"HandleAnimalParams":            func() Contract { return new(HandleAnimalParams) },
 	"BreakIceParams":                func() Contract { return new(BreakIceParams) },
 	"PlayParams":                    func() Contract { return new(PlayParams) },
 	"PostLetterParams":              func() Contract { return new(PostLetterParams) },
@@ -492,6 +500,7 @@ var factories = map[string]func() Contract{
 	"ActionOutcome":                 func() Contract { return new(ActionOutcome) },
 	"AnimalBody":                    func() Contract { return new(AnimalBody) },
 	"AnimalSpecies":                 func() Contract { return new(AnimalSpecies) },
+	"TameRules":                     func() Contract { return new(TameRules) },
 	"ApiError":                      func() Contract { return new(APIError) },
 	"ErrorDetail":                   func() Contract { return new(ErrorDetail) },
 	"AssetManifest":                 func() Contract { return new(AssetManifest) },
@@ -716,6 +725,7 @@ var factories = map[string]func() Contract{
 	"MindPresenceChangedEvent":      func() Contract { return new(MindPresenceChangedEvent) },
 	"WorkChangedEvent":              func() Contract { return new(WorkChangedEvent) },
 	"FishedEvent":                   func() Contract { return new(FishedEvent) },
+	"AnimalDeedEvent":               func() Contract { return new(AnimalDeedEvent) },
 	"LetterPostedEvent":             func() Contract { return new(LetterPostedEvent) },
 	"LettersReadEvent":              func() Contract { return new(LettersReadEvent) },
 	"DozeChangedEvent":              func() Contract { return new(DozeChangedEvent) },
@@ -729,6 +739,7 @@ var factories = map[string]func() Contract{
 	"WaterChange":                   func() Contract { return new(WaterChange) },
 	"WorldManifest":                 func() Contract { return new(WorldManifest) },
 	"FindRules":                     func() Contract { return new(FindRules) },
+	"Stray":                         func() Contract { return new(Stray) },
 	"FindKind":                      func() Contract { return new(FindKind) },
 	"ResourceSupply":                func() Contract { return new(ResourceSupply) },
 	"BlockRules":                    func() Contract { return new(BlockRules) },

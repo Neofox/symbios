@@ -2,7 +2,7 @@
   "description": "The manifest requires soil.",
   "expectPath": "",
   "data": {
-    "protocolVersion": "10.2.0",
+    "protocolVersion": "10.3.0",
     "worldId": "wld_test",
     "name": "Lab plot",
     "seed": 20261207,

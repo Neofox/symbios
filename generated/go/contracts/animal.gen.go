@@ -4,7 +4,8 @@ package contracts
 
 // AnimalMode: What an animal is doing: grazing or walking in its waking hours,
 // resting or sleeping outside them, watching a creature that comes near, or
-// fleeing one that comes too near.
+// fleeing one that comes too near. One that can be tamed also sits, eats what
+// it was given, and runs after something.
 type AnimalMode string
 
 const (
@@ -14,15 +15,18 @@ const (
 	AnimalModeSleep AnimalMode = "sleep"
 	AnimalModeWatch AnimalMode = "watch"
 	AnimalModeFlee  AnimalMode = "flee"
+	AnimalModeSit   AnimalMode = "sit"
+	AnimalModeEat   AnimalMode = "eat"
+	AnimalModeRun   AnimalMode = "run"
 )
 
 // AnimalModeValues lists every AnimalMode in schema order.
-var AnimalModeValues = []AnimalMode{AnimalModeGraze, AnimalModeWalk, AnimalModeRest, AnimalModeSleep, AnimalModeWatch, AnimalModeFlee}
+var AnimalModeValues = []AnimalMode{AnimalModeGraze, AnimalModeWalk, AnimalModeRest, AnimalModeSleep, AnimalModeWatch, AnimalModeFlee, AnimalModeSit, AnimalModeEat, AnimalModeRun}
 
 // Valid reports whether v is a declared AnimalMode.
 func (v AnimalMode) Valid() bool {
 	switch v {
-	case AnimalModeGraze, AnimalModeWalk, AnimalModeRest, AnimalModeSleep, AnimalModeWatch, AnimalModeFlee:
+	case AnimalModeGraze, AnimalModeWalk, AnimalModeRest, AnimalModeSleep, AnimalModeWatch, AnimalModeFlee, AnimalModeSit, AnimalModeEat, AnimalModeRun:
 		return true
 	}
 	return false
@@ -32,6 +36,12 @@ func (v AnimalMode) Valid() bool {
 type AnimalBody struct {
 	Species Slug       `json:"species"`
 	Mode    AnimalMode `json:"mode"`
+	// Name: The name that a creature gave it.
+	Name *string `json:"name,omitzero"`
+	// Trust: Of an animal that can be tamed.
+	Trust *AnimalTrust `json:"trust,omitzero"`
+	// Carries: What it has in its mouth.
+	Carries *Slug `json:"carries,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
@@ -52,10 +62,99 @@ type AnimalSpecies struct {
 	HomeRadiusMeters float64 `json:"homeRadiusMeters"`
 	WatchMeters      float64 `json:"watchMeters"`
 	// FleeMeters: At most watchMeters.
-	FleeMeters     float64 `json:"fleeMeters"`
-	SunFromDegrees float64 `json:"sunFromDegrees"`
-	SunToDegrees   float64 `json:"sunToDegrees"`
+	FleeMeters     float64    `json:"fleeMeters"`
+	SunFromDegrees float64    `json:"sunFromDegrees"`
+	SunToDegrees   float64    `json:"sunToDegrees"`
+	Tame           *TameRules `json:"tame,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
 func (AnimalSpecies) SchemaName() string { return "AnimalSpecies" }
+
+// AnimalTrust: How an animal that can be tamed takes a creature.
+type AnimalTrust string
+
+const (
+	AnimalTrustStrange  AnimalTrust = "strange"
+	AnimalTrustUsedToIt AnimalTrust = "used_to_it"
+	AnimalTrustFriend   AnimalTrust = "friend"
+)
+
+// AnimalTrustValues lists every AnimalTrust in schema order.
+var AnimalTrustValues = []AnimalTrust{AnimalTrustStrange, AnimalTrustUsedToIt, AnimalTrustFriend}
+
+// Valid reports whether v is a declared AnimalTrust.
+func (v AnimalTrust) Valid() bool {
+	switch v {
+	case AnimalTrustStrange, AnimalTrustUsedToIt, AnimalTrustFriend:
+		return true
+	}
+	return false
+}
+
+// TameRules: An animal that can be won over. It keeps its distance at first,
+// and trust grows with food, calm, touch and play. It goes wherever a creature
+// can walk, but for ladders.
+type TameRules struct {
+	RunMetersPerSecond float64 `json:"runMetersPerSecond"`
+	// Likes: What it eats.
+	Likes []Slug `json:"likes"`
+	// Fetches: What it runs after when it is thrown.
+	Fetches []Slug `json:"fetches"`
+	// Brings: What a friend finds somewhere and brings along, now and then.
+	Brings []Slug `json:"brings"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (TameRules) SchemaName() string { return "TameRules" }
+
+// AnimalHandling: What a creature can do with an animal.
+type AnimalHandling string
+
+const (
+	AnimalHandlingCall   AnimalHandling = "call"
+	AnimalHandlingFeed   AnimalHandling = "feed"
+	AnimalHandlingStroke AnimalHandling = "stroke"
+	AnimalHandlingThrow  AnimalHandling = "throw"
+	AnimalHandlingName   AnimalHandling = "name"
+)
+
+// AnimalHandlingValues lists every AnimalHandling in schema order.
+var AnimalHandlingValues = []AnimalHandling{AnimalHandlingCall, AnimalHandlingFeed, AnimalHandlingStroke, AnimalHandlingThrow, AnimalHandlingName}
+
+// Valid reports whether v is a declared AnimalHandling.
+func (v AnimalHandling) Valid() bool {
+	switch v {
+	case AnimalHandlingCall, AnimalHandlingFeed, AnimalHandlingStroke, AnimalHandlingThrow, AnimalHandlingName:
+		return true
+	}
+	return false
+}
+
+// AnimalDeed: What an animal did, or what was done with it.
+type AnimalDeed string
+
+const (
+	AnimalDeedCameAshore AnimalDeed = "came_ashore"
+	AnimalDeedBarked     AnimalDeed = "barked"
+	AnimalDeedCame       AnimalDeed = "came"
+	AnimalDeedAte        AnimalDeed = "ate"
+	AnimalDeedEnjoyed    AnimalDeed = "enjoyed"
+	AnimalDeedFlinched   AnimalDeed = "flinched"
+	AnimalDeedFetched    AnimalDeed = "fetched"
+	AnimalDeedBrought    AnimalDeed = "brought"
+	AnimalDeedNamed      AnimalDeed = "named"
+	AnimalDeedGrewCloser AnimalDeed = "grew_closer"
+)
+
+// AnimalDeedValues lists every AnimalDeed in schema order.
+var AnimalDeedValues = []AnimalDeed{AnimalDeedCameAshore, AnimalDeedBarked, AnimalDeedCame, AnimalDeedAte, AnimalDeedEnjoyed, AnimalDeedFlinched, AnimalDeedFetched, AnimalDeedBrought, AnimalDeedNamed, AnimalDeedGrewCloser}
+
+// Valid reports whether v is a declared AnimalDeed.
+func (v AnimalDeed) Valid() bool {
+	switch v {
+	case AnimalDeedCameAshore, AnimalDeedBarked, AnimalDeedCame, AnimalDeedAte, AnimalDeedEnjoyed, AnimalDeedFlinched, AnimalDeedFetched, AnimalDeedBrought, AnimalDeedNamed, AnimalDeedGrewCloser:
+		return true
+	}
+	return false
+}

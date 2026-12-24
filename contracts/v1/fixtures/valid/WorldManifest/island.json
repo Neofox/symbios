@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "10.2.0",
+  "protocolVersion": "10.3.0",
   "worldId": "wld_island",
   "name": "Genesis Island",
   "seed": 20261207,
@@ -348,12 +348,51 @@
   ],
   "animals": [
     {"slug": "animal.rabbit", "assetId": "animal.rabbit", "walkMetersPerSecond": 0.9, "fleeMetersPerSecond": 3, "homeRadiusMeters": 8, "watchMeters": 9, "fleeMeters": 6, "sunFromDegrees": -9, "sunToDegrees": 14},
-    {"slug": "animal.sheep", "assetId": "animal.sheep", "walkMetersPerSecond": 0.6, "fleeMetersPerSecond": 1, "homeRadiusMeters": 9, "watchMeters": 4, "fleeMeters": 0.9, "sunFromDegrees": -3, "sunToDegrees": 90}
+    {"slug": "animal.sheep", "assetId": "animal.sheep", "walkMetersPerSecond": 0.6, "fleeMetersPerSecond": 1, "homeRadiusMeters": 9, "watchMeters": 4, "fleeMeters": 0.9, "sunFromDegrees": -3, "sunToDegrees": 90},
+    {
+      "slug": "animal.dog",
+      "assetId": "animal.dog",
+      "walkMetersPerSecond": 1.1,
+      "fleeMetersPerSecond": 4.2,
+      "homeRadiusMeters": 12,
+      "watchMeters": 16,
+      "fleeMeters": 6,
+      "sunFromDegrees": -8,
+      "sunToDegrees": 90,
+      "tame": {
+        "runMetersPerSecond": 3.6,
+        "likes": [
+          "food.fish",
+          "food.grilled_fish",
+          "food.fish_soup",
+          "food.bread",
+          "food.pie",
+          "food.pancake",
+          "food.berry",
+          "food.apple",
+          "food.baked_apple",
+          "food.mushroom_soup"
+        ],
+        "fetches": [
+          "material.twig",
+          "curio.pine_cone",
+          "curio.driftwood"
+        ],
+        "brings": [
+          "material.twig",
+          "curio.pine_cone",
+          "curio.feather",
+          "curio.pebble",
+          "curio.shell"
+        ]
+      }
+    }
   ],
   "finds": {
     "everyMillis": 3600000,
     "staysMillis": 129600000,
     "most": 14,
+    "strays": [{"species": "animal.dog", "afterMillis": 21600000, "where": ["sand", "dune_sand"], "byTheSea": true}],
     "kinds": [
       {"itemType": "curio.shell", "weight": 30, "where": ["sand", "dune_sand"], "byTheSea": true},
       {"itemType": "curio.driftwood", "weight": 16, "where": ["sand", "dune_sand"], "byTheSea": true},
@@ -3657,6 +3696,16 @@
       "interruptible": true,
       "exclusive": true,
       "rangeMeters": 2
+    },
+    {
+      "kind": "handle_animal",
+      "description": "Call, feed, stroke or name an animal, or throw it something to run after.",
+      "target": "entity",
+      "paramsContract": "HandleAnimalParams",
+      "maxDurationMillis": 10000,
+      "interruptible": true,
+      "exclusive": true,
+      "rangeMeters": 40
     }
   ],
   "workshop": {

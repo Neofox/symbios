@@ -28,7 +28,7 @@ export type CommandIssuer = "mind" | "admin" | "test_script";
 export const CommandIssuerValues = ["mind", "admin", "test_script"] as const satisfies readonly CommandIssuer[];
 
 /** Typed parameters of one action, discriminated by kind. */
-export type ActionParams = MoveToParams | InspectParams | GatherParams | EatParams | DrinkParams | RestParams | SleepParams | PlantParams | WaterParams | CraftParams | PlaceParams | WaitParams | DigParams | BuildBlockParams | ClearParams | PickUpParams | InscribeParams | PlayParams | PostLetterParams | FishParams | BreakIceParams | PutInParams | TakeOutParams;
+export type ActionParams = MoveToParams | InspectParams | GatherParams | EatParams | DrinkParams | RestParams | SleepParams | PlantParams | WaterParams | CraftParams | PlaceParams | WaitParams | DigParams | BuildBlockParams | ClearParams | PickUpParams | InscribeParams | PlayParams | PostLetterParams | FishParams | BreakIceParams | PutInParams | TakeOutParams | HandleAnimalParams;
 export const ActionParamsDiscriminator = "kind";
 
 /** Walk to an entity or a position. Exactly one of targetEntityId or position. */
@@ -219,6 +219,17 @@ export interface TakeOutParams {
   quantity: number;
 }
 
+/** Call an animal, throw it something to eat or to run after, stroke it, or give it a name. */
+export interface HandleAnimalParams {
+  kind: "handle_animal";
+  targetEntityId: EntityId;
+  how: AnimalHandling;
+  /** What it feeds or throws. Only with these. */
+  itemType?: Slug;
+  /** Only with name. */
+  name?: string;
+}
+
 /** Break a hole into the ice of a frozen body, with something hard that the creature carries. */
 export interface BreakIceParams {
   kind: "break_ice";
@@ -272,8 +283,8 @@ export interface ActionDefinition {
  * Initial physical actions. Journal writing and memory updates are cognition proposals, not
  * actions.
  */
-export type ActionKind = "move_to" | "inspect" | "gather" | "eat" | "drink" | "rest" | "sleep" | "plant" | "water" | "craft" | "place" | "wait" | "dig" | "build_block" | "clear" | "pick_up" | "inscribe" | "play" | "post_letter" | "fish" | "break_ice" | "put_in" | "take_out";
-export const ActionKindValues = ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait", "dig", "build_block", "clear", "pick_up", "inscribe", "play", "post_letter", "fish", "break_ice", "put_in", "take_out"] as const satisfies readonly ActionKind[];
+export type ActionKind = "move_to" | "inspect" | "gather" | "eat" | "drink" | "rest" | "sleep" | "plant" | "water" | "craft" | "place" | "wait" | "dig" | "build_block" | "clear" | "pick_up" | "inscribe" | "play" | "post_letter" | "fish" | "break_ice" | "put_in" | "take_out" | "handle_animal";
+export const ActionKindValues = ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait", "dig", "build_block", "clear", "pick_up", "inscribe", "play", "post_letter", "fish", "break_ice", "put_in", "take_out", "handle_animal"] as const satisfies readonly ActionKind[];
 
 /**
  * A cell target is a block position (the item's base layer for place and plant; the block
@@ -321,22 +332,29 @@ export const ActionStatusValues = ["requested", "accepted", "running", "complete
 export type ActionPhase = "approach" | "perform" | "finish";
 export const ActionPhaseValues = ["approach", "perform", "finish"] as const satisfies readonly ActionPhase[];
 
-export type ActionReasonCode = "invalid_params" | "unknown_creature" | "unknown_target" | "target_out_of_range" | "precondition_failed" | "not_permitted" | "expired" | "stale_observation" | "busy" | "insufficient_resources" | "inventory_full" | "placement_blocked" | "out_of_bounds" | "path_not_found" | "interrupted" | "superseded" | "cancelled_by_issuer" | "timeout" | "world_paused" | "internal_error" | "not_diggable" | "would_unsupport" | "not_placeable" | "cell_not_empty" | "no_support" | "not_clearable" | "already_cleared" | "not_gatherable" | "depleted" | "not_pickable" | "in_use" | "job_pending" | "not_food" | "not_drink" | "not_a_surface" | "not_an_instrument" | "not_a_letter_box" | "not_a_rod" | "frozen" | "too_soft" | "not_a_container" | "not_empty";
-export const ActionReasonCodeValues = ["invalid_params", "unknown_creature", "unknown_target", "target_out_of_range", "precondition_failed", "not_permitted", "expired", "stale_observation", "busy", "insufficient_resources", "inventory_full", "placement_blocked", "out_of_bounds", "path_not_found", "interrupted", "superseded", "cancelled_by_issuer", "timeout", "world_paused", "internal_error", "not_diggable", "would_unsupport", "not_placeable", "cell_not_empty", "no_support", "not_clearable", "already_cleared", "not_gatherable", "depleted", "not_pickable", "in_use", "job_pending", "not_food", "not_drink", "not_a_surface", "not_an_instrument", "not_a_letter_box", "not_a_rod", "frozen", "too_soft", "not_a_container", "not_empty"] as const satisfies readonly ActionReasonCode[];
+export type ActionReasonCode = "invalid_params" | "unknown_creature" | "unknown_target" | "target_out_of_range" | "precondition_failed" | "not_permitted" | "expired" | "stale_observation" | "busy" | "insufficient_resources" | "inventory_full" | "placement_blocked" | "out_of_bounds" | "path_not_found" | "interrupted" | "superseded" | "cancelled_by_issuer" | "timeout" | "world_paused" | "internal_error" | "not_diggable" | "would_unsupport" | "not_placeable" | "cell_not_empty" | "no_support" | "not_clearable" | "already_cleared" | "not_gatherable" | "depleted" | "not_pickable" | "in_use" | "job_pending" | "not_food" | "not_drink" | "not_a_surface" | "not_an_instrument" | "not_a_letter_box" | "not_a_rod" | "frozen" | "too_soft" | "not_a_container" | "not_empty" | "not_tame" | "shy";
+export const ActionReasonCodeValues = ["invalid_params", "unknown_creature", "unknown_target", "target_out_of_range", "precondition_failed", "not_permitted", "expired", "stale_observation", "busy", "insufficient_resources", "inventory_full", "placement_blocked", "out_of_bounds", "path_not_found", "interrupted", "superseded", "cancelled_by_issuer", "timeout", "world_paused", "internal_error", "not_diggable", "would_unsupport", "not_placeable", "cell_not_empty", "no_support", "not_clearable", "already_cleared", "not_gatherable", "depleted", "not_pickable", "in_use", "job_pending", "not_food", "not_drink", "not_a_surface", "not_an_instrument", "not_a_letter_box", "not_a_rod", "frozen", "too_soft", "not_a_container", "not_empty", "not_tame", "shy"] as const satisfies readonly ActionReasonCode[];
 
 // ---- animal.schema.json ----
 
 /**
  * What an animal is doing: grazing or walking in its waking hours, resting or sleeping
- * outside them, watching a creature that comes near, or fleeing one that comes too near.
+ * outside them, watching a creature that comes near, or fleeing one that comes too near. One
+ * that can be tamed also sits, eats what it was given, and runs after something.
  */
-export type AnimalMode = "graze" | "walk" | "rest" | "sleep" | "watch" | "flee";
-export const AnimalModeValues = ["graze", "walk", "rest", "sleep", "watch", "flee"] as const satisfies readonly AnimalMode[];
+export type AnimalMode = "graze" | "walk" | "rest" | "sleep" | "watch" | "flee" | "sit" | "eat" | "run";
+export const AnimalModeValues = ["graze", "walk", "rest", "sleep", "watch", "flee", "sit", "eat", "run"] as const satisfies readonly AnimalMode[];
 
 /** An animal's public state. It has no needs, pack or mind. */
 export interface AnimalBody {
   species: Slug;
   mode: AnimalMode;
+  /** The name that a creature gave it. */
+  name?: string;
+  /** Of an animal that can be tamed. */
+  trust?: AnimalTrust;
+  /** What it has in its mouth. */
+  carries?: Slug;
 }
 
 /**
@@ -360,7 +378,34 @@ export interface AnimalSpecies {
   fleeMeters: number;
   sunFromDegrees: number;
   sunToDegrees: number;
+  tame?: TameRules;
 }
+
+/** How an animal that can be tamed takes a creature. */
+export type AnimalTrust = "strange" | "used_to_it" | "friend";
+export const AnimalTrustValues = ["strange", "used_to_it", "friend"] as const satisfies readonly AnimalTrust[];
+
+/**
+ * An animal that can be won over. It keeps its distance at first, and trust grows with food,
+ * calm, touch and play. It goes wherever a creature can walk, but for ladders.
+ */
+export interface TameRules {
+  runMetersPerSecond: number;
+  /** What it eats. */
+  likes: Slug[];
+  /** What it runs after when it is thrown. */
+  fetches: Slug[];
+  /** What a friend finds somewhere and brings along, now and then. */
+  brings: Slug[];
+}
+
+/** What a creature can do with an animal. */
+export type AnimalHandling = "call" | "feed" | "stroke" | "throw" | "name";
+export const AnimalHandlingValues = ["call", "feed", "stroke", "throw", "name"] as const satisfies readonly AnimalHandling[];
+
+/** What an animal did, or what was done with it. */
+export type AnimalDeed = "came_ashore" | "barked" | "came" | "ate" | "enjoyed" | "flinched" | "fetched" | "brought" | "named" | "grew_closer";
+export const AnimalDeedValues = ["came_ashore", "barked", "came", "ate", "enjoyed", "flinched", "fetched", "brought", "named", "grew_closer"] as const satisfies readonly AnimalDeed[];
 
 // ---- api-error.schema.json ----
 
@@ -2891,8 +2936,8 @@ export interface ThoughtDraft {
   guesses: ThoughtGuess[];
 }
 
-export type ThoughtDeed = "go_to" | "explore" | "look_at" | "watch" | "follow" | "eat" | "drink" | "get" | "dig" | "fell" | "build" | "set_down" | "pick_up" | "plant" | "water" | "make" | "try_together" | "rest" | "nap" | "fish" | "break_ice" | "put_in" | "take_out" | "light_fire" | "use_machine" | "write" | "paint" | "carve" | "play" | "send_letter" | "read_letters";
-export const ThoughtDeedValues = ["go_to", "explore", "look_at", "watch", "follow", "eat", "drink", "get", "dig", "fell", "build", "set_down", "pick_up", "plant", "water", "make", "try_together", "rest", "nap", "fish", "break_ice", "put_in", "take_out", "light_fire", "use_machine", "write", "paint", "carve", "play", "send_letter", "read_letters"] as const satisfies readonly ThoughtDeed[];
+export type ThoughtDeed = "go_to" | "explore" | "look_at" | "watch" | "follow" | "eat" | "drink" | "get" | "dig" | "fell" | "build" | "set_down" | "pick_up" | "plant" | "water" | "make" | "try_together" | "rest" | "nap" | "fish" | "break_ice" | "put_in" | "take_out" | "call" | "feed" | "stroke" | "throw" | "name_animal" | "light_fire" | "use_machine" | "write" | "paint" | "carve" | "play" | "send_letter" | "read_letters";
+export const ThoughtDeedValues = ["go_to", "explore", "look_at", "watch", "follow", "eat", "drink", "get", "dig", "fell", "build", "set_down", "pick_up", "plant", "water", "make", "try_together", "rest", "nap", "fish", "break_ice", "put_in", "take_out", "call", "feed", "stroke", "throw", "name_animal", "light_fire", "use_machine", "write", "paint", "carve", "play", "send_letter", "read_letters"] as const satisfies readonly ThoughtDeed[];
 
 export interface ThoughtStep {
   do: ThoughtDeed;
@@ -3388,7 +3433,7 @@ export interface WorldEvent {
  * Typed event body discriminated by type. Adding a variant is a contract change
  * (docs/adr/0002).
  */
-export type WorldEventPayload = WorldStartedEvent | SimulationStateChangedEvent | ActionStatusChangedEvent | EntityCreatedEvent | EntityRemovedEvent | InventoryChangedEvent | StationJobChangedEvent | InspectedEvent | WaterTransferredEvent | ResourceChangedEvent | NeedBandChangedEvent | GrowthStageChangedEvent | EnvironmentSourceChangedEvent | BlocksChangedEvent | SnowCoverChangedEvent | MindPresenceChangedEvent | DozeChangedEvent | WorkChangedEvent | LetterPostedEvent | LettersReadEvent | FishedEvent;
+export type WorldEventPayload = WorldStartedEvent | SimulationStateChangedEvent | ActionStatusChangedEvent | EntityCreatedEvent | EntityRemovedEvent | InventoryChangedEvent | StationJobChangedEvent | InspectedEvent | WaterTransferredEvent | ResourceChangedEvent | NeedBandChangedEvent | GrowthStageChangedEvent | EnvironmentSourceChangedEvent | BlocksChangedEvent | SnowCoverChangedEvent | MindPresenceChangedEvent | DozeChangedEvent | WorkChangedEvent | LetterPostedEvent | LettersReadEvent | FishedEvent | AnimalDeedEvent;
 export const WorldEventPayloadDiscriminator = "type";
 
 export type WorldStartMode = "cold_start" | "restored";
@@ -3524,6 +3569,20 @@ export interface FishedEvent {
   cell: BlockPos;
   /** What hung on it. Absent when nothing did. */
   itemType?: Slug;
+}
+
+/** Something between an animal and a creature, or that an animal does for all to hear. */
+export interface AnimalDeedEvent {
+  type: "animal_deed";
+  animalId: EntityId;
+  deed: AnimalDeed;
+  /** With whom. */
+  creatureId?: EntityId;
+  /** What it ate, fetched or brought. */
+  itemType?: Slug;
+  name?: string;
+  /** With grew_closer. */
+  trust?: AnimalTrust;
 }
 
 /**
@@ -3686,6 +3745,19 @@ export interface FindRules {
   /** So many lie about at once at most. */
   most: number;
   kinds: FindKind[];
+  strays?: Stray[];
+}
+
+/**
+ * An animal that comes ashore by itself, once: on the first morning that begins afterMillis
+ * or later after the world has heard of it, where no creature is near.
+ */
+export interface Stray {
+  species: Slug;
+  afterMillis: number;
+  /** The ground on which it stands then. */
+  where: BlockMaterialSlug[];
+  byTheSea?: boolean;
 }
 
 export interface FindKind {

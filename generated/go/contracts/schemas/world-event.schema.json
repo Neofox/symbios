@@ -46,7 +46,8 @@
         { "$ref": "#/$defs/WorkChangedEvent" },
         { "$ref": "#/$defs/LetterPostedEvent" },
         { "$ref": "#/$defs/LettersReadEvent" },
-        { "$ref": "#/$defs/FishedEvent" }
+        { "$ref": "#/$defs/FishedEvent" },
+        { "$ref": "#/$defs/AnimalDeedEvent" }
       ]
     },
     "WorldStartMode": {
@@ -256,6 +257,22 @@
         "bodyId": { "$ref": "block-world.schema.json#/$defs/WaterBodyId" },
         "cell": { "$ref": "common.schema.json#/$defs/BlockPos" },
         "itemType": { "$ref": "common.schema.json#/$defs/Slug", "description": "What hung on it. Absent when nothing did." }
+      }
+    },
+    "AnimalDeedEvent": {
+      "title": "AnimalDeedEvent",
+      "description": "Something between an animal and a creature, or that an animal does for all to hear.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "animalId", "deed"],
+      "properties": {
+        "type": { "const": "animal_deed" },
+        "animalId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "deed": { "$ref": "animal.schema.json#/$defs/AnimalDeed" },
+        "creatureId": { "$ref": "common.schema.json#/$defs/EntityId", "description": "With whom." },
+        "itemType": { "$ref": "common.schema.json#/$defs/Slug", "description": "What it ate, fetched or brought." },
+        "name": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "trust": { "$ref": "animal.schema.json#/$defs/AnimalTrust", "description": "With grew_closer." }
       }
     },
     "LetterPostedEvent": {

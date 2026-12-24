@@ -579,6 +579,13 @@ func (s *State) availableActions(actor *contracts.Entity, obs *contracts.Observa
 				}
 			}
 			usable = len(targets) > 0
+		case contracts.ActionKindHandleAnimal:
+			for _, e := range visible {
+				if e.Animal != nil && e.DistanceMeters <= throwWithin && len(targets) < maxActionTargets {
+					targets = append(targets, e.EntityID)
+				}
+			}
+			usable = len(targets) > 0
 		case contracts.ActionKindPlay:
 			usable = actor.Inventory != nil && slices.ContainsFunc(actor.Inventory.Items, func(i contracts.ItemStack) bool { return s.bundle.instrument(i.ItemType) })
 		case contracts.ActionKindFish:

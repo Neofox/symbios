@@ -135,6 +135,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           {
             "$ref": "#/$defs/TakeOutParams"
+          },
+          {
+            "$ref": "#/$defs/HandleAnimalParams"
           }
         ]
       },
@@ -699,6 +702,38 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           }
         }
       },
+      "HandleAnimalParams": {
+        "title": "HandleAnimalParams",
+        "description": "Call an animal, throw it something to eat or to run after, stroke it, or give it a name.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "targetEntityId",
+          "how"
+        ],
+        "properties": {
+          "kind": {
+            "const": "handle_animal"
+          },
+          "targetEntityId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "how": {
+            "$ref": "animal.schema.json#/$defs/AnimalHandling"
+          },
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug",
+            "description": "What it feeds or throws. Only with these."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 24,
+            "description": "Only with name."
+          }
+        }
+      },
       "BreakIceParams": {
         "title": "BreakIceParams",
         "description": "Break a hole into the ice of a frozen body, with something hard that the creature carries.",
@@ -849,7 +884,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "fish",
           "break_ice",
           "put_in",
-          "take_out"
+          "take_out",
+          "handle_animal"
         ]
       },
       "ActionTargetKind": {
@@ -1013,7 +1049,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "frozen",
           "too_soft",
           "not_a_container",
-          "not_empty"
+          "not_empty",
+          "not_tame",
+          "shy"
         ]
       }
     }
@@ -1025,7 +1063,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "$defs": {
       "AnimalMode": {
         "title": "AnimalMode",
-        "description": "What an animal is doing: grazing or walking in its waking hours, resting or sleeping outside them, watching a creature that comes near, or fleeing one that comes too near.",
+        "description": "What an animal is doing: grazing or walking in its waking hours, resting or sleeping outside them, watching a creature that comes near, or fleeing one that comes too near. One that can be tamed also sits, eats what it was given, and runs after something.",
         "type": "string",
         "enum": [
           "graze",
@@ -1033,7 +1071,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "rest",
           "sleep",
           "watch",
-          "flee"
+          "flee",
+          "sit",
+          "eat",
+          "run"
         ]
       },
       "AnimalBody": {
@@ -1051,6 +1092,20 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "mode": {
             "$ref": "#/$defs/AnimalMode"
+          },
+          "name": {
+            "description": "The name that a creature gave it.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 24
+          },
+          "trust": {
+            "$ref": "#/$defs/AnimalTrust",
+            "description": "Of an animal that can be tamed."
+          },
+          "carries": {
+            "$ref": "common.schema.json#/$defs/Slug",
+            "description": "What it has in its mouth."
           }
         }
       },
@@ -1113,8 +1168,95 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "type": "number",
             "minimum": -90,
             "maximum": 90
+          },
+          "tame": {
+            "$ref": "#/$defs/TameRules"
           }
         }
+      },
+      "AnimalTrust": {
+        "title": "AnimalTrust",
+        "description": "How an animal that can be tamed takes a creature.",
+        "type": "string",
+        "enum": [
+          "strange",
+          "used_to_it",
+          "friend"
+        ]
+      },
+      "TameRules": {
+        "title": "TameRules",
+        "description": "An animal that can be won over. It keeps its distance at first, and trust grows with food, calm, touch and play. It goes wherever a creature can walk, but for ladders.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "runMetersPerSecond",
+          "likes",
+          "fetches",
+          "brings"
+        ],
+        "properties": {
+          "runMetersPerSecond": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 8
+          },
+          "likes": {
+            "description": "What it eats.",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": {
+              "$ref": "common.schema.json#/$defs/Slug"
+            }
+          },
+          "fetches": {
+            "description": "What it runs after when it is thrown.",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "$ref": "common.schema.json#/$defs/Slug"
+            }
+          },
+          "brings": {
+            "description": "What a friend finds somewhere and brings along, now and then.",
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "$ref": "common.schema.json#/$defs/Slug"
+            }
+          }
+        }
+      },
+      "AnimalHandling": {
+        "title": "AnimalHandling",
+        "description": "What a creature can do with an animal.",
+        "type": "string",
+        "enum": [
+          "call",
+          "feed",
+          "stroke",
+          "throw",
+          "name"
+        ]
+      },
+      "AnimalDeed": {
+        "title": "AnimalDeed",
+        "description": "What an animal did, or what was done with it.",
+        "type": "string",
+        "enum": [
+          "came_ashore",
+          "barked",
+          "came",
+          "ate",
+          "enjoyed",
+          "flinched",
+          "fetched",
+          "brought",
+          "named",
+          "grew_closer"
+        ]
       }
     }
   },
@@ -4788,7 +4930,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^10\\.2\\.0$"
+        "pattern": "^10\\.3\\.0$"
       },
       "bundleId": {
         "$ref": "lab-start.schema.json#/$defs/LabDigest"
@@ -6210,7 +6352,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^10\\.2\\.0$"
+        "pattern": "^10\\.3\\.0$"
       },
       "checkpointVersion": {
         "type": "integer",
@@ -6529,7 +6671,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^10\\.2\\.0$"
+        "pattern": "^10\\.3\\.0$"
       },
       "bundleId": {
         "$ref": "#/$defs/LabDigest"
@@ -6706,7 +6848,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^10\\.2\\.0$"
+        "pattern": "^10\\.3\\.0$"
       },
       "profile": {
         "$ref": "#/$defs/LabProfile"
@@ -8962,6 +9104,11 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "break_ice",
           "put_in",
           "take_out",
+          "call",
+          "feed",
+          "stroke",
+          "throw",
+          "name_animal",
           "light_fire",
           "use_machine",
           "write",
@@ -10719,6 +10866,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           {
             "$ref": "#/$defs/FishedEvent"
+          },
+          {
+            "$ref": "#/$defs/AnimalDeedEvent"
           }
         ]
       },
@@ -11165,6 +11315,45 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           }
         }
       },
+      "AnimalDeedEvent": {
+        "title": "AnimalDeedEvent",
+        "description": "Something between an animal and a creature, or that an animal does for all to hear.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "animalId",
+          "deed"
+        ],
+        "properties": {
+          "type": {
+            "const": "animal_deed"
+          },
+          "animalId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "deed": {
+            "$ref": "animal.schema.json#/$defs/AnimalDeed"
+          },
+          "creatureId": {
+            "$ref": "common.schema.json#/$defs/EntityId",
+            "description": "With whom."
+          },
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug",
+            "description": "What it ate, fetched or brought."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 24
+          },
+          "trust": {
+            "$ref": "animal.schema.json#/$defs/AnimalTrust",
+            "description": "With grew_closer."
+          }
+        }
+      },
       "LetterPostedEvent": {
         "title": "LetterPostedEvent",
         "description": "A creature or a visitor put a letter into the letter box. A visitor's letter is an input of the world, which replay delivers again.",
@@ -11510,7 +11699,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^10\\.2\\.0$"
+        "pattern": "^10\\.3\\.0$"
       },
       "worldId": {
         "$ref": "common.schema.json#/$defs/WorldId"
@@ -11647,6 +11836,47 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "items": {
               "$ref": "#/$defs/FindKind"
             }
+          },
+          "strays": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/$defs/Stray"
+            }
+          }
+        }
+      },
+      "Stray": {
+        "title": "Stray",
+        "description": "An animal that comes ashore by itself, once: on the first morning that begins afterMillis or later after the world has heard of it, where no creature is near.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "species",
+          "afterMillis",
+          "where"
+        ],
+        "properties": {
+          "species": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "afterMillis": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8640000000
+          },
+          "where": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/$defs/BlockMaterialSlug"
+            },
+            "description": "The ground on which it stands then."
+          },
+          "byTheSea": {
+            "type": "boolean"
           }
         }
       },

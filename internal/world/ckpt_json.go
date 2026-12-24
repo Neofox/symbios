@@ -77,10 +77,10 @@ func newCheckpointJSONBudget(b *Bundle) *checkpointJSONBudget {
 			"visited": checkpointList[[2]int64](cells),
 		},
 		tagInputs:  {"inputs": checkpointList[LiquidInput](maxLiquidInputs)},
-		tagAnimals: {"animals": checkpointList[animalMind](4096)},
+		tagAnimals: {"animals": checkpointList[animalMind](4096), "path": checkpointList[contracts.Vec3](cells + 2)},
 		tagMinds:   {"links": checkpointList[mindLink](4096)},
 		tagLetters: {"letters": checkpointList[contracts.Letter](maxLetters)},
-		tagFinds:   {"finds": checkpointList[*findState](1), "lying": checkpointList[lyingFind](64)},
+		tagFinds:   {"finds": checkpointList[*findState](1), "lying": checkpointList[lyingFind](64), "strays": checkpointList[dueStray](8)},
 	}}
 }
 

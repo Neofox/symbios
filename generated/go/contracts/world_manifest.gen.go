@@ -48,12 +48,27 @@ type FindRules struct {
 	EveryMillis int64 `json:"everyMillis"`
 	StaysMillis int64 `json:"staysMillis"`
 	// Most: So many lie about at once at most.
-	Most  int64      `json:"most"`
-	Kinds []FindKind `json:"kinds"`
+	Most   int64      `json:"most"`
+	Kinds  []FindKind `json:"kinds"`
+	Strays []Stray    `json:"strays,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
 func (FindRules) SchemaName() string { return "FindRules" }
+
+// Stray: An animal that comes ashore by itself, once: on the first morning
+// that begins afterMillis or later after the world has heard of it, where no
+// creature is near.
+type Stray struct {
+	Species     Slug  `json:"species"`
+	AfterMillis int64 `json:"afterMillis"`
+	// Where: The ground on which it stands then.
+	Where    []BlockMaterialSlug `json:"where"`
+	ByTheSea *bool               `json:"byTheSea,omitzero"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (Stray) SchemaName() string { return "Stray" }
 
 type FindKind struct {
 	// ItemType: An item that can be placed. That is how it lies there.

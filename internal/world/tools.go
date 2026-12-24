@@ -160,6 +160,8 @@ func (s *State) validateTiming(a activeAction, cmd c.ActionCommand) error {
 		}
 	case c.ActionKindPutIn, c.ActionKindTakeOut:
 		base = storeMillis
+	case c.ActionKindHandleAnimal:
+		base = map[c.AnimalHandling]int64{c.AnimalHandlingCall: callMillis, c.AnimalHandlingFeed: feedMillis, c.AnimalHandlingStroke: strokeMillis, c.AnimalHandlingThrow: throwMillis, c.AnimalHandlingName: nameMillis}[p.HandleAnimalParams.How]
 	case c.ActionKindBreakIce:
 		if b.inVolume(p.BreakIceParams.Source.Cell) {
 			base = b.iceMillis(p.BreakIceParams.ItemType)
