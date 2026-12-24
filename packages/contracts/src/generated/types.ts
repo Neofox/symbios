@@ -409,8 +409,8 @@ export type AnimalHandling = "call" | "feed" | "stroke" | "throw" | "name";
 export const AnimalHandlingValues = ["call", "feed", "stroke", "throw", "name"] as const satisfies readonly AnimalHandling[];
 
 /** What an animal did, or what was done with it. */
-export type AnimalDeed = "came_ashore" | "barked" | "came" | "ate" | "enjoyed" | "flinched" | "fetched" | "brought" | "named" | "grew_closer";
-export const AnimalDeedValues = ["came_ashore", "barked", "came", "ate", "enjoyed", "flinched", "fetched", "brought", "named", "grew_closer"] as const satisfies readonly AnimalDeed[];
+export type AnimalDeed = "came_ashore" | "barked" | "came" | "ate" | "enjoyed" | "fetched" | "brought" | "named" | "grew_closer";
+export const AnimalDeedValues = ["came_ashore", "barked", "came", "ate", "enjoyed", "fetched", "brought", "named", "grew_closer"] as const satisfies readonly AnimalDeed[];
 
 export interface AnimalPrey {
   itemType: Slug;

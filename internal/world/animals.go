@@ -229,7 +229,7 @@ func (h *herd) live(m *animalMind, out *StepOutput) {
 }
 
 // supported is what an animal checks of its ground on every tick: that it can
-// stand there, and dry. The rest of Navigation.Standable, the boxes of
+// stand there, and dry, but for one that wades after a creature. The rest of Navigation.Standable, the boxes of
 // objects, cannot change under it.
 func (h *herd) supported(e *c.Entity) bool {
 	p, ok := cellAt(h.s.volume, e.Transform.Position)
@@ -238,7 +238,7 @@ func (h *herd) supported(e *c.Entity) bool {
 	}
 	i := h.s.volume.ChunkOf(p.X, p.Y, p.Z)
 	page := h.s.index[i]
-	return page != nil && page.feet.has(localCell(p)) && !h.s.plantMask().feet[i].has(localCell(p)) && h.s.volume.At(p.X, p.Y, p.Z) == 0
+	return page != nil && page.feet.has(localCell(p)) && !h.s.plantMask().feet[i].has(localCell(p)) && (e.Animal.Trust != nil || h.s.volume.At(p.X, p.Y, p.Z) == 0)
 }
 
 // nearest is the closest creature and its distance.

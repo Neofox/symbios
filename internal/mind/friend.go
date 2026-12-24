@@ -181,7 +181,10 @@ func (m *Mind) sensed(d contracts.AnimalDeedEvent) {
 			m.heard("Somewhere on the island something barks.")
 			m.Inner.Urged = true
 		} else if m.Tick-p.Seen > m.ticks(60_000) {
-			m.heard("Somewhere %s barks.", strings.ToLower(who[:1])+who[1:])
+			if p.Named == "" {
+				who = "the " + plain(p.Kind)
+			}
+			m.heard("Somewhere %s barks.", who)
 		}
 	case contracts.AnimalDeedCame:
 		m.heard("%s came when you called.", who)

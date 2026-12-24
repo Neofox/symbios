@@ -143,7 +143,6 @@ const (
 	AnimalDeedCame       AnimalDeed = "came"
 	AnimalDeedAte        AnimalDeed = "ate"
 	AnimalDeedEnjoyed    AnimalDeed = "enjoyed"
-	AnimalDeedFlinched   AnimalDeed = "flinched"
 	AnimalDeedFetched    AnimalDeed = "fetched"
 	AnimalDeedBrought    AnimalDeed = "brought"
 	AnimalDeedNamed      AnimalDeed = "named"
@@ -151,12 +150,12 @@ const (
 )
 
 // AnimalDeedValues lists every AnimalDeed in schema order.
-var AnimalDeedValues = []AnimalDeed{AnimalDeedCameAshore, AnimalDeedBarked, AnimalDeedCame, AnimalDeedAte, AnimalDeedEnjoyed, AnimalDeedFlinched, AnimalDeedFetched, AnimalDeedBrought, AnimalDeedNamed, AnimalDeedGrewCloser}
+var AnimalDeedValues = []AnimalDeed{AnimalDeedCameAshore, AnimalDeedBarked, AnimalDeedCame, AnimalDeedAte, AnimalDeedEnjoyed, AnimalDeedFetched, AnimalDeedBrought, AnimalDeedNamed, AnimalDeedGrewCloser}
 
 // Valid reports whether v is a declared AnimalDeed.
 func (v AnimalDeed) Valid() bool {
 	switch v {
-	case AnimalDeedCameAshore, AnimalDeedBarked, AnimalDeedCame, AnimalDeedAte, AnimalDeedEnjoyed, AnimalDeedFlinched, AnimalDeedFetched, AnimalDeedBrought, AnimalDeedNamed, AnimalDeedGrewCloser:
+	case AnimalDeedCameAshore, AnimalDeedBarked, AnimalDeedCame, AnimalDeedAte, AnimalDeedEnjoyed, AnimalDeedFetched, AnimalDeedBrought, AnimalDeedNamed, AnimalDeedGrewCloser:
 		return true
 	}
 	return false

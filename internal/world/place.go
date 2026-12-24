@@ -72,7 +72,11 @@ func (s *State) planPlacement(actor *c.Entity, p c.PlaceParams) (c.Entity, c.Act
 	// Complete each pass over the entire box before starting the next.
 	// Even a visible missing support must not reveal a later hidden cell.
 	def, _ := s.actionDefinition(c.ActionKindPlace)
-	if !box.every(func(at Cell) bool {
+	// One reaches down to where it is to stand, and need not reach the top of a
+	// door.
+	foot := box
+	foot.max.Y = box.min.Y
+	if !foot.every(func(at Cell) bool {
 		return blockInReach(actor.Transform.Position, s.volume.Spec(), posOf(at), def.RangeMeters)
 	}) {
 		return c.Entity{}, c.ActionReasonCodeTargetOutOfRange
@@ -95,9 +99,7 @@ func (s *State) planPlacement(actor *c.Entity, p c.PlaceParams) (c.Entity, c.Act
 			return c.Entity{}, c.ActionReasonCodeUnknownTarget
 		}
 	} else {
-		base := box
-		base.max.Y = box.min.Y
-		if box.min.Y > 0 && !base.every(func(at Cell) bool { return s.sightRay(eye, Cell{at.X, at.Y - 1, at.Z}, Cell{Y: 1}) }) {
+		if box.min.Y > 0 && !foot.every(func(at Cell) bool { return s.sightRay(eye, Cell{at.X, at.Y - 1, at.Z}, Cell{Y: 1}) }) {
 			return c.Entity{}, c.ActionReasonCodeUnknownTarget
 		}
 	}

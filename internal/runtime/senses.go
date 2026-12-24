@@ -89,6 +89,18 @@ func (s senses) entity(e contracts.ObservedEntity) contracts.ObservedEntity {
 		seen.ResourceType = s.name(r.ResourceType)
 		e.Resource = &seen
 	}
+	if a := e.Animal; a != nil && (a.Carries != nil || a.After != nil) {
+		seen := *a
+		if a.Carries != nil {
+			seen.Carries = new(s.name(*a.Carries))
+		}
+		if a.After != nil {
+			after := *a.After
+			after.ItemType = s.name(after.ItemType)
+			seen.After = &after
+		}
+		e.Animal = &seen
+	}
 	return e
 }
 

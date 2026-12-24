@@ -106,10 +106,15 @@ func (m *Mind) stows(o contracts.Observation, seen []thing, s *Step, last Verb, 
 		return stuck, Result("needs:" + chest)
 	}
 	if s.Thing == "" {
-		s.Thing, s.Kind = m.nearestBox(o, seen, s)
-		if s.Thing == "" {
+		id, kind := m.nearestBox(o, seen, s)
+		if id == "" && s.Do == DoTakeOut {
 			return stuck, "nothing_in_it"
+		} else if id == "" && held(o, chest) > 0 {
+			return m.setDown(o, seen, s, chest) // all that it knows are full
+		} else if id == "" {
+			return stuck, "chest_full"
 		}
+		s.Thing, s.Kind = id, kind
 	}
 	t, how, why := m.reach(o, seen, s, last, came)
 	if t == nil {
@@ -251,7 +256,6 @@ func (m *Mind) opens(t *thing) (Idea, contracts.ActionParams, bool) {
 	if p := m.Known.Places[t.id]; p != nil && p.Read || m.Known.Avoid["read "+t.id] > m.Tick {
 		return Idea{}, contracts.ActionParams{}, false
 	}
-	m.Known.Avoid["read "+t.id] = m.Tick + m.ticks(10*60_000)
 	return Idea{Verb: Inspect, Thing: t.id, Kind: t.kind, Why: "There is something in the bottle."}, contracts.ActionParams{InspectParams: &contracts.InspectParams{TargetEntityID: t.entity.EntityID}}, true
 }
 
@@ -304,6 +308,65 @@ func spare(o contracts.Observation) int {
 		return 0
 	}
 	return int(o.Self.Inventory.Capacity) - len(o.Self.Inventory.Items)
+}
+
+// asideAtMost is how many things it lays aside in one step to make room: a
+// place in its pack is free only once the last of a kind is out of it.
+const asideAtMost = 4
+
+// makesRoom frees a place in a full pack, so that what it wants to do does not
+// fail for that. A chest that it carries it sets down first: there is room in
+// it for the rest. Then goes what it has only a few of and does not need now.
+func (m *Mind) makesRoom(o contracts.Observation, s *Step) bool {
+	if s.Do == DoBuild || s.Do == DoPutIn || s.Do == DoTakeOut || s.Do == DoSetDown || spare(o) > 0 || s.Aside >= asideAtMost {
+		return false
+	}
+	needs := map[string]bool{s.Kind: true}
+	for _, item := range s.Items {
+		needs[item] = true
+	}
+	if p := m.Known.Plan; p != nil && m.Known.Hunches[p.Together] != nil {
+		for _, item := range m.Known.Hunches[p.Together].Guess.Items {
+			needs[item] = true
+		}
+	}
+	m.Known.wants(s.Kind, needs, 0)
+	if p := m.Inner.Project; p != nil && p.Building != nil {
+		for _, b := range p.Building.drawn() {
+			needs[b.item] = true
+		}
+	}
+	needs["furniture.ladder"] = true // that stands only against a wall
+	s.Aside++
+	if o.Workshop != nil && held(o, chest) > 0 && slices.Contains(o.Workshop.Objects, chest) {
+		if m.unload(o, s, func(item string) bool { return item != chest }) {
+			return true
+		}
+	}
+	for few := 1; few <= asideAtMost-s.Aside+1; few++ {
+		if m.unload(o, s, func(item string) bool { return needs[item] || held(o, item) != int64(few) }) {
+			return true
+		}
+	}
+	s.Aside--
+	return false
+}
+
+// wants adds all that it takes to make an item, as far as it knows.
+func (k *Known) wants(item string, all map[string]bool, depth int) {
+	maker := k.maker(item)
+	if maker == nil || depth > 4 {
+		return
+	}
+	if maker.Tool != "" {
+		all[maker.Tool] = true
+	}
+	for _, n := range maker.Needs {
+		if !all[n.Item] {
+			all[n.Item] = true
+			k.wants(n.Item, all, depth+1)
+		}
+	}
 }
 
 // packed is what a full pack makes it wish for.

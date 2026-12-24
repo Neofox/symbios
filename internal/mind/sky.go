@@ -75,7 +75,7 @@ func (m *Mind) gazes(o contracts.Observation) bool {
 		if o.Self.Warmth.Roofed != nil && *o.Self.Warmth.Roofed {
 			at, ok := m.outside(o)
 			if !ok || m.Known.Avoid["outside"] > m.Tick {
-				return false // it sees a glimmer through the window, and sleeps on
+				return m.backToBed(o) // it sees a glimmer through the window, and sleeps on
 			}
 			m.Known.Avoid["outside"] = m.Tick + m.ticks(3_600_000)
 			m.do(Idea{Verb: Wander, Why: "There is a strange light outside, and it gets up to see."}, contracts.ActionParams{MoveToParams: &contracts.MoveToParams{Position: &at, ArriveWithinMeters: new(1.0)}}, o)
@@ -83,18 +83,20 @@ func (m *Mind) gazes(o contracts.Observation) bool {
 		}
 		in.Gazed = max(1, m.Tick)
 	}
-	if in.Gazed == 0 {
-		return false
-	}
-	if show && m.Tick-in.Gazed < m.ticks(gazeMillis) {
+	if in.Gazed != 0 && show && m.Tick-in.Gazed < m.ticks(gazeMillis) {
 		m.do(Idea{Verb: Gaze, Why: "It stands there and looks up at the sky."}, contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: 15_000}}, o)
 		return true
 	}
-	// Back to bed, if it has one and is not there yet.
-	if m.Tick-in.Gazed < m.ticks(gazeMillis+10*60_000) && o.Self.Warmth != nil && (o.Self.Warmth.Roofed == nil || !*o.Self.Warmth.Roofed) {
-		return m.goHome(o) && m.Doing.Idea.Verb == Home
+	return m.backToBed(o)
+}
+
+// backToBed goes in again after it got up for the sky, whatever it saw there.
+func (m *Mind) backToBed(o contracts.Observation) bool {
+	if in := &m.Inner; m.Known.Avoid["outside"] <= m.Tick && (in.Gazed == 0 || m.Tick-in.Gazed >= m.ticks(gazeMillis+10*60_000)) {
+		return false
 	}
-	return false
+	bed, far := m.bed(o)
+	return bed != "" && far > atHome && m.goHome(o)
 }
 
 // outside is a spot before the nearest door that it knows, away from where it is.

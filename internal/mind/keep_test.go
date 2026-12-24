@@ -186,3 +186,24 @@ func TestItDrumsAndPaintsAFlag(t *testing.T) {
 		t.Errorf("%s: %v", verbs(s.l), s.l.came)
 	}
 }
+
+// It makes a chest with a pack in which nothing has room any more: it lays a
+// block aside for the rope, and it brings enough planks together to find out
+// what a chest is made of. Then it sets the chest down.
+func TestItMakesAChestWithAFullPack(t *testing.T) {
+	t.Parallel()
+	all := []contracts.ItemStack{stack("block.log", 5), stack("material.reed", 9), stack("block.sand", 1), stack("block.gravel", 2), stack("block.dirt", 1), stack("block.loam", 1)}
+	for _, i := range []string{"block.peat", "block.granite", "block.sandstone", "block.salt", "block.coal", "block.sulfur", "block.gemstone", "block.red_clay", "block.grey_clay", "material.bark"} {
+		all = append(all, stack(i, 9))
+	}
+	var news []string
+	s := script(t, all,
+		steps(mind.Wish{Do: mind.DoTry, Items: []string{"block.log"}}, mind.Wish{Do: mind.DoTry, Items: []string{"material.reed"}}),
+		steps(mind.Wish{Do: mind.DoTry, Items: []string{"block.plank", "material.rope"}}, mind.Wish{Do: mind.DoTry, Items: []string{"material.rope", "block.plank"}}, mind.Wish{Do: mind.DoPutIn, Items: []string{"block.gemstone"}}, mind.Wish{Do: mind.DoExplore, Count: 1}),
+		func(q mind.Question) mind.Answer { news = append(news, q.Scene.News...); return goOn(q) })
+	s.l.over = func() bool { return s.n >= 4 }
+	s.l.run(t, 20_000)
+	if s.l.came["put_in completed"] != 1 || has(s.l, "block.gemstone") != 0 {
+		t.Errorf("%s: %v\n%s", verbs(s.l), s.l.came, strings.Join(news, "\n"))
+	}
+}

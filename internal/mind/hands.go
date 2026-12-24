@@ -76,6 +76,8 @@ type Step struct {
 	// how many it is moving (keep.go).
 	Moved int64 `json:"moved,omitzero"`
 	Lot   int64 `json:"lot,omitzero"`
+	// Aside is how many things it laid aside to make room in its pack.
+	Aside int `json:"aside,omitzero"`
 }
 
 // outcome is how a step stands.
@@ -311,6 +313,13 @@ func (m *Mind) perform(o contracts.Observation, seen []thing, s *Step) (outcome,
 	did := func(v Verb) bool { return last == v && came == Good }
 	if last != "" && came != Good {
 		s.Tries++
+	}
+	if came == Result(contracts.ActionReasonCodeInventoryFull) {
+		if m.makesRoom(o, s) {
+			return acting, ""
+		} else if last == Make {
+			return stuck, came
+		}
 	}
 	switch s.Do {
 	case DoGo:
@@ -869,7 +878,10 @@ func cellName(b contracts.BlockPos) string { return fmt.Sprintf("cell %d,%d,%d",
 // the block it stands on, digs no deep holes, and spares what it built.
 func (m *Mind) dig(o contracts.Observation, s *Step, kind string) (outcome, Result) {
 	ground := strings.TrimPrefix(kind, groundGroup)
-	if pack := o.Self.Inventory; pack != nil && int64(len(pack.Items)) >= pack.Capacity && held(o, "block."+ground) == 0 {
+	if o.Self.Inventory != nil && spare(o) <= 0 && held(o, "block."+ground) == 0 {
+		if m.makesRoom(o, s) {
+			return acting, ""
+		}
 		return stuck, Result(contracts.ActionReasonCodeInventoryFull)
 	}
 	from, here := o.Self.Transform.Position, o.Blocks.Cell
@@ -1170,6 +1182,9 @@ var sizes = map[string][3]int64{"furniture.bed": {2, 3, 2}, "furniture.table": {
 	"furniture.flag": {2, 1, 4}, "furniture.scarecrow": {2, 1, 4}, "furniture.birdhouse": {1, 1, 4}, "furniture.wind_chime": {2, 1, 4}, "furniture.sundial": {2, 2, 3}, "furniture.bell": {2, 1, 4},
 	"furniture.telescope": {2, 2, 4}, "furniture.glass_lamp": {1, 1, 2}, "curio.feather": {1, 1, 2}}
 
+// setReach is how far off it can set something down, in centimetres.
+const setReach = 199
+
 // spots are the places on the ground round it where something of that size could
 // stand, the ones with a gap to walk through first.
 func (m *Mind) spots(o contracts.Observation, across, deep int64) []contracts.BlockPos {
@@ -1194,7 +1209,7 @@ func (m *Mind) spots(o contracts.Observation, across, deep int64) []contracts.Bl
 			for x := range across {
 				for z := range deep {
 					c := [2]int64{here.X + at[0] + x, here.Z + at[1] + z}
-					ok = ok && ground[c] && !blocked[c] && !m.Inner.Project.covers(c)
+					ok = ok && ground[c] && !blocked[c] && !m.Inner.Project.covers(c) && distance(o.Self.Transform.Position, middle(o, contracts.BlockPos{X: c[0], Y: here.Y, Z: c[1]})) <= setReach
 				}
 			}
 			if ok {

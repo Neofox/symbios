@@ -340,7 +340,7 @@ func (m *Mind) occasion(o contracts.Observation) *pending {
 // and how long before it does so again.
 const (
 	idleMillis  = 25 * 60_000
-	dreamMillis = 3 * 3_600_000
+	dreamMillis = 90 * 60_000
 )
 
 // dreams says whether it is time to think up a project of its own.

@@ -1255,7 +1255,6 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "came",
           "ate",
           "enjoyed",
-          "flinched",
           "fetched",
           "brought",
           "named",

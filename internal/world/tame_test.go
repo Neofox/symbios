@@ -346,3 +346,111 @@ func TestADogIsDeterministic(t *testing.T) {
 	}
 	requireRestores(t, a, "a dog at large")
 }
+
+// It wades through shallow water after its friend, and does not jump back to
+// the bank for ever.
+func TestADogWades(t *testing.T) {
+	s, m, e := dogState(t, 12)
+	friend := c.AnimalTrustFriend
+	m.Tame.Trust, m.Tame.Best, e.Animal.Trust = 900, 900, &friend
+	who := s.Entity(pickUpActor)
+	n, err := s.Navigation()
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := NewRand(5)
+	width, _, depth := s.volume.Size()
+	dry := func(p Cell) bool { return s.volume.At(p.X, p.Y, p.Z) == 0 }
+	top := func(x, z int) (Cell, bool) {
+		_, col := s.fieldColumn(x, z)
+		if len(col) == 0 {
+			return Cell{}, false
+		}
+		b := col[len(col)-1].bed
+		p := Cell{b.X, b.Y + 1, b.Z}
+		return p, n.Standable(p) && dry(p)
+	}
+	fords := 0
+	for tries := 0; fords < 3 && tries < 4000; tries++ {
+		x, z := r.IntN(width), r.IntN(depth)
+		a, ok := top(x, z)
+		b, too := top(x+r.IntN(41)-20, z+r.IntN(41)-20)
+		if !ok || !too || a == b {
+			continue
+		}
+		to := n.Centre(b)
+		path, why := planWalk(n, n.Centre(a), walkTarget{Position: to, MinX: to.X, MaxX: to.X, MinZ: to.Z, MaxZ: to.Z}, 1.5)
+		wet := 0
+		for _, p := range path {
+			if q, _ := n.CellAt(p); !dry(q) {
+				wet++
+			}
+		}
+		if why != "" || wet < 2 {
+			continue
+		}
+		fords++
+		who.Transform.Position, e.Transform.Position = to, n.Centre(a)
+		m.Tame.Path, m.Tame.Errand, m.Tame.Next, m.Until = []c.Vec3{}, noErrand, 0, 0
+		jumps, last := 0, e.Transform.Position
+		liveOn(t, s, 1500, func() {
+			if math.Sqrt(dist2(last, e.Transform.Position)) > 0.45 {
+				jumps++
+			}
+			last = e.Transform.Position
+		})
+		if far := apart(who, e); far > 5 || jumps > 20 {
+			t.Errorf("a way of %d steps, %d of them wet: still %.1f m apart, after %d jumps", len(path), wet, far, jumps)
+		}
+	}
+	if fords < 3 {
+		t.Fatalf("only %d fords", fords)
+	}
+}
+
+// One who walks away from a strange dog that eats does not frighten it, and one
+// who walks up to it does. Of a meal far off a creature does not learn.
+func TestWalkingAwayIsNoChase(t *testing.T) {
+	for _, up := range []bool{false, true} {
+		s, m, e := dogState(t, 8)
+		m.Tame.Trust, m.Tame.Best = 100, 100
+		who := s.entities[pickUpActor]
+		giveItem(t, s, pickUpActor, "food.fish", 1)
+		if why := completeHandling(s, who, workCommand(s, "cmd_feed00001", handle(m.ID, c.AnimalHandlingFeed, "food.fish", "")), &StepOutput{}); why != "" {
+			t.Fatal(why)
+		}
+		for i := 0; i < 600 && m.Tame.Errand != eating; i++ {
+			liveOn(t, s, 1, nil)
+		}
+		dx, dz, d := who.Transform.Position.X-e.Transform.Position.X, who.Transform.Position.Z-e.Transform.Position.Z, apart(who, e)
+		if up {
+			dx, dz = -dx, -dz
+		}
+		who.Activity, who.Transform.Yaw = &c.Activity{Kind: c.ActionKindMoveTo}, math.Atan2(dx, dz)
+		pace := 0.12
+		if up {
+			pace = 0.02
+		}
+		deeds := liveOn(t, s, 100, func() {
+			who.Transform.Position.X += pace * dx / d
+			who.Transform.Position.Z += pace * dz / d
+		})
+		if ate := did(deeds, c.AnimalDeedAte); (ate == 1) == up || (m.Tame.Trust < 100) != up {
+			t.Errorf("walks up to it %v: it ate %d times, and its trust is %d", up, ate, m.Tame.Trust)
+		}
+	}
+	s, m, e := dogState(t, 8)
+	who := s.entities[pickUpActor]
+	giveItem(t, s, pickUpActor, "food.fish", 1)
+	if why := completeHandling(s, who, workCommand(s, "cmd_feed00001", handle(m.ID, c.AnimalHandlingFeed, "food.fish", "")), &StepOutput{}); why != "" {
+		t.Fatal(why)
+	}
+	m.Tame.Errand, m.Tame.Path, e.Transform.Position = eating, []c.Vec3{}, m.Tame.Spot
+	m.Until = s.Tick + 5
+	who.Transform.Position.X += 60
+	for _, d := range liveOn(t, s, 10, nil) {
+		if d.Deed == c.AnimalDeedAte && d.CreatureID != nil {
+			t.Error("a creature learns of a meal sixty metres away")
+		}
+	}
+}

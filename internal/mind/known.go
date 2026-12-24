@@ -349,6 +349,7 @@ func (k *Known) learn(i Idea, came Result, got []Stack, now, wait contracts.Tick
 	}
 	if k.Plan != nil && came != Good && (i.Verb == GoTo || i.Verb == Return || i.Verb == Gather || i.Verb == Make || i.Verb == Dig || i.Verb == Fell || i.Verb == Collect) {
 		k.Plan.Tries++
+		k.Plan.Full = came == Result(contracts.ActionReasonCodeInventoryFull)
 	}
 	if i.Verb == Rest || i.Verb == Sleep {
 		k.Rested = now
@@ -357,7 +358,9 @@ func (k *Known) learn(i Idea, came Result, got []Stack, now, wait contracts.Tick
 	// Whatever did not work it leaves alone for a while, or it would try the
 	// same for ever.
 	if !answered {
-		k.Avoid[i.about()] = now + wait
+		if i.Verb != Make || came != Result(contracts.ActionReasonCodeInventoryFull) { // that says nothing about the recipe
+			k.Avoid[i.about()] = now + wait
+		}
 		if i.Verb == Dig && came == Result(contracts.ActionReasonCodeInventoryFull) {
 			k.Avoid[i.Kind] = now + wait // no other block of it fits into its pack either
 		}

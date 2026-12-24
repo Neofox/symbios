@@ -32,7 +32,7 @@ model is asked for it.
   `used_to_it`: 5 to 9 m, comes now and then when it is called, lets itself be stroked. `friend`,
   from 650: it follows, lies down beside one who rests, sleeps beside one who sleeps, and brings
   something along every hour and a half or so.
-- **It goes where a creature can go**, through doors too, but not up ladders. It takes its ways
+- **It goes where a creature can go**, through doors and shallow water too, but not up ladders. It takes its ways
   from the same navigation as `move_to`.
 - **One action, `handle_animal`**, with `call`, `feed`, `stroke`, `throw` and `name`. Any animal can
   be stroked and named, the rest only one that can be tamed understands (`not_tame`). While it is
@@ -45,6 +45,10 @@ model is asked for it.
 **The stove** is a station like the campfire, of six cobble and two wet clay. A fire in it
 burns eight times longer (`burnsLonger`): 32, 48 or 96 minutes instead of 4, 6 or 12, so it can heat a room while one lives in it. The rules for
 warmth are the same: 5 m, and no way through a wall or a shut door.
+
+**Tall things are set down by their foot.** `place` asked that every cell of the thing be within
+2 m, so a door, six blocks high, could not be set down from the ground at all, and a scarecrow
+only in some places. Now only the base must be in reach. One still has to see every cell.
 
 ## Consequences
 

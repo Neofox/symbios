@@ -243,7 +243,10 @@ func (m *Mind) build(o contracts.Observation, seen []thing, s *Step, last Verb, 
 	if s.Count > 1 && s.Got >= s.Count {
 		return done, ""
 	}
-	if came == Result(contracts.ActionReasonCodeInventoryFull) && len(m.Known.Scaffold) == 0 && m.unload(o, s, all) {
+	if came == Result(contracts.ActionReasonCodeInventoryFull) && len(m.Known.Scaffold) == 0 && m.unload(o, s, func(item string) bool {
+		ground, isBlock := strings.CutPrefix(item, "block.")
+		return isBlock && !natural[ground] || slices.ContainsFunc(all, func(b block) bool { return b.item == item })
+	}) {
 		return acting, ""
 	}
 	if b.Down = b.Down && len(m.Known.Scaffold) > 0; b.Down {
@@ -693,10 +696,9 @@ func (p *Project) lost(cell string) {
 	}
 }
 
-// unload makes room in a full pack: it sets down a thing that its drawing does
-// not need, or else lays a block of common ground aside.
-func (m *Mind) unload(o contracts.Observation, s *Step, all []block) bool {
-	needed := func(item string) bool { return slices.ContainsFunc(all, func(b block) bool { return b.item == item }) }
+// unload makes room in a full pack: it sets down a thing that it does not need
+// now, or else lays a block aside.
+func (m *Mind) unload(o contracts.Observation, s *Step, needed func(string) bool) bool {
 	if o.Workshop != nil {
 		for _, obj := range o.Workshop.Objects {
 			item := string(obj)
@@ -712,8 +714,7 @@ func (m *Mind) unload(o contracts.Observation, s *Step, all []block) bool {
 		}
 	}
 	for _, item := range o.Blocks.Placeable {
-		ground := strings.TrimPrefix(string(item), "block.")
-		if spots := m.spots(o, 1, 1); natural[ground] && !needed(string(item)) && len(spots) > 0 {
+		if spots := m.spots(o, 1, 1); !needed(string(item)) && len(spots) > 0 {
 			m.act(s, Idea{Verb: Build, Thing: cellName(spots[0]), Kind: string(item), Why: "Its pack is full, so it leaves some " + plain(string(item)) + " here."},
 				contracts.ActionParams{BuildBlockParams: &contracts.BuildBlockParams{ItemType: item, Cell: spots[0]}}, o)
 			return true

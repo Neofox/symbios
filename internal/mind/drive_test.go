@@ -66,7 +66,7 @@ func TestItThinksUpAProject(t *testing.T) {
 		}
 		l.over = func() bool { started = started || l.mind.Inner.Project != nil; return false }
 		l.run(t, 200_000)
-		want := 2 // twenty-five minutes after it woke, and three hours later
+		want := 4 // twenty-five minutes after it woke, and every hour and a half
 		if takes {
 			want = 1
 		}

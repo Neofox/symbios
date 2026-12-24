@@ -35,6 +35,7 @@ const (
 	touchWithin  = 1.8
 	thrownMeters = 7.0
 	eatsAlone    = 3.5 // no nearer may one stand while it is strange and eats
+	noticesMeal  = 25  // from farther off a creature does not learn that it ate
 
 	callMillis   = 1000
 	feedMillis   = 1500
@@ -173,6 +174,16 @@ func calm(e *c.Entity) bool {
 	return false
 }
 
+// walksUpTo reports whether a creature is on its way in the direction of an
+// animal. One who walks away frightens nobody.
+func walksUpTo(who, e *c.Entity) bool {
+	if who.Activity == nil || who.Activity.Kind != c.ActionKindMoveTo {
+		return false
+	}
+	dx, dz := e.Transform.Position.X-who.Transform.Position.X, e.Transform.Position.Z-who.Transform.Position.Z
+	return float64(dx*math.Sin(who.Transform.Yaw))+float64(dz*math.Cos(who.Transform.Yaw)) > 0
+}
+
 // tame is one tick of an animal that can be won over.
 func (h *herd) tame(m *animalMind, e *c.Entity, sp c.AnimalSpecies, out *StepOutput) {
 	s, t := h.s, m.Tame
@@ -198,7 +209,7 @@ func (h *herd) tame(m *animalMind, e *c.Entity, sp c.AnimalSpecies, out *StepOut
 		}
 		return
 	}
-	if away < t.flees(sp) && near.Activity != nil && near.Activity.Kind == c.ActionKindMoveTo {
+	if away < t.flees(sp) && walksUpTo(near, e) {
 		if s.lateBy(t.Chased, 10_000) {
 			s.trusts(m, e, -fearOfChase, near.ID, out)
 		}
@@ -437,7 +448,11 @@ func (h *herd) runsErrand(m *animalMind, e *c.Entity, sp c.AnimalSpecies, near *
 		}
 		t.Fed = max(1, s.Tick)
 		item, whom := t.Item, t.Who
-		s.deed(out, nil, c.AnimalDeedEvent{AnimalID: m.ID, Deed: c.AnimalDeedAte, CreatureID: &whom, ItemType: &item})
+		ate := c.AnimalDeedEvent{AnimalID: m.ID, Deed: c.AnimalDeedAte, ItemType: &item}
+		if dist2(e.Transform.Position, who.Transform.Position) <= noticesMeal*noticesMeal {
+			ate.CreatureID = &whom // from farther off it does not learn of it
+		}
+		s.deed(out, nil, ate)
 		s.trusts(m, e, by, whom, out)
 		end()
 	case toStick, seeking:

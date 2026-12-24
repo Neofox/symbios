@@ -143,3 +143,13 @@ func TestAMindsNamesFindTheirItems(t *testing.T) {
 		t.Error("a name no mind was told works")
 	}
 }
+
+// Nor by what an animal has in its mouth, or what lies there for it.
+func TestWhatLiesForAnAnimalIsNoFoodByName(t *testing.T) {
+	s, _ := islandSenses(t)
+	body := c.AnimalBody{Species: "animal.dog", Mode: c.AnimalModeWalk, Trust: new(c.AnimalTrustStrange), After: &c.AnimalPrey{ItemType: "food.fish"}, Carries: new(c.Slug("food.apple"))}
+	seen := s.see(c.Observation{VisibleEntities: []c.ObservedEntity{{EntityID: "ent_find000001", Kind: c.EntityKindAnimal, Label: "dog", Animal: &body}}}).VisibleEntities[0].Animal
+	if seen.After.ItemType != "material.fish" || *seen.Carries != "material.apple" || body.After.ItemType != "food.fish" {
+		t.Errorf("a mind is told of %s and %s, and the world keeps %s", seen.After.ItemType, *seen.Carries, body.After.ItemType)
+	}
+}

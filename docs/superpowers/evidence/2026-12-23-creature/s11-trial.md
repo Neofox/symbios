@@ -41,8 +41,14 @@ rest from following another.
 
 Since then a thought's rest is dropped within twenty minutes of the last one, unless it is tired
 or evening comes. Without a project for 25 minutes it asks the best model for one, at most every
-three hours. From 5 °C on it is told that the air is fresh. The test
+hour and a half. From 5 °C on it is told that the air is fresh. The test
 `TestItDoesNotSitAboutAllDay` has a model that wants nothing but rest: it sits for 29% of the time.
+
+The same evening three creatures lived a morning in the lab, with the real models and these
+changes. Each thought up a project within an hour, and finished it: a wall with a window so low
+that one has to put the chin in the grass to see the rabbits, a stone wall by the pool with two
+openings that show the pine upside down in the water, and a birdhouse by the old oak. 88% of
+all they wanted worked.
 
 ## What this proves, and what not
 

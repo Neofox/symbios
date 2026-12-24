@@ -16,11 +16,11 @@ full most of the time. Everything there was to find it had seen. And it built in
 - **A container is a placed object with an inventory.** `ObjectRule.slots` makes one, and the
   only one is `furniture.chest`, with 24 places. `put_in` and `take_out` move up to 64 of one item
   between it and the pack, within two metres. Both ends are checked first, so nothing is lost in
-  between. It takes no raw water. One sees `holds` and `freeSlots` from within reach, and a chest
+  between. It takes no raw water. One sees `holds` and `freeSlots` from within three metres, and a chest
   that holds something is not picked up (`not_empty`).
 - **Finds** are a list in the manifest: nine small objects, where each can lie, and how often.
   Once a minute the new system `finds` 1 looks whether one is due, on average one an hour. It
-  draws a kind and a place from a stream of its own. It never puts one within 25 m of a creature,
+  draws a kind and a place from a stream of its own. It never puts one within 24 m of a creature,
   and at most 14 lie about. What nobody has taken after 36 hours, three island days, is gone
   (`washed_away`), again only when nobody is near. What a creature picks up and sets down again is
   its own and stays.

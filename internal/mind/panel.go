@@ -404,7 +404,7 @@ func (i Idea) told(came Result) string {
 
 func (r Result) words() string {
 	if item, ok := strings.CutPrefix(string(r), "came:"); ok {
-		return "it became " + plain(item)
+		return "it became " + plain(item) + ", and many more of them might become something else"
 	}
 	if item, ok := strings.CutPrefix(string(r), "at_work:"); ok {
 		return "it will become " + plain(item) + ", and that takes a while"

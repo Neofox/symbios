@@ -471,6 +471,9 @@ func (m *Mind) mark() string {
 // do turns an idea into a command of its own name.
 func (m *Mind) do(idea Idea, action contracts.ActionParams, o contracts.Observation) {
 	m.Commands++
+	if idea.Verb == Inspect && idea.Kind == bottle {
+		m.Known.Avoid["read "+idea.Thing] = m.Tick + m.ticks(10*60_000) // only now does it open it
+	}
 	m.Doing = &Doing{Idea: idea, At: o.Self.Transform.Position, Command: contracts.ActionCommand{
 		CommandID: contracts.CommandID(fmt.Sprintf("cmd_%s%010x", m.mark(), m.Commands)), WorldID: m.Birth.WorldID, CreatureID: m.Birth.CreatureID,
 		Issuer: contracts.CommandIssuerMind, ObservedTick: m.yonder(o.Tick), ExpiresAtTick: m.yonder(o.Tick) + m.ticks(30_000),
