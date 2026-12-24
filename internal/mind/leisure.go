@@ -22,6 +22,7 @@ const (
 
 	rod      = "tool.rod"
 	campfire = "station.campfire"
+	stove    = "station.stove"
 
 	mostLeisure = 20           // minutes that a thought can ask for
 	busyMillis  = 18 * 60_000  // after so long, and up to eight minutes more, it takes a break
@@ -189,7 +190,7 @@ func burning(seen []thing) *thing {
 	var best *thing
 	for i := range seen {
 		t := &seen[i]
-		if t.kind == campfire && t.entity != nil && t.entity.StationState != nil && *t.entity.StationState == contracts.ObservedStationStateRunning && (best == nil || t.cm < best.cm) {
+		if isHearth(t.kind) && t.entity != nil && t.entity.StationState != nil && *t.entity.StationState == contracts.ObservedStationStateRunning && (best == nil || t.cm < best.cm) {
 			best = t
 		}
 	}
@@ -435,18 +436,45 @@ func fuel(o contracts.Observation) bool {
 // canLight says whether it could light a fire without going far for anything.
 func (m *Mind) canLight(o contracts.Observation, seen []thing) bool {
 	return burning(seen) == nil && fuel(o) && (held(o, campfire) > 0 || slices.ContainsFunc(seen, func(t thing) bool {
-		return t.kind == campfire && t.entity != nil && m.Known.Avoid[t.id] <= m.Tick
+		return isHearth(t.kind) && t.entity != nil && m.Known.Avoid[t.id] <= m.Tick
 	}))
 }
 
-// lights makes a fire: in a campfire that it knows of, or in one that it sets
-// down. First it takes out what the last fire left.
+// isHearth is what one can light a fire in to be warm: a ring of stones outside,
+// and a stove, in which it burns far longer.
+func isHearth(kind string) bool { return kind == campfire || kind == stove }
+
+// hearth is where it lights its fire: where its thought wanted it, in what
+// stands here, a stove first, in what it carries, or in the nearest that it knows.
+func (m *Mind) hearth(o contracts.Observation, seen []thing, s *Step) string {
+	if isHearth(s.Kind) {
+		return s.Kind
+	}
+	for _, kind := range []string{stove, campfire} {
+		if t := at(seen, kind); t != nil && m.Known.Avoid[t.id] <= m.Tick && t.cm < 1200 {
+			return kind
+		}
+	}
+	for _, kind := range []string{campfire, stove} {
+		if held(o, kind) > 0 {
+			return kind
+		}
+	}
+	if _, p := m.nearest(o, func(_ string, p *Place) bool { return isHearth(p.Kind) }); p != nil {
+		return p.Kind
+	}
+	return campfire
+}
+
+// lights makes a fire: in a campfire or a stove that it knows of, or in one that
+// it sets down. First it takes out what the last fire left.
 func (m *Mind) lights(o contracts.Observation, seen []thing, s *Step, last Verb, came Result) (outcome, Result) {
 	if last == Make && came == Good && s.Got == 1 {
 		return done, "it_burns"
 	}
 	s.Got = 0
-	t := at(seen, campfire)
+	s.Kind = m.hearth(o, seen, s)
+	t := at(seen, s.Kind)
 	if t == nil {
 		if !fuel(o) {
 			if how, _ := m.obtain(o, seen, s, "material.twig", 8, 0); how == acting {
@@ -454,7 +482,7 @@ func (m *Mind) lights(o contracts.Observation, seen []thing, s *Step, last Verb,
 			}
 			return stuck, "no_firewood"
 		}
-		how, why := m.toStation(o, seen, s, campfire, 0)
+		how, why := m.toStation(o, seen, s, s.Kind, 0)
 		if how == stuck {
 			why = "no_campfire"
 		}
