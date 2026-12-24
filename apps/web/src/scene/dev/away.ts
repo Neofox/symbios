@@ -1,7 +1,8 @@
-import type { AnimalTrust, ClockRules, CreaturePanel, Entity, EventPage, FindRules, Letter, WorldEvent } from "@symbios/contracts";
+import type { AnimalTrust, ClockRules, CreaturePanel, Entity, EventPage, FindRules, ItemStack, Letter, RestorationRule, WorldEvent } from "@symbios/contracts";
 import { ObserverHttpError } from "../../observer.ts";
-import { BOTTLE } from "../render/works.ts";
-import { itemLabel, some, workLabel } from "./names.ts";
+import { BOTTLE, MAP } from "../render/works.ts";
+import { isBeacon, isRestored } from "../restoring.ts";
+import { article, count, itemLabel, listed, ordinal, some, workLabel } from "./names.ts";
 import { partOfDay } from "./readings.ts";
 import { upper } from "./ui.ts";
 
@@ -85,7 +86,14 @@ type Page = (after: number, limit: number) => Promise<EventPage>;
 
 const TOLD: ReadonlySet<WorldEvent["payload"]["type"]> = new Set([
   "letter_posted", "letters_read", "animal_deed", "work_changed", "entity_created", "entity_removed", "fished", "doze_changed", "snow_cover_changed",
+  "restoration", "tool_worn_out", "food_spoiled",
 ]);
+/** What lies where a map leads. */
+const TREASURES: ReadonlySet<string> = new Set(["curio.treasure_box", "curio.sea_chest"]);
+/** What a hen's egg looks like where she laid it. */
+const EGG = "curio.egg";
+/** A pack changes all day long, and only a treasure in it is news. */
+const isTold = ({ payload: p }: WorldEvent): boolean => TOLD.has(p.type) || (p.type === "inventory_changed" && p.delta > 0 && TREASURES.has(p.itemType));
 
 /** Reads what the log has after the visit, page by page with a pause in between. `cursor` is its newest event. */
 export async function readSince(visit: Visit, cursor: number, page: Page, pause: () => Promise<void>): Promise<Since> {
@@ -100,7 +108,7 @@ export async function readSince(visit: Visit, cursor: number, page: Page, pause:
   for (let at = after, more = true; more;) {
     const read = await page(at, PAGE);
     first ??= read.events[0];
-    events.push(...read.events.filter((e) => TOLD.has(e.payload.type)));
+    events.push(...read.events.filter(isTold));
     ({ cursor: at, hasMore: more } = read);
     if (more) await pause();
   }
@@ -237,6 +245,7 @@ export interface Facts {
   /** What is on the island now. */
   readonly things: ReadonlyMap<string, Entity>;
   readonly finds: FindRules | undefined;
+  readonly restorations: readonly RestorationRule[] | undefined;
   readonly clock: Pick<ClockRules, "dayLengthMillis" | "startTimeOfDay" | "stepMillis">;
 }
 
@@ -259,6 +268,15 @@ function lastOf<T>(all: readonly T[], key: (t: T) => string): T[] {
   return [...out.values()];
 }
 
+/** Kinds of food that one line names. */
+const MOST_FOODS = 3;
+/** Every kind once with all of it, the most first. */
+function summed(stacks: readonly ItemStack[]): ItemStack[] {
+  const all = new Map<string, number>();
+  for (const { itemType, quantity } of stacks) all.set(itemType, (all.get(itemType) ?? 0) + quantity);
+  return [...all].map(([itemType, quantity]) => ({ itemType, quantity })).sort((a, b) => b.quantity - a.quantity || (a.itemType < b.itemType ? -1 : 1));
+}
+
 /** What there is to tell, the most important first. */
 export function newsLines(f: Facts): Line[] {
   const { since, things, creatureId, now, clock } = f;
@@ -276,6 +294,11 @@ export function newsLines(f: Facts): Line[] {
   const posted = heard("letter_posted").filter((e) => e.payload.letter.from === "creature");
   const waiting = Math.min(posted.length, f.unopened);
   if (waiting) tell(waiting === 1 ? ["A letter from ", its, " is waiting"] : [`${waiting} letters from `, its, " are waiting"], { to: "letters" });
+
+  // ---- an old thing that is whole again
+  const stages = heard("restoration").filter((e) => e.payload.done), rebuilt = lastOf(stages, (e) => e.payload.entityId);
+  const oldOf = (e: (typeof stages)[number]) => `old ${(plain(things.get(e.payload.entityId)?.label) || itemLabel(e.payload.assetId).toLowerCase()).replace(/^old /, "")}`;
+  for (const e of rebuilt) if (isRestored(e.payload)) tell([`The ${oldOf(e)} ${isBeacon(e.payload, f.restorations) ? "shines" : "stands"} again`], at(e.payload.entityId));
 
   // ---- an animal that came, got a name, or grew closer
   const deeds = heard("animal_deed");
@@ -302,10 +325,21 @@ export function newsLines(f: Facts): Line[] {
     if (words) tell([callOf(id, true), ...words], at(id));
   }
 
-  // ---- what it finished, and what it made
+  // ---- what it finished, what it dug up, and what it made
+  for (const e of rebuilt) {
+    if (isRestored(e.payload)) continue;
+    const n = stages.filter((s) => s.payload.entityId === e.payload.entityId).length;
+    tell([e.actorId === creatureId ? Its : "Somebody", ` finished ${n === 1 ? `the ${ordinal(e.payload.restoration.stage)} stage` : `${n} stages`} of the ${oldOf(e)}`], at(e.payload.entityId));
+  }
   const finished = (f.panel?.panel?.pastProjects ?? []).filter((p) => p.finished && p.tick > since.tick);
   const project = plain(finished[0]?.title);
   if (project) tell(finished.length === 1 ? [Its, " finished ", own(project)] : [Its, ` finished ${finished.length} projects, the last `, own(project)], { to: "story" });
+
+  // What it takes out of a chest again, or had set up itself, is not dug up.
+  const placed = new Set(heard("entity_created").filter((e) => e.actorId === creatureId).map((e) => e.payload.entityId));
+  const picked = new Set(heard("entity_removed").filter((e) => e.payload.reason === "picked_up" && !placed.has(e.payload.entityId)).map((e) => e.correlationId));
+  const dug = heard("inventory_changed").filter((e) => e.payload.entityId === creatureId && e.correlationId !== undefined && picked.has(e.correlationId)), treasure = dug.at(-1)?.payload.itemType;
+  if (treasure) tell([Its, dug.length === 1 ? ` dug up ${some(treasure)}` : ` dug up ${dug.length} treasures, the last ${some(treasure)}`]);
 
   const works = lastOf(heard("work_changed").filter((e) => e.actorId === creatureId), (e) => e.payload.entityId);
   const last = works.at(-1)?.payload;
@@ -332,11 +366,11 @@ export function newsLines(f: Facts): Line[] {
   const gone = new Set(heard("entity_removed").filter((e) => e.payload.reason === "washed_away").map((e) => e.payload.entityId));
   const made = heard("entity_created"), kinds = new Map(f.finds?.kinds.map((k) => [k.itemType, k]));
   const found = made.filter((e) => e.actorId === undefined && kinds.has(e.payload.assetId) && !gone.has(e.payload.entityId));
-  // A bottle has a letter in it.
-  const find = (found.findLast((e) => e.payload.assetId === BOTTLE) ?? found.findLast((e) => things.has(e.payload.entityId)) ?? found.at(-1))?.payload;
+  // A map leads somewhere, and a bottle has a letter in it.
+  const find = (found.findLast((e) => e.payload.assetId === MAP) ?? found.findLast((e) => e.payload.assetId === BOTTLE) ?? found.findLast((e) => things.has(e.payload.entityId)) ?? found.at(-1))?.payload;
   if (find) {
     const where = found.every((e) => kinds.get(e.payload.assetId)?.byTheSea) ? "washed up on the beach" : "turned up on the island";
-    const which = found.length === 1 ? `: ${some(find.assetId)}` : find.assetId === BOTTLE ? `, ${some(BOTTLE)} among them` : `, one of them ${some(find.assetId)}`;
+    const which = found.length === 1 ? `: ${some(find.assetId)}` : find.assetId === BOTTLE || find.assetId === MAP ? `, ${some(find.assetId)} among them` : `, one of them ${some(find.assetId)}`;
     tell([`${found.length === 1 ? "Something" : `${found.length} things`} ${where}${which}`], at(find.entityId));
   }
 
@@ -357,8 +391,17 @@ export function newsLines(f: Facts): Line[] {
   const fish = heard("fished").filter((e) => e.actorId === creatureId && e.payload.itemType?.startsWith("food.")).length;
   if (fish) tell([Its, fish === 1 ? " caught a fish" : ` caught ${fish} fish`]);
 
+  const worn = lastOf(heard("tool_worn_out").filter((e) => e.payload.creatureId === creatureId), (e) => e.payload.itemType).map((e) => itemLabel(e.payload.itemType).toLowerCase());
+  if (worn.length) tell([Its, worn.length < 3 ? `'s ${worn.join(" and ")} wore out` : ` wore out ${worn.length} tools, the last ${article(worn.at(-1)!)} ${worn.at(-1)}`]);
+
+  const lost = summed(heard("food_spoiled").flatMap((e) => e.payload.spoiled));
+  if (lost.length) tell([`Some food went off: ${lost.length > MOST_FOODS ? `${lost.slice(0, MOST_FOODS).map((s) => count(s.itemType, s.quantity)).join(", ")} and more` : listed(lost)}`]);
+
   const snow = snowLine(f, heard("snow_cover_changed"));
   if (snow) tell([snow]);
+
+  const laid = made.filter((e) => e.actorId === undefined && e.payload.assetId === EGG), egg = laid.findLast((e) => things.has(e.payload.entityId));
+  if (laid.length) tell([`The hens laid ${laid.length === 1 ? "an egg" : count(EGG, laid.length)}`], egg && at(egg.payload.entityId));
 
   return lines.slice(0, MOST_LINES);
 }

@@ -23,13 +23,15 @@ import { hasVegetationSamples, loadCharts } from "./vegetation-charts.ts";
 import { calendarLabel, seasonLabel } from "./readings.ts";
 import { bindCameraInput } from "./input.ts";
 import { Calls } from "./dog-voice.ts";
-import { type Burning, crackling, Flute, hearing } from "./flute.ts";
+import { type Burning, type Called, crackling, Flute, hearing } from "./flute.ts";
+import { cluckAt, clucking } from "./hen-voice.ts";
 import { LetterCard, Mailbox } from "./letters.ts";
 import { WorkView } from "./work-view.ts";
 import { PHONE, upper } from "./ui.ts";
 import { Voice } from "./voice.ts";
 import { pretendSky } from "./pretend-sky.ts";
 import { WeatherSound } from "./weather-sound.ts";
+import { pretendBeacon } from "./pretend-beacon.ts";
 import { pretendDog } from "./pretend-dog.ts";
 import "./ui.css";
 
@@ -46,6 +48,7 @@ import "./ui.css";
  *   inspection=0 (Lab only, hide field markers and use normal lighting)
  *   mind=demo|<state> (dev server only, a made-up mind to look at the interface with: mind-demo.ts)
  *   sky=thunder,fog,rainbow,shooting_stars,northern_lights|none (dev server only, a made-up sky: pretend-sky.ts)
+ *   beacon=ruin|base|tower|room|lit|build (dev server only, a made-up lighthouse and hens: pretend-beacon.ts)
  *   dog=play|poses|finds|moods|fire|run|walk|door  spot=<x>,<z>  dogfrom=<seconds> (dev server only, a made-up dog: pretend-dog.ts)
  */
 
@@ -188,6 +191,7 @@ async function main(): Promise<void> {
   if (transport instanceof WsTransport) transport.start();
   const [spotX = -4, spotZ = 2, spotY = 60] = (params.get("spot") ?? "").split(",").filter(Boolean).map(Number);
   const madeUpDog = import.meta.env.DEV && !live ? pretendDog(params.get("dog"), [spotX, spotZ], Number(params.get("dogfrom") ?? "0")) : undefined;
+  const madeUpBeacon = import.meta.env.DEV && !live ? pretendBeacon(params.get("beacon"), params.has("spot") ? [spotX, spotZ] : [-16.5, 11], world.restorations?.[0]) : undefined;
   const { origin: corner, blockMeters: block } = world.blocks.volume;
   const place = {
     floor: (x: number, z: number) => scene.ground?.supportBelow(x, spotY + 0.6, z)?.topY ?? 0,
@@ -490,7 +494,7 @@ async function main(): Promise<void> {
           if (box.state !== "ready") throw new Error("the letters are not there yet");
           const lines = newsLines({
             since, now: driver.store.tick, creatureId: CREATURE, panel: await read(), letters: box.letters, unopened: box.unopened, visitor: box.visitor,
-            things: driver.store.entities, finds: world.finds, clock: world.clock,
+            things: driver.store.entities, finds: world.finds, restorations: world.restorations, clock: world.clock,
           });
           if (lines.length) news.show(spanWords(visit, gone, since, Date.now(), world.clock), lines, first);
         },
@@ -522,13 +526,27 @@ async function main(): Promise<void> {
     hud.addButton({ ...button, phone: "only" }, true);
   }
 
-  // ---- its flute, its drum, its float, its fires, the dog and the weather. A recording that plays faster or stands still would only squeak.
+  // ---- its flute, its drum, its float, its fires, the animals and the weather. A recording that plays faster or stands still would only squeak.
   const audible = localStorage.getItem(SOUND) !== "off";
   const calls = new Calls();
-  const flute = live || madeUpDog ? new Flute(audible) : undefined;
-  const weather = live || (replay && (scene.pretend || madeUpDog)) ? new WeatherSound(audible) : undefined;
+  const flute = live || madeUpDog || madeUpBeacon ? new Flute(audible) : undefined;
+  /** What calls now, near enough to be heard: a dog, or else where somebody builds, or else the nearest hen. */
+  const calling = (): Called | undefined => {
+    const seconds = scene.interp.renderTime / 1000;
+    const call = calls.next(scene.entities.deeds, seconds), from = call && scene.hear(call.animalId);
+    if (from && hearing(from.distance) > 0) return { ...call, ...from };
+    const built = scene.entities.brought.at(-1), site = built && scene.hear(built.entityId);
+    if (site && hearing(site.distance) > 0) return { ...built, ...site, kind: "blocks" };
+    let near: Called | undefined;
+    for (const id of scene.entities.hens()) {
+      const says = cluckAt(id, seconds), there = says && scene.hear(id);
+      if (there && clucking(there.distance) > (near ? clucking(near.distance) : 0)) near = { ...says, ...there, kind: "cluck" };
+    }
+    return near;
+  };
+  const weather = live || (replay && (scene.pretend || madeUpDog || madeUpBeacon)) ? new WeatherSound(audible) : undefined;
   if (weather) {
-    const sound = { label: "Sound", hint: "Rain and thunder, its flute and its drum, the water when it fishes, a fire near by, and the dog", active: () => weather.on, onClick: () => {
+    const sound = { label: "Sound", hint: "Rain and thunder, its flute and its drum, the water when it fishes, a fire near by, the dog and the hens", active: () => weather.on, onClick: () => {
       weather.on = !weather.on;
       if (flute) flute.on = weather.on;
       localStorage.setItem(SOUND, weather.on ? "on" : "off");
@@ -647,7 +665,7 @@ async function main(): Promise<void> {
   let statusTimer = 0;
   const loop = (now: number) => {
     for (const m of transport.pump(now)) driver.receive(m, now);
-    if (scene.ready && madeUpDog) document.body.dataset.pretended = madeUpDog(driver.store, place, (upserts, speed) => {
+    if (scene.ready) for (const pretend of [madeUpBeacon, madeUpDog]) if (pretend) document.body.dataset.pretended = pretend(driver.store, place, (upserts, speed) => {
       // Where the recording has them meanwhile is another place.
       for (const { id, transform: { position: at } } of upserts) {
         const samples = scene.interp.tracks.get(id)?.samples;
@@ -693,15 +711,13 @@ async function main(): Promise<void> {
       const { playing } = scene, ear = playing && scene.hear(playing.id);
       // Between a throw and a catch there is nothing to hear from the float.
       const cast = scene.entities.cast(CREATURE), bank = cast && (cast.afloat ?? 0) < 1 && scene.hear(CREATURE);
-      const call = calls.next(scene.entities.deeds, scene.interp.renderTime / 1000), by = call && scene.hear(call.animalId);
       // Of several fires one hears the one that is loudest here.
       let fire: Burning | undefined;
       for (const { id, closed } of scene.entities.fires()) {
         const from = scene.hear(id), here = from && { ...from, closed };
         if (here && crackling(here) > (fire ? crackling(fire) : 0)) fire = here;
       }
-      flute.frame(ear && hearing(ear.distance) > 0 ? { ...playing, ...ear } : undefined, bank && hearing(bank.distance) > 0 ? { ...bank, splash: cast.splash } : undefined, fire,
-        by && hearing(by.distance) > 0 ? { ...call, ...by } : undefined);
+      flute.frame(ear && hearing(ear.distance) > 0 ? { ...playing, ...ear } : undefined, bank && hearing(bank.distance) > 0 ? { ...bank, splash: cast.splash } : undefined, fire, calling());
     }
     if (weather) {
       weather.frame({ rain: scene.rain.rain.shown, distance: scene.rig.distance });
@@ -749,6 +765,7 @@ async function main(): Promise<void> {
         clip: scene.entities.creature(CREATURE)?.current,
         warnings: [...scene.lib.warnings, ...scene.entities.warnings],
         workshop: world.workshop,
+        restorations: world.restorations,
         selected: scene.selected ? store.entities.get(scene.selected) : undefined,
         streamName,
       });

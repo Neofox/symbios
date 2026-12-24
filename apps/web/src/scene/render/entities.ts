@@ -1,10 +1,11 @@
-import type { Activity, AnimalBody, BlockPos, BlockVolumeSpec, Construction, Entity, GrowthStage, LabPlant, Vec3, Work, WorkshopRules } from "@symbios/contracts";
+import type { Activity, AnimalBody, BlockPos, BlockVolumeSpec, Construction, Entity, GrowthStage, LabPlant, RestorationRule, Vec3, Work, WorkshopRules } from "@symbios/contracts";
 import { Box3, Group, type Material, MathUtils, Matrix4, Mesh, type Object3D, type Raycaster, Vector3 } from "three";
 import type { PoseInterpolator, VisualPose } from "../stream/interpolation.ts";
 import type { WorldStore } from "../stream/world-store.ts";
 import type { Ground } from "../blocks/ground.ts";
 import { type Cast, castAt, drawsIn, lastDrawnIn, lingers } from "../cast.ts";
 import { type Done, deedsAt, lastDeed } from "../deeds.ts";
+import { type Brought, broughtAt, isBeacon } from "../restoring.ts";
 import { AssetLibrary, type AssetTemplate } from "./assets.ts";
 import { type DrawnWork, drawWork, PLACE } from "./works.ts";
 import { approachCoverage, canopyMaterial, type FollowSightline, isCanopy } from "./follow-occlusion.ts";
@@ -22,6 +23,7 @@ import { SHADOW_LAYER } from "./terrain-lod.ts";
 import { across, ladderAt, objectStance, perchFor, RUG_METERS, type Surroundings } from "./perch.ts";
 import { Tackle } from "./tackle.ts";
 import { biteOf, inMouth, Thrown } from "./thrown.ts";
+import { MOMENT, type Stand, VEILED_MILLIS } from "./rebuild.ts";
 import { Flag, setWind, swing, threadsOf } from "./wind.ts";
 import { DRUM, type Paws, pawsAt, playingAt, soundsOf } from "../tune.ts";
 import { wrapAngle } from "../stream/interpolation.ts";
@@ -55,6 +57,10 @@ interface Visual {
   id: string;
   /** Latest projection, including changes received while the model was loading. */
   entity: Entity;
+  /** Whose model it draws. */
+  readonly assetId: string;
+  /** An old thing that got a stage back: what it will look like, and from which moment of the world. */
+  next?: { readonly assetId: string; at: number; template?: AssetTemplate };
   /** The displayed sample can lag behind the projection by several ticks. */
   pose: VisualPose | undefined;
   lampStrength: number;
@@ -127,6 +133,8 @@ const LOOKS = 1900;
 /** A placed thing that fits a paw is no higher than this, in metres. There it is drawn at this much of its size, which is larger than life. */
 const IN_PAW = 0.65, HELD = 0.72;
 
+/** Metres over the middle of a light's top at which its lamp is, until its model says where. */
+const LAMP_OVER = 0.6;
 /** Seconds for a letter box's flag to go up or down. */
 const FLAG_SECONDS = 0.6;
 
@@ -169,6 +177,7 @@ export class EntityRegistry {
   ground: Ground | undefined;
   volume: BlockVolumeSpec;
   workshop: WorkshopRules | undefined;
+  restorations: readonly RestorationRule[] | undefined;
   stepMillis = 100;
   readonly #conditions = new Map<string, number>();
   shadowRevision = 0;
@@ -193,6 +202,8 @@ export class EntityRegistry {
   letterWaits = false;
   /** What the animals did in the last seconds, as the world is drawn. */
   deeds: readonly Done[] = [];
+  /** What was brought to an old thing in the last seconds, as the world is drawn. */
+  brought: readonly Brought[] = [];
   /** Who strokes an animal now, and who last threw something to it and when, by the animal's ID. */
   readonly #strokes = new Map<string, VisualPose>();
   readonly #throwers = new Map<string, { visual: Visual; at: number }>();
@@ -279,10 +290,32 @@ export class EntityRegistry {
     return this.#visuals.get(id)?.animal;
   }
 
+  /** The hens that are awake. */
+  *hens(): Iterable<string> {
+    for (const { id, entity: { animal } } of this.#visuals.values()) if (animal?.species === "animal.hen" && animal.mode !== "sleep") yield id;
+  }
+
   /** The place over an animal's head. */
   overHead(id: string, out: Vector3): Vector3 | undefined {
     const root = this.#visuals.get(id)?.root;
     return root && out.set(root.position.x + Math.sin(root.rotation.y) * HEAD_AHEAD, root.position.y + OVER_HEAD, root.position.z + Math.cos(root.rotation.y) * HEAD_AHEAD);
+  }
+
+  /** Where a thing stands, and how large it is by now. */
+  standOf(id: string): Stand | undefined {
+    const v = this.#visuals.get(id), box = v && this.#lib.definition(v.entity.assetId)?.boundsMeters;
+    return box && { at: v.root.position, half: Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2, high: box.max.y };
+  }
+
+  /** The lamp of a light that was built up again, once its model shows that: in the asset's own `light`, or over the middle of its top. */
+  beacon(out: Vector3): Vector3 | undefined {
+    for (const v of this.#visuals.values()) {
+      if (!v.entity.restoration || v.assetId !== v.entity.assetId || !isBeacon(v.entity, this.restorations)) continue;
+      const def = this.#lib.definition(v.assetId), box = def?.boundsMeters;
+      const at = def?.attachmentPoints.find((p) => p.name === "light")?.position ?? (box && { x: (box.min.x + box.max.x) / 2, y: box.max.y + LAMP_OVER, z: (box.min.z + box.max.z) / 2 });
+      if (at) return v.root.localToWorld(out.copy(at));
+    }
+    return undefined;
   }
 
   /** Everything that moves by itself, creatures and animals, as drawn. */
@@ -364,6 +397,7 @@ export class EntityRegistry {
       v.thrown?.settle();
       delete v.bodies;
       delete v.picks;
+      if (v.next) v.next.at = -Infinity;
     }
   }
 
@@ -379,6 +413,7 @@ export class EntityRegistry {
     const opened = new Set<string>();
     const wind = setWind(now, store.environment);
     this.deeds = deedsAt(store.recentEvents, now, GLAD_SECONDS);
+    this.brought = broughtAt(store.recentEvents, now, MOMENT);
     this.#watchHandling(now);
     this.#layRugs();
     const around: Surroundings = {
@@ -395,9 +430,12 @@ export class EntityRegistry {
       if (this.ground?.store.plant(id)) continue;
       seen.add(id);
       let v = this.#visuals.get(id);
-      if (v && v.entity.assetId !== e.assetId) {
-        this.#remove(v);
-        v = undefined;
+      if (v && v.assetId !== e.assetId) {
+        const next = this.#becomes(v, e, store.simMillis, now);
+        if (next) {
+          this.#remove(v);
+          v = next === "new" ? undefined : this.#create(e, next);
+        }
       }
       if (!v) v = this.#create(e);
       v.entity = e;
@@ -679,14 +717,29 @@ export class EntityRegistry {
     for (const v of this.#visuals.values()) yield* v.lights;
   }
 
-  #create(e: Entity): Visual {
+  /**
+   * What a thing whose asset changed is drawn as from now on: at once as something new, or not yet. An old thing
+   * that got a stage back keeps its look until the dust hides it and the new model is there.
+   */
+  #becomes(v: Visual, { assetId, restoration }: Entity, simMillis: number, now: number): AssetTemplate | "new" | undefined {
+    if (!restoration || !v.model) return "new";
+    if (v.next?.assetId !== assetId) {
+      const next: NonNullable<Visual["next"]> = v.next = { assetId, at: this.#sought ? -Infinity : simMillis + VEILED_MILLIS };
+      void this.#lib.get(assetId).then((t) => { next.template = t; });
+    }
+    return now >= v.next.at ? v.next.template : undefined;
+  }
+
+  /** With a `template` that is there already its model is seen in this very frame. */
+  #create(e: Entity, template?: AssetTemplate): Visual {
     const root = new Group();
     root.name = `entity_${e.id}`;
     root.userData.entityId = e.id;
-    const v: Visual = { id: e.id, entity: e, pose: undefined, lampStrength: 0, root, model: undefined, creature: undefined, animal: undefined, feet: e.kind === "creature" || e.kind === "animal" ? new Feet() : undefined, variantKey: "", variants: [], floats: [], lights: [], placementWarned: false, offLadder: undefined, held: undefined };
+    const v: Visual = { id: e.id, entity: e, assetId: e.assetId, pose: undefined, lampStrength: 0, root, model: undefined, creature: undefined, animal: undefined, feet: e.kind === "creature" || e.kind === "animal" ? new Feet() : undefined, variantKey: "", variants: [], floats: [], lights: [], placementWarned: false, offLadder: undefined, held: undefined };
     this.#visuals.set(e.id, v);
     this.group.add(root);
-    void this.#lib.get(e.assetId).then((t) => this.#attach(v, t));
+    if (template) this.#attach(v, template);
+    else void this.#lib.get(e.assetId).then((t) => this.#attach(v, t));
     return v;
   }
 
@@ -731,7 +784,7 @@ export class EntityRegistry {
     const flag = this.workshop?.objects.find((o) => o.itemType === v.entity.placedItemType)?.letterBox && model.getObjectByName("flag");
     if (flag) v.flag = { hinge: hinged(flag), up: this.letterWaits ? 1 : 0 };
     this.#float(v);
-    if (t.def?.category === "animal") v.animal = new AnimalController(model, t.clips, v.id);
+    if (t.def?.category === "animal") v.animal = new AnimalController(model, t.clips, v.id, v.entity.animal?.species);
     else if (t.def?.category === "creature" || t.clips.length) v.creature = new CreatureController(model, t.clips);
     this.#applyAppearance(v);
     this.#applyWork(v);

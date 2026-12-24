@@ -33,6 +33,7 @@ export const BOOKMARKS: Record<string, CameraView> = {
   pond: { target: [17.5, 3.1, 7.5], yaw: 0.25, pitch: 0.62, height: 12, perspective: true },
   garden: { target: [3.25, 5.7, 9.25], yaw: -0.35, pitch: 0.66, height: 9, perspective: true },
   meadow: { target: [-23, 7, -3.5], yaw: 0.6, pitch: 0.45, height: 17, perspective: true },
+  hens: { target: [-16.3, 6.7, 11], yaw: -0.9, pitch: 0.4, height: 6, perspective: true },
   glade: { target: [-78, 9, -22], yaw: 0.4, pitch: 0.7, height: 30, perspective: true },
   stones: { target: [80, 6.5, -6], yaw: 0.6, pitch: 0.6, height: 30, perspective: true },
   falls: { target: [84.5, 5, -45], yaw: 0.9, pitch: 0.45, height: 18, perspective: true },
@@ -41,6 +42,7 @@ export const BOOKMARKS: Record<string, CameraView> = {
   tower: { target: [-52, 14.5, -66], yaw: 0.5, pitch: 0.55, height: 26, perspective: true },
   cave: { target: [-30, 13, -63], yaw: 0.4, pitch: 0.5, height: 16, perspective: true },
   headland: { target: [94, 5, 72], yaw: 0.2, pitch: 0.45, height: 34, perspective: true },
+  lighthouse: { target: [91.5, 11, 60.5], yaw: -0.35, pitch: 0.26, height: 24, perspective: true },
   wreck: { target: [-6, 2, 92], yaw: 0.5, pitch: 0.5, height: 16, perspective: true },
   // The lake breach (G2): the dug cell (393,26,168) under the lake's east lip, where the lake takes
   // wb_river_11 and drains into wb_river_08.

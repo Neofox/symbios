@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { crackling, Flute, hearing, hertz, skinHertz } from "./flute.ts";
+import { KNOCKS } from "./hen-voice.ts";
 
 const tune = { eighthMillis: 200, notes: [{ pitch: 69, eighths: 2 }, { eighths: 1 }, { pitch: 72, eighths: 1 }, { pitch: 76, eighths: 4 }] };
 const near = { distance: 5, pan: 0 };
@@ -225,6 +226,20 @@ describe("a fire near by", () => {
     expect(crackling({ distance: 40, closed: false })).toBe(0);
     expect(crackling({ distance: 22, closed: true })).toBe(0);
   });
+});
+
+it("sounds each call once, also when another one comes in between", async () => {
+  const d = device(), flute = await woken(d);
+  const hen = { key: "ent_000121 7", henId: "ent_000121", age: -0.3, kind: "cluck" as const, ...near }, blocks = { key: "9 brought", entityId: "ent_lighthouse", done: false, age: 0, kind: "blocks" as const, ...near };
+  const sounds = () => d.ctx.createOscillator.mock.calls.length;
+  flute.frame(undefined, undefined, undefined, hen);
+  const clucked = sounds();
+  expect(clucked).toBeGreaterThan(1);
+  flute.frame(undefined, undefined, undefined, blocks);
+  const all = sounds();
+  expect(all).toBe(clucked + KNOCKS.few.length);
+  for (const call of [hen, blocks, hen]) flute.frame(undefined, undefined, undefined, call);
+  expect(sounds()).toBe(all);
 });
 
 it("knows its pitches, and is not heard from above the island", () => {

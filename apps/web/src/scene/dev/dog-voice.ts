@@ -37,7 +37,7 @@ export class Calls {
 }
 
 /** One sound of a throat: how high it is at its start, at its height and at its end, in hertz, and how long it lasts, in seconds. */
-interface Throat {
+export interface Throat {
   readonly pitch: readonly [number, number, number];
   readonly lasts: number;
   /** What the mouth lets through best, in hertz, with its share: the lower one is the chest, the upper one the open mouth. */
@@ -56,7 +56,7 @@ export const SOUNDS: Record<Call["kind"], readonly (readonly [at: number, higher
 /** One that should have begun longer ago than this, in seconds, is left out. */
 const LATE = 0.12;
 
-function sound(ctx: BaseAudioContext, breath: AudioBuffer, into: AudioNode, throat: Throat, from: number, higher: number, loud: number): void {
+export function sound(ctx: BaseAudioContext, breath: AudioBuffer, into: AudioNode, throat: Throat, from: number, higher: number, loud: number): void {
   const { pitch: [low, high, end], lasts } = throat;
   const out = ctx.createGain(), dull = ctx.createBiquadFilter(), voice = ctx.createGain();
   dull.type = "lowpass";

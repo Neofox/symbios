@@ -1,4 +1,4 @@
-import type { AnimalDeed, AnimalMode, AnimalTrust, EntityId } from "@symbios/contracts";
+import type { AnimalDeed, AnimalMode, AnimalTrust, EntityId, Slug } from "@symbios/contracts";
 import { type AnimationAction, type AnimationClip, AnimationMixer, LoopOnce, LoopRepeat, MathUtils, type Object3D } from "three";
 import type { Done } from "../deeds.ts";
 import { wrapAngle } from "../stream/interpolation.ts";
@@ -36,6 +36,8 @@ interface Gait {
 const GAIT: Gait = { runs: 1.6, walk: 0.75, run: 3 };
 /** Longer legs. It trots to its food, and that is a quick walk. */
 const DOG: Gait = { runs: 2.3, walk: 1.1, run: 3.6 };
+/** Short legs. */
+const HEN: Gait = { runs: 1.1, walk: 0.5, run: 1.8 };
 
 /** What it does once for a deed, and for how many seconds. */
 const ONCE: Partial<Record<AnimalDeed, { clip: AnimalClip; seconds: number }>> = {
@@ -92,7 +94,7 @@ export class AnimalController {
   /** How far its model is turned to whoever strokes it. */
   #turned = 0;
 
-  constructor(root: Object3D, clips: readonly AnimationClip[], id: EntityId) {
+  constructor(root: Object3D, clips: readonly AnimationClip[], id: EntityId, species?: Slug) {
     this.#root = root;
     this.mixer = new AnimationMixer(root);
     for (const c of clips) {
@@ -102,7 +104,7 @@ export class AnimalController {
       this.#actions.set(c.name, action);
     }
     this.#bearing = Bearing.of(root);
-    this.#gait = this.#bearing ? DOG : GAIT;
+    this.#gait = this.#bearing ? DOG : species === "animal.hen" ? HEN : GAIT;
     for (const name of ["eye_l", "eye_r"]) {
       const eye = root.getObjectByName(name);
       if (eye) this.#eyes.push(eye);
