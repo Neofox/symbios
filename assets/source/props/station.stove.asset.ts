@@ -106,7 +106,7 @@ export default {
           children: [
             tongue("tongue_1", [-1, 5, 4.7], 4, 1.2), tongue("tongue_2", [-3, 5, 4.8], 5, 1.2), tongue("tongue_3", [0, 5, 4.6], 5, 1.2),
             { name: "pipe", at: [0, 32, -3] },
-            { name: "flame", at: [-1.5, 6, 7.5], hints: { light: { color: "#ff9c4a", intensity: 7, distance: 9 } } },
+            { name: "flame", at: [-1.5, 9, 7], hints: { light: { color: "#ff9c4a", intensity: 4.5, distance: 8, before: 0.42 } } },
           ],
         }),
         ready.part("ready", { hints: { variant: { station: "ready" } } }),
