@@ -610,6 +610,11 @@ func (m *Mind) itches(o contracts.Observation, seen []thing) []string {
 	if full := m.packed(o); full != "" {
 		out = append(out, full)
 	}
+	if j := in.Project; j == nil {
+		out = append(out, "you have no project of your own just now")
+	} else if since := int64(m.Tick-j.Touched) * m.StepMS / 60_000; since >= 60 {
+		out = append(out, fmt.Sprintf("your project %q has been waiting for you for %d minutes", j.Title, since))
+	}
 	if since := int64(m.Tick-m.idleSince()) * m.StepMS / 60_000; since >= 12 {
 		out = append(out, fmt.Sprintf("you have been busy for %d minutes without a rest", since))
 	}

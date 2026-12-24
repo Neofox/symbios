@@ -619,6 +619,8 @@ func (o Occasion) words() string {
 		return "the day"
 	case Gazing:
 		return "the night sky"
+	case Dreaming:
+		return "a project of its own"
 	case Strange:
 		return "things it does not know"
 	case Noticed:
@@ -640,6 +642,8 @@ func puts(about Occasion, of []string) string {
 		return "Is this worth a stop: " + and(of) + "?"
 	case Pondering:
 		return "It thinks something over."
+	case Dreaming:
+		return "What would it love to make?"
 	case DayOver:
 		return "What was the day like?"
 	case Drawing:

@@ -6,6 +6,8 @@ import { body, changeBetween, editBetween, fixture, floor, type Fixture, type Se
 import type { BlockPublication } from "../blocks/sync.ts";
 import { lightingFor } from "./daylight.ts";
 import { ICE_LOOK, LIQUID_LOOKS, liquidLook } from "./liquid-looks.ts";
+import { AIR_PARS } from "./air.ts";
+import { LIGHTS_PARS } from "./aurora.ts";
 import { CLOUD_PARS } from "./clouds.ts";
 import { createWater, waterHorizon, waterRegions, type WaterMeshData } from "./water.ts";
 
@@ -195,9 +197,12 @@ describe("the water look", () => {
     const c = material.uniforms.uColor!.value as Color;
     expect(c.getHex()).toBe((28 << 16) | (191 << 8) | 255);
     expect(Object.keys(material.uniforms).some((k) => /time/i.test(k))).toBe(false);
-    // The clouds' shadow is the one thing that moves over it, and their pattern the one texture.
-    expect(material.fragmentShader).toContain(CLOUD_PARS);
-    const src = `${material.vertexShader}\n${material.fragmentShader.replace(CLOUD_PARS, "")}`;
+    // What moves over it are the clouds' shadow, and on rare days mist, a rainbow and the mirrored northern lights.
+    let src = `${material.vertexShader}\n${material.fragmentShader}`;
+    for (const part of [CLOUD_PARS, AIR_PARS, LIGHTS_PARS]) {
+      expect(src).toContain(part);
+      src = src.replace(part, "");
+    }
     for (const banned of [/uTime/, /\bsin\s*\(/, /refract/i, /reflect/i, /wave/i, /sampler2D/, /texture2D/, /normalMap/i]) expect(src).not.toMatch(banned);
     expect(material.fragmentShader).toContain("uColor * uLight");
   });

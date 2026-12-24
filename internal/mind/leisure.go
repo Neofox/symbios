@@ -25,6 +25,7 @@ const (
 	stove    = "station.stove"
 
 	mostLeisure = 20           // minutes that a thought can ask for
+	upMillis    = 20 * 60_000  // so long it is up and about before it sits down again
 	busyMillis  = 18 * 60_000  // after so long, and up to eight minutes more, it takes a break
 	restPiece   = 120_000      // it sits for so long at a time, and hears the bell in between
 	sleepAgain  = 3 * 3600_000 // between two naps of its own accord
@@ -134,13 +135,20 @@ func (m *Mind) rested(s Step) {
 	m.Inner.Break, m.Inner.Idled, m.Inner.IdledAt = 0, s.Do, m.Tick
 }
 
+// restless says that it has only just got up from a rest, so that it does not sit
+// down again whatever its thoughts say. When it is tired or the evening comes it may.
+func (m *Mind) restless(o contracts.Observation, s Step) bool {
+	return s.By > BuiltIn && (s.Do == DoRest && s.Count != 1 || s.Do == DoNap) && m.Inner.IdledAt > 0 && m.Tick-m.Inner.IdledAt < m.ticks(upMillis) &&
+		!m.tired() && !dusky(o)
+}
+
 // idleSince is when it was last at rest.
 func (m *Mind) idleSince() contracts.Tick { return max(m.Inner.IdledAt, m.Known.Rested) }
 
 // chilly says whether its body feels cold.
 func chilly(o contracts.Observation) bool {
 	w := o.Self.Warmth
-	return w != nil && w.FeltCelsius < 8
+	return w != nil && w.FeltCelsius < 5
 }
 
 // heat names how warm it feels.
@@ -148,7 +156,7 @@ func heat(celsius float64) string {
 	switch {
 	case celsius < 0:
 		return "freezing"
-	case celsius < 8:
+	case celsius < 5: // it has a fur
 		return "cold"
 	case celsius < 16:
 		return "fresh"

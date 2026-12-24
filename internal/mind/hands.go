@@ -117,6 +117,11 @@ func (m *Mind) carry(o contracts.Observation, seen []thing) bool {
 	in := &m.Inner
 	for len(in.Steps) > 0 {
 		s := &in.Steps[0]
+		if s.Began == 0 && m.restless(o, *s) {
+			m.heard("You meant to %s again, and you had hardly got up. Your legs want to do something first.", s.words())
+			in.Steps, in.Free = in.Steps[1:], m.Tick
+			continue
+		}
 		if s.Began == 0 {
 			s.Began, s.Had = max(1, m.Tick), held(o, s.Kind)
 		}
