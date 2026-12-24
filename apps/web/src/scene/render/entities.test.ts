@@ -779,6 +779,44 @@ describe("a campfire", () => {
     expect([casts("tongue_1"), casts("ring")]).toEqual([false, true]);
   });
 
+  it("burns behind the door of a stove, with a thin wisp over the pipe that is gone below the ceiling", async () => {
+    const stove = (state?: StationJob["state"]): Entity => ({ ...burns(state), assetId: "station.stove", placedItemType: "station.stove" });
+    const { lib, registry, draw, interp, store } = await viewer();
+    draw(stove("running"));
+    await lib.get("station.stove");
+    let highest = 0, widest = 0;
+    for (let simMillis = 0; simMillis < 20_000; simMillis += 170) {
+      store.simMillis = simMillis;
+      vi.spyOn(interp, "renderTime", "get").mockReturnValue(simMillis);
+      const root = draw(stove("running"), 1);
+      root.updateMatrixWorld(true);
+      const smoke = root.getObjectByName("smoke") as InstancedMesh, m = new Matrix4(), at = new Vector3(), size = new Vector3();
+      for (let i = 0; i < smoke.count; i++) {
+        smoke.getMatrixAt(i, m);
+        m.premultiply(smoke.matrixWorld).decompose(at, new Quaternion(), size);
+        // The mouth of the pipe is two metres up.
+        expect(at.y - root.position.y).toBeGreaterThanOrEqual(2);
+        highest = Math.max(highest, at.y - root.position.y);
+        widest = Math.max(widest, size.x);
+      }
+    }
+    expect(highest).toBeLessThan(2.5);
+    expect(widest).toBeLessThan(0.08);
+    const root = draw(stove("running"), 1);
+    expect(root.getObjectByName("sparks")).toBeUndefined();
+    expect([...registry.fires()]).toEqual([{ id: fire.id, closed: true }]);
+    // The flames stay in the box behind the bars.
+    const flames = new Box3();
+    for (const n of [1, 2, 3]) flames.union(new Box3().setFromObject(root.getObjectByName(`tongue_${n}`)!));
+    expect((flames.max.z - root.position.z) * 16).toBeLessThan(7);
+    expect(shown(draw(stove("ready"), 1).getObjectByName("tongue_1")!)).toBe(false);
+    expect([...registry.fires()]).toEqual([]);
+    draw(burns("running"));
+    await lib.get(fire.assetId);
+    draw(burns("running"));
+    expect([...registry.fires()]).toEqual([{ id: fire.id, closed: false }]);
+  });
+
   it("has whoever rests near it turn to it while it burns", async () => {
     const { lib, registry, draw, interp } = await viewer();
     const actor = structuredClone(EntityFixtures["creature-with-inventory"]!);
