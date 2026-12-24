@@ -290,6 +290,11 @@ export class EntityRegistry {
     return this.#visuals.get(id)?.animal;
   }
 
+  /** The hens that are awake. */
+  *hens(): Iterable<string> {
+    for (const { id, entity: { animal } } of this.#visuals.values()) if (animal?.species === "animal.hen" && animal.mode !== "sleep") yield id;
+  }
+
   /** The place over an animal's head. */
   overHead(id: string, out: Vector3): Vector3 | undefined {
     const root = this.#visuals.get(id)?.root;
@@ -779,7 +784,7 @@ export class EntityRegistry {
     const flag = this.workshop?.objects.find((o) => o.itemType === v.entity.placedItemType)?.letterBox && model.getObjectByName("flag");
     if (flag) v.flag = { hinge: hinged(flag), up: this.letterWaits ? 1 : 0 };
     this.#float(v);
-    if (t.def?.category === "animal") v.animal = new AnimalController(model, t.clips, v.id);
+    if (t.def?.category === "animal") v.animal = new AnimalController(model, t.clips, v.id, v.entity.animal?.species);
     else if (t.def?.category === "creature" || t.clips.length) v.creature = new CreatureController(model, t.clips);
     this.#applyAppearance(v);
     this.#applyWork(v);

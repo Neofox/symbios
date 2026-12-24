@@ -1,14 +1,16 @@
 import type { Splash } from "../cast.ts";
 import { type Playing, type Sound, soundsOf } from "../tune.ts";
 import { chance } from "../typing.ts";
+import type { Brought } from "../restoring.ts";
 import { type Call, speak } from "./dog-voice.ts";
+import { type Cluck, cluck, clucking, knock } from "./hen-voice.ts";
 
 /**
  * The voice of the creature's flute and of its drum, made from oscillators and a little breath, without a recording.
  * It keeps time with the world: each frame says how far the tune is, and the tones of the next moment
  * are laid out from there. So whoever comes late, or turns the sound on, hears it from the right place.
  * The plop of a fishing float and of a catch that leaves the water come from the same device, and so do the
- * crackle of a fire near by and a dog's voice (dog-voice.ts).
+ * crackle of a fire near by, a dog's voice (dog-voice.ts), a hen's, and the blocks where somebody builds (hen-voice.ts).
  *
  * A browser lets a page sound only once somebody clicked or pressed a key: `wake` is for that moment.
  */
@@ -57,8 +59,10 @@ export function crackling({ distance, closed }: Pick<Burning, "distance" | "clos
   return loud < 0.03 ? 0 : loud;
 }
 
-/** A dog that calls. */
-export interface Called extends Call, From {}
+/** A dog that calls, a hen that clucks, or blocks that are set down. */
+export type Called = From & (Call | (Cluck & { readonly kind: "cluck" }) | (Brought & { readonly kind: "blocks" }));
+/** So many of them are remembered, so that none is heard twice when another one comes in between. */
+const REMEMBERED = 8;
 
 /** A splash that is older than this, in seconds, is over. */
 const FRESH = 0.25;
@@ -307,8 +311,8 @@ export class Flute {
   #quietSince: number | undefined;
   /** The splash that was heard last. */
   #splashed: string | undefined;
-  /** The dog's call that was heard last. */
-  #called: string | undefined;
+  /** The calls that were heard last. */
+  readonly #called: string[] = [];
 
   constructor(on: boolean, make: () => AudioContext = () => new AudioContext()) {
     this.#on = on;
@@ -362,12 +366,15 @@ export class Flute {
       this.#splashed = splash.key;
       if (splash.age < FRESH) plop(ctx, way, splash.size, fishing);
     }
-    if (called && called.key !== this.#called) {
-      this.#called = called.key;
+    if (called && !this.#called.includes(called.key)) {
+      this.#called.push(called.key);
+      if (this.#called.length > REMEMBERED) this.#called.shift();
       const side = ctx.createStereoPanner();
       side.pan.value = called.pan * 0.7;
       side.connect(ctx.destination);
-      speak(ctx, way.breath, side, called, hearing(called.distance));
+      if (called.kind === "cluck") cluck(ctx, way.breath, side, called, clucking(called.distance));
+      else if (called.kind === "blocks") knock(ctx, way.breath, side, called, hearing(called.distance));
+      else speak(ctx, way.breath, side, called, hearing(called.distance));
     }
     if (!heard) return this.#hush();
     const now = ctx.currentTime, at = heard.at / 1000;

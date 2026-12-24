@@ -7,10 +7,10 @@ import type { Done } from "../deeds.ts";
 import { AnimalController, animalClip } from "./animal.ts";
 
 const runtime = new URL("../../../../../assets/runtime/creatures/", import.meta.url);
-async function load(name: string): Promise<Group & { controller: (id?: string) => AnimalController }> {
+async function load(name: string): Promise<Group & { controller: (id?: string, species?: string) => AnimalController }> {
   const b = readFileSync(new URL(`${name}.glb`, runtime));
   const gltf = await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, "");
-  return Object.assign(gltf.scene, { controller: (id = "ent_000101") => new AnimalController(gltf.scene, gltf.animations, id) });
+  return Object.assign(gltf.scene, { controller: (id = "ent_000101", species?: string) => new AnimalController(gltf.scene, gltf.animations, id, species) });
 }
 
 const did = (deed: Done["deed"], age = 0): Done => ({ key: `1 ${deed}`, animalId: "ent_000101", deed, age });
@@ -185,4 +185,16 @@ test.each(["animal.sheep", "animal.rabbit"])("%s stays on the ground in every cl
   }
   const size = new Box3().setFromObject(animal).getSize(new Vector3());
   expect(size.length()).toBeLessThan(2);
+});
+
+test("a hen runs from a speed at which a sheep still walks, and keeps step", async () => {
+  const model = await load("animal.hen"), hen = model.controller("ent_000121", "animal.hen");
+  for (const [mode, speed, clip] of [["graze", 0, "graze"], ["walk", 0.5, "walk"], ["flee", 1.8, "run"], ["rest", 0, "rest"], ["sleep", 0, "sleep"], ["flee", 0, "idle"]] as const) {
+    hen.update(1 / 60, mode, speed);
+    expect(hen.current, mode).toBe(clip);
+  }
+  const sheep = (await load("animal.hen")).controller("ent_000121", "animal.sheep");
+  sheep.update(1 / 60, "walk", 1.3);
+  hen.update(1 / 60, "walk", 1.3);
+  expect([sheep.current, hen.current]).toEqual(["walk", "run"]);
 });
