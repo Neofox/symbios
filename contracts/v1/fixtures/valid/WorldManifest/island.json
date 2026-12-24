@@ -392,7 +392,7 @@
     "everyMillis": 3600000,
     "staysMillis": 129600000,
     "most": 14,
-    "strays": [{"species": "animal.dog", "afterMillis": 21600000, "where": ["sand", "dune_sand"], "byTheSea": true}],
+    "strays": [{"species": "animal.dog", "afterMillis": 3600000, "where": ["sand", "dune_sand"], "byTheSea": true}],
     "kinds": [
       {"itemType": "curio.shell", "weight": 30, "where": ["sand", "dune_sand"], "byTheSea": true},
       {"itemType": "curio.driftwood", "weight": 16, "where": ["sand", "dune_sand"], "byTheSea": true},

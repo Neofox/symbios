@@ -6770,7 +6770,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
       "strays": [
         {
           "species": "animal.dog",
-          "afterMillis": 21600000,
+          "afterMillis": 3600000,
           "where": [
             "sand",
             "dune_sand"
