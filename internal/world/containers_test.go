@@ -169,10 +169,10 @@ func TestThingsTurnUp(t *testing.T) {
 		s.Tick += c.Tick(FindSystem{}.Cadence(s))
 		(FindSystem{}).Step(s, out)
 		for _, d := range out.Events {
-			if e := d.Payload.EntityCreatedEvent; e != nil && e.Kind != c.EntityKindAnimal { // for the dog see tame_test.go
+			if e := d.Payload.EntityCreatedEvent; e != nil && e.Kind != c.EntityKindAnimal && e.AssetID != rules.Trade.AssetID { // dog and boat have separate tests
 				made = append(made, e.EntityID)
 			}
-			if e := d.Payload.EntityRemovedEvent; e != nil {
+			if e := d.Payload.EntityRemovedEvent; e != nil && e.Reason != c.EntityRemovalReasonSailedAway {
 				if e.Reason != c.EntityRemovalReasonWashedAway {
 					t.Errorf("%s went because of %s", e.EntityID, e.Reason)
 				}
