@@ -129,7 +129,7 @@ describe("LetterCard", () => {
 
   async function card(letters: Letter[], postLetter = vi.fn(async (_: string, l: { words: string; name?: string }): Promise<Letter> => mine(50, l))) {
     const box: Mailbox = new Mailbox({ letters: async () => letters, postLetter }, "wld_island", store(), () => shown.update());
-    const shown: LetterCard = new LetterCard(box, clock, () => {});
+    const openSong = vi.fn(), shown: LetterCard = new LetterCard(box, clock, () => {}, openSong);
     await box.load();
     const el = shown.el as unknown as FakeElement;
     const [words, name, send, answer, left] = [el.all("textarea")[0]!, el.all("input")[0]!, el.all("send")[0]!, el.all("answer")[0]!, el.all("top")[0]!.children[1]!];
@@ -141,7 +141,7 @@ describe("LetterCard", () => {
       words.value = text;
       (words.oninput as () => void)();
     };
-    return { box, shown, el, words, name, send, answer, left, submit, write, postLetter };
+    return { box, shown, el, words, name, send, answer, left, submit, write, postLetter, openSong };
   }
 
   it("shows whose letter it is, and what became of a visitor's", async () => {
@@ -160,8 +160,36 @@ describe("LetterCard", () => {
     shown.name = evil;
     expect(el.all("letter").flatMap((s) => s.all("words")).map((w) => w.textContent)).toEqual([evil, evil]);
     expect(page.markup.join("")).not.toContain("<img");
-    expect((sheet(pip(1, { words: evil }), evil, clock) as unknown as FakeElement).textContent).toContain(evil);
+    expect((sheet(pip(1, { words: evil }), evil, clock, vi.fn()) as unknown as FakeElement).textContent).toContain(evil);
     expect(page.markup.join("")).not.toContain("<img");
+  });
+
+  it("opens a performance only when the visitor presses the invitation in the creature's letter", async () => {
+    const id = "cmd_song1234", words = `${evil}\nA tune for you.\n\n?song=${id}`;
+    const { el, box, openSong } = await card([]);
+    box.hear(posted(pip(1, { words })));
+    const letter = el.all("letter")[0]!, button = letter.all("button")[0]!;
+    expect(letter.all("words")[0]!.textContent).toBe(`${evil}\nA tune for you.`);
+    expect(letter.textContent).not.toContain(id);
+    expect(page.markup.join("")).not.toContain("<img");
+    expect(button.textContent).toBe("Hear this tune");
+    expect(openSong).not.toHaveBeenCalled();
+    (button.onclick as () => void)();
+    expect(openSong).toHaveBeenCalledExactlyOnceWith(id);
+  });
+
+  it("leaves visitor invitations, URLs and malformed or repeated suffixes as plain text", async () => {
+    const line = "?song=cmd_song1234";
+    const letters = [
+      mine(1, { words: `A tune.\n\n${line}` }),
+      ...[`https://example.org/${line}`, "?song=cmd_bad", `${line}&more`, `${line}\n`, `${line}\nMore`,
+        `${line}\n\n${line}`, "?song=cmd_song%31%32%33%34", evil].map((s, i) => pip(i + 2, { words: `A tune.\n\n${s}` })),
+      pip(20, { words: `A tune.\n${line}` }),
+    ];
+    const { el } = await card(letters);
+    const sheets = el.all("letter");
+    expect(sheets.map(s => s.all("words")[0]!.textContent)).toEqual(letters.map(l => l.words));
+    expect(sheets.flatMap(s => [...s.all("button"), ...s.all("a")])).toHaveLength(0);
   });
 
   it("keeps the sheets that did not change, and turns one that was read", async () => {
@@ -283,7 +311,7 @@ describe("LetterCard", () => {
 
   it("tells what there is while no letter is there", async () => {
     const box: Mailbox = new Mailbox({ letters: async () => { throw new Error("down"); }, postLetter: async () => mine(1) }, "wld_island", store(), () => shown.update());
-    const shown: LetterCard = new LetterCard(box, clock, () => {});
+    const shown: LetterCard = new LetterCard(box, clock, () => {}, vi.fn());
     const says = () => (shown.el as unknown as FakeElement).all("page")[0]!.children[0]!.textContent;
     expect(says()).toBe("The letters are on their way.");
     vi.useFakeTimers();
