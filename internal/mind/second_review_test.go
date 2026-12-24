@@ -171,3 +171,27 @@ func TestItKeepsWhatTheStepNeeds(t *testing.T) {
 		}
 	}
 }
+
+// After a carving the blank stone in its pack no longer calls, and after three
+// it wants to do something else. Some hours later all that is forgotten.
+func TestAnItchRestsWhenItWasScratched(t *testing.T) {
+	m := newborn(t, 3, 400_000)
+	o := contracts.Observation{Tick: m.Tick}
+	o.Self.Inventory = &contracts.Inventory{Capacity: 16, Items: []contracts.ItemStack{{ItemType: "furniture.carving", Quantity: 2}, {ItemType: "furniture.easel", Quantity: 1}}}
+	itches := func() string { return strings.Join(m.itches(o, nil), "\n") }
+	if all := itches(); !strings.Contains(all, "nobody has carved yet") || !strings.Contains(all, "an empty easel") {
+		t.Errorf("at first: %s", all)
+	}
+	m.Inner.Works = []Opus{{m.Tick - 100, `carved a stone, "One"`}}
+	if all := itches(); strings.Contains(all, "nobody has carved yet") || !strings.Contains(all, "an empty easel") || strings.Contains(all, "quite different") {
+		t.Errorf("after one carving: %s", all)
+	}
+	m.Inner.Works = append(m.Inner.Works, Opus{m.Tick - 60, `carved a stone, "Two"`}, Opus{m.Tick - 20, `carved a stone, "Three"`})
+	if all := itches(); !strings.Contains(all, "you have carved 3 times in a short while") {
+		t.Errorf("after three carvings: %s", all)
+	}
+	m.Tick += 100_000
+	if all := itches(); !strings.Contains(all, "nobody has carved yet") || strings.Contains(all, "quite different") {
+		t.Errorf("hours later: %s", all)
+	}
+}

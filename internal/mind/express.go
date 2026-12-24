@@ -384,6 +384,9 @@ func (m *Mind) express(o contracts.Observation, seen []thing, s *Step, last Verb
 			return m.act(s, Idea{Verb: Think, Why: "It stands before the " + plain(t.kind) + " and thinks about what it should look like."}, contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: 3000}}, o), ""
 		}
 		if s.Work = s.Sketch.drawn(s.Do); s.Work == nil { // its own quick sketch has to do
+			if m.Thinking.Sketched >= perDayDrawings {
+				return stuck, "drawn_out"
+			}
 			return stuck, "no_picture"
 		}
 	}
@@ -586,6 +589,17 @@ func (m *Mind) letters() []string {
 	return out[max(0, len(out)-6):]
 }
 
+// madeOf counts the works of one sort that it made within some time.
+func (m *Mind) madeOf(sort string, millis int64) int {
+	n := 0
+	for _, w := range m.Inner.Works {
+		if strings.HasPrefix(w.Text, sort) && m.Tick-w.Tick < m.ticks(millis) {
+			n++
+		}
+	}
+	return n
+}
+
 // itches are what its hands would like to do with what is at hand. A thought may
 // give in to them or not.
 func (m *Mind) itches(o contracts.Observation, seen []thing) []string {
@@ -594,8 +608,17 @@ func (m *Mind) itches(o contracts.Observation, seen []thing) []string {
 	if n := len(in.Mail); n > 0 && !in.Mail[n-1].Mine {
 		out = append(out, in.Mail[n-1].From+" wrote to you and has no answer yet")
 	}
+	did := map[Deed]string{DoPaint: "painted", DoCarve: "carved", DoWrite: "wrote", DoPlay: "played"}
+	for _, do := range []Deed{DoPaint, DoCarve, DoWrite, DoPlay} {
+		if n := m.madeOf(did[do], 2*3_600_000); n >= 3 {
+			out = append(out, fmt.Sprintf("you have %s %d times in a short while, and your paws would like to do something quite different", did[do], n))
+		}
+	}
 	for _, do := range []Deed{DoPaint, DoCarve, DoWrite} {
 		want, what := surfaces[do], map[Deed]string{DoPaint: "an empty easel, and nothing painted on it", DoCarve: "a stone that nobody has carved yet", DoWrite: "a sign with nothing on it"}[do]
+		if m.madeOf(did[do], 90*60_000) > 0 {
+			continue // it has just done that, and other things want to be done too
+		}
 		if held(o, want.item) > 0 {
 			out = append(out, "you carry "+what)
 		} else if slices.ContainsFunc(seen, func(t thing) bool {
@@ -630,9 +653,7 @@ func (m *Mind) itches(o contracts.Observation, seen []thing) []string {
 	case d != nil && d.Making != "" && m.Tick-d.At > m.ticks(2*3_600_000):
 		out = append(out, "on your machine something waits for you: "+short(d.Making, 160))
 	}
-	if (held(o, flute) > 0 || held(o, drum) > 0) && !slices.ContainsFunc(in.Works, func(w Opus) bool {
-		return strings.HasPrefix(w.Text, "played") && m.Tick-w.Tick < m.ticks(90*60_000)
-	}) {
+	if (held(o, flute) > 0 || held(o, drum) > 0) && m.madeOf("played", 90*60_000) == 0 {
 		out = append(out, "you have something to make music with, and have not played for a while")
 	}
 	if o.Self.Inventory != nil && (in.Project == nil || in.Project.Building == nil) {

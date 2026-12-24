@@ -482,6 +482,8 @@ func (r Result) words() string {
 		return "it knows no water near by to fish in"
 	case Result(contracts.ActionReasonCodeNotARod):
 		return "one cannot fish with that"
+	case "drawn_out":
+		return "it has drawn and carved so much today that nothing comes to its mind any more, and tomorrow is another day"
 	case "no_picture":
 		return "it could not think of what it should look like"
 	case "no_letters":
