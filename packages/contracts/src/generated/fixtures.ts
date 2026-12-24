@@ -2885,7 +2885,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         ]
       },
       "warmth": {
-        "feltCelsius": -0.8
+        "feltCelsius": -3.3
       }
     },
     "workshop": {
@@ -3668,13 +3668,13 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
     "recentEvents": [],
     "environment": {
       "timeOfDay": 0.25,
-      "daylight": 0.00429625,
+      "daylight": 0.00420175,
       "region": "northeast",
-      "seasonalCondition": "cool_wet",
+      "seasonalCondition": "freezing",
       "variables": [
         {
           "variable": "daylight",
-          "value": 0.00429625,
+          "value": 0.00420175,
           "unit": "relative",
           "source": "simulated",
           "freshness": "fresh",
@@ -3682,7 +3682,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "variable": "air_temperature",
-          "value": 0.1,
+          "value": -2.2,
           "unit": "celsius",
           "source": "simulated",
           "freshness": "fresh",
@@ -3690,7 +3690,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "variable": "humidity",
-          "value": 68.3,
+          "value": 67.4,
           "unit": "percent",
           "source": "simulated",
           "freshness": "fresh",
@@ -3706,7 +3706,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "variable": "cloud_cover",
-          "value": 0.515,
+          "value": 0.533,
           "unit": "relative",
           "source": "simulated",
           "freshness": "fresh",
@@ -3714,7 +3714,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "variable": "wind_speed",
-          "value": 1.9,
+          "value": 2,
           "unit": "meters_per_second",
           "source": "simulated",
           "freshness": "fresh",
@@ -4107,7 +4107,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         ]
       },
       "warmth": {
-        "feltCelsius": -0.8
+        "feltCelsius": -3.3
       }
     },
     "workshop": {
@@ -4917,13 +4917,13 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
     "recentEvents": [],
     "environment": {
       "timeOfDay": 0.2501388888888889,
-      "daylight": 0.00491,
+      "daylight": 0.004802,
       "region": "northeast",
-      "seasonalCondition": "cool_wet",
+      "seasonalCondition": "freezing",
       "variables": [
         {
           "variable": "daylight",
-          "value": 0.00491,
+          "value": 0.004802,
           "unit": "relative",
           "source": "simulated",
           "freshness": "fresh",
@@ -4931,7 +4931,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "variable": "air_temperature",
-          "value": 0.1,
+          "value": -2.2,
           "unit": "celsius",
           "source": "simulated",
           "freshness": "fresh",
@@ -4939,7 +4939,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "variable": "humidity",
-          "value": 68.3,
+          "value": 67.4,
           "unit": "percent",
           "source": "simulated",
           "freshness": "fresh",
@@ -4955,7 +4955,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "variable": "cloud_cover",
-          "value": 0.515,
+          "value": 0.533,
           "unit": "relative",
           "source": "simulated",
           "freshness": "fresh",
@@ -4963,7 +4963,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "variable": "wind_speed",
-          "value": 1.9,
+          "value": 2,
           "unit": "meters_per_second",
           "source": "simulated",
           "freshness": "fresh",

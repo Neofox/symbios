@@ -88,7 +88,7 @@ nothing came of not drinking.**
 
 ## Three years in five climates
 
-Still running.
+All five ran to their end on 24 December. The independent check is running.
 
 ## Pip keeps its island
 
@@ -111,7 +111,7 @@ the mind along.**
 | Runtime, 105; door, commands, contracts, blocks, gatekeeper | pass |
 | World Lab, 221 | pass |
 | Both recorded trips | verified; [the workshop trip](../2026-12-15-w6/trip.md) was scouted again, and three plants have other numbers |
-| Mind, its models and its live loop | pass |
+| Mind, 83; its models and its live loop | pass, 2 skipped, which are studies that run only when asked |
 | Postgres: store, runtime parity and restarts, the mind's database, dying | pass |
 | Viewer, 1,062, types and build | pass |
 | End to end (`make smoke`) | pass |
