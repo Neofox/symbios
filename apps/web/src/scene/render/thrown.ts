@@ -1,4 +1,4 @@
-import type { AnimalPrey, Bounds3, Slug, Vec3 } from "@symbios/contracts";
+import type { Aabb, AnimalPrey, Slug, Vec3 } from "@symbios/contracts";
 import { Box3, BufferAttribute, BufferGeometry, Group, MathUtils, Mesh, type Object3D, Vector3 } from "three";
 import { VoxelGrid } from "../voxel/grid.ts";
 import { meshVoxels } from "../voxel/mesher.ts";
@@ -31,7 +31,7 @@ export function flightAt(from: Vec3, to: Vec3, seconds: number, out: Vector3): {
 const LONG = 0.72, THICK = 0.22;
 
 /** How a thing lies between the teeth: its longest side across, and small enough. */
-export function inMouth({ min, max }: Bounds3): { turn: "none" | "y" | "z"; scale: number } {
+export function inMouth({ min, max }: Aabb): { turn: "none" | "y" | "z"; scale: number } {
   const x = max.x - min.x, y = max.y - min.y, z = max.z - min.z;
   const turn = x >= y && x >= z ? "none" : z >= y ? "y" : "z";
   const long = Math.max(x, y, z), thick = x + y + z - long - Math.min(x, y, z);

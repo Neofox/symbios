@@ -255,7 +255,7 @@
     },
     {
       "assetId": "creature.prototype",
-      "version": 6,
+      "version": 7,
       "category": "creature",
       "source": {
         "path": "assets/source/creatures/creature.prototype.asset.ts",
@@ -263,7 +263,7 @@
       },
       "runtime": {
         "path": "assets/runtime/creatures/creature.prototype.glb",
-        "sizeBytes": 177888,
+        "sizeBytes": 198980,
         "triangles": 1442
       },
       "dimensionsVoxels": {
@@ -398,6 +398,31 @@
           "name": "pick_up",
           "loop": true,
           "durationMillis": 3000
+        },
+        {
+          "name": "call",
+          "loop": false,
+          "durationMillis": 1000
+        },
+        {
+          "name": "feed",
+          "loop": false,
+          "durationMillis": 1500
+        },
+        {
+          "name": "throw",
+          "loop": false,
+          "durationMillis": 1500
+        },
+        {
+          "name": "stroke",
+          "loop": true,
+          "durationMillis": 3000
+        },
+        {
+          "name": "point",
+          "loop": false,
+          "durationMillis": 1000
         },
         {
           "name": "sit",

@@ -26,7 +26,7 @@ function lowest(o: Object3D): number {
 test("an animal walks when it moves and does what it does when it stands", () => {
   expect(animalClip("graze", 0)).toBe("graze");
   expect(animalClip("sleep", 0)).toBe("sleep");
-  expect(animalClip("watch", 0)).toBe("idle");
+  expect(animalClip("watch", 0)).toBe("watch");
   // Between two of the server's words the picture decides: no walking on the spot, no sliding.
   expect(animalClip("walk", 0)).toBe("idle");
   expect(animalClip("graze", 0.5)).toBe("walk");

@@ -5,7 +5,7 @@ import { SEAT_TOP, SITS_OUT } from "./desk.ts";
 
 /**
  * Where a creature's model is drawn when that is not its own position: in a bed, on a seat or a rug, at a
- * machine or against a ladder's rungs. The kernel's walk ends beside a bed, a seat or a desk and climbs up the middle
+ * machine, against a ladder's rungs or right before an animal that it strokes. The kernel's walk ends beside a bed, a seat or a desk and climbs up the middle
  * of a ladder's cell, and the entity stays there. Pure and cosmetic.
  */
 
@@ -14,7 +14,7 @@ export interface Stance extends Vec3 {
 }
 
 export interface Perch extends Stance {
-  readonly kind: "bed" | "seat" | "rug" | "desk" | "ladder";
+  readonly kind: "bed" | "seat" | "rug" | "desk" | "ladder" | "beside";
   /** The same while the creature stays on the same bed, on the same seat, at the same desk or in the same column of rungs. */
   readonly id: string;
   /** On a ladder: how far up its block the creature is, from 0 to 1. The rungs repeat with each block. */
@@ -50,6 +50,8 @@ const SEAT_METERS = { min: 0.2, max: 0.75 };
 export const RUG_METERS = 0.1;
 /** A bed this near the creature's middle, on its floor, is the one it sleeps in. */
 const BED_REACH = 0.8;
+/** From the middle of a creature to that of an animal whose head is under its paw, and the farthest that it is moved for it, in metres. */
+const STROKES = 1.15, STEPS_UP = 0.7;
 /** Feet this far over the floor are on the rungs. */
 const OFF_FLOOR = 0.04;
 
@@ -85,7 +87,18 @@ export function perchFor(pose: Vec3 & Pick<VisualPose, "yaw" | "visualSpeed" | "
   const { activity } = pose;
   if (liesDown(asleep, activity)) return bedPerch(pose, around);
   if (activity?.kind === "rest" && activity.phase === "perform") return seatPerch(pose, around);
+  if (activity?.kind === "handle_animal" && activity.how === "stroke" && activity.phase === "perform") return strokePerch(pose, around);
   return ladderPerch(pose, around);
+}
+
+/** So near to an animal that its paw is on it, on the way between them. */
+function strokePerch(pose: Vec3 & Pick<VisualPose, "yaw" | "activity">, { entities }: Surroundings): Perch | undefined {
+  const animal = entities.get(pose.activity?.targetEntityId ?? "");
+  if (!animal) return undefined;
+  const { x, z } = animal.transform.position, dx = x - pose.x, dz = z - pose.z, far = Math.hypot(dx, dz);
+  if (far < 0.05) return undefined;
+  const step = Math.max(-STEPS_UP / 2, Math.min(STEPS_UP, far - STROKES)) / far;
+  return { kind: "beside", id: `beside ${animal.id}`, x: pose.x + dx * step, y: pose.y, z: pose.z + dz * step, yaw: Math.atan2(dx, dz) };
 }
 
 /** The bed the sleep names; a sleeper whose target is not known has the bed it stands next to. */

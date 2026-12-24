@@ -1,4 +1,4 @@
-import type { Activity, Entity, Vec3 } from "@symbios/contracts";
+import type { Activity, AnimalHandling, Entity, Vec3 } from "@symbios/contracts";
 import { type AnimationAction, type AnimationClip, AnimationMixer, Euler, LoopOnce, LoopRepeat, MathUtils, type Object3D, Quaternion, Vector3 } from "three";
 import { type VisualPose, wrapAngle } from "../stream/interpolation.ts";
 import type { Ground } from "../blocks/ground.ts";
@@ -20,7 +20,8 @@ import type { Perch, Stance } from "./perch.ts";
  */
 
 export type ClipName = "idle" | "walk" | "run" | "gather" | "eat" | "drink" | "sleep" | "rest" | "plant" | "water" | "craft" | "work" | "inspect"
-  | "climb" | "cling" | "ladder_work" | "dig" | "dig_ahead" | "build" | "build_ahead" | "pick_up" | "sit" | "wake" | "tired" | "play" | "drum" | "fish" | "type";
+  | "climb" | "cling" | "ladder_work" | "dig" | "dig_ahead" | "build" | "build_ahead" | "pick_up" | "sit" | "wake" | "tired" | "play" | "drum" | "fish" | "type"
+  | "call" | "feed" | "stroke" | "throw" | "point";
 
 /** What the clip depends on besides the activity itself. */
 export interface Around {
@@ -77,6 +78,9 @@ function worksOnLadder(activity: Activity | undefined): boolean {
   return kind === "dig" || kind === "build_block" || kind === "place" || kind === "pick_up" || kind === "clear" || kind === "gather" || kind === "fish";
 }
 
+/** What it does with an animal. */
+const HANDLING: Record<AnimalHandling, ClipName> = { call: "call", feed: "feed", stroke: "stroke", throw: "throw", name: "point" };
+
 function performClip(activity: Activity, around: Around): ClipName {
   switch (activity.kind) {
     case "gather":
@@ -117,6 +121,8 @@ function performClip(activity: Activity, around: Around): ClipName {
       return "fish";
     case "inspect":
       return "inspect";
+    case "handle_animal":
+      return activity.how ? HANDLING[activity.how] : "inspect";
     case "move_to":
     case "wait":
       return "idle";
@@ -124,7 +130,9 @@ function performClip(activity: Activity, around: Around): ClipName {
 }
 
 /** The clips that turn the body toward the action's target, or toward the fire that it rests at. */
-const AIMED: ReadonlySet<ClipName> = new Set(["rest", "work", "craft", "gather", "plant", "water", "dig", "dig_ahead", "build", "build_ahead", "pick_up", "fish"]);
+const AIMED: ReadonlySet<ClipName> = new Set(["rest", "work", "craft", "gather", "plant", "water", "dig", "dig_ahead", "build", "build_ahead", "pick_up", "fish", "call", "feed", "throw", "point"]);
+/** The clips that last as long as their action. What leaves the paw at the end of one leaves it at the end of the other. */
+const TIMED: ReadonlySet<string> = new Set(["call", "feed", "stroke", "throw", "point"]);
 
 /** Falls back gracefully when an asset lacks a clip. */
 const FALLBACK: Record<ClipName, ClipName[]> = {
@@ -156,6 +164,11 @@ const FALLBACK: Record<ClipName, ClipName[]> = {
   drum: ["gather", "idle"],
   fish: ["rest", "idle"],
   type: ["sit", "rest", "idle"],
+  call: ["idle"],
+  feed: ["gather", "idle"],
+  stroke: ["gather", "idle"],
+  throw: ["gather", "idle"],
+  point: ["inspect", "idle"],
 };
 
 /** Below this energy it stands slumped. */
@@ -165,7 +178,7 @@ const AHEAD = 0.5;
 /** Faster than this up or down a ladder it climbs (m/s). */
 const CLIMB_SPEED = 0.1;
 /** Seconds to move onto a perch and off it, and the height of the hop on the way (metres). */
-const EASE: Record<Perch["kind"], { seconds: number; hop: number }> = { bed: { seconds: 0.9, hop: 0.14 }, seat: { seconds: 0.7, hop: 0.1 }, desk: { seconds: 0.7, hop: 0.1 }, rug: { seconds: 0.8, hop: 0.06 }, ladder: { seconds: 0.2, hop: 0 } };
+const EASE: Record<Perch["kind"], { seconds: number; hop: number }> = { bed: { seconds: 0.9, hop: 0.14 }, seat: { seconds: 0.7, hop: 0.1 }, desk: { seconds: 0.7, hop: 0.1 }, rug: { seconds: 0.8, hop: 0.06 }, ladder: { seconds: 0.2, hop: 0 }, beside: { seconds: 0.5, hop: 0 } };
 /** When the eyes are shut in the stretch and the yawn, as parts of the clip. */
 const SHUT: Partial<Record<ClipName, readonly [number, number]>> = { wake: [0.36, 0.66], tired: [0.53, 0.73] };
 /** How far a tired creature's eyes open. */
@@ -177,6 +190,8 @@ const ACROSS = new Vector3(1, 0, 0), TURN = new Quaternion();
 /** Seconds of the crossfade into `next`. Lying down and getting up take as long as the way to the bed. */
 function fadeSeconds(prev: string | undefined, next: string): number {
   if (prev === "sleep" || next === "sleep") return 0.65;
+  // The arm swings on after what it threw.
+  if (prev === "throw" || prev === "feed") return 0.45;
   const rungs = (n: string | undefined) => n === "climb" || n === "cling" || n === "ladder_work";
   return rungs(prev) || rungs(next) ? 0.18 : 0.28;
 }
@@ -204,6 +219,8 @@ export class CreatureController {
   lift = 0;
   /** Seconds of the world's time. Its paws strike the keys by them, and its machine writes by them (typing.ts). */
   clock = 0;
+  /** Seconds since its action began, by the same time. */
+  into = 0;
   readonly #muzzle: Object3D | undefined;
   readonly #restPosition: Vector3;
   readonly #restYaw: number;
@@ -322,6 +339,9 @@ export class CreatureController {
       // One loop is one block of rungs, so the paws and boots stay on theirs at any speed, up or down.
       cur.timeScale = 0;
       cur.time = perch.rung * cur.getClip().duration;
+    } else if (cur && TIMED.has(this.#current!)) {
+      cur.timeScale = 0;
+      cur.time = MathUtils.clamp(this.into, 0, cur.getClip().duration - 1e-3);
     } else if (cur && this.#current === "type") {
       cur.timeScale = 0;
       cur.time = MathUtils.euclideanModulo(this.clock, ROUND);
@@ -349,7 +369,7 @@ export class CreatureController {
 
     // Gaze: turn the head toward the target, limited, and only when awake and not walking fast.
     const sleeping = this.#current === "sleep";
-    const seated = perch !== undefined && perch.kind !== "ladder";
+    const seated = perch !== undefined && perch.kind !== "ladder" && perch.kind !== "beside";
     const turned = this.#yawOffset + this.#shift.yaw;
     const g = targetLocalYaw !== undefined && !sleeping && !seated && want !== "drink" ? MathUtils.clamp(wrapAngle(targetLocalYaw - turned), -0.7, 0.7) : 0;
     this.#gaze += (g - this.#gaze) * Math.min(1, dt * 4);
