@@ -599,7 +599,7 @@ func (m *Mind) hints(t thing) string {
 		out += ", " + string(*t.scenery.Stage)
 	}
 	if t.entity != nil {
-		if state := t.entity.StationState; state != nil && t.kind == campfire {
+		if state := t.entity.StationState; state != nil && isHearth(t.kind) {
 			out += map[contracts.ObservedStationState]string{contracts.ObservedStationStateRunning: ", a fire burns in it", contracts.ObservedStationStateReady: ", burnt down, something is left in the ashes", contracts.ObservedStationStateIdle: ", no fire in it"}[*state]
 		} else if state != nil {
 			out += ", " + string(*state)
@@ -1037,7 +1037,9 @@ func (m *Mind) means(w Wish, q Asking) (Step, string) {
 			s.Thing, s.Kind, s.Way = "", "", "" // then its hands find a place
 		}
 	case DoFire:
-		s = Step{Do: DoFire, Count: 1}
+		if s.Count = 1; !isHearth(s.Kind) {
+			s.Thing, s.Kind, s.Way = "", "", "" // then its hands find one
+		}
 	case DoIce:
 		if s.Count = 1; !strings.HasPrefix(s.Kind, "water.") {
 			s.Thing, s.Kind, s.Way = "", "", "" // then its hands find some
@@ -1157,7 +1159,7 @@ func (k *Known) waters(what string, do Deed) string {
 
 func isStation(kind string) bool {
 	switch strings.TrimPrefix(kind, "station.") {
-	case "workbench", "kiln", "loom", "mill", "still", "campfire":
+	case "workbench", "kiln", "loom", "mill", "still", "campfire", "stove":
 		return true
 	}
 	return false

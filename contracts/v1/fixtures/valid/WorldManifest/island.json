@@ -3805,6 +3805,7 @@
       {"itemType": "seed.oak", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 0, "buoyancy": 0, "edible": false, "seedSpecies": "flora.oak"},
       {"itemType": "seed.wheat", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 0, "buoyancy": 0, "edible": false, "seedSpecies": "flora.wheat", "sowingSoils": ["tilled_soil"]},
       {"itemType": "station.campfire", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 6, "buoyancy": -500, "edible": false},
+      {"itemType": "station.stove", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 6, "buoyancy": -500, "edible": false},
       {"itemType": "station.kiln", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 5, "buoyancy": -1000, "edible": false},
       {"itemType": "station.loom", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 3, "buoyancy": 500, "edible": false},
       {"itemType": "station.mill", "nutrition": 0, "fuel": 0, "heat": 0, "hardness": 5, "buoyancy": -1000, "edible": false},
@@ -3937,6 +3938,7 @@
       {"itemType": "station.workbench", "assetId": "station.workbench", "mode": "hands_on", "heatLimit": 0, "restrictedAir": false},
       {"itemType": "station.kiln", "assetId": "station.kiln", "mode": "processing", "heatLimit": 2, "restrictedAir": true},
       {"itemType": "station.campfire", "assetId": "station.campfire", "mode": "processing", "heatLimit": 1, "restrictedAir": false},
+      {"itemType": "station.stove", "assetId": "station.stove", "mode": "processing", "heatLimit": 1, "restrictedAir": false},
       {"itemType": "station.loom", "assetId": "station.loom", "mode": "hands_on", "heatLimit": 0, "restrictedAir": false},
       {"itemType": "station.mill", "assetId": "station.mill", "mode": "hands_on", "heatLimit": 0, "restrictedAir": false},
       {"itemType": "station.still", "assetId": "station.still", "mode": "processing", "heatLimit": 0, "restrictedAir": false}
@@ -3955,6 +3957,7 @@
       {"itemType": "station.workbench", "assetId": "station.workbench", "kind": "furniture", "affordances": ["inspect", "craft"]},
       {"itemType": "station.kiln", "assetId": "station.kiln", "kind": "furniture", "affordances": ["inspect", "craft"]},
       {"itemType": "station.campfire", "assetId": "station.campfire", "kind": "furniture", "affordances": ["inspect", "craft"], "lightPermille": 300, "lightRadiusMm": 3000},
+      {"itemType": "station.stove", "assetId": "station.stove", "kind": "furniture", "affordances": ["inspect", "craft"], "lightPermille": 300, "lightRadiusMm": 3000},
       {"itemType": "station.loom", "assetId": "station.loom", "kind": "furniture", "affordances": ["inspect", "craft"]},
       {"itemType": "station.mill", "assetId": "station.mill", "kind": "furniture", "affordances": ["inspect", "craft"]},
       {"itemType": "station.still", "assetId": "station.still", "kind": "furniture", "affordances": ["inspect", "craft"]},
@@ -4681,6 +4684,42 @@
       "fuelItemType": "block.log",
       "heatRequired": 1,
       "processMillis": 720000
+    },
+    {
+      "recipeId": "recipe.stove",
+      "inputs": [{"itemType": "block.cobble", "quantity": 6}, {"itemType": "material.wet_clay", "quantity": 2}],
+      "outputs": [{"itemType": "station.stove", "quantity": 1}],
+      "durationMillis": 5000
+    },
+    {
+      "recipeId": "recipe.stove_twig",
+      "inputs": [{"itemType": "material.twig", "quantity": 8}],
+      "outputs": [{"itemType": "material.charcoal", "quantity": 1}],
+      "durationMillis": 2000,
+      "stationAssetId": "station.stove",
+      "fuelItemType": "material.twig",
+      "heatRequired": 1,
+      "processMillis": 900000
+    },
+    {
+      "recipeId": "recipe.stove_plank",
+      "inputs": [{"itemType": "block.plank", "quantity": 6}],
+      "outputs": [{"itemType": "material.charcoal", "quantity": 1}],
+      "durationMillis": 2000,
+      "stationAssetId": "station.stove",
+      "fuelItemType": "block.plank",
+      "heatRequired": 1,
+      "processMillis": 1800000
+    },
+    {
+      "recipeId": "recipe.stove_log",
+      "inputs": [{"itemType": "block.log", "quantity": 3}],
+      "outputs": [{"itemType": "material.charcoal", "quantity": 1}],
+      "durationMillis": 2000,
+      "stationAssetId": "station.stove",
+      "fuelItemType": "block.log",
+      "heatRequired": 1,
+      "processMillis": 5400000
     },
     {
       "recipeId": "recipe.campfire_soup",

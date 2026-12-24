@@ -14120,6 +14120,15 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "edible": false
         },
         {
+          "itemType": "station.stove",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 6,
+          "buoyancy": -500,
+          "edible": false
+        },
+        {
           "itemType": "station.kiln",
           "nutrition": 0,
           "fuel": 0,
@@ -14996,6 +15005,13 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "restrictedAir": false
         },
         {
+          "itemType": "station.stove",
+          "assetId": "station.stove",
+          "mode": "processing",
+          "heatLimit": 1,
+          "restrictedAir": false
+        },
+        {
           "itemType": "station.loom",
           "assetId": "station.loom",
           "mode": "hands_on",
@@ -15058,6 +15074,17 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "itemType": "station.campfire",
           "assetId": "station.campfire",
+          "kind": "furniture",
+          "affordances": [
+            "inspect",
+            "craft"
+          ],
+          "lightPermille": 300,
+          "lightRadiusMm": 3000
+        },
+        {
+          "itemType": "station.stove",
+          "assetId": "station.stove",
           "kind": "furniture",
           "affordances": [
             "inspect",
@@ -17155,6 +17182,86 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         "fuelItemType": "block.log",
         "heatRequired": 1,
         "processMillis": 720000
+      },
+      {
+        "recipeId": "recipe.stove",
+        "inputs": [
+          {
+            "itemType": "block.cobble",
+            "quantity": 6
+          },
+          {
+            "itemType": "material.wet_clay",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "station.stove",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 5000
+      },
+      {
+        "recipeId": "recipe.stove_twig",
+        "inputs": [
+          {
+            "itemType": "material.twig",
+            "quantity": 8
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.charcoal",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.stove",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "processMillis": 900000
+      },
+      {
+        "recipeId": "recipe.stove_plank",
+        "inputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 6
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.charcoal",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.stove",
+        "fuelItemType": "block.plank",
+        "heatRequired": 1,
+        "processMillis": 1800000
+      },
+      {
+        "recipeId": "recipe.stove_log",
+        "inputs": [
+          {
+            "itemType": "block.log",
+            "quantity": 3
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.charcoal",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.stove",
+        "fuelItemType": "block.log",
+        "heatRequired": 1,
+        "processMillis": 5400000
       },
       {
         "recipeId": "recipe.campfire_soup",
