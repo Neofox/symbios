@@ -49,6 +49,7 @@ type Server struct {
 
 	doors  doorway
 	panels panels
+	played performanceIndex
 }
 
 // Handler returns the routed handler with the baseline middleware applied.
@@ -59,6 +60,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/worlds/{worldId}/snapshot", s.snapshot)
 	mux.HandleFunc("GET /v1/worlds/{worldId}/blocks", s.blockWorld)
 	mux.HandleFunc("GET /v1/worlds/{worldId}/events", s.events)
+	mux.HandleFunc("GET /v1/worlds/{worldId}/performances", s.performances)
 	mux.HandleFunc("GET /v1/worlds/{worldId}/stream", s.stream)
 	mux.HandleFunc("GET /v1/worlds/{worldId}/letters", s.letters)
 	mux.HandleFunc("POST /v1/worlds/{worldId}/letters", s.postLetter)
