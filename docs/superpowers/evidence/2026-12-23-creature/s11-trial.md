@@ -55,8 +55,21 @@ were full, and one gave up a chest for that. Their hands make room by themselves
 One of them met the dog. It gave it a berry on its second try, let it keep its distance, and said:
 "Easy, little dog. I won't come closer."
 
+With those repairs three more creatures lived such a morning, for $0.41. 87% of what they wanted
+worked, and nothing failed for want of room any more. They built a window for rabbits, a chair in
+the snow and three gardens. One carved eight stones in a row, because the next blank stone called
+each time: that itch now rests for an hour and a half after a work of its kind.
+
+## The second day
+
+It began on 24 December at 22:36. A letter woke the creature. Before six in the morning of the
+island it had thought up a post between an apple seed and a pool, made two signs for it and set them
+up, "The pool, do you ever get tired of holding the sky?" and "I get tired of holding it, but it keeps
+coming back. Maybe that is what pools are for", walked the way between them, answered the letter,
+and gone on.
+
 ## What this proves, and what not
 
 It proves that the creature lives a whole day on real models for less than seven cents, and that
 its computer and its repository work in earnest. It does not prove that its days are worth
-watching. For that the second day has to be looked at, with the changes above.
+watching. The second day began well, and has to be looked at to its end.
