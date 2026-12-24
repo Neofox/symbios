@@ -27,6 +27,8 @@ export interface Control {
   news?(): { count: number; what: string };
   /** Said when the pointer rests on it, with its key. */
   hint?: string;
+  /** Without it the button is always there. */
+  there?(): boolean;
   onClick(): void;
   active?(): boolean;
 }
@@ -118,6 +120,7 @@ export class Hud {
       this.refreshButtons();
     };
     this.addControl(button, tools);
+    if (c.there) this.#buttons.push(() => { button.hidden = !c.there!(); });
     if (c.active) this.#buttons.push(() => {
       const on = String(c.active!());
       if (button.getAttribute("aria-pressed") === on) return;
@@ -150,6 +153,11 @@ export class Hud {
     this.#dock.before(el);
   }
 
+  /** Puts a card right below the island's. */
+  addNews(el: HTMLElement): void {
+    this.#world.after(el);
+  }
+
   toggleTools(): void {
     this.#tools.hidden = !this.#tools.hidden;
   }
@@ -164,17 +172,18 @@ export class Hud {
   }
 
   /** The part of the page that no card covers. It reads the layout, so ask only when a card or the page changed. */
-  free(mind: HTMLElement | undefined, letters?: HTMLElement): Rect {
+  free(mind: HTMLElement | undefined, ...more: HTMLElement[]): Rect {
     const gap = 12;
     const all = { left: gap, top: gap, right: innerWidth - gap, bottom: innerHeight - gap };
     if (!this.visible) return all;
     const world = this.#world.getBoundingClientRect();
     const dock = this.#dock.getBoundingClientRect();
     const card = mind && !mind.hidden ? mind.getBoundingClientRect() : undefined;
-    const box = letters && !letters.hidden ? letters.getBoundingClientRect() : undefined;
+    // One that is hidden, or has no room beside another one, has no height.
+    const boxes = more.map((el) => el.getBoundingClientRect()).filter((r) => r.height > 0);
     return matchMedia(PHONE).matches
-      ? { ...all, top: world.bottom + gap, bottom: Math.min((card ?? dock).top, box?.top ?? Infinity) - gap }
-      : { ...all, left: Math.max(world.right, box?.right ?? 0) + gap, right: card ? card.left - gap : all.right };
+      ? { ...all, top: world.bottom + gap, bottom: Math.min((card ?? dock).top, ...boxes.map((r) => r.top)) - gap }
+      : { ...all, left: Math.max(world.right, ...boxes.map((r) => r.right)) + gap, right: card ? card.left - gap : all.right };
   }
 
   /** Tells when a card grew, shrank, opened or closed. */
