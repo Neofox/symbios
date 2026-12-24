@@ -5,7 +5,7 @@ import { upper } from "./ui.ts";
 /** What the page calls the things of the island. */
 
 /** Items whose slug alone would say too little. */
-const NAMES: Readonly<Record<string, string>> = { "tool.rod": "Fishing rod" };
+const NAMES: Readonly<Record<string, string>> = { "tool.rod": "Fishing rod", "furniture.ship_clock": "Ship’s clock" };
 
 /** "material.stone_axe" is a stone axe, and "seed.apple" is not an apple. */
 export function itemLabel(slug: string): string {
@@ -47,6 +47,11 @@ export function count(slug: string, n: number): string {
 export function listed(things: readonly ItemStack[]): string {
   const all = things.map((t) => count(t.itemType, t.quantity));
   return all.length < 2 ? all.join("") : `${all.slice(0, -1).join(", ")} and ${all.at(-1)}`;
+}
+
+/** The boat may give a single keepsake, a stack of goods, or several stacks. */
+export function reward(gives: readonly ItemStack[]): string {
+  return gives.length === 1 && gives[0]!.quantity === 1 ? some(gives[0]!.itemType) : listed(gives);
 }
 
 const PLACES = ["zeroth", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"] as const;
