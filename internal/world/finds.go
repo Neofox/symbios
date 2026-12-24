@@ -34,6 +34,18 @@ type lyingFind struct {
 	Until c.Tick     `json:"until"`
 }
 
+// savedFinds holds one state, or none in a world without rules for finds.
+type savedFinds struct {
+	Finds []*findState `json:"finds"`
+}
+
+func (s *State) savedFinds() savedFinds {
+	if s.finds == nil {
+		return savedFinds{Finds: []*findState{}}
+	}
+	return savedFinds{Finds: []*findState{s.finds}}
+}
+
 func (f *findState) UnmarshalJSON(data []byte) error {
 	type wire findState
 	return decodeCompleteRecord(data, (*wire)(f), "finds")
@@ -75,14 +87,14 @@ func (s *State) initFinds() {
 	s.finds = &findState{RNG: NewRand(s.Seed ^ h.Sum64()), Lying: []lyingFind{}}
 }
 
-func (s *State) restoreFinds(saved *findState) error {
-	if (saved != nil) != (s.bundle.manifest.Finds != nil) {
+func (s *State) restoreFinds(all savedFinds) error {
+	if want := s.bundle.manifest.Finds != nil; all.Finds == nil || want != (len(all.Finds) == 1) || len(all.Finds) > 1 {
 		return errors.New("world: checkpoint and manifest disagree on finds")
-	}
-	if saved == nil {
+	} else if !want {
 		return nil
 	}
-	if saved.RNG == nil || saved.Lying == nil || saved.Next < 0 || int64(len(saved.Lying)) > s.bundle.manifest.Finds.Most {
+	saved := all.Finds[0]
+	if saved == nil || saved.RNG == nil || saved.Lying == nil || saved.Next < 0 || int64(len(saved.Lying)) > s.bundle.manifest.Finds.Most {
 		return errors.New("world: invalid finds in the checkpoint")
 	}
 	seen := map[c.EntityID]bool{}

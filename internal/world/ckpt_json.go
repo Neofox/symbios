@@ -36,6 +36,7 @@ func newCheckpointJSONBudget(b *Bundle) *checkpointJSONBudget {
 			"affordances": checkpointList[contracts.ActionKind](12),
 			"items":       checkpointList[contracts.ItemStack](maxInventorySlots),
 			"picture":     checkpointList[contracts.PaintRow](24),
+			"pages":       checkpointList[string](maxPages),
 			"shape":       checkpointList[[]contracts.PaintRow](16),
 			"notes":       checkpointList[contracts.Note](96),
 		},
@@ -43,6 +44,7 @@ func newCheckpointJSONBudget(b *Bundle) *checkpointJSONBudget {
 			"commands":  checkpointList[CommandRecordState](maxEnvelopeBytes),
 			"eventSeqs": checkpointList[contracts.EventSeq](16),
 			"picture":   checkpointList[contracts.PaintRow](24),
+			"pages":     checkpointList[string](maxPages),
 			"shape":     checkpointList[[]contracts.PaintRow](16),
 			"notes":     checkpointList[contracts.Note](96),
 		},
@@ -78,7 +80,7 @@ func newCheckpointJSONBudget(b *Bundle) *checkpointJSONBudget {
 		tagAnimals: {"animals": checkpointList[animalMind](4096)},
 		tagMinds:   {"links": checkpointList[mindLink](4096)},
 		tagLetters: {"letters": checkpointList[contracts.Letter](maxLetters)},
-		tagFinds:   {"lying": checkpointList[lyingFind](64)},
+		tagFinds:   {"finds": checkpointList[*findState](1), "lying": checkpointList[lyingFind](64)},
 	}}
 }
 

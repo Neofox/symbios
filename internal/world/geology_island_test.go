@@ -22,6 +22,8 @@ func TestW5IslandMaterials(t *testing.T) {
 		"salt", "sulfur", "coal", "iron_ore", "gemstone", "iron_mosaic",
 		"brick_wall", "stone_wall", "thatch_roof", "wattle_wall", "dyed_plank", "yellow_tile",
 		"felt", "dyed_felt",
+		"red_plank", "red_felt", "red_tile", "blue_plank", "blue_felt", "blue_tile", "yellow_plank", "yellow_felt",
+		"green_plank", "green_felt", "green_tile", "black_plank", "black_felt", "black_tile", "white_plank", "white_felt", "white_tile",
 	}
 	if !slices.Equal(w.Materials, want) {
 		t.Fatalf("wrong opening material indices: %v", w.Materials)
