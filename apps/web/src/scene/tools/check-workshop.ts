@@ -11,7 +11,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { parse, type BlockPos, type WorldSnapshot } from "@symbios/contracts";
 import { chromium, type Browser, type Page } from "playwright-core";
-import type { Light, LineSegments, InstancedMesh } from "three";
+import type { InstancedMesh, Light } from "three";
 import { createServer as viteServer, type ViteDevServer } from "vite";
 import { ObserverClient } from "../../observer.ts";
 import type { CameraView } from "../render/camera.ts";
@@ -450,7 +450,7 @@ async function stills(p: Page) {
           blocks = ground.store,
           c = driver.store.entities.get(actor)!;
         const torch = scene.entities.object("ent_000012")?.getObjectByName("flame_point") as Light | undefined;
-        const rain = scene.scene.getObjectByName("regional rain") as LineSegments;
+        const rain = scene.scene.getObjectByName("rain") as InstancedMesh;
         const visible: string[] = [];
         scene.vegetation!.group.traverseVisible((o) => {
           const m = o as InstancedMesh;
@@ -482,7 +482,7 @@ async function stills(p: Page) {
           roof: roof && blocks.materials[roof.material],
           roofTop: roof?.topY,
           torch: torch?.visible && torch.intensity,
-          rainPoints: rain.visible ? rain.geometry.drawRange.count : 0,
+          raindrops: rain.count,
           kiln: driver.store.entities.get(kiln)?.job?.state,
           metrics: scene.metrics.snapshot(scene.renderer),
           warnings: [...scene.entities.warnings, ...scene.lib.warnings],
@@ -543,7 +543,7 @@ async function stills(p: Page) {
         assert.equal(state.probe.sample.material, "thatch_roof");
         assert.equal(state.probe.weather.region, "southwest");
         assert.equal(state.probe.weather.variables.find((v) => v.variable === "precipitation_rate")?.value, 8);
-        assert(state.rainPoints > 0 && state.probe.sample.filmMl > 0);
+        assert(state.raindrops > 0 && state.probe.sample.filmMl > 0);
         break;
     }
     const { metrics, ...fields } = state;
