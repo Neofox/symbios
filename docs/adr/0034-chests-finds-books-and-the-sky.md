@@ -48,8 +48,9 @@ full most of the time. Everything there was to find it had seen. And it built in
   sections. The bundle has 65 block materials, 161 items, 46 objects and 141 recipes.
 - With the finds switched off, the island is bit for bit what it was at ticks 0, 3,001, 12,000
   and 51,000. So the climate gates hold.
-- A find is an entity and gets the next free number. Plants that are born later get a higher one
-  than before.
+- Finds have numbers of their own (`ent_find000001`), for a script or a recording names what it
+  places by the next free number of the world. World Lab runs the island without finds all the
+  same: its audits account for every event.
 
 ## Alternatives
 
