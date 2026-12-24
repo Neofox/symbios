@@ -45,8 +45,9 @@ type Inner struct {
 	Free  contracts.Tick `json:"free"`           // since when it has nothing to do
 	// Ponder is what a small thought found worth a long one.
 	Ponder string `json:"ponder,omitzero"`
-	// Works are what it made of its own mind, Mail the letters, and Bell says that
-	// one waits in the box.
+	// Songs keeps the scores it can play from memory. Works is its account
+	// of all kinds of work, Mail the letters, and Bell says one is waiting.
+	Songs []Song `json:"songs,omitzero"`
 	Works []Opus `json:"works,omitzero"`
 	Mail  []Mail `json:"mail,omitzero"`
 	Bell  bool   `json:"bell,omitzero"`
@@ -172,6 +173,7 @@ type Scene struct {
 	Supposes  []string `json:"youSuppose,omitzero"`
 	Nothing   []string `json:"triedTogetherForNothing,omitzero"`
 	Past      []string `json:"yourPastProjects,omitzero"`
+	Songs     []string `json:"yourSongbook,omitzero"`
 	Works     []string `json:"yourWorks,omitzero"`
 	Letters   []string `json:"letters,omitzero"`
 	Machine   string   `json:"yourMachine,omitzero"`
@@ -209,7 +211,7 @@ type Plans struct {
 func (s *Scene) Shorten() bool {
 	var longest *[]string
 	most := 0
-	for _, l := range []*[]string{&s.Thoughts, &s.Works, &s.Letters, &s.Memos, &s.Past, &s.Day, &s.News, &s.NotFood, &s.Eaten, &s.From, &s.Makes, &s.Remembers, &s.Ground, &s.Supposes, &s.Nothing, &s.Sees} {
+	for _, l := range []*[]string{&s.Thoughts, &s.Works, &s.Songs, &s.Letters, &s.Memos, &s.Past, &s.Day, &s.News, &s.NotFood, &s.Eaten, &s.From, &s.Makes, &s.Remembers, &s.Ground, &s.Supposes, &s.Nothing, &s.Sees} {
 		n := 0
 		for _, line := range *l {
 			n += len(line)
@@ -446,6 +448,10 @@ func (m *Mind) scene(o contracts.Observation, p *pending) (Scene, map[string]Ref
 	for _, w := range in.Works[max(0, len(in.Works)-6):] {
 		s.Works = append(s.Works, m.moment(w.Tick)+" you "+w.Text)
 	}
+	s.Songs = m.repertoire()
+	for _, song := range in.Songs {
+		name(song.mark())
+	}
 	s.Letters = m.letters()
 	if d := m.Desk; d != nil && d.Strokes > 0 {
 		s.Machine = fmt.Sprintf("you have %d files on it", len(d.Files))
@@ -566,6 +572,9 @@ func (m *Mind) scene(o contracts.Observation, p *pending) (Scene, map[string]Ref
 	}
 	if p.About != DayOver {
 		s.Itches = m.itches(o, near)
+		if song := m.toKeep(); song != "" {
+			s.Itches = append(s.Itches, "you could keep "+song+" on your machine, or play it again")
+		}
 	}
 	s.Doing = "nothing"
 	if d := m.Doing; d != nil && d.Idea.Verb != Think {
@@ -847,7 +856,7 @@ func (m *Mind) thought(q Asking, a Answer) {
 	}
 	for _, wish := range first(w.Steps, roomSteps) {
 		s, why := m.means(wish, q)
-		if why == "" {
+		if why == "" && s.Tune == nil {
 			why = m.bring(&s, w, q.Layer)
 		}
 		if why != "" {
@@ -1041,6 +1050,15 @@ func (q Asking) knows(name string) bool { return slices.Contains(q.Names, name) 
 func (m *Mind) means(w Wish, q Asking) (Step, string) {
 	s := Step{Do: w.Do, Count: min(max(1, w.Count), 64)}
 	what := strings.TrimSpace(w.What)
+	if w.Do == DoPlay && strings.HasPrefix(what, "song") {
+		song := m.song(what)
+		if !q.knows(what) || song == nil {
+			return s, "you no longer remember that piece"
+		}
+		p := song.Command.Action.PlayParams
+		s.Kind, s.Tune, s.Count = string(p.ItemType), &p.Tune, 1
+		return s, ""
+	}
 	if r, ok := q.Refs[what]; ok {
 		s.Thing, s.Kind = r.Thing, r.Kind
 	} else if _, ok := ways[what]; ok {

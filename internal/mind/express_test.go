@@ -25,6 +25,12 @@ func says(do mind.Deed, with func(*mind.Inwards)) func(mind.Question) mind.Answe
 	}
 }
 
+func playFixture() func(mind.Question) mind.Answer {
+	return says(mind.DoPlay, func(in *mind.Inwards) {
+		in.Tune = &mind.Melody{Title: "Morning", Beat: 120, Notes: []string{"C4:2", "Eb4:1", "-:1", "nonsense", "G9:4", "F#4"}}
+	})
+}
+
 // What it has to say comes to stand in the world as it meant it: words, a
 // picture, a shape, a tune and a letter.
 func TestItExpressesItself(t *testing.T) {
@@ -34,9 +40,7 @@ func TestItExpressesItself(t *testing.T) {
 		// A sloppy drawing is put right: uneven rows, spaces, a colour that is none.
 		says(mind.DoPaint, func(in *mind.Inwards) { in.Work = &mind.Piece{Title: "Sea", Picture: []string{"cccc", "b Zb", "yy"}} }),
 		says(mind.DoCarve, func(in *mind.Inwards) { in.Work = &mind.Piece{Shape: [][]string{{"ss", "ss"}, {"s"}}} }),
-		says(mind.DoPlay, func(in *mind.Inwards) {
-			in.Tune = &mind.Melody{Title: "Morning", Beat: 120, Notes: []string{"C4:2", "Eb4:1", "-:1", "nonsense", "G9:4", "F#4"}}
-		}),
+		playFixture(),
 		says(mind.DoSend, func(in *mind.Inwards) { in.Letter = "I would like a drum.\nIt is for the rain." }),
 		goOn)
 	s.l.over = func() bool { return len(s.l.mind.Inner.Mail) > 0 }

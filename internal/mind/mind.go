@@ -349,6 +349,9 @@ func (m *Mind) finish(status contracts.ActionStatus, reason *contracts.ActionRea
 	case Inscribe, Play, Post:
 		if came == Good {
 			m.expressed(d)
+			if idea.Verb == Play && m.ownScore(d.Command) {
+				m.keepSong(d.Command)
+			}
 		}
 	case Dig:
 		if came == Good {
@@ -547,6 +550,14 @@ func Load(raw []byte) (*Mind, error) {
 	}
 	if m.Version != Version {
 		return nil, fmt.Errorf("mind: a save of version %d; this mind reads version %d", m.Version, Version)
+	}
+	if len(m.Inner.Songs) > roomSongs {
+		return nil, errors.New("mind: too many songs")
+	}
+	for i, s := range m.Inner.Songs {
+		if _, err := contracts.Encode(s.Command); err != nil || !m.ownScore(s.Command) || !validSongPath(s.SavedAs) || s.Number <= 0 || i > 0 && s.Number <= m.Inner.Songs[i-1].Number {
+			return nil, errors.New("mind: damaged songbook")
+		}
 	}
 	m.whim = &rand.PCG{}
 	if err := m.whim.UnmarshalBinary(m.Whim); err != nil {

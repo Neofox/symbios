@@ -1,7 +1,6 @@
 package mind
 
 import (
-	"encoding/json/v2"
 	"fmt"
 	"slices"
 	"strings"
@@ -93,6 +92,7 @@ type Screen struct {
 	New      bool     `json:"youHaveNeverUsedIt,omitzero"`
 	Making   string   `json:"youAreMakingHere,omitzero"`
 	Files    []string `json:"yourFilesHere"`
+	Songs    []string `json:"yourSongbook,omitzero"`
 	Can      []string `json:"youCanAlso,omitzero"`
 	Lines    []Shown  `json:"onTheScreen"`
 }
@@ -113,6 +113,8 @@ func (s *Screen) Shorten() bool {
 		s.Memos = s.Memos[1:]
 	case len(s.Files) > 0:
 		s.Files = s.Files[:len(s.Files)-1]
+	case len(s.Songs) > 0:
+		s.Songs = s.Songs[1:]
 	case len(s.Thoughts) > 0:
 		s.Thoughts = s.Thoughts[1:]
 	default:
@@ -190,7 +192,7 @@ func (m *Mind) types() bool {
 func (m *Mind) screen() Screen {
 	d, in := m.Desk, &m.Inner
 	s := Screen{Nature: m.Character.words(), Name: in.Name, Memos: []string{}, Thoughts: []string{}, Time: m.moment(m.Tick), New: d.Strokes == 0, Making: d.Making, Files: []string{}, Lines: []Shown{},
-		Left: max(0, m.left(&in.Steps[0])/60_000)}
+		Songs: m.repertoire(), Left: max(0, m.left(&in.Steps[0])/60_000)}
 	for _, n := range in.Memos[max(0, len(in.Memos)-8):] {
 		s.Memos = append(s.Memos, n.Text)
 	}
@@ -270,11 +272,14 @@ func (m *Mind) typed(a Answer) {
 	}
 	r := contracts.DeskRequest{Do: contracts.DeskTask(w.Do)}
 	l := Line{Tick: m.Tick, Do: r.Do}
+	valid := true
 	switch r.Do {
 	case contracts.DeskTaskRun:
 		l.Typed, r.Command = w.Command, &w.Command
 	case contracts.DeskTaskWrite:
-		l.Path, l.Typed, r.Path, r.Text = w.Path, w.Text, new(contracts.DeskPath(w.Path)), &w.Text
+		var text string
+		text, valid = m.scoreText(w.Path, w.Text)
+		l.Path, l.Typed, r.Path, r.Text = w.Path, w.Text, new(contracts.DeskPath(w.Path)), &text
 	case contracts.DeskTaskRead:
 		l.Path, r.Path = w.Path, new(contracts.DeskPath(w.Path))
 	case contracts.DeskTaskOpen:
@@ -297,7 +302,7 @@ func (m *Mind) typed(a Answer) {
 	if d.Strokes == 1 {
 		m.Known.remember(Moment{Tick: m.Tick, Verb: Type, Kind: machine, Came: Good, Weight: 900})
 	}
-	if raw, err := json.Marshal(r); err != nil || contracts.Validate(r.SchemaName(), raw) != nil {
+	if _, err := contracts.Encode(r); !valid || err != nil {
 		// A name that is no name for a file, or nothing to type.
 		m.showed(contracts.DeskReply{ID: r.ID, Refused: new(contracts.DeskRefusalUnusable), Files: d.files(), Can: d.Can})
 		return
@@ -337,6 +342,23 @@ func (m *Mind) showed(r contracts.DeskReply) {
 		d.Files = []File{}
 		for _, f := range r.Files {
 			d.Files = append(d.Files, File{f.Path, f.Bytes})
+		}
+	}
+	if songFile(l.Path) && r.Refused == nil && r.Exit != nil && *r.Exit == 0 {
+		switch l.Do {
+		case contracts.DeskTaskWrite:
+			mark := ""
+			if text := strings.TrimSpace(l.Typed); strings.HasPrefix(text, "@song") {
+				mark = text[1:]
+			}
+			m.filed(l.Path, mark)
+		case contracts.DeskTaskRead:
+			m.filed(l.Path, "")
+			if r.Cut != nil && *r.Cut {
+				l.Shown = "That score was cut short."
+			} else {
+				l.Shown = m.readScore(l.Path, r.Shown)
+			}
 		}
 	}
 	d.Lines = append(d.Lines, l)
