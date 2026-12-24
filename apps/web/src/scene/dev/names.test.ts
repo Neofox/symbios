@@ -15,7 +15,7 @@ it("has the right article and the right plural for what is new on the island", (
 
 it("counts what the lighthouse wants as one would say it", () => {
   const { stages } = islandManifest.restorations[0]!;
-  expect(stages.map((s) => listed(s.wants))).toEqual([
+  expect(stages.map((s) => listed(s.wants.toSorted((a, b) => (a.itemType < b.itemType ? -1 : 1))))).toEqual([
     "24 cobble and 3 mortar", "24 cut stone and 4 mortar", "24 planks, 6 ladders and 4 ropes", "12 charcoal, 8 glass and 2 iron ingots", "",
   ]);
   expect(count("tool.knife", 2)).toBe("2 knives");
