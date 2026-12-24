@@ -27,17 +27,18 @@ and nothing goes live before those attempts fail. Only Jérôme merges.
 
 - [x] **K1 The computer, without any network.** The desk, the gatekeeper, the machine, the
   thoughts before the screen, and a tab to read along.
-- [ ] **K2 The repository.** What it chooses to publish, after the gatekeeper's checks. It
+- [x] **K2 The repository.** What it chooses to publish, after the gatekeeper's checks. It
   has a GitHub account of its own, `PipRep`, which Jérôme made for it on 24 December and which
-  he alone signs in to. Two things are still his: an empty private repository there, and a
-  key that opens only that one. The gatekeeper gets that key and never a password.
-- [ ] **K3 Reading.** Pages from the fixed list, as plain text and as a quotation.
+  he alone signs in to. At his word ("Can't you just do it?") the repository
+  `PipRep/pips-things` was made there, private and empty, with a deploy key for it alone. The
+  gatekeeper has that key and never a password.
+- [x] **K3 Reading.** Pages from the fixed list, as plain text and as a quotation.
 
-K2 and K3 are built, tested and reviewed, and switched off. K2 waits for Jérôme's two steps.
-K3 comes after it, as the design has it.
 
 ## Ledger
 
 | Step | State | Evidence |
 | - | - | - |
 | K1 | done, live since 24 December | 44 attempts to break out of the real machine, all in vain, and two reviews. [Record](../evidence/2026-12-24-computer/k1-computer.md) |
+| K2 | done, live since 24 December | The key opens `pips-things` for writing. It may not write to `symbios`, which is public, and a private repository of Jérôme's does not exist for it. A push was tried with `--dry-run`: the first real one is the creature's own. [Record](../evidence/2026-12-24-computer/k1-computer.md#the-repository-and-reading) |
+| K3 | done, live since 24 December | Six real pages and a search read well as text, and a site off the list is refused on the real machine. [Record](../evidence/2026-12-24-computer/k1-computer.md#the-repository-and-reading) |

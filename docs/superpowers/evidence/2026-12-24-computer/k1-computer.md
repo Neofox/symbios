@@ -1,4 +1,4 @@
-# K1: the computer, without any network
+# K1 to K3: the computer, its repository and its reading list
 
 24 December 2026, branch `creature-computer`. Decision:
 [ADR 0031](../../../adr/0031-the-creatures-own-computer.md).
@@ -39,9 +39,19 @@ It took five rounds. What the earlier ones found, and what is fixed:
 3. More such sockets turned up when each one was closed by itself. Now a program of the
    creature's gets no socket at all.
 
-A second review of reading and publishing, which are built and switched off, found no way to
-misuse them. One thing is fixed: the daily measure began anew when the gatekeeper was
-started again.
+## The repository and reading
+
+A second review of the two found no way to misuse them. One thing is fixed: the daily
+measure began anew when the gatekeeper was started again.
+
+- The deploy key greets as `PipRep/pips-things`. A push there is taken (dry run). A push to
+  `Neofox/symbios` is denied, and a private repository of Jérôme's is "not found".
+- On the real machine an empty folder `public` is not published, a page of Wikipedia arrives
+  as text and as a file, and `github.com` is refused as not on the list.
+- Wikipedia turned its search page away for programs (403). The gatekeeper now asks the
+  interface that Wikimedia has for them.
+
+The creature has used neither yet.
 
 ## Thoughts before the screen
 

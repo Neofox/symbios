@@ -2,6 +2,7 @@ package gatekeeper
 
 import (
 	"context"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -66,7 +67,7 @@ func newLibrary(t http.RoundTripper) *Library {
 		if len(via) > 3 {
 			return errors.New("it sends one from page to page")
 		}
-		if _, why := allowed(r.URL.String()); why != "" && !searches(r.URL) {
+		if _, why := allowed(r.URL.String()); why != "" {
 			return errors.New(why)
 		}
 		r.Header.Del("Referer")
@@ -95,14 +96,49 @@ func allowed(page string) (*url.URL, string) {
 	return u, ""
 }
 
-// searches says whether a site sends one on to its own search, which is the one
-// address with a question mark that is followed. The words are those that stood
-// in the address before.
-func searches(u *url.URL) bool {
-	plain := *u
-	plain.RawQuery = ""
-	_, why := allowed(plain.String())
-	return why == "" && u.Path == "/w/index.php" && u.Query().Get("title") == "Special:Search" && len(u.RawQuery) < 400
+// found is an answer of the search that the wikis have for programs.
+type found struct {
+	Pages []struct {
+		Key         string  `json:"key"`
+		Title       string  `json:"title"`
+		Description *string `json:"description"`
+	} `json:"pages"`
+}
+
+// search looks for words in a wiki of the list. They go to that wiki alone.
+func (l *Library) search(ctx context.Context, wiki *url.URL, words string) (page, string, error) {
+	words = strings.TrimSpace(strings.ReplaceAll(words, "_", " "))
+	if words == "" || len(words) > 100 {
+		return page{}, "One searches for some words, a hundred letters at most.", nil
+	}
+	res, err := l.get(ctx, "https://"+wiki.Host+"/w/rest.php/v1/search/page?limit=12&q="+url.QueryEscape(words), "application/json")
+	if err != nil {
+		return page{}, "", err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return page{}, fmt.Sprintf("The search gave no answer, only the number %d.", res.StatusCode), nil
+	}
+	raw, err := io.ReadAll(io.LimitReader(res.Body, mostPage))
+	if err != nil {
+		return page{}, "", err
+	}
+	var f found
+	if err := json.Unmarshal(raw, &f); err != nil {
+		return page{}, "", errors.New("the search gave no list")
+	}
+	if len(f.Pages) == 0 {
+		return page{}, "Nothing is found for that.", nil
+	}
+	text := fmt.Sprintf("Found on %s for %q:\n", wiki.Host, words)
+	for _, p := range f.Pages {
+		text += "\n" + p.Title
+		if p.Description != nil {
+			text += ", " + *p.Description
+		}
+		text += "\n  " + (&url.URL{Scheme: "https", Host: wiki.Host, Path: "/wiki/" + p.Key}).String()
+	}
+	return page{Name: shelf + fileName(&url.URL{Path: "/search_" + words}), Text: tidied(text) + "\n"}, "", nil
 }
 
 // page is what one gets to read.
@@ -117,14 +153,10 @@ func (l *Library) Open(ctx context.Context, address string) (page, string, error
 	if why != "" {
 		return page{}, why, nil
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
-	if err != nil {
-		return page{}, "", err
+	if words, ok := strings.CutPrefix(u.Path, "/wiki/Special:Search/"); ok {
+		return l.search(ctx, u, words)
 	}
-	req.Header.Set("User-Agent", "symbios-creature/1.0 (a hobby project that reads a few pages a day)")
-	req.Header.Set("Accept", "text/html, text/plain")
-	req.Header.Set("Accept-Language", "en")
-	res, err := l.http.Do(req)
+	res, err := l.get(ctx, u.String(), "text/html, text/plain")
 	if err != nil {
 		var ue *url.Error
 		if errors.As(err, &ue) && !ue.Timeout() && strings.Contains(ue.Err.Error(), "list") {
@@ -176,12 +208,20 @@ func (l *Library) Open(ctx context.Context, address string) (page, string, error
 	return page{Name: shelf + fileName(res.Request.URL), Text: "From " + res.Request.URL.String() + "\n\n" + text + "\n"}, "", nil
 }
 
+func (l *Library) get(ctx context.Context, address, accept string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "symbios-creature/1.0 (a hobby project that reads a few pages a day)")
+	req.Header.Set("Accept", accept)
+	req.Header.Set("Accept-Language", "en")
+	return l.http.Do(req)
+}
+
 // fileName makes a plain name for a file out of an address.
 func fileName(u *url.URL) string {
 	name := path.Base(u.Path)
-	if searches(u) {
-		name = "search_" + u.Query().Get("search")
-	}
 	if name == "." || name == "/" || name == "" {
 		name = u.Host
 	}
