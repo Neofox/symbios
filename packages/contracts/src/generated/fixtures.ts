@@ -1997,7 +1997,7 @@ export const LabLayerPageFixtures: Readonly<Record<string, T.LabLayerPage>> = {
 
 export const LabReportFixtures: Readonly<Record<string, T.LabReport>> = {
   "rain-pulse": {
-    "protocolVersion": "10.1.0",
+    "protocolVersion": "10.2.0",
     "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
     "experiment": {
       "caseId": "rain-pulse",
@@ -2168,7 +2168,7 @@ export const LabRequestFixtures: Readonly<Record<string, T.LabRequest>> = {
 
 export const LabRunFixtures: Readonly<Record<string, T.LabRun>> = {
   "fork": {
-    "protocolVersion": "10.1.0",
+    "protocolVersion": "10.2.0",
     "checkpointVersion": 22,
     "key": {
       "family": "hydrology",
@@ -2312,7 +2312,7 @@ export const LabRunFixtures: Readonly<Record<string, T.LabRun>> = {
 export const LabStartFixtures: Readonly<Record<string, T.LabStart>> = {
   "plot": {
     "type": "lab_start",
-    "protocolVersion": "10.1.0",
+    "protocolVersion": "10.2.0",
     "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
     "experiment": {
       "caseId": "rain-pulse",
@@ -2324,7 +2324,7 @@ export const LabStartFixtures: Readonly<Record<string, T.LabStart>> = {
       "z": 7
     },
     "manifest": {
-      "protocolVersion": "10.1.0",
+      "protocolVersion": "10.2.0",
       "worldId": "wld_test",
       "name": "Lab plot",
       "seed": 20261207,
@@ -2544,7 +2544,7 @@ export const LabStartFixtures: Readonly<Record<string, T.LabStart>> = {
 
 export const LabSuiteFixtures: Readonly<Record<string, T.LabSuite>> = {
   "negative": {
-    "protocolVersion": "10.1.0",
+    "protocolVersion": "10.2.0",
     "profile": "quick",
     "partial": true,
     "rows": [
@@ -2706,7 +2706,7 @@ export const MindReplyFixtures: Readonly<Record<string, T.MindReply>> = {
   },
   "welcome": {
     "type": "welcome",
-    "protocolVersion": "10.1.0",
+    "protocolVersion": "10.2.0",
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "beginning": "ep_njk6yfewt8gav9j9h05k",
@@ -2742,7 +2742,7 @@ export const MindRequestFixtures: Readonly<Record<string, T.MindRequest>> = {
   },
   "hello": {
     "type": "hello",
-    "protocolVersion": "10.1.0",
+    "protocolVersion": "10.2.0",
     "beginning": "ep_njk6yfewt8gav9j9h05k",
     "after": 412
   },
@@ -5250,7 +5250,7 @@ export const StreamMessageFixtures: Readonly<Record<string, T.StreamMessage>> = 
   },
   "hello": {
     "type": "hello",
-    "protocolVersion": "10.1.0",
+    "protocolVersion": "10.2.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "serverUnixMillis": 1796637600000,
@@ -5882,7 +5882,7 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
 
 export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = {
   "island": {
-    "protocolVersion": "10.1.0",
+    "protocolVersion": "10.2.0",
     "worldId": "wld_island",
     "name": "Genesis Island",
     "seed": 20261207,
@@ -6708,6 +6708,125 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         "sunToDegrees": 90
       }
     ],
+    "finds": {
+      "everyMillis": 3600000,
+      "staysMillis": 129600000,
+      "most": 14,
+      "kinds": [
+        {
+          "itemType": "curio.shell",
+          "weight": 30,
+          "where": [
+            "sand",
+            "dune_sand"
+          ],
+          "byTheSea": true
+        },
+        {
+          "itemType": "curio.driftwood",
+          "weight": 16,
+          "where": [
+            "sand",
+            "dune_sand"
+          ],
+          "byTheSea": true
+        },
+        {
+          "itemType": "curio.sea_glass",
+          "weight": 14,
+          "where": [
+            "sand",
+            "dune_sand"
+          ],
+          "byTheSea": true
+        },
+        {
+          "itemType": "curio.starfish",
+          "weight": 8,
+          "where": [
+            "sand",
+            "dune_sand"
+          ],
+          "byTheSea": true
+        },
+        {
+          "itemType": "curio.old_coin",
+          "weight": 3,
+          "where": [
+            "sand",
+            "dune_sand"
+          ],
+          "byTheSea": true
+        },
+        {
+          "itemType": "curio.bottle",
+          "weight": 10,
+          "where": [
+            "sand",
+            "dune_sand"
+          ],
+          "byTheSea": true,
+          "words": [
+            "To whoever finds this: I can see your island from very far away on clear days. Build something so tall that I can see you too.",
+            "I dropped my song in the sea. It went up three steps, down one, and then it waited. If you find it, play it for the fish.",
+            "Riddle: I have a bed and never sleep, I have a mouth and never eat. What am I? Write the answer on a sign, and I will ask the gulls.",
+            "Today I counted eleven waves that looked like horses. How many have you seen?",
+            "If you are cold, make a fire. If you are lonely, make two, and pretend that the other one is mine.",
+            "I once planted a tree and gave it a name. It grew faster after that. Try it.",
+            "A map: from the tallest rock, walk until you are bored, then ten steps more. That is where I would put a bench.",
+            "My grandmother painted her door blue so that the sea would know where to knock. What colour is yours?",
+            "I am learning to draw one animal a day. Today's looks like a potato with ears. Can you do better?",
+            "Do you have a bridge yet? Everybody should have one bridge that is not really needed.",
+            "This is my last sheet of paper, so I will be brief: the stars are worth staying up for.",
+            "Riddle: the more of me you take away, the bigger I get. Dig one and you will know.",
+            "I made a tower of nine stones and a bird sat on it as if it had been waiting for me to finish.",
+            "Recipe for a good evening: something warm to eat, something to sit on, somebody to talk to. Two of three will do.",
+            "Please put a flag somewhere high. I have a small bet with a friend about whether anybody lives there.",
+            "When it rains here I build a roof for something that does not need one. Last time it was a snail.",
+            "I threw this bottle from the left side of the boat. If it came to you from the right, the world is round.",
+            "There was a town here with yellow roofs. I only dreamt it, but I miss it. Would you build one of the houses?",
+            "Riddle: I follow you all day and leave when it gets dark. Who am I?",
+            "I wanted to write you something wise. Then a fish jumped, and I forgot it. The fish was better anyway.",
+            "Make a small garden in the shape of a letter. Whoever flies over it will have something to read.",
+            "Nobody ever answers these. That is all right. I like to think of you wondering who I am.",
+            "If you have a drum, beat it twice when the sun goes down. I will do the same, and then we have met.",
+            "I am building a museum of small things: a button, a round stone, a feather. What would be in yours?",
+            "The trick with a wall is to leave a hole in it where the evening light comes in. I found that out by mistake.",
+            "I have lost a lantern at sea. If you see a light where no light should be, wave.",
+            "Today I did nothing at all, and did it very well.",
+            "Somebody told me that sheep dream. Would you ask one for me?",
+            "Build a room for one single thing that you like. Then sit in it for a while.",
+            "A poem, unfinished: the tide came in to look for me, and all it found was"
+          ]
+        },
+        {
+          "itemType": "curio.feather",
+          "weight": 14,
+          "where": [
+            "grass",
+            "meadow_grass"
+          ]
+        },
+        {
+          "itemType": "curio.pine_cone",
+          "weight": 14,
+          "where": [
+            "forest_floor",
+            "autumn_floor"
+          ]
+        },
+        {
+          "itemType": "curio.pebble",
+          "weight": 10,
+          "where": [
+            "stone",
+            "rock",
+            "granite",
+            "gravel"
+          ]
+        }
+      ]
+    },
     "soil": {
       "profiles": [
         {
@@ -12189,6 +12308,159 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "yields": "block.dyed_felt",
           "placeable": true,
           "wettable": false
+        },
+        {
+          "slug": "red_plank",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.red_plank",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "red_felt",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 1000,
+          "yields": "block.red_felt",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "red_tile",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 3000,
+          "yields": "block.red_tile",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "blue_plank",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.blue_plank",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "blue_felt",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 1000,
+          "yields": "block.blue_felt",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "blue_tile",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 3000,
+          "yields": "block.blue_tile",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "yellow_plank",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.yellow_plank",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "yellow_felt",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 1000,
+          "yields": "block.yellow_felt",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "green_plank",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.green_plank",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "green_felt",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 1000,
+          "yields": "block.green_felt",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "green_tile",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 3000,
+          "yields": "block.green_tile",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "black_plank",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.black_plank",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "black_felt",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 1000,
+          "yields": "block.black_felt",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "black_tile",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 3000,
+          "yields": "block.black_tile",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "white_plank",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.white_plank",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "white_felt",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 1000,
+          "yields": "block.white_felt",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "white_tile",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 3000,
+          "yields": "block.white_tile",
+          "placeable": true,
+          "wettable": false
         }
       ],
       "voxelMeters": 0.0625
@@ -12698,6 +12970,26 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         "target": "entity",
         "paramsContract": "PostLetterParams",
         "maxDurationMillis": 60000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 2
+      },
+      {
+        "kind": "put_in",
+        "description": "Put items from the pack into something that holds things.",
+        "target": "entity",
+        "paramsContract": "PutInParams",
+        "maxDurationMillis": 10000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 2
+      },
+      {
+        "kind": "take_out",
+        "description": "Take items out of something that holds things.",
+        "target": "entity",
+        "paramsContract": "TakeOutParams",
+        "maxDurationMillis": 10000,
         "interruptible": true,
         "exclusive": true,
         "rangeMeters": 2
@@ -13699,6 +13991,484 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "hardness": 6,
           "buoyancy": -500,
           "edible": false
+        },
+        {
+          "itemType": "material.dye_red",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "block.red_plank",
+          "nutrition": 0,
+          "fuel": 2,
+          "heat": 1,
+          "hardness": 2,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "block.red_felt",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "block.red_tile",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 3,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "material.dye_blue",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "block.blue_plank",
+          "nutrition": 0,
+          "fuel": 2,
+          "heat": 1,
+          "hardness": 2,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "block.blue_felt",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "block.blue_tile",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 3,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "material.dye_yellow",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "block.yellow_plank",
+          "nutrition": 0,
+          "fuel": 2,
+          "heat": 1,
+          "hardness": 2,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "block.yellow_felt",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "material.dye_green",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "block.green_plank",
+          "nutrition": 0,
+          "fuel": 2,
+          "heat": 1,
+          "hardness": 2,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "block.green_felt",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "block.green_tile",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 3,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "material.dye_black",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "block.black_plank",
+          "nutrition": 0,
+          "fuel": 2,
+          "heat": 1,
+          "hardness": 2,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "block.black_felt",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "block.black_tile",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 3,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "material.dye_white",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "block.white_plank",
+          "nutrition": 0,
+          "fuel": 2,
+          "heat": 1,
+          "hardness": 2,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "block.white_felt",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "block.white_tile",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 3,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.chest",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 2,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.chair",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 2,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.shelf",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 2,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.flag",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 2,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.scarecrow",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 2,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.birdhouse",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 2,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.rug",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 2,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.telescope",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 2,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.vase",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 4,
+          "buoyancy": -500,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.flower_pot",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 4,
+          "buoyancy": -500,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.sundial",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 4,
+          "buoyancy": -500,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.wind_chime",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.glass_lamp",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.bell",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 8,
+          "buoyancy": -500,
+          "edible": false
+        },
+        {
+          "itemType": "furniture.book",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "tool.drum",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 2,
+          "buoyancy": 500,
+          "edible": false,
+          "instrument": true
+        },
+        {
+          "itemType": "food.jam",
+          "nutrition": 250,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": true
+        },
+        {
+          "itemType": "food.baked_apple",
+          "nutrition": 220,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": true
+        },
+        {
+          "itemType": "food.fish_soup",
+          "nutrition": 450,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": true
+        },
+        {
+          "itemType": "food.pancake",
+          "nutrition": 350,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": true
+        },
+        {
+          "itemType": "food.salad",
+          "nutrition": 200,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": true
+        },
+        {
+          "itemType": "curio.shell",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 3,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "curio.sea_glass",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 4,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "curio.driftwood",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 2,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "curio.starfish",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "curio.old_coin",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 7,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "curio.bottle",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 4,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "curio.feather",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "curio.pine_cone",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "curio.pebble",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 6,
+          "buoyancy": 0,
+          "edible": false
         }
       ],
       "tools": [
@@ -14230,6 +15000,213 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "post_letter"
           ],
           "letterBox": true
+        },
+        {
+          "itemType": "furniture.chest",
+          "assetId": "furniture.chest",
+          "kind": "furniture",
+          "affordances": [
+            "inspect",
+            "put_in",
+            "take_out"
+          ],
+          "slots": 24
+        },
+        {
+          "itemType": "furniture.chair",
+          "assetId": "furniture.chair",
+          "kind": "furniture",
+          "affordances": [
+            "inspect",
+            "rest"
+          ]
+        },
+        {
+          "itemType": "furniture.rug",
+          "assetId": "furniture.rug",
+          "kind": "furniture",
+          "affordances": [
+            "inspect",
+            "rest"
+          ]
+        },
+        {
+          "itemType": "furniture.shelf",
+          "assetId": "furniture.shelf",
+          "kind": "furniture",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "furniture.vase",
+          "assetId": "furniture.vase",
+          "kind": "furniture",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "furniture.flower_pot",
+          "assetId": "furniture.flower_pot",
+          "kind": "furniture",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "furniture.scarecrow",
+          "assetId": "furniture.scarecrow",
+          "kind": "furniture",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "furniture.birdhouse",
+          "assetId": "furniture.birdhouse",
+          "kind": "furniture",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "furniture.wind_chime",
+          "assetId": "furniture.wind_chime",
+          "kind": "furniture",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "furniture.sundial",
+          "assetId": "furniture.sundial",
+          "kind": "furniture",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "furniture.bell",
+          "assetId": "furniture.bell",
+          "kind": "furniture",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "furniture.telescope",
+          "assetId": "furniture.telescope",
+          "kind": "furniture",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "furniture.flag",
+          "assetId": "furniture.flag",
+          "kind": "furniture",
+          "affordances": [
+            "inspect",
+            "inscribe"
+          ],
+          "bears": [
+            "picture"
+          ]
+        },
+        {
+          "itemType": "furniture.book",
+          "assetId": "furniture.book",
+          "kind": "furniture",
+          "affordances": [
+            "inspect",
+            "inscribe"
+          ],
+          "bears": [
+            "pages"
+          ]
+        },
+        {
+          "itemType": "furniture.glass_lamp",
+          "assetId": "furniture.glass_lamp",
+          "kind": "prop",
+          "affordances": [
+            "inspect"
+          ],
+          "lightPermille": 250,
+          "lightRadiusMm": 3000
+        },
+        {
+          "itemType": "curio.shell",
+          "assetId": "curio.shell",
+          "kind": "prop",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "curio.sea_glass",
+          "assetId": "curio.sea_glass",
+          "kind": "prop",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "curio.driftwood",
+          "assetId": "curio.driftwood",
+          "kind": "prop",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "curio.starfish",
+          "assetId": "curio.starfish",
+          "kind": "prop",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "curio.old_coin",
+          "assetId": "curio.old_coin",
+          "kind": "prop",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "curio.bottle",
+          "assetId": "curio.bottle",
+          "kind": "prop",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "curio.feather",
+          "assetId": "curio.feather",
+          "kind": "prop",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "curio.pine_cone",
+          "assetId": "curio.pine_cone",
+          "kind": "prop",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "curio.pebble",
+          "assetId": "curio.pebble",
+          "kind": "prop",
+          "affordances": [
+            "inspect"
+          ]
         }
       ]
     },
@@ -16204,6 +17181,1060 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         "fuelItemType": "block.plank",
         "heatRequired": 1,
         "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.dye_red",
+        "inputs": [
+          {
+            "itemType": "food.berry",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.water",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.dye_red",
+            "quantity": 2
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.red_plank",
+        "inputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 4
+          },
+          {
+            "itemType": "material.dye_red",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.red_plank",
+            "quantity": 4
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.red_felt",
+        "inputs": [
+          {
+            "itemType": "block.felt",
+            "quantity": 4
+          },
+          {
+            "itemType": "material.dye_red",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.red_felt",
+            "quantity": 4
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.red_tile",
+        "inputs": [
+          {
+            "itemType": "block.clay_tile",
+            "quantity": 4
+          },
+          {
+            "itemType": "material.dye_red",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.red_tile",
+            "quantity": 4
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.dye_blue",
+        "inputs": [
+          {
+            "itemType": "food.plum",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.water",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.dye_blue",
+            "quantity": 2
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.blue_plank",
+        "inputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 4
+          },
+          {
+            "itemType": "material.dye_blue",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.blue_plank",
+            "quantity": 4
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.blue_felt",
+        "inputs": [
+          {
+            "itemType": "block.felt",
+            "quantity": 4
+          },
+          {
+            "itemType": "material.dye_blue",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.blue_felt",
+            "quantity": 4
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.blue_tile",
+        "inputs": [
+          {
+            "itemType": "block.clay_tile",
+            "quantity": 4
+          },
+          {
+            "itemType": "material.dye_blue",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.blue_tile",
+            "quantity": 4
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.dye_yellow",
+        "inputs": [
+          {
+            "itemType": "material.wheat",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.water",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.dye_yellow",
+            "quantity": 2
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.dye_yellow_sulfur",
+        "inputs": [
+          {
+            "itemType": "block.sulfur",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.water",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.dye_yellow",
+            "quantity": 3
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.yellow_plank",
+        "inputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 4
+          },
+          {
+            "itemType": "material.dye_yellow",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.yellow_plank",
+            "quantity": 4
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.yellow_felt",
+        "inputs": [
+          {
+            "itemType": "block.felt",
+            "quantity": 4
+          },
+          {
+            "itemType": "material.dye_yellow",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.yellow_felt",
+            "quantity": 4
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.dye_green",
+        "inputs": [
+          {
+            "itemType": "material.herb",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.water",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.dye_green",
+            "quantity": 2
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.green_plank",
+        "inputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 4
+          },
+          {
+            "itemType": "material.dye_green",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.green_plank",
+            "quantity": 4
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.green_felt",
+        "inputs": [
+          {
+            "itemType": "block.felt",
+            "quantity": 4
+          },
+          {
+            "itemType": "material.dye_green",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.green_felt",
+            "quantity": 4
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.green_tile",
+        "inputs": [
+          {
+            "itemType": "block.clay_tile",
+            "quantity": 4
+          },
+          {
+            "itemType": "material.dye_green",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.green_tile",
+            "quantity": 4
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.dye_black",
+        "inputs": [
+          {
+            "itemType": "material.charcoal",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.water",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.dye_black",
+            "quantity": 3
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.black_plank",
+        "inputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 4
+          },
+          {
+            "itemType": "material.dye_black",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.black_plank",
+            "quantity": 4
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.black_felt",
+        "inputs": [
+          {
+            "itemType": "block.felt",
+            "quantity": 4
+          },
+          {
+            "itemType": "material.dye_black",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.black_felt",
+            "quantity": 4
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.black_tile",
+        "inputs": [
+          {
+            "itemType": "block.clay_tile",
+            "quantity": 4
+          },
+          {
+            "itemType": "material.dye_black",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.black_tile",
+            "quantity": 4
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.dye_white",
+        "inputs": [
+          {
+            "itemType": "block.limestone",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.water",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.dye_white",
+            "quantity": 3
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.dye_white_salt",
+        "inputs": [
+          {
+            "itemType": "block.salt",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.water",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.dye_white",
+            "quantity": 3
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.white_plank",
+        "inputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 4
+          },
+          {
+            "itemType": "material.dye_white",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.white_plank",
+            "quantity": 4
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.white_felt",
+        "inputs": [
+          {
+            "itemType": "block.felt",
+            "quantity": 4
+          },
+          {
+            "itemType": "material.dye_white",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.white_felt",
+            "quantity": 4
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.white_tile",
+        "inputs": [
+          {
+            "itemType": "block.clay_tile",
+            "quantity": 4
+          },
+          {
+            "itemType": "material.dye_white",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.white_tile",
+            "quantity": 4
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.chest",
+        "inputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 6
+          },
+          {
+            "itemType": "material.rope",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.chest",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.chair",
+        "inputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 3
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.chair",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.shelf",
+        "inputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 3
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.shelf",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.rug",
+        "inputs": [
+          {
+            "itemType": "block.felt",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.rope",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.rug",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.vase",
+        "inputs": [
+          {
+            "itemType": "material.wet_clay",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.vase",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.kiln",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.flower_pot",
+        "inputs": [
+          {
+            "itemType": "block.clay",
+            "quantity": 1
+          },
+          {
+            "itemType": "block.loam",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.herb",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.flower_pot",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.flag",
+        "inputs": [
+          {
+            "itemType": "material.cloth",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.flag",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.scarecrow",
+        "inputs": [
+          {
+            "itemType": "block.thatch",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 4
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.scarecrow",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.birdhouse",
+        "inputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 3
+          },
+          {
+            "itemType": "block.thatch",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.birdhouse",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.wind_chime",
+        "inputs": [
+          {
+            "itemType": "curio.shell",
+            "quantity": 3
+          },
+          {
+            "itemType": "material.rope",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.wind_chime",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.sundial",
+        "inputs": [
+          {
+            "itemType": "block.cut_stone",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.sundial",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.glass_lamp",
+        "inputs": [
+          {
+            "itemType": "curio.sea_glass",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.candle",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.glass_lamp",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.bell",
+        "inputs": [
+          {
+            "itemType": "material.iron_ingot",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.rope",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.bell",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.workbench"
+      },
+      {
+        "recipeId": "recipe.book",
+        "inputs": [
+          {
+            "itemType": "material.paper",
+            "quantity": 3
+          },
+          {
+            "itemType": "material.thread",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.book",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.telescope",
+        "inputs": [
+          {
+            "itemType": "material.glass",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.iron_ingot",
+            "quantity": 1
+          },
+          {
+            "itemType": "block.plank",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.telescope",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.workbench"
+      },
+      {
+        "recipeId": "recipe.drum",
+        "inputs": [
+          {
+            "itemType": "block.log",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.cloth",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.rope",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "tool.drum",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.drum_felt",
+        "inputs": [
+          {
+            "itemType": "block.log",
+            "quantity": 1
+          },
+          {
+            "itemType": "block.felt",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.rope",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "tool.drum",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.jam",
+        "inputs": [
+          {
+            "itemType": "food.berry",
+            "quantity": 3
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.jam",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.campfire",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.plum_jam",
+        "inputs": [
+          {
+            "itemType": "food.plum",
+            "quantity": 3
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.jam",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.campfire",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.baked_apple",
+        "inputs": [
+          {
+            "itemType": "food.apple",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.baked_apple",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.campfire",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.fish_soup",
+        "inputs": [
+          {
+            "itemType": "food.fish",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.herb",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.water",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.fish_soup",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.campfire",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.pancake",
+        "inputs": [
+          {
+            "itemType": "material.flour",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.water",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.pancake",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.campfire",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.salad",
+        "inputs": [
+          {
+            "itemType": "material.herb",
+            "quantity": 2
+          },
+          {
+            "itemType": "food.nut",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.salad",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.driftwood_twigs",
+        "inputs": [
+          {
+            "itemType": "curio.driftwood",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.twig",
+            "quantity": 3
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.pine_nuts",
+        "inputs": [
+          {
+            "itemType": "curio.pine_cone",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.nut",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
       }
     ],
     "environmentVariables": [
@@ -16222,7 +18253,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
 
 export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = {
   "island-midmorning": {
-    "protocolVersion": "10.1.0",
+    "protocolVersion": "10.2.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "revision": 100,
@@ -16685,7 +18716,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "breach-the-lake": [
     {
       "type": "hello",
-      "protocolVersion": "10.1.0",
+      "protocolVersion": "10.2.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -16696,7 +18727,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "10.1.0",
+        "protocolVersion": "10.2.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -17984,7 +20015,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "build-a-wall": [
     {
       "type": "hello",
-      "protocolVersion": "10.1.0",
+      "protocolVersion": "10.2.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -17995,7 +20026,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "10.1.0",
+        "protocolVersion": "10.2.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -18714,7 +20745,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "dig-a-hole": [
     {
       "type": "hello",
-      "protocolVersion": "10.1.0",
+      "protocolVersion": "10.2.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -18725,7 +20756,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "10.1.0",
+        "protocolVersion": "10.2.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -19444,7 +21475,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "epoch-change": [
     {
       "type": "hello",
-      "protocolVersion": "10.1.0",
+      "protocolVersion": "10.2.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -19455,7 +21486,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "10.1.0",
+        "protocolVersion": "10.2.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -19889,7 +21920,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     },
     {
       "type": "hello",
-      "protocolVersion": "10.1.0",
+      "protocolVersion": "10.2.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf9a0b1c2d3e4f5g6h7j8k9m",
       "serverUnixMillis": 1796637600000,
@@ -19934,7 +21965,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "island-walk": [
     {
       "type": "hello",
-      "protocolVersion": "10.1.0",
+      "protocolVersion": "10.2.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -19945,7 +21976,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "10.1.0",
+        "protocolVersion": "10.2.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -20614,7 +22645,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "revision-gap": [
     {
       "type": "hello",
-      "protocolVersion": "10.1.0",
+      "protocolVersion": "10.2.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -20625,7 +22656,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "10.1.0",
+        "protocolVersion": "10.2.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,

@@ -13,11 +13,36 @@ type Environment struct {
 	Daylight          UnitInterval       `json:"daylight"`
 	Region            *WeatherRegion     `json:"region,omitzero"`
 	SeasonalCondition *SeasonalCondition `json:"seasonalCondition,omitzero"`
-	Variables         []EnvironmentValue `json:"variables"`
+	// Phenomena: What the sky shows now that is worth looking up at. It follows
+	// from the weather, the hour and the seed. Absent when it shows nothing.
+	Phenomena []Phenomenon       `json:"phenomena,omitzero"`
+	Variables []EnvironmentValue `json:"variables"`
 }
 
 // SchemaName returns the contract name used for validation.
 func (Environment) SchemaName() string { return "Environment" }
+
+type Phenomenon string
+
+const (
+	PhenomenonThunder        Phenomenon = "thunder"
+	PhenomenonFog            Phenomenon = "fog"
+	PhenomenonRainbow        Phenomenon = "rainbow"
+	PhenomenonShootingStars  Phenomenon = "shooting_stars"
+	PhenomenonNorthernLights Phenomenon = "northern_lights"
+)
+
+// PhenomenonValues lists every Phenomenon in schema order.
+var PhenomenonValues = []Phenomenon{PhenomenonThunder, PhenomenonFog, PhenomenonRainbow, PhenomenonShootingStars, PhenomenonNorthernLights}
+
+// Valid reports whether v is a declared Phenomenon.
+func (v Phenomenon) Valid() bool {
+	switch v {
+	case PhenomenonThunder, PhenomenonFog, PhenomenonRainbow, PhenomenonShootingStars, PhenomenonNorthernLights:
+		return true
+	}
+	return false
+}
 
 // WeatherRegion: Stable local block-volume quadrant, as defined by
 // WeatherRegionLayout.

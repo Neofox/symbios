@@ -48,6 +48,10 @@ func (b *Bundle) recipeByID(id c.Slug) (c.Recipe, bool) {
 	return r, ok
 }
 
+// maxRecipes bounds the catalog. What one creature can make at once is far less:
+// an observation offers 128 at most.
+const maxRecipes = 256
+
 func (b *Bundle) compileWorkshop() error {
 	if def, ok := b.manifestDefinition(c.ActionKindPlant); ok && (def.Target != c.ActionTargetKindCell || def.MaxDurationMillis < gardenMillis) {
 		return fmt.Errorf("world: invalid plant target or duration")
@@ -77,8 +81,8 @@ func (b *Bundle) compileWorkshop() error {
 	if _, err := c.Encode(rules); err != nil {
 		return fmt.Errorf("world: workshop: %w", err)
 	}
-	if len(b.manifest.Recipes) > 128 {
-		return fmt.Errorf("world: at most 128 recipes")
+	if len(b.manifest.Recipes) > maxRecipes {
+		return fmt.Errorf("world: at most %d recipes", maxRecipes)
 	}
 	w := &b.workshop
 	w.items = make(map[c.Slug]c.ItemRule, len(rules.Items))

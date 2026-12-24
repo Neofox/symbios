@@ -51,15 +51,17 @@ const (
 	ActionKindPostLetter ActionKind = "post_letter"
 	ActionKindFish       ActionKind = "fish"
 	ActionKindBreakIce   ActionKind = "break_ice"
+	ActionKindPutIn      ActionKind = "put_in"
+	ActionKindTakeOut    ActionKind = "take_out"
 )
 
 // ActionKindValues lists every ActionKind in schema order.
-var ActionKindValues = []ActionKind{ActionKindMoveTo, ActionKindInspect, ActionKindGather, ActionKindEat, ActionKindDrink, ActionKindRest, ActionKindSleep, ActionKindPlant, ActionKindWater, ActionKindCraft, ActionKindPlace, ActionKindWait, ActionKindDig, ActionKindBuildBlock, ActionKindClear, ActionKindPickUp, ActionKindInscribe, ActionKindPlay, ActionKindPostLetter, ActionKindFish, ActionKindBreakIce}
+var ActionKindValues = []ActionKind{ActionKindMoveTo, ActionKindInspect, ActionKindGather, ActionKindEat, ActionKindDrink, ActionKindRest, ActionKindSleep, ActionKindPlant, ActionKindWater, ActionKindCraft, ActionKindPlace, ActionKindWait, ActionKindDig, ActionKindBuildBlock, ActionKindClear, ActionKindPickUp, ActionKindInscribe, ActionKindPlay, ActionKindPostLetter, ActionKindFish, ActionKindBreakIce, ActionKindPutIn, ActionKindTakeOut}
 
 // Valid reports whether v is a declared ActionKind.
 func (v ActionKind) Valid() bool {
 	switch v {
-	case ActionKindMoveTo, ActionKindInspect, ActionKindGather, ActionKindEat, ActionKindDrink, ActionKindRest, ActionKindSleep, ActionKindPlant, ActionKindWater, ActionKindCraft, ActionKindPlace, ActionKindWait, ActionKindDig, ActionKindBuildBlock, ActionKindClear, ActionKindPickUp, ActionKindInscribe, ActionKindPlay, ActionKindPostLetter, ActionKindFish, ActionKindBreakIce:
+	case ActionKindMoveTo, ActionKindInspect, ActionKindGather, ActionKindEat, ActionKindDrink, ActionKindRest, ActionKindSleep, ActionKindPlant, ActionKindWater, ActionKindCraft, ActionKindPlace, ActionKindWait, ActionKindDig, ActionKindBuildBlock, ActionKindClear, ActionKindPickUp, ActionKindInscribe, ActionKindPlay, ActionKindPostLetter, ActionKindFish, ActionKindBreakIce, ActionKindPutIn, ActionKindTakeOut:
 		return true
 	}
 	return false

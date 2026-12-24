@@ -147,6 +147,8 @@
         "nap",
         "fish",
         "break_ice",
+        "put_in",
+        "take_out",
         "light_fire",
         "use_machine",
         "write",

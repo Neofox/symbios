@@ -17,6 +17,9 @@ type WorldManifest struct {
 	Vegetation       VegetationConfig `json:"vegetation"`
 	Geology          *GeologyConfig   `json:"geology,omitzero"`
 	ResourceSupplies []ResourceSupply `json:"resourceSupplies,omitzero"`
+	// Finds: Small things that turn up on the island by themselves. Absent means
+	// none.
+	Finds *FindRules `json:"finds,omitzero"`
 	// Animals: The species of animal this world can hold. Absent means none.
 	Animals []AnimalSpecies `json:"animals,omitzero"`
 	// Soil and shallow groundwater stores. A material without a profile has no
@@ -38,6 +41,34 @@ type WorldManifest struct {
 
 // SchemaName returns the contract name used for validation.
 func (WorldManifest) SchemaName() string { return "WorldManifest" }
+
+// FindRules: About once in everyMillis something small appears where no
+// creature is near. What nobody takes is gone after staysMillis.
+type FindRules struct {
+	EveryMillis int64 `json:"everyMillis"`
+	StaysMillis int64 `json:"staysMillis"`
+	// Most: So many lie about at once at most.
+	Most  int64      `json:"most"`
+	Kinds []FindKind `json:"kinds"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (FindRules) SchemaName() string { return "FindRules" }
+
+type FindKind struct {
+	// ItemType: An item that can be placed. That is how it lies there.
+	ItemType Slug `json:"itemType"`
+	// Where: The ground it lies on.
+	Where []BlockMaterialSlug `json:"where"`
+	// ByTheSea: Only where the sea is close.
+	ByTheSea *bool `json:"byTheSea,omitzero"`
+	Weight   int64 `json:"weight"`
+	// Words: One of these is on it, as with a letter in a bottle.
+	Words []string `json:"words,omitzero"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (FindKind) SchemaName() string { return "FindKind" }
 
 // ResourceSupply: Gather duration per operation and eligibility for external
 // renewal of a non-plant resource. The node holds quantity, capacity and

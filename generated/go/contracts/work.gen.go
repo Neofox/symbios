@@ -9,15 +9,16 @@ const (
 	WorkKindWords   WorkKind = "words"
 	WorkKindPicture WorkKind = "picture"
 	WorkKindShape   WorkKind = "shape"
+	WorkKindPages   WorkKind = "pages"
 )
 
 // WorkKindValues lists every WorkKind in schema order.
-var WorkKindValues = []WorkKind{WorkKindWords, WorkKindPicture, WorkKindShape}
+var WorkKindValues = []WorkKind{WorkKindWords, WorkKindPicture, WorkKindShape, WorkKindPages}
 
 // Valid reports whether v is a declared WorkKind.
 func (v WorkKind) Valid() bool {
 	switch v {
-	case WorkKindWords, WorkKindPicture, WorkKindShape:
+	case WorkKindWords, WorkKindPicture, WorkKindShape, WorkKindPages:
 		return true
 	}
 	return false
@@ -38,6 +39,9 @@ type Work struct {
 	// Shape: Layers from the bottom up, each of rows from back to front, all
 	// equally large and at most 16 cells a side.
 	Shape [][]PaintRow `json:"shape,omitzero"`
+	// Pages: The pages of a book, in order. Writing in it adds pages after those
+	// that are there.
+	Pages []string `json:"pages,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.

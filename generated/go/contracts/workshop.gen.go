@@ -133,6 +133,8 @@ type ObjectRule struct {
 	Climbable            *bool  `json:"climbable,omitzero"`
 	// Bears: What a creature can put on it: words, a picture, a carved shape.
 	Bears []WorkKind `json:"bears,omitzero"`
+	// Slots: It holds things: so many stacks of them.
+	Slots *int64 `json:"slots,omitzero"`
 	// LetterBox: Letters between creatures and visitors go through it.
 	LetterBox *bool `json:"letterBox,omitzero"`
 }

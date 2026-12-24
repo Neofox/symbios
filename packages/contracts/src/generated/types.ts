@@ -28,7 +28,7 @@ export type CommandIssuer = "mind" | "admin" | "test_script";
 export const CommandIssuerValues = ["mind", "admin", "test_script"] as const satisfies readonly CommandIssuer[];
 
 /** Typed parameters of one action, discriminated by kind. */
-export type ActionParams = MoveToParams | InspectParams | GatherParams | EatParams | DrinkParams | RestParams | SleepParams | PlantParams | WaterParams | CraftParams | PlaceParams | WaitParams | DigParams | BuildBlockParams | ClearParams | PickUpParams | InscribeParams | PlayParams | PostLetterParams | FishParams | BreakIceParams;
+export type ActionParams = MoveToParams | InspectParams | GatherParams | EatParams | DrinkParams | RestParams | SleepParams | PlantParams | WaterParams | CraftParams | PlaceParams | WaitParams | DigParams | BuildBlockParams | ClearParams | PickUpParams | InscribeParams | PlayParams | PostLetterParams | FishParams | BreakIceParams | PutInParams | TakeOutParams;
 export const ActionParamsDiscriminator = "kind";
 
 /** Walk to an entity or a position. Exactly one of targetEntityId or position. */
@@ -203,6 +203,22 @@ export interface FishParams {
   source: WaterSource;
 }
 
+/** Put items from the pack into something that holds things, such as a chest. */
+export interface PutInParams {
+  kind: "put_in";
+  targetEntityId: EntityId;
+  itemType: Slug;
+  quantity: number;
+}
+
+/** Take items out of something that holds things into the pack. */
+export interface TakeOutParams {
+  kind: "take_out";
+  targetEntityId: EntityId;
+  itemType: Slug;
+  quantity: number;
+}
+
 /** Break a hole into the ice of a frozen body, with something hard that the creature carries. */
 export interface BreakIceParams {
   kind: "break_ice";
@@ -256,8 +272,8 @@ export interface ActionDefinition {
  * Initial physical actions. Journal writing and memory updates are cognition proposals, not
  * actions.
  */
-export type ActionKind = "move_to" | "inspect" | "gather" | "eat" | "drink" | "rest" | "sleep" | "plant" | "water" | "craft" | "place" | "wait" | "dig" | "build_block" | "clear" | "pick_up" | "inscribe" | "play" | "post_letter" | "fish" | "break_ice";
-export const ActionKindValues = ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait", "dig", "build_block", "clear", "pick_up", "inscribe", "play", "post_letter", "fish", "break_ice"] as const satisfies readonly ActionKind[];
+export type ActionKind = "move_to" | "inspect" | "gather" | "eat" | "drink" | "rest" | "sleep" | "plant" | "water" | "craft" | "place" | "wait" | "dig" | "build_block" | "clear" | "pick_up" | "inscribe" | "play" | "post_letter" | "fish" | "break_ice" | "put_in" | "take_out";
+export const ActionKindValues = ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait", "dig", "build_block", "clear", "pick_up", "inscribe", "play", "post_letter", "fish", "break_ice", "put_in", "take_out"] as const satisfies readonly ActionKind[];
 
 /**
  * A cell target is a block position (the item's base layer for place and plant; the block
@@ -305,8 +321,8 @@ export const ActionStatusValues = ["requested", "accepted", "running", "complete
 export type ActionPhase = "approach" | "perform" | "finish";
 export const ActionPhaseValues = ["approach", "perform", "finish"] as const satisfies readonly ActionPhase[];
 
-export type ActionReasonCode = "invalid_params" | "unknown_creature" | "unknown_target" | "target_out_of_range" | "precondition_failed" | "not_permitted" | "expired" | "stale_observation" | "busy" | "insufficient_resources" | "inventory_full" | "placement_blocked" | "out_of_bounds" | "path_not_found" | "interrupted" | "superseded" | "cancelled_by_issuer" | "timeout" | "world_paused" | "internal_error" | "not_diggable" | "would_unsupport" | "not_placeable" | "cell_not_empty" | "no_support" | "not_clearable" | "already_cleared" | "not_gatherable" | "depleted" | "not_pickable" | "in_use" | "job_pending" | "not_food" | "not_drink" | "not_a_surface" | "not_an_instrument" | "not_a_letter_box" | "not_a_rod" | "frozen" | "too_soft";
-export const ActionReasonCodeValues = ["invalid_params", "unknown_creature", "unknown_target", "target_out_of_range", "precondition_failed", "not_permitted", "expired", "stale_observation", "busy", "insufficient_resources", "inventory_full", "placement_blocked", "out_of_bounds", "path_not_found", "interrupted", "superseded", "cancelled_by_issuer", "timeout", "world_paused", "internal_error", "not_diggable", "would_unsupport", "not_placeable", "cell_not_empty", "no_support", "not_clearable", "already_cleared", "not_gatherable", "depleted", "not_pickable", "in_use", "job_pending", "not_food", "not_drink", "not_a_surface", "not_an_instrument", "not_a_letter_box", "not_a_rod", "frozen", "too_soft"] as const satisfies readonly ActionReasonCode[];
+export type ActionReasonCode = "invalid_params" | "unknown_creature" | "unknown_target" | "target_out_of_range" | "precondition_failed" | "not_permitted" | "expired" | "stale_observation" | "busy" | "insufficient_resources" | "inventory_full" | "placement_blocked" | "out_of_bounds" | "path_not_found" | "interrupted" | "superseded" | "cancelled_by_issuer" | "timeout" | "world_paused" | "internal_error" | "not_diggable" | "would_unsupport" | "not_placeable" | "cell_not_empty" | "no_support" | "not_clearable" | "already_cleared" | "not_gatherable" | "depleted" | "not_pickable" | "in_use" | "job_pending" | "not_food" | "not_drink" | "not_a_surface" | "not_an_instrument" | "not_a_letter_box" | "not_a_rod" | "frozen" | "too_soft" | "not_a_container" | "not_empty";
+export const ActionReasonCodeValues = ["invalid_params", "unknown_creature", "unknown_target", "target_out_of_range", "precondition_failed", "not_permitted", "expired", "stale_observation", "busy", "insufficient_resources", "inventory_full", "placement_blocked", "out_of_bounds", "path_not_found", "interrupted", "superseded", "cancelled_by_issuer", "timeout", "world_paused", "internal_error", "not_diggable", "would_unsupport", "not_placeable", "cell_not_empty", "no_support", "not_clearable", "already_cleared", "not_gatherable", "depleted", "not_pickable", "in_use", "job_pending", "not_food", "not_drink", "not_a_surface", "not_an_instrument", "not_a_letter_box", "not_a_rod", "frozen", "too_soft", "not_a_container", "not_empty"] as const satisfies readonly ActionReasonCode[];
 
 // ---- animal.schema.json ----
 
@@ -1237,8 +1253,16 @@ export interface Environment {
   daylight: UnitInterval;
   region?: WeatherRegion;
   seasonalCondition?: SeasonalCondition;
+  /**
+   * What the sky shows now that is worth looking up at. It follows from the weather, the hour
+   * and the seed. Absent when it shows nothing.
+   */
+  phenomena?: Phenomenon[];
   variables: EnvironmentValue[];
 }
+
+export type Phenomenon = "thunder" | "fog" | "rainbow" | "shooting_stars" | "northern_lights";
+export const PhenomenonValues = ["thunder", "fog", "rainbow", "shooting_stars", "northern_lights"] as const satisfies readonly Phenomenon[];
 
 /** Stable local block-volume quadrant, as defined by WeatherRegionLayout. */
 export type WeatherRegion = "northwest" | "northeast" | "southwest" | "southeast";
@@ -2571,6 +2595,10 @@ export interface ObservedEntity {
   /** Only for a letter box: how many letters from visitors wait in it. */
   unreadLetters?: number;
   animal?: AnimalBody;
+  /** What is in something that holds things, for one who stands close by. */
+  holds?: ItemStack[];
+  /** Beside holds: how many more stacks fit in. */
+  freeSlots?: number;
 }
 
 /** Visible posture of a plant. Exact condition and limiting factors stay private. */
@@ -2863,8 +2891,8 @@ export interface ThoughtDraft {
   guesses: ThoughtGuess[];
 }
 
-export type ThoughtDeed = "go_to" | "explore" | "look_at" | "watch" | "follow" | "eat" | "drink" | "get" | "dig" | "fell" | "build" | "set_down" | "pick_up" | "plant" | "water" | "make" | "try_together" | "rest" | "nap" | "fish" | "break_ice" | "light_fire" | "use_machine" | "write" | "paint" | "carve" | "play" | "send_letter" | "read_letters";
-export const ThoughtDeedValues = ["go_to", "explore", "look_at", "watch", "follow", "eat", "drink", "get", "dig", "fell", "build", "set_down", "pick_up", "plant", "water", "make", "try_together", "rest", "nap", "fish", "break_ice", "light_fire", "use_machine", "write", "paint", "carve", "play", "send_letter", "read_letters"] as const satisfies readonly ThoughtDeed[];
+export type ThoughtDeed = "go_to" | "explore" | "look_at" | "watch" | "follow" | "eat" | "drink" | "get" | "dig" | "fell" | "build" | "set_down" | "pick_up" | "plant" | "water" | "make" | "try_together" | "rest" | "nap" | "fish" | "break_ice" | "put_in" | "take_out" | "light_fire" | "use_machine" | "write" | "paint" | "carve" | "play" | "send_letter" | "read_letters";
+export const ThoughtDeedValues = ["go_to", "explore", "look_at", "watch", "follow", "eat", "drink", "get", "dig", "fell", "build", "set_down", "pick_up", "plant", "water", "make", "try_together", "rest", "nap", "fish", "break_ice", "put_in", "take_out", "light_fire", "use_machine", "write", "paint", "carve", "play", "send_letter", "read_letters"] as const satisfies readonly ThoughtDeed[];
 
 export interface ThoughtStep {
   do: ThoughtDeed;
@@ -3151,8 +3179,8 @@ export interface SeedLot {
 // ---- work.schema.json ----
 
 /** What an object can bear. */
-export type WorkKind = "words" | "picture" | "shape";
-export const WorkKindValues = ["words", "picture", "shape"] as const satisfies readonly WorkKind[];
+export type WorkKind = "words" | "picture" | "shape" | "pages";
+export const WorkKindValues = ["words", "picture", "shape", "pages"] as const satisfies readonly WorkKind[];
 
 /**
  * One pigment a cell, from left to right: k black, w white, s stone grey, n brown, t tan, r
@@ -3175,6 +3203,8 @@ export interface Work {
    * 16 cells a side.
    */
   shape?: PaintRow[][];
+  /** The pages of a book, in order. Writing in it adds pages after those that are there. */
+  pages?: string[];
 }
 
 /** One note, or a rest when it has no pitch. */
@@ -3290,6 +3320,8 @@ export interface ObjectRule {
   climbable?: boolean;
   /** What a creature can put on it: words, a picture, a carved shape. */
   bears?: WorkKind[];
+  /** It holds things: so many stacks of them. */
+  slots?: number;
   /** Letters between creatures and visitors go through it. */
   letterBox?: boolean;
 }
@@ -3392,8 +3424,8 @@ export interface EntityCreatedEvent {
   transform: Transform;
 }
 
-export type EntityRemovalReason = "harvested" | "consumed" | "decayed" | "replaced" | "admin" | "picked_up";
-export const EntityRemovalReasonValues = ["harvested", "consumed", "decayed", "replaced", "admin", "picked_up"] as const satisfies readonly EntityRemovalReason[];
+export type EntityRemovalReason = "harvested" | "consumed" | "decayed" | "replaced" | "admin" | "picked_up" | "washed_away";
+export const EntityRemovalReasonValues = ["harvested", "consumed", "decayed", "replaced", "admin", "picked_up", "washed_away"] as const satisfies readonly EntityRemovalReason[];
 
 export interface EntityRemovedEvent {
   type: "entity_removed";
@@ -3622,6 +3654,8 @@ export interface WorldManifest {
   vegetation: VegetationConfig;
   geology?: GeologyConfig;
   resourceSupplies?: ResourceSupply[];
+  /** Small things that turn up on the island by themselves. Absent means none. */
+  finds?: FindRules;
   /** The species of animal this world can hold. Absent means none. */
   animals?: AnimalSpecies[];
   /** Soil and shallow groundwater stores. A material without a profile has no root zone. */
@@ -3640,6 +3674,30 @@ export interface WorldManifest {
   recipes: Recipe[];
   environmentVariables: EnvironmentVariable[];
   assetManifestVersion: string;
+}
+
+/**
+ * About once in everyMillis something small appears where no creature is near. What nobody
+ * takes is gone after staysMillis.
+ */
+export interface FindRules {
+  everyMillis: number;
+  staysMillis: number;
+  /** So many lie about at once at most. */
+  most: number;
+  kinds: FindKind[];
+}
+
+export interface FindKind {
+  /** An item that can be placed. That is how it lies there. */
+  itemType: Slug;
+  /** The ground it lies on. */
+  where: BlockMaterialSlug[];
+  /** Only where the sea is close. */
+  byTheSea?: boolean;
+  weight: number;
+  /** One of these is on it, as with a letter in a bottle. */
+  words?: string[];
 }
 
 /**

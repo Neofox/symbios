@@ -129,6 +129,12 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           {
             "$ref": "#/$defs/BreakIceParams"
+          },
+          {
+            "$ref": "#/$defs/PutInParams"
+          },
+          {
+            "$ref": "#/$defs/TakeOutParams"
           }
         ]
       },
@@ -637,6 +643,62 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           }
         }
       },
+      "PutInParams": {
+        "title": "PutInParams",
+        "description": "Put items from the pack into something that holds things, such as a chest.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "targetEntityId",
+          "itemType",
+          "quantity"
+        ],
+        "properties": {
+          "kind": {
+            "const": "put_in"
+          },
+          "targetEntityId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          }
+        }
+      },
+      "TakeOutParams": {
+        "title": "TakeOutParams",
+        "description": "Take items out of something that holds things into the pack.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "targetEntityId",
+          "itemType",
+          "quantity"
+        ],
+        "properties": {
+          "kind": {
+            "const": "take_out"
+          },
+          "targetEntityId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          }
+        }
+      },
       "BreakIceParams": {
         "title": "BreakIceParams",
         "description": "Break a hole into the ice of a frozen body, with something hard that the creature carries.",
@@ -785,7 +847,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "play",
           "post_letter",
           "fish",
-          "break_ice"
+          "break_ice",
+          "put_in",
+          "take_out"
         ]
       },
       "ActionTargetKind": {
@@ -947,7 +1011,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "not_a_letter_box",
           "not_a_rod",
           "frozen",
-          "too_soft"
+          "too_soft",
+          "not_a_container",
+          "not_empty"
         ]
       }
     }
@@ -3380,6 +3446,16 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "seasonalCondition": {
         "$ref": "#/$defs/SeasonalCondition"
       },
+      "phenomena": {
+        "description": "What the sky shows now that is worth looking up at. It follows from the weather, the hour and the seed. Absent when it shows nothing.",
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 5,
+        "uniqueItems": true,
+        "items": {
+          "$ref": "#/$defs/Phenomenon"
+        }
+      },
       "variables": {
         "type": "array",
         "maxItems": 16,
@@ -3389,6 +3465,17 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       }
     },
     "$defs": {
+      "Phenomenon": {
+        "title": "Phenomenon",
+        "type": "string",
+        "enum": [
+          "thunder",
+          "fog",
+          "rainbow",
+          "shooting_stars",
+          "northern_lights"
+        ]
+      },
       "WeatherRegion": {
         "title": "WeatherRegion",
         "description": "Stable local block-volume quadrant, as defined by WeatherRegionLayout.",
@@ -4701,7 +4788,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^10\\.1\\.0$"
+        "pattern": "^10\\.2\\.0$"
       },
       "bundleId": {
         "$ref": "lab-start.schema.json#/$defs/LabDigest"
@@ -6123,7 +6210,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^10\\.1\\.0$"
+        "pattern": "^10\\.2\\.0$"
       },
       "checkpointVersion": {
         "type": "integer",
@@ -6442,7 +6529,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^10\\.1\\.0$"
+        "pattern": "^10\\.2\\.0$"
       },
       "bundleId": {
         "$ref": "#/$defs/LabDigest"
@@ -6619,7 +6706,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^10\\.1\\.0$"
+        "pattern": "^10\\.2\\.0$"
       },
       "profile": {
         "$ref": "#/$defs/LabProfile"
@@ -8028,6 +8115,20 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "animal": {
             "$ref": "animal.schema.json#/$defs/AnimalBody"
+          },
+          "holds": {
+            "description": "What is in something that holds things, for one who stands close by.",
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "$ref": "common.schema.json#/$defs/ItemStack"
+            }
+          },
+          "freeSlots": {
+            "description": "Beside holds: how many more stacks fit in.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 32
           }
         }
       },
@@ -8859,6 +8960,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "nap",
           "fish",
           "break_ice",
+          "put_in",
+          "take_out",
           "light_fire",
           "use_machine",
           "write",
@@ -9878,7 +9981,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "enum": [
           "words",
           "picture",
-          "shape"
+          "shape",
+          "pages"
         ]
       },
       "PaintRow": {
@@ -9925,6 +10029,17 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
               "items": {
                 "$ref": "#/$defs/PaintRow"
               }
+            }
+          },
+          "pages": {
+            "description": "The pages of a book, in order. Writing in it adds pages after those that are there.",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 280
             }
           }
         }
@@ -10321,6 +10436,12 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "items": {
               "$ref": "work.schema.json#/$defs/WorkKind"
             }
+          },
+          "slots": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32,
+            "description": "It holds things: so many stacks of them."
           },
           "letterBox": {
             "type": "boolean",
@@ -10725,7 +10846,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "decayed",
           "replaced",
           "admin",
-          "picked_up"
+          "picked_up",
+          "washed_away"
         ]
       },
       "EntityRemovedEvent": {
@@ -11388,7 +11510,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^10\\.1\\.0$"
+        "pattern": "^10\\.2\\.0$"
       },
       "worldId": {
         "$ref": "common.schema.json#/$defs/WorldId"
@@ -11422,6 +11544,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "items": {
           "$ref": "#/$defs/ResourceSupply"
         }
+      },
+      "finds": {
+        "$ref": "#/$defs/FindRules",
+        "description": "Small things that turn up on the island by themselves. Absent means none."
       },
       "animals": {
         "description": "The species of animal this world can hold. Absent means none.",
@@ -11467,7 +11593,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "recipes": {
         "type": "array",
-        "maxItems": 128,
+        "maxItems": 256,
         "items": {
           "$ref": "#/$defs/Recipe"
         }
@@ -11486,6 +11612,90 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       }
     },
     "$defs": {
+      "FindRules": {
+        "title": "FindRules",
+        "description": "About once in everyMillis something small appears where no creature is near. What nobody takes is gone after staysMillis.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "everyMillis",
+          "staysMillis",
+          "most",
+          "kinds"
+        ],
+        "properties": {
+          "everyMillis": {
+            "type": "integer",
+            "minimum": 60000,
+            "maximum": 86400000
+          },
+          "staysMillis": {
+            "type": "integer",
+            "minimum": 60000,
+            "maximum": 8640000000
+          },
+          "most": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64,
+            "description": "So many lie about at once at most."
+          },
+          "kinds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "$ref": "#/$defs/FindKind"
+            }
+          }
+        }
+      },
+      "FindKind": {
+        "title": "FindKind",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "itemType",
+          "where",
+          "weight"
+        ],
+        "properties": {
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug",
+            "description": "An item that can be placed. That is how it lies there."
+          },
+          "where": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/$defs/BlockMaterialSlug"
+            },
+            "description": "The ground it lies on."
+          },
+          "byTheSea": {
+            "type": "boolean",
+            "description": "Only where the sea is close."
+          },
+          "weight": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "words": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 280
+            },
+            "description": "One of these is on it, as with a letter in a bottle."
+          }
+        }
+      },
       "ResourceSupply": {
         "title": "ResourceSupply",
         "description": "Gather duration per operation and eligibility for external renewal of a non-plant resource. The node holds quantity, capacity and regenPerHour.",

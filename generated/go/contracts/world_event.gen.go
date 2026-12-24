@@ -357,21 +357,22 @@ func (v EntityCreatedEvent) MarshalJSONTo(enc *jsontext.Encoder) error {
 type EntityRemovalReason string
 
 const (
-	EntityRemovalReasonHarvested EntityRemovalReason = "harvested"
-	EntityRemovalReasonConsumed  EntityRemovalReason = "consumed"
-	EntityRemovalReasonDecayed   EntityRemovalReason = "decayed"
-	EntityRemovalReasonReplaced  EntityRemovalReason = "replaced"
-	EntityRemovalReasonAdmin     EntityRemovalReason = "admin"
-	EntityRemovalReasonPickedUp  EntityRemovalReason = "picked_up"
+	EntityRemovalReasonHarvested  EntityRemovalReason = "harvested"
+	EntityRemovalReasonConsumed   EntityRemovalReason = "consumed"
+	EntityRemovalReasonDecayed    EntityRemovalReason = "decayed"
+	EntityRemovalReasonReplaced   EntityRemovalReason = "replaced"
+	EntityRemovalReasonAdmin      EntityRemovalReason = "admin"
+	EntityRemovalReasonPickedUp   EntityRemovalReason = "picked_up"
+	EntityRemovalReasonWashedAway EntityRemovalReason = "washed_away"
 )
 
 // EntityRemovalReasonValues lists every EntityRemovalReason in schema order.
-var EntityRemovalReasonValues = []EntityRemovalReason{EntityRemovalReasonHarvested, EntityRemovalReasonConsumed, EntityRemovalReasonDecayed, EntityRemovalReasonReplaced, EntityRemovalReasonAdmin, EntityRemovalReasonPickedUp}
+var EntityRemovalReasonValues = []EntityRemovalReason{EntityRemovalReasonHarvested, EntityRemovalReasonConsumed, EntityRemovalReasonDecayed, EntityRemovalReasonReplaced, EntityRemovalReasonAdmin, EntityRemovalReasonPickedUp, EntityRemovalReasonWashedAway}
 
 // Valid reports whether v is a declared EntityRemovalReason.
 func (v EntityRemovalReason) Valid() bool {
 	switch v {
-	case EntityRemovalReasonHarvested, EntityRemovalReasonConsumed, EntityRemovalReasonDecayed, EntityRemovalReasonReplaced, EntityRemovalReasonAdmin, EntityRemovalReasonPickedUp:
+	case EntityRemovalReasonHarvested, EntityRemovalReasonConsumed, EntityRemovalReasonDecayed, EntityRemovalReasonReplaced, EntityRemovalReasonAdmin, EntityRemovalReasonPickedUp, EntityRemovalReasonWashedAway:
 		return true
 	}
 	return false

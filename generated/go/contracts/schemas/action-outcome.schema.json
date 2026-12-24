@@ -91,7 +91,9 @@
         "not_a_letter_box",
         "not_a_rod",
         "frozen",
-        "too_soft"
+        "too_soft",
+        "not_a_container",
+        "not_empty"
       ]
     }
   }

@@ -30,7 +30,7 @@ func TestW4Boundary(t *testing.T) {
 	}
 	empty := object{"species": []any{}, "founders": []any{}, "seedLots": []any{}}
 	manifest["vegetation"] = empty
-	manifest["protocolVersion"] = "10.1.0"
+	manifest["protocolVersion"] = "10.2.0"
 	check("WorldManifest", manifest, true)
 	manifest["protocolVersion"] = "8.0.0"
 	check("WorldManifest", manifest, false)

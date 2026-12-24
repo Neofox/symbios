@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["protocolVersion", "worldId", "name", "seed", "clock", "climate", "vegetation", "soil", "placement", "perception", "blocks", "inventory", "scenery", "actions", "workshop", "recipes", "environmentVariables", "assetManifestVersion"],
   "properties": {
-    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion", "pattern": "^10\\.1\\.0$" },
+    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion", "pattern": "^10\\.2\\.0$" },
     "worldId": { "$ref": "common.schema.json#/$defs/WorldId" },
     "name": { "type": "string", "maxLength": 80 },
     "seed": {
@@ -21,6 +21,7 @@
     "vegetation": { "$ref": "vegetation.schema.json#/$defs/VegetationConfig" },
     "geology": { "$ref": "geology.schema.json#/$defs/GeologyConfig" },
     "resourceSupplies": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/ResourceSupply" } },
+    "finds": { "$ref": "#/$defs/FindRules", "description": "Small things that turn up on the island by themselves. Absent means none." },
     "animals": { "description": "The species of animal this world can hold. Absent means none.", "type": "array", "maxItems": 16, "items": { "$ref": "animal.schema.json#/$defs/AnimalSpecies" } },
     "soil": { "$ref": "#/$defs/SoilRules", "description": "Soil and shallow groundwater stores. A material without a profile has no root zone." },
     "placement": { "$ref": "#/$defs/PlacementBounds" },
@@ -41,7 +42,7 @@
     "workshop": { "$ref": "workshop.schema.json#/$defs/WorkshopRules" },
     "recipes": {
       "type": "array",
-      "maxItems": 128,
+      "maxItems": 256,
       "items": { "$ref": "#/$defs/Recipe" }
     },
     "environmentVariables": {
@@ -53,6 +54,32 @@
     "assetManifestVersion": { "type": "string", "maxLength": 40 }
   },
   "$defs": {
+    "FindRules": {
+      "title": "FindRules",
+      "description": "About once in everyMillis something small appears where no creature is near. What nobody takes is gone after staysMillis.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["everyMillis", "staysMillis", "most", "kinds"],
+      "properties": {
+        "everyMillis": { "type": "integer", "minimum": 60000, "maximum": 86400000 },
+        "staysMillis": { "type": "integer", "minimum": 60000, "maximum": 8640000000 },
+        "most": { "type": "integer", "minimum": 1, "maximum": 64, "description": "So many lie about at once at most." },
+        "kinds": { "type": "array", "minItems": 1, "maxItems": 32, "items": { "$ref": "#/$defs/FindKind" } }
+      }
+    },
+    "FindKind": {
+      "title": "FindKind",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemType", "where", "weight"],
+      "properties": {
+        "itemType": { "$ref": "common.schema.json#/$defs/Slug", "description": "An item that can be placed. That is how it lies there." },
+        "where": { "type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true, "items": { "$ref": "#/$defs/BlockMaterialSlug" }, "description": "The ground it lies on." },
+        "byTheSea": { "type": "boolean", "description": "Only where the sea is close." },
+        "weight": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "words": { "type": "array", "minItems": 1, "maxItems": 64, "items": { "type": "string", "minLength": 1, "maxLength": 280 }, "description": "One of these is on it, as with a letter in a bottle." }
+      }
+    },
     "ResourceSupply": {
       "title": "ResourceSupply",
       "description": "Gather duration per operation and eligibility for external renewal of a non-plant resource. The node holds quantity, capacity and regenPerHour.",

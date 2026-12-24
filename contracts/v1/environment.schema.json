@@ -17,6 +17,7 @@
     },
     "region": { "$ref": "#/$defs/WeatherRegion" },
     "seasonalCondition": { "$ref": "#/$defs/SeasonalCondition" },
+    "phenomena": { "description": "What the sky shows now that is worth looking up at. It follows from the weather, the hour and the seed. Absent when it shows nothing.", "type": "array", "minItems": 1, "maxItems": 5, "uniqueItems": true, "items": { "$ref": "#/$defs/Phenomenon" } },
     "variables": {
       "type": "array",
       "maxItems": 16,
@@ -24,6 +25,11 @@
     }
   },
   "$defs": {
+    "Phenomenon": {
+      "title": "Phenomenon",
+      "type": "string",
+      "enum": ["thunder", "fog", "rainbow", "shooting_stars", "northern_lights"]
+    },
     "WeatherRegion": {
       "title": "WeatherRegion",
       "description": "Stable local block-volume quadrant, as defined by WeatherRegionLayout.",

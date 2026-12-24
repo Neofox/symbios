@@ -4,7 +4,7 @@
 package contracts
 
 // CurrentProtocolVersion is the contract set version (contracts/v1/VERSION).
-const CurrentProtocolVersion ProtocolVersion = "10.1.0"
+const CurrentProtocolVersion ProtocolVersion = "10.2.0"
 
 // SchemaBaseURI is the $id prefix of the v1 wire protocol.
 const SchemaBaseURI = "https://symbios.invalid/contracts/v1/"
@@ -81,6 +81,8 @@ var schemaLocations = map[string]string{
 	"PickUpParams":                  "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PickUpParams",
 	"InscribeParams":                "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/InscribeParams",
 	"FishParams":                    "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/FishParams",
+	"PutInParams":                   "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PutInParams",
+	"TakeOutParams":                 "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/TakeOutParams",
 	"BreakIceParams":                "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/BreakIceParams",
 	"PlayParams":                    "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PlayParams",
 	"PostLetterParams":              "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PostLetterParams",
@@ -198,6 +200,7 @@ var schemaLocations = map[string]string{
 	"Baseline":                      "https://symbios.invalid/contracts/v1/environment-mapping.schema.json#/$defs/Baseline",
 	"FreshnessPolicy":               "https://symbios.invalid/contracts/v1/environment-mapping.schema.json#/$defs/FreshnessPolicy",
 	"Environment":                   "https://symbios.invalid/contracts/v1/environment.schema.json",
+	"Phenomenon":                    "https://symbios.invalid/contracts/v1/environment.schema.json#/$defs/Phenomenon",
 	"WeatherRegion":                 "https://symbios.invalid/contracts/v1/environment.schema.json#/$defs/WeatherRegion",
 	"SeasonalCondition":             "https://symbios.invalid/contracts/v1/environment.schema.json#/$defs/SeasonalCondition",
 	"EnvironmentVariable":           "https://symbios.invalid/contracts/v1/environment.schema.json#/$defs/EnvironmentVariable",
@@ -425,6 +428,8 @@ var schemaLocations = map[string]string{
 	"SceneryChange":                 "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/SceneryChange",
 	"WaterChange":                   "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/WaterChange",
 	"WorldManifest":                 "https://symbios.invalid/contracts/v1/world-manifest.schema.json",
+	"FindRules":                     "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/FindRules",
+	"FindKind":                      "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/FindKind",
 	"ResourceSupply":                "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/ResourceSupply",
 	"BlockRules":                    "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockRules",
 	"BlockVolumeSpec":               "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockVolumeSpec",
@@ -478,6 +483,8 @@ var factories = map[string]func() Contract{
 	"PickUpParams":                  func() Contract { return new(PickUpParams) },
 	"InscribeParams":                func() Contract { return new(InscribeParams) },
 	"FishParams":                    func() Contract { return new(FishParams) },
+	"PutInParams":                   func() Contract { return new(PutInParams) },
+	"TakeOutParams":                 func() Contract { return new(TakeOutParams) },
 	"BreakIceParams":                func() Contract { return new(BreakIceParams) },
 	"PlayParams":                    func() Contract { return new(PlayParams) },
 	"PostLetterParams":              func() Contract { return new(PostLetterParams) },
@@ -721,6 +728,8 @@ var factories = map[string]func() Contract{
 	"SceneryChange":                 func() Contract { return new(SceneryChange) },
 	"WaterChange":                   func() Contract { return new(WaterChange) },
 	"WorldManifest":                 func() Contract { return new(WorldManifest) },
+	"FindRules":                     func() Contract { return new(FindRules) },
+	"FindKind":                      func() Contract { return new(FindKind) },
 	"ResourceSupply":                func() Contract { return new(ResourceSupply) },
 	"BlockRules":                    func() Contract { return new(BlockRules) },
 	"BlockVolumeSpec":               func() Contract { return new(BlockVolumeSpec) },
