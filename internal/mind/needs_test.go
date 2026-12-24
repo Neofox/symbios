@@ -247,3 +247,32 @@ func TestAHiddenPoolIsNotGone(t *testing.T) {
 		t.Errorf("hidden %d times, and it remembers %+v", hidden, p)
 	}
 }
+
+// From a long rest it gets up when it is thirsty, and rests on after its drink.
+func TestItGetsUpForADrink(t *testing.T) {
+	t.Parallel()
+	drinks, resumed := 0, false
+	s := script(t, nil, steps(mind.Wish{Do: mind.DoDrink, What: "water", Count: 1}),
+		steps(mind.Wish{Do: mind.DoRest, Count: 20}, mind.Wish{Do: mind.DoExplore, Count: 1}))
+	s.l.alters = func(o *contracts.Observation) {
+		n := &o.Self.Body.Needs
+		n.Satiety, n.Energy, n.Hydration = 0.9, 0.9, 0.9
+		drinks = 0
+		for _, d := range s.l.ideas {
+			if d.Verb == mind.Drink {
+				drinks++
+			}
+		}
+		if s.n >= 2 { // it has thought of the rest
+			n.Hydration = min(1, 0.2+0.25*contracts.UnitInterval(drinks-1))
+		}
+		if at := s.l.mind.Inner.Steps; drinks >= 4 && len(at) > 0 && at[0].Do == mind.DoRest {
+			resumed = true
+		}
+	}
+	s.l.over = func() bool { return resumed }
+	s.l.run(t, 30_000)
+	if drinks < 4 || !resumed {
+		t.Errorf("%d drinks, went on resting: %v; %v", drinks, resumed, s.l.came)
+	}
+}

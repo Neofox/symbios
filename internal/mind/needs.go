@@ -100,7 +100,8 @@ func enough(o contracts.Observation, do Deed) bool {
 func (m *Mind) tends(o contracts.Observation, seen []thing) {
 	in := &m.Inner
 	w := &in.Wants
-	between := len(in.Steps) == 0 || in.Steps[0].Began == 0 || in.Steps[0].Do == DoBuild && len(m.Known.Scaffold) == 0
+	// From a rest it gets up, and goes on with it after.
+	between := len(in.Steps) == 0 || in.Steps[0].Began == 0 || in.Steps[0].Do == DoRest || in.Steps[0].Do == DoBuild && len(m.Known.Scaffold) == 0
 	if w.Food == 0 && w.Water == 0 || !between || m.Tick < w.Later {
 		return
 	}
