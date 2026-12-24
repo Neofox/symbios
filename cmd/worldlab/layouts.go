@@ -19,7 +19,7 @@ const layoutAssets = "assets/runtime"
 // Experiments construct their other worlds from a separate seed and palette.
 func loadLayout(name string) (runtime.WorldData, error) {
 	if name == "island" {
-		return runtime.LoadWorld(labPath("worlds/island"), labPath(layoutAssets))
+		return runtime.LoadLabWorld(labPath("worlds/island"), labPath(layoutAssets))
 	}
 	if name == "seasonlab" {
 		l, err := seasonsLayout()
@@ -80,7 +80,7 @@ func loadWorldDir(dir string) (runtime.WorldData, error) {
 		}
 		return l.build()
 	}
-	return runtime.LoadWorld(dir, labPath(layoutAssets))
+	return runtime.LoadLabWorld(dir, labPath(layoutAssets))
 }
 
 func plotFromSeed(m contracts.WorldManifest, seed []contracts.Entity, name string, width, height, depth int, origin contracts.Vec3) (*terrain, error) {

@@ -91,7 +91,7 @@ func TestW6Contracts(t *testing.T) {
 			check(name, candidate, n == limit)
 		}
 	}
-	bound("WorldManifest", manifest, "recipes", 128)
+	bound("WorldManifest", manifest, "recipes", 256)
 	delete(manifest, "workshop")
 	check("WorldManifest", manifest, false)
 	for field, limit := range map[string]int{"items": 256, "tools": 16, "stations": 32, "objects": 64} {

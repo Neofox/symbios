@@ -38,7 +38,7 @@ func TestAMindIsNotToldWhatIsFood(t *testing.T) {
 			foods = append(foods, item.ItemType)
 		}
 	}
-	if len(foods) != 13 || len(meals) != 14 {
+	if len(foods) != 18 || len(meals) != 19 {
 		t.Fatalf("%d foods, %d meals", len(foods), len(meals))
 	}
 	raw, err := os.ReadFile(digAndBuildObservation)
@@ -56,7 +56,7 @@ func TestAMindIsNotToldWhatIsFood(t *testing.T) {
 		o.Self.Body.HeldItem = &item
 		o.Self.Inventory = &c.Inventory{Capacity: 16, Items: stack}
 		o.VisibleEntities = []c.ObservedEntity{{EntityID: "ent_000010", Kind: c.EntityKindFlora, Label: "berry bush", Affordances: []c.ActionKind{"inspect", "eat", "drink", "gather"},
-			Products: product, Resource: &c.ObservedResource{ResourceType: item, Fill: c.ResourceFillFull}}}
+			Holds: stack, Products: product, Resource: &c.ObservedResource{ResourceType: item, Fill: c.ResourceFillFull}}}
 		o.Scenery = []c.ObservedScenery{{ID: "scn_000010", Kind: "scenery.herb", Products: product}}
 		o.Blocks.Placeable = []c.Slug{item}
 		o.Workshop = &c.WorkshopView{Recipes: []c.RecipeOffer{{RecipeID: "recipe.pie", Inputs: stack, Outputs: stack, StationEntityIDs: []c.EntityID{}}},
@@ -70,8 +70,8 @@ func TestAMindIsNotToldWhatIsFood(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if n := strings.Count(string(before), `"food.`); n != 10 {
-			t.Fatalf("the world names %s in %d places; the test covers 10", item, n)
+		if n := strings.Count(string(before), `"food.`); n != 11 {
+			t.Fatalf("the world names %s in %d places; the test covers 11", item, n)
 		}
 		if strings.Contains(string(seen), "food.") || !strings.Contains(string(seen), string(s.name(item))) {
 			t.Errorf("%s: %s", item, seen)
@@ -113,6 +113,7 @@ func TestAMindsNamesFindTheirItems(t *testing.T) {
 		for _, a := range []c.ActionParams{
 			{EatParams: &c.EatParams{ItemType: &told}}, {DrinkParams: &c.DrinkParams{ItemType: &told}},
 			{GatherParams: &c.GatherParams{TargetEntityID: new(c.EntityID("ent_000010")), ItemType: &told}},
+			{PutInParams: &c.PutInParams{TargetEntityID: "ent_000010", ItemType: told, Quantity: 1}}, {TakeOutParams: &c.TakeOutParams{TargetEntityID: "ent_000010", ItemType: told, Quantity: 1}},
 		} {
 			cmd, known := s.mean(c.ActionCommand{Action: a})
 			var got *c.Slug
@@ -123,6 +124,10 @@ func TestAMindsNamesFindTheirItems(t *testing.T) {
 				got = a.DrinkParams.ItemType
 			case a.GatherParams != nil:
 				got = a.GatherParams.ItemType
+			case a.PutInParams != nil:
+				got = &a.PutInParams.ItemType
+			case a.TakeOutParams != nil:
+				got = &a.TakeOutParams.ItemType
 			}
 			if !known || *got != item.ItemType || told != s.name(item.ItemType) {
 				t.Errorf("%s was told as %s and came back as %s", item.ItemType, told, *got)

@@ -54,6 +54,23 @@ func TestItsHandsLookIntoTheChest(t *testing.T) {
 	}
 }
 
+// Food goes in and comes out like anything else, and nothing says that it is food.
+func TestFoodInAChest(t *testing.T) {
+	t.Parallel()
+	sees := ""
+	s := script(t, []contracts.ItemStack{stack("furniture.chest", 1), stack("food.jam", 6)},
+		steps(mind.Wish{Do: mind.DoPutIn, Items: []string{"jam"}, Count: 4}, mind.Wish{Do: mind.DoWatch, What: "chest", Count: 1}),
+		func(q mind.Question) mind.Answer {
+			sees = strings.Join(q.Scene.Sees, "\n")
+			return steps(mind.Wish{Do: mind.DoTakeOut, Items: []string{"material.jam"}}, mind.Wish{Do: mind.DoExplore, Count: 1})(q)
+		}, goOn)
+	s.l.over = func() bool { return s.n >= 3 }
+	s.l.run(t, 9000)
+	if s.l.came["put_in completed"] != 1 || s.l.came["take_out completed"] != 1 || !strings.Contains(sees, "4 material.jam") || strings.Contains(sees, "food") {
+		t.Errorf("%s: %v\n%s", verbs(s.l), s.l.came, sees)
+	}
+}
+
 // Without a chest and without knowing how to make one it says so, and a full
 // pack is something it is told of.
 func TestAFullPack(t *testing.T) {

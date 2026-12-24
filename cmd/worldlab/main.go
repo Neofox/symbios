@@ -146,7 +146,7 @@ func run(args []string, progress io.Writer) error {
 }
 
 func weatherWorld(worldDir, assets string) (runtime.WorldData, error) {
-	data, err := runtime.LoadWorld(worldDir, assets)
+	data, err := runtime.LoadLabWorld(worldDir, assets)
 	if err != nil {
 		return runtime.WorldData{}, err
 	}
