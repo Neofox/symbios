@@ -51,6 +51,8 @@ import { Phenomena } from "./phenomena.ts";
 import { createFireflies, type Fireflies } from "./fireflies.ts";
 import { FloatingNotes } from "./notes.ts";
 import { Hearts } from "./hearts.ts";
+import { BeaconLight } from "./beacon.ts";
+import { Rebuild } from "./rebuild.ts";
 import { DRUM, type Playing, playingAt } from "../tune.ts";
 import { LampRig } from "./lamp-rig.ts";
 import { type Lamp, lampStrength, staticLamps } from "./lamplight.ts";
@@ -88,6 +90,9 @@ const SLOW_RENDER_MILLIS = 16;
 
 /** No frame for this long means that the tab slept. */
 const ASLEEP_MILLIS = 1000;
+
+/** The system asks for less motion. */
+const calm = (): boolean => globalThis.matchMedia?.("(prefers-reduced-motion:reduce)").matches ?? false;
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -196,8 +201,12 @@ export class IslandScene {
   readonly #creatureRoots: Object3D[] = [];
   /** Every creature and animal drawn. */
   readonly #movers: Object3D[] = [];
-  readonly #notes = new FloatingNotes(!globalThis.matchMedia?.("(prefers-reduced-motion:reduce)").matches);
-  readonly #hearts = new Hearts(!globalThis.matchMedia?.("(prefers-reduced-motion:reduce)").matches);
+  readonly #notes = new FloatingNotes(!calm());
+  readonly #hearts = new Hearts(!calm());
+  readonly #rebuild = new Rebuild(!calm());
+  /** The lamp and the beams of a lighthouse that was built up again. */
+  readonly beacon = new BeaconLight(!calm());
+  readonly #lamp = new Vector3();
   /** The creature that plays a tune now, and how far into it the drawn world is. */
   playing: (Playing & { readonly id: string }) | undefined;
   readonly #focus = new Vector3();
@@ -258,7 +267,7 @@ export class IslandScene {
     this.scene.add(this.key, this.key.target, this.hemi, this.ambient, this.#lampRig.group);
     this.scene.fog = new FogExp2(0xcfe6f5, 0.0);
     this.scene.background = this.#background;
-    this.scene.add(this.static, this.entities.group, this.#notes.group, this.#hearts.mesh, this.rain.group, this.phenomena.group, this.cutaway.group);
+    this.scene.add(this.static, this.entities.group, this.#notes.group, this.#hearts.mesh, this.#rebuild.group, this.beacon.group, this.rain.group, this.phenomena.group, this.cutaway.group);
   }
 
   /**
@@ -269,6 +278,7 @@ export class IslandScene {
     this.world = world;
     this.entities.volume = world.blocks.volume;
     this.entities.workshop = world.workshop;
+    this.entities.restorations = world.restorations;
     this.entities.stepMillis = world.clock.stepMillis;
     let t0 = performance.now();
     const lap = (name: string) => {
@@ -661,10 +671,13 @@ export class IslandScene {
     this.#notes.update(effectsDt, this.rig.cur.yaw);
     this.#hearts.follow(this.entities.deeds, (id, out) => this.entities.overHead(id, out));
     this.#hearts.update(effectsDt, this.rig.cur.yaw);
+    this.#rebuild.update(this.entities.brought, (id) => this.entities.standOf(id));
     if (lab) this.#labTime += effectsDt * 1000;
     const weather = this.ready && d?.info.phase === "live" && d.store.epoch === this.ground?.store.epoch ? env : undefined;
     this.rain.update((lab ? this.#labTime : now) / 1000, jumped ? Infinity : dt, this.rig, weather, this.ground, l, open ? this.cutaway.shelter : undefined);
     this.falls?.update(lab ? this.#labTime : now, l);
+    const lamp = this.entities.beacon(this.#lamp);
+    this.beacon.update(lamp && { at: lamp }, { simMillis: this.drawnMillis, seconds: effectsDt, jumped, sunElevation: l.sunElevation, rain: this.rain.amount, height: this.renderer.domElement.height });
     this.#applyLighting(l);
     // Aerial perspective: distant land and sea fade into the horizon colour.
     const haze = this.rain.amount * Math.min(RAIN_HAZE.most, RAIN_HAZE.at / this.rig.distance);
@@ -857,6 +870,8 @@ export class IslandScene {
     this.fireflies?.dispose();
     this.#notes.dispose();
     this.#hearts.dispose();
+    this.#rebuild.dispose();
+    this.beacon.dispose();
     this.#contacts?.dispose();
     this.water?.dispose();
     this.falls?.dispose();

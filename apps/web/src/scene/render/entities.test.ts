@@ -88,6 +88,74 @@ describe("animals", () => {
   });
 });
 
+describe("an old lighthouse", () => {
+  const ID = "ent_lighthouse", stages = world.restorations![0]!.stages;
+  const tower = (stage: number): Entity => ({
+    id: ID, kind: "structure", assetId: stages[stage]!.assetId, label: "old lighthouse", transform: { position: { x: 91.5, y: 5, z: 60.5 }, yaw: 0 }, restoration: { stage, stages: 4, wants: stages[stage]!.wants },
+  });
+  /** How tall it is drawn, in metres. */
+  const tall = (o: Object3D) => new Box3().setFromObject(o).max.y - 5;
+  async function site() {
+    const v = await viewer();
+    v.registry.restorations = world.restorations;
+    const show = (simMillis: number, stage: number) => {
+      v.store.simMillis = simMillis;
+      v.interp.onHeartbeat({ tick: simMillis / 100, simMillis } as never, simMillis);
+      vi.spyOn(v.interp, "renderTime", "get").mockReturnValue(simMillis);
+      return draw(tower(stage));
+    };
+    const { draw } = v;
+    show(1000, 0);
+    await v.lib.get(stages[0]!.assetId);
+    return { ...v, show };
+  }
+
+  it("keeps its look until the dust hides it and the new model is there, and is never gone", async () => {
+    const { lib, registry, show, delay } = await site();
+    const loaded = delay(stages[1]!.assetId), low = tall(show(1100, 0));
+    expect(tall(show(2000, 1))).toBeCloseTo(low);
+    // The dust is thick by now, and the model has not come yet.
+    expect(tall(show(2600, 1))).toBeCloseTo(low);
+    expect(registry.standOf(ID)!.high).toBeGreaterThan(low);
+    loaded();
+    await lib.get(stages[1]!.assetId);
+    const revision = registry.shadowRevision;
+    expect(tall(show(2700, 1))).toBeGreaterThan(low + 0.5);
+    expect(registry.shadowRevision).toBeGreaterThan(revision);
+  });
+
+  it("changes behind the dust when the model is there at once, and without a wait after a seek", async () => {
+    const { lib, registry, show } = await site();
+    for (const s of stages) await lib.get(s.assetId);
+    const low = tall(show(1100, 0));
+    show(2000, 1);
+    await Promise.resolve();
+    expect(tall(show(2300, 1))).toBeCloseTo(low);
+    const base = tall(show(2500, 1));
+    expect(base).toBeGreaterThan(low);
+    registry.settle();
+    show(90_000, 2);
+    await Promise.resolve();
+    expect(tall(show(90_016, 2))).toBeGreaterThan(base);
+  });
+
+  it("has a lamp at the top once it is finished, and not a moment before one sees that", async () => {
+    const { lib, registry, show } = await site();
+    const at = new Vector3();
+    show(1100, 3);
+    await lib.get(stages[3]!.assetId);
+    expect(registry.beacon(at)).toBeUndefined();
+    show(1700, 3);
+    show(3000, 4);
+    expect(registry.beacon(at)).toBeUndefined();
+    await lib.get(stages[4]!.assetId);
+    show(3600, 4);
+    expect(registry.beacon(at)).toBe(at);
+    expect([at.x, at.z].map((v) => Math.round(v * 2) / 2)).toEqual([91.5, 60.5]);
+    expect(at.y).toBeGreaterThan(5 + 7);
+  });
+});
+
 describe("a dog", () => {
   const dog = (animal: Partial<NonNullable<Entity["animal"]>> = {}, z = 0): Entity =>
     ({ id: "ent_stray000001", kind: "animal", assetId: "animal.dog", transform: { position: { x: 0, y: 0, z }, yaw: 0 }, animal: { species: "animal.dog", mode: "watch", trust: "friend", ...animal } });

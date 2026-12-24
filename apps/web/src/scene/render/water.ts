@@ -23,6 +23,7 @@ import type { BlockPublication } from "../blocks/sync.ts";
 import { covered, layerTopMm, levelLayer } from "./action-contact.ts";
 import { AIR_PARS, AIR_THERE, airUniforms } from "./air.ts";
 import { auroraUniforms, LIGHTS_PARS } from "./aurora.ts";
+import { BEACON_PARS, beaconUniforms } from "./beacon.ts";
 import { CLOUD_PARS, cloudUniforms, SKY_CLOUDS } from "./clouds.ts";
 import type { LightingState } from "./daylight.ts";
 import { liquidLook, type LiquidLook } from "./liquid-looks.ts";
@@ -342,6 +343,7 @@ varying vec3 vAt;
 ${CLOUD_PARS}
 ${AIR_PARS}
 ${LIGHTS_PARS}
+${BEACON_PARS}
 #include <fog_pars_fragment>
 #include <logdepthbuf_pars_fragment>
 void main() {
@@ -352,6 +354,8 @@ void main() {
     vec3 up = normalize(vAt - cameraPosition) * vec3(1.0, -1.0, 1.0);
     gl_FragColor.rgb += mirroredLights(up) * (0.3 + 0.5 * pow(1.0 - clamp(up.y, 0.0, 1.0), 4.0));
   }
+  // A lighthouse's beams pass over the sea, and over no pool that may lie under a roof.
+  if (uBeaconLight.r > 0.0 && abs(vAt.y - uSeaLevel) < 0.01) gl_FragColor.rgb += beaconOn(vAt.xz) * (0.07 * uColor + 0.022);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -484,6 +488,7 @@ function liquidMaterial(look: LiquidLook): ShaderMaterial {
       uLight: { value: new Color(0, 0, 0) },
       ...openSea,
       ...cloudUniforms,
+      ...beaconUniforms,
       ...airUniforms,
       ...auroraUniforms,
     },
