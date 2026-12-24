@@ -50,6 +50,7 @@ export const schemaLocations = {
   TameRules: "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/TameRules",
   AnimalHandling: "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalHandling",
   AnimalDeed: "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalDeed",
+  AnimalPrey: "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalPrey",
   ApiError: "https://symbios.invalid/contracts/v1/api-error.schema.json",
   ErrorCode: "https://symbios.invalid/contracts/v1/api-error.schema.json#/$defs/ErrorCode",
   ErrorDetail: "https://symbios.invalid/contracts/v1/api-error.schema.json#/$defs/ErrorDetail",
@@ -460,6 +461,7 @@ export interface ContractTypes {
   TameRules: T.TameRules;
   AnimalHandling: T.AnimalHandling;
   AnimalDeed: T.AnimalDeed;
+  AnimalPrey: T.AnimalPrey;
   ApiError: T.ApiError;
   ErrorCode: T.ErrorCode;
   ErrorDetail: T.ErrorDetail;

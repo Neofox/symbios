@@ -32,6 +32,8 @@ func inHand(p c.ActionParams) *c.Slug {
 		return &p.FishParams.ItemType
 	case p.BreakIceParams != nil:
 		return &p.BreakIceParams.ItemType
+	case p.HandleAnimalParams != nil:
+		return p.HandleAnimalParams.ItemType
 	}
 	return selectedTool(p)
 }

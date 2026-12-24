@@ -136,6 +136,9 @@ type Place struct {
 	Store  []Stack `json:"store,omitzero"`
 	Room   int     `json:"room,omitzero"`
 	Read   bool    `json:"read,omitzero"` // it has read what stands on it
+	// Named is what an animal is called, and Trust how it is towards it.
+	Named string                `json:"named,omitzero"`
+	Trust contracts.AnimalTrust `json:"trust,omitzero"`
 }
 
 // Ground is a spot of some kind of ground.
@@ -245,7 +248,9 @@ func (k *Known) glimpse(o contracts.Observation, saved contracts.Tick) {
 			}
 		}
 		if t.entity != nil {
-			p.Moves = t.entity.Animal != nil
+			if p.Moves, p.Trust = t.entity.Animal != nil, t.trust(); p.Moves && t.entity.Animal.Name != nil {
+				p.Named = *t.entity.Animal.Name
+			}
 			p.Bed = slices.Contains(t.entity.Affordances, contracts.ActionKindSleep)
 			if p.Box = t.box(); t.entity.FreeSlots != nil {
 				p.Inside, p.Room = true, int(*t.entity.FreeSlots)
@@ -423,6 +428,9 @@ func (k *Known) learn(i Idea, came Result, got []Stack, now, wait contracts.Tick
 	if i.Verb == Stay && i.Kind != "" {
 		k.kind(i.Kind, now).Stays++
 	}
+	if i.Verb == Caress || i.Verb == Call {
+		k.Avoid["stroke "+i.Thing] = now + 4*wait
+	}
 	if i.Kind == "" || i.Verb == Watch || i.Verb == Stay || i.Verb == Think {
 		return
 	}
@@ -561,11 +569,11 @@ func (k *Known) dream(now contracts.Tick, stepMS int64) {
 			p.Had = nil
 		}
 	}
-	maps.DeleteFunc(k.Places, func(_ string, p *Place) bool { return !p.Own && !p.Box && k.sure(p, now, stepMS) == 0 })
+	maps.DeleteFunc(k.Places, func(_ string, p *Place) bool { return !p.Own && !p.Box && p.Named == "" && k.sure(p, now, stepMS) == 0 })
 	maps.DeleteFunc(k.Ground, func(_ string, g Ground) bool { return int64(now-g.Seen)*stepMS > sureOfThing })
 	shrink(k.Places, roomPlaces, func(p *Place) int64 {
 		worth := int64(k.sure(p, now, stepMS)) + 400*int64(min(p.Good, 5))
-		if p.Bed || p.Own || p.Box {
+		if p.Bed || p.Own || p.Box || p.Named != "" {
 			worth += 5000
 		}
 		if p.Went > 0 {

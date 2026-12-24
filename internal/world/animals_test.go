@@ -409,7 +409,7 @@ func TestAnimalLosesItsGround(t *testing.T) {
 	i, _ := s.animalIndex(sheep.ID)
 	sheep.Animal.Mode = c.AnimalModeFlee
 	h := herd{s: s}
-	h.live(&s.animals[i])
+	h.live(&s.animals[i], nil)
 	if sheep.Animal.Mode != c.AnimalModeWatch || s.animals[i].Lost != s.Tick+10 {
 		t.Errorf("without ground a sheep does %s and looks again at %d", sheep.Animal.Mode, s.animals[i].Lost)
 	}

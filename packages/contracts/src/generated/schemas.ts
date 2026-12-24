@@ -1106,6 +1106,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "carries": {
             "$ref": "common.schema.json#/$defs/Slug",
             "description": "What it has in its mouth."
+          },
+          "after": {
+            "$ref": "#/$defs/AnimalPrey",
+            "description": "What lies on the ground for it, and it goes for. Gone when it has eaten it or picked it up."
           }
         }
       },
@@ -1257,6 +1261,23 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "named",
           "grew_closer"
         ]
+      },
+      "AnimalPrey": {
+        "title": "AnimalPrey",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "itemType",
+          "position"
+        ],
+        "properties": {
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "position": {
+            "$ref": "common.schema.json#/$defs/Vec3"
+          }
+        }
       }
     }
   },
@@ -3355,6 +3376,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "tune": {
             "$ref": "work.schema.json#/$defs/Tune",
             "description": "The tune it plays, from its start at startedTick."
+          },
+          "how": {
+            "$ref": "animal.schema.json#/$defs/AnimalHandling",
+            "description": "With handle_animal: what it does with the animal."
           }
         }
       }

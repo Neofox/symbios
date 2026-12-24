@@ -276,11 +276,12 @@ func (ActionSystem) Dirty(*State) []int { return nil }
 // lowers it. Law 13: a creature with a rod fishes in any water. Law 14: what it
 // eats and drinks fills what its body needs. Law 15: closed ice keeps it from
 // the water, and with something hard it breaks a hole. Law 16: it puts things into
-// a container and takes them out, and a book grows page by page.
+// a container and takes them out, and a book grows page by page. Law 17: it calls,
+// feeds, strokes and names animals, and throws them something to run after.
 func (ActionSystem) Spec() SystemSpec {
 	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation}
-	return SystemSpec{Version: 16, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop", "animals", "minds", "needs", "finds"}, Reads: append(all, FacetWeather), Writes: all,
-		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "entity_removed", "station_job_changed", "water_transferred", "inspected", "snow_cover_changed", "work_changed", "letter_posted", "letters_read", "fished"}}
+	return SystemSpec{Version: 17, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop", "animals", "minds", "needs", "finds"}, Reads: append(all, FacetWeather), Writes: all,
+		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "entity_removed", "station_job_changed", "water_transferred", "inspected", "snow_cover_changed", "work_changed", "letter_posted", "letters_read", "fished", "animal_deed"}}
 }
 
 func (ActionSystem) Step(s *State, out *StepOutput) {
@@ -355,6 +356,8 @@ func (s *State) stepTimed(a *activeAction, out *StepOutput) bool {
 		actor.Activity.TargetEntityID = copyPtr(id)
 	} else if p := rec.Command.Action.PlayParams; p != nil {
 		actor.Activity.Tune = copyTune(&p.Tune)
+	} else if p := rec.Command.Action.HandleAnimalParams; p != nil {
+		actor.Activity.TargetEntityID, actor.Activity.How = copyPtr(&p.TargetEntityID), copyPtr(&p.How)
 	} else {
 		actor.Activity.TargetEntityID = copyPtr(personalTargetID(rec.Command.Action))
 	}

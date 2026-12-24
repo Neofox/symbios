@@ -129,7 +129,7 @@ func completeHandling(s *State, actor *c.Entity, cmd c.ActionCommand, out *StepO
 		comes := t.stage() == c.AnimalTrustFriend || t.stage() == c.AnimalTrustUsedToIt && m.draw(100) < 60
 		if comes && (t.Errand == noErrand || t.Errand == seeking) {
 			t.Errand, t.Who, t.By, t.Path, t.Next = answering, whom, s.Tick+s.ticksFor(60_000), []c.Vec3{}, 0
-			e.Animal.Carries = nil
+			e.Animal.Carries, e.Animal.After = nil, nil
 		}
 	case c.AnimalHandlingFeed, c.AnimalHandlingThrow:
 		at, ok := pack.landing(m, e, actor, p.How)
@@ -143,6 +143,7 @@ func completeHandling(s *State, actor *c.Entity, cmd c.ActionCommand, out *StepO
 		if p.How == c.AnimalHandlingThrow {
 			t.Errand, t.By = toStick, s.Tick+s.ticksFor(90_000)
 		}
+		e.Animal.After = &c.AnimalPrey{ItemType: t.Item, Position: at}
 		pack.stay(m, e, c.AnimalModeWatch, 5)
 	}
 	if pack.err != nil {

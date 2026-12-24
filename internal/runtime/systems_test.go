@@ -165,11 +165,11 @@ func TestW4Schedule(t *testing.T) {
 		{Name: "vegetation", Version: 5, Cadence: 3000},
 		{Name: "resources", Version: 1, Cadence: 1},
 		{Name: "workshop", Version: 1, Cadence: 1},
-		{Name: "animals", Version: 1, Cadence: 1},
+		{Name: "animals", Version: 2, Cadence: 1},
 		{Name: "minds", Version: 1, Cadence: 1},
 		{Name: "needs", Version: 1, Cadence: 600},
 		{Name: "finds", Version: 1, Cadence: 600},
-		{Name: "actions", Version: 16, Cadence: 1},
+		{Name: "actions", Version: 17, Cadence: 1},
 	}
 	if !slices.Equal(got, want) || world.CheckpointVersion != 23 {
 		t.Fatalf("production schedule %v, checkpoint %d, want %v, checkpoint 21", got, world.CheckpointVersion, want)

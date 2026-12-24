@@ -150,6 +150,11 @@ func (s senses) hear(e contracts.WorldEvent) contracts.WorldEvent {
 		told.Entity = s.entity(p.Entity)
 		e.Payload.InspectedEvent = &told
 	}
+	if p := e.Payload.AnimalDeedEvent; p != nil && p.ItemType != nil {
+		told := *p
+		told.ItemType = new(s.name(*p.ItemType))
+		e.Payload.AnimalDeedEvent = &told
+	}
 	if p := e.Payload.FishedEvent; p != nil && p.ItemType != nil {
 		told := *p
 		told.ItemType = new(s.name(*p.ItemType))
@@ -191,6 +196,10 @@ func (s senses) mean(cmd contracts.ActionCommand) (contracts.ActionCommand, bool
 		p := *a.GatherParams
 		item(&p.ItemType)
 		a.GatherParams = &p
+	case a.HandleAnimalParams != nil:
+		p := *a.HandleAnimalParams
+		item(&p.ItemType)
+		a.HandleAnimalParams = &p
 	case a.PutInParams != nil:
 		p := *a.PutInParams
 		p.ItemType = one(p.ItemType)
