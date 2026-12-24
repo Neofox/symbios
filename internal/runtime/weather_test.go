@@ -76,7 +76,8 @@ func TestWeatherSnapshotObservationAndDelta(t *testing.T) {
 		t.Fatal(o.Environment)
 	}
 	ne, _ := r.state.EnvironmentForRegion(contracts.WeatherRegionNortheast)
-	if !reflect.DeepEqual(o.Environment, ne) || reflect.DeepEqual(ne.Variables, w.Variables) {
+	// The island is too small for two weathers (ADR 0032).
+	if !reflect.DeepEqual(o.Environment, ne) || !reflect.DeepEqual(ne.Variables, w.Variables) {
 		t.Fatal(ne, w)
 	}
 }
@@ -118,7 +119,8 @@ func CheckStormTick(t *testing.T, tick contracts.Tick, reference, recovered *Run
 // retain its withdrawal request across a checkpoint between those steps.
 func StormWorld(t *testing.T) WorldData {
 	t.Helper()
-	return plateauWorld(t, 700, 1400)
+	// A climate in which it rains from the first hour on.
+	return plateauWorldWith(t, 700, 1400, func(m *contracts.WorldManifest) { m.Seed = 87 })
 }
 
 // The same single-chunk terrain at the island tick rate lets recovery

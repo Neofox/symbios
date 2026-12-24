@@ -420,18 +420,18 @@ func TestAMindHearsOnlyItsOwnBody(t *testing.T) {
 	w := newIsland(t)
 	l, _ := w.dial(w.options())
 	go func() {
-		for range 3200 { // past the first snow, soil and vegetation steps
+		for range 6100 { // past the first steps of soil, water and plants
 			if w.rt.Tick(context.Background()) != nil {
 				return
 			}
 		}
 	}()
-	events, _ := listen(t, l, func(_ []contracts.WorldEvent, h contracts.MindHeard) bool { return h.SavedTick >= 3200 })
+	events, _ := listen(t, l, func(_ []contracts.WorldEvent, h contracts.MindHeard) bool { return h.SavedTick >= 6100 })
 	all, _, err := w.log.After(t.Context(), "wld_island", 0, 10000)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(all) < 10 || len(events) != 2 || events[0].Payload.WorldStartedEvent == nil || events[1].Payload.MindPresenceChangedEvent == nil {
+	if len(all) < len(events)+3 || len(events) != 2 || events[0].Payload.WorldStartedEvent == nil || events[1].Payload.MindPresenceChangedEvent == nil {
 		t.Fatalf("of %d events it heard %d: %+v", len(all), len(events), events)
 	}
 }

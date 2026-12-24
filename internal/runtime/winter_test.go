@@ -16,6 +16,7 @@ import (
 func winterPlateau(t *testing.T) WorldData {
 	t.Helper()
 	return plateauWorldWith(t, 1000, 1000, func(m *contracts.WorldManifest) {
+		m.Seed = 41 // a climate with snow on both nights and sun between them
 		m.Clock.DayLengthMillis, m.Clock.StartTimeOfDay = 14_400_000, 0.75
 		c := &m.Climate
 		c.LatitudeDegrees, c.AxialTiltDegrees = 0, 0
