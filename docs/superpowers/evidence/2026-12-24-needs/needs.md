@@ -88,7 +88,21 @@ nothing came of not drinking.**
 
 ## Three years in five climates
 
-All five ran to their end on 24 December. The independent check is running.
+Recorded on 24 December 2026 with the code of `c6f9640e`, then replayed by the independent
+check from the first tick to the last.
+
+| Seed | Replayed | Criteria | Summer drying, worst quarter (reported only) |
+| - | - | - | - |
+| 20261207 | 180 days, every one matched | 8 of 8 | 16.3% |
+| 20261208 | 180 days, every one matched | 8 of 8 | 16.0% |
+| 20261211 | 180 days, every one matched | 8 of 8 | 13.5% |
+| 20261219 | 180 days, every one matched | 8 of 8 | 11.8% |
+| 20261220 | 180 days, every one matched | 8 of 8 | 12.2% |
+
+The eight criteria are build, climate, species, spring, winter, flooding, stocks and repeat.
+Snow, ice and frozen ground are reported and pass too. Summer drying is reported, asks for
+less than 5%, and has never passed: with four weathers the worst quarters lay between 14.9%
+and 19.4% ([gate record](../2026-12-18-island/gate.md)). It is milder now.
 
 ## Pip keeps its island
 
