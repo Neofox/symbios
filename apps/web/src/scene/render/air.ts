@@ -13,7 +13,7 @@ import type { Ground } from "../blocks/ground.ts";
  *   round, at 51 degrees. The more rain lies in front of a thing, the more of the bow does too: the sky
  *   has all of it, a far hill some, and the ground before the camera nothing.
  *
- * With neither, a pixel asks two numbers and goes on.
+ * With neither, a pixel asks one number and goes on.
  */
 
 /** Metres over which the mist thins out above its upper side. */
@@ -45,6 +45,9 @@ export const airUniforms = {
 export const BOWS = { inner: [40.4, 42.6], outer: [53.8, 50.2] } as const;
 
 const f = (v: number) => v.toFixed(4);
+
+/** Before a call of either function below: whether there is anything in the air. */
+export const AIR_THERE = "if (uMist + uBow > 0.0)";
 
 /** `airOver(colour, at)`: a thing at `at` as it looks through the air, and `airSky(colour, ray)`: the same for the sky. Both want CLOUD_PARS' `uCloudMap`. */
 export const AIR_PARS = /* glsl */ `
@@ -96,7 +99,6 @@ vec3 bowOver(vec3 color, vec3 ray, float share) {
   return mix(color, outer.rgb, 0.15 * outer.a * strength);
 }
 vec3 airOver(vec3 color, vec3 at) {
-  if (uMist <= 0.0 && uBow <= 0.0) return color;
   vec3 eye = cameraPosition;
   // The map's rays are parallel: its eye is as far off as it likes to be.
   if (isOrthographic) eye = at + vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]) * 400.0;

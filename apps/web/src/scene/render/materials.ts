@@ -1,6 +1,6 @@
 import { BufferAttribute, type BufferGeometry, MeshStandardMaterial, ShaderChunk, type Texture, type WebGLProgramParametersWithUniforms } from "three";
 import { hexToLinear } from "../voxel/palette.ts";
-import { AIR_PARS, airUniforms } from "./air.ts";
+import { AIR_PARS, AIR_THERE, airUniforms } from "./air.ts";
 import { CLOUD_PARS, cloudUniforms, shadeSunlight } from "./clouds.ts";
 import { patchOnce } from "./shader-patch.ts";
 
@@ -102,17 +102,17 @@ export function voxelMaterial(opts: VoxelMaterialOptions): MeshStandardMaterial 
     shader.uniforms.uWind = sceneUniforms.uWind;
     shader.uniforms.uNight = sceneUniforms.uNight;
     Object.assign(shader.uniforms, cloudUniforms, airUniforms);
-    shader.vertexShader = patchOnce(patchOnce(shader.vertexShader, "#include <common>", "#include <common>\nvarying vec2 vCloudAt;\nvarying float vCloudUnder;"),
+    shader.vertexShader = patchOnce(patchOnce(shader.vertexShader, "#include <common>", "#include <common>\nvarying vec2 vCloudAt;"),
       "#include <project_vertex>", `#include <project_vertex>
 vec4 cloudAt = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
 cloudAt = instanceMatrix * cloudAt;
 #endif
-vCloudAt = (modelMatrix * cloudAt).xz;
-vCloudUnder = (modelMatrix * cloudAt).y;`);
+vCloudAt = (modelMatrix * cloudAt).xz;`);
     shader.fragmentShader = patchOnce(patchOnce(shadeSunlight(shader.fragmentShader), "#include <lights_fragment_begin>", LAMP_LIGHTS),
       "#include <shadowmap_pars_fragment>", `#include <shadowmap_pars_fragment>\n${LAMP_SHADOW}`);
-    shader.fragmentShader = patchOnce(shader.fragmentShader, "#include <fog_fragment>", "#include <fog_fragment>\ngl_FragColor.rgb = airOver(gl_FragColor.rgb, vec3(vCloudAt.x, vCloudUnder, vCloudAt.y));");
+    // Its place comes from the view, which every pixel has: one more varying would cost something on every day.
+    shader.fragmentShader = patchOnce(shader.fragmentShader, "#include <fog_fragment>", `#include <fog_fragment>\n${AIR_THERE} gl_FragColor.rgb = airOver(gl_FragColor.rgb, cameraPosition - vViewPosition * mat3(viewMatrix));`);
     if (fx)
       shader.vertexShader = shader.vertexShader
         .replace(
@@ -145,7 +145,6 @@ if (_fx.x > 0.0) {
         `#include <common>
 uniform float uNight;
 varying vec2 vCloudAt;
-varying float vCloudUnder;
 ${CLOUD_PARS}
 ${AIR_PARS}
 ${fx ? "varying float vEmissive;" : "const float vEmissive = 0.0;"}`,

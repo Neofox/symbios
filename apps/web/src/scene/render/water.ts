@@ -21,7 +21,7 @@ import { REGION_CHUNKS } from "../blocks/mesher.ts";
 import { sameSurface } from "../blocks/store.ts";
 import type { BlockPublication } from "../blocks/sync.ts";
 import { covered, layerTopMm, levelLayer } from "./action-contact.ts";
-import { AIR_PARS, airUniforms } from "./air.ts";
+import { AIR_PARS, AIR_THERE, airUniforms } from "./air.ts";
 import { auroraUniforms, LIGHTS_PARS } from "./aurora.ts";
 import { CLOUD_PARS, cloudUniforms, SKY_CLOUDS } from "./clouds.ts";
 import type { LightingState } from "./daylight.ts";
@@ -368,7 +368,7 @@ void main() {
     float a = gl_FragColor.a, covers = 1.0 - (1.0 - a) * (1.0 - hides);
     gl_FragColor = vec4((gl_FragColor.rgb * a + horizon * (1.0 - a) * hides) / covers, covers);
   }
-  gl_FragColor.rgb = airOver(gl_FragColor.rgb, vAt);
+  ${AIR_THERE} gl_FragColor.rgb = airOver(gl_FragColor.rgb, vAt);
 }`;
 
 const SKY_VERT = /* glsl */ `
@@ -423,7 +423,7 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
-  gl_FragColor.rgb = airSky(gl_FragColor.rgb, d);
+  ${AIR_THERE} gl_FragColor.rgb = airSky(gl_FragColor.rgb, d);
 }`;
 
 export interface WaterStats {
