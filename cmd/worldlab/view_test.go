@@ -216,7 +216,7 @@ func TestW3FieldSocket(t *testing.T) {
 		if target == 33000 || target == 36000 {
 			depth, body := int64(128), contracts.WaterBodyID("wb_f000019")
 			if target == 36000 {
-				depth, body = 147, "wb_f000001"
+				depth, body = 146, "wb_f000001"
 			}
 			if !r.Sample.Wet || r.Sample.DepthMm != depth || r.Sample.BodyID == nil || *r.Sample.BodyID != body || r.Sample.Soil != nil {
 				t.Fatalf("pulse at %d: %+v", target, r.Sample)
@@ -442,9 +442,8 @@ func TestW3FieldSocketDampBank(t *testing.T) {
 			}
 			continue
 		}
-		// Under vegetation law 5 the bed holds 27 mL less by then: the one
-		// law change since the previous pin is transpiration.
-		if g.Wet || g.DepthMm != 0 || g.BodyID != nil || g.Soil == nil || g.Soil.WaterMl != 84123 || g.Soil.TemperatureDeciC != 221 || g.LightPermille != 458 {
+		// Under weather law 3 the bank has the weather of the southeast.
+		if g.Wet || g.DepthMm != 0 || g.BodyID != nil || g.Soil == nil || g.Soil.WaterMl != 84029 || g.Soil.TemperatureDeciC != 224 || g.LightPermille != 375 {
 			t.Fatalf("receded bank: %+v soil %+v", g, g.Soil)
 		}
 		found := false

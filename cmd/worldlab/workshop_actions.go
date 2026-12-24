@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 
@@ -354,8 +355,8 @@ func (a *workshopAudit) complete(s *world.State, entry c.LabCommand, x workshopT
 		return err
 	}
 	actor := s.Entity(islandWalker)
-	if actor.Creature.Needs != a.Sight.Self.Body.Needs || actor.Creature.Asleep {
-		return errors.New("unexpected needs or sleep change")
+	if want := a.needs(s, cmd.Action); !nearNeeds(actor.Creature.Needs, want) || actor.Creature.Asleep {
+		return fmt.Errorf("unexpected needs or sleep change: %+v, want %+v", actor.Creature.Needs, want)
 	}
 	a.out.csv("actions", cmd.CommandID, kind, entry.SubmitTick, s.Tick, a.First, last, actor.Transform.Position, delta, after, carried(actor), len(actor.Inventory.Items), actor.Inventory.Capacity, a.Sight.Workshop.LightPermille, a.Sight.Environment.Daylight, created, recipe, station, load, block, owner)
 	for _, v := range x.changes {
@@ -414,4 +415,43 @@ func (a *workshopAudit) finish() error {
 		return judgeError("workshop_chains", fmt.Errorf("missing workshop proof: %s", strings.Join(missing, ", ")))
 	}
 	return nil
+}
+
+// needs works out by itself what a body should miss once an action has ended:
+// what it missed at the start, what the minutes since then took, and what it ate
+// or drank (ADR 0032). It shares nothing with the kernel but the law.
+func (a *workshopAudit) needs(s *world.State, p c.ActionParams) c.Needs {
+	n := a.Sight.Self.Body.Needs
+	const minute = 600 // ticks
+	minutes := float64(s.Tick/minute - a.Sight.Tick/minute)
+	food, water, energy := -0.10, -0.14, -0.12 // an hour
+	switch {
+	case p.SleepParams != nil:
+		food, water, energy = -0.04, -0.05, 0.20
+	case p.RestParams != nil:
+		energy = 0.03
+	}
+	clamp := func(x float64) float64 { return min(1, max(0, x)) }
+	n.Satiety, n.Hydration, n.Energy = clamp(n.Satiety+food*minutes/60), clamp(n.Hydration+water*minutes/60), clamp(n.Energy+energy*minutes/60)
+	var item c.Slug
+	switch {
+	case p.EatParams != nil && p.EatParams.ItemType != nil:
+		item = *p.EatParams.ItemType
+	case p.DrinkParams != nil:
+		if n.Hydration = clamp(n.Hydration + 0.25); p.DrinkParams.ItemType != nil {
+			item = *p.DrinkParams.ItemType
+		}
+	}
+	for _, rule := range a.run.data.Manifest.Workshop.Items {
+		if rule.ItemType == item {
+			n.Satiety = clamp(n.Satiety + float64(rule.Nutrition)/1000)
+		}
+	}
+	return n
+}
+
+// nearNeeds allows for the one minute in which an action begins or ends.
+func nearNeeds(a, b c.Needs) bool {
+	near := func(x, y float64) bool { return math.Abs(x-y) < 0.006 }
+	return near(a.Satiety, b.Satiety) && near(a.Hydration, b.Hydration) && near(a.Energy, b.Energy)
 }
