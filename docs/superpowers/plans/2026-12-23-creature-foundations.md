@@ -62,8 +62,8 @@ laws changed, and a push.
   See below. *Proof 18.*
 - [x] **S10 A fresh island.** Moving it on purpose, and it stays itself. All
   proofs in one command, the wiki, a final review. *Proof 13.*
-- [ ] **S11 The trial.** One island day on the real models, $3 at most. Waits for
-  Jérôme's key and prices.
+- [x] **S11 The trial.** One island day on the real models: $0.066 of the $3, and a fault that
+  no test had seen. [Record](../evidence/2026-12-23-creature/s11-trial.md)
 
 ## S9c: quiet time, fishing and warmth
 
