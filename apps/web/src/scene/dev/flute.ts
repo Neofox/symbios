@@ -2,7 +2,7 @@ import type { Splash } from "../cast.ts";
 import { type Playing, type Sound, soundsOf } from "../tune.ts";
 
 /**
- * The voice of the creature's flute, made from oscillators and a little breath, without a recording.
+ * The voice of the creature's flute and of its drum, made from oscillators and a little breath, without a recording.
  * It keeps time with the world: each frame says how far the tune is, and the tones of the next moment
  * are laid out from there. So whoever comes late, or turns the sound on, hears it from the right place.
  * The plop of a fishing float and of a catch that leaves the water come from the same device.
@@ -134,6 +134,54 @@ function blow(ctx: AudioContext, way: Way, pitch: number, from: number, until: n
   };
 }
 
+/** Beats of a tune's lowest and highest note on the skin, in hertz: near the middle it is deep, and near the rim it is higher. */
+const DEEP = 82, HIGH = 235;
+
+/** How high a note of a tune sounds on a drum: it has the melody's ups and downs, and not its tones. */
+export function skinHertz(pitch: number): number {
+  return DEEP * (HIGH / DEEP) ** (Math.min(1, Math.max(0, (pitch - 55) / 34)));
+}
+
+/** One beat of a paw on the drum: the skin gives a little and comes back, the wood hums after it, and the paw itself is heard. */
+function beat(ctx: AudioContext, way: Way, pitch: number, from: number): Tone {
+  const f = skinHertz(pitch), rings = 0.42 * (DEEP / f) ** 0.45;
+  const out = ctx.createGain();
+  out.gain.value = 1;
+  out.connect(way.into);
+  const sources: AudioScheduledSourceNode[] = [];
+  // A skin's own overtones. They also carry the beat on a loudspeaker that is too small for its depth.
+  for (const [times, share, lasts] of [[1, 1.5, 1], [1.59, 0.5, 0.55], [2.14, 0.3, 0.36], [2.92, 0.12, 0.22]] as const) {
+    const osc = ctx.createOscillator(), part = ctx.createGain();
+    osc.frequency.setValueAtTime(f * times * 1.35, from);
+    osc.frequency.setTargetAtTime(f * times, from, 0.022);
+    part.gain.value = 0;
+    part.gain.setValueAtTime(0, from);
+    part.gain.linearRampToValueAtTime(share, from + 0.004);
+    part.gain.setTargetAtTime(0, from + 0.006, (rings * lasts) / 2.2);
+    osc.connect(part).connect(out);
+    sources.push(osc);
+  }
+  const paw = ctx.createBufferSource(), soft = ctx.createBiquadFilter(), pat = ctx.createGain();
+  paw.buffer = way.breath;
+  soft.type = "bandpass";
+  soft.frequency.value = 420 + 5 * f;
+  soft.Q.value = 0.8;
+  pat.gain.setValueAtTime(0.55, from);
+  pat.gain.setTargetAtTime(0, from + 0.004, 0.014);
+  paw.connect(soft).connect(pat).connect(out);
+  sources.push(paw);
+  for (const s of sources) {
+    s.start(from);
+    s.stop(from + 1.6);
+  }
+  return {
+    end(at) {
+      // A paw on the skin.
+      out.gain.setTargetAtTime(0, at, 0.05);
+    },
+  };
+}
+
 /** Something breaks the water: a bubble that closes, and drops that fall back. */
 function plop(ctx: AudioContext, { breath }: Way, size: number, { distance, pan }: From): void {
   const now = ctx.currentTime, loud = hearing(distance);
@@ -245,6 +293,11 @@ export class Flute {
     if (Math.abs(now - at - this.#began) > SLACK) this.#began = now - at;
     for (let s = this.#sounds[this.#next]; s && s.from / 1000 <= at + AHEAD; s = this.#sounds[++this.#next]) {
       const from = Math.max(now, this.#began + s.from / 1000), until = this.#began + s.until / 1000;
+      if (heard.drum) {
+        // One that was missed is not made up for, and each rings on under the next.
+        if (from - this.#began - s.from / 1000 < SHORTEST) this.#tone = beat(ctx, way, s.pitch, from);
+        continue;
+      }
       if (until - from < SHORTEST) continue;
       // It has one voice.
       this.#tone?.end(from);

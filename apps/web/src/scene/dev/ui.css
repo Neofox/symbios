@@ -235,11 +235,24 @@
 .hud .work .shown{display:grid;justify-items:center;gap:14px}
 .hud .board{padding:30px 34px;font-size:clamp(20px,calc(46px - var(--long)*.13px),44px);line-height:1.3;font-weight:700;white-space:pre-wrap;text-wrap:balance;overflow-wrap:anywhere;color:#3d2415;
   background:repeating-linear-gradient(#bca16c 0 60px,#ae9460 0 64px);border-radius:6px;corner-shape:notch;box-shadow:0 6px 0 #745c3f}
+.hud .sheet{max-width:520px;padding:34px 38px;font-size:clamp(18px,calc(30px - var(--long)*.03px),30px);line-height:1.5;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;color:#3a3a2e;
+  background:linear-gradient(90deg,#e6d9b6 0 14px,#f6eed8 14px calc(100% - 14px),#e6d9b6 0);border-radius:6px;corner-shape:notch;box-shadow:0 6px 0 #a25839}
+.hud .leaves{display:grid;justify-items:center;gap:20px;max-width:100%}
+.hud .book{display:flex;padding:8px;background:#a25839;border-radius:6px;corner-shape:notch;box-shadow:0 6px 0 #7a3d28}
+.hud .page{position:relative;width:min(300px,100vw - 80px);height:min(400px,100dvh - 270px);padding:28px 24px 34px;overflow:auto;scrollbar-width:thin;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;
+  font-size:clamp(16px,calc(26px - var(--long)*.034px),26px);line-height:1.45;color:#3a3027;background:#f6eed8}
+.hud .page+.page{box-shadow:inset 14px 0 12px -12px #8a744a}
+.hud .page:not(:last-child){box-shadow:inset -14px 0 12px -12px #8a744a}
+.hud .page::after{content:attr(data-number);position:absolute;left:0;right:0;bottom:9px;text-align:center;font:600 13px/1 var(--plain);color:#75674b}
+.hud .bar{display:flex;align-items:center;gap:16px}
+.hud .bar p{min-width:9em}
+.hud .leaves[data-single=true] button{display:none}
 .hud .cloth{background:#f2ead8;border:10px solid #745c3f;padding:14px}
+.hud [data-kind=flag] .cloth{border:0;padding:0}
 .hud .cells{display:block;image-rendering:pixelated;--cell:round(down,min(64px,(min(720px,100vw - 32px) - 96px)/var(--across),(100dvh - 260px)/var(--down)),1px);width:calc(var(--cell)*var(--across));height:calc(var(--cell)*var(--down))}
 .hud .carved{display:block;width:min(420px,100vw - 80px,100dvh - 220px);aspect-ratio:1;cursor:grab;touch-action:none}
 .hud .carved:active{cursor:grabbing}
-:root[data-light=night] .hud :is(.board,.cloth,.carved){filter:brightness(.86)}
+:root[data-light=night] .hud :is(.board,.cloth,.carved,.sheet,.book){filter:brightness(.86)}
 @media(prefers-reduced-motion:no-preference){
   .hud .work[open]{animation:come .18s ease-out}
 }
@@ -310,6 +323,7 @@
   .hud .work{padding:50px 14px 14px}
   .hud .cloth{border-width:6px;padding:8px}
   .hud .board{padding:22px 18px}
+  .hud .sheet{padding:24px 26px}
   .hud .dock select{flex:1 1 0;min-width:0}
   .hud .mind,.hud .mind[data-mind]{top:auto;right:var(--gap);left:var(--gap);bottom:calc(max(var(--gap),env(safe-area-inset-bottom)) + 80px);width:auto;height:auto;max-height:36dvh}
   .hud .mind[data-mind]{height:36dvh}

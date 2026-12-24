@@ -449,10 +449,10 @@ async function main(): Promise<void> {
     if (hud.toolsOpen && letters) letters.open = false;
   }, active: () => hud.toolsOpen });
 
-  // ---- its flute and its float. A recording that plays faster or stands still would only squeak.
+  // ---- its flute, its drum and its float. A recording that plays faster or stands still would only squeak.
   const flute = live ? new Flute(localStorage.getItem(SOUND) !== "off") : undefined;
   if (flute) {
-    const sound = { label: "Sound", hint: "The sound of its flute, and of the water when it fishes", active: () => flute.on, onClick: () => {
+    const sound = { label: "Sound", hint: "The sound of its flute and its drum, and of the water when it fishes", active: () => flute.on, onClick: () => {
       flute.on = !flute.on;
       localStorage.setItem(SOUND, flute.on ? "on" : "off");
     } };

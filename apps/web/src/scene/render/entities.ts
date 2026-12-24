@@ -15,8 +15,11 @@ import { Desk } from "./desk.ts";
 import { Door, DOOR_AHEAD, type Doorway, type Leaf, leafAt, type Solid, type Walker } from "./door.ts";
 import { Feet, type Floor, LOOK_AHEAD } from "./feet.ts";
 import { Fire } from "./fire.ts";
-import { across, ladderAt, objectStance, perchFor, type Surroundings } from "./perch.ts";
+import { Lid } from "./lid.ts";
+import { across, ladderAt, objectStance, perchFor, RUG_METERS, type Surroundings } from "./perch.ts";
 import { Tackle } from "./tackle.ts";
+import { Flag, setWind, swing, threadsOf } from "./wind.ts";
+import { DRUM, type Paws, pawsAt, playingAt, soundsOf } from "../tune.ts";
 import { wrapAngle } from "../stream/interpolation.ts";
 
 /**
@@ -70,8 +73,10 @@ interface Visual {
   /** A door's leaf, as authored and as its creatures move it, and the turn it is drawn at. */
   door?: { node: Object3D; leaf: Leaf; motion: Door; turn: number; seen: boolean };
   plantParts?: { node: Object3D; roll: number; height: number }[];
-  /** Held item slug and its visual, parented to the right paw, or to the mouth while it plays on it. */
+  /** Held item slug and its visual, parented to the right paw, or to the mouth or the belly while it plays on it. */
   held: { slug: string; playing: boolean; obj: Object3D | undefined } | undefined;
+  /** The placed thing that it is picking up, and then what it was, for as long as it looks at it. */
+  picks?: { id: string; found?: { slug: string; until: number } };
   /** What was written, painted or carved on it: as last seen, and as drawn. */
   work?: { seen: Work | undefined; key: string | undefined; drawn: DrawnWork | undefined };
   /** A letter box's flag, and how far up it is: 0 to 1. */
@@ -83,6 +88,11 @@ interface Visual {
   fire?: Fire;
   /** The screen and the stool of a desk with a machine on it. */
   desk?: Desk;
+  /** The lid of a chest. */
+  lid?: Lid;
+  /** The cloth of a flag, and the threads of a wind chime: what the wind moves. */
+  cloth?: Flag;
+  threads?: readonly Object3D[];
 }
 
 /** Seconds between two seeks of a lab that plays. When it plays fast every batch of ticks is one, and a door swings as it does in play. */
@@ -95,6 +105,12 @@ const BLOWN = 11.5 / 16;
 const AT_MOUTH: [number, number, number] = [0, -1.4 / 16, 0.7 / 16];
 /** The flute lies across the mouth, its low end out past the right paw and a little down. */
 const ACROSS = -84 * Math.PI / 180;
+/** Where a drum's foot hangs before the belly, in the body's own frame (metres). The paws reach its skin there. */
+const AT_BELLY: [number, number, number] = [0, -2.4 / 16, 8 / 16];
+/** Milliseconds for which a creature looks at a small thing that it has picked up. */
+const LOOKS = 1900;
+/** A placed thing that fits a paw is no higher than this, in metres. There it is drawn at this much of its size, which is larger than life. */
+const IN_PAW = 0.6, HELD = 0.72;
 
 /** Seconds for a letter box's flag to go up or down. */
 const FLAG_SECONDS = 0.6;
@@ -137,7 +153,14 @@ export class EntityRegistry {
   shadowRevision = 0;
   readonly #surface = new Vector3();
   readonly #tip = new Vector3();
-  readonly #floor: Floor = (x, y, z) => footing(this.ground, x, y, z);
+  /** The rugs that lie about: their edges, and how high one stands on them. */
+  readonly #rugs: { x0: number; x1: number; z0: number; z1: number; y: number; top: number }[] = [];
+  readonly #floor: Floor = (x, y, z) => {
+    const floor = footing(this.ground, x, y, z);
+    if (floor === undefined) return undefined;
+    const rug = this.#rugs.find((r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1 && Math.abs(r.y - floor) < 0.01);
+    return rug ? rug.top : floor;
+  };
   /** A seek or a new stream since the last frame, the seconds since the one before, and whether the doors still move after it. */
   #sought = false;
   #calm = Infinity;
@@ -207,10 +230,14 @@ export class EntityRegistry {
     return out.setY(v.root.position.y);
   }
 
-  /** The far end of the flute that it holds to its mouth, in the world. */
-  fluteEnd(id: string, out: Vector3): Vector3 | undefined {
-    const mouth = this.#visuals.get(id)?.model?.getObjectByName("muzzle");
-    return mouth?.localToWorld(out.set(-BLOWN, 0, AT_MOUTH[2]));
+  /** Where the notes come from, in the world: the far end of the flute that it holds to its mouth, or the skin of its drum. */
+  instrumentEnd(id: string, out: Vector3): Vector3 | undefined {
+    const v = this.#visuals.get(id);
+    if (v?.held?.slug === DRUM) {
+      const skin = this.#lib.definition(`item.${DRUM}`)?.attachmentPoints.find((p) => p.name === "skin")?.position;
+      return skin && v.held.obj?.localToWorld(out.copy(skin));
+    }
+    return v?.model?.getObjectByName("muzzle")?.localToWorld(out.set(-BLOWN, 0, AT_MOUTH[2]));
   }
 
   /** What is to be seen of the creature's fishing now, if it fishes. */
@@ -256,6 +283,7 @@ export class EntityRegistry {
       v.creature?.settle();
       v.animal?.settle();
       v.feet?.settle();
+      delete v.picks;
     }
   }
 
@@ -267,11 +295,16 @@ export class EntityRegistry {
     const seen = new Set<string>();
     /** Who sits at a machine now, by the desk's ID. */
     const typing = new Map<string, Object3D>();
+    /** The chests that somebody is at. */
+    const opened = new Set<string>();
+    const wind = setWind(now, store.environment);
+    this.#layRugs();
     const around: Surroundings = {
       volume: this.volume,
       entities: store.entities,
       objects: this.workshop?.objects ?? [],
       height: (assetId) => this.#lib.definition(assetId)?.boundsMeters.max.y,
+      seat: (assetId) => this.#lib.definition(assetId)?.attachmentPoints.find((p) => p.name === "seat")?.position,
       support: (x, y, z) => this.ground?.supportBelow(x, y + this.volume.blockMeters, z)?.topY,
     };
     for (const id of store.sortedIds()) {
@@ -295,6 +328,7 @@ export class EntityRegistry {
       if (!v.feet && (x !== v.root.position.x || y !== v.root.position.y || z !== v.root.position.z || yaw !== v.root.rotation.y)) this.shadowRevision++;
       this.#float(v);
       v.fire?.update(now);
+      if (v.threads) swing(v.threads, now, wind);
       this.#applyAppearance(v);
       this.#applyWork(v);
       this.#raiseFlag(v, dt);
@@ -305,6 +339,11 @@ export class EntityRegistry {
           if (perch?.kind === "desk") typing.set(v.pose.activity!.targetEntityId!, v.model!);
           v.creature.lift = v.cast?.seen.lift ?? 0;
           v.creature.clock = now / 1000;
+          v.creature.paws = this.#drumming(v.pose, now);
+          const { activity } = v.pose;
+          if ((activity?.kind === "put_in" || activity?.kind === "take_out") && activity.phase === "perform" && activity.targetEntityId) opened.add(activity.targetEntityId);
+          this.#picks(v, store, now);
+          v.creature.finds = v.picks?.found !== undefined;
           v.creature.update(dt, e, v.pose, targetYaw(target, v.pose), perch, target ? target.y - v.root.position.y : 0);
         }
         this.#applyHeld(v);
@@ -315,8 +354,46 @@ export class EntityRegistry {
     for (const v of [...this.#visuals.values()]) {
       if (!seen.has(v.id)) this.#remove(v);
       else if (v.desk?.update(typing.get(v.id), now, dt, lamplight, this.#sought)) this.shadowRevision++;
+      else if (v.lid?.update(opened.has(v.id), !!v.entity.inventory?.items.length, played, this.#sought)) this.shadowRevision++;
     }
     this.#swingDoors(interp, dt, played, lab?.playing === true);
+  }
+
+  #layRugs(): void {
+    this.#rugs.length = 0;
+    for (const { entity: { assetId, construction: c } } of this.#visuals.values()) {
+      const def = c && this.#lib.definition(assetId);
+      if (!def || def.blocksNavigation || def.boundsMeters.max.y > RUG_METERS) continue;
+      const { x, y, z } = objectStance(c, this.volume), { width, depth } = across(c), half = this.volume.blockMeters / 2;
+      this.#rugs.push({ x0: x - width * half, x1: x + width * half, z0: z - depth * half, z1: z + depth * half, y, top: y + def.boundsMeters.max.y });
+    }
+  }
+
+  /** The paws of a creature that plays the drum: over its skin between two tunes too. */
+  #drumming({ activity, heldItem }: VisualPose, now: number): Paws | undefined {
+    if (heldItem !== DRUM || activity?.kind !== "play" || activity.phase !== "perform") return undefined;
+    const playing = playingAt(activity, now, this.stepMillis);
+    return playing ? pawsAt(soundsOf(playing.tune), playing.at) : { right: 1, left: 1 };
+  }
+
+  /** Remembers what it picks up. Once that is gone from the ground, it has it, and looks at it if it fits its paw. */
+  #picks(v: Visual, store: WorldStore, now: number): void {
+    const { activity } = v.pose!;
+    const id = activity?.kind === "pick_up" && activity.phase === "perform" ? activity.targetEntityId : undefined;
+    const picks = v.picks;
+    if (picks && !picks.found && !store.entities.has(picks.id)) {
+      const slug = this.#visuals.get(picks.id)?.entity.placedItemType;
+      if (slug && this.#inPaw(slug)) picks.found = { slug, until: now + LOOKS };
+      else delete v.picks;
+    } else if (id !== undefined && picks?.id !== id && store.entities.has(id)) v.picks = { id };
+    else if (picks && (picks.found ? now >= picks.found.until || now < picks.found.until - LOOKS : id === undefined && store.entities.has(picks.id))) delete v.picks;
+  }
+
+  /** The model of an item in a paw: its own, or that of a small thing which looks the same wherever it is. */
+  #inPaw(slug: string): string | undefined {
+    if (this.#lib.definition(`item.${slug}`)) return `item.${slug}`;
+    const def = this.#lib.definition(slug);
+    return def && !def.blocksNavigation && def.footprint.width === 1 && def.footprint.depth === 1 && def.boundsMeters.max.y <= IN_PAW ? slug : undefined;
   }
 
   #swingDoors(interp: PoseInterpolator, dt: number, played: number, playing: boolean): void {
@@ -459,6 +536,13 @@ export class EntityRegistry {
     if (fire) v.fire = fire;
     const desk = Desk.of(model);
     if (desk) v.desk = desk;
+    const lid = Lid.of(model);
+    if (lid) v.lid = lid;
+    const cloth = Flag.of(model);
+    if (cloth) v.cloth = cloth;
+    const threads = threadsOf(model);
+    if (threads.length) v.threads = threads;
+    bear(model, undefined);
     shadesLamps(model);
     this.shadowRevision++;
     model.traverse((o) => {
@@ -604,9 +688,8 @@ export class EntityRegistry {
     const points = this.#lib.definition(v.entity.assetId)?.attachmentPoints ?? [];
     v.work.drawn = work && drawWork(work, (kind) => points.find((p) => p.name === PLACE[kind])?.position);
     if (v.work.drawn) v.model.add(v.work.drawn.group);
-    // The carved shape stands in the place of the rough stone.
-    const rough = v.model.getObjectByName("rough");
-    if (rough) rough.visible = !work?.shape;
+    v.cloth?.paint(work?.picture);
+    bear(v.model, work);
     this.shadowRevision++;
   }
 
@@ -622,9 +705,9 @@ export class EntityRegistry {
     this.shadowRevision++;
   }
 
-  /** Shows the held item (asset `item.<slug>`) in the right paw, or at the mouth while it plays; nothing when the item has no asset. */
+  /** Shows the held item in the right paw, or at the mouth or before the belly while it plays; nothing when no model of it fits there. */
   #applyHeld(v: Visual): void {
-    const slug = v.pose ? v.pose.heldItem : v.entity.creature?.heldItem;
+    const slug = (v.pose ? v.pose.heldItem : v.entity.creature?.heldItem) ?? v.picks?.found?.slug;
     const playing = v.pose?.activity?.kind === "play";
     if (v.held?.slug === slug && (!v.held || v.held.playing === playing)) return;
     if (v.held?.obj) {
@@ -633,11 +716,21 @@ export class EntityRegistry {
     }
     v.held = slug ? { slug, playing, obj: undefined } : undefined;
     if (!slug) return;
-    const assetId = `item.${slug}`;
-    if (!this.#lib.definition(assetId)) return;
+    const assetId = this.#inPaw(slug);
+    if (!assetId) return;
     const held = v.held!;
     void this.#lib.get(assetId).then((t) => {
       if (this.#visuals.get(v.id) !== v || v.held !== held || t.placeholder) return;
+      const body = playing && slug === DRUM ? v.model?.getObjectByName("body") : undefined;
+      if (body) {
+        const o = AssetLibrary.instantiate(t);
+        o.position.set(...AT_BELLY);
+        body.add(o);
+        shadesLamps(o);
+        held.obj = o;
+        this.shadowRevision++;
+        return;
+      }
       const mouth = playing ? v.model?.getObjectByName("muzzle") : undefined;
       if (mouth) {
         const o = AssetLibrary.instantiate(t);
@@ -664,6 +757,7 @@ export class EntityRegistry {
         const p = socket.position;
         o.position.set(-p.x, -p.y, -p.z).applyQuaternion(o.quaternion);
       }
+      if (assetId === slug) o.scale.setScalar(HELD);
       if (!grip) {
         o.position.x += HAND_OFFSET[0];
         o.position.y += HAND_OFFSET[1];
@@ -681,12 +775,21 @@ export class EntityRegistry {
     if (v.model) this.shadowRevision++;
     v.canopy?.material.dispose();
     v.work?.drawn?.dispose();
+    v.cloth?.dispose();
     v.tackle?.dispose();
     v.fire?.dispose();
     v.desk?.dispose();
     v.creature?.mixer.stopAllAction();
     v.animal?.mixer.stopAllAction();
     this.#visuals.delete(v.id);
+  }
+}
+
+/** Shows the parts of a model that go with what it bears: the rough stone until a shape is carved, and a book shut until it is written in. */
+function bear(model: Object3D, work: Work | undefined): void {
+  for (const [part, shown] of [["rough", !work?.shape], ["shut", !work?.pages], ["open", !!work?.pages]] as const) {
+    const node = model.getObjectByName(part);
+    if (node) node.visible = shown;
   }
 }
 

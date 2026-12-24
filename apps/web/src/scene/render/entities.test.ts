@@ -1031,7 +1031,7 @@ describe("what a creature made", () => {
     const paw = root.getObjectByName("grip_r")!.getWorldPosition(new Vector3());
     expect(box.min.x).toBeLessThan(paw.x - 0.05);
     expect(paw.distanceTo(box.clampPoint(paw, new Vector3()))).toBeLessThan(0.16);
-    expect(registry.fluteEnd(actor.id, new Vector3())!.x).toBeCloseTo(box.min.x, 1);
+    expect(registry.instrumentEnd(actor.id, new Vector3())!.x).toBeCloseTo(box.min.x, 1);
 
     interp.visuals.set(actor.id, { ...pose, activity: undefined });
     draw(actor);
