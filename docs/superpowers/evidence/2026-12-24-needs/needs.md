@@ -71,8 +71,20 @@ lived again, showed three faults in its mind and none in the world:
 | A question names fourteen places. Ten of them were "where you planted apple seed" and four were its buildings, so it was never told of the brook 26 m away. | The nearest water that it can drink is always named, and of its sown beds two at most (`TestItKnowsWhereTheWaterIs`). |
 | It thought "look at water", and its hands did not know what that is. | They know water, pool, pond, brook and the like. |
 
-It had concluded that "the old pool was no help". The four lives of `TestItLooksAfterItself`
-could not show this, for they had no model and planted little.
+With these three it set out again, and three more showed themselves:
+
+| Fault | Now |
+| - | - |
+| It rested by the fire, thirsty, for eight minutes at a time, for a rest is one step and its hands tend it only between two. | From a rest it gets up, and rests on after its drink (`TestItGetsUpForADrink`). |
+| It remembers where it last stood beside a water. For one pool that place lay fourteen metres away from it. It walked there, took itself to have arrived and reached for water that was far off. | It goes on to the water that it sees, forgets the wrong place, and steps closer when it cannot reach (`TestItFindsTheWaterThatMoved`). |
+| It stood at a bank, did not see the water below and took the pool for gone, with all it knew of it. | Water does not walk off: only when it is missing twice is it gone (`TestAHiddenPoolIsNotGone`). |
+
+It had concluded that "the old pool was no help", and in its own eyes that was so. At 11:42 it
+drank, its water went from 17 to 42 %, and it went back to its fire. Since then it drinks its
+fill when it is at the water (`TestItDrinksItsFill`). The four lives of
+`TestItLooksAfterItself` could not show any of this: they had no model, had planted little and
+were a day old. **Every one of these faults was older than its needs. Nobody saw them, because
+nothing came of not drinking.**
 
 ## Three years in five climates
 
@@ -98,6 +110,7 @@ the mind along.**
 | World, 740 tests | pass |
 | Runtime, 105; door, commands, contracts, blocks, gatekeeper | pass |
 | World Lab, 221 | pass |
+| Both recorded trips | verified; [the workshop trip](../2026-12-15-w6/trip.md) was scouted again, and three plants have other numbers |
 | Mind, its models and its live loop | pass |
 | Postgres: store, runtime parity and restarts, the mind's database, dying | pass |
 | Viewer, 1,062, types and build | pass |

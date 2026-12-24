@@ -528,7 +528,8 @@ func (m *Mind) taking(o contracts.Observation, seen []thing, s *Step, last Verb,
 	if last == verb && (came != Result(contracts.ActionReasonCodeTargetOutOfRange) || s.Tries >= 3) { // else it steps closer
 		if s.Got++; came != Good {
 			return stuck, came
-		} else if s.Got >= s.Count || s.Care && enough(o, s.Do) {
+		} else if s.Got >= s.Count && !(verb == Drink && s.Got < 4 && !enough(o, s.Do)) || s.Care && enough(o, s.Do) {
+			// At the water it drinks its fill, however often it meant to.
 			return done, "it_was_good"
 		}
 	}

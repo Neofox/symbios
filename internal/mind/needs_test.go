@@ -319,3 +319,24 @@ func TestItFindsTheWaterThatMoved(t *testing.T) {
 		t.Errorf("%d times it reached for water that was too far off", n)
 	}
 }
+
+// At the water it drinks its fill, though its thought spoke of one drink.
+func TestItDrinksItsFill(t *testing.T) {
+	t.Parallel()
+	drinks := 0
+	s := script(t, nil, steps(mind.Wish{Do: mind.DoDrink, What: "water", Count: 1}), steps(mind.Wish{Do: mind.DoExplore, Count: 1}))
+	s.l.alters = func(o *contracts.Observation) {
+		drinks = 0
+		for _, d := range s.l.ideas {
+			if d.Verb == mind.Drink {
+				drinks++
+			}
+		}
+		o.Self.Body.Needs = contracts.Needs{Satiety: 0.9, Hydration: min(1, 0.2+0.25*contracts.UnitInterval(drinks)), Energy: 0.9}
+	}
+	s.l.over = func() bool { return s.n >= 2 }
+	s.l.run(t, 20_000)
+	if drinks != 3 {
+		t.Errorf("%d drinks, want three to have enough: %v", drinks, s.l.came)
+	}
+}

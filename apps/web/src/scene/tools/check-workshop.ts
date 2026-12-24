@@ -456,7 +456,7 @@ async function stills(p: Page) {
           const m = o as InstancedMesh;
           if (m.isInstancedMesh && m.userData.primary) visible.push(...m.userData.owners.slice(0, m.count));
         });
-        const crops = ["scn_001512", "scn_001513", "scn_001514"].map((id) => ({
+        const crops = ["scn_001428", "scn_001429", "scn_001430"].map((id) => ({
           id,
           visible: visible.includes(id),
           stage: blocks.plant(id)?.stage,

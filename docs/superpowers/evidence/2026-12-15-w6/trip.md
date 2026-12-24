@@ -1,4 +1,13 @@
-# One workshop from spawn · re-recorded 22 December 2026
+# One workshop from spawn · re-recorded 24 December 2026
+
+**Scouted again under [one weather](../../../adr/0032-needs-and-one-weather.md).** The survey
+found the same 298 commands at the same ticks, with one difference: fewer plants had sprouted
+elsewhere before the three crops did, so **0178–0180** clear `scn_001428`, `scn_001429` and
+`scn_001430` instead of `scn_001512`, `scn_001513` and `scn_001514`. The old list stopped there,
+at tick 6,126,736. The 894 action events, the inventory and every payment are as before. The
+trip closes at cursor 11,151 instead of 14,759: it is all water, 9,177 `flow` updates instead
+of 12,745, because it now rains on all of the island at once. The body's needs change during
+the trip, and the verifier works them out by itself after every command.
 
 **All fourteen chains pass on the island of block world plan 6.** That plan
 rebuilt the buildings and moved the protocol to 9.4.0, yet the route needed
@@ -82,9 +91,9 @@ knoll.
 
 | Sown support | Sow tick | Irrigation tick | Germinated owner | Harvest tick | Credit |
 | --- | ---: | ---: | --- | ---: | --- |
-| (262,26,278) | 1,824 | 1,845 | `scn_001512` | 6,126,767 | 3 fibre |
-| (264,26,278) | 1,866 | 1,887 | `scn_001513` | 6,126,798 | 3 fibre |
-| (266,26,278) | 1,908 | 1,929 | `scn_001514` | 6,126,829 | 3 wheat |
+| (262,26,278) | 1,824 | 1,845 | `scn_001428` | 6,126,767 | 3 fibre |
+| (264,26,278) | 1,866 | 1,887 | `scn_001429` | 6,126,798 | 3 fibre |
+| (266,26,278) | 1,908 | 1,929 | `scn_001430` | 6,126,829 | 3 wheat |
 
 All three seeds germinated at tick 3,117,000, reached young at 4,062,000
 and matured at 6,087,000, 14.1 days after the opening. The harvest loop checks all three
@@ -153,7 +162,7 @@ env GOMAXPROCS=1 "$run_dir/worldlab" verify-workshop -out "$run_dir/trip"
 
 Look for `surveyed 298 commands, 68 windows`, then
 `recorded 298 commands through 7215708, 68 windows`, then
-`verified 14 chains from spawn, 68 windows, cursor=14759` and a zero exit.
+`verified 14 chains from spawn, 68 windows, cursor=11151` and a zero exit.
 On 19 December the survey took about 3 minutes, the recording about 3.5
 and the verification about 7.5, each on one core. `-window N` replays one
 interval; window 36 is the tick the kiln becomes ready.
@@ -194,32 +203,32 @@ python3 -I docs/superpowers/evidence/2026-12-15-w6/make_index.py "$run_dir/trip"
 cmp "$run_dir/chains.csv" docs/superpowers/evidence/2026-12-15-w6/chains.csv
 ```
 
-The committed index is this output for the trial of 22 December. Against the
-index of 19 December only the event ranges (`seqFirst`, `seqLast`) differ.
+The committed index is this output for the trial of 24 December. Against the
+index of 22 December only the event ranges (`seqFirst`, `seqLast`), the light readings and
+the three crops' numbers differ.
 
-Protocol 9.5.0, block format 3, checkpoint 20. Island seed 20261207, opening
+Protocol 10.0.0, block format 3, checkpoint 22. Island seed 20261207, opening
 block fingerprint `0a934a588af3a329`. The step is 100 ms. In order, the law versions and periods in ticks were
-weather 2/3000, rain 3/5, soil 6/3000, liquids 10/5, vegetation 5/3000,
-resources 1/1, workshop 1/1, animals 1/1 and actions 10/1. All phases were zero. The
+weather 3/3000, rain 3/5, soil 6/3000, liquids 10/5, vegetation 5/3000,
+resources 1/1, workshop 1/1, animals 1/1, minds 1/1, needs 1/600 and actions 14/1. All phases were zero. The
 recording used Go 1.27.4 on darwin/arm64 with `GOMAXPROCS=1`.
 
 On 23 December the trip was recorded and verified again on
 [plan 7](../2026-12-23-plan7/look.md)'s window and lantern models, again
 with the [14 new recipes](../../../wiki/recipes.md), and again with
 [sheep and rabbits](../2026-12-23-animals/record.md) on the island. The events
-file is byte-identical. The bundle names the asset catalog, so it changed, and
-with it the inputs, the run, the windows and the closing state below.
+file was byte-identical each time. The identities below are those of 24 December.
 
 | Identity | Value |
 | --- | --- |
-| Bundle | `5e14a5bed400ccea5c10da9b8a607585349c07ec3baa72b613aff17ad1caf905` |
-| Commands SHA-256 | `4df341851f5650ddc69d8a821ebc236677e7b725202496ef54fe9eb8fda1b2da` |
-| Inputs and boundaries | `ba0c6a0fb4094e96c1c908b0b295ba963cdfdb608444212b9c7dcd2ee7579d21` |
-| Run including opening entities | `c3bb3b57bf8ccf3023a0810bb26df1ad6095e22ee1dc16998316f0210762477c` |
-| Ordered event digest | `2e12071719de1c5f1e7201aeaeb29f63b3f2a73b46ac047603264b7e13e8cb61` |
-| Events JSONL SHA-256 | `f0ebe31e323aa73e61990ff57bf191cf69f45287fb67c207009510a0f05b693a` |
-| Windows CSV SHA-256 | `572e4a2d78e9ccac670bee26eb8b6a54eeca20716b149919c7a78c0345e83293` |
-| Closing state at tick 7,215,708, cursor 14,759 | `5bed10a6506b06141a1109a2ebb3724f16e2efe3ed7da6f0d425eaa9afc66c75` |
+| Bundle | `73d141da4c3cb1b59f7f9908fa6963a4ea9433a1fec33be1c400471969102dd1` |
+| Commands SHA-256 | `d83e8d736adf22a21d19a102481da713c01302e145c952d93a70e358b8fd2375` |
+| Inputs and boundaries | `cad23ef6bc1189ca052555604f8af0aab1748ffca809fb3857ceb4ee7424de53` |
+| Run including opening entities | `769dd30ae5db4fe8d398e0d47fbfd10f58e75d99e21a00f23c80b23c16708ef4` |
+| Ordered event digest | `87b23af6a98e25ab08a0a31f49bec253b8a9cff7e14ecd4bc3d12a1e23f9fe6a` |
+| Events JSONL SHA-256 | `f8d91f8913f0ac6ebbb2065d12ab8f4bb4dcb464d9714356dd04b988e5828317` |
+| Windows CSV SHA-256 | `360b1f28ea64e3c96ef3dfab133c3f56cb32c87f5b535cf16f659ac23155d7bb` |
+| Closing state at tick 7,215,708, cursor 11,151 | `f33b6a572c07cbc253173e85f6e0f1a5aafb918ed3395a7ecf734e27d2590311` |
 
 ## Pre-W2.2 record · 16 December 2026
 

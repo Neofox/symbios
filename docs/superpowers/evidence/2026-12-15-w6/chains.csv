@@ -1,13 +1,13 @@
 chain,observed,command,submitted,completed,seqFirst,seqLast,plantedOwner,origin,slots,capacity,kind,recipe,station,load,created,owner,delta,paidBy,lightPermille,daylight
 13,true,cmd_trial0000,1,552,2,4,,,2,16,move_to,,,,,,,,4,0.00420175
-13,true,cmd_trial0001,553,573,5,8,,wild,3,16,gather,,,,,scn_001300,material.mushroom:1,,7,0.00797875
-8,true,cmd_trial0002,574,808,9,11,,,3,16,move_to,,,,,,,,8,0.0085925
-8,true,cmd_trial0003,809,829,12,16,,wild,4,16,gather,,,,,scn_001258,seed.flax:2,,9,0.00982
-9,true,cmd_trial0004,830,860,17,21,,wild,5,16,clear,,,,,scn_001258,material.flax_fibre:3,,9,0.00982
-9,true,cmd_trial0005,861,881,22,26,,,5,16,craft,recipe.flax_rope,,,,,material.flax_fibre:-3 material.rope:1,cmd_trial0004 material.flax_fibre x3,10,0.01043375
-10,true,cmd_trial0006,882,949,27,29,,,5,16,move_to,,,,,,,,10,0.01043375
-10,true,cmd_trial0007,950,970,30,33,,wild,6,16,gather,,,,,scn_001257,seed.wheat:1,,11,0.0110475
-13,true,cmd_trial0008,971,1302,34,36,,,6,16,move_to,,,,,,,,11,0.0110475
+13,true,cmd_trial0001,553,573,5,8,,wild,3,16,gather,,,,,scn_001300,material.mushroom:1,,7,0.00780325
+8,true,cmd_trial0002,574,808,9,11,,,3,16,move_to,,,,,,,,8,0.0084035
+8,true,cmd_trial0003,809,829,12,16,,wild,4,16,gather,,,,,scn_001258,seed.flax:2,,9,0.009604
+9,true,cmd_trial0004,830,860,17,21,,wild,5,16,clear,,,,,scn_001258,material.flax_fibre:3,,9,0.009604
+9,true,cmd_trial0005,861,881,22,26,,,5,16,craft,recipe.flax_rope,,,,,material.flax_fibre:-3 material.rope:1,cmd_trial0004 material.flax_fibre x3,10,0.01020425
+10,true,cmd_trial0006,882,949,27,29,,,5,16,move_to,,,,,,,,10,0.01020425
+10,true,cmd_trial0007,950,970,30,33,,wild,6,16,gather,,,,,scn_001257,seed.wheat:1,,10,0.0108045
+13,true,cmd_trial0008,971,1302,34,36,,,6,16,move_to,,,,,,,,10,0.0108045
 13,true,cmd_trial0009,1303,1323,37,40,,wild,7,16,gather,,,,,scn_001255,material.herb:1,,13,0.0132055
 13,true,cmd_trial0010,1324,1344,41,46,,,6,16,craft,recipe.dye,,,,,material.dye:2 material.herb:-1 material.mushroom:-1,cmd_trial0009 material.herb x1 + cmd_trial0001 material.mushroom x1,13,0.0132055
 11,true,cmd_trial0011,1345,1414,47,49,,,6,16,move_to,,,,,,,,13,0.0132055
@@ -32,268 +32,268 @@ chain,observed,command,submitted,completed,seqFirst,seqLast,plantedOwner,origin,
 10,true,cmd_trial0030,1909,1929,149,153,,,5,16,water,,,,,,material.water:-1,cmd_trial0015 material.water x1,16,0.016807
 1,true,cmd_trial0031,1930,2042,155,157,,,5,16,move_to,,,,,,,,17,0.01740725
 1,true,cmd_trial0032,2043,2202,158,160,,,5,16,move_to,,,,,,,,18,0.0180075
-1,true,cmd_trial0033,2203,2223,161,165,,,6,16,gather,,,,,ent_000011,material.twig:15,,18,0.018464
-1,true,cmd_trial0034,2224,2852,166,168,,,6,16,move_to,,,,,,,,18,0.018464
-1,true,cmd_trial0035,2853,2893,169,173,,,7,16,gather,,,,,scn_000038,block.stone:1,,22,0.022503
-1,true,cmd_trial0036,2894,2934,174,178,,,7,16,gather,,,,,scn_000038,block.stone:1,,23,0.02308
-1,true,cmd_trial0037,2935,2975,179,183,,,7,16,gather,,,,,scn_000038,block.stone:1,,23,0.02308
-1,true,cmd_trial0038,2976,3016,184,192,,,7,16,gather,,,,,scn_000038,block.stone:1,,23,0.02308
-1,true,cmd_trial0039,3017,3057,193,202,,,7,16,gather,,,,,scn_000038,block.stone:1,,22,0.02227325
-1,true,cmd_trial0040,3058,3098,203,207,,,7,16,gather,,,,,scn_000038,block.stone:1,,22,0.02227325
-1,true,cmd_trial0041,3099,3139,208,212,,,7,16,gather,,,,,scn_000038,block.stone:1,,22,0.0228165
-1,true,cmd_trial0042,3140,3180,213,217,,,7,16,gather,,,,,scn_000038,block.stone:1,,22,0.0228165
-1,true,cmd_trial0043,3181,3221,218,222,,,7,16,gather,,,,,scn_000038,block.stone:1,,23,0.02335975
-1,true,cmd_trial0044,3222,3242,223,228,,,8,16,craft,recipe.knife,,,,,block.stone:-1 material.twig:-1 tool.knife:1,cmd_trial0035 block.stone x1 + cmd_trial0033 material.twig x1,23,0.02335975
-6,true,cmd_trial0045,3243,3331,229,231,,,8,16,move_to,,,,,,,,23,0.02335975
-6,true,cmd_trial0046,3332,3392,232,236,,,9,16,gather,,,,,scn_000034,block.ore:1,,23,0.023903
-1,true,cmd_trial0047,3393,3585,237,239,,,9,16,move_to,,,,,,,,24,0.02444625
-1,true,cmd_trial0048,3586,3646,240,245,,,11,16,clear,,,,,scn_000322,block.log:2 material.sapling:1,,25,0.02553275
-1,true,cmd_trial0049,3647,3675,246,248,,,11,16,move_to,,,,,,,,26,0.026076
-1,true,cmd_trial0050,3676,3736,249,254,,,11,16,clear,,,,,scn_000321,block.log:2 material.sapling:1,,26,0.026076
-1,true,cmd_trial0051,3737,5058,255,257,,,11,16,move_to,,,,,,,,26,0.02661925
-1,true,cmd_trial0052,5059,5089,258,262,,,11,16,clear,,,,,scn_000049,block.log:1,,41,0.041872
-1,true,cmd_trial0053,5090,5541,263,265,,,11,16,move_to,,,,,,,,41,0.041872
-1,true,cmd_trial0054,5542,5572,266,270,,,11,16,clear,,,,,scn_000050,block.log:1,,43,0.0434355
-3,true,cmd_trial0055,5573,5588,271,275,,,12,16,dig,,,,,,block.sand:1,,43,0.0434355
-3,true,cmd_trial0056,5589,5604,276,280,,,12,16,dig,,,,,,block.sand:1,,44,0.044065
-5,true,cmd_trial0057,5605,5620,281,285,,,12,16,dig,,,,,,block.sand:1,,44,0.044065
-7,true,cmd_trial0058,5621,5673,286,288,,,12,16,move_to,,,,,,,,44,0.044065
-7,true,cmd_trial0059,5674,5684,289,293,,,13,16,gather,,,,,scn_000879,material.reed:3,,44,0.0446945
-7,true,cmd_trial0060,5685,5715,294,298,,,13,16,clear,,,,,scn_000879,material.reed:2,,44,0.0446945
-7,true,cmd_trial0061,5716,5792,299,301,,,13,16,move_to,,,,,,,,44,0.0446945
-7,true,cmd_trial0062,5793,5803,302,306,,,13,16,gather,,,,,scn_000907,material.reed:3,,45,0.045324
-7,true,cmd_trial0063,5804,5834,307,311,,,13,16,clear,,,,,scn_000907,material.reed:2,,45,0.045324
-7,true,cmd_trial0064,5835,5879,312,314,,,13,16,move_to,,,,,,,,45,0.045324
-7,true,cmd_trial0065,5880,5890,315,319,,,13,16,gather,,,,,scn_000936,material.reed:3,,45,0.0459535
-7,true,cmd_trial0066,5891,5921,320,324,,,13,16,clear,,,,,scn_000936,material.reed:2,,45,0.0459535
-1,true,cmd_trial0067,5922,7071,325,336,,,13,16,move_to,,,,,,,,45,0.0459535
-1,true,cmd_trial0068,7072,7132,337,342,,,13,16,clear,,,,,scn_001002,block.log:2 material.sapling:1,,60,0.060458
-2,true,cmd_trial0069,7133,7803,343,345,,,13,16,move_to,,,,,,,,61,0.061161
-2,true,cmd_trial0070,7804,7844,346,350,,,14,16,gather,,,,,scn_000043,block.clay:1,,66,0.066082
-2,true,cmd_trial0071,7845,7885,351,355,,,14,16,gather,,,,,scn_000043,block.clay:1,,66,0.066785
-2,true,cmd_trial0072,7886,7926,356,360,,,14,16,gather,,,,,scn_000043,block.clay:1,,66,0.066785
-2,true,cmd_trial0073,7927,7967,361,365,,,14,16,gather,,,,,scn_000043,block.clay:1,,67,0.067488
-2,true,cmd_trial0074,7968,8008,366,370,,,14,16,gather,,,,,scn_000043,block.clay:1,,67,0.067488
-2,true,cmd_trial0075,8009,8049,371,375,,,14,16,gather,,,,,scn_000043,block.clay:1,,68,0.068191
-2,true,cmd_trial0076,8050,8090,376,380,,,14,16,gather,,,,,scn_000043,block.clay:1,,68,0.068191
-2,true,cmd_trial0077,8091,8131,381,385,,,14,16,gather,,,,,scn_000043,block.clay:1,,68,0.068894
-2,true,cmd_trial0078,8132,8162,386,390,,,14,16,dig,,,,,,block.clay:1,,68,0.068894
-2,true,cmd_trial0079,8163,8193,391,395,,,14,16,dig,,,,,,block.clay:1,,68,0.068894
-1,true,cmd_trial0080,8194,9097,396,407,,,14,16,move_to,,,,,,,,69,0.069597
-1,true,cmd_trial0081,9098,71098,408,710,,,14,16,sleep,,,,,,,,54,0.05496325
-1,true,cmd_trial0082,71099,71119,711,715,,,15,16,craft,recipe.plank,,,,,block.log:-1 block.plank:4,cmd_trial0048 block.log x1,350,0.35041
-1,true,cmd_trial0083,71120,71140,716,720,,,15,16,craft,recipe.plank,,,,,block.log:-1 block.plank:4,cmd_trial0048 block.log x1,350,0.35041
-1,true,cmd_trial0084,71141,71161,721,725,,,15,16,craft,recipe.plank,,,,,block.log:-1 block.plank:4,cmd_trial0050 block.log x1,350,0.35041
-1,true,cmd_trial0085,71162,71182,726,730,,,15,16,craft,recipe.plank,,,,,block.log:-1 block.plank:4,cmd_trial0050 block.log x1,350,0.35041
-1,true,cmd_trial0086,71183,71233,731,735,,,16,16,craft,recipe.workbench,,,,,block.plank:-4 station.workbench:1,cmd_trial0082 block.plank x4,350,0.35041
-1,true,cmd_trial0087,71234,71264,736,740,,,15,16,place,,,,ent_000002,,station.workbench:-1,cmd_trial0086 station.workbench x1,350,0.350933
-1,true,cmd_trial0088,71265,71285,741,746,,,16,16,craft,recipe.stool,ent_000002,,,,block.plank:-4 furniture.stool:1 material.twig:-2,cmd_trial0083 block.plank x4 + cmd_trial0033 material.twig x2,350,0.350933
-1,true,cmd_trial0089,71286,71316,747,751,,,15,16,place,,,,ent_000003,,furniture.stool:-1,cmd_trial0088 furniture.stool x1,350,0.350933
-1,true,cmd_trial0090,71317,71327,752,754,,,15,16,rest,,,,,,,,350,0.350933
-11,true,cmd_trial0091,71328,71378,755,760,,,16,16,craft,recipe.still,ent_000002,,,,block.clay:-2 block.plank:-2 station.still:1,cmd_trial0070 block.clay x1 + cmd_trial0071 block.clay x1 + cmd_trial0084 block.plank x2,350,0.350933
-11,true,cmd_trial0092,71379,71387,761,763,,,16,16,move_to,,,,,,,,351,0.351456
-11,true,cmd_trial0093,71388,71418,764,768,,,15,16,place,,,,ent_000004,,station.still:-1,cmd_trial0091 station.still x1,351,0.351456
-11,true,cmd_trial0094,71419,71439,769,773,,,14,16,craft,recipe.fermented_drink,ent_000004,cmd_trial0094,,,food.juice:-1,cmd_trial0023 food.juice x1,351,0.351456
-2,true,cmd_trial0095,71440,71448,774,776,,,14,16,move_to,,,,,,,,351,0.351456
-2,true,cmd_trial0096,71449,71499,777,782,,,15,16,craft,recipe.kiln,ent_000002,,,,block.clay:-2 block.stone:-2 station.kiln:1,cmd_trial0072 block.clay x1 + cmd_trial0073 block.clay x1 + cmd_trial0036 block.stone x1 + cmd_trial0037 block.stone x1,351,0.351456
-2,true,cmd_trial0097,71500,71508,783,785,,,15,16,move_to,,,,,,,,351,0.351456
-2,true,cmd_trial0098,71509,71539,786,790,,,14,16,place,,,,ent_000005,,station.kiln:-1,cmd_trial0096 station.kiln x1,351,0.351456
-6,true,cmd_trial0099,71540,71560,791,796,,,14,16,craft,recipe.charcoal_twig,ent_000005,cmd_trial0099,,,block.log:-1 material.twig:-2,cmd_trial0052 block.log x1 + cmd_trial0033 material.twig x2,351,0.351979
-8,true,cmd_trial0100,71561,71578,797,799,,,14,16,move_to,,,,,,,,351,0.351979
-8,true,cmd_trial0101,71579,71629,800,805,,,15,16,craft,recipe.loom,ent_000002,,,,block.plank:-4 material.twig:-2 station.loom:1,cmd_trial0084 block.plank x2 + cmd_trial0085 block.plank x2 + cmd_trial0033 material.twig x2,351,0.351979
-8,true,cmd_trial0102,71630,71660,806,810,,,14,16,place,,,,ent_000006,,station.loom:-1,cmd_trial0101 station.loom x1,351,0.351979
-9,true,cmd_trial0103,71661,71711,811,817,,,13,16,craft,recipe.mill,ent_000002,,,,block.plank:-2 block.stone:-2 material.rope:-1 station.mill:1,cmd_trial0085 block.plank x2 + cmd_trial0038 block.stone x1 + cmd_trial0039 block.stone x1 + cmd_trial0005 material.rope x1,351,0.351979
-9,true,cmd_trial0104,71712,71721,818,820,,,13,16,move_to,,,,,,,,352,0.352502
-9,true,cmd_trial0105,71722,71752,821,825,,,12,16,place,,,,ent_000007,,station.mill:-1,cmd_trial0103 station.mill x1,352,0.352502
-9,true,cmd_trial0106,71753,71773,826,830,,,13,16,craft,recipe.reed_rope,,,,,material.reed:-3 material.rope:1,cmd_trial0059 material.reed x3,352,0.352502
-9,true,cmd_trial0107,71774,71794,831,835,,,13,16,craft,recipe.reed_rope,,,,,material.reed:-3 material.rope:1,cmd_trial0060 material.reed x2 + cmd_trial0062 material.reed x1,352,0.352502
-6,true,cmd_trial0108,71795,71815,836,840,,,13,16,craft,recipe.sort_ore,,,,,block.iron_ore:1 block.ore:-1,cmd_trial0046 block.ore x1,352,0.352502
-6,true,cmd_trial0109,71816,71836,841,845,,,14,16,craft,recipe.plank,,,,,block.log:-1 block.plank:4,cmd_trial0054 block.log x1,352,0.352502
-6,true,cmd_trial0110,71837,71857,846,850,,,14,16,craft,recipe.plank,,,,,block.log:-1 block.plank:4,cmd_trial0068 block.log x1,352,0.352502
-6,true,cmd_trial0111,71858,72318,851,874,,,14,16,wait,,,,,,,,352,0.352502
-6,true,cmd_trial0112,72319,72328,875,877,,,14,16,move_to,,,,,,,,428,0.42871025
-6,true,cmd_trial0113,72329,72339,878,882,,,15,16,craft,recipe.charcoal_twig,ent_000005,cmd_trial0099,,,material.charcoal:1,,428,0.42871025
-6,true,cmd_trial0114,72340,72360,883,888,,,13,16,craft,recipe.iron_ingot_charcoal,ent_000005,cmd_trial0114,,,block.iron_ore:-1 material.charcoal:-1,cmd_trial0108 block.iron_ore x1 + cmd_trial0113 material.charcoal x1,428,0.42871025
-6,true,cmd_trial0115,72361,72370,889,891,,,13,16,move_to,,,,,,,,428,0.42871025
-13,true,cmd_trial0116,72371,72391,892,897,,,14,16,craft,recipe.dyed_plank,ent_000002,,,,block.dyed_plank:1 block.plank:-1 material.dye:-1,cmd_trial0109 block.plank x1 + cmd_trial0010 material.dye x1,428,0.42871025
-3,true,cmd_trial0117,72392,72412,898,904,,,15,16,craft,recipe.mortar,,,,,block.clay:-1 block.sand:-1 material.mortar:1 material.water:-1,cmd_trial0074 block.clay x1 + cmd_trial0055 block.sand x1 + cmd_trial0016 material.water x1,428,0.42871025
-3,true,cmd_trial0118,72413,72433,905,911,,,15,16,craft,recipe.mortar,,,,,block.clay:-1 block.sand:-1 material.mortar:1 material.water:-1,cmd_trial0075 block.clay x1 + cmd_trial0056 block.sand x1 + cmd_trial0017 material.water x1,428,0.42871025
-4,true,cmd_trial0119,72434,72454,912,916,,,16,16,craft,recipe.cobble,,,,,block.cobble:1 block.stone:-1,cmd_trial0040 block.stone x1,429,0.4293435
-4,true,cmd_trial0120,72455,72475,917,921,,,16,16,craft,recipe.cobble,,,,,block.cobble:1 block.stone:-1,cmd_trial0041 block.stone x1,429,0.4293435
-4,true,cmd_trial0121,72476,72496,922,927,,,16,16,craft,recipe.stone_wall,,,,,block.cobble:-2 block.stone_wall:1 material.mortar:-1,cmd_trial0119 block.cobble x1 + cmd_trial0120 block.cobble x1 + cmd_trial0117 material.mortar x1,429,0.4293435
-4,true,cmd_trial0122,72497,72564,928,930,,,16,16,move_to,,,,,,,,429,0.4293435
-4,true,cmd_trial0123,72565,72625,931,935,,,15,16,build_block,,,,,,block.stone_wall:-1,cmd_trial0121 block.stone_wall x1,509,0.5096865
-4,true,cmd_trial0124,72626,72686,936,940,,,16,16,dig,,,,,,block.stone_wall:1,,510,0.51043825
-4,true,cmd_trial0125,72687,72747,941,945,,,15,16,build_block,,,,,,block.stone_wall:-1,cmd_trial0124 block.stone_wall x1,510,0.51043825
-13,true,cmd_trial0126,72748,72768,946,950,,,14,16,build_block,,,,,,block.dyed_plank:-1,cmd_trial0116 block.dyed_plank x1,510,0.51043825
-6,true,cmd_trial0127,72769,72844,951,953,,,14,16,move_to,,,,,,,,510,0.51043825
-6,true,cmd_trial0128,72845,73665,954,957,,,14,16,wait,,,,,,,,430,0.43061
-6,true,cmd_trial0129,73666,73676,958,962,,,15,16,craft,recipe.iron_ingot_charcoal,ent_000005,cmd_trial0114,,,material.iron_ingot:1,,433,0.433143
-6,true,cmd_trial0130,73677,73717,963,968,,,15,16,craft,recipe.pick,ent_000002,,,,block.plank:-1 material.iron_ingot:-1 tool.pick:1,cmd_trial0109 block.plank x1 + cmd_trial0129 material.iron_ingot x1,433,0.433143
-5,true,cmd_trial0131,73718,73738,969,974,,,14,16,craft,recipe.charcoal_twig,ent_000005,cmd_trial0131,,,block.log:-1 material.twig:-2,cmd_trial0068 block.log x1 + cmd_trial0033 material.twig x2,433,0.43377625
-2,true,cmd_trial0132,73739,73759,975,980,,,15,16,craft,recipe.wet_clay,,,,,block.clay:-1 material.water:-1 material.wet_clay:1,cmd_trial0076 block.clay x1 + cmd_trial0018 material.water x1,433,0.43377625
-2,true,cmd_trial0133,73760,73780,981,986,,,15,16,craft,recipe.wet_clay,,,,,block.clay:-1 material.water:-1 material.wet_clay:1,cmd_trial0077 block.clay x1 + cmd_trial0019 material.water x1,433,0.43377625
-2,true,cmd_trial0134,73781,73801,987,992,,,15,16,craft,recipe.wet_clay,,,,,block.clay:-1 material.water:-1 material.wet_clay:1,cmd_trial0078 block.clay x1 + cmd_trial0020 material.water x1,433,0.43377625
-2,true,cmd_trial0135,73802,73822,993,998,,,14,16,craft,recipe.wet_clay,,,,,block.clay:-1 material.water:-1 material.wet_clay:1,cmd_trial0079 block.clay x1 + cmd_trial0021 material.water x1,433,0.43377625
-2,true,cmd_trial0136,73823,74383,999,1002,,,14,16,wait,,,,,,,,433,0.43377625
-5,true,cmd_trial0137,74384,74394,1003,1007,,,15,16,craft,recipe.charcoal_twig,ent_000005,cmd_trial0131,,,material.charcoal:1,,435,0.435676
-5,true,cmd_trial0138,74395,74415,1008,1013,,,13,16,craft,recipe.glass_charcoal,ent_000005,cmd_trial0138,,,block.sand:-1 material.charcoal:-1,cmd_trial0057 block.sand x1 + cmd_trial0137 material.charcoal x1,435,0.435676
-5,true,cmd_trial0139,74416,75616,1014,1037,,,13,16,wait,,,,,,,,435,0.435676
-5,true,cmd_trial0140,75617,75627,1038,1042,,,14,16,craft,recipe.glass_charcoal,ent_000005,cmd_trial0138,,,material.glass:1,,457,0.45731
-2,true,cmd_trial0141,75628,75648,1043,1048,,,14,16,craft,recipe.fire_brick,ent_000005,cmd_trial0141,,,material.twig:-2 material.wet_clay:-1,cmd_trial0033 material.twig x2 + cmd_trial0132 material.wet_clay x1,457,0.45731
-2,true,cmd_trial0142,75649,76249,1049,1052,,,14,16,wait,,,,,,,,457,0.45731
-2,true,cmd_trial0143,76250,76260,1053,1057,,,15,16,craft,recipe.fire_brick,ent_000005,cmd_trial0141,,,block.brick:1,,459,0.459284
-2,true,cmd_trial0144,76261,76281,1058,1063,,,15,16,craft,recipe.fire_brick,ent_000005,cmd_trial0144,,,material.twig:-2 material.wet_clay:-1,cmd_trial0033 material.twig x2 + cmd_trial0133 material.wet_clay x1,459,0.459284
-2,true,cmd_trial0145,76282,76882,1064,1067,,,15,16,wait,,,,,,,,459,0.459284
-2,true,cmd_trial0146,76883,76893,1068,1072,,,15,16,craft,recipe.fire_brick,ent_000005,cmd_trial0144,,,block.brick:1,,461,0.461258
-2,true,cmd_trial0147,76894,76914,1073,1078,,,15,16,craft,recipe.brick_plank,ent_000005,cmd_trial0147,,,block.plank:-1 material.wet_clay:-1,cmd_trial0109 block.plank x1 + cmd_trial0134 material.wet_clay x1,461,0.461258
-2,true,cmd_trial0148,76915,77515,1079,1082,,,15,16,wait,,,,,,,,461,0.461258
-2,true,cmd_trial0149,77516,77526,1083,1087,,,15,16,craft,recipe.brick_plank,ent_000005,cmd_trial0147,,,block.brick:1,,463,0.463232
-2,true,cmd_trial0150,77527,77547,1088,1093,,,14,16,craft,recipe.brick_plank,ent_000005,cmd_trial0150,,,block.plank:-1 material.wet_clay:-1,cmd_trial0109 block.plank x1 + cmd_trial0135 material.wet_clay x1,463,0.463232
-2,true,cmd_trial0151,77548,78148,1094,1114,,,14,16,wait,,,,,,,,463,0.463232
-2,true,cmd_trial0152,78149,78159,1115,1119,,,14,16,craft,recipe.brick_plank,ent_000005,cmd_trial0150,,,block.brick:1,,474,0.47422025
-2,true,cmd_trial0153,78160,78180,1120,1127,,,13,16,craft,recipe.brick_wall,,,,,block.brick:-4 block.brick_wall:1 material.mortar:-1,cmd_trial0143 block.brick x1 + cmd_trial0146 block.brick x1 + cmd_trial0149 block.brick x1 + cmd_trial0152 block.brick x1 + cmd_trial0118 material.mortar x1,474,0.47422025
-2,true,cmd_trial0154,78181,78256,1128,1130,,,13,16,move_to,,,,,,,,474,0.47422025
-2,true,cmd_trial0155,78257,78307,1131,1135,,,12,16,build_block,,,,,,block.brick_wall:-1,cmd_trial0153 block.brick_wall x1,504,0.504096
-5,true,cmd_trial0156,78308,78375,1136,1138,,,12,16,move_to,,,,,,,,504,0.504096
-5,true,cmd_trial0157,78376,78396,1139,1144,,,12,16,craft,recipe.window,ent_000002,,,,block.plank:-1 furniture.window:1 material.glass:-1,cmd_trial0110 block.plank x1 + cmd_trial0140 material.glass x1,474,0.474891
-5,true,cmd_trial0158,78397,78464,1145,1147,,,12,16,move_to,,,,,,,,474,0.474891
-5,true,cmd_trial0159,78465,78495,1148,1152,,,11,16,place,,,,ent_000008,,furniture.window:-1,cmd_trial0157 furniture.window x1,504,0.504808
-11,true,cmd_trial0160,78496,78571,1153,1155,,,11,16,move_to,,,,,,,,504,0.504808
-11,true,cmd_trial0161,78572,510572,1156,2434,,,11,16,sleep,,,,,,,,475,0.47556175
-11,true,cmd_trial0162,510573,510583,2435,2439,,,12,16,craft,recipe.fermented_drink,ent_000004,cmd_trial0094,,,food.fermented_drink:1,,547,0.547768
-11,true,cmd_trial0163,510584,510604,2440,2443,,,11,16,drink,,,,,,food.fermented_drink:-1,cmd_trial0162 food.fermented_drink x1,547,0.547768
-8,true,cmd_trial0164,510605,510723,2444,2446,,,11,16,move_to,,,,,,,,547,0.547768
-8,true,cmd_trial0165,510724,942724,2447,3988,,,11,16,sleep,,,,,,,,548,0.54851225
-8,true,cmd_trial0166,942725,1374725,3989,5378,,,11,16,sleep,,,,,,,,538,0.5385435
-8,true,cmd_trial0167,1374726,1806726,5379,6457,,,11,16,sleep,,,,,,,,569,0.5695175
-8,true,cmd_trial0168,1806727,2238727,6458,7074,,,11,16,sleep,,,,,,,,448,0.448692
-8,true,cmd_trial0169,2238728,2670728,7075,7610,,,11,16,sleep,,,,,,,,531,0.5317375
-8,true,cmd_trial0170,2670729,3102729,7611,8120,,,11,16,sleep,,,,,,,,435,0.4359455
-8,true,cmd_trial0171,3102730,3534730,8121,8607,,,11,16,sleep,,,,,,,,489,0.489347
-8,true,cmd_trial0172,3534731,3966731,8608,9083,,,11,16,sleep,,,,,,,,683,0.68325125
-8,true,cmd_trial0173,3966732,4398732,9084,9601,,,11,16,sleep,,,,,,,,653,0.65362
-8,true,cmd_trial0174,4398733,4830733,9602,10023,,,11,16,sleep,,,,,,,,566,0.566322
-8,true,cmd_trial0175,4830734,5262734,10024,10655,,,11,16,sleep,,,,,,,,560,0.560091
-8,true,cmd_trial0176,5262735,5694735,10656,11246,,,11,16,sleep,,,,,,,,710,0.71088425
-8,true,cmd_trial0177,5694736,6126736,11247,11891,,,11,16,sleep,,,,,,,,799,0.799172
-8,true,cmd_trial0178,6126737,6126767,11892,11896,scn_001512,{{262 26 278} flora.flax 1824 0},12,16,clear,,,,,scn_001512,material.flax_fibre:3,,872,0.872134
-8,true,cmd_trial0179,6126768,6126798,11897,11901,scn_001513,{{264 26 278} flora.flax 1866 0},12,16,clear,,,,,scn_001513,material.flax_fibre:3,,872,0.872134
-10,true,cmd_trial0180,6126799,6126829,11902,11906,scn_001514,{{266 26 278} flora.wheat 1908 0},13,16,clear,,,,,scn_001514,material.wheat:3,,872,0.872134
-8,true,cmd_trial0181,6126830,6126939,11907,11909,,,13,16,move_to,,,,,,,,872,0.872134
-8,true,cmd_trial0182,6126940,6126960,11910,11914,,,14,16,craft,recipe.thread,ent_000006,,,,material.flax_fibre:-1 material.thread:1,cmd_trial0178 material.flax_fibre x1,873,0.87309875
-8,true,cmd_trial0183,6126961,6126981,11915,11919,,,14,16,craft,recipe.thread,ent_000006,,,,material.flax_fibre:-1 material.thread:1,cmd_trial0178 material.flax_fibre x1,873,0.87309875
-8,true,cmd_trial0184,6126982,6127002,11920,11924,,,14,16,craft,recipe.thread,ent_000006,,,,material.flax_fibre:-1 material.thread:1,cmd_trial0178 material.flax_fibre x1,873,0.87309875
-8,true,cmd_trial0185,6127003,6127023,11925,11929,,,15,16,craft,recipe.cloth,ent_000006,,,,material.cloth:1 material.thread:-1,cmd_trial0182 material.thread x1,873,0.87309875
-8,true,cmd_trial0186,6127024,6127044,11930,11934,,,15,16,craft,recipe.cloth,ent_000006,,,,material.cloth:1 material.thread:-1,cmd_trial0183 material.thread x1,873,0.87309875
-8,true,cmd_trial0187,6127045,6127065,11935,11939,,,14,16,craft,recipe.cloth,ent_000006,,,,material.cloth:1 material.thread:-1,cmd_trial0184 material.thread x1,873,0.87309875
-8,true,cmd_trial0188,6127066,6127086,11940,11945,,,15,24,craft,recipe.bag,ent_000006,,,,item.bag:1 material.cloth:-2 material.rope:-1,cmd_trial0185 material.cloth x1 + cmd_trial0186 material.cloth x1 + cmd_trial0106 material.rope x1,873,0.87309875
-7,true,cmd_trial0189,6127087,6127107,11946,11950,,,16,24,craft,recipe.thatch,,,,,block.thatch:1 material.reed:-2,cmd_trial0062 material.reed x2,873,0.87309875
-8,true,cmd_trial0190,6127108,6127128,11951,11955,,,17,24,craft,recipe.cobble,,,,,block.cobble:1 block.stone:-1,cmd_trial0042 block.stone x1,873,0.87309875
-13,true,cmd_trial0191,6127129,6127149,11956,11961,,,16,24,craft,recipe.dyed_cloth,ent_000002,,,,material.cloth:-1 material.dye:-1 material.dyed_cloth:1,cmd_trial0187 material.cloth x1 + cmd_trial0010 material.dye x1,873,0.87309875
-13,true,cmd_trial0192,6127150,6127217,11962,11964,,,16,24,move_to,,,,,,,,873,0.87309875
-13,true,cmd_trial0193,6127218,6127248,11965,11969,,,15,24,place,,,,ent_000009,,material.dyed_cloth:-1,cmd_trial0191 material.dyed_cloth x1,619,0.6199305
-10,true,cmd_trial0194,6127249,6127324,11970,11972,,,15,24,move_to,,,,,,,,619,0.6199305
-10,true,cmd_trial0195,6127325,6127345,11973,11977,,,16,24,craft,recipe.flour,ent_000007,,,,material.flour:1 material.wheat:-1,cmd_trial0180 material.wheat x1,874,0.8740635
-10,true,cmd_trial0196,6127346,6127366,11978,11984,,,13,24,craft,recipe.bread_twig,ent_000005,cmd_trial0196,,,material.flour:-1 material.twig:-2 material.water:-1,cmd_trial0195 material.flour x1 + cmd_trial0033 material.twig x2 + cmd_trial0022 material.water x1,874,0.8740635
-7,true,cmd_trial0197,6127367,6127387,11985,11989,,,13,24,craft,recipe.thatch,,,,,block.thatch:1 material.reed:-2,cmd_trial0063 material.reed x2,874,0.8740635
-7,true,cmd_trial0198,6127388,6127408,11990,11994,,,13,24,craft,recipe.thatch,,,,,block.thatch:1 material.reed:-2,cmd_trial0065 material.reed x2,874,0.8740635
-7,true,cmd_trial0199,6127409,6127429,11995,11999,,,13,24,craft,recipe.thatch,,,,,block.thatch:1 material.reed:-2,cmd_trial0065 material.reed x1 + cmd_trial0066 material.reed x1,875,0.87502825
-7,true,cmd_trial0200,6127430,6127450,12000,12005,,,12,24,craft,recipe.thatch_roof,,,,,block.thatch:-4 block.thatch_roof:1 material.rope:-1,cmd_trial0189 block.thatch x1 + cmd_trial0197 block.thatch x1 + cmd_trial0198 block.thatch x1 + cmd_trial0199 block.thatch x1 + cmd_trial0107 material.rope x1,875,0.87502825
-12,true,cmd_trial0201,6127451,6127471,12006,12010,,,11,24,craft,recipe.cobble,,,,,block.cobble:1 block.stone:-1,cmd_trial0043 block.stone x1,875,0.87502825
-10,true,cmd_trial0202,6127472,6128012,12011,12014,,,11,24,wait,,,,,,,,875,0.87502825
-10,true,cmd_trial0203,6128013,6128023,12015,12019,,,12,24,craft,recipe.bread_twig,ent_000005,cmd_trial0196,,,food.bread:1,,876,0.87695775
-10,true,cmd_trial0204,6128024,6128044,12020,12023,,,11,24,eat,,,,,,food.bread:-1,cmd_trial0203 food.bread x1,876,0.87695775
-6,true,cmd_trial0205,6128045,6128508,12024,12026,,,11,24,move_to,,,,,,,,876,0.87695775
-6,true,cmd_trial0206,6128509,6128537,12027,12031,,,12,24,dig,,,,,,block.coal:1,,604,0.604904
-6,true,cmd_trial0207,6128538,6129501,12032,12042,,,12,24,move_to,,,,,,,,604,0.604904
-6,true,cmd_trial0208,6129502,6129544,12043,12047,,,13,24,dig,,,,,,block.iron_ore:1,,610,0.610305
-6,true,cmd_trial0209,6129545,6130962,12048,12050,,,13,24,move_to,,,,,,,,610,0.610305
-6,true,cmd_trial0210,6130963,6130983,12051,12056,,,11,24,craft,recipe.iron_ingot_coal,ent_000005,cmd_trial0210,,,block.coal:-1 block.iron_ore:-1,cmd_trial0206 block.coal x1 + cmd_trial0208 block.iron_ore x1,853,0.85376
-6,true,cmd_trial0211,6130984,6132184,12057,12070,,,11,24,wait,,,,,,,,853,0.85376
-6,true,cmd_trial0212,6132185,6132195,12071,12075,,,12,24,craft,recipe.iron_ingot_coal,ent_000005,cmd_trial0210,,,material.iron_ingot:1,,883,0.883806
-6,true,cmd_trial0213,6132196,6132236,12076,12081,,,12,24,craft,recipe.axe,ent_000002,,,,block.plank:-1 material.iron_ingot:-1 tool.axe:1,cmd_trial0110 block.plank x1 + cmd_trial0212 material.iron_ingot x1,884,0.8847625
-6,true,cmd_trial0214,6132237,6132479,12082,12084,,,12,24,move_to,,,,,,,,884,0.8847625
-6,true,cmd_trial0215,6132480,6132520,12085,12090,,,14,24,clear,,,,,scn_000836,block.log:4 material.bark:1,,669,0.6697
-14,true,cmd_trial0216,6132521,6132876,12091,12093,,,14,24,move_to,,,,,,,,670,0.670424
-14,true,cmd_trial0217,6132877,6132897,12094,12099,,,15,24,gather,,,,,,material.water:1,,886,0.8866755
-14,true,cmd_trial0218,6132898,6132918,12100,12105,,,15,24,gather,,,,,,material.water:1,,886,0.8866755
-14,true,cmd_trial0219,6132919,6132939,12106,12111,,,15,24,gather,,,,,,material.water:1,,886,0.8866755
-14,true,cmd_trial0220,6132940,6132960,12112,12117,,,15,24,gather,,,,,,material.water:1,,886,0.8866755
-14,true,cmd_trial0221,6132961,6132981,12118,12123,,,15,24,gather,,,,,,material.water:1,,886,0.8866755
-14,true,cmd_trial0222,6132982,6133002,12124,12129,,,15,24,gather,,,,,,material.water:1,,886,0.8866755
-14,true,cmd_trial0223,6133003,6133023,12130,12135,,,15,24,gather,,,,,,material.water:1,,886,0.8866755
-14,true,cmd_trial0224,6133024,6133044,12136,12141,,,15,24,gather,,,,,,material.water:1,,886,0.8866755
-14,true,cmd_trial0225,6133045,6133065,12142,12147,,,15,24,gather,,,,,,material.water:1,,886,0.8866755
-14,true,cmd_trial0226,6133066,6133086,12148,12153,,,15,24,gather,,,,,,material.water:1,,886,0.8866755
-14,true,cmd_trial0227,6133087,6133107,12154,12159,,,15,24,gather,,,,,,material.water:1,,887,0.887632
-14,true,cmd_trial0228,6133108,6133128,12160,12165,,,15,24,gather,,,,,,material.water:1,,887,0.887632
-14,true,cmd_trial0229,6133129,6133149,12166,12171,,,15,24,gather,,,,,,material.water:1,,887,0.887632
-14,true,cmd_trial0230,6133150,6133170,12172,12177,,,15,24,gather,,,,,,material.water:1,,887,0.887632
-14,true,cmd_trial0231,6133171,6133191,12178,12183,,,15,24,gather,,,,,,material.water:1,,887,0.887632
-14,true,cmd_trial0232,6133192,6133212,12184,12189,,,15,24,gather,,,,,,material.water:1,,887,0.887632
-14,true,cmd_trial0233,6133213,6133233,12190,12195,,,15,24,gather,,,,,,material.water:1,,887,0.887632
-14,true,cmd_trial0234,6133234,6133254,12196,12201,,,15,24,gather,,,,,,material.water:1,,887,0.887632
-14,true,cmd_trial0235,6133255,6133275,12202,12207,,,15,24,gather,,,,,,material.water:1,,887,0.887632
-14,true,cmd_trial0236,6133276,6133296,12208,12213,,,15,24,gather,,,,,,material.water:1,,887,0.887632
-14,true,cmd_trial0237,6133297,6133317,12214,12219,,,15,24,gather,,,,,,material.water:1,,887,0.887632
-14,true,cmd_trial0238,6133318,6133338,12220,12225,,,15,24,gather,,,,,,material.water:1,,887,0.887632
-14,true,cmd_trial0239,6133339,6133359,12226,12231,,,15,24,gather,,,,,,material.water:1,,887,0.887632
-14,true,cmd_trial0240,6133360,6133380,12232,12237,,,15,24,gather,,,,,,material.water:1,,887,0.887632
-14,true,cmd_trial0241,6133381,6133401,12238,12243,,,15,24,gather,,,,,,material.water:1,,887,0.887632
-14,true,cmd_trial0242,6133402,6133557,12244,12246,,,15,24,move_to,,,,,,,,888,0.8885885
-14,true,cmd_trial0243,6133558,6133578,12247,12251,,,16,24,dig,,,,,,block.dirt:1,,672,0.672596
-14,true,cmd_trial0244,6133579,6133599,12252,12256,,,15,24,build_block,,,,,,block.dirt:-1,cmd_trial0243 block.dirt x1,672,0.672596
-14,true,cmd_trial0245,6133600,6133620,12257,12261,,,15,24,water,,,,,,material.water:-1,cmd_trial0217 material.water x1,672,0.672596
-14,true,cmd_trial0246,6133621,6133641,12262,12266,,,15,24,water,,,,,,material.water:-1,cmd_trial0218 material.water x1,672,0.672596
-14,true,cmd_trial0247,6133642,6133662,12267,12271,,,15,24,water,,,,,,material.water:-1,cmd_trial0219 material.water x1,672,0.672596
-14,true,cmd_trial0248,6133663,6133683,12272,12276,,,15,24,water,,,,,,material.water:-1,cmd_trial0220 material.water x1,672,0.672596
-14,true,cmd_trial0249,6133684,6133704,12277,12281,,,15,24,water,,,,,,material.water:-1,cmd_trial0221 material.water x1,672,0.672596
-14,true,cmd_trial0250,6133705,6133725,12282,12286,,,15,24,water,,,,,,material.water:-1,cmd_trial0222 material.water x1,673,0.67332
-14,true,cmd_trial0251,6133726,6133746,12287,12291,,,15,24,water,,,,,,material.water:-1,cmd_trial0223 material.water x1,673,0.67332
-14,true,cmd_trial0252,6133747,6133767,12292,12296,,,15,24,water,,,,,,material.water:-1,cmd_trial0224 material.water x1,673,0.67332
-14,true,cmd_trial0253,6133768,6133788,12297,12301,,,15,24,water,,,,,,material.water:-1,cmd_trial0225 material.water x1,673,0.67332
-14,true,cmd_trial0254,6133789,6133809,12302,12306,,,15,24,water,,,,,,material.water:-1,cmd_trial0226 material.water x1,673,0.67332
-14,true,cmd_trial0255,6133810,6133830,12307,12311,,,15,24,water,,,,,,material.water:-1,cmd_trial0227 material.water x1,673,0.67332
-14,true,cmd_trial0256,6133831,6133851,12312,12316,,,15,24,water,,,,,,material.water:-1,cmd_trial0228 material.water x1,673,0.67332
-14,true,cmd_trial0257,6133852,6133872,12317,12321,,,15,24,water,,,,,,material.water:-1,cmd_trial0229 material.water x1,673,0.67332
-14,true,cmd_trial0258,6133873,6133893,12322,12326,,,15,24,water,,,,,,material.water:-1,cmd_trial0230 material.water x1,673,0.67332
-14,true,cmd_trial0259,6133894,6133914,12327,12331,,,15,24,water,,,,,,material.water:-1,cmd_trial0231 material.water x1,673,0.67332
-14,true,cmd_trial0260,6133915,6133935,12332,12336,,,15,24,water,,,,,,material.water:-1,cmd_trial0232 material.water x1,673,0.67332
-14,true,cmd_trial0261,6133936,6133956,12337,12341,,,15,24,water,,,,,,material.water:-1,cmd_trial0233 material.water x1,673,0.67332
-14,true,cmd_trial0262,6133957,6133977,12342,12346,,,15,24,water,,,,,,material.water:-1,cmd_trial0234 material.water x1,673,0.67332
-14,true,cmd_trial0263,6133978,6133998,12347,12351,,,15,24,water,,,,,,material.water:-1,cmd_trial0235 material.water x1,673,0.67332
-14,true,cmd_trial0264,6133999,6134019,12352,12356,,,15,24,water,,,,,,material.water:-1,cmd_trial0236 material.water x1,673,0.67332
-14,true,cmd_trial0265,6134020,6134040,12357,12361,,,15,24,water,,,,,,material.water:-1,cmd_trial0237 material.water x1,674,0.674044
-14,true,cmd_trial0266,6134041,6134061,12362,12366,,,15,24,water,,,,,,material.water:-1,cmd_trial0238 material.water x1,674,0.674044
-14,true,cmd_trial0267,6134062,6134082,12367,12371,,,15,24,water,,,,,,material.water:-1,cmd_trial0239 material.water x1,674,0.674044
-14,true,cmd_trial0268,6134083,6134103,12372,12376,,,15,24,water,,,,,,material.water:-1,cmd_trial0240 material.water x1,674,0.674044
-14,true,cmd_trial0269,6134104,6134124,12377,12381,,,14,24,water,,,,,,material.water:-1,cmd_trial0241 material.water x1,674,0.674044
-14,true,cmd_trial0270,6134125,6134145,12382,12386,,,15,24,dig,,,,,,material.mud:1,,674,0.674044
-14,true,cmd_trial0271,6134146,6134166,12387,12392,,,14,24,craft,recipe.daub,,,,,material.daub:1 material.mud:-1 material.reed:-1,cmd_trial0270 material.mud x1 + cmd_trial0066 material.reed x1,674,0.674044
-14,true,cmd_trial0272,6134167,6134187,12393,12398,,,14,24,craft,recipe.wattle_wall,,,,,block.plank:-1 block.wattle_wall:1 material.daub:-1,cmd_trial0110 block.plank x1 + cmd_trial0271 material.daub x1,674,0.674044
-14,true,cmd_trial0273,6134188,6134213,12399,12401,,,14,24,move_to,,,,,,,,674,0.674044
-14,true,cmd_trial0274,6134214,6134234,12402,12406,,,13,24,build_block,,,,,,block.wattle_wall:-1,cmd_trial0272 block.wattle_wall x1,674,0.674044
-7,true,cmd_trial0275,6134235,6134255,12407,12411,,,13,24,craft,recipe.plank,,,,,block.log:-1 block.plank:4,cmd_trial0215 block.log x1,674,0.674044
-7,true,cmd_trial0276,6134256,6134265,12412,12414,,,13,24,move_to,,,,,,,,674,0.674044
-7,true,cmd_trial0277,6134266,6134286,12415,12419,,,13,24,build_block,,,,,,block.plank:-1,cmd_trial0110 block.plank x1,674,0.674044
-7,true,cmd_trial0278,6134287,6134302,12420,12424,,,12,24,build_block,,,,,,block.thatch_roof:-1,cmd_trial0200 block.thatch_roof x1,674,0.674044
-5,true,cmd_trial0279,6134303,6134308,12425,12427,,,12,24,move_to,,,,,,,,674,0.674044
-5,true,cmd_trial0280,6134309,6134349,12428,12430,,,12,24,wait,,,,,,,,337,0.674044
-12,true,cmd_trial0281,6134350,6134424,12431,12433,,,12,24,move_to,,,,,,,,337,0.674768
-12,true,cmd_trial0282,6134425,6134584,12434,12436,,,12,24,move_to,,,,,,,,891,0.891458
-12,true,cmd_trial0283,6134585,6566585,12437,13192,,,12,24,sleep,,,,,,,,599,0.599276
-12,true,cmd_trial0284,6566586,6998586,13193,14034,,,12,24,sleep,,,,,,,,578,0.578306
-12,true,cmd_trial0285,6998587,6998607,14035,14039,,,13,24,gather,,,,,ent_000011,material.sap:2,,647,0.6475105
-12,true,cmd_trial0286,6998608,6998768,14040,14042,,,13,24,move_to,,,,,,,,647,0.6475105
-12,true,cmd_trial0287,6998769,6998789,14043,14048,,,14,24,craft,recipe.torch,,,,,material.flax_fibre:-1 material.sap:-1 material.torch:1,cmd_trial0179 material.flax_fibre x1 + cmd_trial0285 material.sap x1,821,0.821558
-12,true,cmd_trial0288,6998790,6998820,14049,14053,,,13,24,place,,,,ent_000012,,material.torch:-1,cmd_trial0287 material.torch x1,821,0.821558
-12,true,cmd_trial0289,6998821,7214821,14054,14722,,,13,24,sleep,,,,,,,,821,0.821558
-12,true,cmd_trial0290,7214822,7214842,14723,14728,,,12,24,craft,recipe.glue_plank,ent_000005,cmd_trial0290,,,block.plank:-1 material.sap:-1,cmd_trial0275 block.plank x1 + cmd_trial0285 material.sap x1,300,0
-12,true,cmd_trial0291,7214843,7215443,14729,14734,,,12,24,wait,,,,,,,,300,0
-12,true,cmd_trial0292,7215444,7215454,14735,14739,,,13,24,craft,recipe.glue_plank,ent_000005,cmd_trial0290,,,material.glue:1,,300,0
-12,true,cmd_trial0293,7215455,7215475,14740,14745,,,12,24,craft,recipe.glued_stone_wall,,,,,block.cobble:-2 block.stone_wall:1 material.glue:-1,cmd_trial0190 block.cobble x1 + cmd_trial0201 block.cobble x1 + cmd_trial0292 material.glue x1,300,0
-12,true,cmd_trial0294,7215476,7215560,14746,14748,,,12,24,move_to,,,,,,,,300,0
-12,true,cmd_trial0295,7215561,7215621,14749,14753,,,11,24,build_block,,,,,,block.stone_wall:-1,cmd_trial0293 block.stone_wall x1,0,0
-12,true,cmd_trial0296,7215622,7215697,14754,14756,,,11,24,move_to,,,,,,,,0,0
-12,true,cmd_trial0297,7215698,7215708,14757,14759,,,11,24,wait,,,,,,,,300,0
+1,true,cmd_trial0033,2203,2223,161,165,,,6,16,gather,,,,,ent_000011,material.twig:15,,19,0.019208
+1,true,cmd_trial0034,2224,2852,166,168,,,6,16,move_to,,,,,,,,19,0.019208
+1,true,cmd_trial0035,2853,2893,169,173,,,7,16,gather,,,,,scn_000038,block.stone:1,,23,0.02340975
+1,true,cmd_trial0036,2894,2934,174,178,,,7,16,gather,,,,,scn_000038,block.stone:1,,24,0.02401
+1,true,cmd_trial0037,2935,2975,179,183,,,7,16,gather,,,,,scn_000038,block.stone:1,,24,0.02401
+1,true,cmd_trial0038,2976,3016,184,189,,,7,16,gather,,,,,scn_000038,block.stone:1,,24,0.02401
+1,true,cmd_trial0039,3017,3057,190,194,,,7,16,gather,,,,,scn_000038,block.stone:1,,25,0.0258095
+1,true,cmd_trial0040,3058,3098,195,199,,,7,16,gather,,,,,scn_000038,block.stone:1,,25,0.0258095
+1,true,cmd_trial0041,3099,3139,200,204,,,7,16,gather,,,,,scn_000038,block.stone:1,,26,0.026439
+1,true,cmd_trial0042,3140,3180,205,209,,,7,16,gather,,,,,scn_000038,block.stone:1,,26,0.026439
+1,true,cmd_trial0043,3181,3221,210,214,,,7,16,gather,,,,,scn_000038,block.stone:1,,27,0.0270685
+1,true,cmd_trial0044,3222,3242,215,220,,,8,16,craft,recipe.knife,,,,,block.stone:-1 material.twig:-1 tool.knife:1,cmd_trial0035 block.stone x1 + cmd_trial0033 material.twig x1,27,0.0270685
+6,true,cmd_trial0045,3243,3331,221,223,,,8,16,move_to,,,,,,,,27,0.0270685
+6,true,cmd_trial0046,3332,3392,224,228,,,9,16,gather,,,,,scn_000034,block.ore:1,,27,0.027698
+1,true,cmd_trial0047,3393,3585,229,231,,,9,16,move_to,,,,,,,,28,0.0283275
+1,true,cmd_trial0048,3586,3646,232,237,,,11,16,clear,,,,,scn_000322,block.log:2 material.sapling:1,,29,0.0295865
+1,true,cmd_trial0049,3647,3675,238,240,,,11,16,move_to,,,,,,,,30,0.030216
+1,true,cmd_trial0050,3676,3736,241,246,,,11,16,clear,,,,,scn_000321,block.log:2 material.sapling:1,,30,0.030216
+1,true,cmd_trial0051,3737,5058,247,249,,,11,16,move_to,,,,,,,,30,0.0308455
+1,true,cmd_trial0052,5059,5089,250,254,,,11,16,clear,,,,,scn_000049,block.log:1,,40,0.040288
+1,true,cmd_trial0053,5090,5541,255,257,,,11,16,move_to,,,,,,,,40,0.040288
+1,true,cmd_trial0054,5542,5572,258,262,,,11,16,clear,,,,,scn_000050,block.log:1,,43,0.0434355
+3,true,cmd_trial0055,5573,5588,263,267,,,12,16,dig,,,,,,block.sand:1,,43,0.0434355
+3,true,cmd_trial0056,5589,5604,268,272,,,12,16,dig,,,,,,block.sand:1,,44,0.044065
+5,true,cmd_trial0057,5605,5620,273,277,,,12,16,dig,,,,,,block.sand:1,,44,0.044065
+7,true,cmd_trial0058,5621,5673,278,280,,,12,16,move_to,,,,,,,,44,0.044065
+7,true,cmd_trial0059,5674,5684,281,285,,,13,16,gather,,,,,scn_000879,material.reed:3,,44,0.0446945
+7,true,cmd_trial0060,5685,5715,286,290,,,13,16,clear,,,,,scn_000879,material.reed:2,,44,0.0446945
+7,true,cmd_trial0061,5716,5792,291,293,,,13,16,move_to,,,,,,,,44,0.0446945
+7,true,cmd_trial0062,5793,5803,294,298,,,13,16,gather,,,,,scn_000907,material.reed:3,,45,0.045324
+7,true,cmd_trial0063,5804,5834,299,303,,,13,16,clear,,,,,scn_000907,material.reed:2,,45,0.045324
+7,true,cmd_trial0064,5835,5879,304,306,,,13,16,move_to,,,,,,,,45,0.045324
+7,true,cmd_trial0065,5880,5890,307,311,,,13,16,gather,,,,,scn_000936,material.reed:3,,45,0.0459535
+7,true,cmd_trial0066,5891,5921,312,316,,,13,16,clear,,,,,scn_000936,material.reed:2,,45,0.0459535
+1,true,cmd_trial0067,5922,7071,317,321,,,13,16,move_to,,,,,,,,45,0.0459535
+1,true,cmd_trial0068,7072,7132,322,327,,,13,16,clear,,,,,scn_001002,block.log:2 material.sapling:1,,48,0.048074
+2,true,cmd_trial0069,7133,7803,328,330,,,13,16,move_to,,,,,,,,48,0.048633
+2,true,cmd_trial0070,7804,7844,331,335,,,14,16,gather,,,,,scn_000043,block.clay:1,,52,0.052546
+2,true,cmd_trial0071,7845,7885,336,340,,,14,16,gather,,,,,scn_000043,block.clay:1,,53,0.053105
+2,true,cmd_trial0072,7886,7926,341,345,,,14,16,gather,,,,,scn_000043,block.clay:1,,53,0.053105
+2,true,cmd_trial0073,7927,7967,346,350,,,14,16,gather,,,,,scn_000043,block.clay:1,,53,0.053664
+2,true,cmd_trial0074,7968,8008,351,355,,,14,16,gather,,,,,scn_000043,block.clay:1,,53,0.053664
+2,true,cmd_trial0075,8009,8049,356,360,,,14,16,gather,,,,,scn_000043,block.clay:1,,54,0.054223
+2,true,cmd_trial0076,8050,8090,361,365,,,14,16,gather,,,,,scn_000043,block.clay:1,,54,0.054223
+2,true,cmd_trial0077,8091,8131,366,370,,,14,16,gather,,,,,scn_000043,block.clay:1,,54,0.054782
+2,true,cmd_trial0078,8132,8162,371,375,,,14,16,dig,,,,,,block.clay:1,,54,0.054782
+2,true,cmd_trial0079,8163,8193,376,380,,,14,16,dig,,,,,,block.clay:1,,54,0.054782
+1,true,cmd_trial0080,8194,9097,381,384,,,14,16,move_to,,,,,,,,55,0.055341
+1,true,cmd_trial0081,9098,71098,385,461,,,14,16,sleep,,,,,,,,54,0.05496325
+1,true,cmd_trial0082,71099,71119,462,466,,,15,16,craft,recipe.plank,,,,,block.log:-1 block.plank:4,cmd_trial0048 block.log x1,350,0.35041
+1,true,cmd_trial0083,71120,71140,467,471,,,15,16,craft,recipe.plank,,,,,block.log:-1 block.plank:4,cmd_trial0048 block.log x1,350,0.35041
+1,true,cmd_trial0084,71141,71161,472,476,,,15,16,craft,recipe.plank,,,,,block.log:-1 block.plank:4,cmd_trial0050 block.log x1,350,0.35041
+1,true,cmd_trial0085,71162,71182,477,481,,,15,16,craft,recipe.plank,,,,,block.log:-1 block.plank:4,cmd_trial0050 block.log x1,350,0.35041
+1,true,cmd_trial0086,71183,71233,482,486,,,16,16,craft,recipe.workbench,,,,,block.plank:-4 station.workbench:1,cmd_trial0082 block.plank x4,350,0.35041
+1,true,cmd_trial0087,71234,71264,487,491,,,15,16,place,,,,ent_000002,,station.workbench:-1,cmd_trial0086 station.workbench x1,350,0.350933
+1,true,cmd_trial0088,71265,71285,492,497,,,16,16,craft,recipe.stool,ent_000002,,,,block.plank:-4 furniture.stool:1 material.twig:-2,cmd_trial0083 block.plank x4 + cmd_trial0033 material.twig x2,350,0.350933
+1,true,cmd_trial0089,71286,71316,498,502,,,15,16,place,,,,ent_000003,,furniture.stool:-1,cmd_trial0088 furniture.stool x1,350,0.350933
+1,true,cmd_trial0090,71317,71327,503,505,,,15,16,rest,,,,,,,,350,0.350933
+11,true,cmd_trial0091,71328,71378,506,511,,,16,16,craft,recipe.still,ent_000002,,,,block.clay:-2 block.plank:-2 station.still:1,cmd_trial0070 block.clay x1 + cmd_trial0071 block.clay x1 + cmd_trial0084 block.plank x2,350,0.350933
+11,true,cmd_trial0092,71379,71387,512,514,,,16,16,move_to,,,,,,,,351,0.351456
+11,true,cmd_trial0093,71388,71418,515,519,,,15,16,place,,,,ent_000004,,station.still:-1,cmd_trial0091 station.still x1,351,0.351456
+11,true,cmd_trial0094,71419,71439,520,524,,,14,16,craft,recipe.fermented_drink,ent_000004,cmd_trial0094,,,food.juice:-1,cmd_trial0023 food.juice x1,351,0.351456
+2,true,cmd_trial0095,71440,71448,525,527,,,14,16,move_to,,,,,,,,351,0.351456
+2,true,cmd_trial0096,71449,71499,528,533,,,15,16,craft,recipe.kiln,ent_000002,,,,block.clay:-2 block.stone:-2 station.kiln:1,cmd_trial0072 block.clay x1 + cmd_trial0073 block.clay x1 + cmd_trial0036 block.stone x1 + cmd_trial0037 block.stone x1,351,0.351456
+2,true,cmd_trial0097,71500,71508,534,536,,,15,16,move_to,,,,,,,,351,0.351456
+2,true,cmd_trial0098,71509,71539,537,541,,,14,16,place,,,,ent_000005,,station.kiln:-1,cmd_trial0096 station.kiln x1,351,0.351456
+6,true,cmd_trial0099,71540,71560,542,547,,,14,16,craft,recipe.charcoal_twig,ent_000005,cmd_trial0099,,,block.log:-1 material.twig:-2,cmd_trial0052 block.log x1 + cmd_trial0033 material.twig x2,351,0.351979
+8,true,cmd_trial0100,71561,71578,548,550,,,14,16,move_to,,,,,,,,351,0.351979
+8,true,cmd_trial0101,71579,71629,551,556,,,15,16,craft,recipe.loom,ent_000002,,,,block.plank:-4 material.twig:-2 station.loom:1,cmd_trial0084 block.plank x2 + cmd_trial0085 block.plank x2 + cmd_trial0033 material.twig x2,351,0.351979
+8,true,cmd_trial0102,71630,71660,557,561,,,14,16,place,,,,ent_000006,,station.loom:-1,cmd_trial0101 station.loom x1,351,0.351979
+9,true,cmd_trial0103,71661,71711,562,568,,,13,16,craft,recipe.mill,ent_000002,,,,block.plank:-2 block.stone:-2 material.rope:-1 station.mill:1,cmd_trial0085 block.plank x2 + cmd_trial0038 block.stone x1 + cmd_trial0039 block.stone x1 + cmd_trial0005 material.rope x1,351,0.351979
+9,true,cmd_trial0104,71712,71721,569,571,,,13,16,move_to,,,,,,,,352,0.352502
+9,true,cmd_trial0105,71722,71752,572,576,,,12,16,place,,,,ent_000007,,station.mill:-1,cmd_trial0103 station.mill x1,352,0.352502
+9,true,cmd_trial0106,71753,71773,577,581,,,13,16,craft,recipe.reed_rope,,,,,material.reed:-3 material.rope:1,cmd_trial0059 material.reed x3,352,0.352502
+9,true,cmd_trial0107,71774,71794,582,586,,,13,16,craft,recipe.reed_rope,,,,,material.reed:-3 material.rope:1,cmd_trial0060 material.reed x2 + cmd_trial0062 material.reed x1,352,0.352502
+6,true,cmd_trial0108,71795,71815,587,591,,,13,16,craft,recipe.sort_ore,,,,,block.iron_ore:1 block.ore:-1,cmd_trial0046 block.ore x1,352,0.352502
+6,true,cmd_trial0109,71816,71836,592,596,,,14,16,craft,recipe.plank,,,,,block.log:-1 block.plank:4,cmd_trial0054 block.log x1,352,0.352502
+6,true,cmd_trial0110,71837,71857,597,601,,,14,16,craft,recipe.plank,,,,,block.log:-1 block.plank:4,cmd_trial0068 block.log x1,352,0.352502
+6,true,cmd_trial0111,71858,72318,602,611,,,14,16,wait,,,,,,,,352,0.352502
+6,true,cmd_trial0112,72319,72328,612,614,,,14,16,move_to,,,,,,,,428,0.42871025
+6,true,cmd_trial0113,72329,72339,615,619,,,15,16,craft,recipe.charcoal_twig,ent_000005,cmd_trial0099,,,material.charcoal:1,,428,0.42871025
+6,true,cmd_trial0114,72340,72360,620,625,,,13,16,craft,recipe.iron_ingot_charcoal,ent_000005,cmd_trial0114,,,block.iron_ore:-1 material.charcoal:-1,cmd_trial0108 block.iron_ore x1 + cmd_trial0113 material.charcoal x1,428,0.42871025
+6,true,cmd_trial0115,72361,72370,626,628,,,13,16,move_to,,,,,,,,428,0.42871025
+13,true,cmd_trial0116,72371,72391,629,634,,,14,16,craft,recipe.dyed_plank,ent_000002,,,,block.dyed_plank:1 block.plank:-1 material.dye:-1,cmd_trial0109 block.plank x1 + cmd_trial0010 material.dye x1,428,0.42871025
+3,true,cmd_trial0117,72392,72412,635,641,,,15,16,craft,recipe.mortar,,,,,block.clay:-1 block.sand:-1 material.mortar:1 material.water:-1,cmd_trial0074 block.clay x1 + cmd_trial0055 block.sand x1 + cmd_trial0016 material.water x1,428,0.42871025
+3,true,cmd_trial0118,72413,72433,642,648,,,15,16,craft,recipe.mortar,,,,,block.clay:-1 block.sand:-1 material.mortar:1 material.water:-1,cmd_trial0075 block.clay x1 + cmd_trial0056 block.sand x1 + cmd_trial0017 material.water x1,428,0.42871025
+4,true,cmd_trial0119,72434,72454,649,653,,,16,16,craft,recipe.cobble,,,,,block.cobble:1 block.stone:-1,cmd_trial0040 block.stone x1,429,0.4293435
+4,true,cmd_trial0120,72455,72475,654,658,,,16,16,craft,recipe.cobble,,,,,block.cobble:1 block.stone:-1,cmd_trial0041 block.stone x1,429,0.4293435
+4,true,cmd_trial0121,72476,72496,659,664,,,16,16,craft,recipe.stone_wall,,,,,block.cobble:-2 block.stone_wall:1 material.mortar:-1,cmd_trial0119 block.cobble x1 + cmd_trial0120 block.cobble x1 + cmd_trial0117 material.mortar x1,429,0.4293435
+4,true,cmd_trial0122,72497,72564,665,667,,,16,16,move_to,,,,,,,,429,0.4293435
+4,true,cmd_trial0123,72565,72625,668,672,,,15,16,build_block,,,,,,block.stone_wall:-1,cmd_trial0121 block.stone_wall x1,429,0.4293435
+4,true,cmd_trial0124,72626,72686,673,677,,,16,16,dig,,,,,,block.stone_wall:1,,429,0.42997675
+4,true,cmd_trial0125,72687,72747,678,682,,,15,16,build_block,,,,,,block.stone_wall:-1,cmd_trial0124 block.stone_wall x1,429,0.42997675
+13,true,cmd_trial0126,72748,72768,683,687,,,14,16,build_block,,,,,,block.dyed_plank:-1,cmd_trial0116 block.dyed_plank x1,429,0.42997675
+6,true,cmd_trial0127,72769,72844,688,690,,,14,16,move_to,,,,,,,,429,0.42997675
+6,true,cmd_trial0128,72845,73665,691,694,,,14,16,wait,,,,,,,,430,0.43061
+6,true,cmd_trial0129,73666,73676,695,699,,,15,16,craft,recipe.iron_ingot_charcoal,ent_000005,cmd_trial0114,,,material.iron_ingot:1,,433,0.433143
+6,true,cmd_trial0130,73677,73717,700,705,,,15,16,craft,recipe.pick,ent_000002,,,,block.plank:-1 material.iron_ingot:-1 tool.pick:1,cmd_trial0109 block.plank x1 + cmd_trial0129 material.iron_ingot x1,433,0.433143
+5,true,cmd_trial0131,73718,73738,706,711,,,14,16,craft,recipe.charcoal_twig,ent_000005,cmd_trial0131,,,block.log:-1 material.twig:-2,cmd_trial0068 block.log x1 + cmd_trial0033 material.twig x2,433,0.43377625
+2,true,cmd_trial0132,73739,73759,712,717,,,15,16,craft,recipe.wet_clay,,,,,block.clay:-1 material.water:-1 material.wet_clay:1,cmd_trial0076 block.clay x1 + cmd_trial0018 material.water x1,433,0.43377625
+2,true,cmd_trial0133,73760,73780,718,723,,,15,16,craft,recipe.wet_clay,,,,,block.clay:-1 material.water:-1 material.wet_clay:1,cmd_trial0077 block.clay x1 + cmd_trial0019 material.water x1,433,0.43377625
+2,true,cmd_trial0134,73781,73801,724,729,,,15,16,craft,recipe.wet_clay,,,,,block.clay:-1 material.water:-1 material.wet_clay:1,cmd_trial0078 block.clay x1 + cmd_trial0020 material.water x1,433,0.43377625
+2,true,cmd_trial0135,73802,73822,730,735,,,14,16,craft,recipe.wet_clay,,,,,block.clay:-1 material.water:-1 material.wet_clay:1,cmd_trial0079 block.clay x1 + cmd_trial0021 material.water x1,433,0.43377625
+2,true,cmd_trial0136,73823,74383,736,739,,,14,16,wait,,,,,,,,433,0.43377625
+5,true,cmd_trial0137,74384,74394,740,744,,,15,16,craft,recipe.charcoal_twig,ent_000005,cmd_trial0131,,,material.charcoal:1,,435,0.435676
+5,true,cmd_trial0138,74395,74415,745,750,,,13,16,craft,recipe.glass_charcoal,ent_000005,cmd_trial0138,,,block.sand:-1 material.charcoal:-1,cmd_trial0057 block.sand x1 + cmd_trial0137 material.charcoal x1,435,0.435676
+5,true,cmd_trial0139,74416,75616,751,759,,,13,16,wait,,,,,,,,435,0.435676
+5,true,cmd_trial0140,75617,75627,760,764,,,14,16,craft,recipe.glass_charcoal,ent_000005,cmd_trial0138,,,material.glass:1,,457,0.45731
+2,true,cmd_trial0141,75628,75648,765,770,,,14,16,craft,recipe.fire_brick,ent_000005,cmd_trial0141,,,material.twig:-2 material.wet_clay:-1,cmd_trial0033 material.twig x2 + cmd_trial0132 material.wet_clay x1,457,0.45731
+2,true,cmd_trial0142,75649,76249,771,774,,,14,16,wait,,,,,,,,457,0.45731
+2,true,cmd_trial0143,76250,76260,775,779,,,15,16,craft,recipe.fire_brick,ent_000005,cmd_trial0141,,,block.brick:1,,459,0.459284
+2,true,cmd_trial0144,76261,76281,780,785,,,15,16,craft,recipe.fire_brick,ent_000005,cmd_trial0144,,,material.twig:-2 material.wet_clay:-1,cmd_trial0033 material.twig x2 + cmd_trial0133 material.wet_clay x1,459,0.459284
+2,true,cmd_trial0145,76282,76882,786,789,,,15,16,wait,,,,,,,,459,0.459284
+2,true,cmd_trial0146,76883,76893,790,794,,,15,16,craft,recipe.fire_brick,ent_000005,cmd_trial0144,,,block.brick:1,,461,0.461258
+2,true,cmd_trial0147,76894,76914,795,800,,,15,16,craft,recipe.brick_plank,ent_000005,cmd_trial0147,,,block.plank:-1 material.wet_clay:-1,cmd_trial0109 block.plank x1 + cmd_trial0134 material.wet_clay x1,461,0.461258
+2,true,cmd_trial0148,76915,77515,801,804,,,15,16,wait,,,,,,,,461,0.461258
+2,true,cmd_trial0149,77516,77526,805,809,,,15,16,craft,recipe.brick_plank,ent_000005,cmd_trial0147,,,block.brick:1,,463,0.463232
+2,true,cmd_trial0150,77527,77547,810,815,,,14,16,craft,recipe.brick_plank,ent_000005,cmd_trial0150,,,block.plank:-1 material.wet_clay:-1,cmd_trial0109 block.plank x1 + cmd_trial0135 material.wet_clay x1,463,0.463232
+2,true,cmd_trial0151,77548,78148,816,821,,,14,16,wait,,,,,,,,463,0.463232
+2,true,cmd_trial0152,78149,78159,822,827,,,14,16,craft,recipe.brick_plank,ent_000005,cmd_trial0150,,,block.brick:1,,474,0.47422025
+2,true,cmd_trial0153,78160,78180,828,833,,,13,16,craft,recipe.brick_wall,,,,,block.brick:-4 block.brick_wall:1 material.mortar:-1,cmd_trial0143 block.brick x1 + cmd_trial0146 block.brick x1 + cmd_trial0149 block.brick x1 + cmd_trial0152 block.brick x1 + cmd_trial0118 material.mortar x1,474,0.47422025
+2,true,cmd_trial0154,78181,78256,834,837,,,13,16,move_to,,,,,,,,474,0.47422025
+2,true,cmd_trial0155,78257,78307,838,843,,,12,16,build_block,,,,,,block.brick_wall:-1,cmd_trial0153 block.brick_wall x1,474,0.474891
+5,true,cmd_trial0156,78308,78375,844,846,,,12,16,move_to,,,,,,,,474,0.474891
+5,true,cmd_trial0157,78376,78396,847,852,,,12,16,craft,recipe.window,ent_000002,,,,block.plank:-1 furniture.window:1 material.glass:-1,cmd_trial0110 block.plank x1 + cmd_trial0140 material.glass x1,474,0.474891
+5,true,cmd_trial0158,78397,78464,853,855,,,12,16,move_to,,,,,,,,474,0.474891
+5,true,cmd_trial0159,78465,78495,856,860,,,11,16,place,,,,ent_000008,,furniture.window:-1,cmd_trial0157 furniture.window x1,475,0.47556175
+11,true,cmd_trial0160,78496,78571,861,863,,,11,16,move_to,,,,,,,,475,0.47556175
+11,true,cmd_trial0161,78572,510572,864,2238,,,11,16,sleep,,,,,,,,475,0.47556175
+11,true,cmd_trial0162,510573,510583,2239,2243,,,12,16,craft,recipe.fermented_drink,ent_000004,cmd_trial0094,,,food.fermented_drink:1,,547,0.547768
+11,true,cmd_trial0163,510584,510604,2244,2247,,,11,16,drink,,,,,,food.fermented_drink:-1,cmd_trial0162 food.fermented_drink x1,547,0.547768
+8,true,cmd_trial0164,510605,510723,2248,2250,,,11,16,move_to,,,,,,,,547,0.547768
+8,true,cmd_trial0165,510724,942724,2251,3898,,,11,16,sleep,,,,,,,,548,0.54851225
+8,true,cmd_trial0166,942725,1374725,3899,5049,,,11,16,sleep,,,,,,,,538,0.5385435
+8,true,cmd_trial0167,1374726,1806726,5050,5552,,,11,16,sleep,,,,,,,,569,0.5695175
+8,true,cmd_trial0168,1806727,2238727,5553,5831,,,11,16,sleep,,,,,,,,448,0.448692
+8,true,cmd_trial0169,2238728,2670728,5832,6114,,,11,16,sleep,,,,,,,,531,0.5317375
+8,true,cmd_trial0170,2670729,3102729,6115,6330,,,11,16,sleep,,,,,,,,435,0.4359455
+8,true,cmd_trial0171,3102730,3534730,6331,6651,,,11,16,sleep,,,,,,,,489,0.489347
+8,true,cmd_trial0172,3534731,3966731,6652,6978,,,11,16,sleep,,,,,,,,683,0.68325125
+8,true,cmd_trial0173,3966732,4398732,6979,7250,,,11,16,sleep,,,,,,,,653,0.65362
+8,true,cmd_trial0174,4398733,4830733,7251,7567,,,11,16,sleep,,,,,,,,566,0.566322
+8,true,cmd_trial0175,4830734,5262734,7568,8042,,,11,16,sleep,,,,,,,,560,0.560091
+8,true,cmd_trial0176,5262735,5694735,8043,8424,,,11,16,sleep,,,,,,,,710,0.71088425
+8,true,cmd_trial0177,5694736,6126736,8425,8882,,,11,16,sleep,,,,,,,,799,0.799172
+8,true,cmd_trial0178,6126737,6126767,8883,8887,scn_001428,{{262 26 278} flora.flax 1824 0},12,16,clear,,,,,scn_001428,material.flax_fibre:3,,872,0.872134
+8,true,cmd_trial0179,6126768,6126798,8888,8892,scn_001429,{{264 26 278} flora.flax 1866 0},12,16,clear,,,,,scn_001429,material.flax_fibre:3,,872,0.872134
+10,true,cmd_trial0180,6126799,6126829,8893,8897,scn_001430,{{266 26 278} flora.wheat 1908 0},13,16,clear,,,,,scn_001430,material.wheat:3,,872,0.872134
+8,true,cmd_trial0181,6126830,6126939,8898,8900,,,13,16,move_to,,,,,,,,872,0.872134
+8,true,cmd_trial0182,6126940,6126960,8901,8905,,,14,16,craft,recipe.thread,ent_000006,,,,material.flax_fibre:-1 material.thread:1,cmd_trial0178 material.flax_fibre x1,873,0.87309875
+8,true,cmd_trial0183,6126961,6126981,8906,8910,,,14,16,craft,recipe.thread,ent_000006,,,,material.flax_fibre:-1 material.thread:1,cmd_trial0178 material.flax_fibre x1,873,0.87309875
+8,true,cmd_trial0184,6126982,6127002,8911,8915,,,14,16,craft,recipe.thread,ent_000006,,,,material.flax_fibre:-1 material.thread:1,cmd_trial0178 material.flax_fibre x1,873,0.87309875
+8,true,cmd_trial0185,6127003,6127023,8916,8920,,,15,16,craft,recipe.cloth,ent_000006,,,,material.cloth:1 material.thread:-1,cmd_trial0182 material.thread x1,873,0.87309875
+8,true,cmd_trial0186,6127024,6127044,8921,8925,,,15,16,craft,recipe.cloth,ent_000006,,,,material.cloth:1 material.thread:-1,cmd_trial0183 material.thread x1,873,0.87309875
+8,true,cmd_trial0187,6127045,6127065,8926,8930,,,14,16,craft,recipe.cloth,ent_000006,,,,material.cloth:1 material.thread:-1,cmd_trial0184 material.thread x1,873,0.87309875
+8,true,cmd_trial0188,6127066,6127086,8931,8936,,,15,24,craft,recipe.bag,ent_000006,,,,item.bag:1 material.cloth:-2 material.rope:-1,cmd_trial0185 material.cloth x1 + cmd_trial0186 material.cloth x1 + cmd_trial0106 material.rope x1,873,0.87309875
+7,true,cmd_trial0189,6127087,6127107,8937,8941,,,16,24,craft,recipe.thatch,,,,,block.thatch:1 material.reed:-2,cmd_trial0062 material.reed x2,873,0.87309875
+8,true,cmd_trial0190,6127108,6127128,8942,8946,,,17,24,craft,recipe.cobble,,,,,block.cobble:1 block.stone:-1,cmd_trial0042 block.stone x1,873,0.87309875
+13,true,cmd_trial0191,6127129,6127149,8947,8952,,,16,24,craft,recipe.dyed_cloth,ent_000002,,,,material.cloth:-1 material.dye:-1 material.dyed_cloth:1,cmd_trial0187 material.cloth x1 + cmd_trial0010 material.dye x1,873,0.87309875
+13,true,cmd_trial0192,6127150,6127217,8953,8955,,,16,24,move_to,,,,,,,,873,0.87309875
+13,true,cmd_trial0193,6127218,6127248,8956,8960,,,15,24,place,,,,ent_000009,,material.dyed_cloth:-1,cmd_trial0191 material.dyed_cloth x1,874,0.8740635
+10,true,cmd_trial0194,6127249,6127324,8961,8963,,,15,24,move_to,,,,,,,,874,0.8740635
+10,true,cmd_trial0195,6127325,6127345,8964,8968,,,16,24,craft,recipe.flour,ent_000007,,,,material.flour:1 material.wheat:-1,cmd_trial0180 material.wheat x1,874,0.8740635
+10,true,cmd_trial0196,6127346,6127366,8969,8975,,,13,24,craft,recipe.bread_twig,ent_000005,cmd_trial0196,,,material.flour:-1 material.twig:-2 material.water:-1,cmd_trial0195 material.flour x1 + cmd_trial0033 material.twig x2 + cmd_trial0022 material.water x1,874,0.8740635
+7,true,cmd_trial0197,6127367,6127387,8976,8980,,,13,24,craft,recipe.thatch,,,,,block.thatch:1 material.reed:-2,cmd_trial0063 material.reed x2,874,0.8740635
+7,true,cmd_trial0198,6127388,6127408,8981,8985,,,13,24,craft,recipe.thatch,,,,,block.thatch:1 material.reed:-2,cmd_trial0065 material.reed x2,874,0.8740635
+7,true,cmd_trial0199,6127409,6127429,8986,8990,,,13,24,craft,recipe.thatch,,,,,block.thatch:1 material.reed:-2,cmd_trial0065 material.reed x1 + cmd_trial0066 material.reed x1,875,0.87502825
+7,true,cmd_trial0200,6127430,6127450,8991,8996,,,12,24,craft,recipe.thatch_roof,,,,,block.thatch:-4 block.thatch_roof:1 material.rope:-1,cmd_trial0189 block.thatch x1 + cmd_trial0197 block.thatch x1 + cmd_trial0198 block.thatch x1 + cmd_trial0199 block.thatch x1 + cmd_trial0107 material.rope x1,875,0.87502825
+12,true,cmd_trial0201,6127451,6127471,8997,9001,,,11,24,craft,recipe.cobble,,,,,block.cobble:1 block.stone:-1,cmd_trial0043 block.stone x1,875,0.87502825
+10,true,cmd_trial0202,6127472,6128012,9002,9005,,,11,24,wait,,,,,,,,875,0.87502825
+10,true,cmd_trial0203,6128013,6128023,9006,9010,,,12,24,craft,recipe.bread_twig,ent_000005,cmd_trial0196,,,food.bread:1,,876,0.87695775
+10,true,cmd_trial0204,6128024,6128044,9011,9014,,,11,24,eat,,,,,,food.bread:-1,cmd_trial0203 food.bread x1,876,0.87695775
+6,true,cmd_trial0205,6128045,6128508,9015,9017,,,11,24,move_to,,,,,,,,876,0.87695775
+6,true,cmd_trial0206,6128509,6128537,9018,9022,,,12,24,dig,,,,,,block.coal:1,,878,0.87888725
+6,true,cmd_trial0207,6128538,6129501,9023,9032,,,12,24,move_to,,,,,,,,878,0.87888725
+6,true,cmd_trial0208,6129502,6129544,9033,9037,,,13,24,dig,,,,,,block.iron_ore:1,,849,0.84912
+6,true,cmd_trial0209,6129545,6130962,9038,9040,,,13,24,move_to,,,,,,,,849,0.84912
+6,true,cmd_trial0210,6130963,6130983,9041,9046,,,11,24,craft,recipe.iron_ingot_coal,ent_000005,cmd_trial0210,,,block.coal:-1 block.iron_ore:-1,cmd_trial0206 block.coal x1 + cmd_trial0208 block.iron_ore x1,853,0.85376
+6,true,cmd_trial0211,6130984,6132184,9047,9060,,,11,24,wait,,,,,,,,853,0.85376
+6,true,cmd_trial0212,6132185,6132195,9061,9065,,,12,24,craft,recipe.iron_ingot_coal,ent_000005,cmd_trial0210,,,material.iron_ingot:1,,883,0.883806
+6,true,cmd_trial0213,6132196,6132236,9066,9071,,,12,24,craft,recipe.axe,ent_000002,,,,block.plank:-1 material.iron_ingot:-1 tool.axe:1,cmd_trial0110 block.plank x1 + cmd_trial0212 material.iron_ingot x1,884,0.8847625
+6,true,cmd_trial0214,6132237,6132479,9072,9074,,,12,24,move_to,,,,,,,,884,0.8847625
+6,true,cmd_trial0215,6132480,6132520,9075,9080,,,14,24,clear,,,,,scn_000836,block.log:4 material.bark:1,,884,0.8847625
+14,true,cmd_trial0216,6132521,6132876,9081,9083,,,14,24,move_to,,,,,,,,885,0.885719
+14,true,cmd_trial0217,6132877,6132897,9084,9089,,,15,24,gather,,,,,,material.water:1,,886,0.8866755
+14,true,cmd_trial0218,6132898,6132918,9090,9095,,,15,24,gather,,,,,,material.water:1,,886,0.8866755
+14,true,cmd_trial0219,6132919,6132939,9096,9101,,,15,24,gather,,,,,,material.water:1,,886,0.8866755
+14,true,cmd_trial0220,6132940,6132960,9102,9107,,,15,24,gather,,,,,,material.water:1,,886,0.8866755
+14,true,cmd_trial0221,6132961,6132981,9108,9113,,,15,24,gather,,,,,,material.water:1,,886,0.8866755
+14,true,cmd_trial0222,6132982,6133002,9114,9119,,,15,24,gather,,,,,,material.water:1,,886,0.8866755
+14,true,cmd_trial0223,6133003,6133023,9120,9125,,,15,24,gather,,,,,,material.water:1,,886,0.8866755
+14,true,cmd_trial0224,6133024,6133044,9126,9131,,,15,24,gather,,,,,,material.water:1,,886,0.8866755
+14,true,cmd_trial0225,6133045,6133065,9132,9137,,,15,24,gather,,,,,,material.water:1,,886,0.8866755
+14,true,cmd_trial0226,6133066,6133086,9138,9143,,,15,24,gather,,,,,,material.water:1,,886,0.8866755
+14,true,cmd_trial0227,6133087,6133107,9144,9149,,,15,24,gather,,,,,,material.water:1,,887,0.887632
+14,true,cmd_trial0228,6133108,6133128,9150,9155,,,15,24,gather,,,,,,material.water:1,,887,0.887632
+14,true,cmd_trial0229,6133129,6133149,9156,9161,,,15,24,gather,,,,,,material.water:1,,887,0.887632
+14,true,cmd_trial0230,6133150,6133170,9162,9167,,,15,24,gather,,,,,,material.water:1,,887,0.887632
+14,true,cmd_trial0231,6133171,6133191,9168,9173,,,15,24,gather,,,,,,material.water:1,,887,0.887632
+14,true,cmd_trial0232,6133192,6133212,9174,9179,,,15,24,gather,,,,,,material.water:1,,887,0.887632
+14,true,cmd_trial0233,6133213,6133233,9180,9185,,,15,24,gather,,,,,,material.water:1,,887,0.887632
+14,true,cmd_trial0234,6133234,6133254,9186,9191,,,15,24,gather,,,,,,material.water:1,,887,0.887632
+14,true,cmd_trial0235,6133255,6133275,9192,9197,,,15,24,gather,,,,,,material.water:1,,887,0.887632
+14,true,cmd_trial0236,6133276,6133296,9198,9203,,,15,24,gather,,,,,,material.water:1,,887,0.887632
+14,true,cmd_trial0237,6133297,6133317,9204,9209,,,15,24,gather,,,,,,material.water:1,,887,0.887632
+14,true,cmd_trial0238,6133318,6133338,9210,9215,,,15,24,gather,,,,,,material.water:1,,887,0.887632
+14,true,cmd_trial0239,6133339,6133359,9216,9221,,,15,24,gather,,,,,,material.water:1,,887,0.887632
+14,true,cmd_trial0240,6133360,6133380,9222,9227,,,15,24,gather,,,,,,material.water:1,,887,0.887632
+14,true,cmd_trial0241,6133381,6133401,9228,9233,,,15,24,gather,,,,,,material.water:1,,887,0.887632
+14,true,cmd_trial0242,6133402,6133557,9234,9236,,,15,24,move_to,,,,,,,,888,0.8885885
+14,true,cmd_trial0243,6133558,6133578,9237,9241,,,16,24,dig,,,,,,block.dirt:1,,888,0.8885885
+14,true,cmd_trial0244,6133579,6133599,9242,9246,,,15,24,build_block,,,,,,block.dirt:-1,cmd_trial0243 block.dirt x1,888,0.8885885
+14,true,cmd_trial0245,6133600,6133620,9247,9251,,,15,24,water,,,,,,material.water:-1,cmd_trial0217 material.water x1,888,0.8885885
+14,true,cmd_trial0246,6133621,6133641,9252,9256,,,15,24,water,,,,,,material.water:-1,cmd_trial0218 material.water x1,888,0.8885885
+14,true,cmd_trial0247,6133642,6133662,9257,9261,,,15,24,water,,,,,,material.water:-1,cmd_trial0219 material.water x1,888,0.8885885
+14,true,cmd_trial0248,6133663,6133683,9262,9266,,,15,24,water,,,,,,material.water:-1,cmd_trial0220 material.water x1,888,0.8885885
+14,true,cmd_trial0249,6133684,6133704,9267,9271,,,15,24,water,,,,,,material.water:-1,cmd_trial0221 material.water x1,888,0.8885885
+14,true,cmd_trial0250,6133705,6133725,9272,9276,,,15,24,water,,,,,,material.water:-1,cmd_trial0222 material.water x1,889,0.889545
+14,true,cmd_trial0251,6133726,6133746,9277,9281,,,15,24,water,,,,,,material.water:-1,cmd_trial0223 material.water x1,889,0.889545
+14,true,cmd_trial0252,6133747,6133767,9282,9286,,,15,24,water,,,,,,material.water:-1,cmd_trial0224 material.water x1,889,0.889545
+14,true,cmd_trial0253,6133768,6133788,9287,9291,,,15,24,water,,,,,,material.water:-1,cmd_trial0225 material.water x1,889,0.889545
+14,true,cmd_trial0254,6133789,6133809,9292,9296,,,15,24,water,,,,,,material.water:-1,cmd_trial0226 material.water x1,889,0.889545
+14,true,cmd_trial0255,6133810,6133830,9297,9301,,,15,24,water,,,,,,material.water:-1,cmd_trial0227 material.water x1,889,0.889545
+14,true,cmd_trial0256,6133831,6133851,9302,9306,,,15,24,water,,,,,,material.water:-1,cmd_trial0228 material.water x1,889,0.889545
+14,true,cmd_trial0257,6133852,6133872,9307,9311,,,15,24,water,,,,,,material.water:-1,cmd_trial0229 material.water x1,889,0.889545
+14,true,cmd_trial0258,6133873,6133893,9312,9316,,,15,24,water,,,,,,material.water:-1,cmd_trial0230 material.water x1,889,0.889545
+14,true,cmd_trial0259,6133894,6133914,9317,9321,,,15,24,water,,,,,,material.water:-1,cmd_trial0231 material.water x1,889,0.889545
+14,true,cmd_trial0260,6133915,6133935,9322,9326,,,15,24,water,,,,,,material.water:-1,cmd_trial0232 material.water x1,889,0.889545
+14,true,cmd_trial0261,6133936,6133956,9327,9331,,,15,24,water,,,,,,material.water:-1,cmd_trial0233 material.water x1,889,0.889545
+14,true,cmd_trial0262,6133957,6133977,9332,9336,,,15,24,water,,,,,,material.water:-1,cmd_trial0234 material.water x1,889,0.889545
+14,true,cmd_trial0263,6133978,6133998,9337,9341,,,15,24,water,,,,,,material.water:-1,cmd_trial0235 material.water x1,889,0.889545
+14,true,cmd_trial0264,6133999,6134019,9342,9346,,,15,24,water,,,,,,material.water:-1,cmd_trial0236 material.water x1,889,0.889545
+14,true,cmd_trial0265,6134020,6134040,9347,9351,,,15,24,water,,,,,,material.water:-1,cmd_trial0237 material.water x1,890,0.8905015
+14,true,cmd_trial0266,6134041,6134061,9352,9356,,,15,24,water,,,,,,material.water:-1,cmd_trial0238 material.water x1,890,0.8905015
+14,true,cmd_trial0267,6134062,6134082,9357,9361,,,15,24,water,,,,,,material.water:-1,cmd_trial0239 material.water x1,890,0.8905015
+14,true,cmd_trial0268,6134083,6134103,9362,9366,,,15,24,water,,,,,,material.water:-1,cmd_trial0240 material.water x1,890,0.8905015
+14,true,cmd_trial0269,6134104,6134124,9367,9371,,,14,24,water,,,,,,material.water:-1,cmd_trial0241 material.water x1,890,0.8905015
+14,true,cmd_trial0270,6134125,6134145,9372,9376,,,15,24,dig,,,,,,material.mud:1,,890,0.8905015
+14,true,cmd_trial0271,6134146,6134166,9377,9382,,,14,24,craft,recipe.daub,,,,,material.daub:1 material.mud:-1 material.reed:-1,cmd_trial0270 material.mud x1 + cmd_trial0066 material.reed x1,890,0.8905015
+14,true,cmd_trial0272,6134167,6134187,9383,9388,,,14,24,craft,recipe.wattle_wall,,,,,block.plank:-1 block.wattle_wall:1 material.daub:-1,cmd_trial0110 block.plank x1 + cmd_trial0271 material.daub x1,890,0.8905015
+14,true,cmd_trial0273,6134188,6134213,9389,9391,,,14,24,move_to,,,,,,,,890,0.8905015
+14,true,cmd_trial0274,6134214,6134234,9392,9396,,,13,24,build_block,,,,,,block.wattle_wall:-1,cmd_trial0272 block.wattle_wall x1,890,0.8905015
+7,true,cmd_trial0275,6134235,6134255,9397,9401,,,13,24,craft,recipe.plank,,,,,block.log:-1 block.plank:4,cmd_trial0215 block.log x1,890,0.8905015
+7,true,cmd_trial0276,6134256,6134265,9402,9404,,,13,24,move_to,,,,,,,,890,0.8905015
+7,true,cmd_trial0277,6134266,6134286,9405,9409,,,13,24,build_block,,,,,,block.plank:-1,cmd_trial0110 block.plank x1,890,0.8905015
+7,true,cmd_trial0278,6134287,6134302,9410,9414,,,12,24,build_block,,,,,,block.thatch_roof:-1,cmd_trial0200 block.thatch_roof x1,890,0.8905015
+5,true,cmd_trial0279,6134303,6134308,9415,9417,,,12,24,move_to,,,,,,,,890,0.8905015
+5,true,cmd_trial0280,6134309,6134349,9418,9420,,,12,24,wait,,,,,,,,445,0.8905015
+12,true,cmd_trial0281,6134350,6134424,9421,9423,,,12,24,move_to,,,,,,,,445,0.891458
+12,true,cmd_trial0282,6134425,6134584,9424,9426,,,12,24,move_to,,,,,,,,891,0.891458
+12,true,cmd_trial0283,6134585,6566585,9427,9991,,,12,24,sleep,,,,,,,,891,0.891458
+12,true,cmd_trial0284,6566586,6998586,9992,10577,,,12,24,sleep,,,,,,,,813,0.813869
+12,true,cmd_trial0285,6998587,6998607,10578,10582,,,13,24,gather,,,,,ent_000011,material.sap:2,,820,0.8206765
+12,true,cmd_trial0286,6998608,6998768,10583,10585,,,13,24,move_to,,,,,,,,820,0.8206765
+12,true,cmd_trial0287,6998769,6998789,10586,10591,,,14,24,craft,recipe.torch,,,,,material.flax_fibre:-1 material.sap:-1 material.torch:1,cmd_trial0179 material.flax_fibre x1 + cmd_trial0285 material.sap x1,821,0.821558
+12,true,cmd_trial0288,6998790,6998820,10592,10596,,,13,24,place,,,,ent_000012,,material.torch:-1,cmd_trial0287 material.torch x1,821,0.821558
+12,true,cmd_trial0289,6998821,7214821,10597,11114,,,13,24,sleep,,,,,,,,821,0.821558
+12,true,cmd_trial0290,7214822,7214842,11115,11120,,,12,24,craft,recipe.glue_plank,ent_000005,cmd_trial0290,,,block.plank:-1 material.sap:-1,cmd_trial0275 block.plank x1 + cmd_trial0285 material.sap x1,300,0
+12,true,cmd_trial0291,7214843,7215443,11121,11126,,,12,24,wait,,,,,,,,300,0
+12,true,cmd_trial0292,7215444,7215454,11127,11131,,,13,24,craft,recipe.glue_plank,ent_000005,cmd_trial0290,,,material.glue:1,,300,0
+12,true,cmd_trial0293,7215455,7215475,11132,11137,,,12,24,craft,recipe.glued_stone_wall,,,,,block.cobble:-2 block.stone_wall:1 material.glue:-1,cmd_trial0190 block.cobble x1 + cmd_trial0201 block.cobble x1 + cmd_trial0292 material.glue x1,300,0
+12,true,cmd_trial0294,7215476,7215560,11138,11140,,,12,24,move_to,,,,,,,,300,0
+12,true,cmd_trial0295,7215561,7215621,11141,11145,,,11,24,build_block,,,,,,block.stone_wall:-1,cmd_trial0293 block.stone_wall x1,0,0
+12,true,cmd_trial0296,7215622,7215697,11146,11148,,,11,24,move_to,,,,,,,,0,0
+12,true,cmd_trial0297,7215698,7215708,11149,11151,,,11,24,wait,,,,,,,,300,0
