@@ -103,7 +103,7 @@ function sceneAt(scene: Scene, t: number): Moment {
       return { dogs: [{ x: Math.cos(a) * r, z: -Math.sin(a) * r, yaw: Math.atan2(-Math.sin(a), -Math.cos(a)), speed: 3.6, mode: "run", trust: "friend", carries: "material.twig" }], creature: { x: 0, z: 0, yaw: 0.6 } };
     }
     case "door":
-      return { dogs: [throughDoor(t)], creature: { x: 0.9, z: 2.6, yaw: 3.4 } };
+      return { dogs: [throughDoor(t)], creature: { x: 0.9, z: 2.6, yaw: -2.88 } };
     case "walk": {
       const lasts = 9, there = Math.floor(t / lasts) % 2 === 0, a = [-4, 1.6] as const, b = [4, 1.6] as const;
       return { dogs: [{ ...going(t % lasts, 0.5, there ? a : b, there ? b : a, 1.1), mode: "walk", trust: "friend" }], creature: { x: 0, z: 0, yaw: 0.6 } };
