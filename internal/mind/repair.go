@@ -158,7 +158,7 @@ func (m *Mind) spoiled(all []contracts.ItemStack) {
 		m.Known.kind(string(s.ItemType), m.Tick).Fades = true
 		parts = append(parts, fmt.Sprintf("%d %s", s.Quantity, s.ItemType))
 	}
-	m.heard("In the night some of the food in your pack has gone off: %s. Now it is only scraps.", strings.Join(parts, ", "))
+	m.heard("In the night some of what you carry has gone off: %s. Now it is only scraps.", strings.Join(parts, ", "))
 }
 
 // upkeep is what wants looking after, for its fingers to itch.
@@ -177,7 +177,7 @@ func (m *Mind) upkeep(o contracts.Observation) []string {
 			}
 		}
 		if n >= 6 {
-			out = append(out, fmt.Sprintf("you carry %d fresh things to eat that will go off, and things that are dried, salted or boiled down keep", n))
+			out = append(out, fmt.Sprintf("you carry %d fresh things that will go off, and things that are dried, salted or boiled down keep", n))
 		}
 	}
 	for _, box := range []string{treasure, seaChest, "curio.crate"} {

@@ -94,7 +94,7 @@ func TestW6Contracts(t *testing.T) {
 	bound("WorldManifest", manifest, "recipes", 256)
 	delete(manifest, "workshop")
 	check("WorldManifest", manifest, false)
-	for field, limit := range map[string]int{"items": 256, "tools": 16, "stations": 32, "objects": 64} {
+	for field, limit := range map[string]int{"items": 256, "tools": 16, "stations": 32, "objects": 96} {
 		bound("WorkshopRules", rules, field, limit)
 		incomplete := maps.Clone(rules)
 		delete(incomplete, field)

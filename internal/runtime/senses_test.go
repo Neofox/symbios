@@ -38,7 +38,7 @@ func TestAMindIsNotToldWhatIsFood(t *testing.T) {
 			foods = append(foods, item.ItemType)
 		}
 	}
-	if len(foods) != 18 || len(meals) != 19 {
+	if len(foods) != 24 || len(meals) != 25 {
 		t.Fatalf("%d foods, %d meals", len(foods), len(meals))
 	}
 	raw, err := os.ReadFile(digAndBuildObservation)
