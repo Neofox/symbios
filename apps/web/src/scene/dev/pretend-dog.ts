@@ -39,7 +39,7 @@ interface Moment {
 }
 
 /** From `a` to `b` in the seconds from `t0`, at so many metres a second, facing the way. */
-function going(t: number, t0: number, a: readonly [number, number], b: readonly [number, number], speed: number): Placed & { there: boolean } {
+export function going(t: number, t0: number, a: readonly [number, number], b: readonly [number, number], speed: number): Placed & { there: boolean } {
   const far = Math.hypot(b[0] - a[0], b[1] - a[1]), f = Math.min(1, Math.max(0, ((t - t0) * speed) / far));
   return { x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, yaw: Math.atan2(b[0] - a[0], b[1] - a[1]), speed: f > 0 && f < 1 ? speed : 0, there: f === 1 };
 }
@@ -127,10 +127,16 @@ export interface PretendedPlace {
 }
 
 /**
+ * Puts made-up things into `store` after each message and says at which second its scene is. `into` takes them as a
+ * delta would bring them, with the speed of the fastest animal among them.
+ */
+export type Pretends = (store: WorldStore, place: PretendedPlace, into: (upserts: Entity[], speed: number) => void) => number | undefined;
+
+/**
  * What puts the made-up dogs into `store` after each message and says at which second its scene is, or nothing
  * without a scene that is known. `into` takes them as a delta would bring them.
  */
-export function pretendDog(wanted: string | null, spot: readonly [number, number], from = 0): ((store: WorldStore, place: PretendedPlace, into: (upserts: Entity[], speed: number) => void) => number | undefined) | undefined {
+export function pretendDog(wanted: string | null, spot: readonly [number, number], from = 0): Pretends | undefined {
   const scene = SCENES.find((s) => s === wanted);
   if (!scene) return undefined;
   let began: number | undefined, told = -1, seq = 9_000_000, last = -1;

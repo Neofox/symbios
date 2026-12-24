@@ -30,6 +30,7 @@ import { PHONE, upper } from "./ui.ts";
 import { Voice } from "./voice.ts";
 import { pretendSky } from "./pretend-sky.ts";
 import { WeatherSound } from "./weather-sound.ts";
+import { pretendBeacon } from "./pretend-beacon.ts";
 import { pretendDog } from "./pretend-dog.ts";
 import "./ui.css";
 
@@ -46,6 +47,7 @@ import "./ui.css";
  *   inspection=0 (Lab only, hide field markers and use normal lighting)
  *   mind=demo|<state> (dev server only, a made-up mind to look at the interface with: mind-demo.ts)
  *   sky=thunder,fog,rainbow,shooting_stars,northern_lights|none (dev server only, a made-up sky: pretend-sky.ts)
+ *   beacon=ruin|base|tower|room|lit|build (dev server only, a made-up lighthouse and hens: pretend-beacon.ts)
  *   dog=play|poses|finds|moods|fire|run|walk|door  spot=<x>,<z>  dogfrom=<seconds> (dev server only, a made-up dog: pretend-dog.ts)
  */
 
@@ -188,6 +190,7 @@ async function main(): Promise<void> {
   if (transport instanceof WsTransport) transport.start();
   const [spotX = -4, spotZ = 2, spotY = 60] = (params.get("spot") ?? "").split(",").filter(Boolean).map(Number);
   const madeUpDog = import.meta.env.DEV && !live ? pretendDog(params.get("dog"), [spotX, spotZ], Number(params.get("dogfrom") ?? "0")) : undefined;
+  const madeUpBeacon = import.meta.env.DEV && !live ? pretendBeacon(params.get("beacon"), params.has("spot") ? [spotX, spotZ] : [-16.5, 11], world.restorations?.[0]) : undefined;
   const { origin: corner, blockMeters: block } = world.blocks.volume;
   const place = {
     floor: (x: number, z: number) => scene.ground?.supportBelow(x, spotY + 0.6, z)?.topY ?? 0,
@@ -525,8 +528,8 @@ async function main(): Promise<void> {
   // ---- its flute, its drum, its float, its fires, the dog and the weather. A recording that plays faster or stands still would only squeak.
   const audible = localStorage.getItem(SOUND) !== "off";
   const calls = new Calls();
-  const flute = live || madeUpDog ? new Flute(audible) : undefined;
-  const weather = live || (replay && (scene.pretend || madeUpDog)) ? new WeatherSound(audible) : undefined;
+  const flute = live || madeUpDog || madeUpBeacon ? new Flute(audible) : undefined;
+  const weather = live || (replay && (scene.pretend || madeUpDog || madeUpBeacon)) ? new WeatherSound(audible) : undefined;
   if (weather) {
     const sound = { label: "Sound", hint: "Rain and thunder, its flute and its drum, the water when it fishes, a fire near by, and the dog", active: () => weather.on, onClick: () => {
       weather.on = !weather.on;
@@ -647,7 +650,7 @@ async function main(): Promise<void> {
   let statusTimer = 0;
   const loop = (now: number) => {
     for (const m of transport.pump(now)) driver.receive(m, now);
-    if (scene.ready && madeUpDog) document.body.dataset.pretended = madeUpDog(driver.store, place, (upserts, speed) => {
+    if (scene.ready) for (const pretend of [madeUpBeacon, madeUpDog]) if (pretend) document.body.dataset.pretended = pretend(driver.store, place, (upserts, speed) => {
       // Where the recording has them meanwhile is another place.
       for (const { id, transform: { position: at } } of upserts) {
         const samples = scene.interp.tracks.get(id)?.samples;
