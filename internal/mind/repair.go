@@ -173,6 +173,11 @@ func (m *Mind) upkeep(o contracts.Observation) []string {
 			out = append(out, fmt.Sprintf("you carry %d fresh things to eat that will go off, and things that are dried, salted or boiled down keep", n))
 		}
 	}
+	for _, box := range []string{treasure, seaChest, "curio.crate"} {
+		if held(o, box) > 0 {
+			out = append(out, "you carry a "+plain(box)+" that nobody has opened yet")
+		}
+	}
 	if n := len(m.Known.Charts); n > 0 {
 		out = append(out, "you have not followed the map yet on which stands: "+m.Known.Charts[n-1])
 	}
