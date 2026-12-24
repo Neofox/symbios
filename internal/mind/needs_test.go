@@ -140,3 +140,82 @@ func held(o *contracts.Observation, item string) int64 {
 	}
 	return n
 }
+
+// A thought that comes while its hands go for a drink does not call them back:
+// it drinks, and does then what it thought of.
+func TestAThoughtDoesNotStopItsDrink(t *testing.T) {
+	t.Parallel()
+	thirsty, drank, kept, comes := false, 0, 0, contracts.Tick(0)
+	s := script(t, nil, steps(mind.Wish{Do: mind.DoDrink, What: "water", Count: 1}))
+	think := s.l.Think
+	s.l.Think = func(q mind.Question) (mind.Answer, contracts.Tick) {
+		if drank == 0 || q.About != mind.Musing {
+			return think(q)
+		}
+		// It takes so long to think that its hands begin meanwhile.
+		thirsty, comes = true, s.l.mind.Tick+120
+		return steps(mind.Wish{Do: mind.DoExplore, What: "north", Count: 2})(q), 120
+	}
+	s.l.alters = func(o *contracts.Observation) {
+		n := &o.Self.Body.Needs
+		n.Satiety, n.Energy, n.Hydration = 0.9, 0.9, 0.9
+		drank = 0
+		for _, d := range s.l.ideas {
+			if d.Verb == mind.Drink {
+				drank++
+			}
+		}
+		if thirsty {
+			n.Hydration = min(1, 0.2+0.25*contracts.UnitInterval(drank-1))
+		}
+		if at := s.l.mind.Inner.Steps; len(at) > 0 && at[0].Care && at[0].Began > 0 && at[0].Began < comes && s.l.mind.Tick > comes {
+			kept++
+		}
+	}
+	s.l.over = func() bool { return drank >= 4 }
+	s.l.run(t, 60_000)
+	t.Logf("%d drinks, still at it %d looks after a thought came", drank, kept)
+	if drank < 4 {
+		t.Errorf("it drank %d times: %v", drank, s.l.came)
+	}
+	if kept == 0 {
+		t.Error("a thought called its hands back, or none came")
+	}
+}
+
+// However much it has planted and built around its house, a question names the
+// nearest water that it can drink, and its hands know what it means by it.
+func TestItKnowsWhereTheWaterIs(t *testing.T) {
+	t.Parallel()
+	var places []string
+	s := script(t, nil, steps(mind.Wish{Do: mind.DoDrink, What: "water", Count: 1}))
+	think := s.l.Think
+	s.l.Think = func(q mind.Question) (mind.Answer, contracts.Tick) {
+		if q.Scene != nil {
+			places = q.Scene.Remembers
+		}
+		return think(q)
+	}
+	s.l.run(t, 20_000)
+	k := &s.l.mind.Known
+	if k.Kinds["water.pool"] == nil || k.Kinds["water.pool"].Tried[mind.Drink] != mind.Good {
+		t.Fatalf("it never drank: %v", s.l.came)
+	}
+	at := s.l.mind.Known.Places
+	for i := range 20 {
+		here := contracts.Vec3{X: float64(i), Y: 7, Z: 9}
+		at[fmt.Sprintf("bed_%d", i)] = &mind.Place{Kind: "seed.apple", Own: true, Is: "bed", At: here, Seen: s.l.mind.Tick}
+		at[fmt.Sprintf("own_%d", i)] = &mind.Place{Kind: fmt.Sprintf("Wall %d", i), Own: true, At: here, Seen: s.l.mind.Tick}
+	}
+	s.l.over = func() bool { return len(places) >= 14 }
+	s.l.run(t, 20_000)
+	all := strings.Join(places, "\n")
+	if !strings.Contains(all, "pool") || strings.Count(all, "you planted") > 2 {
+		t.Errorf("it is told:\n%s", all)
+	}
+	for word, kind := range map[string]string{"water": "water.pool", "the pool": "water.pool", "brook": "water.pool", "ocean": ""} {
+		if got := mind.WatersOf(k, word); got != kind && !(word == "ocean" && got == "water.sea") {
+			t.Errorf("%q is %q to it, not %q", word, got, kind)
+		}
+	}
+}

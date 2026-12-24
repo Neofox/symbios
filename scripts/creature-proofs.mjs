@@ -34,6 +34,7 @@ const PROOFS = [
   [17, "Letters go both ways", [["internal/mind", "TestLettersGoBothWays|TestTheBellNeedsNoThought"], ["internal/api", "TestAVisitorsLetter|TestLettersAreRefused"]]],
   [18, "It is not always busy", [["internal/mind", "TestItIsNotAlwaysBusy|TestItGoesFishing|TestWhatEndsItsRest|TestItLightsAFire"], ["internal/world", "TestAHouseKeepsTheColdOut|TestACampfire|TestWhatALineBringsUp"]]],
   [19, "Its computer reaches nobody", [["internal/mind", "TestItSitsAtItsMachine|TestAMachineInABadMood|TestItsMachineKeepsTheSecret|TestPagesAndPublishing"], ["internal/gatekeeper", "TestWhoMayAsk|TestWhatCannotBe|TestTheMachineIsNotTrusted|TestReadingAPage|TestPublishing|TestOnlyOneRepository"]]],
+  [20, "Its body needs little, and the island has one weather", [["internal/world", "TestNeedsFallSlowly|TestWeather.*Streams|TestOneWeather.*"], ["internal/mind", "TestItLooksAfterItself|TestItSaysSoNowAndThen|TestItsHandsFeedIt"]]],
 ];
 const TRIPS = [
   ["home", "docs/superpowers/evidence/2026-12-21-plan6/home-commands.jsonl"],

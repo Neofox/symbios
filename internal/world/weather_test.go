@@ -221,6 +221,28 @@ func TestWeatherIndependentStreams(t *testing.T) {
 	}
 }
 
+// The island is too small for two weathers (ADR 0032): for a day and a half of
+// samples every quadrant has the same one.
+func TestOneWeatherEverywhere(t *testing.T) {
+	s := weatherWorld(t)
+	rained := false
+	for range 216 {
+		s.Tick += 3000
+		(WeatherSystem{}).Step(s, &StepOutput{})
+		first, _ := s.EnvironmentForRegion(weatherRegions[0])
+		for i, id := range weatherRegions {
+			e, _ := s.EnvironmentForRegion(id)
+			if !reflect.DeepEqual(e.Variables, first.Variables) || *e.SeasonalCondition != *first.SeasonalCondition {
+				t.Fatalf("tick %d: %s has %+v, %s has %+v", s.Tick, id, e.Variables, weatherRegions[0], first.Variables)
+			}
+			rained = rained || s.weather.Regions[i].rainMmPerHour() > 0
+		}
+	}
+	if !rained {
+		t.Fatal("it never rained")
+	}
+}
+
 func TestWeatherSeasonalResponse(t *testing.T) {
 	s := weatherWorld(t)
 	sys := WeatherSystem{}
