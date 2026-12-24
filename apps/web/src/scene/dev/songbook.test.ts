@@ -77,7 +77,7 @@ it("rejects mismatched, missing, malformed and duplicate archive entries", async
   await expect(performances(worldId, {}, signal)).rejects.toThrow();
 });
 
-function viewer() {
+function viewer(source: ConstructorParameters<typeof Songbook>[1] = worldId) {
   const doc = fakeDocument(), downloads: FakeElement[] = [];
   class Element extends FakeElement {
     insertAdjacentHTML(_: string, html: string) { this.markup.push(html); }
@@ -90,7 +90,7 @@ function viewer() {
   vi.stubGlobal("document", doc);
   const root = doc.createElement("body"), flute = new Flute(false, () => { throw new Error("No audio device in a test"); });
   vi.spyOn(flute, "wake").mockImplementation(() => {});
-  const book = new Songbook(root as unknown as HTMLElement, worldId, { startTimeOfDay: 0.25, stepMillis: 100, dayLengthMillis: 43_200_000 }, flute, () => { flute.on = !flute.on; });
+  const book = new Songbook(root as unknown as HTMLElement, source, { startTimeOfDay: 0.25, stepMillis: 100, dayLengthMillis: 43_200_000 }, flute, () => { flute.on = !flute.on; });
   const btn = (label: string) => root.all("button").find(b => b.textContent === label || b.attributes.get("aria-label") === label)!;
   const click = (label: string) => (btn(label).onclick as () => void)();
   const open = (file: File) => {
@@ -173,4 +173,19 @@ it("loads earlier tunes without losing the selection, then refreshes after a per
   click("New tunes");
   await vi.waitFor(() => expect(book.fresh).toBe(0));
   expect(list.childElementCount).toBe(1);
+});
+
+it("replays a standalone collection without requests or island links", () => {
+  const get = vi.fn();
+  vi.stubGlobal("fetch", get);
+  const { book, root, btn, click } = viewer([readScore(saved), readScore(drum)]);
+  book.show();
+  expect(root.all("tunes")[0]!.childElementCount).toBe(2);
+  expect(btn("Refresh").hidden).toBe(true);
+  expect(btn("Copy link").hidden).toBe(true);
+  expect(book.frame(performance.now())).toBeUndefined();
+  click("Sound");
+  click("Play");
+  expect(book.frame(performance.now())?.drum).toBe(false);
+  expect(get).not.toHaveBeenCalled();
 });

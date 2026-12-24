@@ -35,7 +35,8 @@ function draw(score: Score) {
 
 /** Read-only, even for the creature's own score files. The live player has only one listener at a time. */
 export class Songbook {
-  readonly #world: string;
+  readonly #source: string | readonly Score[];
+  #file = false;
   readonly #clock: Clock;
   readonly #flute: Flute;
   readonly #dialog = el("dialog", "card songbook");
@@ -62,8 +63,8 @@ export class Songbook {
   #selection = 0;
   #new = 0;
 
-  constructor(parent: HTMLElement, world: string, clock: Clock, flute: Flute, toggleSound: () => void) {
-    this.#world = world;
+  constructor(parent: HTMLElement, source: string | readonly Score[], clock: Clock, flute: Flute, toggleSound: () => void) {
+    this.#source = source;
     this.#clock = clock;
     this.#flute = flute;
     const root = el("div", "hud"), header = el("header"), name = el("h1", "", "Songbook");
@@ -121,7 +122,9 @@ export class Songbook {
     this.#player.append(paper, controls, this.#muted, share, this.#link);
 
     const archive = el("section"), top = el("header");
-    top.append(el("h2", "", "On the island"), this.#refresh);
+    const live = typeof source === "string";
+    this.#refresh.hidden = !live;
+    top.append(el("h2", "", live ? "On the island" : "In this collection"), this.#refresh);
     this.#notice.setAttribute("role", "status");
     this.#feedback.setAttribute("role", "status");
     archive.append(top, this.#notice, this.#list, this.#more);
@@ -179,7 +182,9 @@ export class Songbook {
     this.#refresh.disabled = this.#more.disabled = true;
     this.#notice.textContent = "Looking for tunes…";
     try {
-      const scores = await performances(this.#world, before ? { before } : {}, signal);
+      const scores = typeof this.#source === "string"
+        ? await performances(this.#source, before ? { before } : {}, signal)
+        : this.#source;
       if (signal.aborted) return;
       if (!before) {
         this.#list.replaceChildren();
@@ -196,7 +201,7 @@ export class Songbook {
       }
       if (before) (this.#list.children[previous] as HTMLElement | undefined)?.focus();
       this.#before = scores.at(-1)?.commandId;
-      this.#more.hidden = scores.length < PAGE_SIZE;
+      this.#more.hidden = typeof this.#source !== "string" || scores.length < PAGE_SIZE;
       this.#notice.textContent = this.#list.childElementCount ? "" : "No tunes yet. Finished performances will appear here.";
       this.#highlight();
       if (selection !== this.#selection || this.#replay) return;
@@ -204,7 +209,8 @@ export class Songbook {
         if (scores[0]) this.#choose(scores[0], false);
         return;
       }
-      const linked = scores.find(s => s.commandId === id) ?? (await performances(this.#world, { commandId: id }, signal))[0];
+      const linked = scores.find(s => s.commandId === id) ??
+        (typeof this.#source === "string" ? (await performances(this.#source, { commandId: id }, signal))[0] : undefined);
       if (linked && !signal.aborted && selection === this.#selection) this.#choose(linked, false);
     } catch {
       if (!signal.aborted) this.#notice.textContent = id !== undefined ? "Couldn’t open that performance. Try another tune or refresh." : "Couldn’t load tunes. Try again or open a saved file.";
@@ -214,7 +220,7 @@ export class Songbook {
   }
 
   #highlight(): void {
-    for (const row of this.#list.children) row.setAttribute("aria-current", String(!this.#copy.hidden && (row as HTMLElement).dataset.id === this.#replay?.score.commandId));
+    for (const row of this.#list.children) row.setAttribute("aria-current", String(!this.#file && (row as HTMLElement).dataset.id === this.#replay?.score.commandId));
   }
 
   #choose(score: Score, local: boolean): void {
@@ -224,7 +230,8 @@ export class Songbook {
     this.#blank.hidden = true;
     this.#player.hidden = false;
     this.#feedback.textContent = "";
-    this.#copy.hidden = local;
+    this.#file = local;
+    this.#copy.hidden = local || typeof this.#source !== "string";
     this.#link.hidden = true;
     this.#heading.textContent = title(score);
     this.#label.textContent = `${instrument(score)} · ${local ? "From this device" : islandTime(score.observedTick, this.#clock)}`;

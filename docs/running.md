@@ -55,6 +55,14 @@ Reuse that directory on subsequent restarts. If startup finds a legacy `.json` c
 
 Build the viewer and run it with the matching runtime. Press **B** to open the [Songbook](wiki/actions.md#songbook). The runtime reads completed performances from the existing world log, including those before this feature shipped. The first archive request after startup scans the log in batches. Later requests read only new events. A link such as `?song=<commandId>` needs access to the same viewer and world. A downloaded score can travel on its own.
 
+To make a portable player from downloaded scores, run this from the repository root with the paths to your own files. The order of the arguments is the order of the tracks. Pick a fresh output name.
+
+```sh
+pnpm --filter @symbios/web exec node scripts/export-songbook.ts "$HOME/Downloads/Songbook.html" "Island songs" "$HOME"/Downloads/cmd_*.json
+```
+
+Open the resulting HTML file in a browser and press **Play**. The file contains the viewer’s player and the selected scores. It works without a server and it never contacts the island. Anyone you give the file to can listen to those performances and save the enclosed scores.
+
 The creature’s memory starts collecting scores when this mind starts. Its eight places hold distinct pieces, including title, tempo, instrument and rests. A remembered mark such as `song1` in a `play` wish starts a new performance through the usual world rules. A `send_letter` wish may use the same mark after a performance here. The mind leaves room within the 600-character letter for a final blank line and `?song=<commandId>`. Only a creature’s letter with that exact final line can offer playback. The viewer checks the ID and looks up the finished performance on this island.
 
 At its own desk the creature can write `@song1` as the entire contents of `songs/first.json`. The mind expands that mark to the original validated play command for this private file. A successful read can bring back a forgotten score. The command in a file is data. Opening it cannot operate the creature or publish anything. Only a performance on the current island makes a piece eligible for a letter. A move keeps the scores in memory and clears eligibility until they are played again.
