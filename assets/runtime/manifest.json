@@ -5431,24 +5431,24 @@
       },
       "runtime": {
         "path": "assets/runtime/ruins/landmark.lighthouse.glb",
-        "sizeBytes": 1920,
-        "triangles": 12
+        "sizeBytes": 677740,
+        "triangles": 8770
       },
       "dimensionsVoxels": {
-        "x": 44,
-        "y": 160,
-        "z": 44
+        "x": 48,
+        "y": 208,
+        "z": 48
       },
       "boundsMeters": {
         "min": {
-          "x": -1.375,
+          "x": -1.5,
           "y": 0,
-          "z": -1.375
+          "z": -1.5
         },
         "max": {
-          "x": 1.375,
-          "y": 10,
-          "z": 1.375
+          "x": 1.5,
+          "y": 13,
+          "z": 1.5
         }
       },
       "footprint": {
@@ -5457,11 +5457,22 @@
       },
       "blocksNavigation": true,
       "animationClips": [],
-      "attachmentPoints": [],
+      "attachmentPoints": [
+        {
+          "name": "light",
+          "position": {
+            "x": 0,
+            "y": 10.625,
+            "z": 0
+          },
+          "yaw": 0
+        }
+      ],
       "provenance": {
-        "author": "symbios",
+        "author": "symbios-3d-lead",
         "tool": "symbios-voxel-pipeline",
-        "license": "LicenseRef-Symbios-Original"
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Old lighthouse, last of five stages: it can be lit. The beam hangs at the attachment point light."
       }
     },
     {
@@ -5474,12 +5485,12 @@
       },
       "runtime": {
         "path": "assets/runtime/ruins/landmark.lighthouse_base.glb",
-        "sizeBytes": 1924,
-        "triangles": 12
+        "sizeBytes": 494948,
+        "triangles": 6956
       },
       "dimensionsVoxels": {
         "x": 44,
-        "y": 44,
+        "y": 52,
         "z": 44
       },
       "boundsMeters": {
@@ -5490,7 +5501,7 @@
         },
         "max": {
           "x": 1.375,
-          "y": 2.75,
+          "y": 3.25,
           "z": 1.375
         }
       },
@@ -5502,9 +5513,10 @@
       "animationClips": [],
       "attachmentPoints": [],
       "provenance": {
-        "author": "symbios",
+        "author": "symbios-3d-lead",
         "tool": "symbios-voxel-pipeline",
-        "license": "LicenseRef-Symbios-Original"
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Old lighthouse, second of five stages: the mended base."
       }
     },
     {
@@ -5517,24 +5529,24 @@
       },
       "runtime": {
         "path": "assets/runtime/ruins/landmark.lighthouse_room.glb",
-        "sizeBytes": 1924,
-        "triangles": 12
+        "sizeBytes": 723500,
+        "triangles": 9352
       },
       "dimensionsVoxels": {
-        "x": 44,
-        "y": 150,
-        "z": 44
+        "x": 48,
+        "y": 198,
+        "z": 48
       },
       "boundsMeters": {
         "min": {
-          "x": -1.375,
+          "x": -1.5,
           "y": 0,
-          "z": -1.375
+          "z": -1.5
         },
         "max": {
-          "x": 1.375,
-          "y": 9.375,
-          "z": 1.375
+          "x": 1.5,
+          "y": 12.375,
+          "z": 1.5
         }
       },
       "footprint": {
@@ -5545,9 +5557,10 @@
       "animationClips": [],
       "attachmentPoints": [],
       "provenance": {
-        "author": "symbios",
+        "author": "symbios-3d-lead",
         "tool": "symbios-voxel-pipeline",
-        "license": "LicenseRef-Symbios-Original"
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Old lighthouse, fourth of five stages: the gallery and the frame of the lamp room."
       }
     },
     {
@@ -5560,24 +5573,24 @@
       },
       "runtime": {
         "path": "assets/runtime/ruins/landmark.lighthouse_ruin.glb",
-        "sizeBytes": 1924,
-        "triangles": 12
+        "sizeBytes": 597080,
+        "triangles": 8778
       },
       "dimensionsVoxels": {
-        "x": 44,
-        "y": 20,
-        "z": 44
+        "x": 46,
+        "y": 40,
+        "z": 46
       },
       "boundsMeters": {
         "min": {
-          "x": -1.375,
+          "x": -1.4375,
           "y": 0,
           "z": -1.375
         },
         "max": {
-          "x": 1.375,
-          "y": 1.25,
-          "z": 1.375
+          "x": 1.4375,
+          "y": 2.5,
+          "z": 1.5
         }
       },
       "footprint": {
@@ -5588,9 +5601,10 @@
       "animationClips": [],
       "attachmentPoints": [],
       "provenance": {
-        "author": "symbios",
+        "author": "symbios-3d-lead",
         "tool": "symbios-voxel-pipeline",
-        "license": "LicenseRef-Symbios-Original"
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Old lighthouse, first of five stages: the stump."
       }
     },
     {
@@ -5603,12 +5617,12 @@
       },
       "runtime": {
         "path": "assets/runtime/ruins/landmark.lighthouse_tower.glb",
-        "sizeBytes": 1928,
-        "triangles": 12
+        "sizeBytes": 604164,
+        "triangles": 7912
       },
       "dimensionsVoxels": {
-        "x": 44,
-        "y": 120,
+        "x": 46,
+        "y": 174,
         "z": 44
       },
       "boundsMeters": {
@@ -5618,8 +5632,8 @@
           "z": -1.375
         },
         "max": {
-          "x": 1.375,
-          "y": 7.5,
+          "x": 1.5,
+          "y": 10.875,
           "z": 1.375
         }
       },
@@ -5631,9 +5645,10 @@
       "animationClips": [],
       "attachmentPoints": [],
       "provenance": {
-        "author": "symbios",
+        "author": "symbios-3d-lead",
         "tool": "symbios-voxel-pipeline",
-        "license": "LicenseRef-Symbios-Original"
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Old lighthouse, third of five stages: the tower."
       }
     },
     {
