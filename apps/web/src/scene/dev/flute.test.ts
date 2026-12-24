@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { Flute, hearing, hertz, skinHertz } from "./flute.ts";
+import { crackling, Flute, hearing, hertz, skinHertz } from "./flute.ts";
 
 const tune = { eighthMillis: 200, notes: [{ pitch: 69, eighths: 2 }, { eighths: 1 }, { pitch: 72, eighths: 1 }, { pitch: 76, eighths: 4 }] };
 const near = { distance: 5, pan: 0 };
@@ -18,7 +18,7 @@ function device() {
   let made = 0;
   const ctx = {
     currentTime: 100, state: "suspended", sampleRate: 100, destination: {},
-    createGain: node, createStereoPanner: node, createConvolver: node, createBiquadFilter: node, createBufferSource: source,
+    createGain: node, createStereoPanner: node, createConvolver: node, createBiquadFilter: node, createBufferSource: vi.fn(() => source()),
     createBuffer: (_: number, length: number) => ({ getChannelData: () => new Float32Array(length) }),
     // A tone has four: the tremble, and its first, second and third part.
     createOscillator: vi.fn(() => {
@@ -170,6 +170,42 @@ describe("the water", () => {
     await new Promise((done) => setTimeout(done));
     expect(d.ctx.state).toBe("running");
     expect(plops(d)).toBe(0);
+  });
+});
+
+describe("a fire near by", () => {
+  const fire = { ...near, closed: false };
+  /** What is played from the noise: the draught first, and then a piece for each crack. */
+  const pieces = (d: ReturnType<typeof device>) => (d.ctx.createBufferSource.mock.results.map(({ value }) => value as Source));
+
+  it("cracks now and then, each time once, and keeps the device while it burns", async () => {
+    const d = device(), flute = await woken(d);
+    for (let i = 0; i < 500; i++) {
+      flute.frame(undefined, undefined, fire);
+      d.ctx.currentTime += 0.02;
+    }
+    const [draught, ...cracks] = pieces(d), at = cracks.map((c) => c.from);
+    expect(draught!.until).toBeNaN();
+    // Two or three a second, never in a beat.
+    expect(at.length).toBeGreaterThan(12);
+    expect(at.length).toBeLessThan(40);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    expect(new Set(at).size).toBe(at.length);
+    expect(at[0]).toBeGreaterThanOrEqual(100);
+    expect(d.ctx.suspend).not.toHaveBeenCalled();
+    for (let i = 0; i < 200; i++) {
+      flute.frame(undefined);
+      d.ctx.currentTime += 0.02;
+    }
+    expect(pieces(d)).toHaveLength(at.length + 1);
+    expect(d.ctx.state).toBe("suspended");
+  });
+
+  it("is softer from a stove, and heard only near by", () => {
+    for (const distance of [0, 4, 10]) expect(crackling({ distance, closed: true })).toBeLessThan(0.5 * crackling({ distance, closed: false }));
+    expect(crackling({ distance: 0, closed: false })).toBe(1);
+    expect(crackling({ distance: 40, closed: false })).toBe(0);
+    expect(crackling({ distance: 22, closed: true })).toBe(0);
   });
 });
 

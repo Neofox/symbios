@@ -140,6 +140,17 @@ describe("things to live with, and finds", () => {
     }
   });
 
+  it("stands a stove in a room: two by two blocks, four high with its pipe, and its flames where the viewer finds them", async () => {
+    const a = asset("station.stove");
+    expect([a.footprint, a.blocksNavigation, a.boundsMeters.min.y, height(a)]).toEqual([{ width: 2, depth: 2 }, true, 0, 4 * BLOCK]);
+    const mod = (await import(new URL(a.source.path, repo).href)) as { default: AssetSource };
+    const { parts } = mod.default.build(buildContext(islandPalette)), burns = parts.find((p) => p.name === "working")!;
+    expect(parts.map((p) => p.name)).toEqual(["stove", "idle", "working", "ready"]);
+    expect(burns.children!.map((p) => p.name)).toEqual(["tongue_1", "tongue_2", "tongue_3", "pipe", "flame"]);
+    // The smoke leaves where the pipe ends.
+    expect(burns.children!.find((p) => p.name === "pipe")!.at![1]).toBe(height(a) * 16);
+  });
+
   it("has the parts and places that the viewer moves and fills", async () => {
     expect(await parts("furniture.chest")).toEqual(["chest", "contents", "lid"]);
     expect(await parts("furniture.flag")).toEqual(["pole", "cloth"]);

@@ -213,6 +213,26 @@ describe("where a lamp's light hangs", () => {
     }
   });
 
+  it("falls out before a stove's door, under a roof too, and stays at the door when a wall is there", () => {
+    const at = inHouse(3.5, 2.5, 3.5), stove = lampAt(at, { before: 0.42 });
+    const place = (yaw: number) => {
+      const rig = new LampRig(64);
+      stove.anchor.rotation.y = yaw;
+      stove.anchor.updateMatrixWorld(true);
+      settle(rig, [stove], 0, at.toArray() as [number, number, number]);
+      return burning(rig)[0]!.position.clone().sub(at);
+    };
+    expect(roofed(ground, at)).toBe(true);
+    for (const yaw of [0, Math.PI / 2]) {
+      const out = place(yaw);
+      expect([out.x, out.y, out.z].map((v) => +v.toFixed(6))).toEqual([Math.sin(yaw), 0, Math.cos(yaw)].map((v) => +(v * 0.42).toFixed(6)));
+    }
+    // One block before a wall there is no room for it.
+    at.copy(inHouse(1.2, 2.5, 3.5));
+    stove.anchor.position.copy(at);
+    expect(place(-Math.PI / 2).length()).toBe(0);
+  });
+
   it("is the lamp's own place in the open", () => {
     const from = inHouse(-4, 1.5, 4);
     expect(roofed(ground, from)).toBe(false);
