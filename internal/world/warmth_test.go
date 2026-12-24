@@ -200,3 +200,40 @@ func TestTheWholeCottageIsWarm(t *testing.T) {
 	}
 	t.Logf("%d places to stand, the coldest feels %.1f °C", len(seen), least)
 }
+
+// A stove in the cottage keeps its room warm for as long as a load of logs burns,
+// 96 minutes, and a campfire does so for twelve minutes.
+func TestAStoveKeepsARoomWarm(t *testing.T) {
+	for _, tc := range []struct {
+		station c.Slug
+		recipe  c.Slug
+		minutes float64
+	}{{"station.stove", "recipe.stove_log", 96}, {"station.campfire", "recipe.fire_log", 12}} {
+		s := islandState(t)
+		id := put(t, s, tc.station)
+		giveItem(t, s, pickUpActor, "block.log", 3)
+		k, err := NewKernel(s, []System{WorkshopSystem{}, ActionSystem{}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		placeBeside(t, s, s.entities[id], 1.4)
+		cmd := workCommand(s, "cmd_lightit01", c.ActionParams{CraftParams: &c.CraftParams{RecipeID: tc.recipe, StationEntityID: &id}})
+		if o := s.SubmitAction(cmd, &StepOutput{}); o.Status == c.ActionStatusRejected {
+			t.Fatalf("%s: %+v, %s", tc.station, o, *o.ReasonCode)
+		}
+		before, burnt, warmest := s.feltWarmth(s.Entity(pickUpActor)).FeltCelsius, 0, -100.0
+		for range 60_000 {
+			if _, err := k.Step(s); err != nil {
+				t.Fatal(err)
+			}
+			if w := s.feltWarmth(s.Entity(pickUpActor)); w.ByFire != nil && *w.ByFire {
+				burnt++
+				warmest = max(warmest, w.FeltCelsius)
+			}
+		}
+		t.Logf("%s: %.0f °C before, up to %.0f °C for %.1f minutes", tc.station, before, warmest, float64(burnt)/600)
+		if got := float64(burnt) / 600; got < tc.minutes*0.98 || got > tc.minutes*1.02 || warmest < before+8 {
+			t.Errorf("%s warmed for %.1f minutes, want %.0f, from %.0f to %.0f °C", tc.station, got, tc.minutes, before, warmest)
+		}
+	}
+}

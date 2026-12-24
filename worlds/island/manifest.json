@@ -3938,7 +3938,7 @@
       {"itemType": "station.workbench", "assetId": "station.workbench", "mode": "hands_on", "heatLimit": 0, "restrictedAir": false},
       {"itemType": "station.kiln", "assetId": "station.kiln", "mode": "processing", "heatLimit": 2, "restrictedAir": true},
       {"itemType": "station.campfire", "assetId": "station.campfire", "mode": "processing", "heatLimit": 1, "restrictedAir": false},
-      {"itemType": "station.stove", "assetId": "station.stove", "mode": "processing", "heatLimit": 1, "restrictedAir": false},
+      {"itemType": "station.stove", "assetId": "station.stove", "mode": "processing", "heatLimit": 1, "restrictedAir": false, "burnsLonger": 8},
       {"itemType": "station.loom", "assetId": "station.loom", "mode": "hands_on", "heatLimit": 0, "restrictedAir": false},
       {"itemType": "station.mill", "assetId": "station.mill", "mode": "hands_on", "heatLimit": 0, "restrictedAir": false},
       {"itemType": "station.still", "assetId": "station.still", "mode": "processing", "heatLimit": 0, "restrictedAir": false}
@@ -4699,7 +4699,7 @@
       "stationAssetId": "station.stove",
       "fuelItemType": "material.twig",
       "heatRequired": 1,
-      "processMillis": 900000
+      "processMillis": 1920000
     },
     {
       "recipeId": "recipe.stove_plank",
@@ -4709,7 +4709,7 @@
       "stationAssetId": "station.stove",
       "fuelItemType": "block.plank",
       "heatRequired": 1,
-      "processMillis": 1800000
+      "processMillis": 2880000
     },
     {
       "recipeId": "recipe.stove_log",
@@ -4719,7 +4719,7 @@
       "stationAssetId": "station.stove",
       "fuelItemType": "block.log",
       "heatRequired": 1,
-      "processMillis": 5400000
+      "processMillis": 5760000
     },
     {
       "recipeId": "recipe.campfire_soup",

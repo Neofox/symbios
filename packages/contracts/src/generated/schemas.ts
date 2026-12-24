@@ -10548,6 +10548,12 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "restrictedAir": {
             "type": "boolean"
+          },
+          "burnsLonger": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 16,
+            "description": "So many times longer than in the open a fire burns in it."
           }
         }
       },

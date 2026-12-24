@@ -15009,7 +15009,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "assetId": "station.stove",
           "mode": "processing",
           "heatLimit": 1,
-          "restrictedAir": false
+          "restrictedAir": false,
+          "burnsLonger": 8
         },
         {
           "itemType": "station.loom",
@@ -17221,7 +17222,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         "stationAssetId": "station.stove",
         "fuelItemType": "material.twig",
         "heatRequired": 1,
-        "processMillis": 900000
+        "processMillis": 1920000
       },
       {
         "recipeId": "recipe.stove_plank",
@@ -17241,7 +17242,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         "stationAssetId": "station.stove",
         "fuelItemType": "block.plank",
         "heatRequired": 1,
-        "processMillis": 1800000
+        "processMillis": 2880000
       },
       {
         "recipeId": "recipe.stove_log",
@@ -17261,7 +17262,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         "stationAssetId": "station.stove",
         "fuelItemType": "block.log",
         "heatRequired": 1,
-        "processMillis": 5400000
+        "processMillis": 5760000
       },
       {
         "recipeId": "recipe.campfire_soup",

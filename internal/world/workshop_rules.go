@@ -403,9 +403,13 @@ func (b *Bundle) checkRecipe(r c.Recipe) error {
 	if fuelPoints < 2*heat {
 		return fmt.Errorf("insufficient fuel for %d heat", heat)
 	}
-	// Each heat unit costs two fuel points and lasts one minute.
-	if heat > 0 && *r.ProcessMillis != fuelPoints/2*heatUnitMillis {
-		return fmt.Errorf("%d fuel points heat %d ms, not %d", fuelPoints, fuelPoints/2*heatUnitMillis, *r.ProcessMillis)
+	// Each heat unit costs two fuel points and lasts one minute, or longer in a stove.
+	burns := fuelPoints / 2 * heatUnitMillis
+	if station.BurnsLonger != nil {
+		burns *= *station.BurnsLonger
+	}
+	if heat > 0 && *r.ProcessMillis != burns {
+		return fmt.Errorf("%d fuel points heat %d ms, not %d", fuelPoints, burns, *r.ProcessMillis)
 	}
 	return nil
 }
