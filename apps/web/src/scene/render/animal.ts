@@ -129,6 +129,8 @@ export class AnimalController {
     const name = [want, FALLBACK[want]].find((n) => n && this.#actions.has(n)) ?? "idle";
     const next = this.#actions.get(name);
     if (!next) return;
+    // Before any clip begins or ends: the mixer goes by what it wrote itself.
+    this.#bearing?.lift();
     this.#lived += dt;
     this.#ran = want === "run" ? 0 : this.#ran + dt;
     if (name !== this.#current) {
@@ -146,7 +148,6 @@ export class AnimalController {
     this.#turned = this.#settled ? wrapAngle(this.#turned + wrapAngle(goal - this.#turned) * (1 - Math.exp(-dt * 7))) : goal;
     if (this.#bearing) this.#root.rotation.y = this.#turned;
     this.#settled = true;
-    this.#bearing?.lift();
     this.mixer.update(dt);
     if (this.#bearing && trust) {
       const glad = strokedFrom !== undefined || (done !== undefined && PLEASES.has(done.deed) && done.age < GLAD_SECONDS);
