@@ -14,7 +14,7 @@ import { painted, voxelMaterial } from "./materials.ts";
 export const MOMENT = 2.6;
 /** Milliseconds of the world after which the new model stands there: the dust is thick then. */
 export const VEILED_MILLIS = 450;
-const BLOCKS = 22, PUFFS = 46;
+const BLOCKS = 22, PUFFS = 60;
 /** Blocks and puffs when something was only brought. */
 const FEW_BLOCKS = 5, FEW_PUFFS = 8;
 const TAU = Math.PI * 2;
@@ -89,7 +89,7 @@ export class Rebuild {
       const out = half * (0.85 + (done ? 0.75 : 0.5) * Math.sqrt(t));
       o.position.set(at.x + Math.sin(way) * out, at.y + 0.2 + up * high + (0.35 + 0.8 * chance(i, seed + 5)) * t, at.z + Math.cos(way) * out);
       o.rotation.set(0.3 * t, way + t, 0);
-      o.scale.setScalar((done ? 0.95 : 0.3) * (0.6 + 0.6 * chance(i, seed + 6)) * MathUtils.smoothstep(t, 0, 0.14) * (1 - t) ** 0.7 || 1e-4);
+      o.scale.setScalar((done ? 0.78 : 0.28) * (0.6 + 0.6 * chance(i, seed + 6)) * MathUtils.smoothstep(t, 0, 0.14) * (1 - t) ** 0.7 || 1e-4);
       o.updateMatrix();
       this.#dust.setMatrixAt(i, o.matrix);
     }

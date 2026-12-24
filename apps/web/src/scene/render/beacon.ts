@@ -56,7 +56,7 @@ vec3 beaconOn(vec2 xz) {
   float far = length(way);
   if (far > ${f(REACH)}) return vec3(0.0);
   float aside = dot(way, vec2(-uBeacon.w, uBeacon.z)) / (${f(NARROW)} + ${f(SPREADS)} * far) * 0.8;
-  float beam = exp(-aside * aside) * smoothstep(3.0, 16.0, far) * smoothstep(${f(REACH)}, ${f(REACH * 0.3)}, far);
+  float beam = exp(-aside * aside) * smoothstep(3.0, 16.0, far) * smoothstep(${f(REACH)}, ${f(REACH * 0.12)}, far);
   return uBeaconLight * (beam + 0.55 * exp(-far * far / 90.0));
 }`;
 
@@ -126,6 +126,8 @@ uniform vec4 uBeacon;
 uniform float uPixel;
 varying vec2 vAt;
 varying float vFlash;
+// The share of it that is the flame itself.
+varying float vCore;
 #include <common>
 #include <logdepthbuf_pars_vertex>
 ${TO_EYE}
@@ -138,7 +140,9 @@ void main() {
   vec4 at = viewMatrix * vec4(uLamp + look * min(2.4, 0.5 * length(eye)), 1.0);
   float pixel = uPixel * (isOrthographic ? 1.0 : -at.z) / projectionMatrix[1][1];
   // From afar it stays a light that one can see.
-  at.xy += position.xy * max(3.4 + 2.2 * vFlash, pixel * (17.0 + 12.0 * vFlash));
+  float wide = max(3.2 + 2.2 * vFlash, pixel * (17.0 + 12.0 * vFlash));
+  at.xy += position.xy * wide;
+  vCore = max(0.42 + 0.5 * vFlash, pixel * 4.5) / wide;
   vAt = position.xy;
   gl_Position = projectionMatrix * at;
   #include <logdepthbuf_vertex>
@@ -149,14 +153,15 @@ uniform vec3 uColor;
 uniform float uBright;
 varying vec2 vAt;
 varying float vFlash;
+varying float vCore;
 #include <common>
 #include <logdepthbuf_pars_fragment>
 void main() {
   #include <logdepthbuf_fragment>
   float away = length(vAt);
   if (away >= 1.0) discard;
-  float halo = pow(1.0 - away, 3.0), core = smoothstep(0.24, 0.02, away);
-  gl_FragColor = vec4((uColor * halo * (0.75 + 0.6 * vFlash) + vec3(1.0, 0.95, 0.82) * core) * uBright, 1.0);
+  float halo = pow(1.0 - away, 3.0), core = smoothstep(vCore, 0.2 * vCore, away);
+  gl_FragColor = vec4((uColor * halo * (0.5 + 0.6 * vFlash) + vec3(0.85, 0.78, 0.6) * core) * uBright, 1.0);
 }`;
 
 const WARM = [1, 0.8, 0.5] as const;
