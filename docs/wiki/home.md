@@ -45,7 +45,7 @@ The watchtower stands on a plateau with cliffs all round. No path leads up, so t
 
 ## Finding it indoors
 
-A house hides the creature that is inside. The door is open only while it goes through and the panes are opaque, so you have to look for it: zoom all the way in from the door side, until the view is in the room, or zoom in and look straight down.
+A house hides the creature that is inside. Follow it, or zoom in close, and the house opens: its roof and the walls between you and the room fade away, and what you see stays lit as the house leaves it. Zoom out and it closes again. The button **Look inside** under Tools turns that off. The door is open only while the creature goes through.
 
 <figure><img src="../superpowers/evidence/2026-12-21-plan6/captures/animations/sleep-day.png" alt="Inside the cottage: the creature lies on its back in the bed under a window, with the lantern lit beside it." loading="lazy" /><figcaption>Tick 30,000 of the home trip, zoomed all the way in from the door side.</figcaption></figure>
 

@@ -34,6 +34,10 @@ The opening pack holds three berries and two carrot seeds. The creature gathers 
 
 The creature works at the bench, loom or mill for the full actor time. The kiln, the still and the [campfire](#campfire) each hold **one batch**. The creature pays for it when loading finishes. A ready batch occupies its station until the entire output fits in the pack and the creature collects it. [How a pickup identifies its batch](/actions#collecting-the-right-batch).
 
+## Colours
+
+Six dyes come from what the island grows and holds: [red](#dye-red) from berries, [blue](#dye-blue) from plums, [yellow](#dye-yellow) from wheat or sulfur, [green](#dye-green) from herbs, [black](#dye-black) from charcoal and [white](#dye-white) from limestone or salt. One dye colours four planks, four felts or four tiles.
+
 ## Working after dark
 
 Cloth, windows, beds and lanterns need 100‰ work light. Under a roof, a window within 3 m can pass half the daylight if the pane faces open sky outside. At night a placed torch gives 300‰ within 3 m and a candle gives 150‰ within 1.5 m. A clear line to the work point matters. Only the strongest source counts.
