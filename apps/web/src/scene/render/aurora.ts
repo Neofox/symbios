@@ -1,4 +1,4 @@
-import { ClampToEdgeWrapping, GLSL3, LinearFilter, Mesh, OrthographicCamera, PlaneGeometry, RawShaderMaterial, type Texture, WebGLRenderTarget, type WebGLRenderer } from "three";
+import { ClampToEdgeWrapping, GLSL3, LinearFilter, LinearMipmapLinearFilter, Mesh, OrthographicCamera, PlaneGeometry, RawShaderMaterial, type Texture, WebGLRenderTarget, type WebGLRenderer } from "three";
 import { cloudUniforms } from "./clouds.ts";
 
 /**
@@ -19,14 +19,25 @@ export const auroraUniforms = {
   uLightsMap: { value: null as Texture | null },
 };
 
-/** `northernLights(ray)`: their light from a direction, linear. */
+/** `northernLights(ray)`: their light from a direction, linear, and `mirroredLights(ray)`: the same as still water throws it back, blurred and drawn out. */
 export const LIGHTS_PARS = /* glsl */ `
 uniform float uLights;
 uniform sampler2D uLightsMap;
+vec2 lightsAt(vec3 ray) {
+  return vec2(atan(ray.x, -ray.z) / ${(2 * LIGHTS_WIDE).toFixed(4)} + 0.5, asin(clamp(ray.y, 0.0, 1.0)) / ${LIGHTS_HIGH.toFixed(4)});
+}
 vec3 northernLights(vec3 ray) {
-  vec2 at = vec2(atan(ray.x, -ray.z) / ${(2 * LIGHTS_WIDE).toFixed(4)} + 0.5, asin(clamp(ray.y, 0.0, 1.0)) / ${LIGHTS_HIGH.toFixed(4)});
-  vec3 light = texture2D(uLightsMap, at).rgb;
+  vec3 light = texture2D(uLightsMap, lightsAt(ray)).rgb;
   return light * light * uLights;
+}
+vec3 mirroredLights(vec3 ray) {
+  vec2 at = lightsAt(ray);
+  vec3 sum = vec3(0.0);
+  for (int i = -2; i <= 2; i++) {
+    vec3 light = textureLod(uLightsMap, at + vec2(0.0, float(i) * 0.04), 3.0).rgb;
+    sum += light * light * (i == 0 ? 0.3 : i == -1 || i == 1 ? 0.22 : 0.13);
+  }
+  return sum * uLights;
 }`;
 
 const FRAGMENT = /* glsl */ `
@@ -62,7 +73,9 @@ void main() {
     hue = mix(hue, vec3(0.62, 0.16, 1.0) * 1.5, smoothstep(0.3, 0.7, t));
     // A breath of pink under the green.
     hue = mix(vec3(1.0, 0.28, 0.55), hue, smoothstep(0.0, 0.09, t));
-    sum += hue * smoothstep(0.0, 0.05, t) * curtains(way * far + vec2(0.0, 4.0), t);
+    // Of curtains behind the horizon one would see only the violet tops, like bars.
+    float whole = mix(1.0, smoothstep(0.03, 0.24, vAt.y), smoothstep(0.2, 0.55, t));
+    sum += hue * whole * smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(0.45, 1.0, t)) * curtains(way * far + vec2(0.0, 4.0), t);
   }
   sum *= 23.0 / ${STEPS}.0;
   // They end softly at the sides, high up and in the haze over the horizon.
@@ -98,7 +111,7 @@ export class NorthernLights {
     if (strength <= 0) return this.dispose();
     if (!renderer) return;
     if (!this.#target || !this.#quad) {
-      this.#target = new WebGLRenderTarget(WIDTH, HEIGHT, { depthBuffer: false, generateMipmaps: false, minFilter: LinearFilter, magFilter: LinearFilter, wrapS: ClampToEdgeWrapping, wrapT: ClampToEdgeWrapping });
+      this.#target = new WebGLRenderTarget(WIDTH, HEIGHT, { depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: ClampToEdgeWrapping, wrapT: ClampToEdgeWrapping });
       this.#target.texture.name = "northern lights";
       this.#quad = new Mesh(new PlaneGeometry(2, 2), new RawShaderMaterial({
         name: "northern lights", glslVersion: GLSL3, depthTest: false, depthWrite: false,
@@ -114,10 +127,10 @@ export class NorthernLights {
     this.#drawn = simMillis;
     // Whole tiles are left out, so every use of these below must be a whole multiple.
     const s = simMillis / 1000, t = this.#time.value;
-    t[0] = wrap(s * 0.0011);
-    t[1] = wrap(s * -0.0007);
-    t[2] = wrap(s * 0.0009);
-    t[3] = wrap(s * 0.0004);
+    t[0] = wrap(s * 0.0008);
+    t[1] = wrap(s * -0.0005);
+    t[2] = wrap(s * 0.00065);
+    t[3] = wrap(s * 0.0003);
     const before = renderer.getRenderTarget();
     renderer.setRenderTarget(this.#target);
     renderer.render(this.#quad, this.#camera);

@@ -168,6 +168,11 @@ export class WeatherSound {
     if (!this.#allowed || this.#heard) this.#resume(this.#ctx);
   }
 
+  /** The page is out of sight, where no frames come any more and the last rain would go on for ever. The next frame takes the device again. */
+  rest(): void {
+    if (this.#ctx?.state === "running") void this.#ctx.suspend();
+  }
+
   #resume(ctx: AudioContext): void {
     if (ctx.state === "running" || this.#waking) return;
     this.#waking = true;

@@ -70,6 +70,16 @@ describe("the sound of the weather", () => {
     expect(loud(0)).toBe(0);
   });
 
+  it("is silent while the page is out of sight, and comes back with it", async () => {
+    const d = device(), sound = await woken(d);
+    sound.frame({ rain: 1, distance: near });
+    sound.rest();
+    expect(d.ctx.state).toBe("suspended");
+    sound.frame({ rain: 1, distance: near });
+    await new Promise((done) => setTimeout(done));
+    expect(d.ctx.state).toBe("running");
+  });
+
   it("rolls once for each thunder, and gives the device back when all is quiet", async () => {
     const d = device(), sound = await woken(d);
     sound.frame({ rain: 1, distance: near });

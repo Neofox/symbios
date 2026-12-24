@@ -350,8 +350,7 @@ void main() {
   // The one thing that water mirrors, drawn out toward the eye as on a surface that is never quite still.
   if (uLights > 0.0 && !isOrthographic) {
     vec3 up = normalize(vAt - cameraPosition) * vec3(1.0, -1.0, 1.0);
-    vec3 lights = 0.4 * northernLights(up) + 0.35 * northernLights(up + vec3(0.0, 0.07, 0.0)) + 0.25 * northernLights(up - vec3(0.0, 0.06, 0.0));
-    gl_FragColor.rgb += lights * (0.26 + 0.5 * pow(1.0 - clamp(up.y, 0.0, 1.0), 4.0));
+    gl_FragColor.rgb += mirroredLights(up) * (0.3 + 0.5 * pow(1.0 - clamp(up.y, 0.0, 1.0), 4.0));
   }
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

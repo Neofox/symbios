@@ -472,6 +472,7 @@ async function main(): Promise<void> {
     hud.addButton({ ...sound, picture: "sound", off: "silence", small: true, phone: "never" });
     hud.addButton({ ...sound, phone: "only" }, true);
     // A browser lets a page sound once somebody touched it. A finger counts when it is lifted.
+    document.addEventListener("visibilitychange", () => { if (document.hidden) weather.rest(); });
     for (const touch of ["pointerdown", "pointerup", "keydown"]) addEventListener(touch, () => {
       flute?.wake();
       weather.wake();
