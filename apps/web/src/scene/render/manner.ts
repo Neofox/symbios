@@ -34,7 +34,7 @@ const MOODS: Record<AnimalTrust, { readonly up: Partial<Manner>; readonly down: 
   friend: { up: { tail: 26, tip: 18, wag: 22, beats: 2.3, ears: 5 }, down: { wag: 20, beats: 1.5, ears: 5 } },
 };
 /** Running away: the tail between its legs. */
-const AFRAID: Partial<Manner> = { tail: -92, tip: -52, ears: -70, head: 4, low: 0.3 };
+const AFRAID: Partial<Manner> = { tail: -78, tip: -40, ears: -70, head: 4, low: 0.3 };
 /** Something good just happened to it. The whole rear goes with the tail. */
 const GLAD: Partial<Manner> = { wag: 36, beats: 3.8, ears: -14 };
 const DOWN: ReadonlySet<AnimalClip> = new Set(["sit", "stroked", "rest"]);

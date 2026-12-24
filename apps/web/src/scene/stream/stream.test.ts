@@ -380,6 +380,13 @@ describe("a walk over half-metre steps", () => {
     expect(interp.way("ent_none", 0.5)).toEqual([]);
   });
 
+  it("knows of an animal on its way only its heading, and only if it is told that it goes on", () => {
+    const interp = new PoseInterpolator();
+    interp.onSnapshot({ ...base, simMillis: 500, entities: [{ ...body, transform: { position: { x: 1, y: 6, z: 2 }, yaw: Math.PI / 2 } }] }, 0);
+    expect(interp.way(CREATURE, 0.5)).toEqual([{ x: 1, z: 2 }]);
+    expect(interp.way(CREATURE, 0.5, true).at(-1)!.x).toBeCloseTo(1.5, 9);
+  });
+
   it("does not expect it past the place it goes to", () => {
     const interp = new PoseInterpolator();
     const e = { ...body, transform: at(5), activity: go(5, { x: 0.8, y: 5, z: 0 }) };

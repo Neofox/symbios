@@ -37,6 +37,30 @@ function beside(e: Entity, x: number, z: number) {
   return { x: ox + x * Math.cos(yaw) + z * Math.sin(yaw), y, z: oz - x * Math.sin(yaw) + z * Math.cos(yaw), yaw: 0.3, visualSpeed: 0 };
 }
 
+describe("stroking an animal", () => {
+  const dog = (x: number, z: number): Entity => ({ id: "ent_stray000001", kind: "animal", assetId: "animal.dog", transform: { position: { x, y: 6, z }, yaw: 0 }, animal: { species: "animal.dog", mode: "sit", trust: "friend" } });
+  const from = (x: number, z: number, how: Activity["how"] = "stroke") => ({ x, y: 6, z, yaw: 0.2, visualSpeed: 0, activity: { ...doing("handle_animal", "ent_stray000001"), ...(how ? { how } : {}) } });
+
+  it("goes so near that the head is under its right paw, and turns to it", () => {
+    for (const far of [1, 1.4, 1.75]) {
+      const p = perchFor(from(0, 0), false, around([dog(0, far)]))!;
+      expect(p.kind).toBe("beside");
+      expect(p.yaw).toBeCloseTo(0);
+      expect(far - p.z).toBeCloseTo(0.95, 5);
+      // The dog is on its right, which is -x for one that looks to +z.
+      expect(p.x).toBeCloseTo(0.42, 5);
+      expect(p.y).toBe(6);
+    }
+  });
+
+  it("never steps farther than a pace, and stays where it is for anything else", () => {
+    const p = perchFor(from(0, 0), false, around([dog(4, 0)]))!;
+    expect(Math.hypot(p.x, p.z)).toBeCloseTo(1, 5);
+    for (const how of ["call", "feed", "throw", "name"] as const) expect(perchFor(from(0, 0, how), false, around([dog(0, 1.5)]))).toBeUndefined();
+    expect(perchFor(from(0, 0), false, around([]))).toBeUndefined();
+  });
+});
+
 describe("sleeping", () => {
   it.each(TURNS)("lies on the bed with its head at the headboard, turned %i quarters", (rotation) => {
     const b = turned(bed, rotation);

@@ -9,7 +9,7 @@ interface Source { frequency: { value: number }; from: number; until: number }
 /** An audio device whose clock the test turns. It remembers every tone's first oscillator. */
 function device() {
   const tones: Source[] = [];
-  const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {}, cancelAndHoldAtTime() {} });
+  const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {}, cancelAndHoldAtTime() {} });
   const node = (more = {}) => ({ connect: (to: unknown) => to, gain: param(), pan: param(), Q: param(), frequency: param(), detune: param(), ...more });
   const source = (more = {}): Source => {
     const s = node({ from: NaN, until: NaN, start(t: number) { s.from = t; }, stop(t: number) { s.until = t; }, ...more }) as unknown as Source;
@@ -170,6 +170,24 @@ describe("the water", () => {
     await new Promise((done) => setTimeout(done));
     expect(d.ctx.state).toBe("running");
     expect(plops(d)).toBe(0);
+  });
+});
+
+describe("the dog", () => {
+  const says = (key: string, kind: "bark" | "yip", age = 0) => ({ ...near, key, kind, age, animalId: "ent_stray000001" });
+  const throats = (d: ReturnType<typeof device>) => d.ctx.createOscillator.mock.calls.length;
+
+  it("barks twice and once for each call, without a tune, and not with the sound off", async () => {
+    const d = device();
+    const flute = await woken(d);
+    for (const age of [0, 0.02, 0.04]) flute.frame(undefined, undefined, says("1 barked", "bark", age));
+    expect(throats(d)).toBe(2);
+    // The first of the two is over already.
+    flute.frame(undefined, undefined, says("2 barked", "bark", 0.4));
+    expect(throats(d)).toBe(3);
+    flute.on = false;
+    flute.frame(undefined, undefined, says("3 came", "yip"));
+    expect(throats(d)).toBe(3);
   });
 });
 

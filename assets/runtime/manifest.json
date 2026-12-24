@@ -13,7 +13,7 @@
       },
       "runtime": {
         "path": "assets/runtime/creatures/animal.dog.glb",
-        "sizeBytes": 158692,
+        "sizeBytes": 158736,
         "triangles": 1540
       },
       "dimensionsVoxels": {

@@ -34,7 +34,7 @@ describe("how a dog holds itself", () => {
   });
 
   it("runs away with its tail between its legs, a friend too, and gallops after a stick with it up", () => {
-    for (const trust of TRUST) expect(mannerOf("run", { trust, flees: true }).tail).toBeLessThan(-80);
+    for (const trust of TRUST) expect(mannerOf("run", { trust, flees: true }).tail).toBeLessThan(-70);
     expect(mannerOf("run", { trust: "friend" }).tail).toBeGreaterThan(0);
     expect(mannerOf("run", { trust: "friend", glad: true }).wag).toBe(0);
   });

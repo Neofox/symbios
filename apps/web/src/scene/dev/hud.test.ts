@@ -1,7 +1,7 @@
 import type { Entity, StationJob, WorldEvent } from "@symbios/contracts";
 import { EnvironmentFixtures } from "@symbios/contracts/fixtures";
 import { expect, it } from "vitest";
-import { pickedBlocks, worldBlocks, type HudState } from "./hud.ts";
+import { animalWords, pickedBlocks, worldBlocks, type HudState } from "./hud.ts";
 import { meter, picture } from "./ui.ts";
 
 const needs = { satiety: 0.62, hydration: 0.31, energy: 0.05 };
@@ -114,4 +114,35 @@ it("lays a block for the smallest share, and the last one only when it is all th
   const laid = (share: number) => meter("m", share, "").match(/--full:(\d+)/)![1];
   expect([0, 0.001, 0.5, 0.999, 1].map(laid)).toEqual(["0", "1", "5", "9", "10"]);
   expect(picture("moon")).toMatch(/^<svg class="pic" viewBox="0 0 9 9" aria-hidden="true"><path d="M3 0h3v1h-3z/);
+});
+
+it("tells of a dog what it does and how it stands with the creature, in plain words", () => {
+  const says = (animal: Partial<NonNullable<Entity["animal"]>>, name = "Pip") => animalWords({ species: "animal.dog", mode: "sit", trust: "friend", ...animal }, name);
+  expect(says({})).toEqual(["Sitting", "A friend of Pip"]);
+  expect(says({ trust: "used_to_it" })).toEqual(["Sitting", "Is used to Pip"]);
+  expect(says({ trust: "strange", mode: "watch" }, "The creature")).toEqual(["Watching the creature", "Keeps its distance"]);
+  expect(says({}, "The creature").at(-1)).toBe("A friend of the creature");
+  expect(says({ mode: "eat", after: { itemType: "food.apple", position: { x: 0, y: 0, z: 0 } } })[0]).toBe("Eating an apple");
+  expect(says({ mode: "eat", after: { itemType: "food.bread", position: { x: 0, y: 0, z: 0 } } })[0]).toBe("Eating bread");
+  expect(says({ mode: "run", after: { itemType: "material.twig", position: { x: 0, y: 0, z: 0 } } })[0]).toBe("Running after a twig");
+  expect(says({ mode: "run", carries: "curio.driftwood" }).slice(0, 2)).toEqual(["Running", "Has a piece of driftwood in its mouth"]);
+  // It does not wander like a sheep: it goes somewhere.
+  expect(says({ mode: "walk" })[0]).toBe("Walking");
+  expect(animalWords({ species: "animal.sheep", mode: "walk" }, "Pip")).toEqual(["Wandering"]);
+});
+
+it("calls an animal by its name once it has one, and says what it is", () => {
+  const card = (animal: NonNullable<Entity["animal"]>) => pickedBlocks({ id: "ent_stray000001", kind: "animal", assetId: animal.species, transform: creature.transform, animal }, { ...state, name: "Pip" })[0]!.html;
+  expect(card({ species: "animal.dog", mode: "sit", trust: "friend", name: "Biscuit" })).toBe("<h1>Biscuit</h1><p>A dog</p><p>Sitting</p><p>A friend of Pip</p>");
+  expect(card({ species: "animal.dog", mode: "sit", trust: "strange" })).toContain("<h1>Dog</h1><p>Sitting</p>");
+  expect(card({ species: "animal.sheep", mode: "graze", name: "Cloud" })).toBe("<h1>Cloud</h1><p>A sheep</p><p>Grazing</p>");
+});
+
+it("tells what the creature does with an animal, and with which", () => {
+  const dog = (name?: string) => ({ id: "ent_stray000001", kind: "animal", assetId: "animal.dog", animal: { species: "animal.dog", mode: "sit", ...(name ? { name } : {}) } }) as Entity;
+  const said = (how: string, at: Entity | undefined, heldItem?: string) => html({ ...state, at, creature: { ...creature, creature: { ...creature.creature!, ...(heldItem ? { heldItem } : {}) }, activity: { ...creature.activity!, kind: "handle_animal", phase: "perform", how } } as unknown as Entity }).match(/class="title">([^<]*)/)![1];
+  expect(["call", "feed", "stroke", "throw", "name"].map((how) => said(how, dog()))).toEqual(["Calling the dog", "Feeding the dog", "Stroking the dog", "Throwing a stick for the dog", "Giving the dog a name"]);
+  expect(said("stroke", dog("Biscuit"))).toBe("Stroking Biscuit");
+  expect(said("throw", dog("Biscuit"), "curio.pine_cone")).toBe("Throwing a pine cone for Biscuit");
+  expect(said("stroke", undefined)).toBe("Busy with an animal");
 });

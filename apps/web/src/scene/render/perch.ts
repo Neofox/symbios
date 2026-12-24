@@ -54,7 +54,7 @@ const BED_REACH = 0.8;
  * From the middle of a creature to that of an animal whose head is under its right paw, ahead and aside, in
  * metres: the muzzle goes past its flank, under the arm. And the farthest that it is moved for that.
  */
-const STROKES = { ahead: 0.95, aside: 0.42 }, STEPS_UP = 0.8;
+const STROKES = { ahead: 0.95, aside: 0.42 }, STEPS_UP = 1;
 /** Feet this far over the floor are on the rungs. */
 const OFF_FLOOR = 0.04;
 
