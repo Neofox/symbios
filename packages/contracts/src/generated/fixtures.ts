@@ -2186,7 +2186,7 @@ export const LabRequestFixtures: Readonly<Record<string, T.LabRequest>> = {
 export const LabRunFixtures: Readonly<Record<string, T.LabRun>> = {
   "fork": {
     "protocolVersion": "10.2.0",
-    "checkpointVersion": 22,
+    "checkpointVersion": 23,
     "key": {
       "family": "hydrology",
       "caseId": "irrigation",
