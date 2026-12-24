@@ -169,7 +169,7 @@ func TestThingsTurnUp(t *testing.T) {
 		s.Tick += c.Tick(FindSystem{}.Cadence(s))
 		(FindSystem{}).Step(s, out)
 		for _, d := range out.Events {
-			if e := d.Payload.EntityCreatedEvent; e != nil {
+			if e := d.Payload.EntityCreatedEvent; e != nil && e.Kind != c.EntityKindAnimal { // for the dog see tame_test.go
 				made = append(made, e.EntityID)
 			}
 			if e := d.Payload.EntityRemovedEvent; e != nil {
