@@ -219,3 +219,31 @@ func TestItKnowsWhereTheWaterIs(t *testing.T) {
 		}
 	}
 }
+
+// Water does not walk off. When it stands at the bank and does not see it, a
+// ledge may hide it: it keeps what it knows of it, and looks again another time.
+func TestAHiddenPoolIsNotGone(t *testing.T) {
+	t.Parallel()
+	s := script(t, nil, steps(mind.Wish{Do: mind.DoDrink, What: "water", Count: 1}))
+	s.l.run(t, 20_000)
+	k, id := &s.l.mind.Known, ""
+	for at, p := range k.Places {
+		if p.Kind == "water.pool" && p.Good > 0 {
+			id = at
+		}
+	}
+	if id == "" {
+		t.Fatalf("it never drank: %v", s.l.came)
+	}
+	k.Places[id].Casts, k.Places[id].Bites = 7, 3
+	hidden := 0
+	s.l.alters = func(o *contracts.Observation) {
+		o.Self.Body.Needs = contracts.Needs{Satiety: 0.9, Hydration: 0.1, Energy: 0.9}
+		hidden += len(o.Water)
+		o.Water = nil
+	}
+	s.l.run(t, 6_000)
+	if p := k.Places[id]; hidden == 0 || p == nil || p.Casts != 7 || p.Bites != 3 {
+		t.Errorf("hidden %d times, and it remembers %+v", hidden, p)
+	}
+}

@@ -119,6 +119,8 @@ type Place struct {
 	Bared      bool           `json:"bared,omitzero"`
 	BareFor    contracts.Tick `json:"bareFor,omitzero"` // how long after, when last seen bare
 	Failed     bool           `json:"failed,omitzero"`
+	// Hidden is that it stood at this water and did not see it, the last time.
+	Hidden bool `json:"hidden,omitzero"`
 	// Casts is how often it threw its line into this water, and Bites how often
 	// something hung on it.
 	Casts int `json:"casts,omitzero"`

@@ -315,6 +315,13 @@ func (m *Mind) compare(o contracts.Observation) {
 		m.Known.Avoid[id] = m.Tick + m.ticks(5*60_000)
 		return
 	}
+	if strings.HasPrefix(p.Kind, "water.") && !p.Hidden {
+		// Nor does water, but it can run dry. A bank may hide it from here, so it
+		// is gone only when it is not there the next time either.
+		p.Hidden = true
+		m.Known.Avoid[id] = m.Tick + m.ticks(20*60_000)
+		return
+	}
 	m.Known.missed(id, Gone, m.Tick)
 }
 

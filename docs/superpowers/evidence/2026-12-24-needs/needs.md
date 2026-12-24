@@ -60,6 +60,20 @@ How often it falls in the first year of the installed island, in samples of five
 
 Half of all showers last ten minutes or less, one in ten more than 35, and the longest 110.
 
+## Its first thirst
+
+An hour after the switch the creature was thirsty for real and did not drink. Its own record,
+lived again, showed three faults in its mind and none in the world:
+
+| Fault | Now |
+| - | - |
+| Its hands had set out for the brook. Four seconds later a thought arrived and replaced everything it was at, the drink too, and its hands wait a quarter of an hour before they try again. | A thought leaves alone what its body needs, and comes after it (`TestAThoughtDoesNotStopItsDrink`). |
+| A question names fourteen places. Ten of them were "where you planted apple seed" and four were its buildings, so it was never told of the brook 26 m away. | The nearest water that it can drink is always named, and of its sown beds two at most (`TestItKnowsWhereTheWaterIs`). |
+| It thought "look at water", and its hands did not know what that is. | They know water, pool, pond, brook and the like. |
+
+It had concluded that "the old pool was no help". The four lives of `TestItLooksAfterItself`
+could not show this, for they had no model and planted little.
+
 ## Three years in five climates
 
 Still running.
