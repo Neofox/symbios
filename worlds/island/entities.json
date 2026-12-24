@@ -684,6 +684,122 @@
         "species": "animal.rabbit",
         "mode": "graze"
       }
+    },
+    {
+      "id": "ent_000121",
+      "kind": "animal",
+      "assetId": "animal.hen",
+      "transform": {
+        "position": {
+          "x": -16.75,
+          "y": 6.5,
+          "z": 9.75
+        },
+        "yaw": 0.4
+      },
+      "label": "hen",
+      "affordances": [
+        "inspect"
+      ],
+      "animal": {
+        "species": "animal.hen",
+        "mode": "graze"
+      }
+    },
+    {
+      "id": "ent_000122",
+      "kind": "animal",
+      "assetId": "animal.hen",
+      "transform": {
+        "position": {
+          "x": -15.25,
+          "y": 6.5,
+          "z": 10.75
+        },
+        "yaw": 2.2
+      },
+      "label": "hen",
+      "affordances": [
+        "inspect"
+      ],
+      "animal": {
+        "species": "animal.hen",
+        "mode": "graze"
+      }
+    },
+    {
+      "id": "ent_000123",
+      "kind": "animal",
+      "assetId": "animal.hen",
+      "transform": {
+        "position": {
+          "x": -17.75,
+          "y": 6.5,
+          "z": 11.25
+        },
+        "yaw": -1.1
+      },
+      "label": "hen",
+      "affordances": [
+        "inspect"
+      ],
+      "animal": {
+        "species": "animal.hen",
+        "mode": "graze"
+      }
+    },
+    {
+      "id": "ent_000124",
+      "kind": "animal",
+      "assetId": "animal.hen",
+      "transform": {
+        "position": {
+          "x": -16.25,
+          "y": 6.5,
+          "z": 12.25
+        },
+        "yaw": 3.0
+      },
+      "label": "hen",
+      "affordances": [
+        "inspect"
+      ],
+      "animal": {
+        "species": "animal.hen",
+        "mode": "graze"
+      }
+    },
+    {
+      "id": "ent_lighthouse",
+      "kind": "structure",
+      "assetId": "landmark.lighthouse_ruin",
+      "transform": {
+        "position": {
+          "x": 91.5,
+          "y": 5,
+          "z": 60.5
+        },
+        "yaw": 0
+      },
+      "label": "old lighthouse",
+      "affordances": [
+        "inspect",
+        "put_in"
+      ],
+      "restoration": {
+        "stage": 0,
+        "stages": 4,
+        "wants": [
+          {
+            "itemType": "block.cobble",
+            "quantity": 24
+          },
+          {
+            "itemType": "material.mortar",
+            "quantity": 3
+          }
+        ]
+      }
     }
   ]
 }

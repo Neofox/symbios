@@ -16,12 +16,25 @@ type CreatureBody struct {
 	DozingSince *Tick `json:"dozingSince,omitzero"`
 	// HeldItem: Item shown in the creature's hand attachment point.
 	HeldItem *Slug `json:"heldItem,omitzero"`
+	// Wear: Its tools that are no longer new. One that has been used as often as
+	// it lasts is gone. Absent while all are new.
+	Wear []ToolWear `json:"wear,omitzero"`
 	// GazeTargetID: Entity the head should turn toward (cosmetic).
 	GazeTargetID *EntityID `json:"gazeTargetId,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
 func (CreatureBody) SchemaName() string { return "CreatureBody" }
+
+// ToolWear: How often the tool in use has been used, of how often it lasts.
+type ToolWear struct {
+	ItemType Slug  `json:"itemType"`
+	Used     int64 `json:"used"`
+	Lasts    int64 `json:"lasts"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (ToolWear) SchemaName() string { return "ToolWear" }
 
 // Needs: Reserves in [0, 1]; 1 is fully satisfied, 0 is depleted. They fall
 // slowly and are filled by eating, drinking and sleep (ADR 0032). An empty one

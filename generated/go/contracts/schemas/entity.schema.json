@@ -32,6 +32,7 @@
     "placedItemType": { "$ref": "common.schema.json#/$defs/Slug", "description": "The item spent on placement, used to resolve capabilities independently of appearance." },
     "job": { "$ref": "workshop.schema.json#/$defs/StationJob" },
     "work": { "$ref": "work.schema.json#/$defs/Work", "description": "What a creature put on this object. Taking the object away loses it." },
+    "restoration": { "$ref": "#/$defs/Restoration" },
     "activity": { "$ref": "#/$defs/Activity" }
   },
   "$defs": {
@@ -39,6 +40,18 @@
       "title": "EntityKind",
       "type": "string",
       "enum": ["creature", "animal", "flora", "water", "resource_node", "structure", "furniture", "item", "prop", "terrain_feature"]
+    },
+    "Restoration": {
+      "title": "Restoration",
+      "description": "An old thing that can be built up again, one stage after the other. Whoever puts in what it wants brings it on.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stage", "stages", "wants"],
+      "properties": {
+        "stage": { "description": "How many stages are done.", "type": "integer", "minimum": 0, "maximum": 16 },
+        "stages": { "type": "integer", "minimum": 1, "maximum": 16 },
+        "wants": { "description": "What it still takes for the next stage. Empty once it stands.", "type": "array", "maxItems": 8, "items": { "$ref": "common.schema.json#/$defs/ItemStack" } }
+      }
     },
     "Inventory": {
       "title": "Inventory",

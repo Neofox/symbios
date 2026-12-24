@@ -20,12 +20,29 @@
       "description": "Item shown in the creature's hand attachment point.",
       "$ref": "common.schema.json#/$defs/Slug"
     },
+    "wear": {
+      "description": "Its tools that are no longer new. One that has been used as often as it lasts is gone. Absent while all are new.",
+      "type": "array", "minItems": 1, "maxItems": 16,
+      "items": { "$ref": "#/$defs/ToolWear" }
+    },
     "gazeTargetId": {
       "description": "Entity the head should turn toward (cosmetic).",
       "$ref": "common.schema.json#/$defs/EntityId"
     }
   },
   "$defs": {
+    "ToolWear": {
+      "title": "ToolWear",
+      "description": "How often the tool in use has been used, of how often it lasts.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemType", "used", "lasts"],
+      "properties": {
+        "itemType": { "$ref": "common.schema.json#/$defs/Slug" },
+        "used": { "type": "integer", "minimum": 1, "maximum": 100000 },
+        "lasts": { "type": "integer", "minimum": 2, "maximum": 100000 }
+      }
+    },
     "Needs": {
       "title": "Needs",
       "description": "Reserves in [0, 1]; 1 is fully satisfied, 0 is depleted. They fall slowly and are filled by eating, drinking and sleep (ADR 0032). An empty one does the body no harm.",

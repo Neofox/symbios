@@ -10,6 +10,9 @@ type WorkshopRules struct {
 	Stations []StationRule `json:"stations"`
 	Objects  []ObjectRule  `json:"objects"`
 	Fishing  *FishingRule  `json:"fishing,omitzero"`
+	// Spoiled: The item that food becomes when it goes off. Needed when any food
+	// does.
+	Spoiled *Slug `json:"spoiled,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
@@ -27,7 +30,14 @@ type ItemRule struct {
 	Edible     bool   `json:"edible"`
 	StackLimit *int64 `json:"stackLimit,omitzero"`
 	SlotBonus  *int64 `json:"slotBonus,omitzero"`
-	Drinkable  *bool  `json:"drinkable,omitzero"`
+	// Lasts: So many times a creature can work with it, and then it is worn out.
+	// Absent means for ever.
+	Lasts *int64 `json:"lasts,omitzero"`
+	// KeepsDays: Food that goes off: every morning so great a part of it, one in
+	// keepsDays, has turned into what spoiled food becomes. In something that
+	// holds things it keeps twice as long. Absent means that it keeps for ever.
+	KeepsDays *int64 `json:"keepsDays,omitzero"`
+	Drinkable *bool  `json:"drinkable,omitzero"`
 	// Rod: A creature that carries it can fish with it.
 	Rod *bool `json:"rod,omitzero"`
 	// Instrument: A creature that carries it can play a tune on it.

@@ -13,8 +13,9 @@
         "items": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/ItemRule" } },
         "tools": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/ToolRule" } },
         "stations": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/StationRule" } },
-        "objects": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/ObjectRule" } },
-        "fishing": { "$ref": "#/$defs/FishingRule" }
+        "objects": { "type": "array", "maxItems": 96, "items": { "$ref": "#/$defs/ObjectRule" } },
+        "fishing": { "$ref": "#/$defs/FishingRule" },
+        "spoiled": { "$ref": "common.schema.json#/$defs/Slug", "description": "The item that food becomes when it goes off. Needed when any food does." }
       }
     },
     "ItemRule": {
@@ -33,6 +34,8 @@
         "edible": { "type": "boolean" },
         "stackLimit": { "type": "integer", "minimum": 1, "maximum": 10000 },
         "slotBonus": { "type": "integer", "minimum": 1, "maximum": 63 },
+        "lasts": { "type": "integer", "minimum": 2, "maximum": 100000, "description": "So many times a creature can work with it, and then it is worn out. Absent means for ever." },
+        "keepsDays": { "type": "integer", "minimum": 1, "maximum": 100, "description": "Food that goes off: every morning so great a part of it, one in keepsDays, has turned into what spoiled food becomes. In something that holds things it keeps twice as long. Absent means that it keeps for ever." },
         "drinkable": { "type": "boolean" },
         "rod": { "type": "boolean", "description": "A creature that carries it can fish with it." },
         "instrument": { "type": "boolean", "description": "A creature that carries it can play a tune on it." },

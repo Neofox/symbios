@@ -2,7 +2,7 @@
   "description": "Completion does not constitute a scientific judgment.",
   "expectPath": "/rows/0/judgment",
   "data": {
-    "protocolVersion": "10.3.0",
+    "protocolVersion": "10.4.0",
     "profile": "quick",
     "partial": true,
     "rows": [

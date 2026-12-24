@@ -384,6 +384,17 @@ export interface AnimalSpecies {
   sunFromDegrees: number;
   sunToDegrees: number;
   tame?: TameRules;
+  lays?: LayRules;
+}
+
+/** Something that an animal leaves lying where it stands, such as an egg. */
+export interface LayRules {
+  /** An item that can be placed. That is how it lies there. */
+  itemType: Slug;
+  /** While it is awake. */
+  everyMillis: number;
+  /** While so many of them lie about it lays none. */
+  most: number;
 }
 
 /** How an animal that can be tamed takes a creature. */
@@ -946,8 +957,20 @@ export interface CreatureBody {
   dozingSince?: Tick;
   /** Item shown in the creature's hand attachment point. */
   heldItem?: Slug;
+  /**
+   * Its tools that are no longer new. One that has been used as often as it lasts is gone.
+   * Absent while all are new.
+   */
+  wear?: ToolWear[];
   /** Entity the head should turn toward (cosmetic). */
   gazeTargetId?: EntityId;
+}
+
+/** How often the tool in use has been used, of how often it lasts. */
+export interface ToolWear {
+  itemType: Slug;
+  used: number;
+  lasts: number;
 }
 
 /**
@@ -1165,11 +1188,24 @@ export interface Entity {
   job?: StationJob;
   /** What a creature put on this object. Taking the object away loses it. */
   work?: Work;
+  restoration?: Restoration;
   activity?: Activity;
 }
 
 export type EntityKind = "creature" | "animal" | "flora" | "water" | "resource_node" | "structure" | "furniture" | "item" | "prop" | "terrain_feature";
 export const EntityKindValues = ["creature", "animal", "flora", "water", "resource_node", "structure", "furniture", "item", "prop", "terrain_feature"] as const satisfies readonly EntityKind[];
+
+/**
+ * An old thing that can be built up again, one stage after the other. Whoever puts in what
+ * it wants brings it on.
+ */
+export interface Restoration {
+  /** How many stages are done. */
+  stage: number;
+  stages: number;
+  /** What it still takes for the next stage. Empty once it stands. */
+  wants: ItemStack[];
+}
 
 export interface Inventory {
   /**
@@ -2652,6 +2688,7 @@ export interface ObservedEntity {
   /** Only for a letter box: how many letters from visitors wait in it. */
   unreadLetters?: number;
   animal?: AnimalBody;
+  restoration?: Restoration;
   /** What is in something that holds things, for one who stands close by. */
   holds?: ItemStack[];
   /** Beside holds: how many more stacks fit in. */
@@ -3288,6 +3325,8 @@ export interface WorkshopRules {
   stations: StationRule[];
   objects: ObjectRule[];
   fishing?: FishingRule;
+  /** The item that food becomes when it goes off. Needed when any food does. */
+  spoiled?: Slug;
 }
 
 /**
@@ -3304,6 +3343,14 @@ export interface ItemRule {
   edible: boolean;
   stackLimit?: number;
   slotBonus?: number;
+  /** So many times a creature can work with it, and then it is worn out. Absent means for ever. */
+  lasts?: number;
+  /**
+   * Food that goes off: every morning so great a part of it, one in keepsDays, has turned into
+   * what spoiled food becomes. In something that holds things it keeps twice as long. Absent
+   * means that it keeps for ever.
+   */
+  keepsDays?: number;
   drinkable?: boolean;
   /** A creature that carries it can fish with it. */
   rod?: boolean;
@@ -3447,7 +3494,7 @@ export interface WorldEvent {
  * Typed event body discriminated by type. Adding a variant is a contract change
  * (docs/adr/0002).
  */
-export type WorldEventPayload = WorldStartedEvent | SimulationStateChangedEvent | ActionStatusChangedEvent | EntityCreatedEvent | EntityRemovedEvent | InventoryChangedEvent | StationJobChangedEvent | InspectedEvent | WaterTransferredEvent | ResourceChangedEvent | NeedBandChangedEvent | GrowthStageChangedEvent | EnvironmentSourceChangedEvent | BlocksChangedEvent | SnowCoverChangedEvent | MindPresenceChangedEvent | DozeChangedEvent | WorkChangedEvent | LetterPostedEvent | LettersReadEvent | FishedEvent | AnimalDeedEvent;
+export type WorldEventPayload = WorldStartedEvent | SimulationStateChangedEvent | ActionStatusChangedEvent | EntityCreatedEvent | EntityRemovedEvent | InventoryChangedEvent | StationJobChangedEvent | InspectedEvent | WaterTransferredEvent | ResourceChangedEvent | NeedBandChangedEvent | GrowthStageChangedEvent | EnvironmentSourceChangedEvent | BlocksChangedEvent | SnowCoverChangedEvent | MindPresenceChangedEvent | DozeChangedEvent | WorkChangedEvent | LetterPostedEvent | LettersReadEvent | FishedEvent | AnimalDeedEvent | ToolWornOutEvent | FoodSpoiledEvent | RestorationEvent;
 export const WorldEventPayloadDiscriminator = "type";
 
 export type WorldStartMode = "cold_start" | "restored";
@@ -3583,6 +3630,32 @@ export interface FishedEvent {
   cell: BlockPos;
   /** What hung on it. Absent when nothing did. */
   itemType?: Slug;
+}
+
+/** A tool has been used as often as it lasts, and is gone. */
+export interface ToolWornOutEvent {
+  type: "tool_worn_out";
+  creatureId: EntityId;
+  itemType: Slug;
+}
+
+/** In the morning some food has gone off, in a pack or in something that holds things. */
+export interface FoodSpoiledEvent {
+  type: "food_spoiled";
+  holderId: EntityId;
+  spoiled: ItemStack[];
+}
+
+/**
+ * Somebody brought something for an old thing that is being built up again. With done the
+ * stage is complete, and it looks different.
+ */
+export interface RestorationEvent {
+  type: "restoration";
+  entityId: EntityId;
+  restoration: Restoration;
+  assetId: Slug;
+  done: boolean;
 }
 
 /** Something between an animal and a creature, or that an animal does for all to hear. */
@@ -3729,6 +3802,8 @@ export interface WorldManifest {
   resourceSupplies?: ResourceSupply[];
   /** Small things that turn up on the island by themselves. Absent means none. */
   finds?: FindRules;
+  /** Old things that can be built up again. Absent means none. */
+  restorations?: RestorationRule[];
   /** The species of animal this world can hold. Absent means none. */
   animals?: AnimalSpecies[];
   /** Soil and shallow groundwater stores. A material without a profile has no root zone. */
@@ -3750,6 +3825,39 @@ export interface WorldManifest {
 }
 
 /**
+ * An entity of the opening world whose asset is the first of these stages. When the last
+ * stage is done it can be a light: by night it burns by itself, and things come ashore that
+ * need it.
+ */
+export interface RestorationRule {
+  label: string;
+  light?: boolean;
+  stages: RestorationStage[];
+}
+
+/**
+ * How it looks, and what it takes to get to the next one. The last stage wants nothing. All
+ * stages cover the same ground.
+ */
+export interface RestorationStage {
+  assetId: Slug;
+  wants: ItemStack[];
+}
+
+/**
+ * A map that is found once, and what lies where it leads: somewhere within so many metres of
+ * a spot.
+ */
+export interface BuriedThing {
+  words: string;
+  /** An item that can be placed. It lies there from the moment the map is found, and stays. */
+  itemType: Slug;
+  x: number;
+  z: number;
+  withinMeters: number;
+}
+
+/**
  * About once in everyMillis something small appears where no creature is near. What nobody
  * takes is gone after staysMillis.
  */
@@ -3759,6 +3867,7 @@ export interface FindRules {
   /** So many lie about at once at most. */
   most: number;
   kinds: FindKind[];
+  buried?: BuriedThing[];
   strays?: Stray[];
 }
 
@@ -3784,6 +3893,13 @@ export interface FindKind {
   weight: number;
   /** One of these is on it, as with a letter in a bottle. */
   words?: string[];
+  /**
+   * On it is one of the maps to something buried. It comes only while there is one that nobody
+   * has found.
+   */
+  maps?: boolean;
+  /** Only while a restored light burns by night. */
+  byLight?: boolean;
 }
 
 /**

@@ -109,6 +109,81 @@
       }
     },
     {
+      "assetId": "animal.hen",
+      "version": 1,
+      "category": "animal",
+      "source": {
+        "path": "assets/source/creatures/animal.hen.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/creatures/animal.hen.glb",
+        "sizeBytes": 48760,
+        "triangles": 408
+      },
+      "dimensionsVoxels": {
+        "x": 6,
+        "y": 12,
+        "z": 12
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.1875,
+          "y": 0,
+          "z": -0.3125
+        },
+        "max": {
+          "x": 0.1875,
+          "y": 0.75,
+          "z": 0.4375
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": false,
+      "animationClips": [
+        {
+          "name": "idle",
+          "loop": true,
+          "durationMillis": 2600
+        },
+        {
+          "name": "graze",
+          "loop": true,
+          "durationMillis": 1500
+        },
+        {
+          "name": "walk",
+          "loop": true,
+          "durationMillis": 620
+        },
+        {
+          "name": "run",
+          "loop": true,
+          "durationMillis": 360
+        },
+        {
+          "name": "rest",
+          "loop": true,
+          "durationMillis": 3600
+        },
+        {
+          "name": "sleep",
+          "loop": true,
+          "durationMillis": 4000
+        }
+      ],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Original design: brown island rabbit."
+      }
+    },
+    {
       "assetId": "animal.rabbit",
       "version": 1,
       "category": "animal",
@@ -511,6 +586,92 @@
       }
     },
     {
+      "assetId": "curio.compass",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/curios/curio.compass.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/curios/curio.compass.glb",
+        "sizeBytes": 5100,
+        "triangles": 12
+      },
+      "dimensionsVoxels": {
+        "x": 6,
+        "y": 2,
+        "z": 6
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.1875,
+          "y": 0,
+          "z": -0.1875
+        },
+        "max": {
+          "x": 0.1875,
+          "y": 0.125,
+          "z": 0.1875
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "curio.crate",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/curios/curio.crate.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/curios/curio.crate.glb",
+        "sizeBytes": 4728,
+        "triangles": 12
+      },
+      "dimensionsVoxels": {
+        "x": 8,
+        "y": 8,
+        "z": 8
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.25,
+          "y": 0,
+          "z": -0.25
+        },
+        "max": {
+          "x": 0.25,
+          "y": 0.5,
+          "z": 0.25
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
       "assetId": "curio.driftwood",
       "version": 1,
       "category": "prop",
@@ -537,6 +698,49 @@
         "max": {
           "x": 0.25,
           "y": 0.375,
+          "z": 0.125
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "curio.egg",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/curios/curio.egg.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/curios/curio.egg.glb",
+        "sizeBytes": 4724,
+        "triangles": 12
+      },
+      "dimensionsVoxels": {
+        "x": 4,
+        "y": 4,
+        "z": 4
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.125,
+          "y": 0,
+          "z": -0.125
+        },
+        "max": {
+          "x": 0.125,
+          "y": 0.25,
           "z": 0.125
         }
       },
@@ -581,6 +785,92 @@
           "x": 0.25,
           "y": 0.625,
           "z": 0.0625
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "curio.figurine",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/curios/curio.figurine.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/curios/curio.figurine.glb",
+        "sizeBytes": 4732,
+        "triangles": 12
+      },
+      "dimensionsVoxels": {
+        "x": 4,
+        "y": 7,
+        "z": 4
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.125,
+          "y": 0,
+          "z": -0.125
+        },
+        "max": {
+          "x": 0.125,
+          "y": 0.4375,
+          "z": 0.125
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "curio.map",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/curios/curio.map.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/curios/curio.map.glb",
+        "sizeBytes": 4724,
+        "triangles": 12
+      },
+      "dimensionsVoxels": {
+        "x": 6,
+        "y": 3,
+        "z": 6
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.1875,
+          "y": 0,
+          "z": -0.1875
+        },
+        "max": {
+          "x": 0.1875,
+          "y": 0.1875,
+          "z": 0.1875
         }
       },
       "footprint": {
@@ -726,6 +1016,49 @@
       }
     },
     {
+      "assetId": "curio.sea_chest",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/curios/curio.sea_chest.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/curios/curio.sea_chest.glb",
+        "sizeBytes": 4732,
+        "triangles": 12
+      },
+      "dimensionsVoxels": {
+        "x": 8,
+        "y": 6,
+        "z": 8
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.25,
+          "y": 0,
+          "z": -0.25
+        },
+        "max": {
+          "x": 0.25,
+          "y": 0.375,
+          "z": 0.25
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
       "assetId": "curio.sea_glass",
       "version": 1,
       "category": "prop",
@@ -839,6 +1172,49 @@
           "x": 0.1875,
           "y": 0.125,
           "z": 0.1875
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "curio.treasure_box",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/curios/curio.treasure_box.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/curios/curio.treasure_box.glb",
+        "sizeBytes": 4736,
+        "triangles": 12
+      },
+      "dimensionsVoxels": {
+        "x": 8,
+        "y": 6,
+        "z": 8
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.25,
+          "y": 0,
+          "z": -0.25
+        },
+        "max": {
+          "x": 0.25,
+          "y": 0.375,
+          "z": 0.25
         }
       },
       "footprint": {
@@ -2877,6 +3253,49 @@
           "yaw": 0
         }
       ],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "furniture.fence",
+      "version": 1,
+      "category": "furniture",
+      "source": {
+        "path": "assets/source/props/furniture.fence.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/furniture.fence.glb",
+        "sizeBytes": 1912,
+        "triangles": 12
+      },
+      "dimensionsVoxels": {
+        "x": 16,
+        "y": 14,
+        "z": 2
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.5,
+          "y": 0,
+          "z": -0.0625
+        },
+        "max": {
+          "x": 0.5,
+          "y": 0.875,
+          "z": 0.0625
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 1
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
       "provenance": {
         "author": "symbios",
         "tool": "symbios-voxel-pipeline",
@@ -4996,6 +5415,221 @@
           "yaw": 0
         }
       ],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "landmark.lighthouse",
+      "version": 1,
+      "category": "structure",
+      "source": {
+        "path": "assets/source/ruins/landmark.lighthouse.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/ruins/landmark.lighthouse.glb",
+        "sizeBytes": 1920,
+        "triangles": 12
+      },
+      "dimensionsVoxels": {
+        "x": 44,
+        "y": 160,
+        "z": 44
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -1.375,
+          "y": 0,
+          "z": -1.375
+        },
+        "max": {
+          "x": 1.375,
+          "y": 10,
+          "z": 1.375
+        }
+      },
+      "footprint": {
+        "width": 6,
+        "depth": 6
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "landmark.lighthouse_base",
+      "version": 1,
+      "category": "structure",
+      "source": {
+        "path": "assets/source/ruins/landmark.lighthouse_base.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/ruins/landmark.lighthouse_base.glb",
+        "sizeBytes": 1924,
+        "triangles": 12
+      },
+      "dimensionsVoxels": {
+        "x": 44,
+        "y": 44,
+        "z": 44
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -1.375,
+          "y": 0,
+          "z": -1.375
+        },
+        "max": {
+          "x": 1.375,
+          "y": 2.75,
+          "z": 1.375
+        }
+      },
+      "footprint": {
+        "width": 6,
+        "depth": 6
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "landmark.lighthouse_room",
+      "version": 1,
+      "category": "structure",
+      "source": {
+        "path": "assets/source/ruins/landmark.lighthouse_room.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/ruins/landmark.lighthouse_room.glb",
+        "sizeBytes": 1924,
+        "triangles": 12
+      },
+      "dimensionsVoxels": {
+        "x": 44,
+        "y": 150,
+        "z": 44
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -1.375,
+          "y": 0,
+          "z": -1.375
+        },
+        "max": {
+          "x": 1.375,
+          "y": 9.375,
+          "z": 1.375
+        }
+      },
+      "footprint": {
+        "width": 6,
+        "depth": 6
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "landmark.lighthouse_ruin",
+      "version": 1,
+      "category": "structure",
+      "source": {
+        "path": "assets/source/ruins/landmark.lighthouse_ruin.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/ruins/landmark.lighthouse_ruin.glb",
+        "sizeBytes": 1924,
+        "triangles": 12
+      },
+      "dimensionsVoxels": {
+        "x": 44,
+        "y": 20,
+        "z": 44
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -1.375,
+          "y": 0,
+          "z": -1.375
+        },
+        "max": {
+          "x": 1.375,
+          "y": 1.25,
+          "z": 1.375
+        }
+      },
+      "footprint": {
+        "width": 6,
+        "depth": 6
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "landmark.lighthouse_tower",
+      "version": 1,
+      "category": "structure",
+      "source": {
+        "path": "assets/source/ruins/landmark.lighthouse_tower.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/ruins/landmark.lighthouse_tower.glb",
+        "sizeBytes": 1928,
+        "triangles": 12
+      },
+      "dimensionsVoxels": {
+        "x": 44,
+        "y": 120,
+        "z": 44
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -1.375,
+          "y": 0,
+          "z": -1.375
+        },
+        "max": {
+          "x": 1.375,
+          "y": 7.5,
+          "z": 1.375
+        }
+      },
+      "footprint": {
+        "width": 6,
+        "depth": 6
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
       "provenance": {
         "author": "symbios",
         "tool": "symbios-voxel-pipeline",

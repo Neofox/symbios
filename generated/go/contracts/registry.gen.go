@@ -4,7 +4,7 @@
 package contracts
 
 // CurrentProtocolVersion is the contract set version (contracts/v1/VERSION).
-const CurrentProtocolVersion ProtocolVersion = "10.3.0"
+const CurrentProtocolVersion ProtocolVersion = "10.4.0"
 
 // SchemaBaseURI is the $id prefix of the v1 wire protocol.
 const SchemaBaseURI = "https://symbios.invalid/contracts/v1/"
@@ -97,6 +97,7 @@ var schemaLocations = map[string]string{
 	"AnimalMode":                    "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalMode",
 	"AnimalBody":                    "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalBody",
 	"AnimalSpecies":                 "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalSpecies",
+	"LayRules":                      "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/LayRules",
 	"AnimalTrust":                   "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalTrust",
 	"TameRules":                     "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/TameRules",
 	"AnimalHandling":                "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalHandling",
@@ -170,6 +171,7 @@ var schemaLocations = map[string]string{
 	"Aabb":                          "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/Aabb",
 	"ItemStack":                     "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/ItemStack",
 	"CreatureBody":                  "https://symbios.invalid/contracts/v1/creature-body.schema.json",
+	"ToolWear":                      "https://symbios.invalid/contracts/v1/creature-body.schema.json#/$defs/ToolWear",
 	"Needs":                         "https://symbios.invalid/contracts/v1/creature-body.schema.json#/$defs/Needs",
 	"NeedKind":                      "https://symbios.invalid/contracts/v1/creature-body.schema.json#/$defs/NeedKind",
 	"NeedBand":                      "https://symbios.invalid/contracts/v1/creature-body.schema.json#/$defs/NeedBand",
@@ -190,6 +192,7 @@ var schemaLocations = map[string]string{
 	"PoseUpdate":                    "https://symbios.invalid/contracts/v1/entity-delta.schema.json#/$defs/PoseUpdate",
 	"Entity":                        "https://symbios.invalid/contracts/v1/entity.schema.json",
 	"EntityKind":                    "https://symbios.invalid/contracts/v1/entity.schema.json#/$defs/EntityKind",
+	"Restoration":                   "https://symbios.invalid/contracts/v1/entity.schema.json#/$defs/Restoration",
 	"Inventory":                     "https://symbios.invalid/contracts/v1/entity.schema.json#/$defs/Inventory",
 	"ResourceNode":                  "https://symbios.invalid/contracts/v1/entity.schema.json#/$defs/ResourceNode",
 	"GrowthStage":                   "https://symbios.invalid/contracts/v1/entity.schema.json#/$defs/GrowthStage",
@@ -421,6 +424,9 @@ var schemaLocations = map[string]string{
 	"MindPresenceChangedEvent":      "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/MindPresenceChangedEvent",
 	"WorkChangedEvent":              "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/WorkChangedEvent",
 	"FishedEvent":                   "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/FishedEvent",
+	"ToolWornOutEvent":              "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/ToolWornOutEvent",
+	"FoodSpoiledEvent":              "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/FoodSpoiledEvent",
+	"RestorationEvent":              "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/RestorationEvent",
 	"AnimalDeedEvent":               "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/AnimalDeedEvent",
 	"LetterPostedEvent":             "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/LetterPostedEvent",
 	"LettersReadEvent":              "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/LettersReadEvent",
@@ -435,6 +441,9 @@ var schemaLocations = map[string]string{
 	"SceneryChange":                 "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/SceneryChange",
 	"WaterChange":                   "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/WaterChange",
 	"WorldManifest":                 "https://symbios.invalid/contracts/v1/world-manifest.schema.json",
+	"RestorationRule":               "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/RestorationRule",
+	"RestorationStage":              "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/RestorationStage",
+	"BuriedThing":                   "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BuriedThing",
 	"FindRules":                     "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/FindRules",
 	"Stray":                         "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/Stray",
 	"FindKind":                      "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/FindKind",
@@ -501,6 +510,7 @@ var factories = map[string]func() Contract{
 	"ActionOutcome":                 func() Contract { return new(ActionOutcome) },
 	"AnimalBody":                    func() Contract { return new(AnimalBody) },
 	"AnimalSpecies":                 func() Contract { return new(AnimalSpecies) },
+	"LayRules":                      func() Contract { return new(LayRules) },
 	"TameRules":                     func() Contract { return new(TameRules) },
 	"AnimalPrey":                    func() Contract { return new(AnimalPrey) },
 	"ApiError":                      func() Contract { return new(APIError) },
@@ -535,6 +545,7 @@ var factories = map[string]func() Contract{
 	"Aabb":                          func() Contract { return new(AABB) },
 	"ItemStack":                     func() Contract { return new(ItemStack) },
 	"CreatureBody":                  func() Contract { return new(CreatureBody) },
+	"ToolWear":                      func() Contract { return new(ToolWear) },
 	"Needs":                         func() Contract { return new(Needs) },
 	"DeskDraft":                     func() Contract { return new(DeskDraft) },
 	"DeskReply":                     func() Contract { return new(DeskReply) },
@@ -545,6 +556,7 @@ var factories = map[string]func() Contract{
 	"EntityDelta":                   func() Contract { return new(EntityDelta) },
 	"PoseUpdate":                    func() Contract { return new(PoseUpdate) },
 	"Entity":                        func() Contract { return new(Entity) },
+	"Restoration":                   func() Contract { return new(Restoration) },
 	"Inventory":                     func() Contract { return new(Inventory) },
 	"ResourceNode":                  func() Contract { return new(ResourceNode) },
 	"Growth":                        func() Contract { return new(Growth) },
@@ -727,6 +739,9 @@ var factories = map[string]func() Contract{
 	"MindPresenceChangedEvent":      func() Contract { return new(MindPresenceChangedEvent) },
 	"WorkChangedEvent":              func() Contract { return new(WorkChangedEvent) },
 	"FishedEvent":                   func() Contract { return new(FishedEvent) },
+	"ToolWornOutEvent":              func() Contract { return new(ToolWornOutEvent) },
+	"FoodSpoiledEvent":              func() Contract { return new(FoodSpoiledEvent) },
+	"RestorationEvent":              func() Contract { return new(RestorationEvent) },
 	"AnimalDeedEvent":               func() Contract { return new(AnimalDeedEvent) },
 	"LetterPostedEvent":             func() Contract { return new(LetterPostedEvent) },
 	"LettersReadEvent":              func() Contract { return new(LettersReadEvent) },
@@ -740,6 +755,9 @@ var factories = map[string]func() Contract{
 	"SceneryChange":                 func() Contract { return new(SceneryChange) },
 	"WaterChange":                   func() Contract { return new(WaterChange) },
 	"WorldManifest":                 func() Contract { return new(WorldManifest) },
+	"RestorationRule":               func() Contract { return new(RestorationRule) },
+	"RestorationStage":              func() Contract { return new(RestorationStage) },
+	"BuriedThing":                   func() Contract { return new(BuriedThing) },
 	"FindRules":                     func() Contract { return new(FindRules) },
 	"Stray":                         func() Contract { return new(Stray) },
 	"FindKind":                      func() Contract { return new(FindKind) },

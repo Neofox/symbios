@@ -29,8 +29,9 @@ type Entity struct {
 	PlacedItemType *Slug       `json:"placedItemType,omitzero"`
 	Job            *StationJob `json:"job,omitzero"`
 	// Work: What a creature put on this object. Taking the object away loses it.
-	Work     *Work     `json:"work,omitzero"`
-	Activity *Activity `json:"activity,omitzero"`
+	Work        *Work        `json:"work,omitzero"`
+	Restoration *Restoration `json:"restoration,omitzero"`
+	Activity    *Activity    `json:"activity,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
@@ -62,6 +63,19 @@ func (v EntityKind) Valid() bool {
 	}
 	return false
 }
+
+// Restoration: An old thing that can be built up again, one stage after the
+// other. Whoever puts in what it wants brings it on.
+type Restoration struct {
+	// Stage: How many stages are done.
+	Stage  int64 `json:"stage"`
+	Stages int64 `json:"stages"`
+	// Wants: What it still takes for the next stage. Empty once it stands.
+	Wants []ItemStack `json:"wants"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (Restoration) SchemaName() string { return "Restoration" }
 
 type Inventory struct {
 	// Capacity: Base inventory slots plus bonuses from the final carried items.

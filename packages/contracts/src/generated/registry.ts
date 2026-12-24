@@ -3,7 +3,7 @@
 
 import type * as T from "./types.ts";
 
-export const CURRENT_PROTOCOL_VERSION = "10.3.0";
+export const CURRENT_PROTOCOL_VERSION = "10.4.0";
 export const SCHEMA_BASE_URI = "https://symbios.invalid/contracts/v1/";
 
 /** Absolute schema location of every contract. */
@@ -46,6 +46,7 @@ export const schemaLocations = {
   AnimalMode: "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalMode",
   AnimalBody: "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalBody",
   AnimalSpecies: "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalSpecies",
+  LayRules: "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/LayRules",
   AnimalTrust: "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalTrust",
   TameRules: "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/TameRules",
   AnimalHandling: "https://symbios.invalid/contracts/v1/animal.schema.json#/$defs/AnimalHandling",
@@ -119,6 +120,7 @@ export const schemaLocations = {
   Aabb: "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/Aabb",
   ItemStack: "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/ItemStack",
   CreatureBody: "https://symbios.invalid/contracts/v1/creature-body.schema.json",
+  ToolWear: "https://symbios.invalid/contracts/v1/creature-body.schema.json#/$defs/ToolWear",
   Needs: "https://symbios.invalid/contracts/v1/creature-body.schema.json#/$defs/Needs",
   NeedKind: "https://symbios.invalid/contracts/v1/creature-body.schema.json#/$defs/NeedKind",
   NeedBand: "https://symbios.invalid/contracts/v1/creature-body.schema.json#/$defs/NeedBand",
@@ -139,6 +141,7 @@ export const schemaLocations = {
   PoseUpdate: "https://symbios.invalid/contracts/v1/entity-delta.schema.json#/$defs/PoseUpdate",
   Entity: "https://symbios.invalid/contracts/v1/entity.schema.json",
   EntityKind: "https://symbios.invalid/contracts/v1/entity.schema.json#/$defs/EntityKind",
+  Restoration: "https://symbios.invalid/contracts/v1/entity.schema.json#/$defs/Restoration",
   Inventory: "https://symbios.invalid/contracts/v1/entity.schema.json#/$defs/Inventory",
   ResourceNode: "https://symbios.invalid/contracts/v1/entity.schema.json#/$defs/ResourceNode",
   GrowthStage: "https://symbios.invalid/contracts/v1/entity.schema.json#/$defs/GrowthStage",
@@ -370,6 +373,9 @@ export const schemaLocations = {
   MindPresenceChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/MindPresenceChangedEvent",
   WorkChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/WorkChangedEvent",
   FishedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/FishedEvent",
+  ToolWornOutEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/ToolWornOutEvent",
+  FoodSpoiledEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/FoodSpoiledEvent",
+  RestorationEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/RestorationEvent",
   AnimalDeedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/AnimalDeedEvent",
   LetterPostedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/LetterPostedEvent",
   LettersReadEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/LettersReadEvent",
@@ -384,6 +390,9 @@ export const schemaLocations = {
   SceneryChange: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/SceneryChange",
   WaterChange: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/WaterChange",
   WorldManifest: "https://symbios.invalid/contracts/v1/world-manifest.schema.json",
+  RestorationRule: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/RestorationRule",
+  RestorationStage: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/RestorationStage",
+  BuriedThing: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BuriedThing",
   FindRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/FindRules",
   Stray: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/Stray",
   FindKind: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/FindKind",
@@ -457,6 +466,7 @@ export interface ContractTypes {
   AnimalMode: T.AnimalMode;
   AnimalBody: T.AnimalBody;
   AnimalSpecies: T.AnimalSpecies;
+  LayRules: T.LayRules;
   AnimalTrust: T.AnimalTrust;
   TameRules: T.TameRules;
   AnimalHandling: T.AnimalHandling;
@@ -530,6 +540,7 @@ export interface ContractTypes {
   Aabb: T.Aabb;
   ItemStack: T.ItemStack;
   CreatureBody: T.CreatureBody;
+  ToolWear: T.ToolWear;
   Needs: T.Needs;
   NeedKind: T.NeedKind;
   NeedBand: T.NeedBand;
@@ -550,6 +561,7 @@ export interface ContractTypes {
   PoseUpdate: T.PoseUpdate;
   Entity: T.Entity;
   EntityKind: T.EntityKind;
+  Restoration: T.Restoration;
   Inventory: T.Inventory;
   ResourceNode: T.ResourceNode;
   GrowthStage: T.GrowthStage;
@@ -781,6 +793,9 @@ export interface ContractTypes {
   MindPresenceChangedEvent: T.MindPresenceChangedEvent;
   WorkChangedEvent: T.WorkChangedEvent;
   FishedEvent: T.FishedEvent;
+  ToolWornOutEvent: T.ToolWornOutEvent;
+  FoodSpoiledEvent: T.FoodSpoiledEvent;
+  RestorationEvent: T.RestorationEvent;
   AnimalDeedEvent: T.AnimalDeedEvent;
   LetterPostedEvent: T.LetterPostedEvent;
   LettersReadEvent: T.LettersReadEvent;
@@ -795,6 +810,9 @@ export interface ContractTypes {
   SceneryChange: T.SceneryChange;
   WaterChange: T.WaterChange;
   WorldManifest: T.WorldManifest;
+  RestorationRule: T.RestorationRule;
+  RestorationStage: T.RestorationStage;
+  BuriedThing: T.BuriedThing;
   FindRules: T.FindRules;
   Stray: T.Stray;
   FindKind: T.FindKind;

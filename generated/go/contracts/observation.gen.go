@@ -106,8 +106,9 @@ type ObservedEntity struct {
 	WorkTitle *string `json:"workTitle,omitzero"`
 	// UnreadLetters: Only for a letter box: how many letters from visitors wait in
 	// it.
-	UnreadLetters *int64      `json:"unreadLetters,omitzero"`
-	Animal        *AnimalBody `json:"animal,omitzero"`
+	UnreadLetters *int64       `json:"unreadLetters,omitzero"`
+	Animal        *AnimalBody  `json:"animal,omitzero"`
+	Restoration   *Restoration `json:"restoration,omitzero"`
 	// Holds: What is in something that holds things, for one who stands close by.
 	Holds []ItemStack `json:"holds,omitzero"`
 	// FreeSlots: Beside holds: how many more stacks fit in.

@@ -20,6 +20,8 @@ type WorldManifest struct {
 	// Finds: Small things that turn up on the island by themselves. Absent means
 	// none.
 	Finds *FindRules `json:"finds,omitzero"`
+	// Restorations: Old things that can be built up again. Absent means none.
+	Restorations []RestorationRule `json:"restorations,omitzero"`
 	// Animals: The species of animal this world can hold. Absent means none.
 	Animals []AnimalSpecies `json:"animals,omitzero"`
 	// Soil and shallow groundwater stores. A material without a profile has no
@@ -42,15 +44,53 @@ type WorldManifest struct {
 // SchemaName returns the contract name used for validation.
 func (WorldManifest) SchemaName() string { return "WorldManifest" }
 
+// RestorationRule: An entity of the opening world whose asset is the first of
+// these stages. When the last stage is done it can be a light: by night it
+// burns by itself, and things come ashore that need it.
+type RestorationRule struct {
+	Label  string             `json:"label"`
+	Light  *bool              `json:"light,omitzero"`
+	Stages []RestorationStage `json:"stages"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (RestorationRule) SchemaName() string { return "RestorationRule" }
+
+// RestorationStage: How it looks, and what it takes to get to the next one.
+// The last stage wants nothing. All stages cover the same ground.
+type RestorationStage struct {
+	AssetID Slug        `json:"assetId"`
+	Wants   []ItemStack `json:"wants"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (RestorationStage) SchemaName() string { return "RestorationStage" }
+
+// BuriedThing: A map that is found once, and what lies where it leads:
+// somewhere within so many metres of a spot.
+type BuriedThing struct {
+	Words string `json:"words"`
+	// ItemType: An item that can be placed. It lies there from the moment the map
+	// is found, and stays.
+	ItemType     Slug    `json:"itemType"`
+	X            float64 `json:"x"`
+	Z            float64 `json:"z"`
+	WithinMeters float64 `json:"withinMeters"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (BuriedThing) SchemaName() string { return "BuriedThing" }
+
 // FindRules: About once in everyMillis something small appears where no
 // creature is near. What nobody takes is gone after staysMillis.
 type FindRules struct {
 	EveryMillis int64 `json:"everyMillis"`
 	StaysMillis int64 `json:"staysMillis"`
 	// Most: So many lie about at once at most.
-	Most   int64      `json:"most"`
-	Kinds  []FindKind `json:"kinds"`
-	Strays []Stray    `json:"strays,omitzero"`
+	Most   int64         `json:"most"`
+	Kinds  []FindKind    `json:"kinds"`
+	Buried []BuriedThing `json:"buried,omitzero"`
+	Strays []Stray       `json:"strays,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
@@ -80,6 +120,11 @@ type FindKind struct {
 	Weight   int64 `json:"weight"`
 	// Words: One of these is on it, as with a letter in a bottle.
 	Words []string `json:"words,omitzero"`
+	// Maps: On it is one of the maps to something buried. It comes only while
+	// there is one that nobody has found.
+	Maps *bool `json:"maps,omitzero"`
+	// ByLight: Only while a restored light burns by night.
+	ByLight *bool `json:"byLight,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.

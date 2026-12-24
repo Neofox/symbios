@@ -47,7 +47,10 @@
         { "$ref": "#/$defs/LetterPostedEvent" },
         { "$ref": "#/$defs/LettersReadEvent" },
         { "$ref": "#/$defs/FishedEvent" },
-        { "$ref": "#/$defs/AnimalDeedEvent" }
+        { "$ref": "#/$defs/AnimalDeedEvent" },
+        { "$ref": "#/$defs/ToolWornOutEvent" },
+        { "$ref": "#/$defs/FoodSpoiledEvent" },
+        { "$ref": "#/$defs/RestorationEvent" }
       ]
     },
     "WorldStartMode": {
@@ -257,6 +260,44 @@
         "bodyId": { "$ref": "block-world.schema.json#/$defs/WaterBodyId" },
         "cell": { "$ref": "common.schema.json#/$defs/BlockPos" },
         "itemType": { "$ref": "common.schema.json#/$defs/Slug", "description": "What hung on it. Absent when nothing did." }
+      }
+    },
+    "ToolWornOutEvent": {
+      "title": "ToolWornOutEvent",
+      "description": "A tool has been used as often as it lasts, and is gone.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "creatureId", "itemType"],
+      "properties": {
+        "type": { "const": "tool_worn_out" },
+        "creatureId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "itemType": { "$ref": "common.schema.json#/$defs/Slug" }
+      }
+    },
+    "FoodSpoiledEvent": {
+      "title": "FoodSpoiledEvent",
+      "description": "In the morning some food has gone off, in a pack or in something that holds things.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "holderId", "spoiled"],
+      "properties": {
+        "type": { "const": "food_spoiled" },
+        "holderId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "spoiled": { "type": "array", "minItems": 1, "maxItems": 64, "items": { "$ref": "common.schema.json#/$defs/ItemStack" } }
+      }
+    },
+    "RestorationEvent": {
+      "title": "RestorationEvent",
+      "description": "Somebody brought something for an old thing that is being built up again. With done the stage is complete, and it looks different.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "entityId", "restoration", "assetId", "done"],
+      "properties": {
+        "type": { "const": "restoration" },
+        "entityId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "restoration": { "$ref": "entity.schema.json#/$defs/Restoration" },
+        "assetId": { "$ref": "common.schema.json#/$defs/Slug" },
+        "done": { "type": "boolean" }
       }
     },
     "AnimalDeedEvent": {

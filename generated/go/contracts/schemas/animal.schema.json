@@ -117,6 +117,34 @@
         },
         "tame": {
           "$ref": "#/$defs/TameRules"
+        },
+        "lays": {
+          "$ref": "#/$defs/LayRules"
+        }
+      }
+    },
+    "LayRules": {
+      "title": "LayRules",
+      "description": "Something that an animal leaves lying where it stands, such as an egg.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemType", "everyMillis", "most"],
+      "properties": {
+        "itemType": {
+          "$ref": "common.schema.json#/$defs/Slug",
+          "description": "An item that can be placed. That is how it lies there."
+        },
+        "everyMillis": {
+          "description": "While it is awake.",
+          "type": "integer",
+          "minimum": 60000,
+          "maximum": 864000000
+        },
+        "most": {
+          "description": "While so many of them lie about it lays none.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
         }
       }
     },

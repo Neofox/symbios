@@ -54,6 +54,9 @@ type WorldEventPayload struct {
 	LettersReadEvent              *LettersReadEvent
 	FishedEvent                   *FishedEvent
 	AnimalDeedEvent               *AnimalDeedEvent
+	ToolWornOutEvent              *ToolWornOutEvent
+	FoodSpoiledEvent              *FoodSpoiledEvent
+	RestorationEvent              *RestorationEvent
 }
 
 // SchemaName returns the contract name used for validation.
@@ -106,6 +109,12 @@ func (u WorldEventPayload) Type() string {
 		return "fished"
 	case u.AnimalDeedEvent != nil:
 		return "animal_deed"
+	case u.ToolWornOutEvent != nil:
+		return "tool_worn_out"
+	case u.FoodSpoiledEvent != nil:
+		return "food_spoiled"
+	case u.RestorationEvent != nil:
+		return "restoration"
 	}
 	return ""
 }
@@ -179,6 +188,15 @@ func (u WorldEventPayload) MarshalJSONTo(enc *jsontext.Encoder) error {
 	}
 	if u.AnimalDeedEvent != nil {
 		v, n = u.AnimalDeedEvent, n+1
+	}
+	if u.ToolWornOutEvent != nil {
+		v, n = u.ToolWornOutEvent, n+1
+	}
+	if u.FoodSpoiledEvent != nil {
+		v, n = u.FoodSpoiledEvent, n+1
+	}
+	if u.RestorationEvent != nil {
+		v, n = u.RestorationEvent, n+1
 	}
 	if n != 1 {
 		return fmt.Errorf("contracts: WorldEventPayload needs exactly one variant, got %d", n)
@@ -266,6 +284,15 @@ func (u *WorldEventPayload) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "animal_deed":
 		u.AnimalDeedEvent = new(AnimalDeedEvent)
 		return json.Unmarshal(raw, u.AnimalDeedEvent, json.RejectUnknownMembers(true))
+	case "tool_worn_out":
+		u.ToolWornOutEvent = new(ToolWornOutEvent)
+		return json.Unmarshal(raw, u.ToolWornOutEvent, json.RejectUnknownMembers(true))
+	case "food_spoiled":
+		u.FoodSpoiledEvent = new(FoodSpoiledEvent)
+		return json.Unmarshal(raw, u.FoodSpoiledEvent, json.RejectUnknownMembers(true))
+	case "restoration":
+		u.RestorationEvent = new(RestorationEvent)
+		return json.Unmarshal(raw, u.RestorationEvent, json.RejectUnknownMembers(true))
 	}
 	return fmt.Errorf("contracts: WorldEventPayload: unknown type %q", probe.D)
 }
@@ -644,6 +671,64 @@ func (v FishedEvent) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain FishedEvent
 	p := plain(v)
 	p.Type = "fished"
+	return json.MarshalEncode(enc, p)
+}
+
+// ToolWornOutEvent: A tool has been used as often as it lasts, and is gone.
+type ToolWornOutEvent struct {
+	Type       string   `json:"type"`
+	CreatureID EntityID `json:"creatureId"`
+	ItemType   Slug     `json:"itemType"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (ToolWornOutEvent) SchemaName() string { return "ToolWornOutEvent" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v ToolWornOutEvent) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain ToolWornOutEvent
+	p := plain(v)
+	p.Type = "tool_worn_out"
+	return json.MarshalEncode(enc, p)
+}
+
+// FoodSpoiledEvent: In the morning some food has gone off, in a pack or in
+// something that holds things.
+type FoodSpoiledEvent struct {
+	Type     string      `json:"type"`
+	HolderID EntityID    `json:"holderId"`
+	Spoiled  []ItemStack `json:"spoiled"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (FoodSpoiledEvent) SchemaName() string { return "FoodSpoiledEvent" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v FoodSpoiledEvent) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain FoodSpoiledEvent
+	p := plain(v)
+	p.Type = "food_spoiled"
+	return json.MarshalEncode(enc, p)
+}
+
+// RestorationEvent: Somebody brought something for an old thing that is being
+// built up again. With done the stage is complete, and it looks different.
+type RestorationEvent struct {
+	Type        string      `json:"type"`
+	EntityID    EntityID    `json:"entityId"`
+	Restoration Restoration `json:"restoration"`
+	AssetID     Slug        `json:"assetId"`
+	Done        bool        `json:"done"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (RestorationEvent) SchemaName() string { return "RestorationEvent" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v RestorationEvent) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain RestorationEvent
+	p := plain(v)
+	p.Type = "restoration"
 	return json.MarshalEncode(enc, p)
 }
 

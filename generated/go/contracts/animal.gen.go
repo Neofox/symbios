@@ -69,10 +69,25 @@ type AnimalSpecies struct {
 	SunFromDegrees float64    `json:"sunFromDegrees"`
 	SunToDegrees   float64    `json:"sunToDegrees"`
 	Tame           *TameRules `json:"tame,omitzero"`
+	Lays           *LayRules  `json:"lays,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
 func (AnimalSpecies) SchemaName() string { return "AnimalSpecies" }
+
+// LayRules: Something that an animal leaves lying where it stands, such as an
+// egg.
+type LayRules struct {
+	// ItemType: An item that can be placed. That is how it lies there.
+	ItemType Slug `json:"itemType"`
+	// EveryMillis: While it is awake.
+	EveryMillis int64 `json:"everyMillis"`
+	// Most: While so many of them lie about it lays none.
+	Most int64 `json:"most"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (LayRules) SchemaName() string { return "LayRules" }
 
 // AnimalTrust: How an animal that can be tamed takes a creature.
 type AnimalTrust string

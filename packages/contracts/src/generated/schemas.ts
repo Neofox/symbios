@@ -1175,6 +1175,38 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "tame": {
             "$ref": "#/$defs/TameRules"
+          },
+          "lays": {
+            "$ref": "#/$defs/LayRules"
+          }
+        }
+      },
+      "LayRules": {
+        "title": "LayRules",
+        "description": "Something that an animal leaves lying where it stands, such as an egg.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "itemType",
+          "everyMillis",
+          "most"
+        ],
+        "properties": {
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug",
+            "description": "An item that can be placed. That is how it lies there."
+          },
+          "everyMillis": {
+            "description": "While it is awake.",
+            "type": "integer",
+            "minimum": 60000,
+            "maximum": 864000000
+          },
+          "most": {
+            "description": "While so many of them lie about it lays none.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32
           }
         }
       },
@@ -2618,12 +2650,47 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "description": "Item shown in the creature's hand attachment point.",
         "$ref": "common.schema.json#/$defs/Slug"
       },
+      "wear": {
+        "description": "Its tools that are no longer new. One that has been used as often as it lasts is gone. Absent while all are new.",
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 16,
+        "items": {
+          "$ref": "#/$defs/ToolWear"
+        }
+      },
       "gazeTargetId": {
         "description": "Entity the head should turn toward (cosmetic).",
         "$ref": "common.schema.json#/$defs/EntityId"
       }
     },
     "$defs": {
+      "ToolWear": {
+        "title": "ToolWear",
+        "description": "How often the tool in use has been used, of how often it lasts.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "itemType",
+          "used",
+          "lasts"
+        ],
+        "properties": {
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "used": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "lasts": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 100000
+          }
+        }
+      },
       "Needs": {
         "title": "Needs",
         "description": "Reserves in [0, 1]; 1 is fully satisfied, 0 is depleted. They fall slowly and are filled by eating, drinking and sleep (ADR 0032). An empty one does the body no harm.",
@@ -3188,6 +3255,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "$ref": "work.schema.json#/$defs/Work",
         "description": "What a creature put on this object. Taking the object away loses it."
       },
+      "restoration": {
+        "$ref": "#/$defs/Restoration"
+      },
       "activity": {
         "$ref": "#/$defs/Activity"
       }
@@ -3208,6 +3278,38 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "prop",
           "terrain_feature"
         ]
+      },
+      "Restoration": {
+        "title": "Restoration",
+        "description": "An old thing that can be built up again, one stage after the other. Whoever puts in what it wants brings it on.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stage",
+          "stages",
+          "wants"
+        ],
+        "properties": {
+          "stage": {
+            "description": "How many stages are done.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 16
+          },
+          "stages": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "wants": {
+            "description": "What it still takes for the next stage. Empty once it stands.",
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "common.schema.json#/$defs/ItemStack"
+            }
+          }
+        }
       },
       "Inventory": {
         "title": "Inventory",
@@ -4954,7 +5056,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^10\\.3\\.0$"
+        "pattern": "^10\\.4\\.0$"
       },
       "bundleId": {
         "$ref": "lab-start.schema.json#/$defs/LabDigest"
@@ -6376,7 +6478,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^10\\.3\\.0$"
+        "pattern": "^10\\.4\\.0$"
       },
       "checkpointVersion": {
         "type": "integer",
@@ -6695,7 +6797,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^10\\.3\\.0$"
+        "pattern": "^10\\.4\\.0$"
       },
       "bundleId": {
         "$ref": "#/$defs/LabDigest"
@@ -6872,7 +6974,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^10\\.3\\.0$"
+        "pattern": "^10\\.4\\.0$"
       },
       "profile": {
         "$ref": "#/$defs/LabProfile"
@@ -8281,6 +8383,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "animal": {
             "$ref": "animal.schema.json#/$defs/AnimalBody"
+          },
+          "restoration": {
+            "$ref": "entity.schema.json#/$defs/Restoration"
           },
           "holds": {
             "description": "What is in something that holds things, for one who stands close by.",
@@ -10310,13 +10415,17 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "objects": {
             "type": "array",
-            "maxItems": 64,
+            "maxItems": 96,
             "items": {
               "$ref": "#/$defs/ObjectRule"
             }
           },
           "fishing": {
             "$ref": "#/$defs/FishingRule"
+          },
+          "spoiled": {
+            "$ref": "common.schema.json#/$defs/Slug",
+            "description": "The item that food becomes when it goes off. Needed when any food does."
           }
         }
       },
@@ -10375,6 +10484,18 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "type": "integer",
             "minimum": 1,
             "maximum": 63
+          },
+          "lasts": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 100000,
+            "description": "So many times a creature can work with it, and then it is worn out. Absent means for ever."
+          },
+          "keepsDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Food that goes off: every morning so great a part of it, one in keepsDays, has turned into what spoiled food becomes. In something that holds things it keeps twice as long. Absent means that it keeps for ever."
           },
           "drinkable": {
             "type": "boolean"
@@ -10899,6 +11020,15 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           {
             "$ref": "#/$defs/AnimalDeedEvent"
+          },
+          {
+            "$ref": "#/$defs/ToolWornOutEvent"
+          },
+          {
+            "$ref": "#/$defs/FoodSpoiledEvent"
+          },
+          {
+            "$ref": "#/$defs/RestorationEvent"
           }
         ]
       },
@@ -11345,6 +11475,85 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           }
         }
       },
+      "ToolWornOutEvent": {
+        "title": "ToolWornOutEvent",
+        "description": "A tool has been used as often as it lasts, and is gone.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "creatureId",
+          "itemType"
+        ],
+        "properties": {
+          "type": {
+            "const": "tool_worn_out"
+          },
+          "creatureId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          }
+        }
+      },
+      "FoodSpoiledEvent": {
+        "title": "FoodSpoiledEvent",
+        "description": "In the morning some food has gone off, in a pack or in something that holds things.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "holderId",
+          "spoiled"
+        ],
+        "properties": {
+          "type": {
+            "const": "food_spoiled"
+          },
+          "holderId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "spoiled": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": {
+              "$ref": "common.schema.json#/$defs/ItemStack"
+            }
+          }
+        }
+      },
+      "RestorationEvent": {
+        "title": "RestorationEvent",
+        "description": "Somebody brought something for an old thing that is being built up again. With done the stage is complete, and it looks different.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "entityId",
+          "restoration",
+          "assetId",
+          "done"
+        ],
+        "properties": {
+          "type": {
+            "const": "restoration"
+          },
+          "entityId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "restoration": {
+            "$ref": "entity.schema.json#/$defs/Restoration"
+          },
+          "assetId": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "done": {
+            "type": "boolean"
+          }
+        }
+      },
       "AnimalDeedEvent": {
         "title": "AnimalDeedEvent",
         "description": "Something between an animal and a creature, or that an animal does for all to hear.",
@@ -11729,7 +11938,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^10\\.3\\.0$"
+        "pattern": "^10\\.4\\.0$"
       },
       "worldId": {
         "$ref": "common.schema.json#/$defs/WorldId"
@@ -11767,6 +11976,14 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "finds": {
         "$ref": "#/$defs/FindRules",
         "description": "Small things that turn up on the island by themselves. Absent means none."
+      },
+      "restorations": {
+        "description": "Old things that can be built up again. Absent means none.",
+        "type": "array",
+        "maxItems": 16,
+        "items": {
+          "$ref": "#/$defs/RestorationRule"
+        }
       },
       "animals": {
         "description": "The species of animal this world can hold. Absent means none.",
@@ -11831,6 +12048,95 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       }
     },
     "$defs": {
+      "RestorationRule": {
+        "title": "RestorationRule",
+        "description": "An entity of the opening world whose asset is the first of these stages. When the last stage is done it can be a light: by night it burns by itself, and things come ashore that need it.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label",
+          "stages"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "light": {
+            "type": "boolean"
+          },
+          "stages": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 17,
+            "items": {
+              "$ref": "#/$defs/RestorationStage"
+            }
+          }
+        }
+      },
+      "RestorationStage": {
+        "title": "RestorationStage",
+        "description": "How it looks, and what it takes to get to the next one. The last stage wants nothing. All stages cover the same ground.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "assetId",
+          "wants"
+        ],
+        "properties": {
+          "assetId": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "wants": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "common.schema.json#/$defs/ItemStack"
+            }
+          }
+        }
+      },
+      "BuriedThing": {
+        "title": "BuriedThing",
+        "description": "A map that is found once, and what lies where it leads: somewhere within so many metres of a spot.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "words",
+          "itemType",
+          "x",
+          "z",
+          "withinMeters"
+        ],
+        "properties": {
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 280
+          },
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug",
+            "description": "An item that can be placed. It lies there from the moment the map is found, and stays."
+          },
+          "x": {
+            "type": "number",
+            "minimum": -10000,
+            "maximum": 10000
+          },
+          "z": {
+            "type": "number",
+            "minimum": -10000,
+            "maximum": 10000
+          },
+          "withinMeters": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 32
+          }
+        }
+      },
       "FindRules": {
         "title": "FindRules",
         "description": "About once in everyMillis something small appears where no creature is near. What nobody takes is gone after staysMillis.",
@@ -11865,6 +12171,13 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "maxItems": 32,
             "items": {
               "$ref": "#/$defs/FindKind"
+            }
+          },
+          "buried": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "$ref": "#/$defs/BuriedThing"
             }
           },
           "strays": {
@@ -11953,6 +12266,14 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
               "maxLength": 280
             },
             "description": "One of these is on it, as with a letter in a bottle."
+          },
+          "maps": {
+            "type": "boolean",
+            "description": "On it is one of the maps to something buried. It comes only while there is one that nobody has found."
+          },
+          "byLight": {
+            "type": "boolean",
+            "description": "Only while a restored light burns by night."
           }
         }
       },
