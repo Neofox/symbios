@@ -371,7 +371,11 @@ func (m *Mind) scene(o contracts.Observation, p *pending) (Scene, map[string]Ref
 		if r := k.Rules[id]; r.Says == Gives || r.Says == Fells {
 			how := plain(r.Kind)
 			if r.Says == Fells {
-				how += " (felled)"
+				if known := k.Kinds[r.Kind]; known != nil && known.Is == "part of the landscape" {
+					how += " (dismantled)"
+				} else {
+					how += " (felled)"
+				}
 			} else if strings.HasPrefix(r.Kind, groundGroup) {
 				how += " (dug)"
 			}
@@ -612,11 +616,18 @@ func (m *Mind) hints(t thing) string {
 	switch {
 	case len(has) > 0:
 		out += ", has " + strings.Join(has, " and ") + " to take"
+		if !t.offersGather() {
+			out += " once there is room in your pack"
+		}
 	case t.offersGather():
 		out += ", something to take"
 	}
 	if t.scenery != nil && t.scenery.Clearable {
-		out += ", can be felled"
+		if t.clearing() == Dismantle {
+			out += ", can be dismantled for materials with fell"
+		} else {
+			out += ", can be felled"
+		}
 	}
 	if t.scenery != nil && t.scenery.Stage != nil {
 		out += ", " + string(*t.scenery.Stage)

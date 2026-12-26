@@ -277,6 +277,8 @@ func (m *Mind) build(o contracts.Observation, seen []thing, s *Step, last Verb, 
 		}
 		idea := Idea{Verb: GoTo, Thing: t.id, Kind: t.kind, Why: "The " + plain(t.kind) + " stands where it wants to build."}
 		switch {
+		case t.scenery.Stage == nil || t.offersGather() || len(t.products()) > 0 || m.Known.Places[t.id].preserve():
+			continue
 		case t.scenery.Clearable:
 			idea.Verb = Fell
 			return m.act(s, idea, t.felling(o), o), ""
@@ -442,13 +444,18 @@ func (m *Mind) otherSite(o contracts.Observation, s *Step, b *Building) outcome 
 	return how
 }
 
-// occupied says that something stands where it wants to build, such as its own
-// kiln. A plant it can fell, and a block it can work round.
+// Landmarks and known sources of supplies are worth choosing a different
+// site for. Taking them down should be a choice of its own.
+func (p *Place) preserve() bool {
+	return p != nil && (p.Is == "thing" || p.Is == "part of the landscape" || p.Shows)
+}
+
+// occupied says that something stands where it wants to build.
 func (m *Mind) occupied(o contracts.Observation, b *Building) bool {
 	across, deep := b.size()
 	lo, hi := middle(o, *b.Site), middle(o, contracts.BlockPos{X: b.Site.X + across - 1, Y: b.Site.Y, Z: b.Site.Z + deep - 1})
 	for _, p := range m.Known.Places { // in any order: one is enough
-		if p.Is == "thing" && p.At.X > lo.X-0.6 && p.At.X < hi.X+0.6 && p.At.Z > lo.Z-0.6 && p.At.Z < hi.Z+0.6 && p.At.Y > lo.Y-1.5 && p.At.Y < lo.Y+3 {
+		if p.preserve() && p.At.X > lo.X-0.6 && p.At.X < hi.X+0.6 && p.At.Z > lo.Z-0.6 && p.At.Z < hi.Z+0.6 && p.At.Y > lo.Y-1.5 && p.At.Y < lo.Y+3 {
 			return true
 		}
 	}
