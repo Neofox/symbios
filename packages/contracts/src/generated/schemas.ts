@@ -8754,7 +8754,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "ObservedScenery": {
         "title": "ObservedScenery",
-        "description": "Visible scenery. For a plant include stage, condition and obtainable products only. clearable and gatherable say whether clear and gather apply to it now.",
+        "description": "Visible scenery. Plants include stage and condition. Plants and finite sources can show gather products in reach with any required tool. A full pack can prevent gathering. clearable and gatherable say whether each action applies now.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -8773,7 +8773,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "looks": {
             "$ref": "common.schema.json#/$defs/Slug",
-            "description": "What it looks like, where the kind covers many different things, as landmark does."
+            "description": "The specific appearance when a non-plant kind covers several assets."
           },
           "position": {
             "$ref": "common.schema.json#/$defs/Vec3"

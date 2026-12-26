@@ -327,14 +327,14 @@ type ObservedWater struct {
 // SchemaName returns the contract name used for validation.
 func (ObservedWater) SchemaName() string { return "ObservedWater" }
 
-// ObservedScenery: Visible scenery. For a plant include stage, condition and
-// obtainable products only. clearable and gatherable say whether clear and
-// gather apply to it now.
+// ObservedScenery: Visible scenery. Plants include stage and condition. Plants
+// and finite sources can show gather products in reach with any required tool.
+// A full pack can prevent gathering. clearable and gatherable say whether each
+// action applies now.
 type ObservedScenery struct {
 	ID   SceneryID `json:"id"`
 	Kind Slug      `json:"kind"`
-	// Looks: What it looks like, where the kind covers many different things, as
-	// landmark does.
+	// Looks: The specific appearance when a non-plant kind covers several assets.
 	Looks      *Slug           `json:"looks,omitzero"`
 	Position   Vec3            `json:"position"`
 	Clearable  bool            `json:"clearable"`
