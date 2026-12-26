@@ -492,8 +492,8 @@ func TestIslandPlan4SceneryCoversExport(t *testing.T) {
 	}
 	// Scenery ids are stable (ADR 0012, scenery-ids.ts): each prop has its
 	// ledger number, keyed by asset and exported x and z, in ascending order.
-	// The ledger numbers 1365 keys densely; the 40 props stamped as blocks
-	// and two flower banks replanted on level ground retired their old keys.
+	// The ledger numbers 1363 keys densely; the 40 props plan 6 stamped as
+	// blocks retired theirs, and no other prop took them.
 	var ledger struct {
 		Next int            `json:"next"`
 		IDs  map[string]int `json:"ids"`
@@ -506,8 +506,8 @@ func TestIslandPlan4SceneryCoversExport(t *testing.T) {
 		t.Fatal(err)
 	}
 	numbers := slices.Sorted(maps.Values(ledger.IDs))
-	if ledger.Next != 1366 || len(numbers) != 1365 || numbers[0] != 1 || numbers[len(numbers)-1] != 1365 || len(slices.Compact(numbers)) != 1365 {
-		t.Fatalf("ledger next %d, %d keys, not numbered 1 to 1365", ledger.Next, len(ledger.IDs))
+	if ledger.Next != 1364 || len(numbers) != 1363 || numbers[0] != 1 || numbers[len(numbers)-1] != 1363 || len(slices.Compact(numbers)) != 1363 {
+		t.Fatalf("ledger next %d, %d keys, not numbered 1 to 1363", ledger.Next, len(ledger.IDs))
 	}
 	metres := func(v float64) string { return strconv.FormatFloat(v+0, 'f', -1, 64) }
 	used := map[int]bool{}
@@ -537,7 +537,7 @@ func TestIslandPlan4SceneryCoversExport(t *testing.T) {
 			retired[strings.Split(key, "@")[0]]++
 		}
 	}
-	if want := map[string]int{"prop.flower_bank": 2, "prop.boulder": 28, "prop.ruin_wall": 6, "prop.sea_stack": 3, "prop.ruined_arch": 1, "prop.stone_altar": 1, "prop.watchtower_ruin": 1}; !maps.Equal(retired, want) {
+	if want := map[string]int{"prop.boulder": 28, "prop.ruin_wall": 6, "prop.sea_stack": 3, "prop.ruined_arch": 1, "prop.stone_altar": 1, "prop.watchtower_ruin": 1}; !maps.Equal(retired, want) {
 		t.Errorf("retired ids %v, want %v", retired, want)
 	}
 }

@@ -5265,7 +5265,7 @@ export const StreamMessageFixtures: Readonly<Record<string, T.StreamMessage>> = 
   "heartbeat": {
     "blocks": {
       "revision": 0,
-      "fingerprint": "e4990e303d7b39b0"
+      "fingerprint": "4db2f8fd3e8f0beb"
     },
     "type": "heartbeat",
     "serverUnixMillis": 1796637602000,
@@ -11759,8 +11759,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "assets": [
                 "prop.flower_bank"
               ],
-              "width": 6,
-              "depth": 4,
+              "width": 2,
+              "depth": 2,
               "height": 2,
               "canopyRadius": 0,
               "shadePermille": 0,
@@ -11780,8 +11780,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "assets": [
                 "prop.flower_bank"
               ],
-              "width": 6,
-              "depth": 4,
+              "width": 2,
+              "depth": 2,
               "height": 2,
               "canopyRadius": 0,
               "shadePermille": 0,
@@ -11801,8 +11801,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "assets": [
                 "prop.flower_bank"
               ],
-              "width": 6,
-              "depth": 4,
+              "width": 2,
+              "depth": 2,
               "height": 2,
               "canopyRadius": 0,
               "shadePermille": 0,
@@ -11822,8 +11822,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "assets": [
                 "prop.flower_bank"
               ],
-              "width": 6,
-              "depth": 4,
+              "width": 2,
+              "depth": 2,
               "height": 2,
               "canopyRadius": 0,
               "shadePermille": 0,
@@ -11860,8 +11860,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "assets": [
                 "prop.flower_bank"
               ],
-              "width": 6,
-              "depth": 4,
+              "width": 2,
+              "depth": 2,
               "height": 2,
               "canopyRadius": 0,
               "shadePermille": 0,
@@ -11881,8 +11881,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "assets": [
                 "prop.flower_bank"
               ],
-              "width": 6,
-              "depth": 4,
+              "width": 2,
+              "depth": 2,
               "height": 2,
               "canopyRadius": 0,
               "shadePermille": 0,
@@ -20816,7 +20816,7 @@ export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = 
     "eventCursor": 41,
     "blocks": {
       "revision": 0,
-      "fingerprint": "e4990e303d7b39b0"
+      "fingerprint": "4db2f8fd3e8f0beb"
     },
     "entities": [
       {
@@ -21675,7 +21675,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "e4990e303d7b39b0"
+          "fingerprint": "4db2f8fd3e8f0beb"
         }
       }
     },
@@ -21688,7 +21688,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -21700,7 +21700,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -21712,7 +21712,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -21724,7 +21724,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -21736,7 +21736,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -21748,7 +21748,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -21760,7 +21760,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -21772,7 +21772,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -21784,7 +21784,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -21796,7 +21796,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -21808,7 +21808,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -21820,7 +21820,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -21832,7 +21832,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -21844,7 +21844,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -21856,7 +21856,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -21868,7 +21868,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -21880,7 +21880,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -21892,7 +21892,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -21904,7 +21904,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -21916,7 +21916,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -21928,7 +21928,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -21940,7 +21940,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -21952,7 +21952,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -21964,7 +21964,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -21976,7 +21976,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -21988,7 +21988,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -22000,7 +22000,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -22012,7 +22012,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -22024,7 +22024,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -22058,7 +22058,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 42,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -22178,7 +22178,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 46,
       "blocks": {
         "revision": 44,
-        "fingerprint": "31e3d712cbdfeb9c"
+        "fingerprint": "c0529f58d1282a49"
       }
     },
     {
@@ -22561,7 +22561,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 49,
-        "fingerprint": "72c4911b8b110a0c"
+        "fingerprint": "7f4a0ce7934e5c29"
       }
     },
   ],
@@ -22974,7 +22974,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "e4990e303d7b39b0"
+          "fingerprint": "4db2f8fd3e8f0beb"
         }
       }
     },
@@ -22987,7 +22987,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -22999,7 +22999,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -23139,7 +23139,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 45,
       "blocks": {
         "revision": 44,
-        "fingerprint": "169646a796aa701b"
+        "fingerprint": "8351cb7b984de121"
       }
     },
     {
@@ -23279,7 +23279,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "a102f1e5298ae931"
+        "fingerprint": "739528a0bd754cb9"
       }
     },
     {
@@ -23291,7 +23291,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "a102f1e5298ae931"
+        "fingerprint": "739528a0bd754cb9"
       }
     },
   ],
@@ -23704,7 +23704,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "e4990e303d7b39b0"
+          "fingerprint": "4db2f8fd3e8f0beb"
         }
       }
     },
@@ -23717,7 +23717,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -23729,7 +23729,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -23869,7 +23869,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 45,
       "blocks": {
         "revision": 44,
-        "fingerprint": "250e5df4d3b99209"
+        "fingerprint": "5cf17391ed688d57"
       }
     },
     {
@@ -24009,7 +24009,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "625ac5e0aa72fc04"
+        "fingerprint": "0942b92ec10958a6"
       }
     },
     {
@@ -24021,7 +24021,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "625ac5e0aa72fc04"
+        "fingerprint": "0942b92ec10958a6"
       }
     },
   ],
@@ -24434,7 +24434,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "e4990e303d7b39b0"
+          "fingerprint": "4db2f8fd3e8f0beb"
         }
       }
     },
@@ -24924,7 +24924,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "e4990e303d7b39b0"
+          "fingerprint": "4db2f8fd3e8f0beb"
         }
       }
     },
@@ -25092,7 +25092,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 42,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
     {
@@ -25191,7 +25191,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 43,
       "blocks": {
         "revision": 0,
-        "fingerprint": "e4990e303d7b39b0"
+        "fingerprint": "4db2f8fd3e8f0beb"
       }
     },
   ],
@@ -25604,7 +25604,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "e4990e303d7b39b0"
+          "fingerprint": "4db2f8fd3e8f0beb"
         }
       }
     },

@@ -13,14 +13,19 @@ import { openingPlants } from "./plant-founders.ts";
 const { world, ground } = islandBlocks();
 
 describe("W4 woodland", () => {
-  it("pins all pivots and the two flower banks replanted on level soil", () => {
-    // Retire the two pivots that clipped the hillside. The ID ledger keeps both entries.
+  it("roots the two flower banks at their original pivots while keeping the whole scenery ledger stable", () => {
+    // The flowers spread across the hillside. Only the central four cells carry roots.
     expect(world.props.filter(p => p.assetId === "prop.flower_bank")).toEqual([
-      { id: "scn_001364", assetId: "prop.flower_bank", x: -18.5, y: 6.5, z: 5, rotation: 0 },
-      { id: "scn_001365", assetId: "prop.flower_bank", x: -19, y: 6.5, z: 16, rotation: 1 },
+      { id: "scn_000001", assetId: "prop.flower_bank", x: -19.5, y: 6.5, z: 5, rotation: 0 },
+      { id: "scn_000002", assetId: "prop.flower_bank", x: -19.5, y: 6.5, z: 16, rotation: 1 },
     ]);
+    expect(world.plants.filter(p => p.species === "flora.flower_bank")).toMatchObject([
+      { ownerId: "scn_000001", width: 2, depth: 2, support: { x: 217, y: 28, z: 266 } },
+      { ownerId: "scn_000002", width: 2, depth: 2, support: { x: 217, y: 28, z: 288 } },
+    ]);
+    expect(catalog.assets.find(a => a.assetId === "prop.flower_bank")?.footprint).toEqual({ width: 6, depth: 4 });
     expect(createHash("sha256").update(JSON.stringify(world.props)).digest("hex"))
-      .toBe("cdc3cc0d26c31cf57e3fd84ce4502e54255000acbc050b48e37fd32d380eaffe");
+      .toBe("c5c17865f500c6dfb48ae159eaa8ec5aade79cc675b9cdc422732aec24e3ac0d");
   });
 
   it.each(["flora.flax", "flora.wheat", "flora.herb"])("places %s on the authored plots", species => {
