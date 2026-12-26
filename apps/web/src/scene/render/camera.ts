@@ -1,4 +1,4 @@
-import { MathUtils, OrthographicCamera, PerspectiveCamera, Vector3, type Camera } from "three";
+import { MathUtils, OrthographicCamera, PerspectiveCamera, Vector3 } from "three";
 
 /**
  * Observer camera (architecture §5): an elevated perspective three-quarter
@@ -89,7 +89,7 @@ export class CameraRig {
     this.#blend = 0;
   }
 
-  get active(): Camera {
+  get active(): PerspectiveCamera | OrthographicCamera {
     return this.#blend > 0.5 ? this.persp : this.ortho;
   }
 

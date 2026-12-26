@@ -267,16 +267,22 @@ export class Ground {
     return by < 0 ? undefined : this.#hit(bx, by, bz);
   }
 
-  /** The supporting bed behind a terrain ray hit. A side face belongs to its
-   * contiguous solid stack; a ceiling hit selects the bed in the space beneath. */
-  supportAtFace(point: { x: number; y: number; z: number }, normal: { x: number; y: number; z: number }): BlockPos | undefined {
+  /** The block immediately behind a drawn face, including walls and the underside of a roof. */
+  solidAtFace(point: { x: number; y: number; z: number }, normal: { x: number; y: number; z: number }): BlockPos | undefined {
     const { origin, blockMeters: b } = this.store.volume;
-    if (normal.y < -0.5) return this.supportBelow(point.x, point.y, point.z)?.block;
     const inside = b * 1e-4;
     const p = { x: Math.floor((point.x - normal.x * inside - origin.x) / b),
       y: Math.floor((point.y - normal.y * inside - origin.y) / b),
       z: Math.floor((point.z - normal.z * inside - origin.z) / b) };
-    if (!this.solidAt(p)) return undefined;
+    return this.solidAt(p) ? p : undefined;
+  }
+
+  /** The supporting bed behind a terrain ray hit. A side face belongs to its
+   * contiguous solid stack; a ceiling hit selects the bed in the space beneath. */
+  supportAtFace(point: { x: number; y: number; z: number }, normal: { x: number; y: number; z: number }): BlockPos | undefined {
+    if (normal.y < -0.5) return this.supportBelow(point.x, point.y, point.z)?.block;
+    const p = this.solidAtFace(point, normal);
+    if (!p) return undefined;
     while (this.solidAt({ ...p, y: p.y + 1 })) p.y++;
     return p;
   }
