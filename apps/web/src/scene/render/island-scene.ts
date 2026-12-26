@@ -831,8 +831,10 @@ export class IslandScene {
 
   /** A visible entity or scenery ID, a solid or liquid cell, or "sea" beyond the island volume. */
   pickTarget(x: number, y: number): string | BlockPos | undefined {
+    // A paused recording can have a stale clock and still show a coherent, verified frame.
+    const phase = this.driver?.info.phase;
     if (!this.ready || !this.#terrain || this.#terrain.busy || this.sync?.status.state !== "live" ||
-        this.driver?.info.phase !== "live" || this.driver.store.epoch !== this.ground?.store.epoch) return undefined;
+        (phase !== "live" && phase !== "stale") || this.driver?.store.epoch !== this.ground?.store.epoch) return undefined;
     this.#setPickRay(x, y);
     return pickVisible(this.#ray, this.#pickBlock(), this);
   }
