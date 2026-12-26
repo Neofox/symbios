@@ -24,6 +24,8 @@ func replayVisit(t *testing.T, l *life) {
 
 // A full pack need not cost it the comb or the tree. It makes room for
 // what it can see, and then finds another piece by what it has learned.
+// The runtime tells it food.honeycomb is material.honeycomb, as it has
+// to find out for itself what it can eat.
 func TestHoneyFromTheHive(t *testing.T) {
 	t.Parallel()
 	var full []contracts.ItemStack

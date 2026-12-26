@@ -383,9 +383,15 @@ func (m *Mind) about(o contracts.Observation, t thing, add adder) {
 	fresh := 1000 / (1 + 2*kind.Met + len(kind.Tried))
 	name := plain(t.kind)
 	// The patient stay a while with what they came to see for the first time.
-	if t.id == m.Known.Beside && m.Known.Places[t.id] != nil && kind.Stays*8000 < 28*c.Patient {
+	// For a still sight, time spent watching it from afar counts too.
+	const firstLook, stay = 4000, 8000
+	looked := kind.Stays * stay
+	if !t.alive() {
+		looked += kind.Times[Watch] * firstLook
+	}
+	if t.id == m.Known.Beside && m.Known.Places[t.id] != nil && looked < 28*c.Patient {
 		add(150+c.Patient/2, Idea{Verb: Stay, Thing: t.id, Kind: t.kind, Why: "It stays with the " + name + " for a while."},
-			contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: 8000}})
+			contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: stay}})
 	}
 	if t.trust() != "" {
 		m.company(t, add)
@@ -408,7 +414,7 @@ func (m *Mind) about(o contracts.Observation, t thing, add adder) {
 		}
 		if kind.Met == 0 && watched < 40*c.Careful {
 			add(250+c.Careful/2-t.cm/20, Idea{Verb: Watch, Thing: t.id, Kind: t.kind, Why: "It does not know the " + name + " yet, and watches it from here."},
-				contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: 4000}})
+				contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: firstLook}})
 			return
 		}
 		score := c.Curious*fresh/1000 - m.effort(t.cm)
