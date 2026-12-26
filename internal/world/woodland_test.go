@@ -8,7 +8,7 @@ import (
 
 func TestW4WoodlandIndex(t *testing.T) {
 	s := islandState(t)
-	if len(s.plants.Records) != 1181 {
+	if len(s.plants.Records) != 1190 {
 		t.Fatal("missing woodland", len(s.plants.Records))
 	}
 	pine, ok := s.plant("scn_000322") // dig-and-build.json clears it

@@ -83,6 +83,15 @@ func TestW6IslandRecipeActions(t *testing.T) {
 			if want := itemCount(&c.Inventory{Items: r.Inputs}, waterItem) * 1000; s.fields.ConsumedML != want {
 				t.Fatalf("consumed %d mL, want %d", s.fields.ConsumedML, want)
 			}
+			if r.RecipeID == "recipe.honey_cake" {
+				body := s.Entity(actor.ID).Creature
+				body.Needs.Satiety = 0.2
+				meal := workCommand(s, "cmd_eathoneycake", eatItem("food.cake"))
+				runRecipeAction(t, s, step, meal, 20)
+				if body.Needs.Satiety <= 0.2 || len(items(s, actor.ID)) != 0 {
+					t.Fatal("the cooked cake did not feed the creature")
+				}
+			}
 			if err := s.CheckFieldBalances(); err != nil {
 				t.Fatal(err)
 			}
