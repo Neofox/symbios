@@ -1,0 +1,103 @@
+package mind
+
+import (
+	"testing"
+
+	c "symbios/generated/go/contracts"
+)
+
+// Before it has learned about a source, distance conceals what it holds.
+// Once learned, a visible source is worth a visit just like a remembered one.
+func TestWalksBackForWhatItSaw(t *testing.T) {
+	m := New()
+	m.born(Birth{Seed: 17})
+	const item = "material.honeycomb"
+	o := c.Observation{Tick: 100, Scenery: []c.ObservedScenery{{
+		ID: "scn_000033", Kind: "scenery.beehive_tree", Stage: new(c.GrowthStageMature),
+		Position: c.Vec3{X: 8},
+	}}}
+	o.Self.Inventory = &c.Inventory{Capacity: 16}
+	m.Tick = o.Tick
+	m.Known.glimpse(o, o.Tick)
+	if m.offering(things(o), item) != nil {
+		t.Fatal("knew what the tree held from afar")
+	}
+
+	o.Tick++
+	o.Self.Transform.Position.X = 6
+	hive := &o.Scenery[0]
+	hive.Products, hive.Gatherable, hive.Clearable = []c.PlantProduct{{ItemType: item}}, true, true
+	m.Tick = o.Tick
+	m.Known.glimpse(o, o.Tick)
+	m.Known.learn(Idea{Verb: Gather, Thing: string(hive.ID), Kind: string(hive.Kind)}, Good, []Stack{{item, 1}}, o.Tick, 5)
+	o.Tick++
+	o.Self.Transform.Position.X = 0
+	hive.Products, hive.Gatherable, hive.Clearable = nil, false, false
+	m.Tick = o.Tick
+	m.Known.glimpse(o, o.Tick)
+	if p := m.Known.Places[string(hive.ID)]; p.Bared || p.Stood == nil || p.Stood.X != 6 {
+		t.Fatal("distance made it think the tree bare or forget where it stood")
+	}
+	step := &Step{Do: DoGet, Kind: item, Count: 1}
+	if !m.pluck(o, things(o), step, item) || m.Doing.Idea.Verb != GoTo || m.Doing.Idea.Thing != string(hive.ID) {
+		t.Fatal("did not walk towards the visible source")
+	}
+	o.Tick++
+	o.Self.Transform.Position.X = 6
+	m.Tick = o.Tick
+	m.Known.glimpse(o, o.Tick)
+	o.Self.Transform.Position.X = 0
+	if m.offering(things(o), item) != nil {
+		t.Fatal("walked back to a tree just seen bare")
+	}
+}
+
+func TestAnOakNeedsTheRightTool(t *testing.T) {
+	o := c.Observation{Scenery: []c.ObservedScenery{{
+		ID: "scn_000001", Kind: "flora.oak", Stage: new(c.GrowthStageMature), Clearable: true, Gatherable: true,
+		Products: []c.PlantProduct{{ItemType: "material.sap"}, {ItemType: "material.twig"}},
+	}}}
+	o.Self.Inventory = &c.Inventory{Capacity: 16, Items: []c.ItemStack{
+		{ItemType: "tool.knife", Quantity: 1}, {ItemType: "tool.axe", Quantity: 1},
+	}}
+	tree := things(o)[0]
+	if p := tree.harvest(o, []string{"material.sap"}); p == nil || p.ToolItemType == nil || *p.ToolItemType != "tool.knife" {
+		t.Fatal("tried to collect sap without a knife")
+	}
+	if p := tree.harvest(o, []string{"material.twig"}); p == nil || p.ToolItemType != nil || *p.ItemType != "material.twig" {
+		t.Fatal("tried to use a knife for a twig")
+	}
+	if p := tree.harvest(o, []string{"material.nut"}); p != nil {
+		t.Fatal("took something else in place of a nut")
+	}
+	if p := tree.felling(o).ClearParams; p.ToolItemType == nil || *p.ToolItemType != "tool.axe" {
+		t.Fatal("left its axe in the pack for a naturally grown oak")
+	}
+}
+
+// Automatic supply gathering and the choice of a building site must leave
+// a productive tree and a wreck alone. Deliberate clearing remains possible.
+func TestItSparesWhatCouldBeGathered(t *testing.T) {
+	for _, sc := range []c.ObservedScenery{
+		{ID: "scn_000033", Kind: "scenery.beehive_tree", Stage: new(c.GrowthStageMature), Products: []c.PlantProduct{{ItemType: "material.honeycomb"}}},
+		{ID: "scn_000045", Kind: "scenery.shipwreck", Products: []c.PlantProduct{{ItemType: "curio.sea_chest"}}},
+	} {
+		m := New()
+		m.born(Birth{Seed: 17})
+		sc.Gatherable, sc.Clearable = true, true
+		o := c.Observation{Tick: 100, Blocks: c.ObservedBlocks{BlockMeters: 0.5}, Scenery: []c.ObservedScenery{sc}}
+		m.Tick = o.Tick
+		m.Known.glimpse(o, o.Tick)
+		m.Known.saw(string(sc.Kind), Fells, "block.plank", true, o.Tick)
+		if m.quarry(o, things(o), &Step{Do: DoGet}, "block.plank") {
+			t.Errorf("took apart %s to fetch planks", sc.Kind)
+		}
+		b := &Building{Site: &c.BlockPos{}, Layers: [][]string{{"P"}}}
+		if !m.occupied(o, b) {
+			t.Errorf("chose to build over %s", sc.Kind)
+		}
+		if how, _ := m.fell(o, things(o), &Step{Do: DoFell, Thing: string(sc.ID)}, "", ""); how != acting || m.Doing.Command.Action.ClearParams == nil {
+			t.Errorf("could not deliberately take down %s", sc.Kind)
+		}
+	}
+}

@@ -223,6 +223,8 @@ func (i Idea) now() string {
 		return "digs up " + what
 	case Fell:
 		return "fells " + what
+	case Dismantle:
+		return "dismantles " + what
 	case Build:
 		return "lays " + plain(i.Kind)
 	case Rise:
@@ -314,6 +316,8 @@ func (e Moment) words() string {
 		did = "It dug up " + what
 	case Fell:
 		did = "It felled " + what
+	case Dismantle:
+		did = "It dismantled " + what
 	case Build:
 		did = "It laid " + plain(e.Kind)
 	case Rise, Sink:
@@ -546,6 +550,8 @@ func (r Result) words() string {
 		return "there is no such station that it knows of"
 	case "does_not_know_how":
 		return "it does not know how to make that, and would have to find out what it is made of"
+	case "only_by_dismantling":
+		return "there is nothing left to take without dismantling it"
 	case "only_by_felling":
 		return "there is nothing to pick, one would have to fell it"
 	case "nothing_drawn":
