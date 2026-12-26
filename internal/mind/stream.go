@@ -755,6 +755,11 @@ func (m *Mind) worthKnowing(from contracts.Vec3, inSight map[string]bool) []stri
 			w = 400 * k.sure(p, m.Tick, m.StepMS) / 1000
 		case p.Is == "thing" && strings.HasPrefix(p.Kind, "furniture."):
 			w = 350
+			if p.Went > 0 && m.Tick-p.Went < m.ticks(30*60_000) {
+				// The stool it just sat on still matters, even when
+				// every tree and pile nearby has something to take.
+				w = 800
+			}
 		case p.Good > 0:
 			w = 300 * k.sure(p, m.Tick, m.StepMS) / 1000
 		}

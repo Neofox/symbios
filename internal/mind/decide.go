@@ -445,7 +445,7 @@ func (m *Mind) about(o contracts.Observation, t thing, add adder) {
 			contracts.ActionParams{InspectParams: &contracts.InspectParams{TargetEntityID: t.entity.EntityID}})
 	}
 	if t.water != nil {
-		if untried(Drink) {
+		if untried(Drink) && t.canTaste(o) {
 			add(c.Curious*3/4-c.Careful/5+100, Idea{Verb: Drink, Thing: t.id, Kind: t.kind, Why: "It wonders whether this water is good to drink."},
 				contracts.ActionParams{DrinkParams: &contracts.DrinkParams{Source: &contracts.WaterSource{BodyID: t.water.BodyID, Cell: t.water.Nearest}}})
 		}
@@ -460,7 +460,7 @@ func (m *Mind) about(o contracts.Observation, t thing, add adder) {
 		return
 	}
 	// It tastes all kinds of things, but it does not bite what lives.
-	if untried(Eat) && !t.alive() && (t.entity == nil || t.cm <= near) {
+	if untried(Eat) && !t.alive() && t.canTaste(o) {
 		p := &contracts.EatParams{}
 		if t.entity != nil {
 			p.TargetEntityID = &t.entity.EntityID
@@ -470,7 +470,7 @@ func (m *Mind) about(o contracts.Observation, t thing, add adder) {
 		score, by, why := m.taste(t.kind, c.Curious/2-c.Careful/4+60, "It wonders whether the "+name+" is good to eat.")
 		add(score, Idea{Verb: Eat, Thing: t.id, Kind: t.kind, Layer: by, Why: why}, contracts.ActionParams{EatParams: p})
 	}
-	if kind.Tried[Eat] == Good && m.peckish() && (len(t.products()) > 0 || t.scenery == nil) {
+	if kind.Tried[Eat] == Good && m.peckish() && t.canTaste(o) && (len(t.products()) > 0 || t.scenery == nil) {
 		p := &contracts.EatParams{}
 		if t.entity != nil {
 			p.TargetEntityID = &t.entity.EntityID
@@ -554,6 +554,15 @@ func (m *Mind) atHand(t thing) bool {
 
 func (t thing) inReach() bool {
 	return t.scenery != nil && t.scenery.Clearable || t.offersGather() || len(t.products()) > 0
+}
+
+// It can reach farther with its hands than with its mouth. At the bank,
+// count to the water itself, not the top of the block it fills.
+func (t thing) canTaste(o contracts.Observation) bool {
+	if t.water != nil {
+		return distance(o.Self.Transform.Position, middle(o, t.open())) < 150
+	}
+	return t.cm < 150
 }
 
 // Leave room for the bulk of a wreck or a pile. Walking to its middle

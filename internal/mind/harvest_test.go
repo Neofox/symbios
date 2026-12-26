@@ -131,3 +131,43 @@ func TestItOnlyQuarriesLooseMaterials(t *testing.T) {
 		}
 	}
 }
+
+func TestGatheringReachIsNotEatingReach(t *testing.T) {
+	m := New()
+	m.born(Birth{Seed: 17})
+	o := c.Observation{Scenery: []c.ObservedScenery{{
+		ID: "scn_000033", Kind: "scenery.beehive_tree", Stage: new(c.GrowthStageMature),
+		Position: c.Vec3{X: 2.25}, Gatherable: true, Products: []c.PlantProduct{{ItemType: "material.honeycomb"}},
+	}}}
+	o.Self.Inventory = &c.Inventory{Capacity: 16}
+	pick := false
+	m.about(o, things(o)[0], func(_ int, i Idea, _ c.ActionParams) {
+		if i.Verb == Eat {
+			t.Error("tried a bite from outside eating range")
+		}
+		pick = pick || i.Verb == Gather
+	})
+	if !pick {
+		t.Error("ignored the comb in reach")
+	}
+}
+
+func TestRoomForEverythingInACrate(t *testing.T) {
+	m := New()
+	m.born(Birth{Seed: 17})
+	crate := c.ItemStack{ItemType: "curio.crate", Quantity: 1}
+	plank := c.ItemStack{ItemType: "block.plank", Quantity: 1}
+	o := c.Observation{Workshop: &c.WorkshopView{Recipes: []c.RecipeOffer{{
+		RecipeID: "recipe.open_crate", Inputs: []c.ItemStack{crate},
+		Outputs: []c.ItemStack{plank, {ItemType: "material.glass", Quantity: 2}, {ItemType: "material.rope", Quantity: 1}},
+	}}}}
+	o.Self.Inventory = &c.Inventory{Capacity: 2, Items: []c.ItemStack{crate, plank}}
+	for _, enough := range []bool{false, true} {
+		makeIt := false
+		m.makings(o, func(_ int, i Idea, _ c.ActionParams) { makeIt = makeIt || i.Verb == Make })
+		if makeIt != enough {
+			t.Errorf("with %d free places, would open the crate: %v", spare(o), makeIt)
+		}
+		o.Self.Inventory.Capacity++
+	}
+}

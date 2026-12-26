@@ -544,13 +544,15 @@ func (m *Mind) reach(o contracts.Observation, seen []thing, s *Step, last Verb, 
 	case t != nil && !walked && came == Result(contracts.ActionReasonCodeTargetOutOfRange):
 		// It stands beside it, and still a little too far off.
 		return nil, m.act(s, Idea{Verb: GoTo, Thing: t.id, Kind: t.kind}, t.approach(0.8), o), ""
-	case t != nil && t.water != nil && walked && came == Good && t.cm > 2*near && s.Tries < 3:
+	case t != nil && !walked && (s.Do == DoEat || s.Do == DoDrink) && !t.canTaste(o) && !t.iced():
+		return nil, m.act(s, Idea{Verb: GoTo, Thing: t.id, Kind: t.kind}, t.approach(1.2), o), ""
+	case t != nil && t.water != nil && walked && came == Good && (t.cm > 2*near || s.Do == DoDrink && !t.canTaste(o) && !t.iced()) && s.Tries < 3:
 		// Where it once stood there is no water now. It goes to what it sees.
 		if p := m.Known.Places[t.id]; p != nil {
 			p.Stood = nil
 		}
 		s.Tries++
-		return nil, m.act(s, Idea{Verb: GoTo, Thing: t.id, Kind: t.kind}, t.approach(1.2), o), ""
+		return nil, m.act(s, Idea{Verb: GoTo, Thing: t.id, Kind: t.kind}, t.approach(0.8), o), ""
 	case t != nil && (m.atHand(*t) && (t.water == nil || t.cm <= 2*near) || walked && came == Good):
 		s.Thing = t.id
 		return t, done, ""
@@ -1375,6 +1377,31 @@ func (m *Mind) spots(o contracts.Observation, across, deep int64) []contracts.Bl
 		}
 	}
 	return out
+}
+
+// For an unplanned placement it can wait for open ground. A stream
+// can cover a whole patch of otherwise level ground and a tree, a pile
+// or a bench can stretch either side of the single point it sees.
+func (m *Mind) openSpots(o contracts.Observation, across, deep int64) []contracts.BlockPos {
+	for _, w := range o.Water {
+		if w.Nearest.Y >= o.Blocks.Cell.Y && w.DistanceMeters < 2 {
+			return nil
+		}
+	}
+	seen := things(o)
+	return slices.DeleteFunc(m.spots(o, across, deep), func(at contracts.BlockPos) bool {
+		if m.Known.Avoid[cellName(at)] > m.Tick {
+			return true
+		}
+		lo := middle(o, at)
+		hi := middle(o, contracts.BlockPos{X: at.X + across - 1, Y: at.Y, Z: at.Z + deep - 1})
+		for _, t := range seen {
+			if t.water == nil && math.Abs(t.at.Y-lo.Y) < 2 && t.at.X > lo.X-1 && t.at.X < hi.X+1 && t.at.Z > lo.Z-1 && t.at.Z < hi.Z+1 {
+				return true
+			}
+		}
+		return false
+	})
 }
 
 // setDown sets a thing from its pack down beside it. Where there is no room it
