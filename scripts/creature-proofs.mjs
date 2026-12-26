@@ -43,7 +43,7 @@ const PROOFS = [
   [26, "A songbook and a place to paint", [["internal/mind", "TestSongbook.*|TestPainting.*"], ["internal/api", "TestPerformances.*"]]],
   [27, "Living landmarks and salvage", [
     ["internal/world", "TestLandmarkApproaches|TestLandmarkGrowth|TestW6IslandRecipeActions"],
-    ["internal/mind", "TestHoneyFromTheHive|TestSalvageTheWreck|TestWalksBackForWhatItSaw|TestAnOakNeedsTheRightTool|TestItSparesWhatCouldBeGathered"],
+    ["internal/mind", "TestHoneyFromTheHive|TestSalvageTheWreck|TestSalvageNeedsSeveralPlaces|TestItOnlyQuarriesLooseMaterials|TestWalksBackForWhatItSaw|TestAnOakNeedsTheRightTool|TestItSparesWhatCouldBeGathered"],
   ]],
 ];
 const TRIPS = [
