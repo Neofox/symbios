@@ -88,21 +88,46 @@
 .hud .left{position:absolute;inset:var(--gap) auto calc(var(--gap) + 5px) var(--gap);width:340px;display:flex;flex-direction:column;align-items:flex-start;gap:15px}
 .hud .world,.hud .picked{width:264px;flex:none}
 .hud .world{display:grid;gap:12px}
-.hud .world [data-key=sky]{display:grid;grid-template-columns:36px 1fr;column-gap:12px;align-items:center}
-.hud .world [data-key=sky]>.pic{width:36px;height:36px;grid-row:span 2}
-.hud .clock{display:flex;justify-content:space-between;align-items:baseline;font-variant-numeric:tabular-nums}
-.hud .clock b{font-size:26px;line-height:1.1;font-weight:700}
-.hud .clock span{font-size:19px;font-weight:600}
+.hud:not(.lab) .world{position:relative;flex-shrink:1;min-height:74px;padding:12px 15px}
+.hud .world .expand{position:absolute;right:4px;top:4px;width:36px;padding:0;color:var(--soft);background:none}
+.hud .expand .pic{width:14px;height:14px;rotate:180deg}
+.hud .expand[aria-expanded=true] .pic{rotate:0deg}
+.hud .clock{display:flex;gap:8px;align-items:center;margin-right:30px;line-height:1;font-variant-numeric:tabular-nums}
+.hud .clock b{font-size:23px;font-weight:700;letter-spacing:-.6px}
+.hud .clock>.pic{width:22px;height:22px;margin-left:4px}
+.hud .clock span{font-size:16px;font-weight:600}
+.hud .clock .state{margin-left:auto;font-size:13px;gap:5px}
+.hud .clock .state::before{width:7px;height:7px}
 .hud .season{grid-column:1/-1;display:flex;justify-content:space-between;gap:8px;margin-top:8px}
+.hud:not(.lab) .season{display:block;margin-top:5px;font-size:13px}
+.hud .world :is([data-key=body],[data-key=weather]){border-top:1px solid var(--well);padding-top:8px;margin-top:8px}
+.hud .activity{display:flex;gap:12px;justify-content:space-between;align-items:baseline;margin-bottom:6px;overflow-wrap:anywhere}
+.hud .activity .title{font-size:14px;font-weight:500;color:var(--soft);text-align:right}
 .hud .needs{display:grid;gap:5px}
-.hud .title+.needs{margin-top:6px}
-.hud .needs li{display:grid;grid-template-columns:18px 90px 1fr;gap:9px;align-items:center;font-size:14px}
+.hud .needs li{display:grid;grid-template-columns:18px 84px 1fr auto;gap:7px;align-items:center;font-size:14px}
+.hud .needs li b{min-width:34px;text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
 .hud .needs li:not(.good)>span:not(.meter){font-weight:700}
 .hud .needs .good>.pic{color:var(--soft)}
 .hud .needs .low>.pic{color:var(--low)}.hud .needs .bad>.pic{color:var(--bad)}
-.hud .held{margin-top:7px}
-.hud .picked{position:relative;max-height:45%}
+.hud .world:not(.expanded) .needs{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+.hud .world:not(.expanded) .needs li{grid-template-columns:16px 1fr;gap:3px 6px}
+.hud .world:not(.expanded) .needs .pic{width:16px;height:16px}
+.hud .world:not(.expanded) .needs li.good>span:not(.meter){display:none}
+.hud .world:not(.expanded) .needs :is(.low,.bad)>span:not(.meter){grid-row:2;grid-column:1/-1;font-size:12px;line-height:1.2}
+.hud .world:not(.expanded) .needs .meter{height:9px}
+.hud .held{margin-top:6px}
+.hud .world:not(.expanded) .held:not(.warn){display:none}
+.hud .picked{position:relative;max-height:45%;flex-shrink:1}
+.hud .picked dl>div{align-items:baseline;line-height:1.35}
+.hud .picked dt{flex-shrink:0;max-width:54%;overflow-wrap:anywhere}
+.hud .picked h1+dl,.hud .picked p+dl{margin-top:7px}
 .hud .picked h1{padding-right:34px;margin-bottom:4px}
+.hud .contents h2{margin:4px 0 7px;font-weight:500}
+.hud .contents dl>div{padding:4px 7px;gap:5px}
+.hud .picked:has(.contents){width:100%;max-width:340px}
+.hud .contents dt{max-width:84%;color:var(--ink)}
+.hud .contents dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 8px}
+.hud .contents dl>div:nth-child(4n+1),.hud .contents dl>div:nth-child(4n+2){background:var(--well)}
 .hud .picked .stock{margin-top:9px;border-top:1px solid var(--well);padding-top:7px}
 .hud .picked .stock h2{color:var(--ink);font-weight:700;margin-bottom:2px}
 .hud .picked .stock p{font-size:14px}
@@ -115,7 +140,13 @@
 .hud .tools>.row>button{padding:0 10px}
 .hud .tools h2{margin:12px 0 2px}
 .hud .tools>details{margin-top:10px}
-.hud .dock{flex:none;display:flex;gap:8px;padding:8px;width:max-content}
+.hud .dock{flex:none;display:flex;align-items:center;gap:5px;padding:6px;width:max-content}
+.hud .dock button{gap:7px;padding:0 10px}
+.hud .dock button:not([aria-pressed=true]){background:transparent}
+.hud .dock button:not(:disabled):hover{background:var(--well)}
+.hud .dock button[aria-pressed=true]:hover{background:var(--glow)}
+.hud .dock .small{width:36px;padding:0}
+.hud .dock .small[aria-pressed=true]{background:var(--well);color:var(--ink)}
 .hud .dock>*{flex:none}
 /* The bar stands at the foot, and Tools or the letters stand on it. */
 .hud .left>:is(.tools,.letters,.dock){margin-top:auto}
@@ -182,7 +213,6 @@
 .hud .tabs [aria-selected=true]{color:var(--ink)}
 .hud .tabs [aria-selected=true]::after{content:"";position:absolute;inset:auto 4px -2px;border-bottom:5px solid var(--glow)}
 .hud .page{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px 18px;scrollbar-width:thin;scrollbar-color:var(--side) transparent}
-.hud .mind footer{padding:9px 18px 11px;font-size:14px;line-height:1.35;color:var(--soft);border-top:2px solid var(--well)}
 .hud .grow{display:none}
 .hud .page>*+*{margin-top:18px}
 .hud .page h2{margin-bottom:5px}
@@ -198,7 +228,7 @@
 .hud .said::after{content:"";position:absolute;left:22px;top:100%;width:12px;height:6px;background:var(--say);box-shadow:-3px 6px 0 -3px var(--say)}
 .hud .thought{font-size:16px;line-height:1.5;font-style:italic}
 .hud .now [data-key=wonder]{margin-top:4px}
-.hud .now [data-key=doing]{min-height:104px;padding-top:16px;border-top:2px solid var(--well);margin-top:12px}
+.hud .now [data-key=doing]{padding-top:12px;border-top:2px solid var(--well);margin-top:12px}
 .hud .now .own.why{font-size:15px;font-style:italic;margin:2px 0 8px}
 .hud .built{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--soft)}
 .hud .built .meter{height:12px;--fill:var(--glow)}
@@ -302,7 +332,7 @@
 .retry{position:fixed;left:12px;top:12px;padding:9px 14px;font:600 15px var(--plain)}
 
 /* Between the two there is no room for the words on the bar, beside its mind. */
-@media(min-width:761px) and (max-width:1280px){
+@media(min-width:761px) and (max-width:1050px){
   .hud .dock button:has(>.pic){min-width:42px;padding:0 8px}
   .hud .dock .label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
@@ -310,34 +340,31 @@
   .hud .dock>button:has(.badge){position:relative}
   .hud .dock .badge{position:absolute;right:0;top:0;min-width:16px;height:16px;font-size:11px;padding:0 3px}
 }
-@media(min-width:761px) and (max-width:900px){.hud .dock{gap:6px}.hud .dock select{width:104px}}
-@media(min-width:761px) and (max-width:815px){.hud .dock{gap:3px}.hud .dock select{width:72px}.hud .dock button:has(>.pic){min-width:36px;width:36px}}
-
 /* ---- a phone: the island on top, its mind as a sheet above the bar. PHONE in ui.ts has the same width. */
 @media(max-width:760px){
   .hud{--gap:8px}
   .hud .left{inset:max(var(--gap),env(safe-area-inset-top)) var(--gap) calc(max(var(--gap),env(safe-area-inset-bottom)) + 4px);width:auto;gap:12px}
   .hud .card{box-shadow:0 4px 0 var(--side)}
   .hud .world{width:100%;gap:9px;padding:10px 14px}
-  .hud .world [data-key=sky]{grid-template-columns:27px auto 1fr auto;column-gap:9px;align-items:baseline}
-  .hud .world [data-key=sky]>.pic{width:27px;height:27px;grid-row:auto;align-self:center}
-  .hud .world .season{display:none}
-  .hud .clock{display:contents}
+  .hud:not(.lab) .world{padding:9px 13px}
+  .hud .world .expand{top:0}
   .hud .clock b{font-size:21px}
-  .hud .clock span{order:1}
-  .hud .needs{grid-template-columns:repeat(3,1fr);gap:4px 12px}
-  .hud .needs li{grid-template-columns:18px 1fr;gap:3px 7px}
-  .hud .needs li>span:not(.meter){display:none}
-  .hud .needs .meter{height:9px}
-  .hud .world .title{font-size:15px}
+  .hud .clock .pic{width:19px;height:19px}
+  .hud .world:not(.expanded) [data-key=body]{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding-top:6px;margin-top:6px}
+  .hud .world:not(.expanded) .held.warn{width:100%}
+  .hud .world:not(.expanded) .needs{flex:1;align-self:center;gap:6px;min-width:48%}
+  .hud .world:not(.expanded) .activity{margin:0;gap:6px;font-size:14px;flex-wrap:wrap;row-gap:1px}
+  .hud .world:not(.expanded) .activity .title{font-size:13px;text-align:left}
+  .hud .world:not(.expanded) .needs:has(.bad,.low){min-width:62%}
   .hud .picked{width:100%;max-height:30dvh}
+  .hud .picked:has(.contents){max-width:none;max-height:38dvh}
   .hud .left>:is(.world,.picked){order:-1}
   .hud .left>.away{width:100%;min-height:0;max-height:56dvh;margin-top:auto;z-index:2}
   .hud .left>.away:not([hidden])~.dock{margin-top:0}
   .hud .tools{width:100%;max-height:56dvh;z-index:2}
-  .hud .dock{width:100%;z-index:2}
+  .hud .dock{width:100%;z-index:2;justify-content:space-evenly}
   .hud .dock>button{flex:0 1 auto;padding:0 11px}
-  .hud .dock :not(.phone-picture)>.pic{display:none}
+  .hud .dock :not(.phone-picture,.small)>.pic{display:none}
   .hud .phone-picture>.label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .hud .phone-never{display:none}
   .hud .phone-only{display:inline-flex}
@@ -347,13 +374,11 @@
   .hud .cloth{border-width:6px;padding:8px}
   .hud .board{padding:22px 18px}
   .hud .sheet{padding:24px 26px}
-  .hud .dock select{flex:1 1 0;min-width:0}
   .hud .mind,.hud .mind[data-mind]{top:auto;right:var(--gap);left:var(--gap);bottom:calc(max(var(--gap),env(safe-area-inset-bottom)) + 80px);width:auto;height:auto;max-height:36dvh}
   .hud .mind[data-mind]{height:36dvh}
   .hud .mind[data-mind].tall{height:68dvh;max-height:68dvh}
   .hud .mind>header{padding:12px 56px 6px 16px}
   .hud .mind:not(.tall) :is(h1,.mood,.feels){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .hud .mind footer{padding:6px 16px 8px}
   .hud .mind[data-mind] .grow{display:inline-flex;position:absolute;top:8px;right:6px;padding:0;width:44px;background:none}
   .hud .mind.tall .grow{rotate:180deg}
   .hud .page{padding:12px 16px}
@@ -373,7 +398,9 @@
 @media(max-width:460px){
   .hud .dock button:has(>.pic)>.pic{display:block}
   .hud .dock .label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  .hud .dock{gap:4px}
+  .hud .dock{gap:2px}
+  .hud .dock>button{padding:0;flex:1;min-width:40px}
+  .hud .dock .small{width:auto}
 }
 @media(pointer:coarse){
   .hud :is(button,select,input){min-height:44px}
@@ -384,7 +411,9 @@
 @media(max-width:760px),(max-height:960px){.hud .left:has(>:is(.letters,.tools):not([hidden]))>.away{display:none}}
 /* A phone on its side has no room for both, and a low window none for the letters below it. */
 @media(max-height:520px){
-  .hud .world [data-key=body],.hud .left:has(>.letters:not([hidden]))>.world,.hud .letters form>.soft{display:none}
+  .hud .world:not(.expanded) [data-key=body],.hud .left:has(>.letters:not([hidden]))>.world,.hud .letters form>.soft{display:none}
+  .hud .world.expanded{max-height:52dvh}
+  .hud .picked{max-height:48dvh}
   .hud .letters{min-height:0}
   .hud .letters>h1{padding-block:8px 5px}
 }

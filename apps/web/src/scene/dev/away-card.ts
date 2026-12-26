@@ -4,8 +4,7 @@ import { islandTime } from "./mind-panel.ts";
 import { el, picture } from "./ui.ts";
 
 /**
- * "While you were away": the lines of away.ts on a card. It comes by itself, so it never asks for the
- * keyboard focus. A title or a name in it is somebody's text, so it goes to the page as text only.
+ * "While you were away": the lines of away.ts on a card. The recap waits behind the hourglass until opened. A title or a name in it is somebody's text, so it goes to the page as text only.
  */
 
 type Clock = Pick<ClockRules, "dayLengthMillis" | "startTimeOfDay" | "stepMillis">;
@@ -64,7 +63,7 @@ export class AwayCard {
   }
 
   /** `first` is for one who was never here before. */
-  show(span: string, lines: readonly Line[], first = false): void {
+  prepare(span: string, lines: readonly Line[], first = false): void {
     this.#title.textContent = first ? "What happened lately" : "While you were away";
     this.#span.textContent = span;
     this.#list.textContent = "";
@@ -82,6 +81,6 @@ export class AwayCard {
       } else item.append(text);
       this.#list.append(item);
     }
-    this.open = true;
+    this.#changed();
   }
 }

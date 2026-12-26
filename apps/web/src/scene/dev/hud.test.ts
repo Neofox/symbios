@@ -214,3 +214,35 @@ it("reads the order from the board and updates only what is still missing and wh
   expect(said({ type: "traded", done: true, trade: { wants: [], gives } })).toBe("Moss got a kite in trade");
   expect(said({ type: "entity_removed", reason: "sailed_away" })).toBe("the boat sailed away");
 });
+
+it("keeps the weather breakdown and precise need values behind one overview control", () => {
+  expect(html(state)).not.toContain("<b>62%</b>");
+  const expanded = worldBlocks(state, true).map(b => b.html).join("");
+  for (const word of ["<b>62%</b>", "Daylight", "Humidity", "Wind"]) expect(expanded).toContain(word);
+});
+
+it("gives the pack its own list without repeating the activity on the island card", () => {
+  const items = ["material.twig", "food.berry", "tool.rod", "material.thread"].map(itemType => ({ itemType, quantity: 1 }));
+  const pack = pickedBlocks({ ...creature, inventory: { capacity: 16, items } }, state)[0]!.html;
+  expect(pack).toContain("4 / 16 slots");
+  expect(pack).toContain("<dt>Fishing rod</dt><dd>1</dd>");
+  expect(pack).not.toContain("Walking");
+});
+
+it("shows practical uses, ingredients and light without listing internal action names", () => {
+  const rules = islandManifest as unknown as Pick<HudState, "workshop" | "recipes">;
+  const view = (asset: string) => pickedBlocks({ id: "ent_000071", kind: "furniture", assetId: asset, placedItemType: asset, construction: { state: "complete" } } as Entity, { ...state, ...rules })[0]!.html;
+  expect(view("furniture.table")).toContain("4 planks and 2 twigs");
+  expect(view("furniture.lantern")).toContain("3 m");
+  expect(view("furniture.bed")).toContain("Sleep or rest");
+  expect(view("curio.shell")).toContain("Wind chime");
+  expect(view("station.workbench")).toContain("Makes");
+  expect(view("station.workbench")).not.toContain("inspect");
+});
+
+it("distinguishes a paused recording from a stalled connection", () => {
+  const stopped = { ...state, info: { ...state.info, phase: "stale" as const } };
+  expect(html(stopped)).toContain("Stale");
+  expect(html({ ...stopped, streamName: "day", replayPaused: true })).toContain("Paused");
+  expect(html({ ...stopped, streamName: "day", replayPaused: true, info: { ...state.info, phase: "fatal" } })).toContain("Fatal");
+});
