@@ -513,7 +513,7 @@ func TestRestoreGatherDuration(t *testing.T) {
 // derived geometry and transient work.
 //
 // These pins leave the animals out (withoutAnimals). The island now
-// opens with nine more plants, including two resited flower banks. Their
+// opens with nine more plants, including both original flower banks. Their
 // prepaid stock, root demand and shade are part of the reference state.
 // The rest of the test covers the whole state.
 func TestCheckpoint20Island(t *testing.T) {
@@ -527,13 +527,13 @@ func TestCheckpoint20Island(t *testing.T) {
 		tick contracts.Tick
 		hash string
 	}{
-		{0, "ff7ec8bd86cec0ae2479ea10548a8129743f02fe09a0c618bbb4567e95beb558"},
-		{3001, "45aa94adee0f926ae210dc6b245571c343abf6fab1863522082ece110b3c2746"},
-		{12000, "f61d951f524087cc0559c7d0558414be1144702012aa993aefde465524c77f5d"},
+		{0, "831e3834cbf1bb8805a56379c2daf569f609e10a8ba0218460c7db52e230c3b0"},
+		{3001, "093394be8ab4f33cf8efbc55ea23e68c453ead9381da97676f2c9c2f819f9ddc"},
+		{12000, "caf5450f70c7ff518893dfa3485b764b18ce12fe20a9a3001298f0d47660a03b"},
 		// The largest checkpoint of the first simulated day under format 16,
 		// on the island before W2.2. The W2.2 island's checkpoint keeps
 		// growing through the day.
-		{51000, "78ce4c3cb4bd7c3be84c5019721c08ba3f0aa446c6da3521f9b6d902bf7d5207"},
+		{51000, "9625ed6ae0575030c05a8988bc4eb54d06e61423f6f9d795e248c6d4399ffa71"},
 	} {
 		for s.Tick < tc.tick {
 			out, err := k.Step(s)

@@ -3,7 +3,7 @@
 // (worlds/island/entities.json), their founders' supports, the seed lots and
 // the geology's protected boxes (worlds/island/manifest.json, copied to the
 // WorldManifest contract fixture). It refuses, before writing anything, a
-// plant stage whose box differs from its asset's and a founder or stand that
+// plant stage whose box differs from its root footprint and a stand that
 // does not stand clear on full support.
 //
 //   node tools/island-sync.ts
@@ -38,8 +38,12 @@ const catalog = JSON.parse(readFileSync(`${repo}assets/runtime/manifest.json`, "
 };
 const assets = new Map(catalog.assets.map((a) => [a.assetId, a]));
 const problems: string[] = [];
-// A stage's box is its asset's: the same footprint and as many layers as the
-// model is tall. Herb and mushroom stands keep one more layer for growth.
+// A flower bank spreads across the hillside around a level 2 × 2 root bed.
+// All other stems occupy their asset's full footprint.
+function roots(asset: (typeof catalog.assets)[number]) {
+  return asset.assetId === "prop.flower_bank" ? { width: 2, depth: 2 } : asset.footprint;
+}
+// Herb and mushroom stands keep one more layer than their models for growth.
 for (const sp of manifest.vegetation.species as { slug: string; stages: { stage: string; assets: string[]; width: number; depth: number; height: number }[] }[]) {
   for (const st of sp.stages) {
     for (const id of st.assets) {
@@ -49,8 +53,9 @@ for (const sp of manifest.vegetation.species as { slug: string; stages: { stage:
         continue;
       }
       const layers = Math.max(1, Math.ceil(a.boundsMeters.max.y / blockMeters)) + (sp.slug === "flora.herb" || sp.slug === "flora.mushroom" ? 1 : 0);
-      if (st.width !== a.footprint.width || st.depth !== a.footprint.depth || st.height !== layers) {
-        problems.push(`${sp.slug} ${st.stage}: box ${st.width}×${st.depth}×${st.height}, ${id} is ${a.footprint.width}×${a.footprint.depth}×${layers}`);
+      const { width, depth } = roots(a);
+      if (st.width !== width || st.depth !== depth || st.height !== layers) {
+        problems.push(`${sp.slug} ${st.stage}: box ${st.width}×${st.depth}×${st.height}, ${id} needs ${width}×${depth}×${layers}`);
       }
     }
   }
@@ -71,8 +76,8 @@ for (const sp of manifest.vegetation.species as { slug: string; stages: { stage:
   ].filter((f) => plantAssets.has(f.assetId));
   const owner = new Map<string, string>();
   for (const f of founders) {
-    const a = assets.get(f.assetId)!;
-    const [w, d] = f.rotation % 2 ? [a.footprint.depth, a.footprint.width] : [a.footprint.width, a.footprint.depth];
+    const { width, depth } = roots(assets.get(f.assetId)!);
+    const [w, d] = f.rotation % 2 ? [depth, width] : [width, depth];
     const bx = Math.floor((f.x - origin.x) / blockMeters - w / 2 + 0.5);
     const bz = Math.floor((f.z - origin.z) / blockMeters - d / 2 + 0.5);
     const h = cellH(f.x, f.z);
