@@ -39,7 +39,7 @@ import { EntityRegistry, FIXTURES } from "./entities.ts";
 import { closeEnough, looksAt, type Sight } from "./indoors.ts";
 import { painted, voxelMaterial, sceneUniforms } from "./materials.ts";
 import { RenderMetrics } from "./metrics.ts";
-import { buildProps, type PropField } from "./props.ts";
+import { buildProps, pickScenery, type PropField } from "./props.ts";
 import { BlockTerrain, SHADOW_LAYER, underground, type BlockTerrainStats } from "./terrain-lod.ts";
 import { measure, timed } from "../timing.ts";
 import { Readiness } from "./readiness.ts";
@@ -694,6 +694,7 @@ export class IslandScene {
     this.#terrain?.update(cam, this.renderer.domElement.height);
     this.props?.update(cam, this.renderer.domElement.height, sightline, dt);
     this.vegetation?.update(cam, this.renderer.domElement.height, sightline, dt);
+    this.vegetation?.flyBees(this.rig.persp.position, this.drawnMillis, weather);
     this.#shadows.vegetation(this.vegetation?.shadowRevision);
     this.#scatter?.update(cam, this.renderer.domElement.height);
     if (this.entities.shadowRevision !== this.#casterRevision) {
@@ -821,7 +822,7 @@ export class IslandScene {
     this.#setPickRay(x, y);
     const ground = this.#terrain && this.#pickBlock()?.distance;
     const hit = this.entities.pickHit(this.#ray, ground);
-    return this.vegetation?.pick(this.#ray, hit?.distance ?? ground) ?? hit?.id;
+    return pickScenery(this.#ray, [this.props?.group, this.vegetation?.group], hit?.distance ?? ground) ?? hit?.id;
   }
 
   /**

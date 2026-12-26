@@ -500,7 +500,7 @@ func TestW3FieldSocketLocalOrigin(t *testing.T) {
 func TestW3FieldSocketInstalledNatural(t *testing.T) {
 	t.Setenv("SYMBIOS_DATABASE_URL", "unusable")
 	server, start := fieldServer(t, "island", "")
-	if start.Experiment != (contracts.LabExperiment{CaseID: "island", Arm: "single"}) || start.Blocks.Fingerprint != "0a934a588af3a329" {
+	if start.Experiment != (contracts.LabExperiment{CaseID: "island", Arm: "single"}) || start.Blocks.Fingerprint != "e4990e303d7b39b0" {
 		t.Fatal("wrong installed lab start", start.Experiment, start.Blocks.Fingerprint)
 	}
 	a := openFields(t, server, start)

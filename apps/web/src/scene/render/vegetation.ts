@@ -1,13 +1,16 @@
-import type { Entity, LabPlant, PlantKey, PublicPlant, StaticProp } from "@symbios/contracts";
-import { Group, InstancedMesh, Matrix4, type Raycaster } from "three";
+import type { Entity, Environment, LabPlant, PlantKey, PublicPlant, StaticProp } from "@symbios/contracts";
+import { Group, Matrix4, type Raycaster, type Vector3 } from "three";
 import type { BlockStore } from "../blocks/store.ts";
 import type { AssetLibrary, AssetPiece, AssetTemplate } from "./assets.ts";
+import { HIVE, HiveFlight } from "./bees.ts";
 import { surfaceCenter } from "./field-overlay.ts";
-import { buildInstanceField, type PlacementPose, type PropField } from "./props.ts";
+import { buildInstanceField, pickScenery, type PlacementPose, type PropField } from "./props.ts";
 
 const GROWTH = "flora.growth";
 /** A bare (leafless) plant draws as its asset's `.bare` variant: trunk and branches, no crown. */
 const BARE = ".bare";
+// Authored landmarks keep their own shape through every season, even under stress.
+const landmarks = new Set([HIVE, "prop.flower_bank", "flora.giant_mushroom"]);
 const families: Record<string, string> = {
   "flora.apple_tree": "orchard", "flora.plum": "orchard", "flora.oak_tree.large": "oak",
   "flora.pine.small": "pine", "flora.pine.tall": "pine", "flora.birch.small": "birch",
@@ -24,7 +27,7 @@ function appearance(p: PublicPlant, condition?: number) {
   const small = family === "pine" || family === "round" || family === "birch";
   const seed = p.products.find(x => x.itemType.startsWith("seed."));
   // A harvested crop retains its committed stage but loses its seed heads.
-  const stage = p.stage === "fruiting" && !family && (!seed || seed.fill === "empty") ? "mature" : p.stage;
+  const stage = p.stage === "fruiting" && !family && !landmarks.has(p.assetId) && (!seed || seed.fill === "empty") ? "mature" : p.stage;
   const harvested = (family === "oak" && stock("food.nut") === "empty")
     || (family === "herb" && stock("material.herb") === "empty")
     || (family === "mushroom" && stock("material.mushroom") === "empty");
@@ -33,7 +36,7 @@ function appearance(p: PublicPlant, condition?: number) {
   const variant = family && (stage === "seed" || stage === "sprout" || stage === "withered" || (stage === "young" && !small))
     ? family + "_" + stage : undefined;
   // Only soft shoots bend. The soil mound, woody trunks and fallen litter stay anchored.
-  const soft = !family || family === "herb" || stage === "sprout";
+  const soft = !landmarks.has(p.assetId) && (!family || family === "herb" || stage === "sprout");
   const stress = !soft || stage === "withered" || stage === "seed" ? 0
     : condition !== undefined ? 1 - condition / 1000 : p.condition === "healthy" ? 0 : p.condition === "drooping" ? 0.5 : 1;
   const bare = p.bare === true;
@@ -83,6 +86,7 @@ export class VegetationLayer {
   readonly #templates = new Map<string, AssetTemplate>();
   readonly #batches = new Map<string, Batch>();
   readonly #owners = new Map<PlantKey, Batch>();
+  readonly #flights = new Map<PlantKey, HiveFlight>();
   readonly #conditions = new Map<PlantKey, number>();
   #props: readonly StaticProp[] | undefined;
   #pivots = new Map<string, StaticProp>();
@@ -147,6 +151,16 @@ export class VegetationLayer {
         old?.members.delete(id);
       }
       if (old) dirty.add(old);
+      const flight = this.#flights.get(id);
+      if (flight) {
+        flight.dispose();
+        this.#flights.delete(id);
+      }
+      if (plant?.assetId === HIVE && !plant.bare && (plant.stage === "mature" || plant.stage === "fruiting")) {
+        const bees = new HiveFlight(this.#owners.get(id)!.members.get(id)!);
+        this.#flights.set(id, bees);
+        this.group.add(bees.mesh);
+      }
     }
     for (const batch of dirty) {
       batch.field?.dispose();
@@ -166,18 +180,17 @@ export class VegetationLayer {
     for (const batch of this.#batches.values()) batch.field!.update(...args);
   }
 
+  flyBees(eye: Vector3, millis: number, env: Environment | undefined): void {
+    for (const bees of this.#flights.values()) bees.update(eye, millis, env);
+  }
+
   pick(ray: Raycaster, maxDistance = Infinity): PlantKey | undefined {
-    for (const hit of ray.intersectObject(this.group, true)) {
-      if (hit.distance > maxDistance) break;
-      if (!(hit.object instanceof InstancedMesh) || !hit.object.visible || hit.instanceId === undefined) continue;
-      const coverage = hit.object.geometry.getAttribute("canopyCoverage");
-      if (coverage && coverage.getX(hit.instanceId) < 0.5) continue;
-      return hit.object.userData.owners[hit.instanceId];
-    }
-    return undefined;
+    return pickScenery(ray, [this.group], maxDistance);
   }
 
   dispose(): void {
+    for (const bees of this.#flights.values()) bees.dispose();
+    this.#flights.clear();
     for (const batch of this.#batches.values()) batch.field?.dispose();
     this.#batches.clear();
     this.#owners.clear();

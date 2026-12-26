@@ -320,6 +320,15 @@ func TestInstalledWinterTraits(t *testing.T) {
 				lab[sp.Slug] = *sp
 			case "island":
 				l, ok := lab[sp.Slug]
+				// Non-dispersing island perennials share the lab trees' winter
+				// cycles. The giant mushroom grows without sunlight.
+				switch sp.Slug {
+				case "flora.beehive_tree":
+					l, ok = lab["flora.oak"]
+				case "flora.giant_mushroom", "flora.flower_bank":
+					l, ok = lab["flora.pine"]
+					l.LightIndependent = sp.Slug == "flora.giant_mushroom"
+				}
 				if !ok {
 					t.Errorf("island: %s is not a seasons lab species", sp.Slug)
 				} else if sp.Dormancy != l.Dormancy || sp.Deciduous != l.Deciduous || sp.BareShadePermille != l.BareShadePermille ||

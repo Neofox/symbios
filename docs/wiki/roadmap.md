@@ -28,6 +28,8 @@ import { withBase } from 'vitepress'
   <div class="done"><strong>Animals</strong><span>Sheep and rabbits</span></div>
 </div>
 
+**Living landmarks and salvage.** The [hive, giant mushrooms and flower banks](/actions#the-hive-and-the-wreck) grow new crops. The creature can search the wreck before taking it apart. Every placed scenery kind now grows or yields salvage. The three-year study below covers the earlier island design.
+
 **There is more to find, to keep and to look at.** Something small lies about most mornings, and now and then a bottle with a letter in it. The creature can keep things in a [chest](/recipes#chest), write a [book](/recipes#book) page by page and build in [six colours](/recipes#colours). The [sky](/weather#things-to-see-in-the-sky) has rainbows, fog, thunder, shooting stars and northern lights, and a house opens when you follow the creature into it. [Record](/source/docs/adr/0034-chests-finds-books-and-the-sky.md.txt)
 
 **A little boat may come.** It lies on the beach for a day, wants something from the island, and [gives something rare for it](/actions#the-little-boat). [Record](/source/docs/adr/0037-a-boat-that-trades.md.txt)

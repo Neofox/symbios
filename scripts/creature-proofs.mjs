@@ -41,6 +41,10 @@ const PROOFS = [
   [24, "Things want looking after, and an old light can shine again", [["internal/world", "TestAToolWearsOut|TestDiggingWearsTheSpade|TestFoodGoesOff|TestNothingGoesOffWhileItDozes|TestHensLayEggs|TestTheLighthouseIsRestored|TestAnImpossibleRestoration|TestMapsLeadToSomething|TestNothingStandsWhereTheTowerWillBe|TestAChestKeepsWhileItDozes"], ["internal/mind", "TestItBuildsUpTheLighthouse|TestItHearsThatAToolIsWornOut|TestItLearnsThatFoodGoesOff|TestItReadsAMap|TestItTakesAnEgg"]]],
   [25, "A boat trades", [["internal/world", "TestABoat.*|TestAnImpossibleBoat"], ["internal/mind", "TestItTradesWithTheBoat|TestNoBoatAndNoBread|TestTheBoatIsKnownForOneVisit"]]],
   [26, "A songbook and a place to paint", [["internal/mind", "TestSongbook.*|TestPainting.*"], ["internal/api", "TestPerformances.*"]]],
+  [27, "Living landmarks and salvage", [
+    ["internal/world", "TestLandmarkApproaches|TestLandmarkGrowth|TestW6IslandRecipeActions"],
+    ["internal/mind", "TestHoneyFromTheHive|TestSalvageTheWreck|TestSalvageNeedsSeveralPlaces|TestItOnlyQuarriesLooseMaterials|TestGatheringReachIsNotEatingReach|TestRoomForEverythingInACrate|TestWalksBackForWhatItSaw|TestAnOakNeedsTheRightTool|TestItSparesWhatCouldBeGathered|TestTimeWatchingALandmarkCountsWhenItGetsThere|TestSetDownAwayFromAWideLandmark"],
+  ]],
 ];
 const TRIPS = [
   ["home", "docs/superpowers/evidence/2026-12-21-plan6/home-commands.jsonl"],

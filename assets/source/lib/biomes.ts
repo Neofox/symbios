@@ -591,7 +591,7 @@ export function giantMushroom(ctx: BuildContext, seed: number): BuildResult {
 // ---------------------------------------------------------------- beehive tree
 
 /** The meadow landmark: an old broad tree with a hollow in its trunk and a big wild hive under a long limb. */
-export function beehiveTree(ctx: BuildContext, seed: number): BuildResult {
+export function beehiveTree(ctx: BuildContext, seed: number, bare = false): BuildResult {
   const c = ctx.c;
   const bark = groovedBark(ctx, seed, 9, 14);
   const trunk = new Vol(ctx, [-36, -3, -36], [36, 80, 36]);
@@ -663,6 +663,8 @@ export function beehiveTree(ctx: BuildContext, seed: number): BuildResult {
     while (z > hz && trunk.get(hx + dx, y, z) === 0) z--;
     trunk.set(hx + dx, y, z, c("cave.dark"));
   }
+
+  if (bare) return { parts: [trunk.part("trunk")] };
 
   // Canopy: a broad crown of a few big clumps, lifted clear of the hive.
   const lobes: Lobe[] = [

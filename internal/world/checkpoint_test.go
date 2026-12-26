@@ -512,9 +512,10 @@ func TestRestoreGatherDuration(t *testing.T) {
 // baseflow-only pins. Check the persisted values separately, ignoring ownership tokens,
 // derived geometry and transient work.
 //
-// These pins leave the animals out (withoutAnimals) and are the ones the
-// island had before it held any: animals law 1 changes no weather, water,
-// soil, plant or creature. The rest of the test covers the whole state.
+// These pins leave the animals out (withoutAnimals). The island now
+// opens with nine more plants, including two resited flower banks. Their
+// prepaid stock, root demand and shade are part of the reference state.
+// The rest of the test covers the whole state.
 func TestCheckpoint20Island(t *testing.T) {
 	s := islandState(t)
 	k, err := NewKernel(s, productionTestSystems())
@@ -526,13 +527,13 @@ func TestCheckpoint20Island(t *testing.T) {
 		tick contracts.Tick
 		hash string
 	}{
-		{0, "26b30cea3921d981b710138a146a5767978b39a9c3dceba4e249e55e2fb30328"},
-		{3001, "81ce578f6509a5e9f57f419a9108abdaa03f0cec249f81821281ff61d830c161"},
-		{12000, "b8694fba8c205cf9fa012458716d9a118762beea202313e9a038d7e1ca3a972b"},
+		{0, "ff7ec8bd86cec0ae2479ea10548a8129743f02fe09a0c618bbb4567e95beb558"},
+		{3001, "45aa94adee0f926ae210dc6b245571c343abf6fab1863522082ece110b3c2746"},
+		{12000, "f61d951f524087cc0559c7d0558414be1144702012aa993aefde465524c77f5d"},
 		// The largest checkpoint of the first simulated day under format 16,
 		// on the island before W2.2. The W2.2 island's checkpoint keeps
 		// growing through the day.
-		{51000, "e857b37c08859fc03f6c1d641c8d25e81e1c23f33aae660842f69a7228d60719"},
+		{51000, "78ce4c3cb4bd7c3be84c5019721c08ba3f0aa446c6da3521f9b6d902bf7d5207"},
 	} {
 		for s.Tick < tc.tick {
 			out, err := k.Step(s)

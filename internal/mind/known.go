@@ -246,6 +246,11 @@ func newKnown() Known {
 // glimpse notes what a look showed. It counts once the world has saved it.
 func (k *Known) glimpse(o contracts.Observation, saved contracts.Tick) {
 	g := glimpse{Tick: o.Tick, At: o.Self.Transform.Position, Square: square(o.Self.Transform.Position), Beside: k.Beside, Saw: map[string]Place{}}
+	// Beside changes when a walk ends. On the way, the place left behind
+	// may still be in sight long after it has gone out of reach.
+	if a := o.Self.Activity; a != nil && a.Kind == contracts.ActionKindMoveTo {
+		g.Beside = ""
+	}
 	for _, t := range things(o) {
 		p := Place{Kind: t.kind, At: t.at, Seen: o.Tick, Is: t.is()}
 		if t.water == nil {
@@ -326,6 +331,7 @@ func (k *Known) keep(seen []glimpse, saved contracts.Tick) []glimpse {
 		maps.Copy(k.Ground, g.Ground)
 		for _, id := range slices.Sorted(maps.Keys(g.Saw)) {
 			now := g.Saw[id]
+			products := len(now.Had) > 0
 			kind := k.kind(now.Kind, g.Tick)
 			kind.Last, kind.Is = max(kind.Last, g.Tick), now.Is
 			for _, item := range now.Had {
@@ -336,7 +342,7 @@ func (k *Known) keep(seen []glimpse, saved contracts.Tick) []glimpse {
 			if was := k.Places[id]; was != nil {
 				now.Went, now.Good, now.Stood = was.Went, was.Good, was.Stood
 				now.Casts, now.Bites, now.Wide = was.Casts, was.Bites, max(now.Wide, was.Wide)
-				now.Shows, now.Read = was.Shows || len(now.Had) > 0, was.Read
+				now.Shows, now.Read = was.Shows || products, was.Read
 				if now.Hint == "" && now.Stage == was.Stage {
 					now.Hint = was.Hint
 				}
@@ -344,11 +350,16 @@ func (k *Known) keep(seen []glimpse, saved contracts.Tick) []glimpse {
 					now.Inside, now.Store, now.Room = was.Inside, was.Store, was.Room
 				}
 				now.Picked, now.PickedItem, now.Bared, now.BareFor, now.Failed = was.Picked, was.PickedItem, was.Bared, was.BareFor, was.Failed
-				k.watchReturn(&now, g.Tick)
+				// Out of reach a laden tree looks just like a bare one.
+				if products || id == g.Beside || distance(g.At, now.At) <= near || was.Stood != nil && distance(g.At, *was.Stood) <= 30 {
+					k.watchReturn(&now, g.Tick)
+				} else {
+					now.Had = was.Had
+				}
 			} else {
-				now.Shows = len(now.Had) > 0
+				now.Shows = products
 			}
-			if id == g.Beside && !now.Moves && (!strings.HasPrefix(now.Kind, "water.") || distance(g.At, now.At) <= 2*near) {
+			if (id == g.Beside || products) && !now.Moves && (!strings.HasPrefix(now.Kind, "water.") || distance(g.At, now.At) <= 2*near) {
 				now.Stood = &g.At
 			}
 			k.Places[id] = &now
@@ -387,7 +398,7 @@ func (k *Known) learn(i Idea, came Result, got []Stack, now, wait contracts.Tick
 			k.Trail = k.Trail[max(0, len(k.Trail)-60):]
 		}
 	}
-	if k.Plan != nil && came != Good && (i.Verb == GoTo || i.Verb == Return || i.Verb == Gather || i.Verb == Make || i.Verb == Dig || i.Verb == Fell || i.Verb == Collect) {
+	if k.Plan != nil && came != Good && (i.Verb == GoTo || i.Verb == Return || i.Verb == Gather || i.Verb == Make || i.Verb == Dig || i.Verb.clears() || i.Verb == Collect) {
 		k.Plan.Tries++
 		k.Plan.Full = came == Result(contracts.ActionReasonCodeInventoryFull)
 	}
@@ -428,6 +439,11 @@ func (k *Known) learn(i Idea, came Result, got []Stack, now, wait contracts.Tick
 		if came == Good && i.Verb == Wander {
 			k.Been[i.Thing] = now // it came as near as it could
 		}
+	case Rest:
+		// A visit counts even when the seat was already within reach.
+		if came == Good && place != nil {
+			k.Beside, place.Went = i.Thing, now
+		}
 	case Eat, Drink, Gather:
 		if came == Good && place != nil {
 			place.Good++
@@ -447,9 +463,9 @@ func (k *Known) learn(i Idea, came Result, got []Stack, now, wait contracts.Tick
 			}
 		}
 	}
-	if came == Good && (i.Verb == Dig || i.Verb == Fell) {
+	if came == Good && (i.Verb == Dig || i.Verb.clears()) {
 		says := Gives
-		if i.Verb == Fell {
+		if i.Verb.clears() {
 			says = Fells
 			delete(k.Places, i.Thing)
 		}
@@ -466,11 +482,13 @@ func (k *Known) learn(i Idea, came Result, got []Stack, now, wait contracts.Tick
 	if !lived(i.Verb, came) {
 		return
 	}
-	if i.Verb == Watch && place != nil && place.Moves {
-		// It has seen enough of it for now, and for the longer the better it knows
-		// what that looks like.
+	if i.Verb == Watch && place != nil {
 		kind := k.kind(i.Kind, now)
-		k.Avoid[watching(i.Thing)] = now + wait/2*contracts.Tick(min(6, 1+kind.Times[Watch]/5))
+		if place.Moves {
+			// It has seen enough of it for now, and for the longer the better it knows
+			// what that looks like.
+			k.Avoid[watching(i.Thing)] = now + wait/2*contracts.Tick(min(6, 1+kind.Times[Watch]/5))
+		}
 		kind.Times[Watch]++
 	}
 	if i.Verb == Stay && i.Kind != "" {

@@ -1,11 +1,11 @@
 import { readFile } from "node:fs/promises";
 import type { StaticProp } from "@symbios/contracts";
-import { type BufferGeometry, InstancedMesh, Material, type Object3D, PerspectiveCamera } from "three";
+import { type BufferGeometry, InstancedMesh, Material, type Object3D, PerspectiveCamera, Raycaster, Vector3 } from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { BlockStore } from "../blocks/store.ts";
 import { Authority, tinyRules, tinyWorld } from "../blocks/test-authority.ts";
 import { AssetLibrary } from "./assets.ts";
-import { buildProps } from "./props.ts";
+import { buildProps, pickScenery } from "./props.ts";
 
 const base = "https://fixture.invalid/";
 const lib = new AssetLibrary(base);
@@ -73,6 +73,27 @@ function camera(): PerspectiveCamera {
 const clones = (props: { group: { children: Object3D[] } }) => props.group.children.filter((o) => !(o instanceof InstancedMesh));
 
 describe("cleared scenery is hidden by ID", () => {
+  it("picks the nearest visible instance or lit clone across fields, behind neither a roof nor a closer entity", async () => {
+    const trunk = await buildProps(field().slice(0, 1), lib);
+    const lamp = await buildProps([{ id: "scn_000002", x: 0, z: 7, y: 0, rotation: 0, assetId: "prop.lantern_post" }], lib);
+    for (const f of [trunk, lamp]) {
+      f.update(camera(), 900);
+      f.group.updateMatrixWorld();
+    }
+    expect(clones(lamp)).toHaveLength(1);
+    const ray = new Raycaster(new Vector3(0, 0.48, 10), new Vector3(0, 0, -1));
+    const fields = [trunk.group, lamp.group];
+    expect(pickScenery(ray, fields, 1)).toBeUndefined();
+    expect(pickScenery(ray, fields)).toBe("scn_000002");
+    lamp.hide(["scn_000002"]);
+    expect(pickScenery(ray, fields)).toBe("scn_000001");
+    trunk.hide(["scn_000001"]);
+    trunk.update(camera(), 900);
+    expect(pickScenery(ray, fields)).toBeUndefined();
+    lamp.dispose();
+    trunk.dispose();
+  });
+
   it("hide(ids) hides an instanced and a cloned prop by scenery id", async () => {
     const props = await buildProps(field(), lib);
     const cam = camera();

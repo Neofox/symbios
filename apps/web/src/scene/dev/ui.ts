@@ -47,6 +47,10 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = ""
   return e;
 }
 
+export function fieldList(rows: readonly (readonly [string, string])[]): string {
+  return rows.length ? `<dl>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : "";
+}
+
 /** A picture in the colour of the text around it. Whoever uses it says in words what it means. */
 export function picture(name: Picture): string {
   const runs = PICTURES[name].split("/").flatMap((row, y) => [...row.matchAll(/#+/g)].map((m) => `M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`));

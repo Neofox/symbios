@@ -55,8 +55,8 @@ WHAT YOU CAN DO, as steps
 - go_to a mark (t3, p2), a direction or a ground such as tilled_soil. explore a direction, or null for wherever you have not been; count is how many stretches of 14 m.
 - look_at something closely, watch it for a while, follow an animal.
 - eat or drink a mark or something from your pack. Trying does no harm, and it is the only way to know.
-- get an item, count: your hands know how to pick, dig, fell and make it, as far as you have learned that, and go back to where it was. To take something from one certain thing, give its mark, and the item in items. Water is material.water.
-- dig a ground, such as sand, count: how many blocks. fell a tree, a plant, driftwood or a boulder: that gives what it is made of, such as logs, and it is gone for good.
+- get an item, count: your hands know how to pick, dig, fell and make it, as far as you have learned that, and go back to where it was. To take from one thing without destroying it, give its mark and, if you want a particular item, put it in items. Walk up to trees and old things to see what can be taken. Water is material.water.
+- dig a ground, such as sand, count: how many blocks. Use fell to cut down a plant or dismantle something marked as such. You get materials and it is gone for good. Try get first when there is something to take.
 - make an item, count: what is in youCanMake or couldBeMadeRightHere.
 - try_together one to four items, to see what comes of them. If it may take a station, name it in what.
 - set_down furniture, a station or a light from your pack. pick_up what was set down, or something small that lies about, such as a shell on the beach.

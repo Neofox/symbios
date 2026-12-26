@@ -36,15 +36,16 @@ const (
 	// Combine is to try what comes of some things together.
 	Combine Verb = "combine"
 	// What only its thoughts ask for (hands.go).
-	Dig     Verb = "dig"
-	Fell    Verb = "fell"
-	Build   Verb = "build"
-	Rise    Verb = "rise" // onto a block that it puts under its feet
-	Sink    Verb = "sink" // with the block that it takes from under them
-	Plant   Verb = "plant"
-	Water   Verb = "water"
-	PickUp  Verb = "pick_up"
-	Collect Verb = "collect"
+	Dig       Verb = "dig"
+	Fell      Verb = "fell"
+	Dismantle Verb = "dismantle"
+	Build     Verb = "build"
+	Rise      Verb = "rise" // onto a block that it puts under its feet
+	Sink      Verb = "sink" // with the block that it takes from under them
+	Plant     Verb = "plant"
+	Water     Verb = "water"
+	PickUp    Verb = "pick_up"
+	Collect   Verb = "collect"
 	// Think is to stand and wait for a thought.
 	Think Verb = "think"
 )
@@ -207,7 +208,7 @@ func (m *Mind) decide(o contracts.Observation) {
 	}
 	for _, t := range seen {
 		if m.Known.Avoid[t.id] <= m.Tick {
-			m.about(t, add)
+			m.about(o, t, add)
 		}
 	}
 	m.pack(o, add)
@@ -371,7 +372,7 @@ func (m *Mind) recall(o contracts.Observation, seen []thing, add adder) {
 type adder func(score int, idea Idea, action contracts.ActionParams)
 
 // about thinks of what to do with one thing in sight.
-func (m *Mind) about(t thing, add adder) {
+func (m *Mind) about(o contracts.Observation, t thing, add adder) {
 	c := m.Character
 	kind := m.Known.Kinds[t.kind]
 	if kind == nil {
@@ -382,16 +383,22 @@ func (m *Mind) about(t thing, add adder) {
 	fresh := 1000 / (1 + 2*kind.Met + len(kind.Tried))
 	name := plain(t.kind)
 	// The patient stay a while with what they came to see for the first time.
-	if t.id == m.Known.Beside && m.Known.Places[t.id] != nil && kind.Stays*8000 < 28*c.Patient {
+	// For a still sight, time spent watching it from afar counts too.
+	const firstLook, stay = 4000, 8000
+	looked := kind.Stays * stay
+	if !t.alive() {
+		looked += kind.Times[Watch] * firstLook
+	}
+	if t.id == m.Known.Beside && m.Known.Places[t.id] != nil && looked < 28*c.Patient {
 		add(150+c.Patient/2, Idea{Verb: Stay, Thing: t.id, Kind: t.kind, Why: "It stays with the " + name + " for a while."},
-			contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: 8000}})
+			contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: stay}})
 	}
 	if t.trust() != "" {
 		m.company(t, add)
 		return
 	}
 	// A big thing is beside it though its middle is far.
-	if t.cm > near && t.id != m.Known.Beside {
+	if !m.atHand(t) {
 		// The careful watch a strange thing before they go near it.
 		watched := int(int64(m.Tick-kind.First) * m.StepMS)
 		if t.alive() && kind.runs() {
@@ -407,7 +414,7 @@ func (m *Mind) about(t thing, add adder) {
 		}
 		if kind.Met == 0 && watched < 40*c.Careful {
 			add(250+c.Careful/2-t.cm/20, Idea{Verb: Watch, Thing: t.id, Kind: t.kind, Why: "It does not know the " + name + " yet, and watches it from here."},
-				contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: 4000}})
+				contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: firstLook}})
 			return
 		}
 		score := c.Curious*fresh/1000 - m.effort(t.cm)
@@ -420,7 +427,7 @@ func (m *Mind) about(t thing, add adder) {
 		if t.alive() && kind.Met == 0 {
 			score += c.Playful / 2
 		}
-		add(score, Idea{Verb: GoTo, Thing: t.id, Kind: t.kind, Why: "It wants to see the " + name + " up close."}, t.approach(1.2))
+		add(score, Idea{Verb: GoTo, Thing: t.id, Kind: t.kind, Why: "It wants to see the " + name + " up close."}, t.approach(t.standOff()))
 		if t.alive() && kind.Met > 0 {
 			add(c.Playful*3/4/(1+kind.Times[Follow]/4)-m.effort(t.cm), Idea{Verb: Follow, Thing: t.id, Kind: t.kind, Why: "It follows the " + name + " for fun."}, t.approach(2))
 		}
@@ -444,7 +451,7 @@ func (m *Mind) about(t thing, add adder) {
 			contracts.ActionParams{InspectParams: &contracts.InspectParams{TargetEntityID: t.entity.EntityID}})
 	}
 	if t.water != nil {
-		if untried(Drink) {
+		if untried(Drink) && t.canTaste(o) {
 			add(c.Curious*3/4-c.Careful/5+100, Idea{Verb: Drink, Thing: t.id, Kind: t.kind, Why: "It wonders whether this water is good to drink."},
 				contracts.ActionParams{DrinkParams: &contracts.DrinkParams{Source: &contracts.WaterSource{BodyID: t.water.BodyID, Cell: t.water.Nearest}}})
 		}
@@ -459,7 +466,7 @@ func (m *Mind) about(t thing, add adder) {
 		return
 	}
 	// It tastes all kinds of things, but it does not bite what lives.
-	if untried(Eat) && !t.alive() && (t.entity == nil || t.cm <= near) {
+	if untried(Eat) && !t.alive() && t.canTaste(o) {
 		p := &contracts.EatParams{}
 		if t.entity != nil {
 			p.TargetEntityID = &t.entity.EntityID
@@ -469,7 +476,7 @@ func (m *Mind) about(t thing, add adder) {
 		score, by, why := m.taste(t.kind, c.Curious/2-c.Careful/4+60, "It wonders whether the "+name+" is good to eat.")
 		add(score, Idea{Verb: Eat, Thing: t.id, Kind: t.kind, Layer: by, Why: why}, contracts.ActionParams{EatParams: p})
 	}
-	if kind.Tried[Eat] == Good && m.peckish() && (len(t.products()) > 0 || t.scenery == nil) {
+	if kind.Tried[Eat] == Good && m.peckish() && t.canTaste(o) && (len(t.products()) > 0 || t.scenery == nil) {
 		p := &contracts.EatParams{}
 		if t.entity != nil {
 			p.TargetEntityID = &t.entity.EntityID
@@ -479,23 +486,9 @@ func (m *Mind) about(t thing, add adder) {
 		add(420, Idea{Verb: Eat, Thing: t.id, Kind: t.kind, Why: "It likes " + name + "."}, contracts.ActionParams{EatParams: p})
 	}
 	if t.offersGather() && (untried(Gather) || kind.Tried[Gather] == Good) {
-		p := &contracts.GatherParams{}
-		if m.View != nil {
-			p.ToolItemType = t.tool(*m.View)
-		}
-		if t.entity != nil {
-			p.TargetEntityID = &t.entity.EntityID
-		} else {
-			p.SceneryID = &t.scenery.ID
-		}
-		if products := t.products(); len(products) > 0 {
-			p.ItemType = &products[0].ItemType
-			for i := range products { // rather something it does not have yet
-				if m.View != nil && held(*m.View, string(products[i].ItemType)) == 0 {
-					p.ItemType = &products[i].ItemType
-					break
-				}
-			}
+		p := t.harvest(o, nil)
+		if p == nil {
+			return
 		}
 		score, idea := (c.Curious*3/5+100)/(1+kind.Times[Gather]), Idea{Verb: Gather, Thing: t.id, Kind: t.kind, Why: "It takes something from the " + name + " along."}
 		if h := m.Known.mayGive(t.kind); h != nil && untried(Gather) {
@@ -557,6 +550,34 @@ func (t thing) is() string {
 		return "thing"
 	}
 	return "part of the landscape"
+}
+
+// A wide object can be in reach while its middle is still metres away.
+// Its edges are invisible to the mind, but what it can take is not.
+func (m *Mind) atHand(t thing) bool {
+	return t.cm <= near || t.id == m.Known.Beside || t.inReach()
+}
+
+func (t thing) inReach() bool {
+	return t.scenery != nil && t.scenery.Clearable || t.offersGather() || len(t.products()) > 0
+}
+
+// It can reach farther with its hands than with its mouth. At the bank,
+// count to the water itself, not the top of the block it fills.
+func (t thing) canTaste(o contracts.Observation) bool {
+	if t.water != nil {
+		return distance(o.Self.Transform.Position, middle(o, t.open())) < 150
+	}
+	return t.cm < 150
+}
+
+// Leave room for the bulk of a wreck or a pile. Walking to its middle
+// would put the creature inside it.
+func (t thing) standOff() float64 {
+	if t.scenery != nil && t.scenery.Stage == nil {
+		return 2.4
+	}
+	return 1.2
 }
 
 // tool is what it takes in hand to take something from an animal: what it has
@@ -693,7 +714,7 @@ func plain(kind string) string {
 	small := strings.HasSuffix(name, " small")
 	name = strings.TrimSuffix(name, " small")
 	// The world names a tree after its fruit. To the creature those are two things.
-	if group == "scenery" && (name == "round" || name == "apple" || name == "plum") {
+	if (group == "scenery" || group == "flora") && (name == "round" || name == "apple" || name == "plum") {
 		name += " tree"
 	}
 	if small {

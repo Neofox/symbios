@@ -13,18 +13,26 @@ import (
 // then see the easel and take its own idea all the way to a picture.
 func TestPaintingFromWhatItCanMake(t *testing.T) {
 	t.Parallel()
-	s := script(t, []contracts.ItemStack{stack("block.plank", 4), stack("material.twig", 24), stack("material.herb", 1), stack("material.mushroom", 1)},
+	s := script(t, []contracts.ItemStack{stack("block.plank", 1), stack("material.twig", 2), stack("material.herb", 1), stack("material.mushroom", 1)},
+		goOn,
 		func(q mind.Question) mind.Answer {
 			if hints := strings.Join(q.Scene.Itches, " "); !strings.Contains(hints, "dye") || strings.Contains(hints, "easel") {
-				t.Errorf("before making the dye: %q", hints)
+				t.Error("before making the dye it should notice dye alone, with no easel yet")
 			}
 			return steps(mind.Wish{Do: mind.DoMake, What: "material.dye"})(q)
 		}, func(q mind.Question) mind.Answer {
 			if hints := strings.Join(q.Scene.Itches, " "); !strings.Contains(hints, "easel") {
-				t.Errorf("after making the dye: %q, carries %v, offers %v", hints, q.Scene.Holds, q.Scene.Offers)
+				t.Error("after making the dye it did not notice the easel")
 			}
 			return says(mind.DoPaint, func(in *mind.Inwards) { in.Work = &mind.Piece{Title: "Reflection", Words: "The sky in a puddle."} })(q)
 		}, goOn)
+	// The hands can craft before the first thought. Withhold recipes
+	// until that warm-up turn, then let the island offer them as usual.
+	s.l.alters = func(o *contracts.Observation) {
+		if s.n == 0 && o.Workshop != nil {
+			o.Workshop.Recipes = []contracts.RecipeOffer{}
+		}
+	}
 	var asks []string
 	s.draws = func(q mind.Question) mind.Answer {
 		asks = append(asks, q.Scene.Ask)
@@ -42,7 +50,7 @@ func TestPaintingFromWhatItCanMake(t *testing.T) {
 		t.Fatalf("recipes %v, actions %v", recipes, s.l.came)
 	}
 	if len(asks) != 1 || !strings.Contains(asks[0], "The sky in a puddle.") {
-		t.Errorf("drawing requests %v", asks)
+		t.Errorf("expected one request for the intended picture, got %d requests", len(asks))
 	}
 	if len(s.l.events) != 1 || s.l.events[0].Payload.WorkChangedEvent == nil {
 		t.Fatalf("events %v", s.l.events)

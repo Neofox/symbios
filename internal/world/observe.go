@@ -406,7 +406,16 @@ func (s *State) observeGather(actor *contracts.Entity, o harvestOwner) ([]contra
 	}
 	if o.plant == nil {
 		stock, _, why := o.gatherOffer(s, "", 1)
-		return nil, why == "" && s.hasHarvestTool(actor, contracts.ActionKindGather, stock.ItemType) && fits(stock)
+		if why != "" || !s.hasHarvestTool(actor, contracts.ActionKindGather, stock.ItemType) {
+			return nil, false
+		}
+		if o.node != nil {
+			// Named resources already expose their own resource and fill.
+			return nil, fits(stock)
+		}
+		g := s.bundle.sceneryKind(o.prop).Gather
+		fill := observedResource(&contracts.ResourceNode{Quantity: s.gathersLeft(o.prop), MaxQuantity: g.Uses}).Fill
+		return []contracts.PlantProduct{{ItemType: stock.ItemType, Fill: fill}}, fits(stock)
 	}
 	var products []contracts.PlantProduct
 	gatherable := false

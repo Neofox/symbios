@@ -236,7 +236,7 @@ func (s Step) words() string {
 	case DoDig:
 		return fmt.Sprintf("dig %d %s", s.Count, plain(s.Kind))
 	case DoFell:
-		return "fell " + what
+		return "take down " + what
 	case DoBuild:
 		return "build"
 	case DoSetDown:
@@ -325,7 +325,7 @@ func (s Step) words() string {
 func (m *Mind) perform(o contracts.Observation, seen []thing, s *Step) (outcome, Result) {
 	last, came := s.Last, s.Came
 	s.Last = ""
-	if (last == Gather || last == Dig || last == Fell || last == Make) && came == Good {
+	if (last == Gather || last == Dig || last.clears() || last == Make) && came == Good {
 		s.Walks = 0
 	}
 	did := func(v Verb) bool { return last == v && came == Good }
@@ -443,7 +443,7 @@ func (m *Mind) perform(o contracts.Observation, seen []thing, s *Step) (outcome,
 		}
 		return m.dig(o, s, s.Kind)
 	case DoFell:
-		if did(Fell) {
+		if last.clears() && came == Good {
 			if s.Got++; s.Got >= s.Count {
 				return done, ""
 			}
@@ -544,21 +544,23 @@ func (m *Mind) reach(o contracts.Observation, seen []thing, s *Step, last Verb, 
 	case t != nil && !walked && came == Result(contracts.ActionReasonCodeTargetOutOfRange):
 		// It stands beside it, and still a little too far off.
 		return nil, m.act(s, Idea{Verb: GoTo, Thing: t.id, Kind: t.kind}, t.approach(0.8), o), ""
-	case t != nil && t.water != nil && walked && came == Good && t.cm > 2*near && s.Tries < 3:
+	case t != nil && !walked && (s.Do == DoEat || s.Do == DoDrink) && !t.canTaste(o) && !t.iced():
+		return nil, m.act(s, Idea{Verb: GoTo, Thing: t.id, Kind: t.kind}, t.approach(1.2), o), ""
+	case t != nil && t.water != nil && walked && came == Good && (t.cm > 2*near || s.Do == DoDrink && !t.canTaste(o) && !t.iced()) && s.Tries < 3:
 		// Where it once stood there is no water now. It goes to what it sees.
 		if p := m.Known.Places[t.id]; p != nil {
 			p.Stood = nil
 		}
 		s.Tries++
-		return nil, m.act(s, Idea{Verb: GoTo, Thing: t.id, Kind: t.kind}, t.approach(1.2), o), ""
-	case t != nil && (t.cm <= near || t.id == m.Known.Beside && (t.water == nil || t.cm <= 2*near) || walked && came == Good):
+		return nil, m.act(s, Idea{Verb: GoTo, Thing: t.id, Kind: t.kind}, t.approach(0.8), o), ""
+	case t != nil && (m.atHand(*t) && (t.water == nil || t.cm <= 2*near) || walked && came == Good):
 		s.Thing = t.id
 		return t, done, ""
 	case t != nil && walked && s.Tries >= 2:
 		return nil, stuck, came
 	case t != nil:
 		// The second time from a little farther off: a big thing is in its own way.
-		return nil, m.act(s, Idea{Verb: GoTo, Thing: t.id, Kind: t.kind}, t.approach(1.2+0.8*float64(s.Tries)), o), ""
+		return nil, m.act(s, Idea{Verb: GoTo, Thing: t.id, Kind: t.kind}, t.approach(t.standOff()+0.8*float64(s.Tries)), o), ""
 	case walked && came == Good:
 		if p := m.Known.Places[s.Thing]; p != nil && p.Own {
 			// What it made there itself is no thing in sight, but it is there.
@@ -692,20 +694,35 @@ func (m *Mind) pick(o contracts.Observation, seen []thing, s *Step, last Verb, c
 	if t.water != nil {
 		return m.draw(o, seen, s)
 	}
-	if !t.offersGather() {
-		if s.Got > 0 {
-			return done, ""
+	p := t.harvest(o, s.Items)
+	switch {
+	case p != nil:
+		return m.act(s, Idea{Verb: Gather, Thing: t.id, Kind: t.kind}, contracts.ActionParams{GatherParams: p}, o), ""
+	case s.Got > 0:
+		return done, ""
+	case len(t.products()) > 0:
+		if spare(o) > 0 || len(s.Items) > 0 && !slices.ContainsFunc(s.Items, t.shows) {
+			return stuck, Bare
 		}
-		if t.scenery != nil && t.scenery.Clearable {
-			return stuck, "only_by_felling"
+		if m.makesRoom(o, s) {
+			return acting, ""
 		}
-		return stuck, Bare
+		return stuck, Result(contracts.ActionReasonCodeInventoryFull)
+	case t.scenery != nil && t.scenery.Clearable:
+		if t.scenery.Stage == nil {
+			return stuck, "only_by_dismantling"
+		}
+		return stuck, "only_by_felling"
 	}
-	return m.gather(o, s, t, s.Items), ""
+	return stuck, Bare
 }
 
-// gather takes one lot from a thing beside it, rather of what is wanted.
-func (m *Mind) gather(o contracts.Observation, s *Step, t *thing, wanted []string) outcome {
+// harvest chooses a product the world showed. It tries something absent
+// from its pack first, unless it asked for a particular one.
+func (t thing) harvest(o contracts.Observation, wanted []string) *contracts.GatherParams {
+	if !t.offersGather() {
+		return nil
+	}
 	g := &contracts.GatherParams{ToolItemType: t.tool(o)}
 	if t.entity != nil {
 		g.TargetEntityID = &t.entity.EntityID
@@ -713,11 +730,24 @@ func (m *Mind) gather(o contracts.Observation, s *Step, t *thing, wanted []strin
 		g.SceneryID = &t.scenery.ID
 	}
 	for _, p := range t.products() {
-		if g.ItemType == nil || slices.Contains(wanted, string(p.ItemType)) {
+		item := string(p.ItemType)
+		if len(wanted) > 0 && !slices.Contains(wanted, item) {
+			continue
+		}
+		if held(o, item) > 0 {
 			g.ItemType = &p.ItemType
+		} else if spare(o) > 0 {
+			g.ItemType = &p.ItemType
+			break
 		}
 	}
-	return m.act(s, Idea{Verb: Gather, Thing: t.id, Kind: t.kind}, contracts.ActionParams{GatherParams: g}, o)
+	if len(t.products()) > 0 && g.ItemType == nil {
+		return nil
+	}
+	if g.ItemType != nil && *g.ItemType == "material.sap" && held(o, "tool.knife") > 0 {
+		g.ToolItemType = new(contracts.Slug("tool.knife"))
+	}
+	return g
 }
 
 // obtain gets an item until it holds want of it: from something in sight, out
@@ -797,20 +827,14 @@ func (m *Mind) pluck(o contracts.Observation, seen []thing, s *Step, item string
 	if h := m.Known.givesMaybe(best.kind, item); h != nil {
 		idea.Layer = h.Layer
 	}
-	if best.cm > near && best.id != m.Known.Beside {
+	if !m.atHand(*best) {
 		idea.Verb = GoTo
-		m.act(s, idea, best.approach(1.2), o)
+		m.act(s, idea, best.approach(best.standOff()), o)
 		return true
 	}
-	g := &contracts.GatherParams{ToolItemType: best.tool(o)}
-	if best.entity != nil {
-		g.TargetEntityID = &best.entity.EntityID
-	} else {
-		g.SceneryID = &best.scenery.ID
-	}
-	if len(best.products()) > 0 {
-		slug := contracts.Slug(item)
-		g.ItemType = &slug
+	g := best.harvest(o, []string{item})
+	if g == nil {
+		return m.makesRoom(o, s)
 	}
 	idea.Verb = Gather
 	m.act(s, idea, contracts.ActionParams{GatherParams: g}, o)
@@ -823,19 +847,35 @@ func (m *Mind) offering(seen []thing, item string) *thing {
 	var best *thing
 	for i := range seen {
 		t := &seen[i]
-		if m.Known.Avoid[t.id] > m.Tick || !t.offersGather() || best != nil && t.cm >= best.cm {
+		if m.Known.Avoid[t.id] > m.Tick {
 			continue
 		}
-		shows := slices.ContainsFunc(t.products(), func(p contracts.PlantProduct) bool { return string(p.ItemType) == item })
-		if shows || len(t.products()) == 0 && m.givesItem(t.kind, item) {
+		// First try what is in reach. From farther off, the absence of
+		// products says nothing about whether there is any left.
+		if !t.shows(item) {
+			if len(t.products()) > 0 || !t.offersGather() && m.atHand(*t) || !m.expects(t.id, t.kind, item) {
+				continue
+			}
+		}
+		if best == nil || t.offersGather() && !best.offersGather() || t.offersGather() == best.offersGather() && t.cm < best.cm {
 			best = t
 		}
 	}
 	return best
 }
 
-func (m *Mind) givesItem(kind, item string) bool {
-	return m.Known.Rules[ruleName(kind, Gives, item)] != nil || m.Known.givesMaybe(kind, item) != nil
+func (t thing) shows(item string) bool {
+	return slices.ContainsFunc(t.products(), func(p contracts.PlantProduct) bool { return string(p.ItemType) == item })
+}
+
+// Where it saw a crop it trusts the last sighting, even when other
+// plants of the same kind usually have something to take.
+func (m *Mind) expects(id, kind, item string) bool {
+	if p := m.Known.Places[id]; p != nil && p.Shows {
+		return m.Known.ripe(p, item, m.Tick, m.StepMS)
+	}
+	seen := m.Known.Kinds[kind]
+	return seen != nil && slices.Contains(seen.Has, item) || m.Known.Rules[ruleName(kind, Gives, item)] != nil || m.Known.givesMaybe(kind, item) != nil
 }
 
 // revisit goes back to a place where it expects to find the item.
@@ -844,7 +884,7 @@ func (m *Mind) revisit(o contracts.Observation, seen []thing, s *Step, item stri
 		if p.Own || slices.ContainsFunc(seen, func(t thing) bool { return t.id == id }) {
 			return false // in sight, and not there to take
 		}
-		return m.Known.ripe(p, item, m.Tick, m.StepMS) || !p.Shows && m.givesItem(p.Kind, item) || m.Known.Rules[ruleName(p.Kind, Fells, item)] != nil
+		return m.expects(id, p.Kind, item) || m.Known.canQuarry(id, p.Kind, p.Is, item)
 	})
 	if place != nil {
 		at, within := place.At, 1.5
@@ -869,21 +909,33 @@ func (m *Mind) yields(ground, item string) bool {
 	return natural[ground] && (m.Known.Rules[ruleName(groundGroup+ground, Gives, item)] != nil || item == "block."+ground)
 }
 
+// A recipe calling for planks is no reason to dismantle a lamp or a
+// wreck. Even after learning their yield, that takes a choice of its own.
+func (k *Known) canQuarry(id, kind, what, item string) bool {
+	if k.Rules[ruleName(kind, Fells, item)] == nil {
+		return false
+	}
+	if what == "plant" {
+		return !k.Places[id].preserve()
+	}
+	return kind == "scenery.boulder_small" || kind == "scenery.driftwood"
+}
+
 // quarry gets the item by digging or felling something in sight.
 func (m *Mind) quarry(o contracts.Observation, seen []thing, s *Step, item string) bool {
 	for i := range seen {
 		t := &seen[i]
-		if m.Known.Rules[ruleName(t.kind, Fells, item)] == nil || t.scenery == nil || m.Known.Avoid[t.id] > m.Tick {
+		if t.scenery == nil || m.Known.Avoid[t.id] > m.Tick || !m.Known.canQuarry(t.id, t.kind, t.is(), item) {
 			continue
 		}
-		if t.cm <= near || t.id == m.Known.Beside {
-			if !t.scenery.Clearable {
+		if m.atHand(*t) {
+			if !t.scenery.Clearable || t.offersGather() || len(t.products()) > 0 {
 				continue
 			}
-			m.act(s, Idea{Verb: Fell, Thing: t.id, Kind: t.kind, Layer: Experience, Why: m.wants(item, s)}, t.felling(o), o)
+			m.act(s, Idea{Verb: t.clearing(), Thing: t.id, Kind: t.kind, Layer: Experience, Why: m.wants(item, s)}, t.felling(o), o)
 			return true
 		}
-		m.act(s, Idea{Verb: GoTo, Thing: t.id, Kind: t.kind, Why: m.wants(item, s)}, t.approach(1.2), o)
+		m.act(s, Idea{Verb: GoTo, Thing: t.id, Kind: t.kind, Why: m.wants(item, s)}, t.approach(t.standOff()), o)
 		return true
 	}
 	for _, near := range o.Blocks.Nearest {
@@ -896,9 +948,19 @@ func (m *Mind) quarry(o contracts.Observation, seen []thing, s *Step, item strin
 	return false
 }
 
+func (t thing) clearing() Verb {
+	if t.scenery.Stage == nil {
+		return Dismantle
+	}
+	return Fell
+}
+
+func (v Verb) clears() bool { return v == Fell || v == Dismantle }
+
 func (t thing) felling(o contracts.Observation) contracts.ActionParams {
 	p := &contracts.ClearParams{SceneryID: t.scenery.ID}
-	if t.scenery.Stage != nil && held(o, "tool.axe") > 0 && slices.Contains([]string{"oak", "pine", "birch", "round", "maple", "apple"}, strings.TrimSuffix(strings.TrimPrefix(t.kind, "scenery."), "_small")) {
+	_, tree, _ := strings.Cut(t.kind, ".")
+	if t.scenery.Stage != nil && held(o, "tool.axe") > 0 && slices.Contains([]string{"oak", "pine", "birch", "round", "maple", "apple", "beehive_tree"}, strings.TrimSuffix(tree, "_small")) {
 		axe := contracts.Slug("tool.axe")
 		p.ToolItemType = &axe
 	}
@@ -906,7 +968,7 @@ func (t thing) felling(o contracts.Observation) contracts.ActionParams {
 }
 
 func (m *Mind) fell(o contracts.Observation, seen []thing, s *Step, last Verb, came Result) (outcome, Result) {
-	if last == Fell && came != Good {
+	if last.clears() && came != Good {
 		return stuck, came
 	}
 	t, how, why := m.reach(o, seen, s, last, came)
@@ -915,12 +977,22 @@ func (m *Mind) fell(o contracts.Observation, seen []thing, s *Step, last Verb, c
 		return done, ""
 	case t == nil:
 		return how, why
-	case t.scenery != nil && !t.scenery.Clearable && spare(o) == 0:
-		return stuck, Result(contracts.ActionReasonCodeInventoryFull) // the world offers only what fits
-	case t.scenery == nil || !t.scenery.Clearable:
+	case t.scenery == nil:
 		return stuck, Result(contracts.ActionReasonCodeNotClearable)
+	case !t.scenery.Clearable && (last == Build || last == SetDown):
+		// It was told the yields would not fit. Keep setting things
+		// aside until the offer appears, without another failed try.
+		if came != Good && s.Aside > 0 {
+			s.Aside--
+		}
+		if m.makesRoom(o, s) {
+			return acting, ""
+		}
+		return stuck, Result(contracts.ActionReasonCodeInventoryFull)
 	}
-	return m.act(s, Idea{Verb: Fell, Thing: t.id, Kind: t.kind}, t.felling(o), o), ""
+	// Even when the offer is missing, try a deliberate request. Only the
+	// world can distinguish a full pack from a thing that must stay put.
+	return m.act(s, Idea{Verb: t.clearing(), Thing: t.id, Kind: t.kind}, t.felling(o), o), ""
 }
 
 // digReach is how far a block's middle may be from its feet, in centimetres.
@@ -1305,6 +1377,39 @@ func (m *Mind) spots(o contracts.Observation, across, deep int64) []contracts.Bl
 		}
 	}
 	return out
+}
+
+// For an unplanned placement it can wait for open ground. A stream
+// can cover a whole patch of otherwise level ground and a tree, a pile
+// or a bench can stretch either side of the single point it sees.
+func (m *Mind) openSpots(o contracts.Observation, across, deep int64) []contracts.BlockPos {
+	for _, w := range o.Water {
+		if w.Nearest.Y >= o.Blocks.Cell.Y && w.DistanceMeters < 2 {
+			return nil
+		}
+	}
+	seen := things(o)
+	return slices.DeleteFunc(m.spots(o, across, deep), func(at contracts.BlockPos) bool {
+		if m.Known.Avoid[cellName(at)] > m.Tick {
+			return true
+		}
+		lo := middle(o, at)
+		hi := middle(o, contracts.BlockPos{X: at.X + across - 1, Y: at.Y, Z: at.Z + deep - 1})
+		for _, t := range seen {
+			// If it can touch something whose middle is beyond its reach,
+			// it cannot tell where the edge is. Keep to the other side.
+			if t.scenery != nil && t.inReach() && t.cm > setReach {
+				nearest := contracts.Vec3{X: max(lo.X, min(t.at.X, hi.X)), Y: lo.Y, Z: max(lo.Z, min(t.at.Z, hi.Z))}
+				if distance(t.at, nearest) < t.cm {
+					return true
+				}
+			}
+			if t.water == nil && math.Abs(t.at.Y-lo.Y) < 2 && t.at.X > lo.X-1 && t.at.X < hi.X+1 && t.at.Z > lo.Z-1 && t.at.Z < hi.Z+1 {
+				return true
+			}
+		}
+		return false
+	})
 }
 
 // setDown sets a thing from its pack down beside it. Where there is no room it

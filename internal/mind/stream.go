@@ -371,7 +371,11 @@ func (m *Mind) scene(o contracts.Observation, p *pending) (Scene, map[string]Ref
 		if r := k.Rules[id]; r.Says == Gives || r.Says == Fells {
 			how := plain(r.Kind)
 			if r.Says == Fells {
-				how += " (felled)"
+				if known := k.Kinds[r.Kind]; known != nil && known.Is == "part of the landscape" {
+					how += " (dismantled)"
+				} else {
+					how += " (felled)"
+				}
 			} else if strings.HasPrefix(r.Kind, groundGroup) {
 				how += " (dug)"
 			}
@@ -612,11 +616,18 @@ func (m *Mind) hints(t thing) string {
 	switch {
 	case len(has) > 0:
 		out += ", has " + strings.Join(has, " and ") + " to take"
+		if !t.offersGather() {
+			out += " once there is room in your pack"
+		}
 	case t.offersGather():
 		out += ", something to take"
 	}
 	if t.scenery != nil && t.scenery.Clearable {
-		out += ", can be felled"
+		if t.clearing() == Dismantle {
+			out += ", can be dismantled for materials with fell"
+		} else {
+			out += ", can be felled"
+		}
 	}
 	if t.scenery != nil && t.scenery.Stage != nil {
 		out += ", " + string(*t.scenery.Stage)
@@ -744,6 +755,11 @@ func (m *Mind) worthKnowing(from contracts.Vec3, inSight map[string]bool) []stri
 			w = 400 * k.sure(p, m.Tick, m.StepMS) / 1000
 		case p.Is == "thing" && strings.HasPrefix(p.Kind, "furniture."):
 			w = 350
+			if p.Went > 0 && m.Tick-p.Went < m.ticks(30*60_000) {
+				// The stool it just sat on still matters, even when
+				// every tree and pile nearby has something to take.
+				w = 800
+			}
 		case p.Good > 0:
 			w = 300 * k.sure(p, m.Tick, m.StepMS) / 1000
 		}

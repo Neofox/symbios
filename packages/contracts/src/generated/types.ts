@@ -2827,13 +2827,14 @@ export interface ObservedWater {
 }
 
 /**
- * Visible scenery. For a plant include stage, condition and obtainable products only.
- * clearable and gatherable say whether clear and gather apply to it now.
+ * Visible scenery. Plants include stage and condition. Plants and finite sources can show
+ * gather products in reach with any required tool. A full pack can prevent gathering.
+ * clearable and gatherable say whether each action applies now.
  */
 export interface ObservedScenery {
   id: SceneryId;
   kind: Slug;
-  /** What it looks like, where the kind covers many different things, as landmark does. */
+  /** The specific appearance when a non-plant kind covers several assets. */
   looks?: Slug;
   position: Vec3;
   clearable: boolean;

@@ -6,6 +6,9 @@ import { measure, timed } from "../timing.ts";
 /** Where the replay page finds the frozen starting-world export (assets/runtime is the site root). */
 export const RECORDED_WORLD_PATH = "world/island.blocks.json.gz";
 
+/** Keep the source selector available without downloading the recordings on the live island. */
+export const REPLAY_STREAMS = ["day", "island-walk", "revision-gap", "epoch-change", "dig-a-hole", "build-a-wall", "breach-the-lake"] as const;
+
 /**
  * The block download of a recorded stream: a fixture adapter, used by replay only.
  *

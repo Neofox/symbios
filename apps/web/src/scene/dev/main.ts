@@ -4,8 +4,7 @@ import { Vector3 } from "three";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import { ObserverClient } from "../../observer.ts";
 import type { BlockSync } from "../blocks/sync.ts";
-import { fetchRecordedWorld, RECORDED_WORLD_PATH } from "../fixtures/recorded-blocks.ts";
-import { REPLAY_STREAMS, replaySession } from "../fixtures/replay-session.ts";
+import { fetchRecordedWorld, RECORDED_WORLD_PATH, REPLAY_STREAMS } from "../fixtures/recorded-blocks.ts";
 import { BOOKMARKS, type CameraView } from "../render/camera.ts";
 import { IslandScene, type Quality } from "../render/island-scene.ts";
 import type { StreamDriver } from "../stream/driver.ts";
@@ -16,6 +15,7 @@ import { loadLabStart, resumeLab } from "../stream/field-session.ts";
 import { sampleView } from "../render/field-overlay.ts";
 import type { mountComparison } from "./comparison-panel.ts";
 import { Hud, type Control } from "./hud.ts";
+import { sceneryBlocks } from "./scenery.ts";
 import { AwayCard, spanWords } from "./away-card.ts";
 import { type Goal, newsLines, Visits } from "./away.ts";
 import { MindCard, nameOf, watchMind } from "./mind-panel.ts";
@@ -45,7 +45,7 @@ import "./songbook.css";
  * World Lab experiment through the lab dev server. Other streams replay a recording with the runtime
  * stopped: the synthetic day stream or a contract fixture, with the committed block export as the
  * recording's block download. URL parameters (all optional):
- *   stream=lab|day|island-walk|revision-gap|epoch-change|dig-a-hole|build-a-wall|breach-the-lake   view=island|home|creature|cottage|pond|garden|breach
+ *   stream=lab|day|island-walk|revision-gap|epoch-change|dig-a-hole|build-a-wall|breach-the-lake   view=island|home|creature|cottage|pond|garden|hive|breach
  *   seek=<sim seconds into the day stream>  rate=<replay speed>  quality=high|balanced|low
  *   dpr=<fixed pixel ratio>  hud=0  follow=1  cinematic=1  bench=<seconds>
  *   inspection=0 (Lab only, hide field markers and use normal lighting)
@@ -180,7 +180,10 @@ async function main(): Promise<void> {
     }
     history.replaceState(null, "");
   } else {
-    const recorded = await fetchRecordedWorld(`${base}${RECORDED_WORLD_PATH}`);
+    const [recorded, { replaySession }] = await Promise.all([
+      fetchRecordedWorld(`${base}${RECORDED_WORLD_PATH}`),
+      import("../fixtures/replay-session.ts"),
+    ]);
     const session = replaySession({
       stream: replayName,
       world: recorded,
@@ -778,6 +781,11 @@ async function main(): Promise<void> {
       const store = driver.store;
       updateLabControls?.();
       findBoat();
+      const environment = store.environment && scene.pretend ? scene.pretend(store.environment) : store.environment;
+      const selected = scene.selected ? store.entities.get(scene.selected) : undefined;
+      const scenery = scene.selected && scene.ready && scene.ground
+        ? sceneryBlocks(scene.selected, world, scene.ground.store, selected, environment) : undefined;
+      if (scene.ready && !selected && !scenery) scene.selected = undefined;
       hud.update({
         info: driver.info,
         tick: store.tick,
@@ -794,7 +802,7 @@ async function main(): Promise<void> {
         } : {}),
         calendar: store.environment?.region ? calendarLabel(store.simMillis, world.clock, world.climate.yearLengthDays) : undefined,
         season: store.environment?.region ? seasonLabel(store.simMillis, world.clock, world.climate.yearLengthDays) : undefined,
-        environment: store.environment && scene.pretend ? scene.pretend(store.environment) : store.environment,
+        environment,
         water: sync.store?.water,
         creature: store.entities.get(CREATURE),
         at: store.entities.get(store.entities.get(CREATURE)?.activity?.targetEntityId ?? ""),
@@ -806,7 +814,8 @@ async function main(): Promise<void> {
         warnings: [...scene.lib.warnings, ...scene.entities.warnings],
         workshop: world.workshop,
         restorations: world.restorations,
-        selected: scene.selected ? store.entities.get(scene.selected) : undefined,
+        selected,
+        scenery,
         streamName,
       });
       hud.refreshButtons();
