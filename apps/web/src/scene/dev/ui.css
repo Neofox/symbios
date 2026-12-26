@@ -361,6 +361,15 @@
   .voice [data-kind=said] p{font-size:17px}
   .voice [data-kind=thought] p{font-size:15px}
 }
+/* Keep both ways of using the object in view alongside the cost of removing it. */
+@media(min-width:360px) and (max-width:760px){
+  .hud .picked:has(.stock){max-height:34dvh;padding:10px 14px;line-height:1.32}
+  .hud .picked [data-key]:has(>.stock){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}
+  .hud .picked [data-key]:has(>.stock)>:is(h1,p,.stock:only-of-type){grid-column:1/-1}
+  .hud .picked .stock{margin-top:6px;padding-top:5px;overflow-wrap:anywhere}
+  .hud .picked .stock dl>div{gap:6px}
+  .hud .picked:has(.stock) details{margin-top:2px}
+}
 @media(max-width:460px){
   .hud .dock button:has(>.pic)>.pic{display:block}
   .hud .dock .label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

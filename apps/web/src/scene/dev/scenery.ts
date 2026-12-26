@@ -45,7 +45,7 @@ function landmark(world: WorldManifest, p: StaticProp): Block[] | undefined {
   }
   if (clear) {
     const warning = gather && (p.gathersLeft ?? gather.uses) > 0 ? " Ungathered supplies are lost." : "";
-    content += section("Dismantling", [], `Recovers ${listed(clear.yields)} and removes the ${(labels[kind.kind] ?? itemLabel(kind.kind)).toLowerCase()}.${warning}`);
+    content += section("Dismantling", [], `Recover ${listed(clear.yields)}.${warning}`);
     facts.push(["Time to dismantle", `${clear.durationMillis / 1000} s`]);
   }
   return card(p.id, kind.kind, p.assetId, content, facts);
@@ -86,7 +86,7 @@ function plant(world: WorldManifest, p: PublicPlant, e: Entity | undefined, env:
     }
   }
   if (e?.affordances?.includes("water")) content += "<p>Can be watered</p>";
-  content += section("Gathering", gather, p.assetId === HIVE && gather.length ? "Honeycomb can be eaten, baked into a cake or made into a candle." : undefined);
+  content += section("Gathering", gather, p.assetId === HIVE && gather.length ? "Eat the comb, bake a cake or make a candle." : undefined);
   if (clear.length) {
     const tool = equipment(world, "clear", p.species);
     if (tool) facts.push([woody ? "Felling" : "Clearing", tool.note]);
