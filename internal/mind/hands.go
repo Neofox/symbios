@@ -1396,6 +1396,14 @@ func (m *Mind) openSpots(o contracts.Observation, across, deep int64) []contract
 		lo := middle(o, at)
 		hi := middle(o, contracts.BlockPos{X: at.X + across - 1, Y: at.Y, Z: at.Z + deep - 1})
 		for _, t := range seen {
+			// If it can touch something whose middle is beyond its reach,
+			// it cannot tell where the edge is. Keep to the other side.
+			if t.scenery != nil && t.inReach() && t.cm > setReach {
+				nearest := contracts.Vec3{X: max(lo.X, min(t.at.X, hi.X)), Y: lo.Y, Z: max(lo.Z, min(t.at.Z, hi.Z))}
+				if distance(t.at, nearest) < t.cm {
+					return true
+				}
+			}
 			if t.water == nil && math.Abs(t.at.Y-lo.Y) < 2 && t.at.X > lo.X-1 && t.at.X < hi.X+1 && t.at.Z > lo.Z-1 && t.at.Z < hi.Z+1 {
 				return true
 			}

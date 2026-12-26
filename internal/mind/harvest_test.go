@@ -206,3 +206,22 @@ func TestTimeWatchingALandmarkCountsWhenItGetsThere(t *testing.T) {
 		t.Error("did not consider gathering the honey")
 	}
 }
+
+// A reachable wreck can fill most of the gap to its distant middle. The
+// ground still shows under it, so set things down on the clear side.
+func TestSetDownAwayFromAWideLandmark(t *testing.T) {
+	m := New()
+	m.born(Birth{Seed: 17})
+	o := c.Observation{Scenery: []c.ObservedScenery{{
+		ID: "scn_000045", Kind: "scenery.shipwreck", Position: c.Vec3{X: 1.25, Y: 0.5, Z: 4.25}, Clearable: true,
+	}}}
+	o.Blocks.BlockMeters = 0.5
+	o.Blocks.Cell = c.BlockPos{X: 14, Y: 1, Z: 8}
+	o.Self.Transform.Position = c.Vec3{X: 7.25, Y: 0.5, Z: 4.25}
+	for _, x := range []int64{12, 16} {
+		o.Blocks.Nearby = append(o.Blocks.Nearby, c.ObservedBlock{B: c.BlockPos{X: x, Z: 8}, Material: "sand"})
+	}
+	if spots := m.openSpots(o, 1, 1); len(spots) != 1 || spots[0].X != 16 {
+		t.Errorf("thought it could set things down at %v", spots)
+	}
+}
