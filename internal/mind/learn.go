@@ -445,10 +445,22 @@ func (m *Mind) makings(o contracts.Observation, add adder) {
 	if o.Workshop == nil {
 		return
 	}
-	full := spare(o) <= 0
 	for _, r := range o.Workshop.Recipes {
-		if full && held(o, string(r.Outputs[0].ItemType)) == 0 && !slices.ContainsFunc(r.Inputs, func(in contracts.ItemStack) bool { return held(o, string(in.ItemType)) == in.Quantity }) {
-			continue // there would be no room for it
+		// Opening a crate can leave several new kinds of things in the pack.
+		// Count the places it frees as well as all the ones it takes.
+		free := spare(o)
+		for _, in := range r.Inputs {
+			if held(o, string(in.ItemType)) == in.Quantity {
+				free++
+			}
+		}
+		for _, out := range r.Outputs {
+			if held(o, string(out.ItemType)) == 0 {
+				free--
+			}
+		}
+		if free < 0 {
+			continue
 		}
 		s := m.Known.Skills[string(r.RecipeID)]
 		out := string(r.Outputs[0].ItemType)
@@ -499,11 +511,14 @@ func (m *Mind) makings(o contracts.Observation, add adder) {
 	}
 	// What can stand somewhere is set down, for the pleasure of it.
 	for _, obj := range o.Workshop.Objects {
+		if obj == "furniture.ladder" {
+			continue // it needs a wall, not a patch of ground
+		}
 		size, ok := sizes[string(obj)]
 		if !ok {
 			size = [3]int64{1, 1, 2}
 		}
-		for _, at := range first(m.spots(o, size[0], size[1]), 1) {
+		for _, at := range first(m.openSpots(o, size[0], size[1]), 1) {
 			add(c.Playful/4+20*len(o.Self.Inventory.Items)-40, Idea{Verb: SetDown, Kind: string(obj), Why: "It sets the " + plain(string(obj)) + " down here."},
 				contracts.ActionParams{PlaceParams: &contracts.PlaceParams{ItemType: obj, Cell: at}})
 		}

@@ -52,7 +52,9 @@ func TestItBuildsUpTheLighthouse(t *testing.T) {
 	hear := func(q mind.Question) {
 		sees, news, itches = append(sees, q.Scene.Sees...), append(news, q.Scene.News...), append(itches, q.Scene.Itches...)
 	}
-	s := script(t, []contracts.ItemStack{stack("block.stone", 9), stack("block.cobble", 18), stack("material.mortar", 9), stack("tool.pick", 1)},
+	// One stone lets it discover cobble, but not how to cut stone for
+	// the second stage before the first thought comes.
+	s := script(t, []contracts.ItemStack{stack("block.stone", 1), stack("block.cobble", 18), stack("material.mortar", 9), stack("tool.pick", 1)},
 		func(q mind.Question) mind.Answer {
 			hear(q)
 			return steps(mind.Wish{Do: mind.DoTry, Items: []string{"block.stone"}}, mind.Wish{Do: mind.DoExplore, What: "west", Count: 1})(q)
@@ -85,8 +87,11 @@ func TestItBuildsUpTheLighthouse(t *testing.T) {
 	if stage != 1 || !slices.ContainsFunc(s.l.mind.Known.Moments, func(m mind.Moment) bool { return m.Verb == "restored" }) {
 		t.Errorf("it remembers stage %d: %v", stage, s.l.mind.Known.Moments)
 	}
+	if n := did(s.l, mind.Make, "block.cobble"); n < 6 {
+		t.Errorf("made %d of the six missing cobble", n)
+	}
 	// The second time it has nothing for it, and says what is missing.
-	if !strings.Contains(told, "not enough") {
+	if !strings.Contains(told, "not enough cut stone") {
 		t.Errorf("it does not say what is missing:\n%s", told)
 	}
 }

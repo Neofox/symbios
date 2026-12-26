@@ -439,6 +439,11 @@ func (k *Known) learn(i Idea, came Result, got []Stack, now, wait contracts.Tick
 		if came == Good && i.Verb == Wander {
 			k.Been[i.Thing] = now // it came as near as it could
 		}
+	case Rest:
+		// A visit counts even when the seat was already within reach.
+		if came == Good && place != nil {
+			k.Beside, place.Went = i.Thing, now
+		}
 	case Eat, Drink, Gather:
 		if came == Good && place != nil {
 			place.Good++

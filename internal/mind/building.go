@@ -730,9 +730,7 @@ func (m *Mind) unload(o contracts.Observation, s *Step, needed func(string) bool
 	// The bulk of what it is taking apart can block a place that looked
 	// free. Leave rejected cells alone and try the side away from it.
 	spaces := func(w, d int64) []contracts.BlockPos {
-		spots := slices.DeleteFunc(m.spots(o, w, d), func(at contracts.BlockPos) bool {
-			return m.Known.Avoid[cellName(at)] > m.Tick
-		})
+		spots := m.openSpots(o, w, d)
 		if p := m.Known.Places[s.Thing]; s.Do == DoFell && p != nil {
 			slices.SortStableFunc(spots, func(a, b contracts.BlockPos) int {
 				return cmp.Compare(distance(p.At, middle(o, b)), distance(p.At, middle(o, a)))
