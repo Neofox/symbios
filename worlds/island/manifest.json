@@ -2485,8 +2485,8 @@
           "frostLimitDeciC": -300,
           "maintenancePermille": 0
         },
-        "deciduous": false,
-        "bareShadePermille": 0,
+        "deciduous": true,
+        "bareShadePermille": 150,
         "lightIndependent": false,
         "yields": [
           {
@@ -4571,7 +4571,8 @@
           {"action": "clear", "target": "flora.birch", "speedDivisor": 2, "required": false},
           {"action": "clear", "target": "flora.round", "speedDivisor": 2, "required": false},
           {"action": "clear", "target": "flora.maple", "speedDivisor": 2, "required": false},
-          {"action": "clear", "target": "flora.apple", "speedDivisor": 2, "required": false}
+          {"action": "clear", "target": "flora.apple", "speedDivisor": 2, "required": false},
+          {"action": "clear", "target": "flora.beehive_tree", "speedDivisor": 2, "required": false}
         ]
       },
       {
