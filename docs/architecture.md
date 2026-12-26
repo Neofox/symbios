@@ -105,6 +105,8 @@ Go handles all fifteen [action kinds](wiki/actions.md). `move_to` follows a rout
 
 A `gather` can also draw a litre from a visible finite pool, respecting outstanding soil and evaporation claims. `plant` spends one seed and `water` transfers a carried litre to a bed. Sown and dispersed seeds share the same growth laws. `inspect` returns public details. `eat` and `drink` may be tried on anything held or in reach, and spend a real serving only of what is food. `rest`, `sleep` and `wait` advance with the world. Sleeping sets a flag while running. All four needs stay fixed. Journal writing and memory updates are cognition proposals. Record a world action as completed only when Go confirms its outcome.
 
+On the [installed island](adr/0038-living-landmarks.md) each scenery kind has a living owner or a clear yield. A finite source can offer supplies before dismantling. Its gather count and cleared state travel in the existing scenery overlay. The viewer derives its inspection card from the matching manifest and block store.
+
 ## Perception and autonomy
 
 The creature receives its bodily state, nearby observed entities, local conditions and supported actions. Go samples nearby water surfaces and checks sight lines to blocks, plants and scenery independently of rendering. Known places and recent events remain empty until the creature can track what it has learned. The workshop view contains local recipes and usable stations after checks for visibility, reach, ingredients, retained tools, light and capacity. Paid pickups appear separately, with the original load ID. A full pack can prevent collection without hiding that batch. The observer may inspect the entire island. The creature must discover it.

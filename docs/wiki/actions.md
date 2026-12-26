@@ -14,6 +14,17 @@ Go accepts either a named entity or a scenery ID for a gather. Check the [specie
 
 The standalone model provider still checks gathers against visible scenery only. Scripted commands can also harvest the named berry bush and oak. Go checks stock, reach and inventory again before crediting the yield. If fruit disappears during a gather, the action cannot silently substitute another product. Clearing a trunk removes the owner, so another stem on the same bed requires a new target.
 
+## The hive and the wreck
+
+Click or tap a tree, stone or structure in the viewer to see what it offers. The card updates as the island changes. It never orders the creature to act.
+
+- **Wild hive.** Four pieces of honeycomb hang in the opening hive. Take a piece to eat, combine it with thread for a candle, or cook it with an egg, two flour and four twigs at the campfire. The crop can refill while the tree grows. Felling it trades the hive for logs and bark.
+- **Giant mushrooms and flower banks.** Pick mushrooms and herbs over time, or clear the patch once for compost or dye.
+- **Shipwreck.** Search it for a sea chest. Open the chest for a compass, old coins and glass. Taking the hull apart yields six planks, two ropes and an iron ingot. Dismantling first loses the chest.
+- **Other finds.** Prise gemstones from crystals, take coal from the cave mouth or salvage furnishings from the cottage grounds. The [yield tables](/world#scenery-yields) show what remains after the last gather.
+
+A quiet hive can still hold honeycomb. Bees fly in suitable weather, and the stock band shows how much comb remains. The creature must get close enough to discover what it can take.
+
 ## Collecting the right batch
 
 The [workshop](/recipes) shows recipes the creature can make here and now, and ready pickups separately. To start a hand recipe, use `craft` without a station. To load a kiln, include its visible entity ID. The creature must be within 2 m of its rotated box. Go checks again at the start and finish of the action.

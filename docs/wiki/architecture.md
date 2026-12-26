@@ -20,6 +20,8 @@ Each connection starts with one `hello` before any world data, then a snapshot, 
 
 Some of the picture is the viewer’s own. It lays the creature on its bed, sits it on a stool or holds it against a ladder, while the server’s position stays beside the bed or in the ladder’s cell. It picks each movement from the state it receives. None of this goes back to Go.
 
+The [wild hive](/actions#the-hive-and-the-wreck) has one living owner in Go. The viewer draws bees near the hive from weather and simulation time. It reads plant stocks, finite gather counts and cleared footprints from the same block store it draws. The creature learns about those stocks through its own local observations.
+
 A [kiln](/recipes) changing from firing to ready produces a durable station event and a full entity update. Placed stations sit outside the block fingerprint. After a reconnect the viewer reads the current job from the new snapshot.
 
 A creature gets a much smaller [observation](/actions): what it can see from where it stands, the weather and visible condition bands. Exact soil and plant readings stay inside World Lab.
