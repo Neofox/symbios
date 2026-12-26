@@ -246,6 +246,11 @@ func newKnown() Known {
 // glimpse notes what a look showed. It counts once the world has saved it.
 func (k *Known) glimpse(o contracts.Observation, saved contracts.Tick) {
 	g := glimpse{Tick: o.Tick, At: o.Self.Transform.Position, Square: square(o.Self.Transform.Position), Beside: k.Beside, Saw: map[string]Place{}}
+	// Beside changes when a walk ends. On the way, the place left behind
+	// may still be in sight long after it has gone out of reach.
+	if a := o.Self.Activity; a != nil && a.Kind == contracts.ActionKindMoveTo {
+		g.Beside = ""
+	}
 	for _, t := range things(o) {
 		p := Place{Kind: t.kind, At: t.at, Seen: o.Tick, Is: t.is()}
 		if t.water == nil {

@@ -1,6 +1,7 @@
 package mind_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -89,6 +90,39 @@ func TestSalvageTheWreck(t *testing.T) {
 			}
 			if (s.l.came["move_to completed"] > 0) != tc.walk || s.l.came["move_to failed path_not_found"] != 0 {
 				t.Errorf("wrong approach to wreck, actions %v", s.l.came)
+			}
+			replayVisit(t, s.l)
+		})
+	}
+}
+
+// A deliberate salvage can return several types of item at once. Until
+// the world refuses for lack of space it cannot know how much room it needs.
+func TestSalvageNeedsSeveralPlaces(t *testing.T) {
+	t.Parallel()
+	// Twelve things worth keeping and up to three loose blocks.
+	// Taking the chest leaves zero to three slots. The wreck needs three.
+	var pack []contracts.ItemStack
+	for _, item := range []string{"block.dirt", "block.sand", "block.gravel", "material.daub", "material.dye", "material.dye_black", "material.dye_blue", "material.dye_green", "material.dye_red", "material.dye_white", "material.dye_yellow", "material.flax_fibre", "material.glass", "material.scraps", "block.gemstone"} {
+		pack = append(pack, stack(item, 1))
+	}
+	for free, name := range []string{"full", "one place free", "two places free", "enough room"} {
+		t.Run(name, func(t *testing.T) {
+			s := script(t, slices.Clone(pack[free:]), func(q mind.Question) mind.Answer {
+				id := mark(q.Scene.Sees, "shipwreck")
+				if id == "" {
+					t.Fatal("could not find the wreck")
+				}
+				if carries(q.Scene, "curio.sea_chest") == 0 {
+					return steps(mind.Wish{Do: mind.DoGet, What: id}, mind.Wish{Do: mind.DoFell, What: id})(q)
+				}
+				return steps(mind.Wish{Do: mind.DoFell, What: id})(q)
+			}, goOn)
+			s.l.where = placed(installed, &contracts.Vec3{X: -0.75, Y: 1.5, Z: 92.25}, nil)
+			s.l.over = func() bool { return s.n >= 2 }
+			s.l.run(t, 8000)
+			if s.l.came["clear completed"] != 1 || s.l.came["build_block completed"] != 3-free || s.l.came["clear rejected inventory_full"] != min(1, 3-free) || has(s.l, "block.gemstone") != 1 || has(s.l, "curio.sea_chest") != 1 || has(s.l, "block.plank") != 6 {
+				t.Fatalf("did not make room for salvage, actions %v", s.l.came)
 			}
 			replayVisit(t, s.l)
 		})

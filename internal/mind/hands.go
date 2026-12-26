@@ -882,7 +882,7 @@ func (m *Mind) revisit(o contracts.Observation, seen []thing, s *Step, item stri
 		if p.Own || slices.ContainsFunc(seen, func(t thing) bool { return t.id == id }) {
 			return false // in sight, and not there to take
 		}
-		return m.expects(id, p.Kind, item) || m.Known.Rules[ruleName(p.Kind, Fells, item)] != nil
+		return m.expects(id, p.Kind, item) || m.Known.canQuarry(id, p.Kind, p.Is, item)
 	})
 	if place != nil {
 		at, within := place.At, 1.5
@@ -907,15 +907,27 @@ func (m *Mind) yields(ground, item string) bool {
 	return natural[ground] && (m.Known.Rules[ruleName(groundGroup+ground, Gives, item)] != nil || item == "block."+ground)
 }
 
+// A recipe calling for planks is no reason to dismantle a lamp or a
+// wreck. Even after learning their yield, that takes a choice of its own.
+func (k *Known) canQuarry(id, kind, what, item string) bool {
+	if k.Rules[ruleName(kind, Fells, item)] == nil {
+		return false
+	}
+	if what == "plant" {
+		return !k.Places[id].preserve()
+	}
+	return kind == "scenery.boulder_small" || kind == "scenery.driftwood"
+}
+
 // quarry gets the item by digging or felling something in sight.
 func (m *Mind) quarry(o contracts.Observation, seen []thing, s *Step, item string) bool {
 	for i := range seen {
 		t := &seen[i]
-		if m.Known.Rules[ruleName(t.kind, Fells, item)] == nil || t.scenery == nil || m.Known.Avoid[t.id] > m.Tick {
+		if t.scenery == nil || m.Known.Avoid[t.id] > m.Tick || !m.Known.canQuarry(t.id, t.kind, t.is(), item) {
 			continue
 		}
 		if m.atHand(*t) {
-			if !t.scenery.Clearable || t.offersGather() || len(t.products()) > 0 || t.scenery.Stage != nil && m.Known.Places[t.id].preserve() {
+			if !t.scenery.Clearable || t.offersGather() || len(t.products()) > 0 {
 				continue
 			}
 			m.act(s, Idea{Verb: t.clearing(), Thing: t.id, Kind: t.kind, Layer: Experience, Why: m.wants(item, s)}, t.felling(o), o)
@@ -963,14 +975,21 @@ func (m *Mind) fell(o contracts.Observation, seen []thing, s *Step, last Verb, c
 		return done, ""
 	case t == nil:
 		return how, why
-	case t.scenery != nil && !t.scenery.Clearable && spare(o) == 0:
+	case t.scenery == nil:
+		return stuck, Result(contracts.ActionReasonCodeNotClearable)
+	case !t.scenery.Clearable && (last == Build || last == SetDown):
+		// It was told the yields would not fit. Keep setting things
+		// aside until the offer appears, without another failed try.
+		if came != Good && s.Aside > 0 {
+			s.Aside--
+		}
 		if m.makesRoom(o, s) {
 			return acting, ""
 		}
-		return stuck, Result(contracts.ActionReasonCodeInventoryFull) // the world offers only what fits
-	case t.scenery == nil || !t.scenery.Clearable:
-		return stuck, Result(contracts.ActionReasonCodeNotClearable)
+		return stuck, Result(contracts.ActionReasonCodeInventoryFull)
 	}
+	// Even when the offer is missing, try a deliberate request. Only the
+	// world can distinguish a full pack from a thing that must stay put.
 	return m.act(s, Idea{Verb: t.clearing(), Thing: t.id, Kind: t.kind}, t.felling(o), o), ""
 }
 

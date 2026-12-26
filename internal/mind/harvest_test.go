@@ -29,8 +29,10 @@ func TestWalksBackForWhatItSaw(t *testing.T) {
 	hive.Products, hive.Gatherable, hive.Clearable = []c.PlantProduct{{ItemType: item}}, true, true
 	m.Tick = o.Tick
 	m.Known.glimpse(o, o.Tick)
+	m.Known.Beside = string(hive.ID)
 	m.Known.learn(Idea{Verb: Gather, Thing: string(hive.ID), Kind: string(hive.Kind)}, Good, []Stack{{item, 1}}, o.Tick, 5)
 	o.Tick++
+	o.Self.Activity = &c.Activity{Kind: c.ActionKindMoveTo}
 	o.Self.Transform.Position.X = 0
 	hive.Products, hive.Gatherable, hive.Clearable = nil, false, false
 	m.Tick = o.Tick
@@ -38,6 +40,8 @@ func TestWalksBackForWhatItSaw(t *testing.T) {
 	if p := m.Known.Places[string(hive.ID)]; p.Bared || p.Stood == nil || p.Stood.X != 6 {
 		t.Fatal("distance made it think the tree bare or forget where it stood")
 	}
+	o.Self.Activity = nil
+	m.Known.learn(Idea{Verb: Wander}, Good, nil, o.Tick, 5)
 	step := &Step{Do: DoGet, Kind: item, Count: 1}
 	if !m.pluck(o, things(o), step, item) || m.Doing.Idea.Verb != GoTo || m.Doing.Idea.Thing != string(hive.ID) {
 		t.Fatal("did not walk towards the visible source")
@@ -98,6 +102,32 @@ func TestItSparesWhatCouldBeGathered(t *testing.T) {
 		}
 		if how, _ := m.fell(o, things(o), &Step{Do: DoFell, Thing: string(sc.ID)}, "", ""); how != acting || m.Doing.Command.Action.ClearParams == nil {
 			t.Errorf("could not deliberately take down %s", sc.Kind)
+		}
+	}
+}
+
+// Knowing that a post contains planks is not a decision to tear it down.
+func TestItOnlyQuarriesLooseMaterials(t *testing.T) {
+	for _, tc := range []struct {
+		kind, item string
+		loose      bool
+	}{
+		{"scenery.lantern_post", "block.plank", false},
+		{"scenery.shipwreck", "block.plank", false},
+		{"scenery.boulder_small", "block.stone", true},
+		{"scenery.driftwood", "block.log", true},
+	} {
+		m := New()
+		m.born(Birth{Seed: 17})
+		o := c.Observation{Tick: 100, Scenery: []c.ObservedScenery{{ID: "scn_000033", Kind: c.Slug(tc.kind), Clearable: true}}}
+		m.Tick = o.Tick
+		m.Known.glimpse(o, o.Tick)
+		m.Known.saw(tc.kind, Fells, tc.item, true, o.Tick)
+		if m.quarry(o, things(o), &Step{Do: DoGet}, tc.item) != tc.loose {
+			t.Errorf("wrong automatic clearing decision for %s", tc.kind)
+		}
+		if m.revisit(o, nil, &Step{Do: DoGet}, tc.item) != tc.loose {
+			t.Errorf("wrong return trip for %s", tc.kind)
 		}
 	}
 }
