@@ -103,6 +103,9 @@
 .hud .held{margin-top:7px}
 .hud .picked{position:relative;max-height:45%}
 .hud .picked h1{padding-right:34px;margin-bottom:4px}
+.hud .picked .stock{margin-top:9px;border-top:1px solid var(--well);padding-top:7px}
+.hud .picked .stock h2{color:var(--ink);font-weight:700;margin-bottom:2px}
+.hud .picked .stock p{font-size:14px}
 .hud .close{position:absolute;top:8px;right:8px;z-index:1;padding:0;width:36px;background:none}
 .hud .picked .order{margin:8px 0;padding:8px 10px;background:var(--say);color:var(--say-ink);border-left:4px solid var(--glow);font:14px/1.45 var(--voice);overflow-wrap:anywhere;text-wrap:pretty}
 .hud .picked details{margin-top:6px}

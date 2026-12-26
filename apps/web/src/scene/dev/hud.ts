@@ -7,7 +7,7 @@ import { isBeacon, isRestored } from "../restoring.ts";
 import { DRUM } from "../tune.ts";
 import { article, count, itemLabel, listed, ordinal, reward, some } from "./names.ts";
 import { fieldReadings, partOfDay, readings, weatherWords } from "./readings.ts";
-import { esc, meter, PHONE, picture, put, upper, type Block, type Picture } from "./ui.ts";
+import { esc, fieldList, meter, PHONE, picture, put, upper, type Block, type Picture } from "./ui.ts";
 import type { Rect } from "./voice.ts";
 
 /**
@@ -50,6 +50,7 @@ export interface HudState {
   clip: string | undefined;
   warnings: string[];
   selected: Entity | undefined;
+  scenery?: Block[] | undefined;
   workshop: WorkshopRules;
   restorations?: readonly RestorationRule[] | undefined;
   streamName: string;
@@ -196,8 +197,9 @@ export class Hud {
 
   update(s: HudState): void {
     put(this.#world, s.experiment ? labBlocks(s, s.experiment, this.#world) : worldBlocks(s));
-    this.#picked.hidden = !s.selected;
-    if (s.selected) put(this.#facts, pickedBlocks(s.selected, s));
+    const picked = s.scenery ?? (s.selected && pickedBlocks(s.selected, s));
+    this.#picked.hidden = !picked;
+    if (picked) put(this.#facts, picked);
     if (this.toolsOpen) put(this.#numbers, numberBlocks(s));
   }
 }
@@ -481,10 +483,6 @@ function labBlocks(s: HudState, { caseId, arm }: LabExperiment, host: HTMLElemen
 <p>${esc([entry.parentId, entry.ownerId].filter(Boolean).join(" → "))}</p><p>${sample.lineage!.map((e) => esc(e.transition)).join(" → ")}</p></div>`;
   }
   return [head, { key: "field", html: `${field}<p class="soft">Select ground or a plant to inspect its bed.</p>` }, ...warningBlocks(s)];
-}
-
-function fieldList(rows: readonly (readonly [string, string])[]): string {
-  return rows.length ? `<dl>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : "";
 }
 
 function restoredWords({ entityId, restoration: r, done }: RestorationEvent): string {

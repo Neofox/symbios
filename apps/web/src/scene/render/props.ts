@@ -1,5 +1,5 @@
 import type { StaticProp } from "@symbios/contracts";
-import { BufferGeometry, type Camera, DynamicDrawUsage, Frustum, Group, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, type Object3D, type OrthographicCamera, type PerspectiveCamera, Quaternion, Sphere, Vector3 } from "three";
+import { BufferGeometry, type Camera, DynamicDrawUsage, Frustum, Group, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, Mesh, type Object3D, type OrthographicCamera, type PerspectiveCamera, Quaternion, type Raycaster, Sphere, Vector3 } from "three";
 import { AssetLibrary, type AssetPiece, type AssetTemplate } from "./assets.ts";
 import { approachCoverage, canopyMaterial, type FollowSightline, isCanopy, isCrownDetail, OCCLUDING_COVERAGE } from "./follow-occlusion.ts";
 
@@ -73,6 +73,24 @@ export interface PropField {
   dispose(): void;
 }
 
+/** Resolve a click against the visible LODs of all fields together. Three's raycaster alone
+ * also visits hidden clones, so walk visible children first. A faded crown lets the click through. */
+export function pickScenery(ray: Raycaster, fields: (Group | undefined)[], maxDistance = Infinity): string | undefined {
+  const drawn: Mesh[] = [];
+  for (const field of fields) field?.traverseVisible(o => {
+    if (o instanceof Mesh && (o.userData.owners || o.userData.scenery)) drawn.push(o);
+  });
+  for (const { distance, object, instanceId } of ray.intersectObjects(drawn, false)) {
+    if (distance > maxDistance) break;
+    if (object.userData.scenery) return object.userData.scenery;
+    if (!(object instanceof InstancedMesh) || instanceId === undefined) continue;
+    const coverage = object.geometry.getAttribute("canopyCoverage");
+    if (coverage && coverage.getX(instanceId) < 0.5) continue;
+    return object.userData.owners[instanceId];
+  }
+  return undefined;
+}
+
 export async function buildProps(props: readonly StaticProp[], lib: AssetLibrary, adopted?: (id: string) => boolean): Promise<PropField> {
   const byAsset = new Map<string, StaticProp[]>();
   const plants = new Set<string>();
@@ -128,6 +146,7 @@ export function buildInstanceField(groups: { assetId: string; list: PlacementPos
         const o = AssetLibrary.instantiate(tpl);
         o.applyMatrix4(m);
         o.name = `prop_${assetId}`;
+        o.traverse(piece => { if (piece instanceof Mesh) piece.userData.scenery = list[i]!.id; });
         if (list[i]!.cleared === true) {
           o.visible = false;
           hidden++;

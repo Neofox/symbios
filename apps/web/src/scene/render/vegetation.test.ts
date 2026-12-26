@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
-import { parse, type PublicPlant, type StaticProp } from "@symbios/contracts";
+import { parse, type Environment, type PublicPlant, type StaticProp } from "@symbios/contracts";
 import field from "../../../../../worlds/fieldlab/manifest.json" with { type: "json" };
-import { Group, Matrix4, InstancedMesh, OrthographicCamera, Raycaster, Vector3 } from "three";
+import { Group, Matrix4, InstancedMesh, OrthographicCamera, Raycaster, Vector2, Vector3 } from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Ground } from "../blocks/ground.ts";
 import { fixture, floor } from "../blocks/test-fixture.ts";
@@ -9,7 +9,10 @@ import { buildProps } from "./props.ts";
 import { buildScatter } from "./scatter.ts";
 import { BlockStore } from "../blocks/store.ts";
 import { Authority, tinyRules, tinyWorld } from "../blocks/test-authority.ts";
+import { readIslandExport } from "../fixtures/island-export.ts";
 import { AssetLibrary } from "./assets.ts";
+import { HIVE } from "./bees.ts";
+import { BOOKMARKS, CameraRig } from "./camera.ts";
 import { FollowSightline } from "./follow-occlusion.ts";
 import { VegetationLayer } from "./vegetation.ts";
 
@@ -193,6 +196,65 @@ describe("W4 growth visuals", () => {
     const before = partsOf(layer);
     layer.sync(store([{ ...pine, bare: true }]), [owner]);
     expect(partsOf(layer)).toEqual(before);
+    layer.dispose();
+  });
+
+  it("looks directly at the hanging hive, even if the tree is under stress", async () => {
+    const island = readIslandExport();
+    const tree = island.plants.find(p => p.assetId === HIVE)!;
+    const pivot = island.props.find(p => p.id === tree.ownerId)!;
+    const rig = new CameraRig();
+    rig.go(BOOKMARKS.hive!, true);
+    rig.update(0);
+    const layer = await VegetationLayer.load(lib, [HIVE]);
+    layer.sync(store([{ ...tree, support: root.support, condition: "wilted" }], [pivot]), [tree.ownerId]);
+    layer.update(rig.active, 900);
+    const ray = new Raycaster();
+    ray.setFromCamera(new Vector2(), rig.active);
+    expect(layer.pick(ray)).toBe(tree.ownerId);
+    layer.dispose();
+  });
+
+  it("keeps one flight of bees at the rotated entrance, pauses with the island and retires with the tree", async () => {
+    const tree = { ...root, species: "flora.beehive_tree", assetId: HIVE, stage: "mature" as const };
+    const pivot = { id: owner, x: 1, y: 0, z: 2, rotation: 1, assetId: HIVE };
+    const layer = await VegetationLayer.load(lib, [HIVE]);
+    const apply = (patch: Partial<PublicPlant>) => layer.sync(store([{ ...tree, ...patch }], [pivot]), [owner]);
+    const sunny: Environment = { timeOfDay: 0.5, daylight: 0.85, variables: [
+      { variable: "air_temperature", value: 19, unit: "celsius", source: "simulated", freshness: "fresh", updatedTick: 2 },
+    ] };
+    const eye = new Vector3(6, 3, 2);
+    apply({});
+    const flight = layer.group.getObjectByName("hive flight") as InstancedMesh;
+    expect(flight.position.x).toBeCloseTo(pivot.x + 21 / 16);
+    expect(flight.position.z).toBeCloseTo(pivot.z - 24 / 16);
+    layer.flyBees(eye, 100, sunny);
+    expect(flight.visible).toBe(true);
+    const frozen = flight.instanceMatrix.array.slice();
+    layer.flyBees(eye, 100, sunny);
+    expect(flight.instanceMatrix.array).toEqual(frozen);
+    layer.flyBees(eye, 150, sunny);
+    expect(flight.instanceMatrix.array).not.toEqual(frozen);
+    apply({ condition: "drooping", products: [{ itemType: "food.honeycomb", fill: "empty" }] });
+    expect(layer.group.children.filter(c => c.name === flight.name)).toEqual([flight]);
+    for (const weather of [undefined, { ...sunny, daylight: 0 }, { ...sunny, seasonalCondition: "freezing" as const },
+      { ...sunny, variables: [...sunny.variables, { ...sunny.variables[0]!, variable: "precipitation_rate" as const, unit: "millimeters_per_hour" as const }] }]) {
+      layer.flyBees(eye, 100, weather);
+      expect(flight.visible).toBe(false);
+    }
+    layer.flyBees(new Vector3(80, 50, 40), 100, sunny);
+    expect(flight.visible).toBe(false);
+    const dispose = vi.spyOn(flight.geometry, "dispose");
+    apply({ bare: true });
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(layer.group.getObjectByName("hive flight")).toBeUndefined();
+    // This asset keeps the branches and the hive in its trunk mesh.
+    expect(partsOf(layer)).toEqual(["trunk"]);
+    apply({});
+    expect(partsOf(layer)).toEqual(["canopy", "trunk"]);
+    expect(layer.group.getObjectByName("hive flight")).toBeDefined();
+    layer.sync(store([]), [owner]);
+    expect(layer.group.children).toHaveLength(0);
     layer.dispose();
   });
 
