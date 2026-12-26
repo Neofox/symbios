@@ -253,11 +253,15 @@ export class EntityRegistry {
     return this.pickHit(ray, maxDistance)?.id;
   }
 
-  pickHit(ray: Raycaster, maxDistance = Infinity): { id: string; distance: number } | undefined {
+  pickHit(ray: Raycaster, maxDistance = Infinity): { id: string; distance: number; waterBodyId?: string } | undefined {
     for (const hit of ray.intersectObject(this.group, true)) {
       if (hit.distance > maxDistance) break;
       const id = visibleEntityId(hit.object);
-      if (id !== undefined) return { id, distance: hit.distance };
+      if (id !== undefined) {
+        const e = this.#visuals.get(id)?.entity;
+        const marker = e?.kind === "water" && e.waterBodyId;
+        return { id, distance: hit.distance, ...(marker && { waterBodyId: marker }) };
+      }
     }
     return undefined;
   }

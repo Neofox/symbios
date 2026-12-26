@@ -21,6 +21,10 @@ export function pickVisible(ray: Raycaster, block: Intersection | undefined,
   const limit = water?.distance ?? block?.distance;
   const entity = scene.entities.pickHit(ray, limit);
   const scenery = pickScenery(ray, [scene.props?.group, scene.vegetation?.group], entity?.distance ?? limit);
-  return scenery ?? entity?.id ?? water?.target
+  if (scenery) return scenery;
+  // A pond's lily pads sit just over its water. Its bank stones can also stand over dry ground.
+  if (entity?.waterBodyId && typeof water?.target === "object" &&
+      scene.ground?.waterAtCell(water.target)?.id === entity.waterBodyId) return water.target;
+  return entity?.id ?? water?.target
     ?? (block?.face ? scene.ground?.solidAtFace(onFace(block), block.face.normal) : undefined);
 }
