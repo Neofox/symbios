@@ -62,18 +62,18 @@ describe("rain", () => {
     }
   });
 
-  it("has drops of a few pixels at every distance", () => {
+  it.each([[20, 5, 112], [40, 14, 145]] as const)("keeps %i mm/h rain visible without thick foreground streaks between zoom levels", (rate, wind, maxLength) => {
     for (const height of [2.2, 4.2, 12, 46, 110, 235, 320]) {
       for (const perspective of [true, false]) {
         const view = { ...BOOKMARKS.home!, height, perspective }, { eye, distance } = { eye: looking(view).persp.position, distance: looking(view).distance };
         const pixels = (metres: number, d: { x: number; y: number; z: number }) =>
           (metres / (height / 900)) * (perspective ? distance / Math.hypot(d.x - eye.x, d.y - eye.y, d.z - eye.z) : 1);
-        const drops = pieces(shown(view, weather(20)).rain.mesh).filter((d) => d.high > 4 * d.wide);
+        const drops = pieces(shown(view, weather(rate, 12, wind)).rain.mesh).filter((d) => d.high > 4 * d.wide);
         const wide = drops.map((d) => pixels(d.wide, d)).sort((a, b) => a - b), high = drops.map((d) => pixels(d.high, d));
         expect(wide[Math.floor(wide.length / 2)], `${height} m`).toBeGreaterThan(1.2);
-        expect(wide.at(-1), `${height} m`).toBeLessThan(8);
-        // No beams either: less than a quarter of the picture, in a downpour and from close by.
-        expect(Math.max(...high), `${height} m`).toBeLessThan(200);
+        expect(wide.at(-1), `${height} m`).toBeLessThan(3.5);
+        // Stronger wind also lengthens the diagonal of the streak.
+        expect(Math.max(...high), `${height} m`).toBeLessThan(maxLength);
       }
     }
   });
