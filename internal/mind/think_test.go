@@ -2,6 +2,7 @@ package mind_test
 
 import (
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -62,7 +63,7 @@ func TestEveryLayerDoesItsShare(t *testing.T) {
 	}
 	const day = 12 * 36000
 	var mu sync.Mutex
-	did, byRule := map[mind.Layer]int{}, 0
+	did, byRule, tested := map[mind.Layer]int{}, 0, 0
 	asked := [2]int{} // strange things asked about on the first and the second day
 	var all sync.WaitGroup
 	for _, seed := range []uint64{1, 3, 6} {
@@ -96,21 +97,6 @@ func TestEveryLayerDoesItsShare(t *testing.T) {
 			for _, i := range l.ideas {
 				did[i.Layer]++
 			}
-			// Its rule about blocks came with the third kind that it tasted. How
-			// many kinds did it first come by after that, and never asked about?
-			tasted, ruled := map[string]bool{}, contracts.Tick(0)
-			for n, i := range l.ideas {
-				if i.Verb == mind.Eat && strings.HasPrefix(i.Kind, "block.") && !tasted[i.Kind] {
-					if tasted[i.Kind] = true; len(tasted) == 3 {
-						ruled = l.since[n]
-					}
-				}
-			}
-			for name, kind := range l.mind.Known.Kinds {
-				if strings.HasPrefix(name, "block.") && ruled > 0 && kind.First > ruled && !kind.Asked {
-					byRule++
-				}
-			}
 			for name := range l.mind.Known.Hunches {
 				if strings.Contains(name, "moon") {
 					t.Errorf("start %d: it took over a thing that nobody ever saw: %s", seed, name)
@@ -118,11 +104,31 @@ func TestEveryLayerDoesItsShare(t *testing.T) {
 			}
 			// The record, answers and all, lived again is the same life.
 			again := mind.New()
+			rules := l.mind.Known.Families()
+			ruled := map[string]contracts.Tick{}
 			for _, in := range l.inputs {
+				before := again.Doing
 				if _, err := again.Take(in); err != nil {
 					t.Error(err)
 					return
 				}
+				// Date each actual family rule at the taste that established
+				// it. Different lives come by different kinds of things.
+				if before != nil && before.Idea.Verb == mind.Eat && again.Doing != before {
+					for family, says := range again.Known.Families() {
+						if rules[family] == says && ruled[family] == 0 {
+							ruled[family] = again.Tick
+						}
+					}
+				}
+			}
+			for name, kind := range l.mind.Known.Kinds {
+				if since := ruled[mind.FamilyOf(&l.mind.Known, name)]; since > 0 && kind.First > since && !kind.Asked {
+					byRule++
+				}
+			}
+			if checksNewKind(t, l, ruled) {
+				tested++
 			}
 			if a, b := save(t, again), save(t, l.mind); a != b {
 				t.Errorf("start %d: lived again, it was another life", seed)
@@ -131,7 +137,7 @@ func TestEveryLayerDoesItsShare(t *testing.T) {
 		})
 	}
 	all.Wait()
-	t.Logf("ideas it acted on, by layer: %v; asked about strange things %v; %d kinds of block left to its own rule", did, asked, byRule)
+	t.Logf("ideas it acted on, by layer: %v; asked about strange things %v; %d later kinds left to its rules; %d controlled encounters", did, asked, byRule, tested)
 	for layer := range mind.Layer(5) {
 		if did[layer] == 0 {
 			t.Errorf("nothing it did came from layer %d", layer)
@@ -143,6 +149,66 @@ func TestEveryLayerDoesItsShare(t *testing.T) {
 	if byRule == 0 {
 		t.Error("no new kind was left to a rule of its own")
 	}
+	if tested == 0 {
+		t.Error("no rule learned on the island spared it a judgement on a fresh item")
+	}
+}
+
+// checksNewKind compares two copies after the two days. Only the second
+// forgets the tastes behind the rule. It must ask about the very same item,
+// so missing the item, or being unable to ask at all, cannot pass the test.
+func checksNewKind(t *testing.T, l *life, ruled map[string]contracts.Tick) bool {
+	t.Helper()
+	island, err := installed()
+	if err != nil {
+		t.Error(err)
+		return false
+	}
+	held := map[contracts.Slug]bool{}
+	for _, in := range l.inputs {
+		if in.Reply != nil && in.Reply.MindSeen != nil {
+			if pack := in.Reply.MindSeen.Observation.Self.Inventory; pack != nil {
+				for _, item := range pack.Items {
+					held[item.ItemType] = true
+				}
+			}
+		}
+	}
+	for _, r := range island.Manifest.Recipes {
+		if len(r.Outputs) != 1 {
+			continue
+		}
+		item := r.Outputs[0].ItemType
+		name := string(item)
+		family := mind.FamilyOf(&l.mind.Known, name)
+		if ruled[family] == 0 || held[item] || l.mind.Known.Kinds[name] != nil {
+			continue
+		}
+		raw := []byte(save(t, l.mind))
+		for _, forget := range []bool{false, true} {
+			m, err := mind.Load(raw)
+			if err != nil {
+				t.Error(err)
+				return false
+			}
+			if forget {
+				for k, kind := range m.Known.Kinds {
+					if mind.FamilyOf(&m.Known, k) == family {
+						delete(kind.Tried, mind.Eat)
+					}
+				}
+			}
+			q := mind.QuestionAfterMaking(m, r)
+			kind := m.Known.Kinds[name]
+			asked := q != nil && q.Layer == mind.Judgement && q.About == mind.Strange && slices.Contains(q.Of, name)
+			if kind == nil || kind.First <= l.mind.Tick || kind.Asked != forget || asked != forget {
+				t.Errorf("start %d: fresh %s, forgot tastes %v, asked %v", l.mind.Birth.Seed, name, forget, asked)
+				return false
+			}
+		}
+		return true
+	}
+	return false
 }
 
 // With every layer above its own cut off, the creature lives as well as ever,
