@@ -20,14 +20,14 @@ export interface Control {
   picture?: Picture;
   /** Shows only its picture. The label is for a screen reader then. */
   small?: true;
-  /** On a phone's narrow bar: only its picture, or not there at all, or there and nowhere else. */
-  phone?: "picture" | "never" | "only";
+  /** Show only its picture on a phone's narrow bar. */
+  phone?: "picture";
   /** The picture while it is not active, if another one tells that better than the button's colour. */
   off?: Picture;
   /** How many new things wait behind it, and what they are. */
   news?(): { count: number; what: string };
   /** Said when the pointer rests on it, with its key. */
-  hint?: string;
+  hint?: string | (() => string);
   /** Without it the button is always there. */
   there?(): boolean;
   onClick(): void;
@@ -139,7 +139,12 @@ export class Hud {
     const button = document.createElement("button");
     button.type = "button";
     button.innerHTML = `${c.picture ? picture(c.picture) : ""}<span class="${c.small ? "unseen" : "label"}">${esc(c.label)}</span>`;
-    if (c.hint) button.title = c.hint;
+    const hint = c.hint;
+    if (typeof hint === "function") this.#buttons.push(() => {
+      const title = hint();
+      if (button.title !== title) button.title = title;
+    });
+    else if (hint) button.title = hint;
     if (c.small) button.classList.add("small");
     if (c.phone) button.classList.add(`phone-${c.phone}`);
     button.onclick = () => {

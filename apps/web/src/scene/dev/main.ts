@@ -31,6 +31,8 @@ import { WorkView } from "./work-view.ts";
 import { PHONE } from "./ui.ts";
 import { Voice } from "./voice.ts";
 import { pretendSky } from "./pretend-sky.ts";
+import type { AmbienceFrame } from "./ambience.ts";
+import { waterside } from "./waterside.ts";
 import { WeatherSound } from "./weather-sound.ts";
 import { beach, pretendBoat } from "./pretend-boat.ts";
 import { pretendBeacon } from "./pretend-beacon.ts";
@@ -72,7 +74,7 @@ const CREATURE = "ent_000001";
 /** The heights that its words float over: just above its hat, and lower when it lies down. */
 const HAT_METERS = 2.1;
 const LYING_METERS = 1;
-/** Whether its flute is heard, as this browser remembers it. */
+/** Whether to restore sound on the next visit, after a gesture. */
 const SOUND = "symbios.sound";
 /** Whether a house opens for whoever is in it, as this browser remembers it. */
 const INSIDE = "symbios.inside";
@@ -553,10 +555,9 @@ async function main(): Promise<void> {
     hud.addButton({ ...button, picture: "away", small: true });
   }
 
-  // ---- its flute, its drum, its float, its fires, the animals and the weather. A recording that plays faster or stands still would only squeak.
-  const audible = localStorage.getItem(SOUND) !== "off";
+  // ---- The air, water and weather follow the view. Timed performances belong to the live stream.
   const calls = new Calls();
-  const flute = live || madeUpDog || madeUpBeacon ? new Flute(audible) : undefined;
+  const flute = live || replay ? new Flute(false) : undefined;
   /** What calls now, near enough to be heard: a dog, or else where somebody builds, or else the nearest hen. */
   const calling = (): Called | undefined => {
     const seconds = scene.interp.renderTime / 1000;
@@ -571,15 +572,18 @@ async function main(): Promise<void> {
     }
     return near;
   };
-  const weather = live || (replay && (scene.pretend || madeUpDog || madeUpBeacon)) ? new WeatherSound(audible) : undefined;
-  if (weather) {
+  const weather = flute && new WeatherSound(flute.device);
+  let ambience: AmbienceFrame | undefined, listenAt = 0;
+  if (flute) {
+    // Remember the preference, but show the speaker as off until a gesture actually opens the device.
+    let restore = localStorage.getItem(SOUND) === "on";
     const toggleSound = () => {
-      weather.on = !weather.on;
-      if (flute) flute.on = weather.on;
-      localStorage.setItem(SOUND, weather.on ? "on" : "off");
+      restore = false;
+      flute.on = !flute.on;
+      localStorage.setItem(SOUND, flute.device.enabled ? "on" : "off");
       hud.refreshButtons();
     };
-    if (live && flute) {
+    if (live) {
       const book = songbook = new Songbook(document.body, LIVE_WORLD, world.clock, flute, toggleSound);
       hud.addButton({ label: "Songbook", picture: "song", phone: "picture", hint: "Hear past performances and save the scores (B)",
         onClick: () => book.show(), news: () => ({ count: book.fresh, what: "new performances" }) });
@@ -590,16 +594,22 @@ async function main(): Promise<void> {
       const linked = params.get("song");
       if (linked !== null) book.show(linked);
     }
-    const sound = { label: "Sound", hint: "Rain and thunder, its flute and its drum, the water when it fishes, a fire near by, the dog and the hens", active: () => weather.on, onClick: toggleSound };
-    // A phone's bar has no room for it, so there it is one of the tools.
-    hud.addButton({ ...sound, picture: "sound", off: "silence", small: true, phone: "never" });
-    hud.addButton({ ...sound, phone: "only" }, true);
-    // A browser lets a page sound once somebody touched it. A finger counts when it is lifted.
-    document.addEventListener("visibilitychange", () => { if (document.hidden) weather.rest(); });
-    for (const touch of ["pointerdown", "pointerup", "keydown"]) addEventListener(touch, () => {
-      flute?.wake();
-      weather.wake();
-    }, { capture: true, passive: true });
+    hud.addButton({ label: "Sound", picture: "sound", off: "silence", small: true,
+      hint: () => flute.on ? "Mute the island" : "Turn on island sounds", active: () => flute.on, onClick: toggleSound });
+    flute.device.addEventListener("change", () => hud.refreshButtons());
+    document.addEventListener("visibilitychange", () => flute.device.visibility(document.hidden));
+    // Let the button handle its own click first. Capturing pointerdown would turn sound
+    // on and immediately off again when this was the first tap of a returning visitor.
+    const unlock = () => {
+      if (restore) {
+        restore = false;
+        flute.on = true;
+      } else if (flute.device.enabled && !flute.on) flute.wake();
+    };
+    addEventListener("click", unlock);
+    addEventListener("keydown", e => {
+      if (e.key !== "Enter" && e.key !== " ") unlock();
+    });
   }
 
   const work = new WorkView(document.body);
@@ -753,8 +763,9 @@ async function main(): Promise<void> {
       const shown = scene.ready && (hud.visible || (scene.rig.cinematic && params.get("hud") !== "0"));
       voice.frame(now, shown ? scene.spotOf(CREATURE, lying ? LYING_METERS : HAT_METERS) : undefined);
     }
-    if (flute && songbook?.open) flute.frame(songbook.frame(now));
-    else if (flute) {
+    const performanceHeard = songbook?.open ? songbook.frame(now) : undefined;
+    if (flute && songbook?.open) flute.frame(performanceHeard);
+    else if (flute && (live || madeUpDog || madeUpBeacon)) {
       const { playing } = scene, ear = playing && scene.hear(playing.id);
       // Between a throw and a catch there is nothing to hear from the float.
       const cast = scene.entities.cast(CREATURE), bank = cast && (cast.afloat ?? 0) < 1 && scene.hear(CREATURE);
@@ -766,8 +777,22 @@ async function main(): Promise<void> {
       }
       flute.frame(ear && hearing(ear.distance) > 0 ? { ...playing, ...ear } : undefined, bank && hearing(bank.distance) > 0 ? { ...bank, splash: cast.splash } : undefined, fire, calling());
     }
-    if (weather) {
-      weather.frame({ rain: scene.rain.rain.shown, distance: scene.rig.distance });
+    if (weather && flute) {
+      if (!scene.ready || !flute.on) ambience = undefined;
+      else if (!ambience || now >= listenAt) {
+        const [x, , z] = scene.rig.cur.target;
+        const observed = driver.store.environment, env = observed && scene.pretend ? scene.pretend(observed) : observed;
+        const fresh = (name: "wind_speed" | "air_temperature") => env?.variables.find(v => v.variable === name && v.freshness === "fresh")?.value;
+        ambience = {
+          ...waterside(scene.ground, x, z, scene.rig.distance),
+          daylight: 1 - scene.lighting.night,
+          wind: fresh("wind_speed") ?? 0,
+          cold: env?.seasonalCondition === "freezing" || (fresh("air_temperature") ?? Infinity) < 6,
+          sheltered: scene.cutaway.active,
+        };
+        listenAt = now + 250;
+      }
+      weather.frame({ rain: scene.rain.rain.shown, distance: scene.rig.distance, ambience, listening: !!performanceHeard });
       for (const { key, distance, x, z } of scene.phenomena.rolls) weather.thunder(key, distance, Math.sin(Math.atan2(x, -z) + scene.rig.cur.yaw));
     }
     if (now - statusTimer > 250 || (lab && scene.fieldFrame !== hudFrame)) {

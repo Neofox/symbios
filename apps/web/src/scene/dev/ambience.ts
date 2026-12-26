@@ -5,6 +5,7 @@ export interface AmbienceFrame {
   readonly shore: number;
   readonly water: number;
   readonly sheltered: boolean;
+  readonly cold: boolean;
 }
 
 /** Let different parts of the same stereo noise pass, each running at its own speed. */
@@ -67,7 +68,7 @@ export class Ambience {
     this.#wildlife = ctx.currentTime + 0.8;
   }
 
-  frame({ daylight, wind, shore, water, sheltered }: AmbienceFrame, rain: number): void {
+  frame({ daylight, wind, shore, water, sheltered, cold }: AmbienceFrame, rain: number): void {
     const t = this.#ctx.currentTime;
     if (t < this.#next) return;
     this.#next = t + 0.1;
@@ -82,16 +83,17 @@ export class Ambience {
     this.#pool.gain.setTargetAtTime(outside * water * 0.036 * ripple, t, 0.13);
     if (water > 0.15 && t >= this.#bubble) {
       call(this.#ctx, this.#out, "bubble", 0.017 * water * outside);
-      this.#bubble = t + 0.25 + Math.random() ** 2 * 1.1;
+      this.#bubble = t + 0.5 + Math.random() ** 2 * 2.5;
     }
-    if (t >= this.#wildlife && rain < 0.55) {
-      const day = daylight > 0.3;
-      call(this.#ctx, this.#out, day ? "bird" : "cricket", (day ? 0.016 : 0.009) * outside * (1 - rain));
+    const day = daylight > 0.3;
+    if (t >= this.#wildlife && rain < 0.55 && (day || !cold)) {
+      call(this.#ctx, this.#out, day ? "bird" : "cricket", (day ? 0.016 : 0.009) * outside * (1 - rain) * (1 - 0.6 * shore));
       this.#wildlife = t + (day ? 4 + 8 * Math.random() : 1.2 + 3.6 * Math.random());
     }
   }
 
   quiet(): void {
+    if (!this.#next) return;
     for (const node of [this.#air, this.#surf, this.#pool]) node.gain.setTargetAtTime(0, this.#ctx.currentTime, 0.1);
     this.#next = 0;
   }

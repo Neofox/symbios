@@ -146,14 +146,10 @@
 .hud .dock button:not(:disabled):hover{background:var(--well)}
 .hud .dock button[aria-pressed=true]:hover{background:var(--glow)}
 .hud .dock .small{width:36px;padding:0}
-.hud .dock .small[aria-pressed=true]{background:var(--well);color:var(--ink)}
 .hud .dock>*{flex:none}
 /* The bar stands at the foot, and Tools or the letters stand on it. */
 .hud .left>:is(.tools,.letters,.dock){margin-top:auto}
 .hud .left>:is(.tools,.letters):not([hidden])~.dock{margin-top:0}
-.hud .phone-only{display:none}
-.hud .small{width:42px;padding:0}
-.hud .small[aria-pressed]{background:var(--well);color:var(--ink)}
 .hud .small[aria-pressed=false]{color:var(--soft)}
 .hud .badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;margin-right:-3px;font-size:13px;line-height:1;font-variant-numeric:tabular-nums;background:var(--bad);color:var(--slab);border-radius:3px;corner-shape:notch}
 
@@ -363,11 +359,9 @@
   .hud .left>.away:not([hidden])~.dock{margin-top:0}
   .hud .tools{width:100%;max-height:56dvh;z-index:2}
   .hud .dock{width:100%;z-index:2;justify-content:space-evenly}
-  .hud .dock>button{flex:0 1 auto;padding:0 11px}
+  .hud .dock>button{flex:0 1 auto;min-width:42px;padding:0 11px}
   .hud .dock :not(.phone-picture,.small)>.pic{display:none}
   .hud .phone-picture>.label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  .hud .phone-never{display:none}
-  .hud .phone-only{display:inline-flex}
   .hud .letters{width:100%;min-height:0;max-height:66dvh;z-index:2}
   .hud .letters>h1{padding:10px 52px 8px 16px}
   .hud .work{padding:50px 14px 14px}

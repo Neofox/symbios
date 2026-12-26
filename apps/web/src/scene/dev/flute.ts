@@ -1,3 +1,4 @@
+import { SoundDevice } from "./sound-device.ts";
 import type { Splash } from "../cast.ts";
 import { type Playing, type Sound, soundsOf } from "../tune.ts";
 import { chance } from "../typing.ts";
@@ -21,8 +22,6 @@ const AHEAD = 0.25;
 const SLACK = 0.06;
 /** A tone with less than this left is not worth beginning, in seconds. */
 const SHORTEST = 0.08;
-/** After this long without a tune the audio device is given back, in seconds. */
-const IDLE = 3;
 const LOUDNESS = 0.2;
 
 export const hertz = (pitch: number): number => 440 * 2 ** ((pitch - 69) / 12);
@@ -291,16 +290,10 @@ class Hearth {
 }
 
 export class Flute {
-  readonly #make: () => AudioContext;
-  #on: boolean;
+  readonly device: SoundDevice;
   #ctx: AudioContext | undefined;
   #way: Way | undefined;
   #hearth: Hearth | undefined;
-  #waking = false;
-  /** The browser has let it sound once, so it can take the device again by itself. */
-  #allowed = false;
-  /** There is something to hear now. */
-  #heard = false;
   #key: string | undefined;
   #sounds: Sound[] = [];
   #next = 0;
@@ -309,57 +302,45 @@ export class Flute {
   #began = 0;
   /** A seek or pause must stop every tone already scheduled, including the ones still ahead. */
   readonly #tones: Tone[] = [];
-  #quietSince: number | undefined;
   /** The splash that was heard last. */
   #splashed: string | undefined;
   /** The calls that were heard last. */
   readonly #called: string[] = [];
 
-  constructor(on: boolean, make: () => AudioContext = () => new AudioContext()) {
-    this.#on = on;
-    this.#make = make;
+  constructor(on: boolean, make?: () => AudioContext) {
+    this.device = new SoundDevice(on, make);
   }
 
   get on(): boolean {
-    return this.#on;
+    return this.device.on;
   }
 
   set on(v: boolean) {
-    this.#on = v;
-    this.wake();
+    this.device.enabled = v;
+    if (v) this.wake();
+    else this.#hush();
   }
 
-  /** Somebody clicked or pressed a key. */
   wake(): void {
-    if (!this.#on) return;
-    this.#ctx ??= this.#make();
-    this.#way ??= wayTo(this.#ctx);
-    // Later clicks leave a device alone that was given back for want of a tune.
-    if (!this.#allowed || this.#heard) this.#resume(this.#ctx);
-  }
-
-  #resume(ctx: AudioContext): void {
-    if (ctx.state === "running" || this.#waking) return;
-    this.#waking = true;
-    // It can be refused, and then the next click tries again.
-    void ctx.resume().then(() => { this.#allowed = true; }, () => {}).finally(() => { this.#waking = false; });
+    this.device.wake();
   }
 
   /** Call it every frame, with what is heard then or nothing. */
   frame(heard: Heard | undefined, fishing?: Fishing, fire?: Burning, called?: Called): void {
-    const ctx = this.#ctx, way = this.#way;
-    this.#heard = (heard ?? fishing ?? fire ?? called) !== undefined && this.#on;
-    if (!ctx || !way) return;
-    if (!this.#heard) {
+    const active = (heard ?? fishing ?? fire ?? called) !== undefined;
+    const ctx = this.device.use(active);
+    if (this.#ctx !== ctx) {
+      this.#hush();
+      this.#ctx = ctx;
+      this.#way = this.#hearth = undefined;
+    }
+    if (!ctx || ctx.state !== "running") return;
+    if (!active) {
       this.#hush();
       this.#hearth?.burn(undefined);
-      if (ctx.state !== "running") return;
-      this.#quietSince ??= ctx.currentTime;
-      if (ctx.currentTime - this.#quietSince > IDLE) void ctx.suspend();
       return;
     }
-    this.#quietSince = undefined;
-    if (ctx.state !== "running") return this.#resume(ctx);
+    const way = this.#way ??= wayTo(ctx);
     if (fire) this.#hearth ??= new Hearth(ctx, way);
     this.#hearth?.burn(fire);
     const splash = fishing?.splash;

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { Ambience, type AmbienceFrame } from "./ambience.ts";
 
-const calm: AmbienceFrame = { daylight: 1, wind: 0, shore: 0, water: 0, sheltered: false };
+const calm: AmbienceFrame = { daylight: 1, wind: 0, shore: 0, water: 0, sheltered: false, cold: false };
 
 function listener() {
   const level: number[] = [], pitches: number[] = [], ends: number[] = [];
@@ -66,6 +66,7 @@ describe("island ambience", () => {
     expect(ends[0]).toBeLessThan(2);
     listen(2);
     listen(60, {}, 1);
+    listen(80, { daylight: 0, cold: true });
     expect(ends).toHaveLength(1);
     listen(100, { daylight: 0 });
     expect(ends).toHaveLength(2);
