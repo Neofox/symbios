@@ -1,5 +1,5 @@
 {
-  "next": 1366,
+  "next": 1364,
   "ids": {
     "prop.flower_bank@-19.5,5": 1,
     "prop.flower_bank@-19.5,16": 2,
@@ -1363,8 +1363,6 @@
     "flora.berry_bush@-34.5,30.5": 1360,
     "flora.berry_bush@-38.5,52.5": 1361,
     "flora.berry_bush@8.5,-34.5": 1362,
-    "flora.berry_bush@-28.5,-20.5": 1363,
-    "prop.flower_bank@-18.5,5": 1364,
-    "prop.flower_bank@-19,16": 1365
+    "flora.berry_bush@-28.5,-20.5": 1363
   }
 }

@@ -236,7 +236,7 @@ describe("island export", () => {
     const raw = gunzipSync(readFileSync(new URL("../../../../../assets/runtime/world/island.blocks.json.gz", import.meta.url))).toString("utf8");
     const w = parse("BlockWorld", JSON.parse(raw));
     const s = BlockStore.fromFull(w, islandRules());
-    expect(s.fingerprint).toBe("e4990e303d7b39b0");
+    expect(s.fingerprint).toBe("4db2f8fd3e8f0beb");
     expect(s.chunkCount).toBe(5120);
     expect(s.chunkGrid).toEqual({ x: 32, y: 5, z: 32 });
     expect(w.chunks).toHaveLength(2295);

@@ -78,7 +78,7 @@ func TestEpochsDifferPerProcess(t *testing.T) {
 
 func TestSnapshotCarriesBlockSummary(t *testing.T) {
 	r := newRuntime(t)
-	want := contracts.BlockSummary{Revision: 0, Fingerprint: "e4990e303d7b39b0"}
+	want := contracts.BlockSummary{Revision: 0, Fingerprint: "4db2f8fd3e8f0beb"}
 	for tick := 0; tick <= 5; tick++ {
 		s := r.Snapshot()
 		if s.Blocks != want {

@@ -280,12 +280,11 @@ func TestBundleValidatesScenery(t *testing.T) {
 		t.Fatalf("island: %d blocking props, want 935 (and 388 open)", blocking)
 	}
 	// Ids are stable, so they have gaps: scn_000018, the stone altar's, was
-	// retired when plan 6 stamped the altar as blocks. The two flower
-	// banks moved off raised grass and received new IDs at the end.
-	if i, ok := b.propIndex("scn_001365"); !ok || i != 1322 {
-		t.Fatalf("propIndex(scn_001365) = %d, %v", i, ok)
+	// retired when plan 6 stamped the altar as blocks.
+	if i, ok := b.propIndex("scn_001363"); !ok || i != 1322 {
+		t.Fatalf("propIndex(scn_001363) = %d, %v", i, ok)
 	}
-	for _, id := range []contracts.SceneryID{"scn_000001", "scn_000002", "scn_000018", "scn_001366"} {
+	for _, id := range []contracts.SceneryID{"scn_000018", "scn_001364"} {
 		if _, ok := b.propIndex(id); ok {
 			t.Fatalf("propIndex found the unknown id %s", id)
 		}

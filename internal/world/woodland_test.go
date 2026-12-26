@@ -25,6 +25,20 @@ func TestW4WoodlandIndex(t *testing.T) {
 	for i, p := range s.plants.Records {
 		if j, ok := s.bundle.propIndex(c.SceneryID(p.ID)); ok {
 			want := s.bundle.propBoxes[j]
+			// The flower bank's low foliage spreads past its central
+			// 2×2 bed. Both rotations root at the original pivot.
+			if p.Species == "flora.flower_bank" {
+				width, depth := 6, 4
+				if p.Rotation%2 != 0 {
+					width, depth = depth, width
+				}
+				if want.blocking || want.max != (Cell{want.min.X + width - 1, want.min.Y + 1, want.min.Z + depth - 1}) {
+					t.Fatal("changed flower bank model", p.ID, want)
+				}
+				x, z := want.min.X+width/2, want.min.Z+depth/2
+				want.min.X, want.max.X = x-1, x
+				want.min.Z, want.max.Z = z-1, z
+			}
 			// Both short models fit in one layer. Their Field Lab stages
 			// reserve a second layer for growth over the same 2×2 base.
 			if p.Species == "flora.herb" || p.Species == "flora.mushroom" {

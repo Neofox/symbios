@@ -22,6 +22,8 @@ The creature sees a gather product and coarse stock band only in reach, with a r
 
 ### Persistence
 
-The bundle changes. Start an empty world store and retain previous worlds with their own build. The two flower banks needed level ground for their full living footprints. Their old keys are retired in the scenery ledger. All other placements keep their IDs, and terrain and water stay unchanged.
+The bundle changes. Start an empty world store and retain previous worlds with their own build. All 1,323 static props keep their IDs and positions. Terrain and water stay unchanged.
+
+The flower banks keep their original IDs, `scn_000001` and `scn_000002`. Each has a 2 × 2 living stem on level grass at the centre of its 6 × 4 artwork. Placement still reserves the full artwork. Moving the banks would allocate two new scenery IDs where an existing island can already have living trees. The last static prop remains `scn_001363`.
 
 The wire protocol remains 10.5.0. Existing species, recipes, observation products, gather counts and clear events carry all the changes. There is no new scheduled system, checkpoint format or save conversion. A mind can move by the existing explicit move procedure. Its old buildings, animals and pack stay on the old island.
