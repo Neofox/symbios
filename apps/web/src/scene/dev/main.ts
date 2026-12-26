@@ -4,8 +4,7 @@ import { Vector3 } from "three";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import { ObserverClient } from "../../observer.ts";
 import type { BlockSync } from "../blocks/sync.ts";
-import { fetchRecordedWorld, RECORDED_WORLD_PATH } from "../fixtures/recorded-blocks.ts";
-import { REPLAY_STREAMS, replaySession } from "../fixtures/replay-session.ts";
+import { fetchRecordedWorld, RECORDED_WORLD_PATH, REPLAY_STREAMS } from "../fixtures/recorded-blocks.ts";
 import { BOOKMARKS, type CameraView } from "../render/camera.ts";
 import { IslandScene, type Quality } from "../render/island-scene.ts";
 import type { StreamDriver } from "../stream/driver.ts";
@@ -180,7 +179,10 @@ async function main(): Promise<void> {
     }
     history.replaceState(null, "");
   } else {
-    const recorded = await fetchRecordedWorld(`${base}${RECORDED_WORLD_PATH}`);
+    const [recorded, { replaySession }] = await Promise.all([
+      fetchRecordedWorld(`${base}${RECORDED_WORLD_PATH}`),
+      import("../fixtures/replay-session.ts"),
+    ]);
     const session = replaySession({
       stream: replayName,
       world: recorded,
