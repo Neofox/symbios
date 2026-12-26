@@ -1350,9 +1350,12 @@ function build(): TerrainData {
   {
     const plantAssets = new Set(world.scenery.filter((k) => k.species).flatMap((k) => k.assetIds));
     const sizes = new Map(catalog.assets.map((a) => [a.assetId, a.footprint]));
-    const blocksOf = (p: Placed) => {
+    // The two garden banks have a broad skirt of turf around a smaller living stem.
+    // Only the roots need flat soil. Reserve the full art footprint when spacing props.
+    const bankRoots = world.vegetation.species.find(sp => sp.slug === "flora.flower_bank")!.stages.find(st => st.stage === "mature")!;
+    const blocksOf = (p: Placed, roots?: { width: number; depth: number }) => {
       // A stamp claims its template's footprint, as its old prop claimed the catalog's.
-      const f = isStamp(p) ? stampFootprint(p) : sizes.get(p.assetId);
+      const f = isStamp(p) ? stampFootprint(p) : roots ?? sizes.get(p.assetId);
       if (!f) throw new Error(`no catalogue footprint for ${isStamp(p) ? p.template : p.assetId}`);
       const [w, d] = p.rotation % 2 ? [f.depth, f.width] : [f.width, f.depth];
       const bx = Math.floor((p.x - ORIGIN.x) / blockMeters - w / 2 + 0.5);
@@ -1367,7 +1370,7 @@ function build(): TerrainData {
       if (!inside(px, pz)) return false;
       const h = get(px, pz);
       if (h < 1) return false;
-      return blocksOf(p).every(([bx, bz]) => {
+      return blocksOf(p, p.assetId === "prop.flower_bank" ? bankRoots : undefined).every(([bx, bz]) => {
         const [x, z] = [cellOfBlock(bx), cellOfBlock(bz)];
         return inside(x, z) && get(x, z) === h && poolOf[idx(x, z)]! < 0 && !rampAt.has(idx(x, z));
       });
