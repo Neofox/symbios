@@ -174,7 +174,8 @@ func TestObserveProjectsBlocksAndScenery(t *testing.T) {
 	}
 	wantScenery := map[contracts.SceneryID]contracts.ObservedScenery{
 		"scn_000001": {ID: "scn_000001", Kind: "test.tree", Position: contracts.Vec3{X: 3, Y: 1.5, Z: 4.5}, Clearable: true},
-		"scn_000002": {ID: "scn_000002", Kind: "test.bush", Position: contracts.Vec3{X: 5.5, Y: 1.5, Z: 4.5}, Clearable: true, Gatherable: true},
+		"scn_000002": {ID: "scn_000002", Kind: "test.bush", Position: contracts.Vec3{X: 5.5, Y: 1.5, Z: 4.5}, Clearable: true, Gatherable: true,
+			Products: []contracts.PlantProduct{{ItemType: "material.reed", Fill: contracts.ResourceFillFull}}},
 		// A visible prop outside reach offers no interaction.
 		"scn_000004": {ID: "scn_000004", Kind: "test.bush", Position: contracts.Vec3{X: 12.5, Y: 1.5, Z: 4.5}},
 		"scn_000003": {ID: "scn_000003", Kind: "test.rock", Position: contracts.Vec3{X: 12.5, Y: 1.5, Z: 12.5}},
@@ -225,6 +226,22 @@ func TestObserveProjectsBlocksAndScenery(t *testing.T) {
 	}
 	if got := observedScenery(t, obs, "scn_000002"); !got.Clearable || got.Gatherable {
 		t.Fatalf("depleted bush %+v: want clearable, not gatherable", got)
+	}
+}
+
+func TestObserveStaticGatherTools(t *testing.T) {
+	s := workWorldWith(t, toolCatalog)
+	const actor = "ent_000001"
+	tree := func() contracts.ObservedScenery {
+		return observedScenery(t, mustObserve(t, s, actor), "scn_000001")
+	}
+	if got := tree(); got.Gatherable || len(got.Products) != 0 {
+		t.Fatalf("revealed sap without a knife: %+v", got)
+	}
+	setItems(t, s, actor, stack("tool.knife", 1))
+	want := []contracts.PlantProduct{{ItemType: "material.sap", Fill: contracts.ResourceFillFull}}
+	if got := tree(); !got.Gatherable || !slices.Equal(got.Products, want) {
+		t.Fatalf("missing sap with a knife: %+v", got)
 	}
 }
 
