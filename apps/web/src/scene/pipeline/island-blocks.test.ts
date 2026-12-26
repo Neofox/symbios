@@ -476,27 +476,28 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     const kept = t.props.filter((p) => p.assetId !== "prop.bridge_span");
     expect(kept.length).toBe(1323);
     expect(w.props.length).toBe(kept.length);
+    const { ids } = assignSceneryIds(kept, committedLedger());
+    const byId = new Map(w.props.map(p => [p.id, p]));
     kept.forEach((p, i) => {
       const x = Math.floor((p.x + 128) / 0.5), z = Math.floor((p.z + 128) / 0.5);
       const y = p.y ?? blockBottom(d.topSolid(x, z) + 1);
-      expect(w.props[i], `${p.assetId} at ${p.x},${p.z}`).toEqual({ id: w.props[i]!.id, assetId: p.assetId, x: p.x, y, z: p.z, rotation: p.rotation });
+      expect(byId.get(ids[i]!), `${p.assetId} at ${p.x},${p.z}`).toEqual({ id: ids[i], assetId: p.assetId, x: p.x, y, z: p.z, rotation: p.rotation });
     });
   });
 
   it("gives every prop a scenery id in export order", () => {
     const ids = world().props.map((p) => p.id);
     expect(ids).toHaveLength(1323);
-    expect(ids[0]).toBe("scn_000001");
-    expect(ids.at(-1)).toBe("scn_001363");
+    expect(ids[0]).toBe("scn_000003");
+    expect(ids.at(-1)).toBe("scn_001365");
     for (let i = 1; i < ids.length; i++) expect(ids[i]! > ids[i - 1]!).toBe(true);
-    // The ledger numbers 1363 keys; the 40 it does not export are the ruins and big rocks plan 6 stamped
-    // as blocks, retired.
+    // Retired keys belong to the stamped ruins and rocks and the original two flower banks.
     const ledger = committedLedger();
     const exported = new Set(ids.map((id) => Number(id.slice(4))));
     const retired: Record<string, number> = {};
     for (const [key, n] of Object.entries(ledger.ids)) if (!exported.has(n)) retired[key.split("@")[0]!] = (retired[key.split("@")[0]!] ?? 0) + 1;
-    expect([ledger.next, Object.keys(ledger.ids).length]).toEqual([1364, 1363]);
-    expect(retired).toEqual({ "prop.boulder": 28, "prop.ruin_wall": 6, "prop.sea_stack": 3, "prop.ruined_arch": 1, "prop.stone_altar": 1, "prop.watchtower_ruin": 1 });
+    expect([ledger.next, Object.keys(ledger.ids).length]).toEqual([1366, 1365]);
+    expect(retired).toEqual({ "prop.flower_bank": 2, "prop.boulder": 28, "prop.ruin_wall": 6, "prop.sea_stack": 3, "prop.ruined_arch": 1, "prop.stone_altar": 1, "prop.watchtower_ruin": 1 });
     // The starting world carries no scenery state.
     expect(world().props.filter((p) => "cleared" in p || "gathersLeft" in p)).toEqual([]);
   });
@@ -514,11 +515,11 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     const after = emitProps(edited, columns, ledger);
     // Every other prop keeps its id, in id order; the moved oak takes the next id, last.
     expect(after.slice(0, -1)).toEqual(before.filter((p) => p !== gone && p !== moved));
-    expect(after.at(-1)).toEqual({ ...moved, id: "scn_001364", x: moved.x + 0.0625 });
+    expect(after.at(-1)).toEqual({ ...moved, id: "scn_001366", x: moved.x + 0.0625 });
     // The next ledger keeps the removed small boulder's and the oak's old keys, retired.
     const next = assignSceneryIds(after, ledger);
     expect(next.ids).toEqual(after.map((p) => p.id));
-    expect(next.ledger.next).toBe(1365);
+    expect(next.ledger.next).toBe(1367);
     expect(next.ledger.ids[`prop.boulder_small@${gone.x},${gone.z}`]).toBe(Number(gone.id.slice(4)));
     expect(next.ledger.ids[`flora.oak_tree.large@${moved.x},${moved.z}`]).toBe(Number(moved.id.slice(4)));
   });
@@ -666,7 +667,7 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     expect(JSON.stringify(build()) === plain).toBe(true);
     expect(layered.fingerprint).not.toBe(world().fingerprint);
     expect(layered.props).toEqual(world().props);
-    // No second source of minerals on the existing finite surface finds.
+    // Geology leaves the finite surface finds intact, including salvage sites.
     expect(manifest.scenery.flatMap((kind) => {
       if (!kind.gather) return [];
       const props = layered.props.filter((p) => kind.assetIds.includes(p.assetId));
@@ -675,6 +676,12 @@ describe("convertIsland", { timeout: 60_000 }, () => {
       ["scenery.quarry", 2, 12, [{ itemType: "block.stone", quantity: 1 }]],
       ["scenery.clay_mound", 2, 8, [{ itemType: "block.clay", quantity: 1 }]],
       ["scenery.ore_vein", 3, 6, [{ itemType: "block.ore", quantity: 1 }]],
+      ["scenery.crystal_cluster", 2, 2, [{ itemType: "block.gemstone", quantity: 1 }]],
+      ["scenery.shipwreck", 1, 1, [{ itemType: "curio.sea_chest", quantity: 1 }]],
+      ["scenery.cave_mouth", 1, 5, [{ itemType: "block.coal", quantity: 1 }]],
+      ["scenery.crate_stack", 1, 2, [{ itemType: "curio.crate", quantity: 1 }]],
+      ["scenery.woodpile", 1, 5, [{ itemType: "block.log", quantity: 1 }]],
+      ["scenery.potting_bench", 1, 3, [{ itemType: "block.compost", quantity: 1 }]],
     ]);
     expect(layered.plants).toEqual(world().plants);
     expect(layered.water).toEqual(world().water);

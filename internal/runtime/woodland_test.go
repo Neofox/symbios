@@ -38,21 +38,20 @@ func TestW4Woodland(t *testing.T) {
 		}
 	}
 	audit := []int{adopted, named, duplicateStems}
-	if adopted != 1178 || named != 3 || duplicateStems != 0 {
+	if adopted != 1187 || named != 3 || duplicateStems != 0 {
 		t.Fatal(audit)
 	}
 	for _, p := range w.Props {
 		owner, ok := owners[c.PlantKey(p.ID)]
-		if p.AssetID == "flora.giant_mushroom" {
+		landmark := p.AssetID == "flora.giant_mushroom" || p.AssetID == "prop.beehive_tree" || p.AssetID == "prop.flower_bank"
+		if landmark {
 			landmarks++
-			if ok {
-				t.Fatal("rooted landmark", p.ID)
-			}
-		} else if strings.HasPrefix(string(p.AssetID), "flora.") && (!ok || owner.AssetID != p.AssetID || owner.Rotation != p.Rotation) {
+		}
+		if (landmark || strings.HasPrefix(string(p.AssetID), "flora.")) && (!ok || owner.AssetID != p.AssetID || owner.Rotation != p.Rotation) {
 			t.Fatal("lost variant", p.ID)
 		}
 	}
-	if landmarks != 6 {
+	if landmarks != 9 {
 		t.Fatal(landmarks)
 	}
 	for i, k := range data.Manifest.Scenery {

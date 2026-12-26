@@ -13,11 +13,14 @@ import { openingPlants } from "./plant-founders.ts";
 const { world, ground } = islandBlocks();
 
 describe("W4 woodland", () => {
-  it("preserves the IDs, assets, rotations and positions of every prop", () => {
-    // JSON.stringify of the complete props array in the plan 6 export (0a934a588af3a329): the W2.2
-    // export's, less the 40 ruins and big rocks stamped as blocks, whose ids are retired.
+  it("pins all pivots and the two flower banks replanted on level soil", () => {
+    // Retire the two pivots that clipped the hillside. The ID ledger keeps both entries.
+    expect(world.props.filter(p => p.assetId === "prop.flower_bank")).toEqual([
+      { id: "scn_001364", assetId: "prop.flower_bank", x: -18.5, y: 6.5, z: 5, rotation: 0 },
+      { id: "scn_001365", assetId: "prop.flower_bank", x: -19, y: 6.5, z: 16, rotation: 1 },
+    ]);
     expect(createHash("sha256").update(JSON.stringify(world.props)).digest("hex"))
-      .toBe("c5c17865f500c6dfb48ae159eaa8ec5aade79cc675b9cdc422732aec24e3ac0d");
+      .toBe("cdc3cc0d26c31cf57e3fd84ce4502e54255000acbc050b48e37fd32d380eaffe");
   });
 
   it.each(["flora.flax", "flora.wheat", "flora.herb"])("places %s on the authored plots", species => {
@@ -49,9 +52,9 @@ describe("W4 woodland", () => {
 
   it("retains every variant, stage and prop pivot in the sealed opening", () => {
     const plants = openingPlants(parse("WorldManifest", island), world.props);
-    expect(plants).toHaveLength(1178);
+    expect(plants).toHaveLength(1187);
     expect(plants).toStrictEqual(world.plants.slice(3));
-    expect(new Set(plants.map(p => JSON.stringify(p.support))).size).toBe(1178);
+    expect(new Set(plants.map(p => JSON.stringify(p.support))).size).toBe(1187);
     const counts: Record<string, number> = {};
     for (const p of plants) counts[p.assetId] = (counts[p.assetId] ?? 0) + 1;
     expect(counts).toEqual({
@@ -59,6 +62,7 @@ describe("W4 woodland", () => {
       "flora.maple": 30, "flora.tree.round": 109, "flora.tree.round_small": 66,
       "flora.apple_tree": 13, "flora.plum": 15, "flora.oak_tree.large": 5, "flora.berry_bush": 28,
       "flora.shrub": 236, "flora.flax": 12, "flora.wheat": 12, "deco.flower_white": 12, "deco.mushroom": 11,
+      "flora.giant_mushroom": 6, "prop.beehive_tree": 1, "prop.flower_bank": 2,
     });
     expect(plants.find(p => p.ownerId === "scn_000064")).toMatchObject({
       species: "flora.pine", stage: "young", products: expect.arrayContaining([{ itemType: "block.log", fill: "partial" }]),
