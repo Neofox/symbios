@@ -5124,6 +5124,49 @@
       }
     },
     {
+      "assetId": "item.food.honeycomb",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.food.honeycomb.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.food.honeycomb.glb",
+        "sizeBytes": 6168,
+        "triangles": 104
+      },
+      "dimensionsVoxels": {
+        "x": 6,
+        "y": 6,
+        "z": 2
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.1875,
+          "y": -0.1875,
+          "z": -0.0625
+        },
+        "max": {
+          "x": 0.1875,
+          "y": 0.1875,
+          "z": 0.0625
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
       "assetId": "item.food.jam",
       "version": 1,
       "category": "item",
@@ -6440,6 +6483,50 @@
         "tool": "symbios-voxel-pipeline",
         "license": "LicenseRef-Symbios-Original",
         "notes": "Old hollow tree with a wild hive, landmark of the wildflower meadow (POI: beehive_meadow)."
+      }
+    },
+    {
+      "assetId": "prop.beehive_tree.bare",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/biomes/prop.beehive_tree.bare.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/biomes/prop.beehive_tree.bare.glb",
+        "sizeBytes": 601932,
+        "triangles": 9024
+      },
+      "dimensionsVoxels": {
+        "x": 53,
+        "y": 83,
+        "z": 44
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -1.3125,
+          "y": -0.1875,
+          "z": -1.3125
+        },
+        "max": {
+          "x": 2,
+          "y": 5,
+          "z": 1.4375
+        }
+      },
+      "footprint": {
+        "width": 4,
+        "depth": 4
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "The same hollow trunk and hanging hive through winter."
       }
     },
     {
