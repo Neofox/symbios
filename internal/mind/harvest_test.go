@@ -171,3 +171,38 @@ func TestRoomForEverythingInACrate(t *testing.T) {
 		o.Self.Inventory.Capacity++
 	}
 }
+
+// A long look at a hive from afar leaves it ready to gather the honey
+// when it gets there. It does not start the same wait all over again.
+func TestTimeWatchingALandmarkCountsWhenItGetsThere(t *testing.T) {
+	m := New()
+	m.born(Birth{Seed: 17})
+	o := c.Observation{Tick: 100, Scenery: []c.ObservedScenery{{
+		ID: "scn_000033", Kind: "scenery.beehive_tree", Position: c.Vec3{X: 8},
+	}}}
+	o.Self.Inventory = &c.Inventory{Capacity: 16}
+	m.Tick = o.Tick
+	m.Known.glimpse(o, o.Tick)
+	hive := things(o)[0]
+	look := Idea{Verb: Watch, Thing: hive.id, Kind: hive.kind}
+	for elapsed := 0; elapsed < 28*m.Character.Patient; elapsed += 4000 {
+		m.Tick += m.ticks(4000)
+		m.Known.learn(look, Good, nil, m.Tick, 5)
+	}
+	m.Known.learn(Idea{Verb: GoTo, Thing: hive.id, Kind: hive.kind}, Good, nil, m.Tick, 5)
+	o.Tick = m.Tick
+	o.Self.Transform.Position.X = 6
+	o.Scenery[0].Products = []c.PlantProduct{{ItemType: "material.honeycomb"}}
+	o.Scenery[0].Gatherable = true
+	m.Known.glimpse(o, o.Tick)
+	gather := false
+	m.about(o, things(o)[0], func(_ int, i Idea, _ c.ActionParams) {
+		if i.Verb == Stay {
+			t.Error("forgot how long it had watched the hive")
+		}
+		gather = gather || i.Verb == Gather
+	})
+	if !gather {
+		t.Error("did not consider gathering the honey")
+	}
+}
