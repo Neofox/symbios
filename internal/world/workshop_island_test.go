@@ -218,6 +218,9 @@ func islandPrices() []c.Recipe {
 		r := add(name, fire, product, inputs...)
 		r.FuelItemType, r.HeatRequired, r.ProcessMillis = &twig.ItemType, new(int64(1)), &millis
 	}
+	comb := one("food.honeycomb")
+	add("beeswax_candle", "", one("material.candle"), comb, thread).DurationMillis = 3000
+	overFire("honey_cake", 120_000, one("food.cake"), one("food.egg"), comb, stack("material.flour", 2), stack("material.twig", 4))
 	overFire("fried_egg", 60_000, one("food.fried_egg"), one("food.egg"), twigs)
 	overFire("omelette", 60_000, one("food.omelette"), egg, one("material.herb"), one("material.mushroom"), twigs)
 	overFire("cake", 120_000, one("food.cake"), berry, egg, stack("material.flour", 2), stack("material.twig", 4))
@@ -546,6 +549,7 @@ func TestW6IslandEffects(t *testing.T) {
 		{"gather", "material.sap", "tool.knife", 0, 2000},
 		{"gather", "material.reed", "tool.knife", 2000, 1000},
 		{"clear", "flora.pine", "tool.axe", 2000, 1000},
+		{"clear", "flora.beehive_tree", "tool.axe", 2000, 1000},
 		{"dig", "dirt", "tool.spade", 2000, 1000},
 		{"dig", "stone", "tool.pick", 2000, 1000},
 		{"dig", "ore", "tool.pick", 2000, 1000},
@@ -569,7 +573,7 @@ func TestW6IslandEffects(t *testing.T) {
 	if bag.SlotBonus == nil || *bag.SlotBonus != 8 || bag.StackLimit == nil || *bag.StackLimit != 1 {
 		t.Error(bag)
 	}
-	for _, food := range []c.Slug{"food.apple", "food.berry", "food.nut", "food.salted_nut", "food.bread", "food.mushroom_soup", "food.pie"} {
+	for _, food := range []c.Slug{"food.apple", "food.berry", "food.nut", "food.salted_nut", "food.bread", "food.mushroom_soup", "food.pie", "food.honeycomb", "food.cake"} {
 		if !w.items[food].Edible {
 			t.Error("inedible", food)
 		}
