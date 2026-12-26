@@ -727,6 +727,19 @@ func (p *Project) lost(cell string) {
 // unload makes room in a full pack: it sets down a thing that it does not need
 // now, or else lays a block aside.
 func (m *Mind) unload(o contracts.Observation, s *Step, needed func(string) bool) bool {
+	// The bulk of what it is taking apart can block a place that looked
+	// free. Leave rejected cells alone and try the side away from it.
+	spaces := func(w, d int64) []contracts.BlockPos {
+		spots := slices.DeleteFunc(m.spots(o, w, d), func(at contracts.BlockPos) bool {
+			return m.Known.Avoid[cellName(at)] > m.Tick
+		})
+		if p := m.Known.Places[s.Thing]; s.Do == DoFell && p != nil {
+			slices.SortStableFunc(spots, func(a, b contracts.BlockPos) int {
+				return cmp.Compare(distance(p.At, middle(o, b)), distance(p.At, middle(o, a)))
+			})
+		}
+		return spots
+	}
 	if o.Workshop != nil {
 		for _, obj := range o.Workshop.Objects {
 			item := string(obj)
@@ -734,7 +747,7 @@ func (m *Mind) unload(o contracts.Observation, s *Step, needed func(string) bool
 			if !ok {
 				size = [3]int64{1, 1, 2}
 			}
-			if spots := m.spots(o, size[0], size[1]); !needed(item) && len(spots) > 0 {
+			if spots := spaces(size[0], size[1]); !needed(item) && len(spots) > 0 {
 				m.act(s, Idea{Verb: SetDown, Thing: cellName(spots[0]), Kind: item, Why: "Its pack is full, so it leaves the " + plain(item) + " here."},
 					contracts.ActionParams{PlaceParams: &contracts.PlaceParams{ItemType: obj, Cell: spots[0]}}, o)
 				return true
@@ -742,7 +755,7 @@ func (m *Mind) unload(o contracts.Observation, s *Step, needed func(string) bool
 		}
 	}
 	for _, item := range o.Blocks.Placeable {
-		if spots := m.spots(o, 1, 1); !needed(string(item)) && len(spots) > 0 {
+		if spots := spaces(1, 1); !needed(string(item)) && len(spots) > 0 {
 			m.act(s, Idea{Verb: Build, Thing: cellName(spots[0]), Kind: string(item), Why: "Its pack is full, so it leaves some " + plain(string(item)) + " here."},
 				contracts.ActionParams{BuildBlockParams: &contracts.BuildBlockParams{ItemType: item, Cell: spots[0]}}, o)
 			return true

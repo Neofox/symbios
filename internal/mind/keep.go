@@ -339,7 +339,10 @@ func rare(item string) bool {
 // fail for that. A chest that it carries it sets down first: there is room in
 // it for the rest. Then goes what it has only a few of and does not need now.
 func (m *Mind) makesRoom(o contracts.Observation, s *Step) bool {
-	if s.Do == DoBuild || s.Do == DoPutIn || s.Do == DoTakeOut || s.Do == DoSetDown || spare(o) > 0 || s.Aside >= asideAtMost {
+	// Several stacks can come of one deliberate clearing. Make room a
+	// place at a time, only on the world's word that they did not fit.
+	more := s.Do == DoFell
+	if s.Do == DoBuild || s.Do == DoPutIn || s.Do == DoTakeOut || s.Do == DoSetDown || spare(o) > 0 && !more || s.Aside >= asideAtMost {
 		return false
 	}
 	needs := map[string]bool{s.Kind: true}
@@ -380,7 +383,9 @@ func (m *Mind) makesRoom(o contracts.Observation, s *Step) bool {
 		}
 	}
 	for few := 1; few <= asideAtMost-s.Aside+1; few++ {
-		if m.unload(o, s, func(item string) bool { return needs[item] || rare(item) || held(o, item) != int64(few) }) {
+		if m.unload(o, s, func(item string) bool {
+			return needs[item] || rare(item) || more && strings.HasPrefix(item, curio) || held(o, item) != int64(few)
+		}) {
 			return true
 		}
 	}
