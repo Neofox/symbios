@@ -6,6 +6,8 @@ import {
   Float32BufferAttribute,
   Group,
   Mesh,
+  type Object3D,
+  type Raycaster,
   SphereGeometry,
   SRGBColorSpace,
   ShaderMaterial,
@@ -15,7 +17,7 @@ import {
   Vector3,
   Vector4,
 } from "three";
-import { CHUNK_SIZE } from "@symbios/contracts";
+import { type BlockPos, CHUNK_SIZE } from "@symbios/contracts";
 import type { Ground } from "../blocks/ground.ts";
 import { REGION_CHUNKS } from "../blocks/mesher.ts";
 import { sameSurface } from "../blocks/store.ts";
@@ -28,6 +30,7 @@ import { CLOUD_PARS, cloudUniforms, SKY_CLOUDS } from "./clouds.ts";
 import type { LightingState } from "./daylight.ts";
 import { liquidLook, type LiquidLook } from "./liquid-looks.ts";
 import { sceneUniforms } from "./materials.ts";
+import { onFace } from "./picking.ts";
 import { stormUniforms } from "./phenomena.ts";
 
 /**
@@ -62,6 +65,8 @@ const openSea = {
 const FLOOR_FADE = 30;
 
 export interface WaterMeshData {
+  /** The source cell layer for each pair of triangles. Levels can move and holes sit below the ice. */
+  readonly layers: Uint16Array;
   readonly positions: Float32Array;
   readonly normals: Float32Array;
   readonly indices: Uint32Array;
@@ -70,13 +75,15 @@ export interface WaterMeshData {
 }
 
 class MeshBuilder {
+  readonly layers: number[] = [];
   readonly positions: number[] = [];
   readonly normals: number[] = [];
   readonly indices: number[] = [];
   readonly exposure: number[] = [];
 
   /** A horizontal top face at y over the rectangle [x0,x1] x [z0,z1]. */
-  top(x0: number, x1: number, y: number, z0: number, z1: number, exposed = true): void {
+  top(x0: number, x1: number, y: number, z0: number, z1: number, exposed = true, layer = 0): void {
+    this.layers.push(layer);
     const b = this.positions.length / 3;
     const sky = exposed ? 1 : 0;
     this.exposure.push(sky, sky, sky, sky);
@@ -86,9 +93,10 @@ class MeshBuilder {
   }
 
   /** The four cut sides of a hole, facing into it, from the ice at `y` down by `deep`. */
-  sides(x0: number, x1: number, y: number, z0: number, z1: number, deep: number): void {
+  sides(x0: number, x1: number, y: number, z0: number, z1: number, deep: number, layer: number): void {
     const corners: [number, number][] = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
     corners.forEach(([ax, az], k) => {
+      this.layers.push(layer);
       const [bx, bz] = corners[(k + 1) % 4]!;
       const b = this.positions.length / 3;
       this.exposure.push(0, 0, 0, 0);
@@ -103,7 +111,7 @@ class MeshBuilder {
   }
 
   build(): WaterMeshData {
-    return { positions: Float32Array.from(this.positions), normals: Float32Array.from(this.normals), indices: Uint32Array.from(this.indices), exposure: Float32Array.from(this.exposure) };
+    return { layers: Uint16Array.from(this.layers), positions: Float32Array.from(this.positions), normals: Float32Array.from(this.normals), indices: Uint32Array.from(this.indices), exposure: Float32Array.from(this.exposure) };
   }
 }
 
@@ -260,8 +268,8 @@ function regionSurfaces(layout: Layout, rx: number, rz: number, out: (key: numbe
           const hole = (key & HOLE) !== 0, body = key & ~(HOLE | ROOF);
           const level = bodies[body - 1]!.levelMm, y = Math.min(level, topMm) / 1000;
           const ax = v.origin.x + (x0 + x) * bm, bx = v.origin.x + (x0 + ex) * bm, az = v.origin.z + (z0 + z) * bm, bz = v.origin.z + (z0 + ez) * bm;
-          out(body, level > topMm, hole).top(ax, bx, hole ? y - HOLE_DEEP : y, az, bz, (key & ROOF) === 0);
-          if (hole) out(body, level > topMm, false).sides(ax, bx, y, az, bz, HOLE_DEEP);
+          out(body, level > topMm, hole).top(ax, bx, hole ? y - HOLE_DEEP : y, az, bz, (key & ROOF) === 0, by);
+          if (hole) out(body, level > topMm, false).sides(ax, bx, y, az, bz, HOLE_DEEP, by);
         }
       }
     }
@@ -460,6 +468,8 @@ export interface WaterRig {
   /** Water's material: every surface of a water body and the horizon use it. */
   readonly material: ShaderMaterial;
   readonly stats: WaterStats;
+  /** First visible liquid or ice cell. The sea drawn past the volume has no block address. */
+  pick(ray: Raycaster, maxDistance?: number): { target: BlockPos | "sea"; distance: number } | undefined;
   /**
    * Draws the verified bodies of `ground`, one mesh per render region and body, each in its
    * liquid's look. With no publication, or a baseline or a publication that does not follow the
@@ -489,7 +499,7 @@ function sameData(a: WaterMeshData, b: WaterMeshData): boolean {
     for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) return false;
     return true;
   };
-  return eq(a.positions, b.positions) && eq(a.indices, b.indices) && eq(a.exposure, b.exposure);
+  return eq(a.positions, b.positions) && eq(a.indices, b.indices) && eq(a.exposure, b.exposure) && eq(a.layers, b.layers);
 }
 
 function liquidMaterial(look: LiquidLook): ShaderMaterial {
@@ -543,6 +553,7 @@ export function createWater(): WaterRig {
   /** Region key, then the surface's name suffix (a body ID, or a body ID plus `_capped`). */
   const regions = new Map<number, Map<string, Surface>>();
   let horizon: Mesh | undefined;
+  const layers = new WeakMap<Object3D, Uint16Array>();
   let applied: Ground | undefined;
   const stats: WaterStats = { regionsBuilt: 0, moved: 0, meshes: 0 };
 
@@ -553,6 +564,7 @@ export function createWater(): WaterRig {
     g.setAttribute("exposure", new Float32BufferAttribute(data.exposure, 1));
     g.setIndex(new Uint32BufferAttribute(data.indices, 1));
     const mesh = new Mesh(g, m);
+    layers.set(mesh, data.layers);
     mesh.name = name;
     mesh.renderOrder = 1;
     mesh.castShadow = false;
@@ -629,6 +641,22 @@ export function createWater(): WaterRig {
     sky,
     material,
     stats,
+    pick(ray, maxDistance = Infinity) {
+      if (!applied || !group.visible) return undefined;
+      const [hit] = ray.intersectObjects(group.children.filter(m => m.visible), false);
+      if (!hit || hit.distance > maxDistance || !hit.face || hit.faceIndex == null) return undefined;
+      const { object, distance, face } = hit;
+      if (object === horizon) return { target: "sea", distance };
+      const y = layers.get(object)?.[Math.floor(hit.faceIndex / 2)];
+      if (y === undefined) return undefined;
+      const { origin, blockMeters: b } = applied.store.volume;
+      const point = onFace(hit);
+      // The four inner edges of an ice hole are drawn by the same cell as its open water.
+      const x = Math.floor((point.x - origin.x) / b - face.normal.x * 1e-4);
+      const z = Math.floor((point.z - origin.z) / b - face.normal.z * 1e-4);
+      const target = { x, y, z };
+      return applied.waterAtCell(target) ? { target, distance } : undefined;
+    },
     apply(ground, publication) {
       const layout = layoutOf(ground);
       const before = applied;

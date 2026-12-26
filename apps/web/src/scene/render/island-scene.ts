@@ -39,7 +39,8 @@ import { EntityRegistry, FIXTURES } from "./entities.ts";
 import { closeEnough, looksAt, type Sight } from "./indoors.ts";
 import { painted, voxelMaterial, sceneUniforms } from "./materials.ts";
 import { RenderMetrics } from "./metrics.ts";
-import { buildProps, pickScenery, type PropField } from "./props.ts";
+import { pickVisible } from "./picking.ts";
+import { buildProps, type PropField } from "./props.ts";
 import { BlockTerrain, SHADOW_LAYER, underground, type BlockTerrainStats } from "./terrain-lod.ts";
 import { measure, timed } from "../timing.ts";
 import { Readiness } from "./readiness.ts";
@@ -808,7 +809,12 @@ export class IslandScene {
   #setPickRay(x: number, y: number): void {
     const c = this.renderer.domElement;
     const ndc = new Vector2((x / c.clientWidth) * 2 - 1, -(y / c.clientHeight) * 2 + 1);
-    this.#ray.setFromCamera(ndc, this.rig.active);
+    const camera = this.rig.active;
+    this.#ray.setFromCamera(ndc, camera);
+    // Clip to the drawn frustum, even on a slanted ray towards the horizon.
+    const depth = this.#ray.ray.direction.dot(camera.getWorldDirection(this.#screen));
+    this.#ray.near = camera.near / depth;
+    this.#ray.far = camera.far / depth;
   }
 
   /** The nearest block that is seen under the pick ray. Where a house is open, the ray goes through what is not there. */
@@ -819,10 +825,18 @@ export class IslandScene {
   }
 
   pick(x: number, y: number): string | undefined {
+    const target = this.pickTarget(x, y);
+    return typeof target === "string" && target !== "sea" ? target : undefined;
+  }
+
+  /** A visible entity or scenery ID, a solid or liquid cell, or "sea" beyond the island volume. */
+  pickTarget(x: number, y: number): string | BlockPos | undefined {
+    // A paused recording can have a stale clock and still show a coherent, verified frame.
+    const phase = this.driver?.info.phase;
+    if (!this.ready || !this.#terrain || this.#terrain.busy || this.sync?.status.state !== "live" ||
+        (phase !== "live" && phase !== "stale") || this.driver?.store.epoch !== this.ground?.store.epoch) return undefined;
     this.#setPickRay(x, y);
-    const ground = this.#terrain && this.#pickBlock()?.distance;
-    const hit = this.entities.pickHit(this.#ray, ground);
-    return pickScenery(this.#ray, [this.props?.group, this.vegetation?.group], hit?.distance ?? ground) ?? hit?.id;
+    return pickVisible(this.#ray, this.#pickBlock(), this);
   }
 
   /**

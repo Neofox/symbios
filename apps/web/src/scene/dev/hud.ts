@@ -1,11 +1,11 @@
-import type { ActionKind, AnimalBody, AnimalHandling, AnimalMode, AnimalTrust, Entity, Environment, FishedEvent, LabExperiment, LabFrame, ObjectRule, Restoration, RestorationEvent, RestorationRule, StationRule, ToolWear, WaterBody, WorkKind, WorkshopRules, WorldEvent } from "@symbios/contracts";
+import type { ActionKind, AnimalBody, AnimalHandling, AnimalMode, AnimalTrust, Entity, Environment, FishedEvent, LabExperiment, LabFrame, ObjectRule, Recipe, Restoration, RestorationEvent, RestorationRule, StationRule, ToolWear, WaterBody, WorkKind, WorkshopRules, WorldEvent } from "@symbios/contracts";
 import { stationVariant } from "../render/entities.ts";
 import type { MetricsSnapshot } from "../render/metrics.ts";
 import { BOTTLE, MAP } from "../render/works.ts";
 import type { ConnectionInfo } from "../stream/driver.ts";
 import { isBeacon, isRestored } from "../restoring.ts";
 import { DRUM } from "../tune.ts";
-import { article, count, itemLabel, listed, ordinal, reward, some } from "./names.ts";
+import { article, count, itemLabel, listed, ordinal, reward, some, usedFor } from "./names.ts";
 import { fieldReadings, partOfDay, readings, weatherWords } from "./readings.ts";
 import { esc, fieldList, meter, PHONE, picture, put, upper, type Block, type Picture } from "./ui.ts";
 import type { Rect } from "./voice.ts";
@@ -20,14 +20,14 @@ export interface Control {
   picture?: Picture;
   /** Shows only its picture. The label is for a screen reader then. */
   small?: true;
-  /** On a phone's narrow bar: only its picture, or not there at all, or there and nowhere else. */
-  phone?: "picture" | "never" | "only";
+  /** Show only its picture on a phone's narrow bar. */
+  phone?: "picture";
   /** The picture while it is not active, if another one tells that better than the button's colour. */
   off?: Picture;
   /** How many new things wait behind it, and what they are. */
   news?(): { count: number; what: string };
   /** Said when the pointer rests on it, with its key. */
-  hint?: string;
+  hint?: string | (() => string);
   /** Without it the button is always there. */
   there?(): boolean;
   onClick(): void;
@@ -52,8 +52,10 @@ export interface HudState {
   selected: Entity | undefined;
   scenery?: Block[] | undefined;
   workshop: WorkshopRules;
+  recipes?: readonly Recipe[];
   restorations?: readonly RestorationRule[] | undefined;
   streamName: string;
+  replayPaused?: boolean;
   labState: "running" | "paused" | "stopped" | undefined;
   experiment?: LabExperiment;
   sample?: LabFrame;
@@ -71,17 +73,32 @@ export class Hud {
   readonly root = document.createElement("div");
   readonly #left = document.createElement("div");
   readonly #world = card("world", "The island");
+  readonly #overview = document.createElement("div");
+  readonly #expand = document.createElement("button");
   readonly #picked = card("picked", "What you clicked");
   readonly #facts = document.createElement("div");
   readonly #tools = card("tools", "Tools");
   readonly #toolRow = document.createElement("div");
   readonly #numbers = document.createElement("div");
+  readonly #diagnostics = document.createElement("details");
   readonly #dock = card("dock", "View and buttons");
   readonly #buttons: (() => void)[] = [];
 
   constructor(parent: HTMLElement, lab: boolean, unpick: () => void) {
     this.root.className = lab ? "hud lab" : "hud";
     this.#left.className = "left";
+    if (!lab) {
+      this.#expand.type = "button";
+      this.#expand.className = "expand";
+      this.#expand.title = "Weather and needs";
+      this.#expand.setAttribute("aria-label", this.#expand.title);
+      this.#expand.setAttribute("aria-expanded", "false");
+      this.#expand.innerHTML = picture("grow");
+      this.#expand.onclick = () => {
+        this.#expand.setAttribute("aria-expanded", String(this.#world.classList.toggle("expanded")));
+      };
+      this.#world.append(this.#overview, this.#expand);
+    }
     const close = document.createElement("button");
     close.type = "button";
     close.className = "close";
@@ -92,7 +109,14 @@ export class Hud {
     this.#picked.append(close, this.#facts);
     this.#toolRow.className = "row";
     this.#numbers.className = "numbers";
-    this.#tools.append(this.#toolRow, this.#numbers);
+    this.#tools.append(this.#toolRow);
+    if (lab) this.#tools.append(this.#numbers);
+    else {
+      const summary = document.createElement("summary");
+      summary.textContent = "Diagnostics";
+      this.#diagnostics.append(summary, this.#numbers);
+      this.#tools.append(this.#diagnostics);
+    }
     this.#tools.hidden = this.#picked.hidden = true;
     this.#left.append(this.#world, this.#picked, this.#tools, this.#dock);
     this.root.append(this.#left);
@@ -115,7 +139,12 @@ export class Hud {
     const button = document.createElement("button");
     button.type = "button";
     button.innerHTML = `${c.picture ? picture(c.picture) : ""}<span class="${c.small ? "unseen" : "label"}">${esc(c.label)}</span>`;
-    if (c.hint) button.title = c.hint;
+    const hint = c.hint;
+    if (typeof hint === "function") this.#buttons.push(() => {
+      const title = hint();
+      if (button.title !== title) button.title = title;
+    });
+    else if (hint) button.title = hint;
     if (c.small) button.classList.add("small");
     if (c.phone) button.classList.add(`phone-${c.phone}`);
     button.onclick = () => {
@@ -151,6 +180,11 @@ export class Hud {
     for (const refresh of this.#buttons) refresh();
   }
 
+  collapseOverview(): void {
+    this.#world.classList.remove("expanded");
+    this.#expand.setAttribute("aria-expanded", "false");
+  }
+
   /** Puts a card over the bar, where Tools stands too. */
   addCard(el: HTMLElement): void {
     this.#dock.before(el);
@@ -171,7 +205,8 @@ export class Hud {
 
   /** A part of Tools that never changes. */
   addNote(el: HTMLElement): void {
-    this.#tools.append(el);
+    if (this.#diagnostics.parentElement) this.#diagnostics.before(el);
+    else this.#tools.append(el);
   }
 
   /** The part of the page that no card covers. It reads the layout, so ask only when a card or the page changed. */
@@ -196,11 +231,15 @@ export class Hud {
   }
 
   update(s: HudState): void {
-    put(this.#world, s.experiment ? labBlocks(s, s.experiment, this.#world) : worldBlocks(s));
+    if (s.experiment) put(this.#world, labBlocks(s, s.experiment, this.#world));
+    else put(this.#overview, worldBlocks(s, this.#world.classList.contains("expanded")));
     const picked = s.scenery ?? (s.selected && pickedBlocks(s.selected, s));
     this.#picked.hidden = !picked;
-    if (picked) put(this.#facts, picked);
-    if (this.toolsOpen) put(this.#numbers, numberBlocks(s));
+    if (picked) {
+      if (this.#facts.firstElementChild?.getAttribute("data-key") !== picked[0]?.key) this.#picked.scrollTop = 0;
+      put(this.#facts, picked);
+    } else if (this.#facts.childElementCount) this.#facts.replaceChildren();
+    if (this.toolsOpen && (s.experiment || this.#diagnostics.open)) put(this.#numbers, numberBlocks(s));
   }
 }
 
@@ -213,7 +252,8 @@ function card(name: string, label: string): HTMLElement {
 
 /** Whether what is on screen is live, in a word. */
 function stateMark(s: HudState): string {
-  const phase = s.info.phase === "live" ? s.labState ?? (s.streamName === "live" ? "live" : "recording") : s.info.phase;
+  const paused = s.replayPaused && (s.info.phase === "live" || s.info.phase === "stale");
+  const phase = paused ? "paused" : s.info.phase === "live" ? s.labState ?? (s.streamName === "live" ? "live" : "recording") : s.info.phase;
   return `<span class="state ${phase}">${upper(phase)}</span>`;
 }
 
@@ -280,29 +320,36 @@ function activityWords(c: Entity, { events, tick, at }: Pick<HudState, "events" 
   return c.activity ? ACTS[c.activity.kind] : "Standing still";
 }
 
-export function worldBlocks(s: HudState): Block[] {
+export function worldBlocks(s: HudState, expanded = false): Block[] {
   const hh = Math.floor(s.timeOfDay * 24);
   const mm = Math.floor((s.timeOfDay * 24 - hh) * 60);
   const air = s.environment?.variables.find((v) => v.variable === "air_temperature")?.value;
   const sky = weatherWords(s.environment, s.timeOfDay);
   const blocks: Block[] = [{
     key: "sky",
-    html: `${picture(sky.picture)}<p class="clock"><b>${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}</b>${air === undefined ? "" : `<span>${String(Math.round(air)).replace("-", "−")}°</span>`}</p>
-<p>${partOfDay(s.timeOfDay)}${sky.text ? `, ${sky.text}` : ""}</p><p class="soft season">${esc(s.season ?? (s.streamName === "live" ? "Genesis Island" : `Recording: ${s.streamName}`))}${stateMark(s)}</p>`,
+    html: `<p class="clock"><b>${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}</b>${picture(sky.picture)}${air === undefined ? "" : `<span>${String(Math.round(air)).replace("-", "−")}°</span>`}${stateMark(s)}</p>
+<p class="soft season">${esc(s.season ?? (s.streamName === "live" ? "Genesis Island" : upper(s.streamName.replaceAll("-", " "))))}<span class="unseen">${partOfDay(s.timeOfDay)}</span>${sky.text ? ` · ${esc(sky.text)}` : ""}</p>`,
   }];
+  if (expanded) {
+    const r = readings(s.environment, undefined);
+    const rows = ([[r.precipitation, r.rain], ["Wind", r.wind], ["Humidity", r.humidity], ["Daylight", r.light]] as const)
+      .flatMap(([label, value]): [string, string][] => value === undefined ? [] : [[label, value]]);
+    if (rows.length) blocks.push({ key: "weather", html: fieldList(rows) });
+  }
   const c = s.creature;
   const n = c?.creature?.needs;
   if (c && n) {
     const needs = NEEDS.map(([key, pic, fine, low, bad]) => {
       const state = n[key] < VERY_LOW ? "bad" : n[key] < LOW ? "low" : "good";
       const word = { good: fine, low, bad }[state];
-      return `<li class="${state}">${picture(pic)}<span>${word}</span>${meter(fine, n[key], `${Math.round(n[key] * 100)}%, ${word}`, state)}</li>`;
+      return `<li class="${state}">${picture(pic)}<span>${word}</span>${meter(fine, n[key], `${Math.round(n[key] * 100)}%, ${word}`, state)}${expanded ? `<b>${Math.round(n[key] * 100)}%</b>` : ""}</li>`;
     }).join("");
     const held = c.creature?.heldItem, worn = c.creature?.wear?.find((w) => w.itemType === held);
+    const fragile = worn && wearShare(worn) >= NEARLY;
     // With its mind's card open, that one tells what it is doing.
     blocks.push({
       key: "body",
-      html: `${s.minding ? "" : `<p class="title">${esc(activityWords(c, s))}</p>`}<ul class="needs">${needs}</ul>${held ? `<p class="soft held">Holding: ${esc(itemLabel(held).toLowerCase())}${worn && wearShare(worn) >= NEARLY ? ", nearly worn out" : ""}</p>` : ""}`,
+      html: `${s.minding ? "" : `<div class="activity"><b>${esc(s.name)}</b><p class="title">${esc(activityWords(c, s))}</p></div>`}<ul class="needs">${needs}</ul>${held ? `<p class="${fragile ? "warn" : "soft"} held">Holding: ${esc(itemLabel(held).toLowerCase())}${fragile ? ", nearly worn out" : ""}</p>` : ""}`,
     });
   }
   return [...blocks, ...warningBlocks(s)];
@@ -371,11 +418,14 @@ export function restorationWords(r: Restoration): string[] {
   return [`${r.stage} of ${r.stages} rebuilt`, ...(r.wants.length ? [`Still wants ${listed(r.wants)}`] : [])];
 }
 
-export function pickedBlocks(e: Entity, s: Pick<HudState, "workshop" | "restorations" | "name" | "events" | "tick" | "at">): Block[] {
-  const title = e.creature ? s.name : e.animal ? e.animal.name ?? itemLabel(e.animal.species) : upper(e.label ?? itemLabel(e.placedItemType ?? e.assetId));
+export function pickedBlocks(e: Entity, s: Pick<HudState, "workshop" | "recipes" | "restorations" | "name">): Block[] {
+  const title = e.creature ? (e.inventory ? `${s.name}’s pack` : s.name)
+    : e.animal ? e.animal.name ?? itemLabel(e.animal.species)
+    : upper(e.label ?? itemLabel(e.placedItemType ?? e.assetId));
   const facts: string[] = [];
   const raw: [string, string][] = [["Id", e.id], ["Kind", e.kind.replaceAll("_", " ")], ["Asset", e.assetId]];
-  if (e.creature) facts.push(activityWords(e, s));
+  // The activity already appears in the overview or the open mind. Inspecting the creature shows its pack.
+  const uses: [string, string][] = [];
   if (e.animal) facts.push(...animalWords(e.animal, s.name));
   if (e.placedItemType && e.construction?.state === "complete") {
     const isPlaced = (rule: ObjectRule | StationRule) => rule.itemType === e.placedItemType && rule.assetId === e.assetId;
@@ -385,8 +435,31 @@ export function pickedBlocks(e: Entity, s: Pick<HudState, "workshop" | "restorat
     else if (station?.mode === "processing") facts.push({ idle: "Empty and ready for work", working: "Working", ready: "Done, ready to collect" }[stationVariant(e)]);
     const object = s.workshop.objects.find(isPlaced);
     if (object?.bears && !e.work) facts.push(...object.bears.map((kind) => (EMPTY[e.placedItemType!] ?? BARE[kind])));
-    if (object?.lightPermille && object.lightRadiusMm) raw.push(["Work light", `${object.lightPermille}‰, ${object.lightRadiusMm / 1000} m`]);
-    if (object?.transmissionPermille) raw.push(["Daylight let through", `${object.transmissionPermille / 10}%`]);
+    if (object?.climbable) facts.push("Climb between levels");
+    if (object?.affordances.includes("rest")) facts.push(object.itemType === "furniture.terminal" ? "Computer access" :
+      object.affordances.includes("sleep") ? "Sleep or rest" : "A place to rest");
+    if (object?.lightPermille && object.lightRadiusMm) {
+      uses.push([cold ? "Light when lit" : "Light radius", `${object.lightRadiusMm / 1000} m`]);
+      raw.push(["Work light", `${object.lightPermille}‰`]);
+    }
+    if (object?.transmissionPermille) uses.push(["Daylight admitted", `${object.transmissionPermille / 10}%`]);
+    if (s.recipes) {
+      const products = usedFor(s.recipes, e.placedItemType);
+      if (products) uses.push(["Used for", products]);
+      const recipe = s.recipes.find(r => r.outputs.some(i => i.itemType === e.placedItemType));
+      if (station) {
+        const makes = new Set(s.recipes.filter(r => r.stationAssetId === e.assetId).flatMap(r => r.outputs.map(i => itemLabel(i.itemType))));
+        if (makes.size) {
+          const list = [...makes];
+          uses.push(["Makes", list.slice(0, 3).join(", ") + (list.length > 3 ? ` +${list.length - 3}` : "")]);
+          if (list.length > 3) raw.push(["Also makes", list.slice(3).join(", ")]);
+        }
+      }
+      if (recipe && !e.trade && !e.restoration) {
+        uses.push(["Recipe", listed(recipe.inputs)]);
+        if (recipe.stationAssetId) raw.push(["Craft at", itemLabel(recipe.stationAssetId)]);
+      }
+    }
   }
   if (e.trade) {
     const { wants, gives } = e.trade;
@@ -398,15 +471,24 @@ export function pickedBlocks(e: Entity, s: Pick<HudState, "workshop" | "restorat
   }
   if (e.growth) facts.push(`${upper(e.growth.stage)}, ${Math.round(e.growth.progress * 100)}% of the way to the next stage`);
   if (e.resource) facts.push(`${itemLabel(e.resource.resourceType)}: ${e.resource.quantity} of ${e.resource.maxQuantity}`);
-  if (e.inventory) {
+  let inventory = "";
+  if (e.inventory && e.inventory.items.length > 3) {
+    const { items, capacity } = e.inventory;
+    inventory = `<div class="contents"><h2>${items.length} / ${capacity} slots</h2>` +
+      fieldList(items.map(i => [itemLabel(i.itemType), String(i.quantity)])) + "</div>";
+  } else if (e.inventory) {
     const things = e.inventory.items.map((i) => count(i.itemType, i.quantity)).join(", ");
     facts.push(e.creature ? things ? `Carries ${things}` : "Carries nothing" : things ? `In it: ${things}` : "There is nothing in it");
   }
   facts.push(...wearWords(e.creature?.wear));
-  if (e.affordances?.length) raw.push(["Can be used to", e.affordances.map((a) => a.replaceAll("_", " ")).join(", ")]);
+  if (!facts.length && !uses.length && !inventory && e.placedItemType && !e.work) {
+    const item = s.workshop.items?.find(i => i.itemType === e.placedItemType);
+    if (item?.edible) facts.push("Edible");
+    else if (e.placedItemType.startsWith("curio.")) facts.push("Collectible");
+  }
   const board = e.trade ? `<blockquote class="order" dir="auto">${esc(e.trade.words)}</blockquote>` : "";
   return [
-    { key: `facts ${e.id}`, html: `<h1>${esc(title)}</h1>${board}${facts.map((f) => `<p>${esc(f)}</p>`).join("")}` },
+    { key: `facts ${e.id}`, html: `<h1>${esc(title)}</h1>${board}${facts.map((f) => `<p>${esc(f)}</p>`).join("")}${fieldList(uses)}${inventory}` },
     { key: `raw ${e.id}`, html: `<details><summary>Details</summary>${fieldList(raw)}</details>` },
   ];
 }

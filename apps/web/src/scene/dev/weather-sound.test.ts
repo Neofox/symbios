@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { SoundDevice } from "./sound-device.ts";
 import { rainHearing, rollShape, thunderAt, WeatherSound } from "./weather-sound.ts";
 
 /** An audio device whose clock the test turns. It remembers how loud each gain was set last, and each sound that ends. */
@@ -8,7 +9,8 @@ function device() {
     const p = { value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, setValueCurveAtTime() {}, setTargetAtTime(v: number) { p.value = v; } };
     return p;
   };
-  const node = () => ({ connect: (to: unknown) => to, gain: param(), pan: param(), Q: param(), frequency: param(), playbackRate: param() });
+  const outputs = new Map<unknown, unknown>();
+  const node = () => ({ connect(to: unknown) { outputs.set(this, to); return to; }, gain: param(), pan: param(), Q: param(), frequency: param(), playbackRate: param() });
   const ctx = {
     currentTime: 100, state: "suspended", destination: {},
     createGain: () => {
@@ -19,22 +21,32 @@ function device() {
     createStereoPanner: node, createBiquadFilter: node,
     createBufferSource: vi.fn(() => ({ ...node(), start() {}, stop(t: number) { ends.push(t); } })),
     createBuffer: (_: number, length: number) => ({ getChannelData: () => new Float32Array(length) }),
+    close: vi.fn(async () => { ctx.state = "closed"; }),
     resume: vi.fn(async () => { ctx.state = "running"; }),
     suspend: vi.fn(async () => { ctx.state = "suspended"; }),
   };
-  return { ctx, gains, ends, make: vi.fn(() => ctx as unknown as AudioContext) };
+  const reachesOutput = (node: unknown): boolean => {
+    const seen = new Set();
+    while (outputs.has(node) && !seen.has(node)) {
+      seen.add(node);
+      node = outputs.get(node);
+    }
+    return node === ctx.destination;
+  };
+  return { ctx, gains, ends, reachesOutput, make: vi.fn(() => ctx as unknown as AudioContext) };
 }
 const woken = async (d: ReturnType<typeof device>, on = true) => {
-  const sound = new WeatherSound(on, d.make);
-  sound.wake();
+  const audio = new SoundDevice(on, d.make);
+  const sound = new WeatherSound(audio);
+  audio.wake();
   await new Promise((done) => setTimeout(done));
-  return sound;
+  return { sound, audio };
 };
 const near = 10;
 
 describe("the sound of the weather", () => {
   it("makes no device before somebody clicked, and none while the sound is off", async () => {
-    const d = device(), sound = new WeatherSound(true, d.make);
+    const d = device(), sound = new WeatherSound(new SoundDevice(true, d.make));
     sound.frame({ rain: 1, distance: near });
     sound.thunder(1, 300, 0);
     expect(d.make).not.toHaveBeenCalled();
@@ -42,14 +54,28 @@ describe("the sound of the weather", () => {
     expect(d.make).not.toHaveBeenCalled();
   });
 
-  it("makes no sound without rain", async () => {
-    const d = device(), sound = await woken(d);
+  it("leaves the device quiet before there is an island or rain", async () => {
+    const d = device(), { sound } = await woken(d);
     for (let k = 0; k < 100; k++) sound.frame({ rain: 0, distance: near });
     expect(d.ctx.createBufferSource).not.toHaveBeenCalled();
   });
 
+  it("routes a clear day, rain and thunder to the speakers and lowers them under the Songbook", async () => {
+    const d = device(), { sound } = await woken(d);
+    const ambience = { daylight: 1, wind: 1, shore: 1, water: 0, sheltered: false, cold: false };
+    sound.frame({ rain: 0, distance: near, ambience });
+    expect(d.ctx.createBufferSource).toHaveBeenCalledTimes(5);
+    expect(d.gains[3]!.value).toBeGreaterThan(0);
+    sound.frame({ rain: 1, distance: near, ambience, listening: true });
+    expect(d.gains[0]!.value).toBeLessThan(0.5);
+    sound.thunder(1, 150, 0);
+    for (const { value } of d.ctx.createBufferSource.mock.results) expect(d.reachesOutput(value)).toBe(true);
+    sound.frame({ rain: 0, distance: near, ambience });
+    expect(d.gains[0]!.value).toBe(1);
+  });
+
   it("follows the rain quietly, and the switch", async () => {
-    const d = device(), sound = await woken(d);
+    const d = device(), { sound, audio } = await woken(d);
     const loud = (rain: number, distance = near) => {
       sound.frame({ rain, distance });
       return d.gains.reduce((sum, g) => sum + g.value, 0);
@@ -63,25 +89,26 @@ describe("the sound of the weather", () => {
     expect(above).toBeLessThan(downpour / 2);
     // Two sources go round for all of it.
     expect(d.ctx.createBufferSource).toHaveBeenCalledTimes(2);
-    sound.on = false;
-    expect(loud(1)).toBe(0);
-    sound.on = true;
-    expect(loud(1)).toBeCloseTo(downpour);
     expect(loud(0)).toBe(0);
+    audio.enabled = false;
+    expect(d.ctx.close).toHaveBeenCalledOnce();
+    sound.frame({ rain: 1, distance: near });
+    expect(d.ctx.createBufferSource).toHaveBeenCalledTimes(2);
   });
 
   it("is silent while the page is out of sight, and comes back with it", async () => {
-    const d = device(), sound = await woken(d);
+    const d = device(), { sound, audio } = await woken(d);
     sound.frame({ rain: 1, distance: near });
-    sound.rest();
+    audio.visibility(true);
     expect(d.ctx.state).toBe("suspended");
+    audio.visibility(false);
     sound.frame({ rain: 1, distance: near });
     await new Promise((done) => setTimeout(done));
     expect(d.ctx.state).toBe("running");
   });
 
   it("rolls once for each thunder, and gives the device back when all is quiet", async () => {
-    const d = device(), sound = await woken(d);
+    const d = device(), { sound, audio } = await woken(d);
     sound.frame({ rain: 1, distance: near });
     sound.thunder(3, 2500, 0.5);
     // A far one only rolls, and a near one cracks too.
@@ -97,7 +124,7 @@ describe("the sound of the weather", () => {
       sound.frame({ rain: 0, distance: near });
     }
     expect(d.ctx.state).toBe("suspended");
-    sound.on = false;
+    audio.enabled = false;
     sound.thunder(5, 200, 0);
     expect(d.ends).toHaveLength(3);
   });

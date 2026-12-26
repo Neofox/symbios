@@ -20,7 +20,8 @@ const lines: Line[] = [
 
 it("shows somebody's words as text only, and makes a block to press of a line that leads somewhere", () => {
   const go = vi.fn(), changed = vi.fn(), card = new AwayCard({ go, changed }), at = card.el as unknown as FakeElement;
-  card.show("14 hours", lines);
+  card.prepare("14 hours", lines);
+  card.open = true;
   expect(at.all("li").map((li) => li.textContent)).toEqual(["A letter from Pip is waiting.", "Pip finished <b>A roof</b>.", "Snow fell at dawn and still lies."]);
   expect(page.markup.join()).not.toContain("roof");
   expect(at.all("own").map((e) => [e.tagName, e.textContent])).toEqual([["bdi", "<b>A roof</b>"]]);
@@ -34,13 +35,15 @@ it("shows somebody's words as text only, and makes a block to press of a line th
   expect([card.open, at.all("li")]).toMatchObject([true, { length: 3 }]);
 });
 
-it("takes no focus when it comes, and does not open with nothing to tell", () => {
+it("waits behind the hourglass, takes no focus and only opens with something to tell", () => {
   const card = new AwayCard({ go() {}, changed() {} });
   const field = page.createElement("textarea");
   page.activeElement = field;
   card.open = true;
   expect([card.open, card.tells]).toEqual([false, false]);
-  card.show("14 hours", lines);
+  card.prepare("14 hours", lines);
+  expect([card.open, card.tells]).toEqual([false, true]);
+  card.open = true;
   expect(card.open).toBe(true);
   expect(page.activeElement).toBe(field);
   card.open = false;

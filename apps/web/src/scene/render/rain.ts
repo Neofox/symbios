@@ -64,7 +64,7 @@ export const RAIN: Kind = {
   speed: (view) => 8 * (view / 4) ** 0.55,
   lean: (wind) => Math.min(0.6, 0.05 * wind),
   rests: (view) => (view <= 2 ** SPLASH_UNTIL ? 0.22 : 0),
-  day: [0.8, 0.9, 1], night: [0.46, 0.57, 0.8], opacity: 0.62,
+  day: [0.8, 0.9, 1], night: [0.46, 0.57, 0.8], opacity: 0.46,
 };
 
 export const SNOW: Kind = {
@@ -220,9 +220,12 @@ class Falling {
       const view = 2 ** level, wide = WIDE * view, high = HIGH * view + 1, speed = kind.speed(view), rests = kind.rests(view);
       const left = target[0] - wide / 2, back = target[2] - wide / 2;
       const count = Math.round(pieces * Math.min(MOST_MORE, 1 + MORE * (level - 2)) * (level === low ? 1 - (zoom - low) : zoom - low));
-      // A drizzle has small drops.
-      const thick = 0.012 * (view / 4) ** 0.9 * (0.7 + 0.45 * this.shown), long = 0.24 * (view / 4) ** 0.72 * (0.55 + 0.7 * this.shown);
-      const flake = 0.034 * (view / 4) ** 0.72, sways = 0.12 * (view / 4) ** 0.7, splash = 0.019 * (view / 4) ** 0.6;
+      // When two sizes overlap, cap the larger streaks at the current view height.
+      // Keep the paths and timing tied to their original layer as the camera zooms.
+      const rainScale = Math.min(view, rig.tall) / 4;
+      const thick = 0.009 * rainScale ** 0.96 * (0.75 + 0.25 * this.shown);
+      const long = 0.24 * rainScale ** 0.72 * (0.55 + 0.5 * this.shown);
+      const flake = 0.034 * (view / 4) ** 0.72, sways = 0.12 * (view / 4) ** 0.7, splash = 0.016 * rainScale ** 0.6;
       for (let i = 0; i < count; i++) {
         const pace = speed * this.#pace[i]!, falls = high / pace, lasts = falls + rests;
         const s = seconds / lasts + this.#start[i]!, round = Math.floor(s), age = (s - round) * lasts;

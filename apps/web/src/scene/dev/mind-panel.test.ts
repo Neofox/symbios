@@ -1,8 +1,9 @@
 import { parse, type CreaturePanel, type MindPanel, type PanelDeed } from "@symbios/contracts";
 import { CreaturePanelFixtures, MindPanelFixtures } from "@symbios/contracts/fixtures";
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { demoMind, STATES } from "./mind-demo.ts";
-import { costBlocks, dollars, emptyHtml, islandTime, knowsBlocks, memoryBlocks, mindState, nameOf, nowBlocks, storyBlocks, together, whoHtml } from "./mind-panel.ts";
+import { MindCard, costBlocks, dollars, emptyHtml, islandTime, knowsBlocks, memoryBlocks, mindState, nameOf, nowBlocks, storyBlocks, together, whoHtml } from "./mind-panel.ts";
+import { fakeDocument } from "./test-dom.ts";
 import type { Block } from "./ui.ts";
 
 const clock = { stepMillis: 100, dayLengthMillis: 43_200_000, startTimeOfDay: 0.25 };
@@ -13,15 +14,59 @@ const newborn: Shown = { creatureId: "ent_000001", presence: "connected", panel:
 const html = (blocks: Block[]) => blocks.map((b) => b.html).join("\n");
 const part = (blocks: Block[], key: string) => blocks.find((b) => b.key === key)?.html ?? "";
 const pages = (p: Shown) => [nowBlocks(p, clock), storyBlocks(p.panel, clock), knowsBlocks(p.panel), memoryBlocks(p.panel, clock), costBlocks(p.panel)];
-const everything = (p: Shown) => pages(p).map(html).join("\n");
+const everything = (p: Shown) => whoHtml(nameOf(p), p.panel, true) + pages(p).map(html).join("\n");
+
+afterEach(() => vi.unstubAllGlobals());
+
+it("starts with a clear view and restores the reader’s explicit choice", () => {
+  const page = fakeDocument();
+  const prefs = new Map<string, string>();
+  vi.stubGlobal("document", page);
+  vi.stubGlobal("localStorage", { getItem: (k: string) => prefs.get(k) ?? null, setItem: (k: string, value: string) => prefs.set(k, value) });
+  const root = page.createElement("div");
+  const create = () => new MindCard(root as unknown as HTMLElement, clock, { again() {}, changed() {} });
+  const first = create();
+  first.show(thinking);
+  expect(first.open).toBe(false);
+  expect(root.all("footer")).toHaveLength(0);
+  expect(page.markup.join("")).toContain("Character sealed");
+  first.toggle();
+  expect(first.open).toBe(true);
+  expect(create().open).toBe(true);
+  first.toggle();
+  expect(create().open).toBe(false);
+  first.turnTo("Story");
+  expect(first.open).toBe(true);
+  expect(page.activeElement?.textContent).toBe("Story");
+  expect(create().open).toBe(false);
+});
+
+it("shows sleep once, in the header, with its reason and source in Now", () => {
+  const asleep = STATES.asleep as Shown;
+  expect(mindState(asleep)).toBe("asleep");
+  const doing = part(nowBlocks(asleep, clock), "doing");
+  expect(doing).not.toContain("sleeps");
+  expect(doing).toContain(asleep.panel.doing!.why);
+  expect(doing).toContain("built-in rules");
+});
+
+it("keeps identical spoken and thought text just once in each view", () => {
+  const text = "My own words.";
+  const same = { ...panel, thoughts: [{ ...panel.thoughts[0]!, text, said: text }] };
+  for (const blocks of [nowBlocks({ ...thinking, panel: same }, clock), storyBlocks(same, clock)]) {
+    expect(html(blocks).split(text)).toHaveLength(2);
+    expect(html(blocks)).toContain("own said");
+  }
+});
 
 it("says who it is, what it does, why, and which layer had the idea", () => {
   const doing = part(nowBlocks(thinking, clock), "doing");
   expect(nameOf(thinking)).toBe("Moss");
-  expect(doing).toContain("Moss tastes plum");
+  expect(doing).toContain("Tastes plum");
+  expect(doing).not.toContain("Moss");
   expect(doing).toContain("It supposes that plum is good to eat.");
   expect(doing).toContain('class="layer judgement">quick judgement<');
-  expect(part(nowBlocks(newborn, clock), "doing")).toContain("The creature looks around");
+  expect(part(nowBlocks(newborn, clock), "doing")).toBe("");
 });
 
 it("puts its last words first, and tells what it said aloud from what it thought", () => {
@@ -48,7 +93,7 @@ it("says that its thoughts are at rest, and shows no old thought as if it had it
   expect(blocks[0]!.html).toContain("Its thoughts are at rest");
   expect(html(blocks)).not.toContain(last!.text);
   expect(html(blocks)).not.toContain(last!.said!);
-  expect(part(blocks, "wonder")).toMatch(/Its last thought was at 06:59.*data-again/);
+  expect(part(blocks, "wonder")).toMatch(/Last thought.*06:59.*data-again/);
   expect(part(blocks, "doing")).toBe(part(nowBlocks({ ...thinking, panel: calm }, clock), "doing"));
   expect(html(storyBlocks({ ...calm, quiet: true }, clock))).toContain("The wall will not run away from me.");
   // Without it, or with a mind that is away, everything is as before.
@@ -69,7 +114,9 @@ it("tells its project with the steps, the blocks and what comes next", () => {
   for (const words of ["A hut by the pond", "I want to hear the water when I wake up.", "12 of 46 blocks placed", '<li class="done">Find a flat place', '<li class="current">Get planks', '<li class="later">Put up the walls'])
     expect(project).toContain(words);
   expect(part(blocks, "next")).toMatch(/get 4 planks.*build on the hut by the pond.*rest/);
-  expect(part(nowBlocks({ ...thinking, panel: { ...panel, next: ["a", "b", "c", "d", "e", "f"] } }, clock), "next")).toContain("and 2 more");
+  const long = part(nowBlocks({ ...thinking, panel: { ...panel, next: ["a", "b", "c", "d", "e", "f"] } }, clock), "next");
+  expect(long).toMatch(/<details><summary>.*6.*<\/summary>.*<li>f<\/li>/);
+  expect(part(nowBlocks({ ...thinking, panel: { ...panel, next: ["Get planks", "Put up the walls"] } }, clock), "next")).toBe("");
 });
 
 it("tells its days as a story, the newest first, with a line where a day begins", () => {
@@ -85,18 +132,19 @@ it("keeps what it supposes apart from what it knows", () => {
   const knows = part(blocks, "knows");
   expect(supposes).toContain("Something comes of resin and twig together.");
   expect(supposes).toContain("deep thought");
-  expect(supposes).toContain("It only supposes <span>2</span>");
+  expect(supposes).toContain("Guesses <span>2</span>");
   expect(knows).not.toContain("resin and twig");
   expect(knows).toContain("Good to eat: berry.");
-  expect(knows).toContain("Right 4 times, wrong never.");
-  expect(part(blocks, "makes")).toContain("It can make <span>1</span>");
+  expect(knows).toContain("4 right");
+  expect(part(blocks, "makes")).toContain("Can make <span>1</span>");
   expect(part(blocks, "makes")).not.toContain("Twine");
   expect(part(blocks, "ideas")).toContain("Twine");
+  expect(part(blocks, "ideas")).toContain("1 successful, 2 failed");
 });
 
 it("remembers its notes, its moments and its past projects", () => {
   const all = html(memoryBlocks(panel, clock));
-  for (const words of ["Reeds grow on the far side of the pond.", "Day 1, 06:03", "A stool for the yard", "Finished on day 1", "812 things"]) expect(all).toContain(words);
+  for (const words of ["Reeds grow on the far side of the pond.", "Day 1, 06:03", "A stool for the yard", "Finished on day 1", "Actions</dt><dd>812"]) expect(all).toContain(words);
 });
 
 it("shows whether the mind is there, asleep, thinking or away", () => {
@@ -105,17 +153,24 @@ it("shows whether the mind is there, asleep, thinking or away", () => {
   expect(mindState({ ...thinking, panel: quiet })).toBe("awake");
   expect(mindState({ ...thinking, panel: { ...quiet, asleep: true } })).toBe("asleep");
   expect(mindState({ ...thinking, presence: "away" })).toBe("away");
-  expect(html(nowBlocks({ ...thinking, presence: "away" }, clock))).toContain("what it showed last");
-  expect(emptyHtml(CreaturePanelFixtures["nobody-yet"]!)).toContain("No mind has come to it yet");
-  expect(emptyHtml({ creatureId: "ent_000001", presence: "connected" })).toContain("just come in");
-  expect(emptyHtml(undefined)).toContain("A script moves this creature");
+  expect(html(nowBlocks({ ...thinking, presence: "away" }, clock))).toContain("Last update");
+  expect(emptyHtml(CreaturePanelFixtures["nobody-yet"]!)).toContain("Waiting for a mind");
+  expect(emptyHtml({ creatureId: "ent_000001", presence: "connected" })).toContain("Waiting for the first update");
+  expect(emptyHtml(undefined)).toContain("Scripted");
 });
 
-it("tells what is empty instead of leaving a gap", () => {
-  const born = everything(newborn);
-  for (const words of ["looks around", "It has no words of its own", "Nothing at the moment.", "Nothing has happened to it yet.", "Nothing yet.", "Only its own body so far.", "Nothing that mattered yet.", "no key (OPENAI_API_KEY)"])
-    expect(born).toContain(words);
-  expect(html(nowBlocks({ ...newborn, panel: { ...newborn.panel, models: { on: true } } }, clock))).toContain("not put a thought into words yet");
+it("uses one empty state per empty page and skips missing sections", () => {
+  const now = nowBlocks(newborn, clock);
+  expect(now).toHaveLength(1);
+  expect(html(now)).toContain("built-in rules");
+  expect(part(now, "project")).toBe("");
+  expect(html(nowBlocks({ ...newborn, panel: { ...newborn.panel, models: { on: true } } }, clock))).toContain("No thoughts yet");
+  expect(storyBlocks(newborn.panel, clock)).toHaveLength(1);
+  expect(knowsBlocks(newborn.panel)).toHaveLength(1);
+  expect(memoryBlocks(newborn.panel, clock)).toHaveLength(1);
+  expect(html(costBlocks(newborn.panel))).toContain("no key (OPENAI_API_KEY)");
+  expect(knowsBlocks({ ...newborn.panel, foods: ["apple"] }).map((b) => b.key)).toEqual(["knows"]);
+  expect(memoryBlocks({ ...newborn.panel, notes: panel.notes }, clock).map((b) => b.key)).toEqual(["notes"]);
 });
 
 it("shows everything as text, whatever a model wrote", () => {
@@ -133,7 +188,7 @@ it("shows everything as text, whatever a model wrote", () => {
       pastProjects: [{ title: evil, tick: 1, finished: true }],
       notes: [said],
       asking: { ...panel.asking!, about: evil },
-      thoughts: [{ ...panel.thoughts[0]!, text: evil, about: evil, said: evil }],
+      thoughts: [{ ...panel.thoughts[0]!, text: evil, about: evil, said: evil + "!" }],
       supposes: [{ text: evil, layer: "deep_thought" }], foods: [evil], rules: [{ text: evil }],
       makes: [{ makes: evil, needs: evil, worked: 1, failed: 0, canDo: false }], remembers: [said],
       models: { on: false, why: evil },
@@ -141,7 +196,7 @@ it("shows everything as text, whatever a model wrote", () => {
   });
   expect(all).not.toContain("<img");
   expect(all).not.toContain('onerror="');
-  // Each of the 26 places that a model can write to, and the asked question in a title as well.
+  // Include the name and mood from the header and the asked question in a title as well.
   expect(all.match(/&lt;img/g)!.length).toBeGreaterThanOrEqual(26);
   const trial = html(costBlocks({ ...panel, spending: { ...panel.spending!, trial: { ...panel.spending!.trial!, name: evil } } }));
   expect(trial).not.toContain("<img");

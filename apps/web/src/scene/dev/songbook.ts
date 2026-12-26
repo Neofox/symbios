@@ -104,10 +104,10 @@ export class Songbook {
       this.#update();
     };
     this.#play.className = "play";
+    flute.device.addEventListener("change", () => this.#soundChanged());
     this.#sound.onclick = () => {
       toggleSound();
-      if (!flute.on) this.#pause();
-      this.#update();
+      this.#soundChanged();
     };
     controls.append(this.#play, button("Stop", () => {
       this.#pause();
@@ -148,6 +148,12 @@ export class Songbook {
     this.#clear();
     if (!this.open) this.#dialog.showModal();
     void this.#load(undefined, id);
+  }
+
+  #soundChanged(): void {
+    if (!this.open) return;
+    if (!this.#flute.on) this.#pause();
+    else this.#update();
   }
 
   hear({ payload }: WorldEvent): void {

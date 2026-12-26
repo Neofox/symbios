@@ -5,6 +5,7 @@ import { Box3, InstancedMesh, Layers, Matrix4, type Mesh, type Object3D, Quatern
 import { afterEach, describe, expect, it, vi } from "vitest";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import { body, DEFAULT_ORIGIN, DEFAULT_SIZE, fixture, floor, rulesFor } from "../blocks/test-fixture.ts";
+import { islandBlocks } from "../fixtures/island-export.ts";
 import { PoseInterpolator } from "../stream/interpolation.ts";
 import { WorldStore } from "../stream/world-store.ts";
 import { STROKES } from "../typing.ts";
@@ -12,7 +13,9 @@ import { AssetLibrary } from "./assets.ts";
 import { OPENING_SECONDS } from "./cutaway.ts";
 import { EntityRegistry, stationVariant } from "./entities.ts";
 import { objectStance } from "./perch.ts";
+import { pickVisible } from "./picking.ts";
 import { SHADOW_LAYER } from "./terrain-lod.ts";
+import { createWater } from "./water.ts";
 
 const world = parse("WorldManifest", islandManifest);
 const placed = EntityFixtures["ready-kiln"]!;
@@ -1180,6 +1183,29 @@ describe("a desk with a machine", () => {
 });
 
 describe("floating parts", () => {
+  it("inspects the pond cell under a lily pad only when that water still belongs to the pond", async () => {
+    const { lib, registry, draw } = await viewer();
+    const entity = WorldSnapshotFixtures["island-midmorning"]!.entities.find(e => e.assetId === "water.pond.small")!;
+    const { ground } = islandBlocks();
+    const water = createWater();
+    water.apply(ground);
+    registry.ground = ground;
+    draw(entity);
+    await lib.get(entity.assetId);
+    const pads = draw(entity).getObjectByName("lily_pads")!;
+    registry.group.updateMatrixWorld(true);
+    const ray = new Raycaster(new Vector3(18.1, 5, 9.55), new Vector3(0, -1, 0));
+    const scene = { ground, water, entities: registry, props: undefined, vegetation: undefined };
+    const surface = water.pick(ray)!;
+    expect(ray.intersectObject(pads, true)[0]!.distance).toBeLessThan(surface.distance);
+    expect(registry.pick(ray)).toBe(entity.id);
+    expect(pickVisible(ray, undefined, scene)).toEqual({ x: 292, y: 21, z: 275 });
+    expect(pickVisible(ray, undefined, { ...scene, water: undefined })).toBe(entity.id);
+    draw({ ...entity, waterBodyId: "wb_lake" });
+    expect(pickVisible(ray, undefined, scene)).toBe(entity.id);
+    water.dispose();
+  });
+
   it("lily pads follow the pond level", async () => {
     const { lib, registry, draw } = await viewer();
     const entity = WorldSnapshotFixtures["island-midmorning"]!.entities.find((e) => e.assetId === "water.pond.small")!;

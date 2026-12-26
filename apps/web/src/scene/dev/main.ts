@@ -15,6 +15,7 @@ import { loadLabStart, resumeLab } from "../stream/field-session.ts";
 import { sampleView } from "../render/field-overlay.ts";
 import type { mountComparison } from "./comparison-panel.ts";
 import { Hud, type Control } from "./hud.ts";
+import { surfaceBlocks, waterBodyBlocks, type Surface } from "./surface.ts";
 import { sceneryBlocks } from "./scenery.ts";
 import { AwayCard, spanWords } from "./away-card.ts";
 import { type Goal, newsLines, Visits } from "./away.ts";
@@ -27,9 +28,11 @@ import { type Burning, type Called, crackling, Flute, hearing } from "./flute.ts
 import { cluckAt, clucking } from "./hen-voice.ts";
 import { LetterCard, Mailbox } from "./letters.ts";
 import { WorkView } from "./work-view.ts";
-import { PHONE, upper } from "./ui.ts";
+import { PHONE } from "./ui.ts";
 import { Voice } from "./voice.ts";
 import { pretendSky } from "./pretend-sky.ts";
+import type { AmbienceFrame } from "./ambience.ts";
+import { waterside } from "./waterside.ts";
 import { WeatherSound } from "./weather-sound.ts";
 import { beach, pretendBoat } from "./pretend-boat.ts";
 import { pretendBeacon } from "./pretend-beacon.ts";
@@ -71,9 +74,7 @@ const CREATURE = "ent_000001";
 /** The heights that its words float over: just above its hat, and lower when it lies down. */
 const HAT_METERS = 2.1;
 const LYING_METERS = 1;
-/** What the menu of places calls the sky, which has no place. */
-const SKY = "sky";
-/** Whether its flute is heard, as this browser remembers it. */
+/** Whether to restore sound on the next visit, after a gesture. */
 const SOUND = "symbios.sound";
 /** Whether a house opens for whoever is in it, as this browser remembers it. */
 const INSIDE = "symbios.inside";
@@ -152,6 +153,7 @@ async function main(): Promise<void> {
   let transport: ReplayTransport | WsTransport | LabTransport;
   let lab: LabTransport | undefined;
   let replay: ReplayTransport | undefined;
+  const replayRate = Number(params.get("rate") ?? "1");
   let restoredView: CameraView | undefined;
   let restoredComparison: unknown;
   if (live) {
@@ -189,7 +191,7 @@ async function main(): Promise<void> {
       world: recorded,
       rules: world.blocks,
       seekSeconds: Number(params.get("seek") ?? "0"),
-      rate: Number(params.get("rate") ?? "1"),
+      rate: replayRate,
     });
     ({ driver, sync, transport } = session);
     replay = session.transport;
@@ -226,7 +228,14 @@ async function main(): Promise<void> {
 
   // ---- HUD and controls
   if (lab) await import("./lab.css");
-  const hud = new Hud(document.body, !!lab, () => { scene.selected = undefined; });
+  let surface: Surface | undefined;
+  let hudTimer = 0;
+  const unpick = () => {
+    surface = undefined;
+    scene.selected = undefined;
+    hudTimer = -Infinity;
+  };
+  const hud = new Hud(document.body, !!lab, unpick);
   hud.visible = params.get("hud") !== "0" && params.get("cinematic") !== "1";
   const select = document.createElement("select");
   select.setAttribute("aria-label", "Data source");
@@ -384,41 +393,20 @@ async function main(): Promise<void> {
       active: () => dropped,
     }, true);
   }
-  const views = document.createElement("select");
-  views.setAttribute("aria-label", "Where to look");
-  views.title = "Where to look (keys 1 to 9)";
-  if (!lab) for (const [i, name] of Object.keys(BOOKMARKS).entries()) {
-    views.add(new Option(`${name === "creature" ? "The creature" : name === "island" ? "The whole island" : upper(name)}${i < 9 ? ` (${i + 1})` : ""}`, name, false, BOOKMARKS[name] === view));
-  }
-  if (!lab) views.add(new Option("The sky (U)", SKY));
-  // Unlike the lighthouse, this place moves. Offer a visit only while the boat is actually here.
-  const boatView = new Option("The little boat", "boat");
-  let boatId: string | undefined;
-  const findBoat = () => {
-    if (lab || !world.finds?.trade || (boatId && driver.store.entities.get(boatId)?.trade)) return;
-    if (boatId) {
-      boatView.remove();
-      if (scene.selected === boatId) scene.selected = undefined;
-      boatId = undefined;
-    }
-    for (const e of driver.store.entities.values()) if (e.trade) {
-      boatId = e.id;
-      views.add(boatView, 1);
-      break;
-    }
+  // Keep the boat reachable on touch devices even when it lands out of sight.
+  const boat = () => {
+    if (world.finds?.trade) for (const entity of driver.store.entities.values()) if (entity.trade) return entity;
+    return undefined;
   };
   const lookUp = () => scene.rig.lookUp(scene.phenomena.toward);
   const go = (name: string) => {
-    if (name === "boat" && boatId) return lookAt(boatId);
-    if (name === SKY) return lookUp();
     // A lab has its own ground, so only its creature has a place there.
     if (!Object.hasOwn(BOOKMARKS, name) || (lab && !(name === "creature" && scene.entities.object(CREATURE)))) return;
     scene.rig.follow = undefined;
     scene.rig.go(BOOKMARKS[name]!);
     if (name === "creature") followCreature();
-    views.value = name;
+    unpick();
   };
-  views.onchange = () => go(views.value);
   const toggleFollow = () => (scene.rig.follow ? (scene.rig.follow = undefined) : followSelected());
   const toggleCinematic = () => {
     scene.rig.cinematic = !scene.rig.cinematic;
@@ -426,14 +414,19 @@ async function main(): Promise<void> {
   };
   const toggleFullscreen = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
   if (!lab) {
-    hud.addControl(views);
+    hud.addButton({ label: "Island", hint: "Zoom out to the whole island (1)", onClick: () => go("island") }, true);
+    hud.addButton({ label: "Sky", hint: "Look up or down (U)", onClick: lookUp }, true);
+    hud.addButton({ label: "Visit boat", there: () => !!boat(), onClick: () => {
+      const vessel = boat();
+      if (vessel) lookAt(vessel.id);
+    } }, true);
     hud.addButton({ label: "Follow", picture: "follow", hint: "Keep the camera on the creature, or on the animal you clicked (F)", onClick: toggleFollow, active: () => !!scene.rig.follow });
     hud.addButton({ label: "Perspective", hint: "Off, the island is drawn like a map (P)", onClick: () => scene.rig.togglePerspective(), active: () => scene.rig.goal.perspective }, true);
     hud.addButton({ label: "Cinematic", hint: "The camera drifts slowly around the creature (Tab, which also hides the cards)", onClick: toggleCinematic, active: () => scene.rig.cinematic }, true);
     hud.addButton({ label: "Full screen", hint: "G", onClick: toggleFullscreen, active: () => !!document.fullscreenElement }, true);
     const help = document.createElement("details");
     help.innerHTML = `<summary>Keys and mouse</summary><dl>${[
-      ["F", "Follow the creature"], ["M", "Its mind"], ...(live ? [["L", "Letters"], ["B", "Songbook"]] : []), ["R", "Its last words again"], ["1 to 9", "Places"], ["W A S D", "Move"], ["Q E", "Turn"], ["U", "Look up at the sky, and down again"], ["P", "Perspective or map"],
+      ["Click or tap", "Inspect the island"], ["F", "Follow the creature or selected animal"], ["M", "Its mind"], ...(live ? [["L", "Letters"], ["B", "Songbook"]] : []), ["R", "Its last words again"], ["1 to 9", "Camera shortcuts"], ["W A S D", "Move"], ["Q E", "Turn"], ["U", "Look up at the sky, and down again"], ["P", "Perspective or map"],
       ["Tab", "Cinematic"], ["G", "Full screen"], ["H", "Hide or show the cards"], ["Esc", "Close what you clicked"], ["Drag", "Move, or turn with the right button"], ["Wheel", "Nearer or farther"],
     ].map(([k, v]) => `<div><dt>${v}</dt><dd>${k}</dd></div>`).join("")}</dl>`;
     hud.addNote(help);
@@ -454,6 +447,19 @@ async function main(): Promise<void> {
   let songbook: Songbook | undefined;
   let away: AwayCard | undefined;
   let visits: Visits | undefined;
+  // Only one sheet fits beside the dock on a phone. Closing Letters keeps the draft.
+  const showCard = (which: "mind" | "letters" | "tools" | "away" | "inspection") => {
+    const phone = matchMedia(PHONE).matches;
+    if (which === "mind" && !phone) return;
+    unpick();
+    if (phone) {
+      hud.collapseOverview();
+      if (which !== "mind" && mind?.open) mind.open = false;
+    }
+    if (which !== "letters" && letters?.open) letters.open = false;
+    if (which !== "away" && away?.open) away.open = false;
+    if (which !== "tools" && hud.toolsOpen) hud.toggleTools();
+  };
   /** What the page calls it in the middle of a sentence. */
   const itsName = () => heard?.panel?.name ?? "the creature";
   const madeUp = import.meta.env.DEV ? params.get("mind") : null;
@@ -475,7 +481,10 @@ async function main(): Promise<void> {
       if (!words.near) go("creature");
       words.again();
     };
-    const card = mind = new MindCard(hud.root, world.clock, { again, changed: clear });
+    const card = mind = new MindCard(hud.root, world.clock, { again, changed: () => {
+      if (mind?.open) showCard("mind");
+      clear();
+    } });
     hud.addButton({ label: "Mind", picture: "mind", hint: "What it thinks and knows (M)", onClick: () => card.toggle(), active: () => card.open });
     // Only a world that lives now has somebody who reads a letter.
     if (live) {
@@ -484,8 +493,7 @@ async function main(): Promise<void> {
         letters?.update();
       });
       const shown = letters = new LetterCard(box, world.clock, () => {
-        // Tools stands in the same place.
-        if (shown.open && hud.toolsOpen) hud.toggleTools();
+        if (shown.open) showCard("letters");
         clear();
         hud.refreshButtons();
       }, id => songbook?.show(id));
@@ -510,6 +518,7 @@ async function main(): Promise<void> {
         if (matchMedia(PHONE).matches) news.open = false;
       };
       const news = away = new AwayCard({ go: lead, changed: () => {
+        if (away?.open) showCard("away");
         clear();
         hud.refreshButtons();
       } });
@@ -523,7 +532,7 @@ async function main(): Promise<void> {
             since, now: driver.store.tick, creatureId: CREATURE, panel: await read(), letters: box.letters, unopened: box.unopened, visitor: box.visitor,
             things: driver.store.entities, finds: world.finds, restorations: world.restorations, clock: world.clock,
           });
-          if (lines.length) news.show(spanWords(visit, gone, since, Date.now(), world.clock), lines, first);
+          if (lines.length) news.prepare(spanWords(visit, gone, since, Date.now(), world.clock), lines, first);
         },
       });
     }
@@ -536,27 +545,19 @@ async function main(): Promise<void> {
   }
   hud.addButton({ label: "Tools", picture: "tools", hint: "Camera, recordings, keys and all the numbers", onClick: () => {
     hud.toggleTools();
-    if (hud.toolsOpen && letters) letters.open = false;
+    if (hud.toolsOpen) showCard("tools");
   }, active: () => hud.toolsOpen });
   if (away) {
     const card = away;
     const button: Control = { label: "While you were away", hint: "What happened while you were away", there: () => card.tells, active: () => card.seen, onClick: () => {
-      if (card.seen) {
-        card.open = false;
-        return;
-      }
-      if (letters) letters.open = false;
-      if (hud.toolsOpen) hud.toggleTools();
-      card.open = true;
+      card.open = !card.seen;
     } };
-    hud.addButton({ ...button, picture: "away", small: true, phone: "never" });
-    hud.addButton({ ...button, phone: "only" }, true);
+    hud.addButton({ ...button, picture: "away", small: true });
   }
 
-  // ---- its flute, its drum, its float, its fires, the animals and the weather. A recording that plays faster or stands still would only squeak.
-  const audible = localStorage.getItem(SOUND) !== "off";
+  // ---- The air, water and weather follow the view. Timed performances belong to the live stream.
   const calls = new Calls();
-  const flute = live || madeUpDog || madeUpBeacon ? new Flute(audible) : undefined;
+  const flute = live || replay ? new Flute(false) : undefined;
   /** What calls now, near enough to be heard: a dog, or else where somebody builds, or else the nearest hen. */
   const calling = (): Called | undefined => {
     const seconds = scene.interp.renderTime / 1000;
@@ -571,15 +572,18 @@ async function main(): Promise<void> {
     }
     return near;
   };
-  const weather = live || (replay && (scene.pretend || madeUpDog || madeUpBeacon)) ? new WeatherSound(audible) : undefined;
-  if (weather) {
+  const weather = flute && new WeatherSound(flute.device);
+  let ambience: AmbienceFrame | undefined, listenAt = 0;
+  if (flute) {
+    // Remember the preference, but show the speaker as off until a gesture actually opens the device.
+    let restore = localStorage.getItem(SOUND) === "on";
     const toggleSound = () => {
-      weather.on = !weather.on;
-      if (flute) flute.on = weather.on;
-      localStorage.setItem(SOUND, weather.on ? "on" : "off");
+      restore = false;
+      flute.on = !flute.on;
+      localStorage.setItem(SOUND, flute.device.enabled ? "on" : "off");
       hud.refreshButtons();
     };
-    if (live && flute) {
+    if (live) {
       const book = songbook = new Songbook(document.body, LIVE_WORLD, world.clock, flute, toggleSound);
       hud.addButton({ label: "Songbook", picture: "song", phone: "picture", hint: "Hear past performances and save the scores (B)",
         onClick: () => book.show(), news: () => ({ count: book.fresh, what: "new performances" }) });
@@ -590,16 +594,22 @@ async function main(): Promise<void> {
       const linked = params.get("song");
       if (linked !== null) book.show(linked);
     }
-    const sound = { label: "Sound", hint: "Rain and thunder, its flute and its drum, the water when it fishes, a fire near by, the dog and the hens", active: () => weather.on, onClick: toggleSound };
-    // A phone's bar has no room for it, so there it is one of the tools.
-    hud.addButton({ ...sound, picture: "sound", off: "silence", small: true, phone: "never" });
-    hud.addButton({ ...sound, phone: "only" }, true);
-    // A browser lets a page sound once somebody touched it. A finger counts when it is lifted.
-    document.addEventListener("visibilitychange", () => { if (document.hidden) weather.rest(); });
-    for (const touch of ["pointerdown", "pointerup", "keydown"]) addEventListener(touch, () => {
-      flute?.wake();
-      weather.wake();
-    }, { capture: true, passive: true });
+    hud.addButton({ label: "Sound", picture: "sound", off: "silence", small: true,
+      hint: () => flute.on ? "Mute the island" : "Turn on island sounds", active: () => flute.on, onClick: toggleSound });
+    flute.device.addEventListener("change", () => hud.refreshButtons());
+    document.addEventListener("visibilitychange", () => flute.device.visibility(document.hidden));
+    // Let the button handle its own click first. Capturing pointerdown would turn sound
+    // on and immediately off again when this was the first tap of a returning visitor.
+    const unlock = () => {
+      if (restore) {
+        restore = false;
+        flute.on = true;
+      } else if (flute.device.enabled && !flute.on) flute.wake();
+    };
+    addEventListener("click", unlock);
+    addEventListener("keydown", e => {
+      if (e.key !== "Enter" && e.key !== " ") unlock();
+    });
   }
 
   const work = new WorkView(document.body);
@@ -608,6 +618,7 @@ async function main(): Promise<void> {
     const e = driver.store.entities.get(id);
     if (!e) return;
     const { position: { x, y, z }, yaw } = e.transform;
+    showCard("inspection");
     scene.selected = e.work ? undefined : id;
     scene.rig.follow = undefined;
     scene.rig.go({ ...BOOKMARKS.creature!, target: [x, y + (e.trade ? 1.25 : 0.6), z], yaw: yaw + 0.35 });
@@ -621,11 +632,16 @@ async function main(): Promise<void> {
       const bed = scene.pickSupport(x, y);
       if (bed) lab.probe(bed);
     } else {
-      const id = scene.pick(x, y);
-      const picked = id === undefined ? undefined : driver.store.entities.get(id);
+      const id = scene.pickTarget(x, y);
+      if (id === undefined) return unpick();
+      showCard("inspection");
+      if (typeof id !== "string" || id === "sea") {
+        surface = id;
+        return;
+      }
+      const picked = driver.store.entities.get(id);
       const rule = world.workshop.objects.find((o) => o.itemType === picked?.placedItemType);
       if (picked?.work || (rule?.letterBox && letters)) {
-        scene.selected = undefined;
         if (picked?.work) work.show(picked, itsName());
         else {
           hud.visible = true;
@@ -634,8 +650,6 @@ async function main(): Promise<void> {
         return;
       }
       scene.selected = id;
-      // Asked by a click, it says its last words again.
-      if (scene.selected === CREATURE) again?.();
     }
   });
   addEventListener("keydown", (e) => {
@@ -663,7 +677,9 @@ async function main(): Promise<void> {
     } else if (k === "escape") {
       if (letters?.open) letters.open = false;
       else if (away?.seen) away.open = false;
-      else scene.selected = undefined;
+      else if (scene.selected || surface) unpick();
+      else if (hud.toolsOpen) hud.toggleTools();
+      else if (mind?.open) mind.toggle();
     } else if (k === "tab") {
       e.preventDefault();
       toggleCinematic();
@@ -702,7 +718,6 @@ async function main(): Promise<void> {
   // ---- loop
   let framedSample = !!restoredView;
   let hudFrame: LabFrame | undefined;
-  let hudTimer = 0;
   let statusTimer = 0;
   const loop = (now: number) => {
     for (const m of transport.pump(now)) driver.receive(m, now);
@@ -748,8 +763,9 @@ async function main(): Promise<void> {
       const shown = scene.ready && (hud.visible || (scene.rig.cinematic && params.get("hud") !== "0"));
       voice.frame(now, shown ? scene.spotOf(CREATURE, lying ? LYING_METERS : HAT_METERS) : undefined);
     }
-    if (flute && songbook?.open) flute.frame(songbook.frame(now));
-    else if (flute) {
+    const performanceHeard = songbook?.open ? songbook.frame(now) : undefined;
+    if (flute && songbook?.open) flute.frame(performanceHeard);
+    else if (flute && (live || madeUpDog || madeUpBeacon)) {
       const { playing } = scene, ear = playing && scene.hear(playing.id);
       // Between a throw and a catch there is nothing to hear from the float.
       const cast = scene.entities.cast(CREATURE), bank = cast && (cast.afloat ?? 0) < 1 && scene.hear(CREATURE);
@@ -761,8 +777,22 @@ async function main(): Promise<void> {
       }
       flute.frame(ear && hearing(ear.distance) > 0 ? { ...playing, ...ear } : undefined, bank && hearing(bank.distance) > 0 ? { ...bank, splash: cast.splash } : undefined, fire, calling());
     }
-    if (weather) {
-      weather.frame({ rain: scene.rain.rain.shown, distance: scene.rig.distance });
+    if (weather && flute) {
+      if (!scene.ready || !flute.on) ambience = undefined;
+      else if (!ambience || now >= listenAt) {
+        const [x, , z] = scene.rig.cur.target;
+        const observed = driver.store.environment, env = observed && scene.pretend ? scene.pretend(observed) : observed;
+        const fresh = (name: "wind_speed" | "air_temperature") => env?.variables.find(v => v.variable === name && v.freshness === "fresh")?.value;
+        ambience = {
+          ...waterside(scene.ground, x, z, scene.rig.distance),
+          daylight: 1 - scene.lighting.night,
+          wind: fresh("wind_speed") ?? 0,
+          cold: env?.seasonalCondition === "freezing" || (fresh("air_temperature") ?? Infinity) < 6,
+          sheltered: scene.cutaway.active,
+        };
+        listenAt = now + 250;
+      }
+      weather.frame({ rain: scene.rain.rain.shown, distance: scene.rig.distance, ambience, listening: !!performanceHeard });
       for (const { key, distance, x, z } of scene.phenomena.rolls) weather.thunder(key, distance, Math.sin(Math.atan2(x, -z) + scene.rig.cur.yaw));
     }
     if (now - statusTimer > 250 || (lab && scene.fieldFrame !== hudFrame)) {
@@ -780,12 +810,13 @@ async function main(): Promise<void> {
       hudTimer = now;
       const store = driver.store;
       updateLabControls?.();
-      findBoat();
       const environment = store.environment && scene.pretend ? scene.pretend(store.environment) : store.environment;
       const selected = scene.selected ? store.entities.get(scene.selected) : undefined;
-      const scenery = scene.selected && scene.ready && scene.ground
-        ? sceneryBlocks(scene.selected, world, scene.ground.store, selected, environment) : undefined;
-      if (scene.ready && !selected && !scenery) scene.selected = undefined;
+      const ground = scene.ready && scene.ground;
+      const scenery = ground && surface ? surfaceBlocks(surface, world, ground)
+        : ground && selected?.kind === "water" && selected.waterBodyId ? waterBodyBlocks(selected.waterBodyId, world, ground)
+        : ground && scene.selected ? sceneryBlocks(scene.selected, world, ground.store, selected, environment) : undefined;
+      if (scene.ready && (scene.selected || surface) && !selected && !scenery) unpick();
       hud.update({
         info: driver.info,
         tick: store.tick,
@@ -813,10 +844,12 @@ async function main(): Promise<void> {
         clip: scene.entities.creature(CREATURE)?.current,
         warnings: [...scene.lib.warnings, ...scene.entities.warnings],
         workshop: world.workshop,
+        recipes: world.recipes,
         restorations: world.restorations,
         selected,
         scenery,
         streamName,
+        replayPaused: !!replay && replayRate === 0,
       });
       hud.refreshButtons();
     }

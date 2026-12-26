@@ -1,3 +1,5 @@
+import { Ambience, type AmbienceFrame } from "./ambience.ts";
+import type { SoundDevice } from "./sound-device.ts";
 import { hash3 } from "../voxel/grid.ts";
 
 /**
@@ -10,8 +12,6 @@ import { hash3 } from "../voxel/grid.ts";
 
 /** How loud the hardest rain is close by, and thunder overhead. */
 const RAIN = 0.09, THUNDER = 0.26;
-/** After this long without rain and thunder the audio device is given back, in seconds. */
-const IDLE = 4;
 /** Seconds of noise and of drops that go round. Their lengths keep the round from being heard. */
 const WASH_SECONDS = 4.7, DROPS_SECONDS = 6.1;
 /** Noise needs no high notes: half the usual rate is plenty. */
@@ -43,19 +43,23 @@ export interface Rainfall {
   readonly rain: number;
   /** Metres from the eye to what it looks at. */
   readonly distance: number;
+  readonly ambience?: AmbienceFrame | undefined;
+  /** Give a performance in the Songbook the foreground. */
+  readonly listening?: boolean;
 }
 
 interface Bed {
+  readonly outside: GainNode;
   readonly wash: GainNode;
   readonly drops: GainNode;
   readonly noise: AudioBuffer;
 }
 
-function loop(ctx: AudioContext, buffer: AudioBuffer, ...through: AudioNode[]): void {
+function loop(ctx: AudioContext, buffer: AudioBuffer, output: AudioNode, ...through: AudioNode[]): void {
   const source = ctx.createBufferSource();
   source.buffer = buffer;
   source.loop = true;
-  through.reduce((from: AudioNode, to) => from.connect(to), source).connect(ctx.destination);
+  through.reduce((from: AudioNode, to) => from.connect(to), source).connect(output);
   source.start();
 }
 
@@ -97,19 +101,21 @@ function filter(ctx: AudioContext, type: BiquadFilterType, hertz: number, q = 0.
 }
 
 function bedOf(ctx: AudioContext): Bed {
+  const outside = ctx.createGain();
+  outside.connect(ctx.destination);
   const wash = ctx.createGain(), single = ctx.createGain(), hiss = noise(ctx);
   wash.gain.value = single.gain.value = 0;
-  loop(ctx, hiss, filter(ctx, "highpass", 380), filter(ctx, "lowpass", 2600), filter(ctx, "lowpass", 5200), wash);
-  loop(ctx, drops(ctx), filter(ctx, "lowpass", 4200), single);
-  return { wash, drops: single, noise: hiss };
+  loop(ctx, hiss, outside, filter(ctx, "highpass", 380), filter(ctx, "lowpass", 2600), filter(ctx, "lowpass", 5200), wash);
+  loop(ctx, drops(ctx), outside, filter(ctx, "lowpass", 4200), single);
+  return { outside, wash, drops: single, noise: hiss };
 }
 
-function roll(ctx: AudioContext, { noise: hiss }: Bed, key: number, distance: number, pan: number): void {
+function roll(ctx: AudioContext, { outside, noise: hiss }: Bed, key: number, distance: number, pan: number): void {
   const now = ctx.currentTime, { loud, dark, lasts } = thunderAt(distance);
   const side = ctx.createStereoPanner(), shape = ctx.createGain(), low = filter(ctx, "lowpass", dark, 0.4), source = ctx.createBufferSource();
   // Low sound comes from everywhere.
   side.pan.value = pan * 0.4;
-  side.connect(ctx.destination);
+  side.connect(outside);
   low.frequency.setValueAtTime(dark * 1.6, now);
   low.frequency.setTargetAtTime(dark * 0.7, now + 0.1, lasts / 4);
   shape.gain.value = 0;
@@ -133,79 +139,53 @@ function roll(ctx: AudioContext, { noise: hiss }: Bed, key: number, distance: nu
 }
 
 export class WeatherSound {
-  readonly #make: () => AudioContext;
-  #on: boolean;
+  readonly #device: SoundDevice;
   #ctx: AudioContext | undefined;
   #bed: Bed | undefined;
-  #waking = false;
-  #allowed = false;
-  #heard = false;
-  /** How loud the wash and the drops were set last. */
+  #ambience: Ambience | undefined;
+  #outside = 1;
   #wash = 0;
   #drops = 0;
-  #quietSince: number | undefined;
   /** Thunder rolls until then, on the ear's clock. */
   #rolls = 0;
 
-  constructor(on: boolean, make: () => AudioContext = () => new AudioContext()) {
-    this.#on = on;
-    this.#make = make;
+  constructor(device: SoundDevice) {
+    this.#device = device;
   }
 
-  get on(): boolean {
-    return this.#on;
-  }
-
-  set on(v: boolean) {
-    this.#on = v;
-    this.wake();
-  }
-
-  /** Somebody clicked or pressed a key. */
-  wake(): void {
-    if (!this.#on) return;
-    this.#ctx ??= this.#make();
-    if (!this.#allowed || this.#heard) this.#resume(this.#ctx);
-  }
-
-  /** The page is out of sight, where no frames come any more and the last rain would go on for ever. The next frame takes the device again. */
-  rest(): void {
-    if (this.#ctx?.state === "running") void this.#ctx.suspend();
-  }
-
-  #resume(ctx: AudioContext): void {
-    if (ctx.state === "running" || this.#waking) return;
-    this.#waking = true;
-    void ctx.resume().then(() => { this.#allowed = true; }, () => {}).finally(() => { this.#waking = false; });
-  }
-
-  /** Call it every frame, with the rain that is shown then. */
-  frame({ rain, distance }: Rainfall): void {
-    const ctx = this.#ctx;
-    if (!ctx) return;
-    const loud = this.#on ? Math.min(1, rain) * rainHearing(distance) : 0;
-    this.#heard = loud > 0.002;
-    if (this.#heard && ctx.state !== "running") return this.#resume(ctx);
-    if (ctx.state !== "running") return;
-    const now = ctx.currentTime;
-    if (this.#heard || this.#bed) {
-      const bed = (this.#bed ??= bedOf(ctx));
-      // A drizzle is heard drop by drop, and in a downpour and from afar they run together.
-      this.#wash = level(bed.wash, this.#wash, this.#heard ? RAIN * loud ** 1.15 : 0, now);
-      this.#drops = level(bed.drops, this.#drops, this.#heard ? RAIN * 1.5 * loud ** 0.5 * (1 - 0.45 * loud) * rainHearing(distance) : 0, now);
+  /** The loops and their gains belong to a single device, discarded together on mute. */
+  #listen(active: boolean): AudioContext | undefined {
+    const ctx = this.#device.use(active || (this.#ctx !== undefined && this.#ctx.currentTime < this.#rolls));
+    if (ctx !== this.#ctx) {
+      this.#ctx = ctx;
+      this.#bed = this.#ambience = undefined;
+      this.#rolls = this.#wash = this.#drops = 0;
+      this.#outside = 1;
     }
-    if (this.#heard || now < this.#rolls) this.#quietSince = undefined;
-    else if (now - (this.#quietSince ??= now) > IDLE) void ctx.suspend();
+    return ctx?.state === "running" ? ctx : undefined;
+  }
+
+  frame({ rain, distance, ambience, listening }: Rainfall): void {
+    const loud = Math.min(1, rain) * rainHearing(distance), wet = loud > 0.002;
+    const ctx = this.#listen(wet || !!ambience);
+    if (!ctx || (!wet && !ambience && !this.#bed)) return;
+    const bed = this.#bed ??= bedOf(ctx), now = ctx.currentTime;
+    this.#outside = level(bed.outside, this.#outside, listening ? 0.24 : ambience?.sheltered ? 0.72 : 1, now);
+    if (ambience) {
+      this.#ambience ??= new Ambience(ctx, bed.outside, bed.noise);
+      this.#ambience.frame(ambience, rain);
+    } else this.#ambience?.quiet();
+    // A drizzle is heard drop by drop, and in a downpour and from afar they run together.
+    this.#wash = level(bed.wash, this.#wash, wet ? RAIN * loud ** 1.15 : 0, now);
+    this.#drops = level(bed.drops, this.#drops, wet ? RAIN * 1.5 * loud ** 0.5 * (1 - 0.45 * loud) * rainHearing(distance) : 0, now);
   }
 
   /** A roll of thunder that begins now, from lightning at a distance in metres. `pan` is -1 for left and 1 for right. */
   thunder(key: number, distance: number, pan: number): void {
-    const ctx = this.#ctx;
-    if (!ctx || !this.#on) return;
-    // Its rain woke the device long ago. Thunder without rain has to wait for the next one.
-    if (ctx.state !== "running") return this.#resume(ctx);
+    const ctx = this.#listen(true);
+    if (!ctx) return;
     roll(ctx, (this.#bed ??= bedOf(ctx)), key, distance, pan);
-    this.#rolls = ctx.currentTime + thunderAt(distance).lasts;
+    this.#rolls = Math.max(this.#rolls, ctx.currentTime + thunderAt(distance).lasts);
   }
 }
 

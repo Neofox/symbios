@@ -125,6 +125,21 @@ describe("two walkable levels in one column, and a thin deck over a lower bank",
     expect(g.nextLayer(deck)).toEqual(bank);
     expect(g.nextLayer(bank)).toEqual(deck);
   });
+  it("inspects the clicked wall or ceiling while the lab still finds its supporting bed", () => {
+    const p = { x: cx(8), y: topOf(13), z: cx(8) }, down = { x: 0, y: -1, z: 0 };
+    expect(g.solidAtFace(p, down)).toEqual({ x: 8, y: 14, z: 8 });
+    expect(g.supportAtFace(p, down)).toEqual({ x: 8, y: 3, z: 8 });
+    const wall = fixture(set => {
+      floor(set);
+      set(8, 4, 8, "stone");
+      set(8, 5, 8, "plank");
+    }, []).ground;
+    const side = { x: 0.5, y: 0.25, z: cx(8) }, out = { x: 1, y: 0, z: 0 };
+    expect(wall.solidAtFace(side, out)).toEqual({ x: 8, y: 4, z: 8 });
+    expect(wall.supportAtFace(side, out)).toEqual({ x: 8, y: 5, z: 8 });
+    expect(wall.solidAtFace(side, { ...out, x: -1 })).toBeUndefined(); // air
+    expect(wall.solidAtFace({ ...side, x: -4 }, out)).toBeUndefined();
+  });
   it("includes a top exactly at the probe and excludes one a hair above it", () => {
     expect(g.supportBelow(cx(8), topOf(14), cx(8))?.block.y).toBe(14);
     expect(g.supportBelow(cx(8), topOf(14) - 0.0001, cx(8))?.block.y).toBe(3);

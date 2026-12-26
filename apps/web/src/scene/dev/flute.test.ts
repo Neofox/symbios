@@ -27,10 +27,11 @@ function device() {
       if (made++ % 4 === 1) tones.push(s);
       return s;
     }),
+    close: vi.fn(async () => { ctx.state = "closed"; }),
     resume: vi.fn(async () => { ctx.state = "running"; }),
     suspend: vi.fn(async () => { ctx.state = "suspended"; }),
   };
-  const make = vi.fn(() => ctx as unknown as AudioContext);
+  const make = vi.fn(() => { ctx.state = "suspended"; return ctx as unknown as AudioContext; });
   /** Runs the flute's frames from `from` to `until` of the tune, with the clock beside it. */
   const run = (flute: Flute, from: number, until: number, key = "cmd_a", rate = 1) => {
     for (let at = from; at < until; at += 20) {
@@ -88,6 +89,7 @@ describe("Flute", () => {
     const flute = await woken(d);
     d.run(flute, 0, 300);
     flute.on = false;
+    expect(d.ctx.close).toHaveBeenCalledOnce();
     d.run(flute, 300, 900);
     expect(d.tones).toHaveLength(1);
     flute.on = true;

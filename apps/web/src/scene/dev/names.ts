@@ -1,4 +1,4 @@
-import type { ItemStack, Work } from "@symbios/contracts";
+import type { ItemStack, Recipe, Work } from "@symbios/contracts";
 import { kindOf } from "../render/works.ts";
 import { upper } from "./ui.ts";
 
@@ -63,4 +63,16 @@ export const FLAG = "furniture.flag";
 export function workLabel(work: Work, on?: string): string {
   const kind = kindOf(work);
   return on === FLAG ? "a flag" : kind ? { words: "a sign", picture: "a picture", shape: "a carving", pages: "a book" }[kind] : "a work";
+}
+
+/** A short list of distinct results, even when different fuels make the same product. */
+export function usedFor(recipes: readonly Recipe[], ingredient: string): string | undefined {
+  const products = new Set<string>();
+  for (const r of recipes) {
+    if (!r.inputs.some(i => i.itemType === ingredient)) continue;
+    for (const item of r.outputs) if (item.itemType !== ingredient) products.add(itemLabel(item.itemType).toLowerCase());
+  }
+  if (!products.size) return undefined;
+  const examples = [...products].slice(0, 3).join(", ");
+  return upper(examples) + (products.size > 3 ? ` +${products.size - 3}` : "");
 }

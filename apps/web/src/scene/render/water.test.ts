@@ -1,4 +1,4 @@
-import type { Color, Mesh, Object3D, ShaderMaterial } from "three";
+import { type Color, type Mesh, type Object3D, Raycaster, type ShaderMaterial, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { sameBody, sameSurface } from "../blocks/store.ts";
 import type { Ground } from "../blocks/ground.ts";
@@ -187,6 +187,41 @@ describe("top faces over the exposed footprint", () => {
   });
 });
 
+
+describe("picking drawn water", () => {
+  const down = (x: number, z: number) => new Raycaster(new Vector3(x, 2, z), new Vector3(0, -1, 0));
+  it("picks the cell of a merged surface, respecting the distance to a deck and dropped bodies", () => {
+    const rig = createWater();
+    const sea = fixture(set => {
+      floor(set);
+      for (let x = 8; x < 12; x++) set(x, 4, 8, "water");
+    }, [body("sea", { x: 8, y: 4, z: 8 }, 375, "sea")]);
+    const ray = down(1.75, 0.25);
+    rig.apply(sea.ground);
+    expect(rig.pick(ray)).toEqual({ target: { x: 11, y: 4, z: 8 }, distance: 1.625 });
+    expect(rig.pick(down(2, 0.25))?.target).toEqual({ x: 11, y: 4, z: 8 }); // outer edge
+    expect(rig.pick(ray, 1.5)).toBeUndefined();
+    expect(rig.pick(down(1.75, 0.75))).toBeUndefined();
+    expect(rig.pick(down(-5, 1))?.target).toBe("sea");
+    rig.apply(fixture(set => floor(set), []).ground);
+    expect(rig.pick(ray)).toBeUndefined();
+    expect(rig.pick(down(-5, 1))).toBeUndefined();
+    rig.dispose();
+  });
+  it("picks the source layer even where an open hole is drawn lower than the bottom of its block", () => {
+    const rig = createWater();
+    const ice = fixture(set => {
+      floor(set);
+      for (let x = 8; x < 11; x++) set(x, 4, 8, "water");
+    }, [{ ...body("p1", { x: 8, y: 4, z: 8 }, 80), frozen: true, holes: [{ x: 9, y: 4, z: 8 }] }]);
+    rig.apply(ice.ground);
+    const hole = { x: 9, y: 4, z: 8 };
+    expect(rig.pick(down(0.75, 0.25))?.target).toEqual(hole);
+    expect(rig.pick(down(0.25, 0.25))?.target).toEqual({ ...hole, x: 8 });
+    expect(rig.pick(new Raycaster(new Vector3(0.75, 0, 0.25), new Vector3(1, 0, 0)))?.target).toEqual(hole);
+    rig.dispose();
+  });
+});
 
 describe("the water look", () => {
   const rig = createWater();
