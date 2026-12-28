@@ -4,10 +4,10 @@
 # in a fresh file store under $WORK (SYMBIOS_STORE=file), and the mind its life
 # in a fresh directory there, so smoke never touches an operator's store or
 # creature. The breach runtime is killed with kill -9 mid-drain and restarted
-# on its store. Never calls the OpenAI API: the mind gets no key and no database,
+# on its store. Never calls the Gemini API: the mind gets no key and no database,
 # and without them it asks no model.
 set -euo pipefail
-unset OPENAI_API_KEY
+unset GEMINI_API_KEY GOOGLE_API_KEY
 cd "$(dirname "$0")/.."
 
 RUNTIME_PORT="${SMOKE_RUNTIME_PORT:-18080}"
@@ -135,7 +135,7 @@ env -u SYMBIOS_DATABASE_URL -u SYMBIOS_COMMAND_FILE SYMBIOS_ADDR="127.0.0.1:$LIF
   SYMBIOS_WORLD_DIR=worlds/island "$WORK/runtime" 2>"$WORK/life-runtime.log" &
 PIDS+=($!)
 wait_for "http://127.0.0.1:$LIFE_PORT/readyz" "runtime with a mind" "$WORK/life-runtime.log"
-env -u OPENAI_API_KEY -u SYMBIOS_MIND_DATABASE_URL SYMBIOS_CREATURE_KEY="$CREATURE_KEY" SYMBIOS_MIND_DIR="$WORK/life" \
+env -u GEMINI_API_KEY -u GOOGLE_API_KEY -u SYMBIOS_MIND_DATABASE_URL SYMBIOS_CREATURE_KEY="$CREATURE_KEY" SYMBIOS_MIND_DIR="$WORK/life" \
   SYMBIOS_RUNTIME_URL="http://127.0.0.1:$LIFE_PORT" "$WORK/mind" 2>"$WORK/mind.log" &
 PIDS+=($!)
 SMOKE_RUNTIME_URL="http://127.0.0.1:$LIFE_PORT" go run ./tools/smokecheck --mind

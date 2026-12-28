@@ -8,7 +8,7 @@ Read this file, `docs/architecture.md`, `docs/adr/` and `contracts/README.md` be
 2. **Never hand-write a DTO.** Every cross-process message is a generated contract (`generated/go/contracts`, `@symbios/contracts`). Validate on receipt and before sending.
 3. **Go is the only authority.** `internal/world` stays pure: no network, database, AI, wall clock, OS or map-order dependence. `internal/world/deps_test.go` enforces the import boundary.
 4. **Determinism:** fixed step, `world.Rand` only, ascending entity-ID iteration, explicit inputs. Add a determinism test for every new system.
-5. **No live OpenAI calls** in tests, CI or the smoke test. Mock at `Judger` and `Writer` (`internal/mind/models`), or serve made-up replies to `models.NewOpenAI` on loopback. Model IDs and prices in the repo are synthetic. Real ones live in operator config (`config/pricing.json`, gitignored), with `verified: true` set by a human.
+5. **No live Gemini calls** in tests, CI or the smoke test. Mock at `Judger` and `Writer` (`internal/mind/models`), or serve made-up replies to `models.NewGemini` on loopback. Model IDs and prices in the repo are synthetic. Real ones live in operator config (`config/pricing.json`, gitignored), with `verified: true` set by a human.
 6. **Secrets** come from the environment only. Never commit `.env`, keys or real tokens. Never log secrets, prompts or model output.
 7. **Report honestly.** Give the exact commands you ran and their real results. Never claim a test passed if you did not run it. Say what you skipped.
 8. **JS tooling:** use pnpm (pinned in `mise.toml` and `packageManager`), not npm, yarn or bun. TS sources must stay erasable (no enums, no parameter properties) and use `.ts` relative imports.
@@ -29,7 +29,7 @@ Run once: `mise install && pnpm install --frozen-lockfile`
 | Fail on generated drift | `make check-gen` |
 | Everything CI runs, except Postgres and smoke | `make test` (check-gen, fmt-check, vet, `go test ./...`, `pnpm -r run typecheck`, `pnpm -r run test`). CI runs the tests of the World Lab (`make test-lab`) and of the creature's mind (`make test-mind`, in four parts with `SHARD=1/4` to `4/4`) in jobs of their own. |
 | Postgres tests (store, world log, runtime parity and restart) | `SYMBIOS_TEST_DATABASE_URL=postgres://… make db-test` runs `./internal/store/...`, `./internal/runtime/`, `./cmd/runtime/` and the mind's `./internal/mind/db/` and `./internal/mind/live/` against it, each test in a fresh schema (start Postgres with `docker compose -f infra/compose.yaml --env-file .env up -d`, or use any local Postgres ≥ 16) |
-| End-to-end smoke (runtime and the creature's mind, no OpenAI) | `make smoke` |
+| End-to-end smoke (runtime and the creature's mind, no Gemini) | `make smoke` |
 | Targeted race-detector tests (CI runs them in a parallel job) | `make race` |
 | Full CI equivalent | `make ci` with `SYMBIOS_TEST_DATABASE_URL` set, plus `make race` |
 | Download the block world | `curl --compressed http://127.0.0.1:8080/v1/worlds/wld_island/blocks` |
@@ -55,7 +55,7 @@ Run once: `mise install && pnpm install --frozen-lockfile`
 | Revisit a performance | Press B in the live viewer for the Songbook. Save a score, open a local score or copy a link to a completed island performance. See [the field guide](docs/wiki/actions.md#songbook). |
 | See what the creature thinks | Open the viewer on a live world and press M, or `curl http://127.0.0.1:8080/v1/worlds/wld_island/creatures/ent_000001/panel`. The panel is for reading only, and the character is never in it. |
 | Live and prove a life in the lab | `go run ./cmd/worldlab life -seed 3 -hours 12 -out <new dir>` (one island day, about half a minute), then `go run ./cmd/worldlab verify-life -out <dir>`: it lives the record again and the whole life anew. Only a zero exit counts. |
-| Let the mind ask language models (it costs money) | Besides its key it needs all three: its own database, `OPENAI_API_KEY`, and `SYMBIOS_PRICING_FILE=config/pricing.json` with prices that a person has confirmed. `SYMBIOS_TRIAL=<name>` with `SYMBIOS_TRIAL_USD=<dollars>` caps one whole trial. Without any of them it lives by its own rules. [Limits](docs/adr/0007-credit-aware-usage-ledger.md) |
+| Let the mind ask language models (it costs money) | Besides its key it needs all three: its own database, `GEMINI_API_KEY`, and `SYMBIOS_PRICING_FILE=config/pricing.json` with prices that a person has confirmed. `SYMBIOS_TRIAL=<name>` with `SYMBIOS_TRIAL_USD=<dollars>` caps one whole trial. Without any of them it lives by its own rules. [Limits](docs/adr/0007-credit-aware-usage-ledger.md) |
 | Measure what a thought costs (it costs money) | `go run ./cmd/worldlab questions -seed 3 -out <new file>` collects typical questions for free. `go run ./cmd/mind -ask <file>` puts them to the real models once and prints tokens, dollars and answers. |
 | One Go package / one TS package | `go test ./internal/world/` / `pnpm --filter @symbios/mind test` |
 | Record and compare two experiments | `go run ./cmd/worldlab suite -profile quick -out <new dir>` then `go run ./cmd/worldlab view -run <dir>/irrigation/treatment -compare <dir>/irrigation/control`. Use the Vite command below. [Forks and replay](docs/running.md#record-and-fork-an-experiment) |
@@ -93,7 +93,7 @@ On macOS, Postgres needs `wal_sync_method = fsync_writethrough` for its commits 
 | `internal/world/**`, `internal/blocks/**`, `worlds/**` | Wave 1A (world engine) | `worlds/**` covers the installed `worlds/island` and the World Lab layouts in `worlds/fieldlab`. `worlds/island/manifest.json` spatial values need 3D-lead sign-off (ADR 0003). `internal/blocks` implements the ADR 0012 codec and fingerprints; keep it in step with the TypeScript codec in `packages/contracts` (foundation). |
 | `cmd/worldlab/**` | Lab (World Lab, W7) | Headless experiments and the private lab viewer server. Reuses the world kernel; never opens an operator store. |
 | `internal/store/**` | Wave 1B (persistence) | Add migrations as new files; never edit an applied migration. |
-| `internal/mind/**`, `cmd/mind/**` | Wave 1C (cognition) | `internal/mind/models/openai.go` is the only file that knows OpenAI's library. The mind may import the contracts and `internal/pg`, and nothing else of the world's. |
+| `internal/mind/**`, `cmd/mind/**` | Wave 1C (cognition) | `internal/mind/models/gemini.go` is the only file that knows Gemini's library. The mind may import the contracts and `internal/pg`, and nothing else of the world's. |
 | `internal/runtime/**`, `internal/api/**`, `cmd/runtime/**`, `tools/smokecheck/**` | Wave 1D (runtime, transport, scheduler) | |
 | `internal/gatekeeper/**`, `cmd/gatekeeper/**` | Wave 1C (cognition) | Security-critical (ADR 0031): any change needs `TestBreakingOut` on a real machine. It never holds a key of the mind's, and the mind none of its. |
 | `internal/mind/budget/**` | Wave 1C | Policy and semantics changes (ADR 0007) need foundation review. The conformance suite must stay green for both stores. |

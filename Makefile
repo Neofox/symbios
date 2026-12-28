@@ -70,7 +70,7 @@ race:             ## targeted race-detector tests (CI runs them in a parallel jo
 	go test -race -count=1 ./internal/store/... ./internal/mind/budget/... ./internal/mind/db/ ./internal/mind/models/ ./internal/mind/journal/
 	go test -race -count=1 -timeout 15m -run '$(RACE_RUN)' -skip '$(RACE_SKIP)' $(RACE_PKGS)
 
-smoke:            ## start the runtime and the creature's mind and check them end to end (no OpenAI calls)
+smoke:            ## start the runtime and the creature's mind and check them end to end (no Gemini calls)
 	./scripts/smoke.sh
 
 ci: test smoke
