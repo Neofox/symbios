@@ -14,7 +14,7 @@ import (
 
 func TestSettings(t *testing.T) {
 	prices := budgettest.Prices()
-	for i, id := range []string{"gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol"} {
+	for i, id := range []string{"gemini-decision-2", "gemini-helium", "gemini-4-neon"} {
 		prices.Models[i].Model = id
 	}
 	write := func(p budget.PriceTable) string {
@@ -39,14 +39,14 @@ func TestSettings(t *testing.T) {
 		why   string // part of what is missing
 		err   bool
 	}{
-		"all there":         {env: map[string]string{"OPENAI_API_KEY": "x", "SYMBIOS_PRICING_FILE": good}, store: budgettest.Lasting()},
-		"a trial":           {env: map[string]string{"OPENAI_API_KEY": "x", "SYMBIOS_PRICING_FILE": good, "SYMBIOS_TRIAL": "first-day", "SYMBIOS_TRIAL_USD": "3"}, store: budgettest.Lasting()},
+		"all there":         {env: map[string]string{"GEMINI_API_KEY": "x", "SYMBIOS_PRICING_FILE": good}, store: budgettest.Lasting()},
+		"a trial":           {env: map[string]string{"GEMINI_API_KEY": "x", "SYMBIOS_PRICING_FILE": good, "SYMBIOS_TRIAL": "first-day", "SYMBIOS_TRIAL_USD": "3"}, store: budgettest.Lasting()},
 		"nothing at all":    {why: "database"},
 		"no key":            {env: map[string]string{"SYMBIOS_PRICING_FILE": good}, store: budgettest.Lasting(), why: "key"},
-		"no prices":         {env: map[string]string{"OPENAI_API_KEY": "x"}, store: budgettest.Lasting(), why: "prices"},
-		"nobody confirmed":  {env: map[string]string{"OPENAI_API_KEY": "x", "SYMBIOS_PRICING_FILE": write(unconfirmed)}, store: budgettest.Lasting(), why: "confirmed"},
-		"a price missing":   {env: map[string]string{"OPENAI_API_KEY": "x", "SYMBIOS_PRICING_FILE": write(short)}, store: budgettest.Lasting(), err: true},
-		"in memory":         {env: map[string]string{"OPENAI_API_KEY": "x", "SYMBIOS_PRICING_FILE": good}, store: budget.NewMemoryStore(), err: true},
+		"no prices":         {env: map[string]string{"GEMINI_API_KEY": "x"}, store: budgettest.Lasting(), why: "prices"},
+		"nobody confirmed":  {env: map[string]string{"GEMINI_API_KEY": "x", "SYMBIOS_PRICING_FILE": write(unconfirmed)}, store: budgettest.Lasting(), why: "confirmed"},
+		"a price missing":   {env: map[string]string{"GEMINI_API_KEY": "x", "SYMBIOS_PRICING_FILE": write(short)}, store: budgettest.Lasting(), err: true},
+		"in memory":         {env: map[string]string{"GEMINI_API_KEY": "x", "SYMBIOS_PRICING_FILE": good}, store: budget.NewMemoryStore(), err: true},
 		"a trial unlimited": {env: map[string]string{"SYMBIOS_TRIAL": "first-day"}, err: true},
 		"a limit unnamed":   {env: map[string]string{"SYMBIOS_TRIAL_USD": "3"}, err: true},
 		"no number":         {env: map[string]string{"SYMBIOS_TRIAL": "x", "SYMBIOS_TRIAL_USD": "NaN"}, err: true},

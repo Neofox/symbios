@@ -14,15 +14,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/openai/openai-go/v4/option"
-
 	"symbios/generated/go/contracts"
 	"symbios/internal/mind"
 	"symbios/internal/mind/budget"
 	"symbios/internal/mind/budget/budgettest"
 )
 
-// provider is a made-up OpenAI on this machine. No test calls the real one.
+// provider is a made-up Gemini API on this machine. No test calls the real one.
 type provider struct {
 	t      *testing.T
 	status int
@@ -39,8 +37,8 @@ func (p *provider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err := json.Unmarshal(raw, &p.got); err != nil {
 		p.t.Error(err)
 	}
-	if r.Header.Get("Authorization") != "Bearer made-up-key" {
-		p.t.Errorf("authorization %q", r.Header.Get("Authorization"))
+	if r.Header.Get("x-goog-api-key") != "made-up-key" || r.Header.Get("Authorization") != "" {
+		p.t.Errorf("headers key=%q auth=%q", r.Header.Get("x-goog-api-key"), r.Header.Get("Authorization"))
 	}
 	p.calls.Add(1) // after the rest is written, and before it lets anyone wait
 	if p.wait > 0 {
@@ -68,7 +66,7 @@ func setup(t *testing.T, trial int64) (*Thinker, *provider, *budget.Ledger) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	api := NewOpenAI("made-up-key", option.WithBaseURL(srv.URL), option.WithUnsafeAllowHTTP())
+	api := NewGemini("made-up-key", WithBaseURL(srv.URL))
 	quick, small, deep := Defaults()
 	quick.ID, small.ID, deep.ID = "made-up-quick", "made-up-small", "made-up-deep"
 	return &Thinker{Ledger: l, Judger: api, Writer: api, Quick: quick, Small: small, Deep: deep, Creature: "ent_000001", Log: slog.New(slog.DiscardHandler)}, p, l
@@ -88,10 +86,11 @@ func question(l mind.Layer) mind.Question {
 	return q
 }
 
-const usage = `"usage":{"input_tokens":1000,"input_tokens_details":{"cached_tokens":400,"cache_write_tokens":100},"output_tokens":100,"output_tokens_details":{"reasoning_tokens":60},"total_tokens":1100}`
+const usage = `"usage":{"total_input_tokens":1000,"total_cached_tokens":400,"total_output_tokens":40,"total_thought_tokens":60,"total_tokens":1100}`
 
-// cost is what that usage costs at the made-up prices.
-const cost = 500 + 40 + 125 + 1000
+// cost is what that usage costs at the made-up prices:
+// 600 uncached input at $1/M + 400 cached at $0.10/M + 100 output (40 response + 60 thought) at $10/M.
+const cost = 600 + 40 + 1000
 
 // draft is a whole thought with some of its parts filled in.
 func draft(parts string) string {
@@ -105,7 +104,7 @@ func draft(parts string) string {
 
 func written(text string) string {
 	raw, _ := json.Marshal(text)
-	return `{"id":"resp_1","object":"response","status":"completed","output":[{"type":"message","id":"msg_1","role":"assistant","status":"completed","content":[{"type":"output_text","text":` + string(raw) + `,"annotations":[]}]}],` + usage + `}`
+	return `{"id":"ix_1","status":"completed","steps":[{"type":"model_output","content":[{"type":"text","text":` + string(raw) + `}]}],` + usage + `}`
 }
 
 func spent(t *testing.T, l *budget.Ledger) (settled, reserved int64) {
@@ -119,7 +118,7 @@ func spent(t *testing.T, l *budget.Ledger) (settled, reserved int64) {
 
 func TestAJudgement(t *testing.T) {
 	th, p, l := setup(t, 0)
-	p.body = `{"model":"made-up-quick","answers":[{"name":"q1","type":"predicate","probability":0.9234},{"name":"q2","type":"choice","choice":"small","confidence":0.6,"probabilities":[{"value":"small","probability":0.6}]}],` + usage + `}`
+	p.body = `{"answers":{"q1":{"type":"noul","noul":0.9234,"confidence":0.9234},"q2":{"type":"choice","choice":"small","confidence":0.6,"probabilities":{"nothing":0.4,"small":0.6}}},` + usage + `}`
 	a := th.Think(t.Context(), question(mind.Judgement))
 	if a.Failed != "" || a.Judged["food material.plum"].Permille != 923 || a.Judged["worth"] != (mind.Judged{Permille: 600, Option: "small"}) || a.Micros != cost {
 		t.Fatalf("answer %+v", a)
@@ -127,16 +126,19 @@ func TestAJudgement(t *testing.T) {
 	if settled, reserved := spent(t, l); settled != cost || reserved != 0 {
 		t.Fatalf("settled %d, reserved %d", settled, reserved)
 	}
-	questions := p.got["questions"].([]any)
-	first, second := questions[0].(map[string]any), questions[1].(map[string]any)
-	if p.path != "/decisions" || p.got["model"] != "made-up-quick" || len(questions) != 2 || first["type"] != "predicate" || second["type"] != "choice" ||
-		len(second["choices"].([]any)) != 2 || !strings.Contains(p.got["input"].(string), `"material.plum"`) {
+	questions := p.got["questions"].(map[string]any)
+	first, second := questions["q1"].(map[string]any), questions["q2"].(map[string]any)
+	criteria := second["criteria"].(map[string]any)
+	if p.path != "/v1beta/decisions" || p.got["model"] != "made-up-quick" || len(questions) != 2 || first["type"] != "noul" || second["type"] != "choice" ||
+		len(criteria) != 2 || !strings.Contains(p.got["input"].(string), `"material.plum"`) {
 		t.Fatalf("asked %s %v", p.path, p.got)
 	}
 }
 
 func TestAThought(t *testing.T) {
 	th, p, l := setup(t, 0)
+	var lastSettled budget.Reservation
+	th.Settled = func(r budget.Reservation) { lastSettled = r }
 	p.body = written(draft(`{"thought":"It smells\u0007 sweet.","say":"Mm!","name":"Moss","keepGoing":false,"guesses":[{"says":"food","kind":"material.plum","items":[]},{"says":"together","kind":null,"items":["material.twig","block.stone"]}],
 		"steps":[{"do":"get","what":"t2","items":["material.plum"],"count":3},{"do":"build","what":null,"items":[],"count":null}],
 		"project":[{"change":"start","title":"A wall","why":"The wind.","steps":[{"text":"lay it","done":false}],"building":[{"blocks":[{"mark":"P","item":"block.plank"}],"layers":[["PP","P."]]}]}]}`))
@@ -146,13 +148,20 @@ func TestAThought(t *testing.T) {
 			a.Guesses[1].Says != mind.Together || len(a.Guesses[1].Items) != 2 || a.Micros != cost {
 			t.Fatalf("answer %+v", a)
 		}
+		wantUsage := budget.Usage{Input: 1000, Cached: 400, CacheWrite: 0, Output: 100, Reasoning: 60}
+		if lastSettled.Usage != wantUsage {
+			t.Fatalf("usage %+v, want %+v", lastSettled.Usage, wantUsage)
+		}
 		m, effort := th.Small, "low"
 		if layer == mind.DeepThought {
 			m, effort = th.Deep, "high"
 		}
-		format := p.got["text"].(map[string]any)["format"].(map[string]any)
-		if p.path != "/responses" || p.got["model"] != m.ID || p.got["store"] != false || p.got["service_tier"] != "default" || p.got["max_output_tokens"] != float64(m.MaxOutput) ||
-			p.got["reasoning"].(map[string]any)["effort"] != effort || format["type"] != "json_schema" || format["strict"] != true || p.got["instructions"] != Instructions {
+		gen := p.got["generation_config"].(map[string]any)
+		format := p.got["response_format"].(map[string]any)
+		if p.path != "/v1/interactions" || p.got["model"] != m.ID || p.got["store"] != false || p.got["service_tier"] != "standard" ||
+			gen["max_output_tokens"] != float64(m.MaxOutput) || gen["thinking_level"] != effort ||
+			format["type"] != "text" || format["mime_type"] != "application/json" || format["schema"] == nil ||
+			p.got["system_instruction"] != Instructions {
 			t.Fatalf("asked %s %v", p.path, p.got)
 		}
 	}
@@ -173,24 +182,28 @@ func TestWhenAThoughtFails(t *testing.T) {
 		settled int64
 		kept    bool // the whole reservation stays charged
 	}{
-		"busy":              {status: 429, body: `{"error":{"message":"slow down"}}`, failed: "busy"},
-		"the key's limit":   {status: 429, body: `{"error":{"message":"secret","code":"api_key_spend_limit_exceeded"}}`, failed: "no_money"},
-		"the project's":     {status: 429, body: `{"error":{"message":"secret","code":"project_spend_limit_exceeded"}}`, failed: "no_money"},
-		"no credit left":    {status: 429, body: `{"error":{"message":"secret","code":"credit_balance_exhausted"}}`, failed: "no_money"},
-		"turned away":       {status: 400, body: `{"error":{"message":"secret question text"}}`, failed: "error"},
-		"no such key":       {status: 401, body: `{"error":{"message":"made-up-key is wrong"}}`, failed: "error"},
-		"broken":            {status: 500, body: `{}`, failed: "error", kept: true},
-		"timed out there":   {status: 408, body: `{}`, failed: "error", kept: true},
-		"no answer in time": {status: 200, body: written(good), wait: 5 * time.Second, failed: "late", kept: true},
-		"half an answer":    {status: 200, body: `{"id":"resp_1","status":"com`, failed: "error", kept: true},
-		"no word of usage":  {status: 200, body: strings.Replace(written(good), ","+usage, "", 1), kept: true},
-		"untrue usage":      {status: 200, body: strings.Replace(written(good), `"cached_tokens":400`, `"cached_tokens":4000`, 1), kept: true},
-		"not a thought":     {status: 200, body: written(draft(`{"orders":["dig"]}`)), failed: "unusable", settled: cost},
-		"no JSON":           {status: 200, body: written("Sure! Here is"), failed: "unusable", settled: cost},
-		"cut short":         {status: 200, body: strings.Replace(written(good), `"status":"completed","output":[`, `"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"output":[`, 1), failed: "unusable", settled: cost},
-		"failed there":      {status: 200, body: strings.Replace(written(good), `"status":"completed","output":[`, `"status":"failed","output":[`, 1), failed: "error", settled: cost},
-		"refused": {status: 200, body: `{"id":"resp_1","status":"completed","output":[{"type":"message","id":"msg_1","role":"assistant","status":"completed","content":[{"type":"refusal","refusal":"no"}]}],` + usage + `}`,
-			failed: "refused", settled: cost},
+		"busy":                  {status: 429, body: `{"error":{"code":"too_many_requests","message":"slow down"}}`, failed: "busy"},
+		"rpc busy":              {status: 429, body: `{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"rate limit exceeded"}}`, failed: "busy"},
+		"quota exhausted":       {status: 429, body: `{"error":{"code":"insufficient_quota","message":"secret"}}`, failed: "no_money"},
+		"rpc quota exhausted":   {status: 429, body: `{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"You exceeded your current quota; secret"}}`, failed: "no_money"},
+		"spending limit":        {status: 429, body: `{"error":{"code":"spending_limit_exceeded","message":"secret"}}`, failed: "no_money"},
+		"turned away":           {status: 400, body: `{"error":{"code":"invalid_request","message":"secret question text"}}`, failed: "error"},
+		"invalid api key (400)": {status: 400, body: `{"error":{"code":400,"status":"INVALID_ARGUMENT","message":"API key not valid: made-up-key","details":[{"reason":"API_KEY_INVALID"}]}}`, failed: "error"},
+		"no such key (401)":     {status: 401, body: `{"error":{"code":"unauthenticated","message":"made-up-key is wrong"}}`, failed: "error"},
+		"forbidden (403)":       {status: 403, body: `{"error":{"code":"permission_denied","message":"made-up-key denied"}}`, failed: "error"},
+		"broken":                {status: 500, body: `{}`, failed: "error", kept: true},
+		"timed out there":       {status: 408, body: `{}`, failed: "error", kept: true},
+		"no answer in time":     {status: 200, body: written(good), wait: 5 * time.Second, failed: "late", kept: true},
+		"half an answer":        {status: 200, body: `{"id":"ix_1","status":"com`, failed: "error", kept: true},
+		"no word of usage":      {status: 200, body: strings.Replace(written(good), ","+usage, "", 1), kept: true},
+		"untrue usage":          {status: 200, body: strings.Replace(written(good), `"total_cached_tokens":400`, `"total_cached_tokens":4000`, 1), kept: true},
+		"not a thought":         {status: 200, body: written(draft(`{"orders":["dig"]}`)), failed: "unusable", settled: cost},
+		"no JSON":               {status: 200, body: written("Sure! Here is"), failed: "unusable", settled: cost},
+		"cut short":             {status: 200, body: strings.Replace(written(good), `"status":"completed"`, `"status":"incomplete"`, 1), failed: "unusable", settled: cost},
+		"requires continuation": {status: 200, body: strings.Replace(written(good), `"status":"completed"`, `"status":"requires_continuation"`, 1), failed: "unusable", settled: cost},
+		"failed there":          {status: 200, body: strings.Replace(written(good), `"status":"completed"`, `"status":"failed"`, 1), failed: "error", settled: cost},
+		"refused in errors":     {status: 200, body: `{"id":"ix_1","status":"failed","errors":[{"code":"safety","message":"blocked by safety"}],` + usage + `}`, failed: "refused", settled: cost},
+		"refused in step error": {status: 200, body: `{"id":"ix_1","status":"completed","steps":[{"type":"model_output","error":{"code":3,"message":"PROHIBITED_CONTENT"}}],` + usage + `}`, failed: "refused", settled: cost},
 	} {
 		t.Run(name, func(t *testing.T) {
 			th, p, l := setup(t, 0)
@@ -210,11 +223,40 @@ func TestWhenAThoughtFails(t *testing.T) {
 	}
 }
 
+func TestWhenAJudgementFails(t *testing.T) {
+	for name, c := range map[string]struct {
+		status int
+		body   string
+		failed string
+		kept   bool
+	}{
+		"busy":            {status: 429, body: `{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"slow down"}}`, failed: "busy"},
+		"quota exhausted": {status: 429, body: `{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"You exceeded your current quota; secret"}}`, failed: "no_money"},
+		"turned away":     {status: 400, body: `{"error":{"code":400,"status":"INVALID_ARGUMENT","message":"API key not valid: made-up-key"}}`, failed: "error"},
+		"broken":          {status: 500, body: `{"error":{"code":500,"message":"secret"}}`, failed: "error", kept: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			th, p, l := setup(t, 0)
+			var log strings.Builder
+			th.Log = slog.New(slog.NewTextHandler(&log, nil))
+			p.status, p.body = c.status, c.body
+			a := th.Think(t.Context(), question(mind.Judgement))
+			settled, reserved := spent(t, l)
+			if a.Failed != c.failed || p.calls.Load() != 1 || settled != 0 || (reserved > 0) != c.kept || a.Micros != reserved {
+				t.Errorf("answer %+v after %d calls; settled %d, still reserved %d", a, p.calls.Load(), settled, reserved)
+			}
+			if out := log.String(); strings.Contains(out, "made-up-key") || strings.Contains(out, "secret") || strings.Contains(out, "plum") {
+				t.Errorf("the log tells too much: %s", out)
+			}
+		})
+	}
+}
+
 // A request that costs more than its reservation shows that the limits do not
 // hold, so nothing more is paid for.
 func TestAnOverrunStopsEverything(t *testing.T) {
 	th, p, l := setup(t, 0)
-	p.body = strings.Replace(written(draft(`{}`)), `"output_tokens":100`, `"output_tokens":90000`, 1)
+	p.body = strings.Replace(written(draft(`{}`)), `"total_output_tokens":40`, `"total_output_tokens":89940`, 1)
 	if a := th.Think(t.Context(), question(mind.SmallThought)); a.Micros != cost-1000+900_000 {
 		t.Fatalf("answer %+v", a)
 	}
@@ -258,7 +300,7 @@ func TestMoneyCannotRunAway(t *testing.T) {
 	bodies := []struct {
 		status int
 		body   string
-	}{{200, written(draft(`{}`))}, {500, `{}`}, {429, `{}`}, {200, `{"id":"resp_1","status":"com`}, {200, written("no")}, {400, `{}`}}
+	}{{200, written(draft(`{}`))}, {500, `{}`}, {429, `{}`}, {200, `{"id":"ix_1","status":"com`}, {200, written("no")}, {400, `{}`}}
 	refused := 0
 	for i := range 2000 {
 		b := bodies[i%len(bodies)]
@@ -395,16 +437,19 @@ func (w *wire) RoundTrip(r *http.Request) (*http.Response, error) {
 	return nil, errors.New("nothing goes out")
 }
 
-// The key and the questions go to OpenAI and nowhere else, whatever the shell
+// The key and the questions go to Gemini and nowhere else, whatever the shell
 // has set for other tools.
-func TestTheKeyGoesToOpenAIAlone(t *testing.T) {
-	t.Setenv("OPENAI_BASE_URL", "https://elsewhere.invalid/v1")
-	t.Setenv("OPENAI_ORG_ID", "org-another")
-	t.Setenv("OPENAI_PROJECT_ID", "proj-another")
-	t.Setenv("OPENAI_CUSTOM_HEADERS", "X-Another: yes")
-	t.Setenv("OPENAI_API_KEY", "another-key")
+func TestTheKeyGoesToGeminiAlone(t *testing.T) {
+	t.Setenv("GEMINI_API_KEY", "another-key")
+	t.Setenv("GOOGLE_API_KEY", "another-google-key")
+	t.Setenv("GOOGLE_GEMINI_BASE_URL", "https://elsewhere.invalid")
+	t.Setenv("GOOGLE_GENAI_API_VERSION", "v1alpha")
+	t.Setenv("GOOGLE_GENAI_USE_VERTEXAI", "true")
+	t.Setenv("GOOGLE_GENAI_USE_ENTERPRISE", "true")
+	t.Setenv("GOOGLE_CLOUD_PROJECT", "proj-another")
+	t.Setenv("GOOGLE_CLOUD_LOCATION", "us-central1")
 	out := &wire{}
-	api := NewOpenAI("made-up-key", option.WithHTTPClient(&http.Client{Transport: out}))
+	api := NewGemini("made-up-key", WithHTTPClient(&http.Client{Transport: out}))
 	if _, err := api.Judge(t.Context(), JudgeRequest{Model: "m", Evidence: "x", Questions: []mind.Judge{{Name: "a", Ask: "b"}}}); err == nil {
 		t.Fatal("an answer out of nothing")
 	}
@@ -414,11 +459,22 @@ func TestTheKeyGoesToOpenAIAlone(t *testing.T) {
 	if len(out.got) != 2 {
 		t.Fatalf("%d requests for two questions", len(out.got))
 	}
+	wants := []string{
+		"https://generativelanguage.googleapis.com/v1beta/decisions",
+		"https://generativelanguage.googleapis.com/v1/interactions",
+	}
 	for i, r := range out.got {
-		want := "https://api.openai.com/v1/" + []string{"decisions", "responses"}[i]
-		if r.URL.String() != want || r.Header.Get("Authorization") != "Bearer made-up-key" || r.Header.Get("OpenAI-Organization")+r.Header.Get("OpenAI-Project")+r.Header.Get("X-Another") != "" {
+		if r.URL.String() != wants[i] || r.Header.Get("x-goog-api-key") != "made-up-key" || r.Header.Get("Authorization") != "" {
 			t.Errorf("request to %s with %v", r.URL, r.Header)
 		}
+	}
+	emptyOut := &wire{}
+	emptyAPI := NewGemini("", WithHTTPClient(&http.Client{Transport: emptyOut}))
+	if _, err := emptyAPI.Write(t.Context(), WriteRequest{Model: "m", Input: "x", Schema: thoughtSchema(), SchemaName: "thought", MaxOutput: 16}); !errors.Is(err, ErrTurnedAway) {
+		t.Fatalf("empty key err=%v, want ErrTurnedAway", err)
+	}
+	if len(emptyOut.got) != 0 {
+		t.Fatalf("empty key sent %d requests using ambient env", len(emptyOut.got))
 	}
 }
 
@@ -445,10 +501,10 @@ func TestAThoughtAtTheMachine(t *testing.T) {
 	if a.Failed != "" || a.Thought != "Let me see." || a.Stroke == nil || a.Stroke.Do != "write" || a.Stroke.Text != program || a.Stroke.Making != "Sheep." || a.Micros != cost {
 		t.Fatalf("%+v %+v", a, a.Stroke)
 	}
-	if p.got["instructions"] != AtTheMachine || strings.Contains(fmt.Sprint(p.got["instructions"]), "IGNORE") || !strings.Contains(fmt.Sprint(p.got["input"]), "IGNORE") {
+	if p.got["system_instruction"] != AtTheMachine || strings.Contains(fmt.Sprint(p.got["system_instruction"]), "IGNORE") || !strings.Contains(fmt.Sprint(p.got["input"]), "IGNORE") {
 		t.Errorf("the screen is not told as data: %v", p.got["input"])
 	}
-	if schema := fmt.Sprint(p.got["text"]); !strings.Contains(schema, "stroke") || strings.Contains(schema, "guesses") {
+	if schema := fmt.Sprint(p.got["response_format"]); !strings.Contains(schema, "command") || strings.Contains(schema, "guesses") {
 		t.Errorf("it is asked for %s", schema)
 	}
 	// A screen full of text still fits.

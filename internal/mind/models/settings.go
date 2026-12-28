@@ -30,14 +30,14 @@ func FromEnv(env func(string) string, store budget.Store, creature contracts.Ent
 			*to = v
 		}
 	}
-	file, key := env("SYMBIOS_PRICING_FILE"), env("OPENAI_API_KEY")
+	file, key := env("SYMBIOS_PRICING_FILE"), env("GEMINI_API_KEY")
 	switch {
 	case store == nil:
 		return nil, "no database of its own (SYMBIOS_MIND_DATABASE_URL), so nothing would remember what was spent", nil
 	case file == "":
 		return nil, "no prices (SYMBIOS_PRICING_FILE)", nil
 	case key == "":
-		return nil, "no key (OPENAI_API_KEY)", nil
+		return nil, "no key (GEMINI_API_KEY)", nil
 	}
 	prices, err := budget.LoadPriceTable(file)
 	if err != nil {
@@ -58,6 +58,6 @@ func FromEnv(env func(string) string, store budget.Store, creature contracts.Ent
 			return nil, "", fmt.Errorf("%s has no price for %s", file, m.ID)
 		}
 	}
-	api := NewOpenAI(key)
+	api := NewGemini(key)
 	return &Thinker{Ledger: ledger, Judger: api, Writer: api, Quick: quick, Small: small, Deep: deep, Creature: creature, Log: log}, "", nil
 }

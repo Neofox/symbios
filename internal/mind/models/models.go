@@ -21,7 +21,7 @@ import (
 	"symbios/internal/mind/budget"
 )
 
-// Judger makes quick judgements. Another provider can take OpenAI's place.
+// Judger makes quick judgements. Another provider can take Gemini's place.
 type Judger interface {
 	Judge(ctx context.Context, q JudgeRequest) (JudgeResult, error)
 }
@@ -102,9 +102,9 @@ type Thinker struct {
 
 // Defaults are the models of the design (C9, C12). Settings can name others.
 func Defaults() (quick, small, deep Model) {
-	return Model{ID: "gpt-6-luna", MaxInput: budget.MaxInputTokens, MaxOutput: 4096, Timeout: 30 * time.Second},
-		Model{ID: "gpt-6-luna", Effort: "low", MaxInput: 40_000, MaxOutput: 4000, Timeout: 2 * time.Minute},
-		Model{ID: "gpt-6.2-sol", Effort: "high", MaxInput: 40_000, MaxOutput: 16_000, Timeout: 8 * time.Minute}
+	return Model{ID: "gemini-decision-2", MaxInput: budget.MaxInputTokens, MaxOutput: 4096, Timeout: 30 * time.Second},
+		Model{ID: "gemini-helium", Effort: "low", MaxInput: 40_000, MaxOutput: 4000, Timeout: 2 * time.Minute},
+		Model{ID: "gemini-4-neon", Effort: "high", MaxInput: 40_000, MaxOutput: 16_000, Timeout: 8 * time.Minute}
 }
 
 // Think answers one question. It never returns an error: an answer can say
@@ -397,8 +397,7 @@ func contains(all []string, one string) bool {
 func bound(instructions, evidence string, judges []mind.Judge, schema map[string]any, l mind.Layer) int64 {
 	n := 512 + len(instructions) + len(evidence)
 	if l == mind.Judgement {
-		// OpenAI does not say whether the evidence counts once or for each
-		// question, so there is room for the second.
+		// Leave room in case a provider charges the shared evidence per question.
 		n *= max(1, len(judges))
 		for _, j := range judges {
 			n += 64 + len(j.Name) + len(j.Ask)
